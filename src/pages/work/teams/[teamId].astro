@@ -1,0 +1,18 @@
+---
+import Page from "../../../layouts/Page.astro";
+import RecordList from "../../../components/RecordList.astro";
+import { pageResult, workspace } from "../../../server/page.mjs";
+
+const { teamId } = Astro.params;
+const session = workspace(Astro, "team", { teamId });
+if (session.response) return session.response;
+const { actor, runtime } = session;
+const { value, error } = pageResult(Astro, () => ({
+  team: runtime.run("getTeam", actor, { path: { teamId } }),
+  records: runtime.run("listDocuments", actor, { query: { teamId } }).items,
+}));
+---
+<Page title={value?.team.name ?? "Team unavailable"} workspace sandbox={runtime.config.sandbox}>
+  <h1>{value?.team.name ?? "Team unavailable"}</h1>
+  {error ? <p>{error}</p> : <><p>{value.team.description}</p><section class="panel"><RecordList records={value.records} /></section></>}
+</Page>

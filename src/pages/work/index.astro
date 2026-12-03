@@ -1,0 +1,20 @@
+---
+import Page from "../../layouts/Page.astro";
+import RecordList from "../../components/RecordList.astro";
+import { workspace } from "../../server/page.mjs";
+
+const session = workspace(Astro, "workspace");
+if (session.response) return session.response;
+const { actor, runtime } = session;
+const home = runtime.run("getWorkHome", actor);
+---
+<Page title="Your work" workspace sandbox={runtime.config.sandbox}>
+  <h1>Your work</h1>
+  {actor.member ? <>
+    <p class="lede">Find the edition in force, follow related documents, or return to a draft.</p>
+    <a class="button" href="/work/knowledge">Open Knowledge</a>
+    <section class="panel" style="margin-top: 24px">
+      <h2>Your drafts</h2><RecordList records={home.tasks} empty="You have no saved drafts." />
+    </section>
+  </> : <p>Your workspace access is pending. <a href="/work/account">Review your account</a>.</p>}
+</Page>

@@ -1,0 +1,14 @@
+---
+import DocumentReader from "../../../../components/DocumentReader.astro";
+import { pageResult, workspace } from "../../../../server/page.mjs";
+
+const { documentId } = Astro.params;
+const session = workspace(Astro, "document", { documentId });
+if (session.response) return session.response;
+const { runtime, actor } = session;
+const { value, error } = pageResult(Astro, () => ({
+  data: runtime.run("getDocument", actor, { path: { documentId } }),
+  history: runtime.run("listDocumentVersions", actor, { path: { documentId } }).items,
+}));
+---
+<DocumentReader sandbox={runtime.config.sandbox} data={value?.data} history={value?.history} error={error} />
