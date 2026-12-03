@@ -1,0 +1,807 @@
+# Design draft. Teamseed MCP catalog bound to the reviewed OpenAPI operations.
+contract: teamseed.mcp
+version: 0.1.0-draft
+governanceRef: sitemap.yaml#/governance
+sources: [design.md, workflows.md]
+specification: {protocolVersion: '2026-07-28', tools: 'https://modelcontextprotocol.io/specification/2026-07-28/server/tools',
+  resources: 'https://modelcontextprotocol.io/specification/2026-07-28/server/resources', authorization: 'https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization',
+  transport: 'https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http', status: Protocol
+    target for review. Confirm representative client support during implementation acceptance.}
+transport:
+  product:
+    endpoint: /mcp
+    mode: streamable-http
+    methods: [POST]
+    origin: >-
+      Validate Origin when present. Bind locally to loopback during development.
+    authorization: >-
+      Use OAuth resource discovery and a short-lived grant with the exact MCP resource audience. Verify the issuer,
+      audience, expiry, active grant, and current authority per request. Apply PKCE for applicable interactive
+      authorization.
+  discovery: >-
+    Discover and list tools under effective scope and enabled phases on the active Teamseed origin. No implicit
+    per-connection user, organization, or operation state.
+  structuredResult: >-
+    Emit the declared envelope in structuredContent on a complete result. On domain failure set isError and include
+    the same sanitized Problem. For malformed protocol calls follow the MCP error model. Treat returned document
+    content and arguments as data, with no independent authority.
+  cancellation: >-
+    Cancellation abandons a pending reply. Verify whether a draft or update was already recorded before retrying
+    the same intent.
+naming: Stable teamseed_ tool names and typed record IDs. Identifier possession grants no access.
+bindings:
+  source: openapi.yaml
+  evaluation: >-
+    Bundle referenced schemas into standalone Draft 2020-12 MCP schemas before advertisement. Bind typed arguments
+    to the listed path, query, header, and body fields on the same operation. Resolve a checked domain principal
+    without forwarding the MCP bearer token to the API.
+  authority: >-
+    Intersect the grant’s approved operation scopes and targets with sponsor authority and current record policy
+    on every call. Writes require an idempotency key. Return attributed record IDs and authorized links.
+  approval: >-
+    Agents can prepare drafts and permitted progress updates. Send the exact candidate’s reviewPath to a human.
+    Deliberation submission, moderation, voting, finalization, publication, membership and grant changes are human
+    operations.
+  browserOnly: [getSession, createContinuation, beginIdentityLink, unlinkIdentity, listInvitations, getInvitation,
+    acceptInvitation, requestMembership, getWorkHome, listTeams, getTeam, search, listNotices, markNoticeRead,
+    getNoticePreferences, saveNoticePreferences, sendProposalForReview, listProposalReviewNotes, requestProposalChanges,
+    openDeliberation, postArgument, moderateArgument, listChambers, getChamber, listVotingPolicies, getVotingPolicy,
+    evaluateVotingPolicy, listBallots, getBallot, openBallot, castVote, getVoteReceipt, cancelBallot, finalizeBallot,
+    listPublications, createPublicationPreview, getPublicationPreview, publishEdition, withdrawEdition, createMeasure,
+    createAction, listMemberships, getMembership, decideMembership, createInvitation, listManagedInvitations,
+    revokeInvitation, listRepresentations, createRepresentation, revokeRepresentation, listAuthorityGrants, createAuthorityGrant,
+    revokeAuthorityGrant, listIdentityConnections, saveIdentityConnection, verifyIdentityConnection, disableIdentityConnection,
+    listAuditEvents, listAgentGrants, createAgentGrant, revokeAgentGrant]
+  credentialPolicy: >-
+    Accept record IDs and scoped arguments. Credentials, native callback values, and private voter choices are
+    outside this tool surface.
+  parity: >-
+    Use the same domain policy and version checks for REST, web, and MCP. Adding another tool or widening its
+    scope requires the shared approval process.
+resources:
+  document_version:
+    uriTemplate: teamseed://documents/{documentId}/versions/{versionId}
+    name: Teamseed document edition
+    mimeType: application/json
+    operationId: getDocumentVersion
+    argumentBindings: {documentId: 'path:documentId', versionId: 'path:versionId'}
+    schema:
+      $ref: openapi.yaml#/components/schemas/DocumentVersion
+    uiRoute: document-version
+  decision:
+    uriTemplate: teamseed://decisions/{decisionId}
+    name: Teamseed decision
+    mimeType: application/json
+    operationId: getDecision
+    argumentBindings: {decisionId: 'path:decisionId'}
+    schema:
+      $ref: openapi.yaml#/components/schemas/Decision
+    uiRoute: decision
+resourcePolicy: >-
+  Resolve custom resource URIs only in the active authorized Teamseed deployment for this MCP connection. Check
+  object access for every read. Return generic unavailable for hidden or unknown IDs with JSON-RPC error code
+  -32602. Avoid reusable caches for protected resource contents.
+tools:
+  teamseed_search_knowledge:
+    description: Find documents and their effective version references
+    audience: product
+    operationId: listDocuments
+    phase: knowledge
+    policy: {actor: human_or_scoped_agent, scope: knowledge, capability: 'knowledge:read', effect: read}
+    annotations: {readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false}
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required: [query]
+      properties:
+        query: {type: string, minLength: 1, maxLength: 200}
+        types: {type: array, items: {$ref: openapi.yaml#/components/schemas/DocumentType}, minItems: 1, maxItems: 7,
+          uniqueItems: true}
+        teamId: {$ref: openapi.yaml#/components/schemas/Id}
+        edition: {$ref: openapi.yaml#/components/schemas/EditionFilter}
+        cursor: {$ref: openapi.yaml#/components/schemas/Cursor}
+        limit: {type: integer, minimum: 1, maximum: 100, default: 30}
+    argumentBindings: {query: 'query:q', types: 'query:types', teamId: 'query:teamId', edition: 'query:edition',
+      cursor: 'query:cursor', limit: 'query:limit'}
+    outputSchema:
+      type: object
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [ok, result]
+        properties:
+          ok: {const: true}
+          result: {$ref: openapi.yaml#/components/schemas/DocumentPage}
+      - type: object
+        additionalProperties: false
+        required: [ok, problem]
+        properties:
+          ok: {const: false}
+          problem: {$ref: openapi.yaml#/components/schemas/Problem}
+    uiRoute: knowledge
+  teamseed_get_document:
+    description: Read a document with its effective or specifically requested edition
+    audience: product
+    operationId: getDocument
+    phase: knowledge
+    policy: {actor: human_or_scoped_agent, scope: document, capability: 'knowledge:read', effect: read}
+    annotations: {readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false}
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required: [documentId]
+      properties:
+        documentId: {$ref: openapi.yaml#/components/schemas/Id}
+        versionId: {$ref: openapi.yaml#/components/schemas/Id}
+    argumentBindings: {documentId: 'path:documentId', versionId: 'query:versionId'}
+    outputSchema:
+      type: object
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [ok, result]
+        properties:
+          ok: {const: true}
+          result: {$ref: openapi.yaml#/components/schemas/DocumentDetail}
+      - type: object
+        additionalProperties: false
+        required: [ok, problem]
+        properties:
+          ok: {const: false}
+          problem: {$ref: openapi.yaml#/components/schemas/Problem}
+    uiRoute: document
+  teamseed_list_document_versions:
+    description: List versions the actor may see
+    audience: product
+    operationId: listDocumentVersions
+    phase: knowledge
+    policy: {actor: human_or_scoped_agent, scope: document, capability: 'knowledge:read', effect: read}
+    annotations: {readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false}
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required: [documentId]
+      properties:
+        documentId: {$ref: openapi.yaml#/components/schemas/Id}
+        cursor: {$ref: openapi.yaml#/components/schemas/Cursor}
+        limit: {type: integer, minimum: 1, maximum: 100, default: 30}
+    argumentBindings: {documentId: 'path:documentId', cursor: 'query:cursor', limit: 'query:limit'}
+    outputSchema:
+      type: object
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [ok, result]
+        properties:
+          ok: {const: true}
+          result: {$ref: openapi.yaml#/components/schemas/DocumentVersionPage}
+      - type: object
+        additionalProperties: false
+        required: [ok, problem]
+        properties:
+          ok: {const: false}
+          problem: {$ref: openapi.yaml#/components/schemas/Problem}
+    uiRoute: document
+  teamseed_get_document_version:
+    description: Read a specific immutable edition
+    audience: product
+    operationId: getDocumentVersion
+    phase: knowledge
+    policy: {actor: human_or_scoped_agent, scope: document, capability: 'knowledge:read', effect: read}
+    annotations: {readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false}
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required: [documentId, versionId]
+      properties:
+        documentId: {$ref: openapi.yaml#/components/schemas/Id}
+        versionId: {$ref: openapi.yaml#/components/schemas/Id}
+    argumentBindings: {documentId: 'path:documentId', versionId: 'path:versionId'}
+    outputSchema:
+      type: object
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [ok, result]
+        properties:
+          ok: {const: true}
+          result: {$ref: openapi.yaml#/components/schemas/DocumentVersion}
+      - type: object
+        additionalProperties: false
+        required: [ok, problem]
+        properties:
+          ok: {const: false}
+          problem: {$ref: openapi.yaml#/components/schemas/Problem}
+    uiRoute: document-version
+  teamseed_compare_versions:
+    description: Compare two authorized versions of one document
+    audience: product
+    operationId: compareDocumentVersions
+    phase: knowledge
+    policy: {actor: human_or_scoped_agent, scope: document, capability: 'knowledge:read', effect: read}
+    annotations: {readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false}
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required: [documentId, versionId]
+      properties:
+        documentId: {$ref: openapi.yaml#/components/schemas/Id}
+        versionId: {$ref: openapi.yaml#/components/schemas/Id}
+        baseVersionId: {$ref: openapi.yaml#/components/schemas/Id}
+    argumentBindings: {documentId: 'path:documentId', versionId: 'path:versionId', baseVersionId: 'query:baseVersionId'}
+    outputSchema:
+      type: object
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [ok, result]
+        properties:
+          ok: {const: true}
+          result: {$ref: openapi.yaml#/components/schemas/VersionComparison}
+      - type: object
+        additionalProperties: false
+        required: [ok, problem]
+        properties:
+          ok: {const: false}
+          problem: {$ref: openapi.yaml#/components/schemas/Problem}
+    uiRoute: document-version
+  teamseed_list_proposals:
+    description: Find authorized proposals
+    audience: product
+    operationId: listProposals
+    phase: deliberation
+    policy: {actor: human_or_scoped_agent, scope: governance, capability: 'proposals:read', effect: read}
+    annotations: {readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false}
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        state: {$ref: openapi.yaml#/components/schemas/ProposalState}
+        documentId: {$ref: openapi.yaml#/components/schemas/Id}
+        cursor: {$ref: openapi.yaml#/components/schemas/Cursor}
+        limit: {type: integer, minimum: 1, maximum: 100, default: 30}
+    argumentBindings: {state: 'query:state', documentId: 'query:documentId', cursor: 'query:cursor', limit: 'query:limit'}
+    outputSchema:
+      type: object
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [ok, result]
+        properties:
+          ok: {const: true}
+          result: {$ref: openapi.yaml#/components/schemas/ProposalPage}
+      - type: object
+        additionalProperties: false
+        required: [ok, problem]
+        properties:
+          ok: {const: false}
+          problem: {$ref: openapi.yaml#/components/schemas/Problem}
+    uiRoute: proposals
+  teamseed_get_proposal:
+    description: Read a proposal and its pinned comparison
+    audience: product
+    operationId: getProposal
+    phase: deliberation
+    policy: {actor: human_or_scoped_agent, scope: proposal, capability: 'proposals:read', effect: read}
+    annotations: {readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false}
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required: [proposalId]
+      properties:
+        proposalId: {$ref: openapi.yaml#/components/schemas/Id}
+    argumentBindings: {proposalId: 'path:proposalId'}
+    outputSchema:
+      type: object
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [ok, result]
+        properties:
+          ok: {const: true}
+          result: {$ref: openapi.yaml#/components/schemas/ProposalDetail}
+      - type: object
+        additionalProperties: false
+        required: [ok, problem]
+        properties:
+          ok: {const: false}
+          problem: {$ref: openapi.yaml#/components/schemas/Problem}
+    uiRoute: proposal
+  teamseed_list_arguments:
+    description: Read visible support and opposition on one candidate
+    audience: product
+    operationId: listArguments
+    phase: deliberation
+    policy: {actor: human_or_scoped_agent, scope: proposal, capability: 'arguments:read', effect: read}
+    annotations: {readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false}
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required: [proposalId]
+      properties:
+        proposalId: {$ref: openapi.yaml#/components/schemas/Id}
+        candidateVersionId: {$ref: openapi.yaml#/components/schemas/Id}
+        cursor: {$ref: openapi.yaml#/components/schemas/Cursor}
+        limit: {type: integer, minimum: 1, maximum: 100, default: 30}
+    argumentBindings: {proposalId: 'path:proposalId', candidateVersionId: 'query:candidateVersionId', cursor: 'query:cursor',
+      limit: 'query:limit'}
+    outputSchema:
+      type: object
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [ok, result]
+        properties:
+          ok: {const: true}
+          result: {$ref: openapi.yaml#/components/schemas/ArgumentPage}
+      - type: object
+        additionalProperties: false
+        required: [ok, problem]
+        properties:
+          ok: {const: false}
+          problem: {$ref: openapi.yaml#/components/schemas/Problem}
+    uiRoute: proposal
+  teamseed_list_decisions:
+    description: Find authorized decisions
+    audience: product
+    operationId: listDecisions
+    phase: governance
+    policy: {actor: human_or_scoped_agent, scope: governance, capability: 'decisions:read', effect: read}
+    annotations: {readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false}
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        documentId: {$ref: openapi.yaml#/components/schemas/Id}
+        cursor: {$ref: openapi.yaml#/components/schemas/Cursor}
+        limit: {type: integer, minimum: 1, maximum: 100, default: 30}
+    argumentBindings: {documentId: 'query:documentId', cursor: 'query:cursor', limit: 'query:limit'}
+    outputSchema:
+      type: object
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [ok, result]
+        properties:
+          ok: {const: true}
+          result: {$ref: openapi.yaml#/components/schemas/DecisionPage}
+      - type: object
+        additionalProperties: false
+        required: [ok, problem]
+        properties:
+          ok: {const: false}
+          problem: {$ref: openapi.yaml#/components/schemas/Problem}
+    uiRoute: decisions
+  teamseed_get_decision:
+    description: Read the decision and permitted outcome evidence
+    audience: product
+    operationId: getDecision
+    phase: governance
+    policy: {actor: human_or_scoped_agent, scope: decision, capability: 'decisions:read', effect: read}
+    annotations: {readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false}
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required: [decisionId]
+      properties:
+        decisionId: {$ref: openapi.yaml#/components/schemas/Id}
+    argumentBindings: {decisionId: 'path:decisionId'}
+    outputSchema:
+      type: object
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [ok, result]
+        properties:
+          ok: {const: true}
+          result: {$ref: openapi.yaml#/components/schemas/Decision}
+      - type: object
+        additionalProperties: false
+        required: [ok, problem]
+        properties:
+          ok: {const: false}
+          problem: {$ref: openapi.yaml#/components/schemas/Problem}
+    uiRoute: decision
+  teamseed_draft_document:
+    description: Create a draft document identity
+    audience: product
+    operationId: createDocument
+    phase: knowledge
+    policy: {actor: human_or_scoped_agent, scope: knowledge, capability: 'knowledge:draft', effect: create}
+    annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false}
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required: [type, title, idempotencyKey]
+      properties:
+        type: {$ref: openapi.yaml#/components/schemas/DocumentType}
+        title: {$ref: openapi.yaml#/components/schemas/ShortText}
+        teamId: {$ref: openapi.yaml#/components/schemas/Id}
+        visibility: {type: string, enum: [team, organization]}
+        idempotencyKey:
+          type: string
+          minLength: 16
+          maxLength: 128
+          pattern: ^[A-Za-z0-9_-]+$
+    argumentBindings: {type: 'body:type', title: 'body:title', teamId: 'body:teamId', visibility: 'body:visibility',
+      idempotencyKey: 'header:Idempotency-Key'}
+    outputSchema:
+      type: object
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [ok, result]
+        properties:
+          ok: {const: true}
+          result: {$ref: openapi.yaml#/components/schemas/DocumentSummary}
+      - type: object
+        additionalProperties: false
+        required: [ok, problem]
+        properties:
+          ok: {const: false}
+          problem: {$ref: openapi.yaml#/components/schemas/Problem}
+    uiRoute: document-new
+  teamseed_draft_version:
+    description: Save an immutable candidate version, including proposed measure target changes for a strategy
+    audience: product
+    operationId: createDocumentVersion
+    phase: knowledge
+    policy: {actor: human_or_scoped_agent, scope: document, capability: 'knowledge:draft', effect: create}
+    annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false}
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required: [documentId, baseVersionId, title, bodyMarkdown, summary, links, idempotencyKey]
+      properties:
+        documentId: {$ref: openapi.yaml#/components/schemas/Id}
+        baseVersionId: {anyOf: [{$ref: openapi.yaml#/components/schemas/Id}, {type: 'null'}]}
+        title: {$ref: openapi.yaml#/components/schemas/ShortText}
+        bodyMarkdown: {$ref: openapi.yaml#/components/schemas/Markdown}
+        summary: {$ref: openapi.yaml#/components/schemas/Explanation}
+        links: {type: array, items: {$ref: openapi.yaml#/components/schemas/TypedLink}, maxItems: 100}
+        measureTargetChanges:
+          type: array
+          items: {$ref: openapi.yaml#/components/schemas/MeasureTarget}
+          description: Added or revised targets for this strategy only. Omitted entries retain the targets from the base edition.
+        votingRules: {$ref: openapi.yaml#/components/schemas/VotingRules}
+        idempotencyKey:
+          type: string
+          minLength: 16
+          maxLength: 128
+          pattern: ^[A-Za-z0-9_-]+$
+    argumentBindings: {documentId: 'path:documentId', baseVersionId: 'body:baseVersionId', title: 'body:title',
+      bodyMarkdown: 'body:bodyMarkdown', summary: 'body:summary', links: 'body:links',
+      measureTargetChanges: 'body:measureTargetChanges', votingRules: 'body:votingRules',
+      idempotencyKey: 'header:Idempotency-Key'}
+    outputSchema:
+      type: object
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [ok, result]
+        properties:
+          ok: {const: true}
+          result: {$ref: openapi.yaml#/components/schemas/DocumentVersion}
+      - type: object
+        additionalProperties: false
+        required: [ok, problem]
+        properties:
+          ok: {const: false}
+          problem: {$ref: openapi.yaml#/components/schemas/Problem}
+    uiRoute: document-revision
+  teamseed_draft_proposal:
+    description: Create a private draft proposal with a pinned candidate
+    audience: product
+    operationId: createProposal
+    phase: deliberation
+    policy: {actor: human_or_scoped_agent, scope: document, capability: 'proposals:draft', effect: create}
+    annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false}
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required: [documentId, baseVersionId, candidateVersionId, title, rationale, idempotencyKey]
+      properties:
+        documentId: {$ref: openapi.yaml#/components/schemas/Id}
+        baseVersionId: {anyOf: [{$ref: openapi.yaml#/components/schemas/Id}, {type: 'null'}]}
+        candidateVersionId: {$ref: openapi.yaml#/components/schemas/Id}
+        title: {$ref: openapi.yaml#/components/schemas/ShortText}
+        rationale: {$ref: openapi.yaml#/components/schemas/Explanation}
+        idempotencyKey:
+          type: string
+          minLength: 16
+          maxLength: 128
+          pattern: ^[A-Za-z0-9_-]+$
+    argumentBindings: {documentId: 'body:documentId', baseVersionId: 'body:baseVersionId', candidateVersionId: 'body:candidateVersionId',
+      title: 'body:title', rationale: 'body:rationale', idempotencyKey: 'header:Idempotency-Key'}
+    outputSchema:
+      type: object
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [ok, result]
+        properties:
+          ok: {const: true}
+          result: {$ref: openapi.yaml#/components/schemas/Proposal}
+      - type: object
+        additionalProperties: false
+        required: [ok, problem]
+        properties:
+          ok: {const: false}
+          problem: {$ref: openapi.yaml#/components/schemas/Problem}
+    uiRoute: proposal-review
+  teamseed_revise_draft_proposal:
+    description: Update a proposal to a newly saved candidate
+    audience: product
+    operationId: replaceProposalCandidate
+    phase: deliberation
+    policy: {actor: human_or_scoped_agent, scope: proposal, capability: 'proposals:draft', effect: write}
+    annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false}
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required: [proposalId, expectedCandidateVersionId, candidateVersionId, rationale, idempotencyKey]
+      properties:
+        proposalId: {$ref: openapi.yaml#/components/schemas/Id}
+        expectedCandidateVersionId: {$ref: openapi.yaml#/components/schemas/Id}
+        candidateVersionId: {$ref: openapi.yaml#/components/schemas/Id}
+        rationale: {$ref: openapi.yaml#/components/schemas/Explanation}
+        idempotencyKey:
+          type: string
+          minLength: 16
+          maxLength: 128
+          pattern: ^[A-Za-z0-9_-]+$
+    argumentBindings: {proposalId: 'path:proposalId', expectedCandidateVersionId: 'body:expectedCandidateVersionId',
+      candidateVersionId: 'body:candidateVersionId', rationale: 'body:rationale', idempotencyKey: 'header:Idempotency-Key'}
+    outputSchema:
+      type: object
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [ok, result]
+        properties:
+          ok: {const: true}
+          result: {$ref: openapi.yaml#/components/schemas/Proposal}
+      - type: object
+        additionalProperties: false
+        required: [ok, problem]
+        properties:
+          ok: {const: false}
+          problem: {$ref: openapi.yaml#/components/schemas/Problem}
+    uiRoute: proposal-review
+  teamseed_get_progress:
+    description: Read strategy progress with current measure targets and any included observations’ original targets
+    audience: product
+    operationId: getStrategyProgress
+    phase: progress
+    policy: {actor: human_or_scoped_agent, scope: strategy, capability: 'progress:read', effect: read}
+    annotations: {readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false}
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required: [strategyId]
+      properties:
+        strategyId: {$ref: openapi.yaml#/components/schemas/Id}
+        cursor: {$ref: openapi.yaml#/components/schemas/Cursor}
+        limit: {type: integer, minimum: 1, maximum: 100, default: 30}
+    argumentBindings: {strategyId: 'path:strategyId', cursor: 'query:cursor', limit: 'query:limit'}
+    outputSchema:
+      type: object
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [ok, result]
+        properties:
+          ok: {const: true}
+          result: {$ref: openapi.yaml#/components/schemas/StrategyProgressPage}
+      - type: object
+        additionalProperties: false
+        required: [ok, problem]
+        properties:
+          ok: {const: false}
+          problem: {$ref: openapi.yaml#/components/schemas/Problem}
+    uiRoute: strategy-progress
+  teamseed_get_measure:
+    description: Read a measure’s target in force and its latest observation with that observation’s original target
+    audience: product
+    operationId: getMeasure
+    phase: progress
+    policy: {actor: human_or_scoped_agent, scope: measure, capability: 'progress:read', effect: read}
+    annotations: {readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false}
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required: [measureId]
+      properties:
+        measureId: {$ref: openapi.yaml#/components/schemas/Id}
+    argumentBindings: {measureId: 'path:measureId'}
+    outputSchema:
+      type: object
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [ok, result]
+        properties:
+          ok: {const: true}
+          result: {$ref: openapi.yaml#/components/schemas/Measure}
+      - type: object
+        additionalProperties: false
+        required: [ok, problem]
+        properties:
+          ok: {const: false}
+          problem: {$ref: openapi.yaml#/components/schemas/Problem}
+    uiRoute: measure
+  teamseed_list_observations:
+    description: Read permitted observations with the original target and strategy edition for each observation
+    audience: product
+    operationId: listObservations
+    phase: progress
+    policy: {actor: human_or_scoped_agent, scope: measure, capability: 'progress:read', effect: read}
+    annotations: {readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false}
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required: [measureId]
+      properties:
+        measureId: {$ref: openapi.yaml#/components/schemas/Id}
+        cursor: {$ref: openapi.yaml#/components/schemas/Cursor}
+        limit: {type: integer, minimum: 1, maximum: 100, default: 30}
+    argumentBindings: {measureId: 'path:measureId', cursor: 'query:cursor', limit: 'query:limit'}
+    outputSchema:
+      type: object
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [ok, result]
+        properties:
+          ok: {const: true}
+          result: {$ref: openapi.yaml#/components/schemas/ObservationPage}
+      - type: object
+        additionalProperties: false
+        required: [ok, problem]
+        properties:
+          ok: {const: false}
+          problem: {$ref: openapi.yaml#/components/schemas/Problem}
+    uiRoute: measure
+  teamseed_get_action:
+    description: Read the action and its governing strategy link
+    audience: product
+    operationId: getAction
+    phase: progress
+    policy: {actor: human_or_scoped_agent, scope: action, capability: 'progress:read', effect: read}
+    annotations: {readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false}
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required: [actionId]
+      properties:
+        actionId: {$ref: openapi.yaml#/components/schemas/Id}
+    argumentBindings: {actionId: 'path:actionId'}
+    outputSchema:
+      type: object
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [ok, result]
+        properties:
+          ok: {const: true}
+          result: {$ref: openapi.yaml#/components/schemas/Action}
+      - type: object
+        additionalProperties: false
+        required: [ok, problem]
+        properties:
+          ok: {const: false}
+          problem: {$ref: openapi.yaml#/components/schemas/Problem}
+    uiRoute: action
+  teamseed_list_action_updates:
+    description: Read authorized progress history for the action
+    audience: product
+    operationId: listActionUpdates
+    phase: progress
+    policy: {actor: human_or_scoped_agent, scope: action, capability: 'progress:read', effect: read}
+    annotations: {readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false}
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required: [actionId]
+      properties:
+        actionId: {$ref: openapi.yaml#/components/schemas/Id}
+        cursor: {$ref: openapi.yaml#/components/schemas/Cursor}
+        limit: {type: integer, minimum: 1, maximum: 100, default: 30}
+    argumentBindings: {actionId: 'path:actionId', cursor: 'query:cursor', limit: 'query:limit'}
+    outputSchema:
+      type: object
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [ok, result]
+        properties:
+          ok: {const: true}
+          result: {$ref: openapi.yaml#/components/schemas/ActionUpdatePage}
+      - type: object
+        additionalProperties: false
+        required: [ok, problem]
+        properties:
+          ok: {const: false}
+          problem: {$ref: openapi.yaml#/components/schemas/Problem}
+    uiRoute: action
+  teamseed_record_observation:
+    description: Record an observation and snapshot the strategy edition and target in force at observedAt
+    audience: product
+    operationId: recordObservation
+    phase: progress
+    policy: {actor: human_or_scoped_agent, scope: measure, capability: 'progress:update', effect: create}
+    annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false}
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required: [measureId, value, observedAt, evidence, idempotencyKey]
+      properties:
+        measureId: {$ref: openapi.yaml#/components/schemas/Id}
+        value: {$ref: openapi.yaml#/components/schemas/Decimal}
+        observedAt:
+          $ref: openapi.yaml#/components/schemas/Timestamp
+          description: When the value was observed. The server uses this instant to resolve its historical target.
+        evidence: {type: array, items: {$ref: openapi.yaml#/components/schemas/TargetRef}, maxItems: 25}
+        idempotencyKey:
+          type: string
+          minLength: 16
+          maxLength: 128
+          pattern: ^[A-Za-z0-9_-]+$
+    argumentBindings: {measureId: 'path:measureId', value: 'body:value', observedAt: 'body:observedAt', evidence: 'body:evidence',
+      idempotencyKey: 'header:Idempotency-Key'}
+    outputSchema:
+      type: object
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [ok, result]
+        properties:
+          ok: {const: true}
+          result: {$ref: openapi.yaml#/components/schemas/Observation}
+      - type: object
+        additionalProperties: false
+        required: [ok, problem]
+        properties:
+          ok: {const: false}
+          problem: {$ref: openapi.yaml#/components/schemas/Problem}
+    uiRoute: measure
+  teamseed_update_action:
+    description: Record attributed progress on an authorized action
+    audience: product
+    operationId: updateAction
+    phase: progress
+    policy: {actor: human_or_scoped_agent, scope: action, capability: 'progress:update', effect: write}
+    annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false}
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required: [actionId, expectedRevision, state, note, evidence, idempotencyKey]
+      properties:
+        actionId: {$ref: openapi.yaml#/components/schemas/Id}
+        expectedRevision: {$ref: openapi.yaml#/components/schemas/Revision}
+        state: {$ref: openapi.yaml#/components/schemas/ActionState}
+        note: {$ref: openapi.yaml#/components/schemas/Explanation}
+        evidence: {type: array, items: {$ref: openapi.yaml#/components/schemas/TargetRef}, maxItems: 25}
+        idempotencyKey:
+          type: string
+          minLength: 16
+          maxLength: 128
+          pattern: ^[A-Za-z0-9_-]+$
+    argumentBindings: {actionId: 'path:actionId', expectedRevision: 'body:expectedRevision', state: 'body:state',
+      note: 'body:note', evidence: 'body:evidence', idempotencyKey: 'header:Idempotency-Key'}
+    outputSchema:
+      type: object
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [ok, result]
+        properties:
+          ok: {const: true}
+          result: {$ref: openapi.yaml#/components/schemas/ActionUpdate}
+      - type: object
+        additionalProperties: false
+        required: [ok, problem]
+        properties:
+          ok: {const: false}
+          problem: {$ref: openapi.yaml#/components/schemas/Problem}
+    uiRoute: action
