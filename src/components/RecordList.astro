@@ -1,0 +1,10 @@
+---
+const { records, empty = "No records match." } = Astro.props;
+---
+{records.length ? <ul class="list">
+  {records.map((record) => <li>
+    <a href={record.path ?? record.publicPath}>{record.title}</a>
+    {record.type && <span class="meta"> · {record.type}</span>}
+    {record.summary && <p>{record.summary}</p>}
+  </li>)}
+</ul> : <p>{empty}</p>}

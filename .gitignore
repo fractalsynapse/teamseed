@@ -12,3 +12,9 @@ context/
 Thumbs.db
 *.swp
 *.swo
+
+# Teamseed local runtime
+node_modules/
+.astro/
+dist/
+.teamseed/

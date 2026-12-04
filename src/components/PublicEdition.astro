@@ -1,0 +1,22 @@
+---
+import Page from "../layouts/Page.astro";
+import { getRuntime } from "../server/runtime.mjs";
+import { markdown, pageResult } from "../server/page.mjs";
+
+const { slug, versionId, context } = Astro.props;
+const runtime = getRuntime();
+const { value, error } = pageResult(context, () => runtime.run("getPublicRecord", null, { path: { slug }, query: { versionId } }));
+---
+<Page title={value?.title ?? "Public record unavailable"} sandbox={runtime.config.sandbox}>
+  <a href="/record">Public record</a>
+  {error ? <><h1>Public record unavailable</h1><p>{error}</p></> : <>
+    <h1>{value.title}</h1>
+    <p class="meta">Published <time datetime={value.publishedAt}>{value.publishedAt.slice(0, 10)}</time></p>
+    <p class="lede">{value.summary}</p>
+    <article class="panel reading" set:html={markdown(value.bodyMarkdown)} />
+    <p><a href={value.editionPath}>Link to this published edition</a></p>
+    {value.links.length > 0 && <section><h2>Related public records</h2><ul>
+      {value.links.map(link => <li><a href={link.path}>{link.title}</a></li>)}
+    </ul></section>}
+  </>}
+</Page>

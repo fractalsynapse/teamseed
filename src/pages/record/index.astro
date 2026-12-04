@@ -1,0 +1,21 @@
+---
+import Page from "../../layouts/Page.astro";
+import RecordList from "../../components/RecordList.astro";
+import { getRuntime } from "../../server/runtime.mjs";
+import { pageResult } from "../../server/page.mjs";
+
+const runtime = getRuntime();
+const q = Astro.url.searchParams.get("q") || undefined;
+const cursor = Astro.url.searchParams.get("cursor") || undefined;
+const { value, error } = pageResult(Astro, () => runtime.run("listPublicRecords", null, { query: { q, cursor } }));
+const next = value?.nextCursor && "?" + new URLSearchParams({ ...(q ? { q } : {}), cursor: value.nextCursor });
+---
+<Page title="Public record" sandbox={runtime.config.sandbox}>
+  <h1>Public record</h1>
+  <form class="inline actions" action="/record">
+    <label>Search published records<input name="q" type="search" value={q} maxlength="200" /></label>
+    <button type="submit">Search</button>
+  </form>
+  {error ? <p class="error">{error}</p> : <RecordList records={value.items} empty="No published records match." />}
+  {next && <a href={next}>More records</a>}
+</Page>

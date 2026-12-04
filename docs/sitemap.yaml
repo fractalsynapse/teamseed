@@ -1,0 +1,522 @@
+# Design draft. Teamseed browser routes and shared contract approval.
+contract: teamseed.sitemap
+version: 0.1.0-draft
+governance:
+  state: draft
+  appliesTo: [sitemap.yaml, openapi.yaml, mcp.yaml]
+  sources: [design.md, workflows.md]
+  lock:
+    approver: Authorized human Teamseed maintainer
+    status: pending_human_approval
+    record: >-
+      Record explicit human approval for the exact Git revision containing all three files. Store the reviewed
+      revision and common version in a durable approval record outside these files. The approval record establishes
+      the effective lock for the named bytes.
+    transition: >-
+      Use all three contracts together as the implementation baseline only after approval. Any content change
+      to the candidate requires review of the new exact revision.
+  afterLock:
+    requiresHumanApproval: true
+    appliesTo: >-
+      Every edit to any locked file, including compatible or generated edits and changes to this governance policy.
+    review: [Exact candidate revision, 'Changed routes, schemas, tools, authority, and side effects', Cross-contract
+        validation evidence, Compatibility assessment and migration or rollback where applicable]
+    enforcementAtImplementation: >-
+      Protect these three paths with required human maintainer review and dismiss stale approvals on revision
+      change. Verification and patch preparation may be automated. Approval always comes from an authorized human.
+    compatibleChanges: >-
+      Bump the shared contract version and preserve supported routes, IDs, and access semantics. Publish the reviewed
+      change record.
+    breakingChanges: >-
+      Review a new public version or explicit legacy alias with migration, overlap, retirement, and rollback.
+      Preserve archived editions and scope.
+references: {openapi: openapi.yaml, mcp: mcp.yaml, product: design.md, service: workflows.md}
+address:
+  origin: The active Teamseed deployment origin is part of every address.
+  placeholders: >-
+    Braces mark complete encoded path segments. Resolve IDs on the active origin. Only public record routes use
+    slugs. IDs convey identity and never grant access.
+  precedence: >-
+    Match static routes first and reserve colliding identifiers. Resolve role and permission before loading private
+    data.
+  access: {public: Approved public content only, signed_in: Valid Teamseed session with permitted account or workspace
+      context, record_policy: 'Resolve the actor, scope, capability, and exact resource policy', authorized_operator: Explicit
+      operation-level human authority, authentication_entry: Resolve identity provider and stored intent, verified_handoff: Verify
+      native callback and browser-bound intent}
+  signIn: >-
+    When authorized, open the requested page directly. With no current session, resume through a verified provider.
+    Existing customers and suppliers can use configured Platfolio sign-in. Employee and investor invitations use
+    Teamseed-managed sign-in. Identity alone confers no chamber membership.
+  continuations: >-
+    Use a short-lived browser-bound server record containing an allowlisted route ID and permitted parameters.
+    Recheck target authority after sign-in. If hidden, use a generic unavailable state. Retain invitation handles
+    only through a verified proof flow.
+  allowedContinuationTargets: [workspace, team, search, account, notices, invitations, invitation, membership-request,
+    knowledge, document-new, document, document-version, document-revision, governance, proposals, proposal, proposal-review,
+    ballots, ballot, vote-receipt, decisions, decision, chambers, chamber, progress, measures, measure, actions,
+    action, strategy-progress, administration, admin-memberships, admin-member, admin-authority, admin-identity,
+    admin-policies, admin-publications, publication-preview, agent-grants, admin-audit]
+navigation:
+  header: [workspace, search, notices, account]
+  public: [home, what-we-do, purpose, cooperative, public-record, get-involved]
+  anonymousAction: sign-in
+  sidebar: [workspace, knowledge, governance, progress, administration]
+  governance: [proposals, ballots, decisions, chambers]
+  progress: [measures, actions]
+  account: [account, invitations, membership-request, notices, agent-grants]
+  administration: [admin-memberships, admin-authority, admin-identity, admin-policies, admin-publications, admin-audit]
+  continuation: {operations: [createContinuation], usage: Resume the exact authorized task through SSO}
+  search: {operations: [search, listPublicRecords], selection: Open the canonical result in its authorized scope,
+    compact: Reuse the wide-layout capabilities}
+routes:
+  home:
+    label: Fractal Synapse
+    path: /
+    role: visitor
+    access: public
+    operations: [getPublicSite, listPublicRecords]
+    primaryAction: {label: Get involved, to: get-involved}
+  what-we-do:
+    label: What we do
+    path: /what-we-do
+    parent: home
+    role: visitor
+    access: public
+    operations: [getPublicSite]
+  purpose:
+    label: Purpose
+    path: /purpose
+    parent: home
+    role: visitor
+    access: public
+    operations: [listPublicRecords]
+    roleNotes: >-
+      Filter published purpose and objectives and link only to their authorized public relations.
+  cooperative:
+    label: Cooperative
+    path: /cooperative
+    parent: home
+    role: visitor
+    access: public
+    operations: [getPublicSite, listPublicRecords]
+    primaryAction: {label: Explore membership, to: membership}
+  membership:
+    label: Membership
+    path: /cooperative/membership
+    parent: cooperative
+    role: visitor
+    access: public
+    operations: [getPublicSite]
+    primaryAction: {label: Get involved, to: get-involved}
+  public-record:
+    label: Public record
+    path: /record
+    parent: home
+    role: visitor
+    access: public
+    operations: [listPublicRecords]
+  public-edition:
+    label: Published record
+    path: /record/{slug}
+    parent: public-record
+    role: visitor
+    access: public
+    operations: [getPublicRecord]
+  public-version:
+    label: Published edition
+    path: /record/{slug}/versions/{versionId}
+    parent: public-edition
+    role: visitor
+    access: public
+    operations: [getPublicRecord]
+    roleNotes: >-
+      Bind the route’s versionId to the API query. Preserve exact edition identity and publication visibility.
+    navigation: false
+  get-involved:
+    label: Get involved
+    path: /get-involved
+    parent: home
+    role: visitor
+    access: public
+    operations: [getPublicSite, createContinuation]
+    roleNotes: >-
+      Choose the relevant public contact or membership path. Store the authorized continuation where sign-in is
+      needed.
+  sign-in:
+    label: Sign in
+    path: /sign-in
+    parent: home
+    role: visitor
+    access: authentication_entry
+    operations: [createContinuation, getSession]
+    roleNotes: >-
+      Reuse a current session. Resolve the intended provider and return intent. Show Teamseed-managed sign-in
+      and verified Platfolio broker when available.
+  identity-return:
+    label: Identity return
+    path: /auth/oidc/callback
+    parent: sign-in
+    role: visitor
+    access: verified_handoff
+    operations: []
+    roleNotes: >-
+      Native OIDC callback. Verify the identity response and one-use state before resuming the allowlisted route.
+      Keep provider and OAuth data out of the destination URL.
+    navigation: false
+  account-recovery:
+    label: Recover sign-in
+    path: /sign-in/recovery
+    parent: sign-in
+    role: visitor
+    access: authentication_entry
+    operations: [createContinuation]
+    roleNotes: >-
+      Delegate recovery to the corresponding identity provider and resume the original authorized task.
+    navigation: false
+  workspace:
+    label: Home
+    path: /work
+    parent: home
+    role: participant
+    access: signed_in
+    operations: [getSession, getWorkHome, listTeams]
+    roleNotes: >-
+      Show a scoped next action in a pending account. Active participants see only tasks they can act on. Link
+      directly to the relevant ballot, proposal, or action.
+  team:
+    label: Team
+    path: /work/teams/{teamId}
+    parent: workspace
+    role: participant
+    access: record_policy
+    operations: [getTeam, listDocuments, search]
+    roleNotes: >-
+      Keep the team filter on related Knowledge and Search views.
+    navigation: false
+  search:
+    label: Search
+    path: /work/search
+    parent: workspace
+    role: participant
+    access: signed_in
+    operations: [search]
+    roleNotes: >-
+      Keep the query and filter in the URL. Results open canonical authorized locations.
+    navigation: false
+  account:
+    label: Account
+    path: /work/account
+    parent: workspace
+    role: participant
+    access: signed_in
+    operations: [getSession, beginIdentityLink, unlinkIdentity, getNoticePreferences, saveNoticePreferences]
+  notices:
+    label: Notices
+    path: /work/account/notices
+    parent: account
+    role: participant
+    access: signed_in
+    operations: [listNotices, markNoticeRead]
+  invitations:
+    label: Invitations
+    path: /work/account/invitations
+    parent: account
+    role: participant
+    access: signed_in
+    operations: [listInvitations]
+  invitation:
+    label: Review invitation
+    path: /work/account/invitations/{invitationId}
+    parent: invitations
+    role: participant
+    access: record_policy
+    operations: [getInvitation, acceptInvitation]
+    navigation: false
+  membership-request:
+    label: Membership request
+    path: /work/account/membership
+    parent: account
+    role: participant
+    access: signed_in
+    operations: [getSession, requestMembership]
+  knowledge:
+    label: Knowledge
+    path: /work/knowledge
+    parent: workspace
+    role: participant
+    access: record_policy
+    operations: [listDocuments]
+    primaryAction: {label: New document, to: document-new}
+  document-new:
+    label: New document
+    path: /work/knowledge/new
+    parent: knowledge
+    role: participant
+    access: record_policy
+    operations: [createDocument, createDocumentVersion, createProposal, sendProposalForReview]
+    navigation: false
+  document:
+    label: Official document
+    path: /work/knowledge/{documentId}
+    parent: knowledge
+    role: participant
+    access: record_policy
+    operations: [getDocument, listDocumentVersions, listMeasures, createPublicationPreview]
+  document-version:
+    label: Document edition
+    path: /work/knowledge/{documentId}/versions/{versionId}
+    parent: document
+    role: participant
+    access: record_policy
+    operations: [getDocumentVersion, compareDocumentVersions, listMeasures, createPublicationPreview]
+    navigation: false
+  document-revision:
+    label: Propose revision
+    path: /work/knowledge/{documentId}/revise
+    parent: document
+    role: participant
+    access: record_policy
+    operations: [getDocument, listMeasures, createDocumentVersion, createProposal, sendProposalForReview]
+    roleNotes: >-
+      Reuse the effective base and its related records. Show inline comparison and preserve saved text when the
+      base changes. Edit a measure target as part of the strategy candidate and show the change in the comparison.
+    navigation: false
+  governance:
+    label: Governance
+    path: /work/governance
+    parent: workspace
+    role: participant
+    access: record_policy
+    operations: [listProposals, listBallots, listDecisions, listChambers]
+  proposals:
+    label: Proposals
+    path: /work/governance/proposals
+    parent: governance
+    role: participant
+    access: record_policy
+    operations: [listProposals]
+  proposal:
+    label: Proposal
+    path: /work/governance/proposals/{proposalId}
+    parent: proposals
+    role: participant
+    access: record_policy
+    operations: [getProposal, listMeasures, listArguments, postArgument, moderateArgument]
+    roleNotes: >-
+      Open comparisons and arguments without leaving the proposal. Show changed targets alongside the base and
+      candidate. Follow the exact pinned ballot or decision from this page.
+  proposal-review:
+    label: Review proposal
+    path: /work/governance/proposals/{proposalId}/review
+    parent: proposal
+    role: participant
+    access: record_policy
+    operations: [getProposal, listMeasures, listProposalReviewNotes, requestProposalChanges, openDeliberation, replaceProposalCandidate,
+      createDocumentVersion, sendProposalForReview, listVotingPolicies, getVotingPolicy, openBallot]
+    roleNotes: >-
+      Use this human handoff for an agent-authored draft. A review or transition identifies the candidate and
+      allowed next action.
+    navigation: false
+  ballots:
+    label: Ballots
+    path: /work/governance/ballots
+    parent: governance
+    role: participant
+    access: record_policy
+    operations: [listBallots]
+  ballot:
+    label: Review ballot
+    path: /work/governance/ballots/{ballotId}
+    parent: ballots
+    role: participant
+    access: record_policy
+    operations: [getBallot, castVote, cancelBallot, finalizeBallot]
+    roleNotes: >-
+      Give a visible comparison or its link, eligible capacity, close time and permitted choices. Cast from the
+      same review surface; show the confirmed receipt without an intermediate success page.
+  vote-receipt:
+    label: Vote receipt
+    path: /work/governance/ballots/{ballotId}/receipts/{receiptId}
+    parent: ballot
+    role: participant
+    access: record_policy
+    operations: [getVoteReceipt]
+    navigation: false
+  decisions:
+    label: Decisions
+    path: /work/governance/decisions
+    parent: governance
+    role: participant
+    access: record_policy
+    operations: [listDecisions]
+  decision:
+    label: Decision
+    path: /work/governance/decisions/{decisionId}
+    parent: decisions
+    role: participant
+    access: record_policy
+    operations: [getDecision, createPublicationPreview]
+  chambers:
+    label: Chambers
+    path: /work/governance/chambers
+    parent: governance
+    role: participant
+    access: record_policy
+    operations: [listChambers]
+  chamber:
+    label: Chamber
+    path: /work/governance/chambers/{chamberId}
+    parent: chambers
+    role: participant
+    access: record_policy
+    operations: [getChamber]
+  progress:
+    label: Progress
+    path: /work/progress
+    parent: workspace
+    role: participant
+    access: record_policy
+    operations: [listMeasures, listActions]
+  measures:
+    label: Measures
+    path: /work/progress/measures
+    parent: progress
+    role: participant
+    access: record_policy
+    operations: [listMeasures]
+    roleNotes: Show the current target from the strategy edition in force.
+  measure:
+    label: Measure
+    path: /work/progress/measures/{measureId}
+    parent: measures
+    role: participant
+    access: record_policy
+    operations: [getMeasure, listObservations, recordObservation]
+    roleNotes: >-
+      Show the current target with its governing edition. Show the stored target and source edition next to each
+      historical observation. Preserve the observed date when a late entry is saved.
+  actions:
+    label: Actions
+    path: /work/progress/actions
+    parent: progress
+    role: participant
+    access: record_policy
+    operations: [listActions]
+  action:
+    label: Action
+    path: /work/progress/actions/{actionId}
+    parent: actions
+    role: participant
+    access: record_policy
+    operations: [getAction, listActionUpdates, updateAction]
+  strategy-progress:
+    label: Strategy progress
+    path: /work/knowledge/{documentId}/progress
+    parent: document
+    role: participant
+    access: record_policy
+    operations: [getDocument, getStrategyProgress, createMeasure, createAction]
+    roleNotes: >-
+      The document must be a strategy. Resolve its document ID as strategyId before binding progress operations.
+      Register new measures here and set their targets through the strategy revision.
+    navigation: false
+  administration:
+    label: Administration
+    path: /work/admin
+    parent: workspace
+    role: operator
+    access: authorized_operator
+    operations: [getSession]
+  admin-memberships:
+    label: Memberships
+    path: /work/admin/memberships
+    parent: administration
+    role: operator
+    access: authorized_operator
+    operations: [listMemberships, createInvitation, listManagedInvitations, revokeInvitation]
+  admin-member:
+    label: Membership review
+    path: /work/admin/memberships/{membershipId}
+    parent: admin-memberships
+    role: operator
+    access: authorized_operator
+    operations: [getMembership, decideMembership, listRepresentations, createRepresentation, revokeRepresentation]
+  admin-authority:
+    label: Authority
+    path: /work/admin/authority
+    parent: administration
+    role: operator
+    access: authorized_operator
+    operations: [listAuthorityGrants, createAuthorityGrant, revokeAuthorityGrant]
+  admin-identity:
+    label: Identity connections
+    path: /work/admin/identity
+    parent: administration
+    role: operator
+    access: authorized_operator
+    operations: [listIdentityConnections, saveIdentityConnection, verifyIdentityConnection, disableIdentityConnection]
+  admin-policies:
+    label: Voting policies
+    path: /work/admin/policies
+    parent: administration
+    role: operator
+    access: authorized_operator
+    operations: [listVotingPolicies, getVotingPolicy, evaluateVotingPolicy]
+    roleNotes: >-
+      Open a policy document revision for proposed changes. Preview a sample electorate independently of binding
+      decisions.
+  admin-publications:
+    label: Publications
+    path: /work/admin/publications
+    parent: administration
+    role: operator
+    access: authorized_operator
+    operations: [listPublications, createPublicationPreview, withdrawEdition]
+  publication-preview:
+    label: Preview public edition
+    path: /work/admin/publications/previews/{previewId}
+    parent: admin-publications
+    role: operator
+    access: authorized_operator
+    operations: [getPublicationPreview, publishEdition]
+    navigation: false
+  agent-grants:
+    label: Agent grants
+    path: /work/account/agents
+    parent: account
+    role: participant
+    access: record_policy
+    operations: [listAgentGrants, createAgentGrant, revokeAgentGrant]
+  admin-audit:
+    label: Audit
+    path: /work/admin/audit
+    parent: administration
+    role: operator
+    access: authorized_operator
+    operations: [listAuditEvents]
+workflowReview:
+  discoverAndAccess: [home, purpose, public-edition, get-involved, sign-in, identity-return, invitation, membership-request]
+  readAndCite: [knowledge, document, document-version, search, public-version]
+  proposeAndDeliberate: [document-revision, document-new, proposal, proposal-review]
+  voteAndDecide: [workspace, proposal-review, ballot, vote-receipt, decision]
+  publish: [decision, document-version, admin-publications, publication-preview, public-edition]
+  progress: [workspace, measures, measure, actions, action, strategy-progress]
+  manageAuthority: [account, chamber, admin-memberships, admin-member, admin-authority, admin-identity, admin-policies,
+    admin-audit]
+  delegateAndResume: [agent-grants, proposal-review, document-version, action]
+legacy:
+  purpose: Greenfield baseline. The mockup paths are review fixtures.
+  aliases: []
+  fallback: Use a generic unavailable page when the private record or exact public edition cannot be resolved
+    safely.
+acceptance:
+- A visitor reaches the exact public edition without signing in.
+- An active supplier from Platfolio resumes the requested ballot. A pending participant receives a next step without
+  private record details.
+- The writer, voter, and authorized agent can identify the exact candidate and edition in force from separate
+  entries.
+- The authorized human casts on the reviewed ballot and reads one receipt, including after retry.
+- Public preview, publish, and read agree on the projection, and changing an edition invalidates stale approval.
+- An agent draft opens in the human review route with the same candidate and expected authority.
+- Supplier onboarding shows a 15-business-day target until v4 takes effect, then 10. An observation made under v3
+  keeps the 15-day target and its v3 citation, including when entered after v4 takes effect.
