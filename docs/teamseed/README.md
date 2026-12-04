@@ -14,6 +14,10 @@ This package defines the interfaces before application development. The product 
 | Shared records, HTTP routes, and agent commands | [OpenAPI](../openapi.yaml) · [MCP catalog](../mcp.yaml) · [Interface overview](interface-contract.md) |
 | Identity, review decisions, and delivery order | This page |
 
+## Approved public design baseline
+
+The maintainer approved the public design on December 3, 2026. Git revision `e08f623de898a6c4370ea7da562fbc408421050f` pins the public pages, 404 fallback, anonymous authentication mockups, palette, and the public portions of the design and workflow guides. Changes to this baseline require human approval. The authenticated studies remain drafts for the next review. The sitemap, OpenAPI specification, and MCP catalog have their own pinned revision. [Mockup index](../mockups/README.md) · [Interface contract lock](../contract-lock.json)
+
 ## One scenario across all three interfaces
 
 In the sample fixture, Fractal Synapse wants to make supplier participation easier. The **Supplier onboarding** strategy has an official version (v3) and a proposed revision (v4). The revision would change the target from 15 to 10 business days. The proposal links to the objective and the measure, shows the exact change, and keeps the arguments for and against with the candidate. The open vote points at v4. The strategy still shows v3 as in force. Adoption would make v4 effective on the recorded date. Publishing would expose its authorized public content.
