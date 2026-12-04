@@ -5,25 +5,56 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Teamseed design mockups</title>
 <script>
-  const screen = new URLSearchParams(location.search).get('screen');
-  if (['document', 'proposal', 'sign-in'].includes(screen)) {
+  const params = new URLSearchParams(location.search);
+  const screen = params.get('screen');
+  if (['document', 'proposal', 'sign-in', 'work'].includes(screen)) {
     document.documentElement.dataset.screen = screen;
   }
+  if (params.get('theme') === 'dark') document.documentElement.dataset.theme = 'dark';
 </script>
 <style>
   :root {
     --paper: #f7f5ee;
     --surface: #fffefa;
+    --subtle: #f1f1e9;
+    --raised: #fffefa;
     --ink: #182a23;
     --secondary: #4f6258;
     --pine: #245843;
+    --pine-hover: #1d4937;
+    --on-pine: #fffefa;
     --green: #e3f0e5;
+    --green-soft: #eaf1e7;
+    --green-border: #c9d9c9;
+    --neutral: #e9eae1;
     --ochre: #774509;
     --pale-ochre: #fbedd4;
     --line: #d7ddd4;
+    --control: #758278;
     --focus: #2959a3;
     --sans: system-ui, sans-serif;
     --serif: "Bitstream Charter", Georgia, serif;
+  }
+  [data-theme="dark"] {
+    color-scheme: dark;
+    --paper: #17221d;
+    --surface: #1f2f27;
+    --subtle: #24382e;
+    --raised: #293b32;
+    --ink: #ebf3ec;
+    --secondary: #b8c8bc;
+    --pine: #b5dfbf;
+    --pine-hover: #c8ecd1;
+    --on-pine: #14291d;
+    --green: #2e4a39;
+    --green-soft: #253c30;
+    --green-border: #456252;
+    --neutral: #2d4036;
+    --ochre: #f3cc91;
+    --pale-ochre: #503820;
+    --line: #40564a;
+    --control: #8da197;
+    --focus: #a8c9ff;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.55 var(--sans); }
@@ -31,9 +62,10 @@
   h1, h2 { font-family: var(--serif); font-weight: 400; line-height: 1.04; }
   h3 { line-height: 1.3; }
   a { color: var(--pine); text-underline-offset: 4px; }
-  a:focus-visible, summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
+  :is(a, summary, button, [tabindex="-1"]):focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
   .screen { display: none; }
   [data-screen="public"] .screen-public,
+  [data-screen="work"] .screen-work,
   [data-screen="document"] .screen-document,
   [data-screen="proposal"] .screen-proposal,
   [data-screen="sign-in"] .screen-sign-in { display: block; }
@@ -54,8 +86,10 @@
   .public-hero h1 em { color: var(--pine); font-weight: 400; }
   .public-hero > div:first-child > p { color: var(--secondary); font-size: 19px; max-width: 47ch; margin-top: 23px; }
   .links { display: flex; flex-wrap: wrap; gap: 12px 21px; align-items: center; margin-top: 27px; }
-  .button { display: inline-flex; min-height: 44px; justify-content: center; align-items: center; gap: 16px; border-radius: 6px; padding: 10px 16px; background: var(--pine); color: var(--surface); font-size: 14px; font-weight: 700; text-decoration: none; }
+  .button { display: inline-flex; min-height: 44px; justify-content: center; align-items: center; gap: 16px; border: 0; border-radius: 6px; padding: 10px 16px; background: var(--pine); color: var(--on-pine); font: 700 14px/1.55 var(--sans); text-decoration: none; cursor: pointer; }
+  .button:hover { background: var(--pine-hover); }
   .button-light { background: var(--surface); border: 1px solid var(--pine); color: var(--pine); }
+  .button-light:hover { background: var(--green); }
   .text-link { font-weight: 660; }
   .process { position: relative; overflow: hidden; padding: 36px 38px 38px; background: #203f32; color: #f6f5ed; border-radius: 12px; }
   .process:before { position: absolute; inset: 0; content: ""; background-image: linear-gradient(#ffffff0f 1px, transparent 1px), linear-gradient(90deg, #ffffff0f 1px, transparent 1px); background-size: 24px 24px; pointer-events: none; mask-image: linear-gradient(120deg, transparent 24%, #000); }
@@ -82,7 +116,7 @@
   .workspace-profile { display: flex; align-items: center; gap: 11px; color: var(--secondary); font-size: 13px; }
   .profile-mark { display: grid; place-items: center; width: 31px; height: 31px; border-radius: 50%; background: var(--green); color: var(--pine); font-size: 11px; font-weight: 700; }
   .layout { min-height: calc(100vh - 66px); display: grid; grid-template-columns: 218px minmax(0, 1fr); }
-  .side { padding: 31px 18px; border-right: 1px solid var(--line); background: #f1f1e9; }
+  .side { padding: 31px 18px; border-right: 1px solid var(--line); background: var(--subtle); }
   .side p { font-size: 12px; font-weight: 700; color: var(--secondary); margin: 0 12px 12px; }
   .side a { display: flex; align-items: center; min-height: 42px; color: var(--ink); margin-block: 5px; padding: 8px 11px; border-radius: 6px; text-decoration: none; font-size: 14px; }
   .side a[aria-current="page"] { background: var(--green); color: var(--pine); font-weight: 710; box-shadow: inset 2px 0 var(--pine); }
@@ -97,7 +131,7 @@
   .status-line { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; color: var(--secondary); font-size: 13px; }
   .pill { display: inline-flex; align-items: center; border-radius: 4px; padding: 3px 8px; font-size: 12px; line-height: 1.5; font-weight: 710; color: var(--pine); background: var(--green); }
   .pill-warm { color: var(--ochre); background: var(--pale-ochre); }
-  .pill-neutral { color: var(--ink); background: #e9eae1; }
+  .pill-neutral { color: var(--ink); background: var(--neutral); }
   .tabs { display: flex; overflow: auto; gap: 23px; border-bottom: 1px solid var(--line); margin: 22px 0; }
   .tabs a { display: inline-flex; align-items: center; min-height: 43px; white-space: nowrap; font-size: 14px; padding: 3px 0 0; color: var(--secondary); text-decoration: none; border-bottom: 2px solid transparent; }
   .tabs a[aria-current="page"] { color: var(--pine); border-color: var(--pine); font-weight: 710; }
@@ -120,21 +154,33 @@
   .related dd, .revision-list a { font-size: 14px; }
   .revision-list div { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .revision-list div:last-child, .related dl div:last-child { padding-bottom: 0; }
-  .callout { background: #eaf1e7; border-color: #c9d9c9; }
-  .callout .text-link { display: inline-block; margin-top: 9px; }
+  .callout { background: var(--green-soft); border-color: var(--green-border); }
+  .callout h3 { margin-top: 10px; }
   .compare-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 13px; }
-  .compare-card { padding: 14px 15px; border: 1px solid var(--line); border-radius: 6px; background: #f3f3ec; }
-  .compare-card:last-child { background: var(--green); border-color: #c9d9c9; }
+  .compare-card { padding: 14px 15px; border: 1px solid var(--line); border-radius: 6px; background: var(--subtle); }
+  .compare-card:last-child { background: var(--green); border-color: var(--green-border); }
   .compare-card p { color: var(--ink); font-family: var(--serif); font-size: 17px; }
   .argument-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 13px; }
   .argument { border: 1px solid var(--line); border-radius: 6px; padding: 14px 15px; }
   .argument h3 { margin-block: 9px 6px; }
   .argument .byline { font-size: 12px; margin-top: 11px; }
-  .vote-panel { background: #eaf1e7; border-color: #c9d9c9; }
-  .vote-panel .button { width: 100%; margin-top: 14px; }
+  .vote-panel { background: var(--green-soft); border-color: var(--green-border); scroll-margin: 12px; }
+  .vote-panel .button { width: 100%; margin-top: 12px; }
   .vote-panel dl { margin-block: 12px 2px; }
-  .vote-panel dl div { padding: 8px 0; border-top: 1px solid #c9d9c9; }
+  .vote-panel dl div { padding: 8px 0; border-top: 1px solid var(--green-border); }
   .vote-panel dd { font-size: 14px; font-weight: 630; }
+  .ballot-choices { min-width: 0; margin: 8px 0 0; padding: 0; border: 0; }
+  .ballot-choices legend { margin-bottom: 4px; font-size: 13px; font-weight: 700; }
+  .ballot-choices label { display: flex; min-height: 44px; align-items: center; gap: 10px; padding: 8px 10px; margin-top: 5px; border: 1px solid var(--control); border-radius: 6px; background: var(--surface); cursor: pointer; }
+  .ballot-choices label:has(input:checked) { background: var(--green); }
+  .ballot-choices label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .ballot-choices input { accent-color: var(--pine); margin: 0; }
+  .ballot-receipt { margin-top: 16px; padding: 12px; border: 1px solid var(--green-border); border-radius: 6px; background: var(--surface); }
+  .work-queue { margin-top: 25px; }
+  .work-queue h2 { margin-bottom: 12px; }
+  .task-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 15px; border-top: 1px solid var(--line); }
+  .task-row:last-child { padding-bottom: 0; }
+  .task-row .button { flex: none; }
   .sign-in-main { width: min(100% - 36px, 480px); margin: clamp(28px, 9vh, 100px) auto; padding: 32px; }
   .sign-in-main h1 { font-size: clamp(40px, 8vw, 52px); letter-spacing: -.035em; }
   .sign-in-main .button { width: 100%; margin-top: 17px; }
@@ -142,7 +188,6 @@
   .sign-in-main .small { margin-top: 5px; }
   .sign-in-main .leading { margin: 13px 0 23px; }
   .sign-in-main .help { padding-top: 17px; margin-top: 22px; border-top: 1px solid var(--line); }
-  .prototype-note { padding-top: 12px; }
   @media (max-width: 1030px) {
     .public-wrap { width: calc(100% - 72px); }
     .public-hero { gap: 30px; }
@@ -164,7 +209,7 @@
     .workspace-profile { display: none; }
     .mobile-menu { display: block; position: relative; font-size: 13px; }
     .mobile-menu summary { padding: 10px 2px; color: var(--pine); cursor: pointer; }
-    .mobile-menu[open] nav { position: absolute; right: 0; z-index: 1; width: 170px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px; box-shadow: 0 8px 20px #182a231c; }
+    .mobile-menu[open] nav { position: absolute; right: 0; z-index: 1; width: 170px; background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 6px; box-shadow: 0 8px 20px #182a231c; }
     .mobile-menu nav a { display: flex; align-items: center; min-height: 44px; padding-inline: 8px; }
     .layout { display: block; }
     .side { display: none; }
@@ -179,6 +224,7 @@
     .panel h2 { font-size: 27px; }
     .measure strong { font-size: 20px; }
     .record-heading h2 { font-size: 31px; }
+    .task-row { align-items: start; flex-direction: column; gap: 10px; }
   }
 </style>
 </head>
@@ -261,27 +307,80 @@
     <main class="panel sign-in-main">
       <h1>Sign in to Teamseed</h1>
       <p class="leading">Access the cooperative’s documents, proposals, and decisions.</p>
-      <a class="button" href="?screen=document">Continue with Platfolio <span aria-hidden="true">↗</span></a>
+      <a class="button" href="?screen=work">Continue with Platfolio <span aria-hidden="true">↗</span></a>
       <p class="small">For customers and suppliers with a Platfolio account.</p>
-      <a class="button button-light" href="?screen=document">Use your Teamseed account</a>
+      <a class="button button-light" href="?screen=work">Use your Teamseed account</a>
       <p class="small">For employees and investors with a Teamseed invitation.</p>
       <p class="small help">You can review your membership status in Teamseed after you sign in.</p>
     </main>
   </div>
 
-  <div class="screen screen-document">
+  <div class="screen screen-work">
     <header class="workspace-top">
-      <a class="brand" href="?screen=public">
+      <a class="brand" href="?screen=work">
         <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span> Teamseed
       </a>
       <div class="workspace-profile"><span>Fractal Synapse</span><span class="profile-mark" aria-label="Avery Chen">AC</span></div>
       <details class="mobile-menu"><summary>Workspace menu</summary>
-        <nav aria-label="Compact workspace navigation"><a href="?screen=document">Knowledge</a><a href="?screen=proposal">Governance</a><a href="#measure">Progress</a><a href="?screen=public">Public site</a></nav>
+        <nav aria-label="Compact workspace navigation"><a href="?screen=work" aria-current="page">Home</a><a href="?screen=document">Knowledge</a><a href="?screen=proposal">Governance</a><a href="?screen=document#measure">Progress</a><a href="?screen=public">Public site</a></nav>
       </details>
     </header>
     <div class="layout">
       <nav class="side" aria-label="Workspace">
         <p>Fractal Synapse</p>
+        <a href="?screen=work" aria-current="page">Home</a>
+        <a href="?screen=document">Knowledge</a>
+        <a href="?screen=proposal">Governance</a>
+        <a href="?screen=document#measure">Progress</a>
+        <a href="?screen=public">Public site</a>
+      </nav>
+      <main class="content">
+        <div class="headline">
+          <div>
+            <div class="status-line"><span class="pill">Supplier member</span><span>Avery Chen</span></div>
+            <h1>Your work</h1>
+          </div>
+        </div>
+        <div class="columns work-queue">
+          <div class="stack">
+            <section class="panel">
+              <h2>Open ballots</h2>
+              <div class="task-row">
+                <div><h3>Shorter supplier onboarding</h3><p>Strategy v4 · Supplier chamber · Closes Dec 12 at 5:00 p.m. ET</p></div>
+                <a class="button" href="?screen=proposal#ballot">Review ballot <span aria-hidden="true">↗</span></a>
+              </div>
+            </section>
+            <section class="panel">
+              <h2>Your actions</h2>
+              <div class="task-row">
+                <div><h3>Review supplier application times</h3><p>Supplier onboarding · Due Dec 10</p></div>
+                <a class="text-link" href="?screen=document#measure">Open measure <span aria-hidden="true">↗</span></a>
+              </div>
+            </section>
+          </div>
+          <aside class="panel related" aria-label="Related records">
+            <h3>Current strategy</h3>
+            <dl><div><dt class="label">In force · Version 3</dt><dd><a href="?screen=document">Supplier onboarding</a></dd></div></dl>
+          </aside>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div class="screen screen-document">
+    <header class="workspace-top">
+      <a class="brand" href="?screen=work">
+        <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span> Teamseed
+      </a>
+      <div class="workspace-profile"><span>Fractal Synapse</span><span class="profile-mark" aria-label="Avery Chen">AC</span></div>
+      <details class="mobile-menu"><summary>Workspace menu</summary>
+        <nav aria-label="Compact workspace navigation"><a href="?screen=work">Home</a><a href="?screen=document" aria-current="page">Knowledge</a><a href="?screen=proposal">Governance</a><a href="#measure">Progress</a><a href="?screen=public">Public site</a></nav>
+      </details>
+    </header>
+    <div class="layout">
+      <nav class="side" aria-label="Workspace">
+        <p>Fractal Synapse</p>
+        <a href="?screen=work">Home</a>
         <a href="?screen=document" aria-current="page">Knowledge</a>
         <a href="?screen=proposal">Governance</a>
         <a href="#measure">Progress</a>
@@ -295,7 +394,7 @@
             <h1>Supplier onboarding</h1>
             <p class="sub">Give prospective suppliers a clear path to participate in the cooperative.</p>
           </div>
-          <a class="button button-light" href="#versions">Version history <span aria-hidden="true">↓</span></a>
+          <a class="button" href="?screen=proposal">Review proposal <span aria-hidden="true">↗</span></a>
         </div>
         <nav class="tabs" aria-label="Document sections">
           <a aria-current="page" href="#strategy-text">Document</a><a href="#related">Related records</a><a href="#measure">Measures</a><a href="#versions">Versions</a>
@@ -316,9 +415,8 @@
           <aside class="stack" aria-label="Related governance records">
             <section class="panel callout">
               <span class="pill pill-warm">Voting open</span>
-              <h3 style="margin-top: 10px">Shorter supplier onboarding</h3>
+              <h3>Shorter supplier onboarding</h3>
               <p class="small">Version 4 would change the target to 10 business days.</p>
-              <a class="text-link" href="?screen=proposal">Review proposal <span aria-hidden="true">↗</span></a>
             </section>
             <section class="panel related" id="related">
               <h3>Related records</h3>
@@ -344,17 +442,18 @@
 
   <div class="screen screen-proposal">
     <header class="workspace-top">
-      <a class="brand" href="?screen=public">
+      <a class="brand" href="?screen=work">
         <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span> Teamseed
       </a>
       <div class="workspace-profile"><span>Fractal Synapse</span><span class="profile-mark" aria-label="Avery Chen">AC</span></div>
       <details class="mobile-menu"><summary>Workspace menu</summary>
-        <nav aria-label="Compact workspace navigation"><a href="?screen=document">Knowledge</a><a href="?screen=proposal">Governance</a><a href="?screen=document#measure">Progress</a><a href="?screen=public">Public site</a></nav>
+        <nav aria-label="Compact workspace navigation"><a href="?screen=work">Home</a><a href="?screen=document">Knowledge</a><a href="?screen=proposal" aria-current="page">Governance</a><a href="?screen=document#measure">Progress</a><a href="?screen=public">Public site</a></nav>
       </details>
     </header>
     <div class="layout">
       <nav class="side" aria-label="Workspace">
         <p>Fractal Synapse</p>
+        <a href="?screen=work">Home</a>
         <a href="?screen=document">Knowledge</a>
         <a href="?screen=proposal" aria-current="page">Governance</a>
         <a href="?screen=document#measure">Progress</a>
@@ -400,18 +499,28 @@
             </section>
           </div>
           <aside class="stack" aria-label="Ballot and governing records">
-            <section class="panel vote-panel" id="ballot">
-              <h2>Ballot</h2>
+            <section class="panel vote-panel" id="ballot" aria-labelledby="ballot-title" tabindex="-1">
+              <h2 id="ballot-title">Ballot</h2>
               <dl>
-                <div><dt class="label">Voting on</dt><dd>Strategy v4</dd></div>
+                <div><dt class="label">Voting on</dt><dd><a href="#comparison">Strategy v4</a></dd></div>
                 <div><dt class="label">Closes</dt><dd>Dec 12, 2026 · 5:00 p.m. ET</dd></div>
                 <div><dt class="label">Your eligibility</dt><dd>Supplier chamber</dd></div>
                 <div><dt class="label">Voting rule</dt><dd>Supplier strategy policy · v1</dd></div>
               </dl>
-              <details>
-                <summary>Preview ballot choices</summary>
-                <p class="small">Approve v4, reject v4, or abstain. This mockup has no submission.</p>
-              </details>
+              <form id="demo-ballot">
+                <fieldset class="ballot-choices">
+                  <legend>Your choice</legend>
+                  <label><input type="radio" name="vote" value="approve" required> Approve v4</label>
+                  <label><input type="radio" name="vote" value="reject"> Reject v4</label>
+                  <label><input type="radio" name="vote" value="abstain"> Abstain</label>
+                </fieldset>
+                <button class="button" type="submit">Cast vote</button>
+                <p class="small">Demo ballot</p>
+              </form>
+              <div class="ballot-receipt" id="demo-receipt" tabindex="-1" hidden>
+                <h3>Vote received</h3>
+                <p class="small">Demo receipt · Strategy v4 · Supplier chamber</p>
+              </div>
             </section>
             <section class="panel related">
               <h3>Decision context</h3>
@@ -426,5 +535,22 @@
       </main>
     </div>
   </div>
+  <script>
+    const ballot = document.querySelector('#demo-ballot');
+    const receipt = document.querySelector('#demo-receipt');
+    ballot.addEventListener('submit', event => {
+      event.preventDefault();
+      ballot.hidden = true;
+      receipt.hidden = false;
+      receipt.focus();
+    });
+    if (document.documentElement.dataset.theme === 'dark') {
+      for (const link of document.querySelectorAll('a[href^="?"]')) {
+        const target = new URL(link.href);
+        target.searchParams.set('theme', 'dark');
+        link.href = target.href;
+      }
+    }
+  </script>
 </body>
 </html>

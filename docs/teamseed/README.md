@@ -6,16 +6,19 @@ Teamseed is Fractal Synapse’s official knowledge base, cooperative governance 
 
 This package defines the interfaces before application development. The product direction is established. The labels, visual design, contracts, and implementation sequence below are proposals for review.
 
-| Review area | Draft |
+| Review area | Reference |
 | --- | --- |
-| Visual language and component states | [Design language and mockups](design-language.md) |
-| Public, workspace, and cross-linked navigation | [Site map](site-map.md) |
-| Shared records, HTTP routes, and agent commands | [Interface contract](interface-contract.md) |
+| Visual language and component states | [Product design guide](../design.md) |
+| Participant journeys and interaction targets | [Service design guide](../workflows.md) |
+| Public, workspace, and cross-linked navigation | [Sitemap YAML](../sitemap.yaml) · [Navigation overview](site-map.md) |
+| Shared records, HTTP routes, and agent commands | [OpenAPI](../openapi.yaml) · [MCP catalog](../mcp.yaml) · [Interface overview](interface-contract.md) |
 | Identity, review decisions, and delivery order | This page |
 
 ## One scenario across all three interfaces
 
 In the sample fixture, Fractal Synapse wants to make supplier participation easier. The **Supplier onboarding** strategy has an official version (v3) and a proposed revision (v4). The revision would change the target from 15 to 10 business days. The proposal links to the objective and the measure, shows the exact change, and keeps the arguments for and against with the candidate. The open vote points at v4. The strategy still shows v3 as in force. Adoption would make v4 effective on the recorded date. Publishing would expose its authorized public content.
+
+The measure switches to 10 days when v4 takes effect. An observation made while v3 was in force keeps the 15-day target and its v3 citation, even if the observation is entered later.
 
 A visitor can discover the public objective and find a way to participate. An eligible member can sign in, inspect the proposal, and vote. An authorized agent can retrieve the version in force, cite it by version ID, and draft a proposal for human review. The UI, API, and MCP surface all use the same record identifiers, relationships, and authority checks.
 
@@ -45,6 +48,6 @@ Astro owns page composition and server-rendered document content. Client islands
 
 ## Decisions for review
 
-- **Approve the design package.** Confirm the public and workspace navigation, document and proposal layouts, and the parity between human and agent interfaces. Application implementation follows this approval.
+- **Review the authenticated workspace.** Confirm workspace navigation, document and proposal layouts, and parity between human and agent interfaces. The public and anonymous authentication designs are recorded in the [approved mockup index](../mockups/README.md).
 - **Confirm identity ownership and claims.** Confirm the Platfolio realm and broker client, the trusted customer/supplier relationship identifiers and their revocation path, and how an organization designates the human who can act for it. Local fixture sign-in can be designed before these values are known.
 - **Approve the first binding voting and publication policies.** Decide which strategies require a member vote, who may propose and publish, how classes and eligible capital interests are weighted, how dual memberships and quorum work, and who can see tallies. These choices govern official adoption. A sandbox can exercise the contract with a clearly designated test policy.
