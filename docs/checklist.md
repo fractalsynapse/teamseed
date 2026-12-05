@@ -6,10 +6,10 @@ Track implementation against the [phased plan](plan.md). Each task ID matches a 
 
 | Field | Current state |
 | --- | --- |
-| Next task | **P8.3** Complete Notices, work resumption, and operator audit with durable event projection and retry. |
-| Last verified implementation revision | `91c9964` |
+| Next task | **P9.1** Run the full cross-gateway acceptance suite from a clean checkout of the local release candidate. |
+| Last verified implementation revision | `4611ea0` |
 | Active branch or worktree | `codex/teamseed-p4-membership-and-authority` |
-| Compose project and fixture | `teamseed-p73-acceptance` on ports 14347, 18119, and 18120, now with migration 033. The workspace browser uses the seeded supplier review measure and writes exact goal and strategy reports. Isolated PostgreSQL fixtures verify historical targets, fractional timestamp cutoffs, and sponsored reporting. [Supplier onboarding fixture](../fixtures/supplier-onboarding.json) |
+| Compose project and fixture | P8 used `teamseed-p73-acceptance` on ports 14347, 18119, and 18120 through migration 035. P9 uses an isolated clean checkout and dedicated Compose project. [Supplier onboarding fixture](../fixtures/supplier-onboarding.json) |
 | Blocker or approval in progress | None. The maintainer approved exact P8.2 revision `35dc118369dfb5dc8523ef17db26fbe666d21088`. [Active P8.2 lock](contract-lock.json) · [Reporting contract review](p8-progress-reporting-contract-review.md) |
 
 At the start of a session, read the latest handoff and confirm the branch, effective lock, and Compose project. Before pausing, update the next task, revision, environment, and blocker above. Link evidence in the log below. For unfinished work, include the exact next command or step and any retained containers or volumes needed to reproduce it. Keep credentials within the local secret configuration.
@@ -86,7 +86,7 @@ A checked task means its acceptance is verified against the recorded revision an
 
 - [x] **P8.1** Verify measure definitions, progress reads, historical target snapshots, late and exact observation reads, and proposal citations.
 - [x] **P8.2** Record the approved reporting authority and Actions disposition. Verify scoped measure registration and version-pinned strategy and goal updates.
-- [ ] **P8.3** Verify notices and preferences, resumable work, durable projection retries, and authorized audit evidence.
+- [x] **P8.3** Verify notices and preferences, resumable work, durable projection retries, and authorized audit evidence.
 
 ## P9 · Local release and handoff
 
@@ -139,3 +139,4 @@ Add a row for each verification run or handoff needed to resume. Include the tas
 | 2026-12-05 | P8.2 contract review · `35dc118` | Separate `codex/teamseed-p82-progress-reporting-contract` worktree | Compiled the API and MCP schemas and validated 53 routes, 105 HTTP operations, 26 tools, and five resource templates. The proposal adds scoped measure registration and exact narrative progress bindings and removes the project Actions surface. | Await exact human approval before locking or implementing the revised contracts. |
 | 2026-12-05 | P8.1 observation precision · `199d9e5` | Existing Compose workspace migrated with 032, isolated PostgreSQL fixture, live HTTP/MCP, Chromium desktop and mobile | Reproduced an observation just before an adoption incorrectly receiving the new target. Verified exact cutoff selection, same-microsecond paging order, equivalent timestamp retries, and identical live API and MCP citations with fractional seconds. Passed 23 unit tests, 26 PostgreSQL integration cases, 19 live cases with two dedicated skips, and 18 focused browser cases with four single-profile mutation skips. [Observation contract](../packages/progress/specs/observations.yaml) | The P7.3 lock remains in force pending P8.2 approval. |
 | 2026-12-05 | P8.2 · `91c9964` · lock `21405a8` | Populated Compose workspace migrated with 033, isolated PostgreSQL fixture, live HTTP/MCP, Chromium desktop and mobile | Passed 23 unit tests, 27 PostgreSQL integration cases, 20 live cases with two dedicated skips, and 24 focused Playwright cases with six single-profile mutation skips. Verified sponsored measure registration with one HTTP/MCP receipt, exact update replay, denied draft and future-edition reports, evidence permissions, historical updates and scoped pagination, and sign-in returning to the cited goal report. Confirmed Actions routes and tools are absent. [Reporting workflow](workflows.md#report-measures-and-updates-from-connected-systems) | Continue with P8.3 notices, work resumption, and audit. |
+| 2026-12-05 | P8.3 · `4611ea0` | Populated Compose workspace migrated through 035, isolated PostgreSQL integration, live HTTP/MCP, Chromium desktop and mobile | Passed 23 unit tests, 28 PostgreSQL integration cases, 20 live cases with two dedicated skips, and 25 focused Playwright cases with nine single-profile skips. Two additional browser runs proved a report and its audit event remain available with notice delivery disabled, then the queued notice opens the exact report after restart with delivery enabled. Verified projection rollback and retry, per-participant preferences and receipts, and sponsor and agent attribution through Work Home and Audit. [Notice recovery](local-development.md#verify-notice-delivery-after-restart) | Begin the P9 clean-checkout verification. |
