@@ -1,6 +1,6 @@
 # Design draft. Teamseed browser routes and shared contract approval.
 contract: teamseed.sitemap
-version: 0.10.0-draft
+version: 0.11.0-draft
 governance:
   state: draft
   appliesTo: [sitemap.yaml, openapi.yaml, mcp.yaml]
@@ -144,6 +144,7 @@ routes:
       objective. Preserve filters and return position. Open the current book from its title and keep its parent
       link inside the card. Export knowledge selects shelves in this page. Download the current public books in the selected shelves at
       one cutoff. Shelf selection is independent of library search and pagination.
+      Show the document edition number on each numbered book card.
   public-edition:
     label: Published record
     path: /record/{slug}
@@ -154,6 +155,7 @@ routes:
     roleNotes: >-
       Show permitted parent and immediate supporting books from current published editions. Show a goal's success
       criterion in its book.
+      Display the current published document edition number beside its publication date.
   public-version:
     label: Published edition
     path: /record/{slug}/versions/{versionId}
@@ -164,6 +166,7 @@ routes:
     roleNotes: >-
       Bind the route’s versionId to the API query. Preserve exact edition identity and publication visibility.
       Show a goal's saved success criterion and link to exact related editions when independently public.
+      Use the exact published document edition number in the heading metadata and citation. Omit the label if null.
     navigation: false
   get-involved:
     label: Get involved
@@ -495,7 +498,12 @@ routes:
     parent: workspace
     role: operator
     access: authorized_operator
-    operations: [getSession]
+    operations: [getSession, listMemberships]
+    roleNotes: >-
+      For an operator with membership:admin, request class=investor, state=pending, order=oldest_pending and limit=1.
+      If a record is returned, show the Investor admission to review priority above the administration destinations,
+      with the authorized holder display name and Review membership linking to admin-member by membershipId.
+      Describe the state as Pending admission. An empty or unavailable result leaves the destinations available.
   admin-memberships:
     label: Memberships
     path: /work/admin/memberships
@@ -567,6 +575,7 @@ routes:
     role: operator
     access: authorized_operator
     operations: [getPublicationPreview, publishEdition]
+    roleNotes: Show the projected document edition number beside the exact public address when available.
     navigation: false
   agent-grants:
     label: Agent grants
