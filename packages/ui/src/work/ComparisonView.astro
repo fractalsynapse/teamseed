@@ -1,12 +1,10 @@
 ---
-import { diffWordsWithSpace } from 'diff';
 import WorkspaceLayout from './WorkspaceLayout.astro';
-import { compareSections } from './book-sections.ts';
+import EditionChanges from './EditionChanges.astro';
 import type { BookEdition } from '../../../knowledge/src/projection.ts';
 
 interface Props { base: BookEdition | null; candidate: BookEdition }
 const { base, candidate } = Astro.props;
-const changes = compareSections(base?.bodyMarkdown ?? '', candidate.bodyMarkdown);
 ---
 <WorkspaceLayout title={`Changes to ${candidate.title}`}>
   <h1>{candidate.title}</h1>
@@ -14,18 +12,7 @@ const changes = compareSections(base?.bodyMarkdown ?? '', candidate.bodyMarkdown
   <nav aria-label="Edition view"><a href={candidate.path}>Full document</a> <strong aria-current="page">Changes</strong></nav>
   <section class="change-sheet" aria-labelledby="change-heading">
     <h2 id="change-heading">Document changes</h2>
-    <p>{changes.length ? `${changes.length} affected ${changes.length === 1 ? 'section' : 'sections'}` : 'No changes to the document text.'}</p>
-    <div class="change-list">
-      {changes.map((change) => {
-        const parts = diffWordsWithSpace(change.before, change.after, { maxEditLength: 12000 });
-        return <section class="change">
-          <header><h3>{change.label}</h3><span>{change.kind}</span></header>
-          {parts ? <div class="word-diff">{parts.map((part) => part.added
-            ? <ins>{part.value}</ins> : part.removed ? <del>{part.value}</del> : <span>{part.value}</span>)}</div>
-            : <div class="word-diff"><del>{change.before}</del><ins>{change.after}</ins></div>}
-        </section>;
-      })}
-    </div>
+    <EditionChanges base={base} candidate={candidate} />
   </section>
 </WorkspaceLayout>
 
@@ -34,11 +21,5 @@ const changes = compareSections(base?.bodyMarkdown ?? '', candidate.bodyMarkdown
   p { color: var(--secondary); }
   nav { display: flex; gap: 14px; align-items: center; margin: 18px 0; }
   .change-sheet { background: var(--surface); border: 1px solid var(--divider); padding: clamp(16px, 2.2vw, 24px); border-radius: 10px; }
-  .change-sheet h2, .change h3 { margin-block: 0 8px; }
-  .change { border-top: 1px solid var(--divider); padding-block: 16px; }
-  .change header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
-  .change header span { font-size: .875rem; font-weight: 650; }
-  .word-diff { white-space: pre-wrap; line-height: 1.65; overflow-wrap: anywhere; }
-  ins { background: var(--positive-tint); color: var(--primary); }
-  del { background: #fbe8e9; color: #8f2b37; }
+  .change-sheet h2 { margin-block: 0 8px; }
 </style>

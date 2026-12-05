@@ -4,8 +4,12 @@ import { supplierFixture } from '../../../packages/knowledge/src/fixtures.ts';
 import type { LibraryPage } from '../../../packages/knowledge/src/library.ts';
 import type { Detail } from './knowledge-client.ts';
 import { fetchOperation, apiEndpoint } from './api-client.ts';
+import type { BookEdition } from '../../../packages/knowledge/src/projection.ts';
+import { workspaceEntry } from './workspace-entry.ts';
 
-export async function loadDraftPage(request: Request, documentId?: string) {
+type Replacement = { proposalId: string; candidate: BookEdition; rationale: string; base: BookEdition | null };
+
+export async function loadDraftPage(request: Request, documentId?: string, replacement?: Replacement) {
   const response = documentId
     ? await fetchOperation(request, 'getDocument', { documentId })
     : await fetchOperation(request, 'listDocuments', {}, new URLSearchParams({ limit: '1' }));
@@ -19,14 +23,22 @@ export async function loadDraftPage(request: Request, documentId?: string) {
   const parents = new URLSearchParams({ limit: '100' });
   parents.append('types', 'objective');
   parents.append('types', 'goal');
-  const parentResponse = await fetchOperation(request, 'listDocuments', {}, parents);
+  const [parentResponse, session] = await Promise.all([
+    fetchOperation(request, 'listDocuments', {}, parents), workspaceEntry(request, new URL(request.url)),
+  ]);
   if (!parentResponse.ok) return { unavailable: true };
   const parentPage: LibraryPage = await parentResponse.json();
   const fixture = supplierFixture();
 
   return { editor: {
-    current: detail?.effectiveVersion ?? undefined, type: detail?.document.type, parentOptions: parentPage.items,
+    current: replacement ? replacement.base ?? undefined : detail?.effectiveVersion ?? undefined,
+    candidate: replacement?.candidate, type: detail?.document.type, parentOptions: parentPage.items,
     measures: documentId === fixture.documents.strategy.id ? [fixture.measure] : [],
     csrf, createPath: apiEndpoint('createDocument'), versionPath: apiEndpoint('createDocumentVersion'),
+    proposal: session.account?.capabilities.includes('proposals:draft') ? {
+      createPath: apiEndpoint('createProposal'), replacement: replacement && {
+        proposalId: replacement.proposalId, path: apiEndpoint('replaceProposalCandidate'), rationale: replacement.rationale,
+      },
+    } : undefined,
   } };
 }

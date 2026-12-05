@@ -23,6 +23,7 @@ const administrative = capabilities?.some((ability) => ability.endsWith(':admin'
     <nav aria-label="Workspace" class="work-nav">
       <a href={sitePath('workspace')} aria-current={current('workspace')}>Home</a>
       {can('knowledge:read') && <a href={sitePath('knowledge')} aria-current={current('knowledge')}>Knowledge</a>}
+      {capabilities?.includes('proposals:read') && <a href={sitePath('governance')} aria-current={Astro.url.pathname.startsWith(sitePath('governance')) ? 'location' : undefined}>Governance</a>}
       {administrative && <a href={sitePath('administration')} aria-current={Astro.url.pathname.startsWith(sitePath('administration')) ? 'location' : undefined}>Administration</a>}
       <a href={sitePath('what-we-do')}>Public site</a>
     </nav>

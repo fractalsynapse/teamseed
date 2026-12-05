@@ -1,0 +1,21 @@
+---
+import WorkspaceLayout from './WorkspaceLayout.astro';
+import { sitePath } from '../../../contracts/src/site.ts';
+
+interface Props { title: string; displayName: string; capabilities: string[]; section: 'overview' | 'proposals' }
+const { title, displayName, capabilities, section } = Astro.props;
+---
+<WorkspaceLayout {title} {displayName} {capabilities}>
+  <slot name="header" />
+  <nav class="governance-nav" aria-label="Governance">
+    <a href={sitePath('governance')} aria-current={section === 'overview' ? 'page' : undefined}>Overview</a>
+    <a href={sitePath('proposals')} aria-current={section === 'proposals' ? 'page' : undefined}>Proposals</a>
+  </nav>
+  <slot />
+</WorkspaceLayout>
+
+<style>
+  .governance-nav { display: flex; gap: 18px; border-bottom: 1px solid var(--divider); margin: 14px 0 18px; }
+  .governance-nav a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; padding-inline: 4px; border-bottom: 3px solid transparent; }
+  .governance-nav a[aria-current] { border-color: var(--primary); font-weight: 650; }
+</style>

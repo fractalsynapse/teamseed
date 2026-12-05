@@ -9,26 +9,31 @@ type ParentOption = { id: string; title: string; effectiveVersionId: string | nu
 type MeasureOption = { id: string; unit: string };
 type Props = {
   current?: BookEdition;
+  candidate?: BookEdition;
   type?: string;
   parentOptions: ParentOption[];
   measures: MeasureOption[];
   csrf: string;
   createPath: string;
   versionPath: string;
+  proposal?: { createPath: string; replacement?: { proposalId: string; path: string; rationale: string } };
 };
 
-export function DraftEditor({ current, type, parentOptions, measures, csrf, createPath, versionPath }: Props) {
-  const [title, setTitle] = useState(current?.title ?? '');
+export function DraftEditor({ current, candidate, type, parentOptions, measures, csrf, createPath, versionPath, proposal }: Props) {
+  const starting = candidate ?? current;
+  const replacement = proposal?.replacement;
+  const [title, setTitle] = useState(starting?.title ?? '');
   const [documentType, setType] = useState(type ?? '');
-  const [summary, setSummary] = useState(current?.summary ?? '');
-  const [criterion, setCriterion] = useState(current?.successCriterion ?? '');
-  const [parent, setParent] = useState(current?.ogsm?.parent?.documentId ?? '');
-  const [sections, setSections] = useState<BookSection[]>(() => bookSections(current?.bodyMarkdown ?? ''));
+  const [summary, setSummary] = useState(starting?.summary ?? '');
+  const [criterion, setCriterion] = useState(starting?.successCriterion ?? '');
+  const [parent, setParent] = useState(starting?.ogsm?.parent?.documentId ?? '');
+  const [sections, setSections] = useState<BookSection[]>(() => bookSections(starting?.bodyMarkdown ?? ''));
   const [selected, setSelected] = useState(0);
-  const [targets, setTargets] = useState(current?.measureTargets ?? []);
+  const [targets, setTargets] = useState(starting?.measureTargets ?? []);
+  const [rationale, setRationale] = useState(replacement?.rationale ?? '');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-  const [recordId, setRecordId] = useState(current?.documentId);
+  const [recordId, setRecordId] = useState(starting?.documentId);
   const retries = useRef(new Map<string, string>());
   const active = sections[selected];
   const savedWording = joinBookSections(sections);
@@ -79,10 +84,12 @@ export function DraftEditor({ current, type, parentOptions, measures, csrf, crea
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const prepare = proposal && (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'review';
     setError('');
     setSaving(true);
     try {
       if (!savedWording.trim()) throw new Error('Enter the text of the book.');
+      if (prepare && !rationale.trim()) throw new Error('Explain why the change is needed.');
       let id = recordId;
       if (!id) {
         const record = await write(createPath, { title, type: documentType });
@@ -90,20 +97,29 @@ export function DraftEditor({ current, type, parentOptions, measures, csrf, crea
         setRecordId(id);
       }
 
-      const related = current?.links.filter((link) => link.relation !== 'serves_goal' && link.relation !== 'serves_objective') ?? [];
+      const related = starting?.links.filter((link) => link.relation !== 'serves_goal' && link.relation !== 'serves_objective') ?? [];
       const selectedParent = parentOptions.find((option) => option.id === parent && option.type === parentType);
       const links = selectedParent ? [...related, {
         relation: parentType === 'objective' ? 'serves_objective' : 'serves_goal',
-        target: { type: 'document', id: selectedParent.id, versionId: current?.ogsm?.parent?.documentId === selectedParent.id
-          ? current.ogsm.parent.versionId : selectedParent.effectiveVersionId ?? undefined },
+        target: { type: 'document', id: selectedParent.id, versionId: starting?.ogsm?.parent?.documentId === selectedParent.id
+          ? starting.ogsm.parent.versionId : selectedParent.effectiveVersionId ?? undefined },
       }] : related;
       const result = await write(expandPath(versionPath, { documentId: id }), {
         title, summary, baseVersionId: current?.id ?? null, bodyMarkdown: savedWording, links,
         ...(documentType === 'goal' ? { successCriterion: criterion } : {}),
         ...(targets.length ? { measureTargetChanges: targets } : {}),
-        ...(current?.votingRules ? { votingRules: current.votingRules } : {}),
+        ...(starting?.votingRules ? { votingRules: starting.votingRules } : {}),
       });
-      window.location.assign(result.path);
+      if (!prepare || !proposal) {
+        window.location.assign(result.path);
+        return;
+      }
+      const next = replacement && candidate
+        ? await write(expandPath(replacement.path, { proposalId: replacement.proposalId }), {
+          expectedCandidateVersionId: candidate.id, candidateVersionId: result.id, rationale,
+        })
+        : await write(proposal.createPath, { documentId: id, baseVersionId: current?.id ?? null, candidateVersionId: result.id, title, rationale });
+      window.location.assign(next.reviewPath);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'The draft could not be saved.');
     } finally { setSaving(false); }
@@ -111,7 +127,7 @@ export function DraftEditor({ current, type, parentOptions, measures, csrf, crea
 
   return <form className="draft-editor" onSubmit={save}>
     <fieldset disabled={saving} className="draft-fields">
-      {!current && <label>Document type<select required value={documentType} disabled={Boolean(recordId)} onChange={(event) => { setType(event.target.value); setParent(''); }}>
+      {!starting && <label>Document type<select required value={documentType} disabled={Boolean(recordId)} onChange={(event) => { setType(event.target.value); setParent(''); }}>
         <option value="">Choose a document type</option>
         {['purpose', 'objective', 'goal', 'bylaw', 'strategy', 'policy', 'guide', 'report'].map((item) => <option key={item} value={item}>{item[0].toUpperCase() + item.slice(1)}</option>)}
       </select></label>}
@@ -143,13 +159,15 @@ export function DraftEditor({ current, type, parentOptions, measures, csrf, crea
         <TargetField target={target} unit={measures.find((item) => item.id === target.measureId)?.unit} apply={updateTarget} />
       </details>)}
       <label>Revision summary<textarea required rows={3} maxLength={8000} value={summary} onChange={(event) => setSummary(event.target.value)} /></label>
+      {proposal && <label>Proposal rationale<textarea rows={3} maxLength={8000} value={rationale} onChange={(event) => setRationale(event.target.value)} /></label>}
     </fieldset>
     <aside className="draft-review">
       {current && <><h2>Changes from v{current.number}</h2>
         {changes.length ? <ul>{changes.map((item, index) => <li key={index}>{item.label} <strong>{item.kind}</strong></li>)}</ul> : <p>Text changes appear here as you edit.</p>}
       </>}
       {error && <p role="alert">{error}</p>}
-      <button className="primary-action" disabled={saving} type="submit">{saving ? 'Saving…' : 'Save draft'}</button>
+      {!replacement && <button className="primary-action" disabled={saving} type="submit" value="draft">{saving ? 'Saving…' : 'Save draft'}</button>}
+      {proposal && <button className="primary-action" disabled={saving} type="submit" value="review">{replacement ? 'Save and replace candidate' : 'Review proposal'}</button>}
     </aside>
   </form>;
 }

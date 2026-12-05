@@ -55,7 +55,8 @@ export function projectBook(snapshot: BookSnapshot, book: Book, selected?: Editi
 
 export function projectEditionSummary(snapshot: BookSnapshot, book: Book, edition: Edition) {
   const at = edition.effectiveAt;
-  const status = !at ? 'draft' : at > snapshot.at ? 'adopted' : snapshot.effective(book.id)?.id === edition.id ? 'in_force' : 'historical';
+  const status = !at ? (edition.participant_visible ? 'proposed' : 'draft')
+    : at > snapshot.at ? 'adopted' : snapshot.effective(book.id)?.id === edition.id ? 'in_force' : 'historical';
   return {
     id: edition.id, documentId: book.id, number: edition.number, parentVersionId: edition.parent_version_id,
     title: edition.content.title, summary: edition.content.summary, authorId: edition.author_id,

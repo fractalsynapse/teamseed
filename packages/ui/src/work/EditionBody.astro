@@ -1,0 +1,31 @@
+---
+import { renderBookMarkdown } from './markdown.ts';
+import type { BookEdition } from '../../../knowledge/src/projection.ts';
+
+interface Props { edition: BookEdition }
+const { edition } = Astro.props;
+const content = renderBookMarkdown(edition.bodyMarkdown);
+---
+{edition.successCriterion && <section class="criterion"><h3>Success criterion</h3><p>{edition.successCriterion}</p></section>}
+<div class="book-body">
+  {content.headings.length > 0 && <details class="contents" open><summary>Contents</summary><nav aria-label="Contents">
+    {content.headings.map((item) => <a href={`#${item.id}`}>{item.title}</a>)}
+  </nav></details>}
+  <article class="edition-markdown" set:html={content.html} />
+</div>
+
+<style>
+  .criterion { padding: 12px; border-radius: 6px; margin-bottom: 18px; background: var(--positive-tint); }
+  .criterion h3 { margin: 0; } .criterion p { margin-bottom: 0; }
+  .book-body { display: grid; grid-template-columns: minmax(160px, 244px) minmax(0, 1fr); gap: 24px; align-items: start; }
+  .contents { padding: 12px; background: var(--subtle); border: 1px solid var(--divider); border-radius: 8px; font-size: .875rem; }
+  .contents summary { font-weight: 650; cursor: pointer; }
+  .contents nav { display: grid; margin-top: 6px; }
+  .contents a { padding-block: 10px; border-bottom: 1px solid var(--divider); font-weight: 600; }
+  .contents a:last-child { border: 0; }
+  .edition-markdown { max-width: 76ch; line-height: 1.6; overflow-wrap: anywhere; }
+  .edition-markdown :global(h2) { font-size: 1.35rem; margin: 18px 0 0; padding-top: 15px; border-top: 1px solid var(--divider); }
+  .edition-markdown :global(h2:first-child) { margin-top: 0; padding: 0; border: 0; }
+  .edition-markdown :global(p) { margin-block: 8px 14px; }
+  @media (max-width: 800px) { .book-body { display: block; } .contents { margin-bottom: 16px; } }
+</style>

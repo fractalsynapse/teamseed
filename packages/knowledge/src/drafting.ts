@@ -105,7 +105,8 @@ export async function createEdition(pool: Pool, principal: Principal, documentId
         ...(input.successCriterion ? { successCriterion: input.successCriterion } : {}),
         ...(input.votingRules ? { votingRules: input.votingRules } : {}),
       };
-      const number = (snapshot.history(documentId)[0]?.number ?? 0) + 1;
+      const { rows: [{ number }] } = await transaction.query<{ number: number }>(`SELECT COALESCE(MAX(number), 0) + 1 AS number
+        FROM governance_editions WHERE document_id = $1`, [documentId]);
       const id = `ver_${randomUUID()}`;
       const grant = selectRecordAuthority(principal, 'knowledge:draft', documentId, book.team_id, book.visibility);
       const { rows: [entry] } = await transaction.query(`

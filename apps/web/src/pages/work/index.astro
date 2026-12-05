@@ -16,12 +16,14 @@ const [homeResponse, teamsResponse] = await Promise.all(['getWorkHome', 'listTea
 if (!homeResponse.ok || !teamsResponse.ok) return Astro.rewrite('/404');
 const home: Awaited<ReturnType<typeof workHome>> = await homeResponse.json();
 const teams: Awaited<ReturnType<typeof pageTeams>> = await teamsResponse.json();
+const reviews = home.tasks.filter(({ kind }) => kind === 'proposal_review');
 ---
 <WorkspaceLayout title="Home" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
   <h1>Home</h1>
   <p>Welcome, {entry.account.displayName}.</p>
+  {reviews.length > 0 && <RecordRows heading="Ready for review" empty="No proposals to review." items={reviews} />}
   <div class="home-grid">
-    <RecordRows heading="Your drafts" empty="No drafts to resume." items={home.tasks.map((task) => ({ ...task, caption: 'Your draft' }))}
+    <RecordRows heading="Your drafts" empty="No drafts to resume." items={home.tasks.filter(({ kind }) => kind === 'draft').map((task) => ({ ...task, caption: 'Your draft' }))}
       action={home.resumePath ? { label: 'Resume latest draft', href: home.resumePath } : { label: 'Open Knowledge', href: sitePath('knowledge') }} />
     <RecordRows heading="Your teams" empty="You have no assigned teams." items={teams.items.map((team) => ({ title: team.name, path: team.path, caption: team.description }))} />
   </div>

@@ -14,4 +14,6 @@ test('a grant must match scope, target, and the same sponsor’s visibility', ()
   assert.equal(selectRecordAuthority(actor, 'knowledge:read', 'doc_one', 'team_one', 'team'), undefined);
   assert.equal(selectRecordAuthority(actor, 'knowledge:draft', 'doc_two', 'team_two', 'team'), undefined);
   assert.equal(selectRecordAuthority(actor, 'knowledge:draft', 'doc_one', 'team_two', 'organization'), undefined);
+  assert.equal(selectRecordAuthority(actor, 'knowledge:read', 'doc_two', 'team_two', 'team', 'writer'), undefined);
+  assert.equal(selectRecordAuthority(actor, 'knowledge:read', 'doc_two', 'team_two', 'team', 'reader')?.id, 'grant_reader');
 });

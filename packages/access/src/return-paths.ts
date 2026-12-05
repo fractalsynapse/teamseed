@@ -12,6 +12,8 @@ const filters = new Set(['export', 'documentId', 'q', 'kind', 'types', 'teamId',
 const routeFilters: Record<string, readonly string[]> = {
   'admin-memberships': ['view', 'class', 'state'],
   'admin-authority': ['participantId'],
+  proposals: ['state'],
+  'proposal-review': ['candidateVersionId'],
 };
 
 export function identifyResume(path: string) {

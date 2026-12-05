@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 import type { Principal } from '../../access/src/principal.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
 import { selectRecordAuthority } from '../../access/src/agent-grants.ts';
+import { scopedCapability } from '../../access/src/authority.ts';
 
 export type DocumentType = 'purpose' | 'objective' | 'goal' | 'bylaw' | 'strategy' | 'policy' | 'guide' | 'report';
 export type MeasureTarget = { measureId: string; target: string };
@@ -33,6 +34,9 @@ export type Edition = {
   number: number;
   parent_version_id: string | null;
   author_id: string | null;
+  sponsor_id: string | null;
+  review_visible: boolean;
+  participant_visible: boolean;
   created_at: string;
   content: EditionContent;
   effectiveAt: Date | null;
@@ -54,12 +58,20 @@ export async function readBooks(pool: Pick<Pool, 'query'>, principal: Principal,
   const books = new Map<string, Book>();
   const editions = new Map<string, Edition[]>();
   for (const row of rows) {
-    if (principal.grants && !selectRecordAuthority(principal, principal.operationCapability ?? 'knowledge:read', row.book.id, row.book.team_id, row.book.visibility)) continue;
-    books.set(row.book.id, row.book);
+    const { book } = row;
+    const capability = principal.operationCapability ?? 'knowledge:read';
+    if (principal.grants && !selectRecordAuthority(principal, capability, book.id, book.team_id, book.visibility)) continue;
+    books.set(book.id, book);
     if (!row.edition) continue;
-    const history = editions.get(row.book.id) ?? [];
+    const edition = row.edition;
+    const owner = principal.kind === 'human' ? [edition.author_id, edition.sponsor_id].includes(principal.id)
+      : (edition.author_id === principal.id || edition.author_id === principal.legacyAuthorId)
+        && (!principal.grants || Boolean(selectRecordAuthority(principal, capability, book.id, book.team_id, book.visibility, edition.sponsor_id)));
+    const reviewer = principal.kind === 'human' && edition.review_visible && scopedCapability(principal, 'proposals:review', book.team_id);
+    if (!row.effective_at && !edition.participant_visible && !owner && !reviewer) continue;
+    const history = editions.get(book.id) ?? [];
     history.push({ ...row.edition, effectiveAt: row.effective_at, decisionId: row.decision_id });
-    editions.set(row.book.id, history);
+    editions.set(book.id, history);
   }
 
   function book(id: string) {
@@ -79,3 +91,8 @@ export async function readBooks(pool: Pick<Pool, 'query'>, principal: Principal,
 }
 
 export type BookSnapshot = Awaited<ReturnType<typeof readBooks>>;
+
+export async function shareEditionForGovernance(db: Pick<Pool, 'query'>, documentId: string, versionId: string, members: boolean) {
+  await db.query(`UPDATE governance_editions SET review_visible = true, participant_visible = participant_visible OR $3
+    WHERE document_id = $1 AND id = $2`, [documentId, versionId, members]);
+}

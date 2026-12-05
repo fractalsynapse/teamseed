@@ -1,0 +1,46 @@
+---
+import ProposalLayout from '../../../../../../../packages/ui/src/work/ProposalLayout.astro';
+import ProposalRows from '../../../../../../../packages/ui/src/work/ProposalRows.astro';
+import { proposalStates } from '../../../../../../../packages/ui/src/work/proposal-labels.ts';
+import '../../../../../../../packages/ui/src/work/proposals.css';
+import '../../../../../../../packages/ui/src/work/record-command.css';
+import { sitePath } from '../../../../../../../packages/contracts/src/site.ts';
+import type { listProposals } from '../../../../../../../packages/governance/src/proposal-lists.ts';
+import { workspaceEntry } from '../../../../workspace-entry.ts';
+import { fetchOperation } from '../../../../api-client.ts';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const entry = await workspaceEntry(Astro.request, Astro.url);
+if (entry.redirect) return Astro.redirect(entry.redirect);
+if (!entry.account) return Astro.rewrite('/404');
+const query = new URLSearchParams();
+for (const key of ['state', 'documentId', 'cursor']) {
+  const value = Astro.url.searchParams.get(key);
+  if (value) query.set(key, value);
+}
+query.set('limit', '12');
+const response = await fetchOperation(Astro.request, 'listProposals', {}, query);
+if (!response.ok) return Astro.rewrite('/404');
+const page: Awaited<ReturnType<typeof listProposals>> = await response.json();
+const path = sitePath('proposals');
+const reset = new URLSearchParams(query);
+reset.delete('limit'); reset.delete('cursor');
+const next = page.nextCursor ? `${path}?${new URLSearchParams({ ...Object.fromEntries(reset), cursor: page.nextCursor })}` : null;
+---
+<ProposalLayout title="Proposals" displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="proposals">
+  <header slot="header" class="proposal-header"><h1>Proposals</h1><p>Follow drafts, proposals in discussion, and revisions moving to a vote.</p></header>
+  <form action={path} class="record-command collection-filter" aria-label="Filter proposals">
+    <label>Stage<select name="state"><option value="">All stages</option>
+      {Object.entries(proposalStates).map(([state, label]) => <option value={state} selected={query.get('state') === state}>{label}</option>)}
+    </select></label>
+    <label>Document ID<input name="documentId" value={query.get('documentId') ?? ''} pattern="[A-Za-z0-9_\-]+" maxlength="128" /></label>
+    <button class="secondary-action" type="submit">Filter</button>
+    {reset.size > 0 && <a href={path}>Clear filters</a>}
+  </form>
+  <ProposalRows records={page.items.filter(({ state }) => state !== 'decided')} title="Active and draft proposals" empty="No active or draft proposals match this page." />
+  <ProposalRows records={page.items.filter(({ state }) => state === 'decided')} title="Past proposals" empty="No past proposals match this page." />
+  {(next || query.has('cursor')) && <nav class="proposal-views" aria-label="Proposal pages">
+    {query.has('cursor') && <a href={`${path}${reset.size ? `?${reset}` : ''}`}>First page</a>}
+    {next && <a class="secondary-action" href={next}>Next page</a>}
+  </nav>}
+</ProposalLayout>

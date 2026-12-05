@@ -18,6 +18,7 @@ export type Principal = {
   csrfToken?: string;
   grants?: GrantAuthority[];
   operationCapability?: string;
+  legacyAuthorId?: string;
 };
 
 export const employeeFixtureId = 'employee-author';
@@ -27,8 +28,9 @@ export function createSandboxPrincipals(config: LocalConfig, identity: LocalIden
     const account = Object.hasOwn(localAccounts, id) ? localAccounts[id] : undefined;
     if (!account) return null;
     const capabilities = ['account:read', 'account:write', 'knowledge:read', 'knowledge:export', 'workspace:read', 'search:read', 'agents:manage'];
-    if (account.chamber === 'employee') capabilities.push('knowledge:draft');
-    if (id === 'governance-operator') capabilities.push('membership:admin', 'authority:admin', 'identity:admin');
+    capabilities.push('proposals:read');
+    if (account.chamber === 'employee') capabilities.push('knowledge:draft', 'proposals:draft', 'proposals:submit', 'proposals:read_review');
+    if (id === 'governance-operator') capabilities.push('membership:admin', 'authority:admin', 'identity:admin', 'proposals:review');
     return { id, kind: 'human', workspaceId, teamIds: account.teamIds, capabilities };
   }
 
@@ -48,7 +50,11 @@ export function createSandboxPrincipals(config: LocalConfig, identity: LocalIden
     const audience = new URL(gateway === 'api' ? '/api/v1' : '/mcp', config.origin).href;
     const token = await identity.serviceToken(request.headers.get('authorization'), audience);
     if (!token) return null;
-    if (token.client === `teamseed-sandbox-${gateway}`) return { ...human(employeeFixtureId)!, kind: 'agent', id: token.subject };
+    if (token.client === `teamseed-sandbox-${gateway}`) {
+      const fixture = human(employeeFixtureId)!;
+      return { ...fixture, capabilities: fixture.capabilities.filter((scope) => !scope.startsWith('proposals:')), kind: 'agent',
+        id: 'sandbox-drafter', legacyAuthorId: token.subject };
+    }
     if (token.client !== `teamseed-sponsored-${gateway}`) return null;
     return resolveSponsoredAgent(pool, workspaceId, token.client, new Date(), resolveHuman);
   }

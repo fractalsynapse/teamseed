@@ -1,0 +1,17 @@
+---
+import ProposalPage from '../../../../../ProposalPage.astro';
+import { proposalEntry } from '../../../../../proposal-client.ts';
+import DraftPage from '../../../../../../../../packages/ui/src/work/DraftPage.astro';
+import { loadDraftPage } from '../../../../../draft-page.ts';
+
+const entry = await proposalEntry(Astro, true);
+if (entry.redirect) return Astro.redirect(entry.redirect);
+if (!entry.detail || !entry.account) return Astro.rewrite('/404');
+const replace = !entry.displaced && Astro.url.searchParams.get('tab') === 'edit' && entry.detail.actions.includes('replaceProposalCandidate');
+const { proposal, comparison } = entry.detail;
+const draft = replace ? await loadDraftPage(Astro.request, proposal.documentId, {
+  proposalId: proposal.id, candidate: comparison.candidateVersion, base: comparison.baseVersion, rationale: proposal.rationale,
+}) : undefined;
+---
+{draft?.editor?.proposal?.replacement ? <DraftPage title="Revise candidate" editor={draft.editor} back={{ path: proposal.reviewPath,
+  label: `Review candidate v${comparison.candidateVersion.number}` }} /> : <ProposalPage {entry} />}

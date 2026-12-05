@@ -19,8 +19,9 @@ const project = (row: GrantRow, now: Date) => ({ id: row.id, agentId: row.agent_
   state: row.revoked_at ? 'revoked' : row.expires_at <= now ? 'expired' : 'active',
 });
 
-export function selectRecordAuthority(actor: Principal, capability: string, recordId: string, teamId: string | null, visibility: 'team' | 'organization') {
+export function selectRecordAuthority(actor: Principal, capability: string, recordId: string, teamId: string | null, visibility: 'team' | 'organization', sponsorId?: string | null) {
   return actor.grants?.find((grant) => grant.scopes.includes(capability)
+    && (sponsorId === undefined || sponsorId === grant.sponsorId)
     && (!grant.teamId || grant.teamId === teamId)
     && (!grant.targetIds.length || grant.targetIds.includes(recordId))
     && (visibility === 'organization' || (teamId !== null && grant.visibleTeams.includes(teamId))));

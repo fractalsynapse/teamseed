@@ -1,0 +1,67 @@
+---
+import { diffWordsWithSpace } from 'diff';
+import { compareSections } from './book-sections.ts';
+import type { BookEdition } from '../../../knowledge/src/projection.ts';
+
+interface Props { base: BookEdition | null; candidate: BookEdition }
+const { base, candidate } = Astro.props;
+const changes = compareSections(base?.bodyMarkdown ?? '', candidate.bodyMarkdown);
+const criterionChanged = (base?.successCriterion ?? null) !== (candidate.successCriterion ?? null);
+const parentBefore = base?.ogsm?.parent;
+const parentAfter = candidate.ogsm?.parent;
+const parentChanged = parentBefore?.versionId !== parentAfter?.versionId || parentBefore?.documentId !== parentAfter?.documentId;
+const priorTargets = new Map(base?.measureTargets.map(({ measureId, target }) => [measureId, target]) ?? []);
+const targets = candidate.measureTargets.filter(({ measureId, target }) => priorTargets.get(measureId) !== target);
+---
+<p class="summary">{changes.length ? `${changes.length} affected ${changes.length === 1 ? 'section' : 'sections'}` : 'No changes to the document text.'}</p>
+{(criterionChanged || parentChanged || targets.length > 0) && <dl class="metadata" aria-label="Changes to governing data">
+  {criterionChanged && <div><dt>Success criterion</dt><dd>{base?.successCriterion ?? 'None'} → {candidate.successCriterion ?? 'None'}</dd></div>}
+  {parentChanged && <div><dt>Linked parent</dt><dd>
+    {parentBefore ? <a href={parentBefore.path}>{parentBefore.title}</a> : 'None'} → {parentAfter ? <a href={parentAfter.path}>{parentAfter.title}</a> : 'None'}
+  </dd></div>}
+  {targets.map(({ measureId, target }) => <div><dt>Measure target</dt><dd>{priorTargets.get(measureId) ?? 'None'} → {target}</dd></div>)}
+</dl>}
+{changes.length > 0 && <div class="sections">
+  <details open><summary>Jump to a section</summary><nav aria-label="Changed sections">
+    {changes.map((change, index) => <a href={`#change-${index + 1}`}>{change.label} <span>{change.kind}</span></a>)}
+  </nav></details>
+  <div>{changes.map((change, index) => {
+    const parts = diffWordsWithSpace(change.before, change.after, { maxEditLength: 12000 });
+    return <section class="change" id={`change-${index + 1}`}>
+      <header><h3>{change.label}</h3><span class:list={['change-kind', change.kind.toLowerCase()]}>{change.kind}</span></header>
+      {change.kind === 'Moved' ? <div class="excerpt"><span>Same wording in both editions</span><p>{change.after}</p></div>
+        : <div class:list={['change-columns', { paired: change.kind === 'Changed' }]}>
+          {change.kind !== 'Added' && <div class="excerpt"><span>Base{base ? ` · v${base.number}` : ''}</span>
+            <p>{parts ? parts.filter(({ added }) => !added).map((part) => part.removed ? <del>{part.value}</del> : <span>{part.value}</span>) : <del>{change.before}</del>}</p>
+          </div>}
+          {change.kind !== 'Removed' && <div class="excerpt"><span>Candidate · v{candidate.number}</span>
+            <p>{parts ? parts.filter(({ removed }) => !removed).map((part) => part.added ? <ins>{part.value}</ins> : <span>{part.value}</span>) : <ins>{change.after}</ins>}</p>
+          </div>}
+        </div>}
+    </section>;
+  })}</div>
+</div>}
+
+<style>
+  .summary, .excerpt > span { color: var(--secondary); }
+  .metadata { display: flex; flex-wrap: wrap; gap: 16px; }
+  .metadata dt, .change-kind { font-size: .875rem; font-weight: 650; }
+  .metadata dd { margin: 4px 0 0; }
+  .sections { display: grid; grid-template-columns: minmax(145px, 235px) minmax(0, 1fr); align-items: start; gap: 18px; }
+  details { padding: 12px; background: var(--subtle); border: 1px solid var(--divider); border-radius: 8px; }
+  summary { color: var(--link); cursor: pointer; font-weight: 650; }
+  details a { display: block; padding: 8px 0; font-size: .875rem; }
+  details a span { font-size: .75rem; color: var(--secondary); }
+  .change { border-top: 1px solid var(--divider); padding: 16px 0; }
+  .change header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .change h3 { margin: 0 0 12px; }
+  .change-kind { padding: 4px 7px; border-radius: 4px; background: var(--subtle); }
+  .change-kind.moved { background: var(--attention-tint); color: var(--attention-text); }
+  .change-kind.added, ins { background: var(--positive-tint); color: var(--primary); }
+  .change-kind.removed, del { background: #fbe8e9; color: var(--error-text); }
+  .change-columns.paired { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .excerpt { background: var(--subtle); border-radius: 6px; padding: 12px; overflow-wrap: anywhere; }
+  .excerpt > span { font-size: .875rem; font-weight: 650; }
+  .excerpt p { margin: 6px 0 0; white-space: pre-wrap; line-height: 1.6; }
+  @media (max-width: 900px) { .sections, .change-columns.paired { grid-template-columns: 1fr; } }
+</style>

@@ -1,0 +1,22 @@
+---
+import ProposalLayout from '../../../../../../packages/ui/src/work/ProposalLayout.astro';
+import ProposalRows from '../../../../../../packages/ui/src/work/ProposalRows.astro';
+import '../../../../../../packages/ui/src/work/proposals.css';
+import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
+import type { listProposals } from '../../../../../../packages/governance/src/proposal-lists.ts';
+import { workspaceEntry } from '../../../workspace-entry.ts';
+import { fetchOperation } from '../../../api-client.ts';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const entry = await workspaceEntry(Astro.request, Astro.url);
+if (entry.redirect) return Astro.redirect(entry.redirect);
+if (!entry.account) return Astro.rewrite('/404');
+const response = await fetchOperation(Astro.request, 'listProposals', {}, new URLSearchParams({ state: 'deliberation', limit: '6' }));
+if (!response.ok) return Astro.rewrite('/404');
+const page: Awaited<ReturnType<typeof listProposals>> = await response.json();
+---
+<ProposalLayout title="Governance" displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="overview">
+  <header slot="header" class="proposal-header"><h1>Governance</h1><p>Find what’s open for participation and see what the cooperative decided.</p></header>
+  <ProposalRows records={page.items} title="Open for discussion" empty="There are no proposals open for discussion." />
+  <a href={sitePath('proposals')}>All proposals</a>
+</ProposalLayout>
