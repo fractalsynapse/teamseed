@@ -1,0 +1,45 @@
+---
+import PageFrame from '../PageFrame.astro';
+import { sitePath } from '../../../contracts/src/site.ts';
+
+interface Props { title: string }
+const { title } = Astro.props;
+---
+<PageFrame title={title}>
+  <header class="work-header">
+    <a href={sitePath('knowledge')} class="teamseed-brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span> Teamseed</a>
+    <span class="workspace-name">Fractal Synapse</span>
+    <span class="member" title="Morgan Author">MA</span>
+  </header>
+  <div class="workspace">
+    <nav aria-label="Workspace" class="work-nav">
+      <a href={sitePath('knowledge')} aria-current="location">Knowledge</a>
+      <a href={sitePath('home')}>Public site</a>
+    </nav>
+    <main id="main"><slot /></main>
+  </div>
+</PageFrame>
+
+<style>
+  .work-header { display: flex; gap: 16px; align-items: center; min-height: 64px; padding: 0 24px; background: var(--surface); border-bottom: 1px solid var(--divider); }
+  .teamseed-brand { display: inline-flex; gap: 10px; align-items: center; min-height: 44px; text-decoration: none; color: var(--text); font-weight: 725; }
+  .mark { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; width: 24px; aspect-ratio: 1; }
+  .mark i { background: var(--primary); border-radius: 65% 65% 20% 65%; }
+  .mark i:nth-child(2) { transform: rotate(90deg); }
+  .mark i:nth-child(3) { transform: rotate(-90deg); }
+  .mark i:nth-child(4) { transform: rotate(180deg); }
+  .workspace-name { color: var(--secondary); border-left: 1px solid var(--divider); padding-left: 16px; font-size: .875rem; }
+  .member { border-radius: 50%; background: var(--subtle); color: var(--primary); padding: 8px; margin-left: auto; font-weight: 650; }
+  .workspace { display: grid; grid-template-columns: 214px minmax(0, 1fr); min-height: calc(100svh - 64px); }
+  .work-nav { display: grid; align-content: start; gap: 8px; padding: 24px 16px; background: var(--subtle); border-right: 1px solid var(--divider); }
+  .work-nav a { padding: 12px; border-radius: 6px; text-decoration: none; font-size: .875rem; font-weight: 650; }
+  .work-nav a[aria-current] { background: var(--positive-tint); }
+  main { width: min(100%, 1440px); min-width: 0; margin-inline: auto; padding: clamp(24px, 3.2vw, 48px); }
+  @media (max-width: 800px) {
+    .workspace { display: block; }
+    .work-header { min-height: 48px; padding-inline: 16px; }
+    .work-nav { grid-auto-flow: column; justify-content: start; gap: 12px; padding: 0 8px; border-right: 0; border-bottom: 1px solid var(--divider); }
+    .workspace-name { display: none; }
+    main { padding: 24px 16px; }
+  }
+</style>

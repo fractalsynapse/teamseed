@@ -1,19 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
-
-const origin = new URL(process.env.TEAMSEED_ACCEPTANCE_ORIGIN ?? 'http://127.0.0.1:4321');
-const issuer = new URL(process.env.TEAMSEED_ACCEPTANCE_ISSUER ?? 'http://127.0.0.1:18081/realms/teamseed');
-const endpoint = new URL('/mcp', origin);
-
-async function tokenFor(clientId: string, secret: string): Promise<string> {
-  const response = await fetch(`${issuer.href}/protocol/openid-connect/token`, {
-    method: 'POST',
-    body: new URLSearchParams({ grant_type: 'client_credentials', client_id: clientId, client_secret: secret }),
-  });
-  assert.equal(response.status, 200);
-  return (await response.json()).access_token;
-}
+import { endpoint, issuer, origin, sandboxMcpClient, sandboxToken } from './live-clients.ts';
 
 test('Compose reports ready after migrations, fixtures and OIDC discovery', async () => {
   const health = await fetch(new URL('/readyz', origin));
@@ -47,14 +34,9 @@ test('the live MCP endpoint requires authorization and advertises its audience',
 });
 
 test('a local authorized client negotiates through the live MCP SDK', async () => {
-  const token = await tokenFor('teamseed-sandbox-mcp', process.env.TEAMSEED_ACCEPTANCE_MCP_SECRET ?? 'local-sandbox-mcp-fixture');
-  const client = new Client({ name: 'teamseed-acceptance', version: '1.0.0' }, {
-    versionNegotiation: { mode: { pin: '2026-07-28' } },
-  });
+  const { client, transport } = sandboxMcpClient(await sandboxToken('mcp'));
   try {
-    await client.connect(new StreamableHTTPClientTransport(endpoint, {
-      requestInit: { headers: { Authorization: `Bearer ${token}` } },
-    }));
+    await client.connect(transport);
     assert.equal(client.getNegotiatedProtocolVersion(), '2026-07-28');
     assert.equal(client.getProtocolEra(), 'modern');
     assert.equal(client.getServerVersion()?.name, 'teamseed');
@@ -64,7 +46,7 @@ test('a local authorized client negotiates through the live MCP SDK', async () =
 });
 
 test('MCP rejects a real API-audience token, browser cookies alone, and untrusted origins', async () => {
-  const apiToken = await tokenFor('teamseed-sandbox-api', process.env.TEAMSEED_ACCEPTANCE_API_SECRET ?? 'local-sandbox-api-fixture');
+  const apiToken = await sandboxToken('api');
   const credentials = [new Headers({ Authorization: `Bearer ${apiToken}` }), new Headers({ Cookie: 'teamseed_session=isolated-browser-fixture' })];
   for (const headers of credentials) {
     assert.equal((await fetch(endpoint, { method: 'POST', headers })).status, 401);

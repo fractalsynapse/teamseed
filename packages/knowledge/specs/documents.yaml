@@ -1,0 +1,18 @@
+title: Teamseed linked governance books
+source: ../../../docs/openapi.yaml
+entries:
+  Book:
+    ownership: Stable cooperative document identity, workspace, type, team, and visibility.
+    projection: '../../../docs/openapi.yaml#/components/schemas/DocumentSummary'
+  Edition:
+    ownership: Immutable content, author, lineage, and saved typed links.
+    projection: '../../../docs/openapi.yaml#/components/schemas/DocumentVersion'
+  Adoption:
+    ownership: Authorized decision and effective instant, stored separately from content.
+  CurrentRead:
+    operationId: getDocument
+    result: The selected edition and the current governing edition are resolved independently.
+  ExactRead:
+    operationId: getDocumentVersion
+    result: The requested visible edition, its saved parent, and qualifying visible children.
+    errors: An unknown or inaccessible book or edition produces the same unavailable result.

@@ -9,8 +9,8 @@ type Policy = { actor: string; scope: string; capability: string; effect: string
 type ApiOperation = { operationId: string; 'x-phase': string; 'x-policy': Policy; [key: string]: unknown };
 type OpenApi = { paths: Record<string, Record<string, ApiOperation>>; components: Record<string, unknown> };
 type McpBinding = { operationId: string; uiRoute?: string; argumentBindings: Record<string, string> };
-type McpTool = McpBinding & { phase: string; policy: Policy; inputSchema: AnySchema; outputSchema: AnySchema };
-type McpResource = McpBinding & { uriTemplate: string; schema: AnySchema };
+type McpTool = McpBinding & { phase: string; policy: Policy; description: string; inputSchema: AnySchema; outputSchema: AnySchema };
+type McpResource = McpBinding & { name: string; mimeType: string; uriTemplate: string; schema: AnySchema };
 type Mcp = {
   bindings: { browserOnly: string[] };
   tools: Record<string, McpTool>;
@@ -49,5 +49,7 @@ export function loadContracts() {
     }
   }
 
-  return { routes, operations, tools: mcp.tools, resources: mcp.resources, bundle: schemaBundler(api.components) };
+  return { routes, operations, tools: mcp.tools, resources: mcp.resources, components: api.components, bundle: schemaBundler(api.components) };
 }
+
+export type ApprovedContracts = ReturnType<typeof loadContracts>;

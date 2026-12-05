@@ -9,19 +9,19 @@ export function requireServices(context: Context, dependencies: readonly string[
 }
 
 export function createMounts() {
-  const routes = new Map<string, FetchHandler>();
+  const routes = new Map<string, { handler: FetchHandler; exact: boolean }>();
 
   return {
-    register(path: string, handler: FetchHandler) {
+    register(path: string, handler: FetchHandler, exact = false) {
       if (routes.has(path)) throw new Error(`Gateway mount already registered at ${path}.`);
-      routes.set(path, handler);
+      routes.set(path, { handler, exact });
       return () => { routes.delete(path); };
     },
     match(pathname: string) {
       let match = pathname;
       for (;;) {
-        const handler = routes.get(match);
-        if (handler) return handler;
+        const route = routes.get(match);
+        if (route && (!route.exact || match === pathname)) return route.handler;
         const boundary = match.lastIndexOf('/');
         if (boundary <= 0) return undefined;
         match = match.slice(0, boundary);

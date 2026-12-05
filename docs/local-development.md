@@ -16,7 +16,7 @@ The default Teamseed origin is `http://127.0.0.1:4321`. Its readiness endpoint i
 
 The `migrate` service should exit with status zero. To inspect startup or a failed migration, run `docker compose logs migrate app identity postgres`. Stop with `docker compose down` to retain the database volume. Repeat startup to reopen the same realm and local records. Set credentials and addresses when creating the local project, since an installed PostgreSQL database and Keycloak realm retain their current settings.
 
-The foundation uses sandbox credentials and an example realm. `employee-author` is the browser fixture from `config/keycloak/teamseed-realm.json`. The MCP bootstrap client can negotiate through the live provider. Record-level MCP grants and the Teamseed browser callback are accepted in later slices. [Fixture manifest](../fixtures/supplier-onboarding.json) · [Progress checklist](checklist.md)
+The foundation uses sandbox credentials and an example realm. `employee-author` is the browser fixture from `config/keycloak/teamseed-realm.json`. Open the [exact supplier onboarding edition](http://127.0.0.1:4321/work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboarding_3) to sign in and return to the book. The local API and MCP fixture clients can verify the exact saved record with their separate provider audiences. [Fixture manifest](../fixtures/supplier-onboarding.json) · [Progress checklist](checklist.md)
 
 ## Verify the foundation
 

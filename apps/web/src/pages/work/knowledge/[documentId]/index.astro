@@ -1,0 +1,10 @@
+---
+import BookView from '../../../../../../../packages/ui/src/work/BookView.astro';
+import { loadEdition } from '../../../../knowledge-client.ts';
+
+const result = await loadEdition(Astro.request, Astro.params.documentId ?? '');
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+if (result.signIn) return Astro.redirect(result.signIn);
+if (!result.edition) return Astro.rewrite('/404');
+---
+<BookView edition={result.edition} documentType={result.type} current={result.current} />

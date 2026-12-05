@@ -1,0 +1,74 @@
+---
+import WorkspaceLayout from './WorkspaceLayout.astro';
+import { CopyCitation } from './CopyCitation';
+import { renderBookMarkdown } from './markdown.ts';
+import { sitePath } from '../../../contracts/src/site.ts';
+import type { BookEdition } from '../../../knowledge/src/projection.ts';
+
+interface Props { edition: BookEdition; documentType?: string; current?: BookEdition | null }
+const { edition, documentType, current } = Astro.props;
+const type = documentType ?? (edition.successCriterion ? 'Goal' : edition.measureTargets.length ? 'Strategy' : 'Governance book');
+const label = type[0].toUpperCase() + type.slice(1);
+const content = renderBookMarkdown(edition.bodyMarkdown);
+const status = { in_force: 'In force', historical: 'Historical', adopted: 'Adopted', draft: 'Draft' }[edition.status] ?? edition.status;
+const date = edition.effectiveAt ? new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(edition.effectiveAt)) : null;
+---
+<WorkspaceLayout title={edition.title}>
+  <a class="back" href={sitePath('knowledge')}>← Knowledge</a>
+  <header class="book-header">
+    <div>
+      <h1>{edition.title}</h1>
+      <p>{label} · Version {edition.number} · {status}</p>
+    </div>
+    <CopyCitation citation={edition.citationUri} client:load />
+  </header>
+  {current && current.id !== edition.id && <aside class="current-edition"><h2>Version {current.number} is in force</h2><a href={current.path}>Read the edition in force →</a></aside>}
+  <section class="book-surface" aria-label="Document text">
+    <h2>{label} text</h2>
+    <p class="byline">Version {edition.number}{date && ` · Effective ${date}`}</p>
+    {edition.successCriterion && <section class="criterion"><h3>Success criterion</h3><p>{edition.successCriterion}</p></section>}
+    <div class="book-body">
+      {content.headings.length > 0 && <details class="contents" open><summary>Contents</summary><nav aria-label="Contents">
+        {content.headings.map((item) => <a href={`#${item.id}`}>{item.title}</a>)}
+      </nav></details>}
+      <article class="edition-markdown" set:html={content.html} />
+    </div>
+  </section>
+  {edition.ogsm && (edition.ogsm.parent || edition.ogsm.children.length > 0) && <section class="book-surface related" aria-labelledby="related-heading">
+    <h2 id="related-heading">Related governance books</h2>
+    {edition.ogsm.parent && <p>Supports <a href={edition.ogsm.parent.path}>{edition.ogsm.parent.title}</a></p>}
+    {edition.ogsm.children.length > 0 && <ul>{edition.ogsm.children.map((child) => <li><a href={child.path}>{child.title}</a></li>)}</ul>}
+  </section>}
+</WorkspaceLayout>
+
+<style>
+  h1 { margin: 18px 0 8px; font-size: clamp(2.25rem, 4.3vw, 3.75rem); letter-spacing: -.04em; }
+  h2 { margin: 0; font-size: clamp(1.4rem, 2.4vw, 1.9rem); }
+  .back, .byline { font-size: .875rem; }
+  .back { font-weight: 650; }
+  .book-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+  .book-header p, .byline { color: var(--secondary); margin: 8px 0 16px; }
+  .book-header :global(button) { color: var(--link); font: inherit; text-decoration: underline; font-weight: 650; min-height: 44px; background: none; border: 0; cursor: pointer; }
+  .book-header :global([role='status']) { display: block; font-size: .875rem; overflow-wrap: anywhere; }
+  .book-surface, .current-edition { padding: clamp(16px, 2.2vw, 24px); margin-block: 16px; border-radius: 10px; }
+  .book-surface { border: 1px solid var(--divider); background: var(--surface); }
+  .current-edition, .criterion { background: var(--positive-tint); }
+  .current-edition h2 { margin-bottom: 8px; }
+  .criterion { padding: 12px; border-radius: 6px; margin-bottom: 18px; }
+  .criterion h3 { margin: 0; } .criterion p { margin-bottom: 0; }
+  .book-body { display: grid; grid-template-columns: minmax(160px, 244px) minmax(0, 1fr); gap: 24px; align-items: start; }
+  .contents { padding: 12px; background: var(--subtle); border: 1px solid var(--divider); border-radius: 8px; font-size: .875rem; }
+  .contents summary { font-weight: 650; cursor: pointer; }
+  .contents nav { display: grid; margin-top: 6px; }
+  .contents a { padding-block: 10px; border-bottom: 1px solid var(--divider); font-weight: 600; }
+  .contents a:last-child { border: 0; }
+  .edition-markdown { max-width: 76ch; line-height: 1.6; overflow-wrap: anywhere; }
+  .edition-markdown :global(h2) { font-size: 1.35rem; margin: 18px 0 0; padding-top: 15px; border-top: 1px solid var(--divider); }
+  .edition-markdown :global(h2:first-child) { margin-top: 0; padding: 0; border: 0; }
+  .edition-markdown :global(p) { margin-block: 8px 14px; }
+  @media (max-width: 800px) {
+    .book-header { display: block; margin-bottom: 12px; }
+    .book-body { display: block; }
+    .contents { margin-bottom: 16px; }
+  }
+</style>

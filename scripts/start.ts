@@ -2,18 +2,27 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { getRequestListener } from '@hono/node-server';
 import { Context } from 'cordis';
+import type { Pool } from 'pg';
 import { apiGateway, apiPrefix } from '../apps/api/src/gateway.ts';
 import { discoveryPath, mcpGateway, mcpPath } from '../apps/mcp/src/gateway.ts';
 import { webGateway } from '../apps/web/src/server.ts';
-import { createLocalIdentity, type LocalIdentity } from '../packages/access/src/local-identity.ts';
+import { localSignInGateway } from '../apps/web/src/local-sign-in.ts';
+import { createBrowserSessions } from '../packages/access/src/browser-sessions.ts';
+import { createLocalIdentity } from '../packages/access/src/local-identity.ts';
+import { createSandboxPrincipals, type SandboxPrincipals } from '../packages/access/src/principal.ts';
+import { loadContracts } from '../packages/contracts/src/approved.ts';
+import { knowledgePlugin } from '../packages/knowledge/src/plugin.ts';
 import { readLocalConfig, type LocalConfig } from '../packages/runtime/src/local-config.ts';
 import { createMounts, requireServices, type GatewayMounts } from '../packages/runtime/src/mounts.ts';
 import { createPool } from '../packages/runtime/src/postgres.ts';
+import { createOperations, type Operations } from '../packages/runtime/src/operations.ts';
 
 declare module 'cordis' {
   interface Context {
-    teamseedIdentity: LocalIdentity;
     teamseedMounts: GatewayMounts;
+    teamseedPool: Pool;
+    teamseedOperations: Operations;
+    teamseedPrincipals: SandboxPrincipals;
   }
 }
 
@@ -25,16 +34,19 @@ const localServices = {
     ctx.effect(() => () => pool.end());
 
     async function checkDependencies() {
-      const [, { rowCount }] = await Promise.all([
+      const [, result] = await Promise.all([
         identity.checkDiscovery(),
-        pool.query('SELECT 1 FROM local_fixture_manifests LIMIT 1'),
+        pool.query<{ workspace_id: string }>('SELECT workspace_id FROM local_fixture_manifests ORDER BY workspace_id LIMIT 1'),
       ]);
-      if (rowCount !== 1) throw new Error('The local fixture manifest is missing.');
+      if (!result.rows[0]) throw new Error('The local fixture manifest is missing.');
+      return result.rows[0].workspace_id;
     }
 
-    await checkDependencies();
-    ctx.provide('teamseedIdentity', identity);
+    const workspaceId = await checkDependencies();
     ctx.provide('teamseedMounts', mounts);
+    ctx.provide('teamseedPool', pool);
+    ctx.provide('teamseedOperations', createOperations(loadContracts()));
+    ctx.provide('teamseedPrincipals', createSandboxPrincipals(config, identity, createBrowserSessions(pool), workspaceId));
     ctx.effect(() => mounts.register('/readyz', async (request) => {
       if (new URL(request.url).pathname !== '/readyz') return new Response(null, { status: 404 });
       try {
@@ -52,7 +64,9 @@ const root = new Context();
 
 try {
   await root.use(localServices, config);
-  for (const gateway of [apiGateway, mcpGateway]) {
+  requireServices(root, knowledgePlugin.inject);
+  await root.use(knowledgePlugin);
+  for (const gateway of [apiGateway, mcpGateway, localSignInGateway]) {
     requireServices(root, gateway.inject);
     await root.use(gateway, config);
   }

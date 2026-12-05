@@ -1,6 +1,7 @@
 :root {
   --canvas: #f7f5ee;
   --surface: #fffefa;
+  --subtle: #f1f1e9;
   --text: #182a23;
   --secondary: #4f6258;
   --divider: #d7ddd4;
@@ -9,6 +10,7 @@
   --on-primary: #fffefa;
   --link: #245843;
   --focus: #2959a3;
+  --positive-tint: #e3f0e5;
   --heading-font: 'Space Grotesk Variable', 'Geist Variable', system-ui, sans-serif;
   font-family: 'Geist Variable', system-ui, sans-serif;
   color: var(--text);
