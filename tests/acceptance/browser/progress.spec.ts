@@ -14,6 +14,8 @@ test('a member follows progress into the current measure and its strategy editio
   await expect(page.getByText('≤ 15 business days', { exact: true }).first()).toBeVisible();
   await page.getByRole('link', { name: 'Strategy progress' }).click();
   await expect(page.getByRole('heading', { name: 'Commitments in force' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Strategy sections' }).getByText('Progress', { exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('link', { name: 'Export this strategy' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Application review time' })).toBeVisible();
 });
 
@@ -115,6 +117,7 @@ test('a connected system registers a measure and a strategy author sets its firs
     expect(receipt.status()).toBe(201);
     const registration = await receipt.json();
     expect(registration.measurementInstructions).toBe(instructions);
+    expect(registration.registeredVia).toBe('mcp');
     expect(command.structuredContent).toEqual({ ok: true, result: registration });
     const report = await client.callTool({ name: 'teamseed_record_progress_update', arguments: {
       documentId: strategyId, versionId: 'ver_supplier_onboarding_3', title: 'Onboarding review results',
@@ -139,6 +142,7 @@ test('a connected system registers a measure and a strategy author sets its firs
   await expect(row).toContainText('Target pending');
   await row.getByRole('link', { name: title }).click();
   await expect(page.getByRole('heading', { name: 'Measure registered' })).toBeVisible();
+  await expect(page.getByText('MCP', { exact: true })).toBeVisible();
   const method = page.getByRole('region', { name: 'How it’s measured' });
   expect(await method.locator('p').textContent()).toBe(instructions);
   await expect(method.locator('strong')).toHaveCount(0);

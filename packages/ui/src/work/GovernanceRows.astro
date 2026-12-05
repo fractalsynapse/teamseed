@@ -1,6 +1,6 @@
 ---
 interface Item { label: string; path: string; caption: string; status: string; outcome?: string; decisionPath?: string }
-interface Props { title: string; items: Item[]; empty: string }
+interface Props { title: string; items: Item[]; empty?: string }
 const { title, items, empty } = Astro.props;
 ---
 <section class="proposal-panel governance-rows" aria-label={title}>
@@ -12,7 +12,7 @@ const { title, items, empty } = Astro.props;
     </div>
     <div class="status"><span class="proposal-status" data-stage={item.outcome}>{item.status}</span>
       {item.decisionPath && <a href={item.decisionPath}>Read decision</a>}</div>
-  </li>)}</ul> : <p>{empty}</p>}
+  </li>)}</ul> : empty && <p>{empty}</p>}
 </section>
 <style>
   .governance-rows { margin-block: 14px; }

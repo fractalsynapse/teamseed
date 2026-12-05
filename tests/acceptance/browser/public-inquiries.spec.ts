@@ -48,9 +48,9 @@ test('the supplier entry selects a topic and a lost response can be retried with
   }).toBe(1);
 });
 
-test('an anonymous visitor can download the approved prospectus before sending a minimal investor inquiry', async ({ page }) => {
+test('an anonymous visitor can download the approved prospectus before sending a minimal investor inquiry', async ({ page, isMobile }) => {
   await page.goto(membershipPath);
-  await page.getByRole('link', { name: 'Interested in investing?' }).click();
+  await page.getByRole('link', { name: 'Learn about investor membership' }).click();
   await expect(page.getByRole('heading', { name: 'Investing in Fractal Synapse' })).toBeVisible();
   await expect(page.getByText('Platfolio is a central marketplace with an integrated hosting platform.', { exact: true })).toBeVisible();
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download mini prospectus (PDF)' }).click()]);
@@ -58,8 +58,13 @@ test('an anonymous visitor can download the approved prospectus before sending a
   const download = await readFile((await file.path())!);
   const digest = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
   expect(digest(download)).toBe(digest(approved));
-  await page.getByRole('link', { name: 'Jump to inquiry' }).click();
-  await expect(page).toHaveURL(/#inquiry$/);
+  const jump = page.getByRole('link', { name: 'Jump to inquiry' });
+  if (isMobile) {
+    await jump.click();
+    await expect(page).toHaveURL(/#inquiry$/);
+  } else {
+    await expect(jump).toHaveCount(0);
+  }
   const form = page.getByRole('form', { name: 'Start an investor conversation' });
   await form.getByLabel('Name', { exact: true }).fill('Local Investor');
   await form.getByLabel('Email address').fill(`investor-${randomUUID()}@example.invalid`);

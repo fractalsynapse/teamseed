@@ -1,13 +1,14 @@
 ---
 import ProposalLayout from '../../../../../../../packages/ui/src/work/ProposalLayout.astro';
 import VotingTallies from '../../../../../../../packages/ui/src/work/VotingTallies.astro';
-import { CopyCitation } from '../../../../../../../packages/ui/src/work/CopyCitation.tsx';
+import { CopyText } from '../../../../../../../packages/ui/src/work/CopyCitation.tsx';
 import { outcomeLabels } from '../../../../../../../packages/ui/src/work/voting-labels.ts';
-import { membershipTime } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
+import { classNames, membershipTime } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
 import '../../../../../../../packages/ui/src/work/proposals.css';
 import { sitePath } from '../../../../../../../packages/contracts/src/site.ts';
 import type { getDecision } from '../../../../../../../packages/governance/src/decision-records.ts';
 import type { getBallot } from '../../../../../../../packages/governance/src/ballot-detail.ts';
+import type { BookEdition } from '../../../../../../../packages/knowledge/src/projection.ts';
 import { workspaceEntry } from '../../../../workspace-entry.ts';
 import { fetchOperation } from '../../../../api-client.ts';
 import { publicationStart } from '../../../../publication-client.ts';
@@ -19,32 +20,73 @@ if (!entry.account) return Astro.rewrite('/404');
 const result = await fetchOperation(Astro.request, 'getDecision', { decisionId: Astro.params.decisionId ?? '' });
 if (!result.ok) return Astro.rewrite('/404');
 const decision: Awaited<ReturnType<typeof getDecision>> = await result.json();
-const related = await fetchOperation(Astro.request, 'getBallot', { ballotId: decision.ballotId });
+const effective = decision.effectiveAt && Date.parse(decision.effectiveAt) <= Date.now();
+const [related, governingDocument] = await Promise.all([
+  fetchOperation(Astro.request, 'getBallot', { ballotId: decision.ballotId }),
+  decision.mode === 'binding' && (!effective || !decision.adoptedVersionId)
+    ? fetchOperation(Astro.request, 'getDocument', { documentId: decision.documentId }) : null,
+]);
+const inForce: BookEdition | null = governingDocument?.ok ? (await governingDocument.json()).effectiveVersion : null;
 const ballot: Awaited<ReturnType<typeof getBallot>> | undefined = related.ok ? await related.json() : undefined;
-const candidatePath = sitePath('document-version', { documentId: decision.documentId, versionId: decision.candidateVersionId });
+const editionPath = sitePath('document-version', { documentId: decision.documentId, versionId: decision.adoptedVersionId ?? decision.candidateVersionId });
+const proposalPath = `${sitePath('proposal', { proposalId: decision.proposalId })}?${new URLSearchParams({ candidateVersionId: decision.candidateVersionId })}`;
+const previewPath = decision.mode === 'binding' && entry.account.capabilities.includes('publication:manage')
+  ? publicationStart({ kind: 'decision', decisionId: decision.id }) : undefined;
+const previewEdition = previewPath && decision.adoptedVersionId
+  ? publicationStart({ kind: 'document', documentId: decision.documentId, versionId: decision.adoptedVersionId }) : undefined;
+const missed = (decision.classTallies ?? []).filter((row) => !row.quorumMet).map((row) => classNames[row.class]);
+const documentPath = sitePath('document', { documentId: decision.documentId });
 ---
 <ProposalLayout title="Decision" displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="decisions">
   <header slot="header" class="proposal-header">
-    <a href={sitePath('decisions')}>← Decisions</a><h1>{ballot?.candidate.title ?? 'Recorded decision'}</h1>
-    <p>Decided <time datetime={decision.decidedAt}>{membershipTime(decision.decidedAt)}</time></p>
-    <span class="proposal-status">{outcomeLabels[decision.outcome]}</span>
-    {decision.mode === 'sandbox' && <span class="proposal-status">Sandbox</span>}
-    <CopyCitation client:load citation={decision.citationUri} />
-    {decision.mode === 'binding' && entry.account.capabilities.includes('publication:manage') &&
-      <a class="secondary-action" href={publicationStart({ kind: 'decision', decisionId: decision.id })}>Preview public decision</a>}
+    <a href={sitePath('decisions')}>← Decisions</a>
+    <div class="decision-heading">
+      <div><h1>{ballot?.candidate.title ?? 'Recorded decision'}</h1>
+        <p>{ballot && `Candidate v${ballot.candidate.number} · `}Decided <time datetime={decision.decidedAt}>{membershipTime(decision.decidedAt)}</time></p></div>
+      <div class="decision-badges"><span class="proposal-status" data-outcome={decision.outcome}>{outcomeLabels[decision.outcome]}</span>
+        {decision.mode === 'sandbox' && <span class="proposal-status">Sandbox</span>}</div>
+    </div>
   </header>
   <div class="proposal-detail">
-    <section class="proposal-panel" aria-label="Recorded outcome">
-      <h2>Recorded outcome</h2>
-      {decision.mode === 'sandbox' && <p>This is a sandbox decision. The existing edition remains in force.</p>}
-      {decision.effectiveAt && <p>Effective <time datetime={decision.effectiveAt}>{membershipTime(decision.effectiveAt)}</time></p>}
-      <ul>
-        <li><a href={candidatePath}>{decision.adoptedVersionId ? 'Read adopted edition' : 'Read exact candidate'}{ballot && ` · v${ballot.candidate.number}`}</a></li>
-        <li><a href={sitePath('ballot', { ballotId: decision.ballotId })}>Read ballot</a></li>
-        {ballot && <li><a href={ballot.policy.path}>Read exact voting policy</a></li>}
-        <li><a href={sitePath('document', { documentId: decision.documentId })}>Open governance book</a></li>
-      </ul>
+    <section class="decision-outcome" aria-label="Recorded outcome" data-outcome={decision.outcome}>
+      <div>
+        <h2>{decision.effectiveAt ? <>{ballot ? `Version ${ballot.candidate.number}` : 'The adopted edition'} {effective ? 'took effect' : 'takes effect'} <time datetime={decision.effectiveAt}>{membershipTime(decision.effectiveAt)}</time></>
+          : outcomeLabels[decision.outcome]}</h2>
+        {decision.mode === 'sandbox' && <p>This is a sandbox decision.</p>}
+        {decision.outcome === 'no_quorum' && missed.length > 0 && <p>Quorum missed in {new Intl.ListFormat('en').format(missed)}.</p>}
+        {inForce && <p><a href={inForce.path}>Read the edition in force</a>.</p>}
+      </div>
+      {previewEdition ? <a class="primary-action" href={previewEdition}>Preview public edition</a>
+        : decision.mode === 'binding' && <a class="secondary-action" href={documentPath}>Read the governance book</a>}
     </section>
-    {decision.classTallies && <VotingTallies title="Recorded tally" tally={{ outcome: decision.outcome, classTallies: decision.classTallies }} />}
+    <div class="decision-grid">
+      {decision.classTallies && <VotingTallies title="Vote result" tally={{ outcome: decision.outcome, classTallies: decision.classTallies }} rules={ballot?.policy.rules} policy={ballot?.policy} />}
+      <section class="proposal-panel decision-record" aria-label="Decision record">
+        <h2>Decision record</h2>
+        <ul>
+          <li><a href={editionPath}>{decision.adoptedVersionId ? 'Read adopted edition' : 'Read exact candidate'}{ballot && ` · v${ballot.candidate.number}`}</a></li>
+          <li><a href={proposalPath}>Proposal and changes</a></li>
+          <li><a href={sitePath('ballot', { ballotId: decision.ballotId })}>View the finalized ballot</a></li>
+          {ballot && <li><a href={ballot.policy.path}>Read pinned voting policy</a></li>}
+          {previewPath && <li><a href={previewPath}>Preview public decision</a></li>}
+          <li><CopyText client:load text={decision.citationUri} label="Copy decision citation" confirmation="Citation copied." className="copy-citation" /></li>
+        </ul>
+      </section>
+    </div>
   </div>
 </ProposalLayout>
+
+<style>
+  .decision-heading, .decision-outcome { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .decision-heading p, .decision-outcome h2 { margin: 0; }
+  .decision-badges { display: flex; gap: 6px; }
+  .decision-outcome { background: var(--subtle); padding: clamp(16px, 2.5vw, 24px); border-radius: 8px; margin-top: 16px; }
+  .decision-outcome[data-outcome='adopted'], .decision-badges [data-outcome='adopted'] { background: var(--positive-tint); }
+  .decision-outcome[data-outcome='no_quorum'], .decision-badges [data-outcome='no_quorum'] { background: var(--attention-tint); }
+  .decision-outcome p { margin: 6px 0 0; }
+  .decision-grid { display: grid; gap: 16px; align-items: start; }
+  .decision-grid > :global(.proposal-panel) { margin-block: 16px 0; }
+  .decision-record ul { list-style: none; padding: 0; margin-bottom: 0; }
+  .decision-record li { padding-block: 10px; border-top: 1px solid var(--divider); }
+  @media (min-width: 1050px) { .decision-grid:has(> :nth-child(2)) { grid-template-columns: minmax(0, 2fr) minmax(250px, 1fr); } }
+</style>

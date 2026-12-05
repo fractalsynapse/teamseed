@@ -4,6 +4,7 @@ import AccountNav from '../../../../../../packages/ui/src/work/AccountNav.astro'
 import MemberRecordRows from '../../../../../../packages/ui/src/work/MemberRecordRows.astro';
 import { membershipTime } from '../../../../../../packages/ui/src/work/membership-labels.ts';
 import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
+import { projects } from '../../../../../../packages/publication/src/corporate.ts';
 import { workspaceEntry } from '../../../workspace-entry.ts';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
@@ -13,27 +14,46 @@ if (!entry.account) return Astro.rewrite('/404');
 const { account } = entry;
 const awaiting = account.memberships.some((membership) => membership.class === 'investor' && membership.state === 'pending');
 const sync = account.platfolioActivity;
+const firstSync = sync?.state === 'syncing' && !account.memberships.some(({ activity }) => activity?.asOf);
+const delayed = sync?.state === 'delayed';
+const checkedWithoutMembership = sync?.state === 'current' && !account.memberships.some(({ source }) => source === 'platfolio');
 const labels = {
-  syncing: ['Platfolio activity is syncing', 'Check back after your first source review.'],
-  current: ['Platfolio activity', 'Verified activity determines your membership level.'],
+  syncing: ['Your Platfolio account is connected', 'We’re checking your Platfolio activity for cooperative membership.'],
+  current: ['Platfolio activity', 'Your activity sets your membership level under the cooperative’s rules.'],
   delayed: ['Platfolio activity is delayed', 'Values shown are from the last successful sync.'],
   verification_required: ['Platfolio activity needs verification', 'Check your sign-in methods and verify the record in Platfolio.'],
 };
 ---
-<WorkspaceLayout title="Membership" displayName={account.displayName} capabilities={account.capabilities}>
+<WorkspaceLayout title="Membership" displayName={account.displayName} capabilities={account.capabilities} limited={firstSync || checkedWithoutMembership}>
   <h1>Membership</h1>
-  <AccountNav agents={account.capabilities.includes('agents:manage')} />
+  {sync?.state === 'current' && !checkedWithoutMembership && <p class="membership-intro">See your active roles and the activity behind your Platfolio membership.</p>}
+  <AccountNav agents={account.capabilities.includes('agents:manage') && !firstSync && !checkedWithoutMembership}
+    limited={firstSync || checkedWithoutMembership || !account.capabilities.includes('workspace:read')} />
   {awaiting && <section class="admission" aria-label="Admission status">
     <h2>{Astro.url.searchParams.get('accepted') === '1' ? 'Invitation accepted' : 'Awaiting admission'}</h2>
     <p>Check this page for the investor admission outcome.</p>
   </section>}
-  {sync && sync.state !== 'unlinked' && <section class:list={['admission', { attention: sync.state === 'delayed' || sync.state === 'verification_required' }]}>
-    <h2>{labels[sync.state][0]}</h2><p>{labels[sync.state][1]}</p>
-    {sync.checkedAt && <p>Last sync attempt <time datetime={sync.checkedAt}>{membershipTime(sync.checkedAt)}</time></p>}
+  {sync && sync.state !== 'unlinked' && !checkedWithoutMembership && <section class:list={['admission', 'sync', { attention: delayed || sync.state === 'verification_required' }]}>
+    <div><h2>{labels[sync.state][0]}</h2><p>{labels[sync.state][1]}</p></div>
+    {sync.state === 'current' && sync.checkedAt && <p>Last synced <time datetime={sync.checkedAt}>{membershipTime(sync.checkedAt)}</time></p>}
   </section>}
-  <MemberRecordRows heading="Your memberships" items={account.memberships} details chambers={account.capabilities.includes('chambers:read')} />
+  {(firstSync || checkedWithoutMembership) && <section class="sync-check" aria-labelledby="sync-check-heading">
+    <header><div><h2 id="sync-check-heading">{firstSync ? 'Membership check' : 'Platfolio membership check'}</h2>
+      <p>{firstSync ? 'Platfolio supplies product activity and organization evidence.'
+        : 'Customer and supplier membership is based on verified product activity, including eligible spend, income, or public contributions.'}</p></div>
+      <strong class:list={{ pending: firstSync }}>{firstSync ? 'Sync pending' : 'Activity checked'}</strong></header>
+    <dl><div><dt>Sign-in</dt><dd>Verified with Platfolio</dd></div>
+      {firstSync ? <><div><dt>Activity</dt><dd>Waiting for first sync</dd></div>
+        <div><dt>Next step</dt><dd>Check back here for the first membership result</dd></div></>
+        : <>{sync?.checkedAt && <div><dt>Last synced</dt><dd><time datetime={sync.checkedAt}>{membershipTime(sync.checkedAt)}</time></dd></div>}
+          <div><dt>Cooperative membership</dt><dd>No qualifying activity yet</dd></div></>}
+    </dl>
+    {checkedWithoutMembership && <a class="secondary-action" href={projects.platfolio.site}>Explore Platfolio</a>}
+  </section>}
+  {((!firstSync && !checkedWithoutMembership) || account.memberships.length > 0) && <MemberRecordRows heading={delayed ? 'Last verified activity' : 'Your memberships'}
+    items={account.memberships} details delayed={delayed} chambers={account.capabilities.includes('chambers:read')} />}
   {sync?.state === 'unlinked' && <p>Use your <a href={sitePath('account')}>sign-in methods</a> to connect a Platfolio account.</p>}
-  {!account.memberships.some(({ class: chamber }) => chamber === 'investor') && <p>Interested in investing? <a href={sitePath('investor-inquiries')}>Learn about investor membership</a></p>}
+  {!firstSync && !checkedWithoutMembership && !account.memberships.some(({ class: chamber }) => chamber === 'investor') && <p>Interested in investing? <a href={sitePath('investor-inquiries')}>Learn about investor membership</a></p>}
 </WorkspaceLayout>
 
 <style>
@@ -41,4 +61,17 @@ const labels = {
   .admission h2, .admission p { margin: 0; }
   .admission p { margin-top: 6px; }
   .admission.attention { background: var(--attention-tint); }
+  .sync, .sync-check header { display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: 8px 18px; }
+  .membership-intro, .sync > p, .sync-check p, .sync-check dt { color: var(--secondary); }
+  .sync > p { font-size: .875rem; margin-top: 0; }
+  .sync-check { border: 1px solid var(--divider); border-radius: 10px; padding: clamp(16px, 2.5vw, 24px); background: var(--surface); margin-bottom: 16px; }
+  .sync-check header { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .sync-check header > div { display: contents; }
+  .sync-check h2 { grid-column: 1 / -1; }
+  .sync-check h2, .sync-check p { margin: 0 0 8px; }
+  .sync-check strong { border-radius: 4px; padding: 4px 8px; background: var(--subtle); color: var(--secondary); font-size: .875rem; }
+  .sync-check strong.pending { background: var(--attention-tint); color: var(--attention-text); }
+  .sync-check dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; border-block: 1px solid var(--divider); padding-block: 14px; }
+  .sync-check dt { font-size: .875rem; }
+  .sync-check dd { margin: 6px 0 0; font-weight: 650; }
 </style>

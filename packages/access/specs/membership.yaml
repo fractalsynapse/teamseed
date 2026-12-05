@@ -23,6 +23,7 @@ interfaces:
     reads: Include the verified organization role source, proof time, and state independently of the representation state.
   platfolioActivity:
     source: Resolve activity from a source-qualified holding. Keep currency totals separate and preserve the cutoff of verified data after a delayed check.
+    accountCheck: The source adapter records the latest check per workspace and participant independently of holdings. A completed verified check can return current with zero qualifying holdings. Sign-in alone leaves the account awaiting its first check.
     level: Evaluate deterministic local totals under fixture_membership_mapping_v1. This sample mapping carries no binding voting authority.
     retention: Equivalent or older attempts leave the saved result in place. A newer failed check advances check time and retains the verified snapshot.
     responses: Use the approved Membership and PlatfolioActivityStatus schemas in docs/openapi.yaml.

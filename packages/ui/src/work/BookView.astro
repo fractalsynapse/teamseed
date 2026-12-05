@@ -3,6 +3,7 @@ import WorkspaceLayout from './WorkspaceLayout.astro';
 import { CopyCitation } from './CopyCitation';
 import EditionBody from './EditionBody.astro';
 import ProgressReports from './ProgressReports.astro';
+import './book-actions.css';
 import type { PassageTarget } from './ArgumentComposer.tsx';
 import { sitePath } from '../../../contracts/src/site.ts';
 import { progressUpdatesPath } from '../../../contracts/src/progress-links.ts';
@@ -69,10 +70,6 @@ const date = edition.effectiveAt ? new Intl.DateTimeFormat('en-US', { dateStyle:
   .back { font-weight: 650; }
   .book-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
   .book-header p, .byline { color: var(--secondary); margin: 8px 0 16px; }
-  .book-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
-  .book-actions > * { display: inline-flex; align-items: center; padding: 0 12px; min-height: 44px; border: 1px solid var(--divider); border-radius: 6px; font-size: .875rem; font-weight: 650; }
-  .book-actions span { background: var(--primary); color: var(--on-primary); }
-  .book-header :global(button) { color: var(--link); font: inherit; text-decoration: underline; font-weight: 650; min-height: 44px; background: none; border: 0; cursor: pointer; }
   .book-header :global([role='status']) { display: block; font-size: .875rem; overflow-wrap: anywhere; }
   .book-surface, .current-edition { padding: clamp(16px, 2.2vw, 24px); margin-block: 16px; border-radius: 10px; }
   .book-surface { border: 1px solid var(--divider); background: var(--surface); }

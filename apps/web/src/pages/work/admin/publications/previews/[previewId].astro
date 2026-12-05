@@ -1,14 +1,14 @@
 ---
 import WorkspaceLayout from '../../../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
-import PublicBookContent from '../../../../../../../../packages/ui/src/public/PublicBookContent.astro';
-import PublicBookHeading from '../../../../../../../../packages/ui/src/public/PublicBookHeading.astro';
+import PublicationPreviewBody from '../../../../../../../../packages/ui/src/work/PublicationPreviewBody.astro';
 import { publicEditionLabel } from '../../../../../../../../packages/ui/src/public/public-record-labels.ts';
-import { PublishConfirmation } from '../../../../../../../../packages/ui/src/work/PublicationControls.tsx';
+import { PreviewRecovery, PublishConfirmation, PublishedConfirmation } from '../../../../../../../../packages/ui/src/work/PublicationControls.tsx';
+import { membershipTime } from '../../../../../../../../packages/ui/src/work/membership-labels.ts';
 import '../../../../../../../../packages/ui/src/work/publication-controls.css';
 import { sitePath } from '../../../../../../../../packages/contracts/src/site.ts';
 import { expandPath } from '../../../../../../../../packages/contracts/src/path.ts';
 import { csrfForRequest } from '../../../../../../../../packages/access/src/browser-sessions.ts';
-import type { PublicationPreview } from '../../../../../../../../packages/publication/src/editions.ts';
+import type { ExpiredPublicationPreview, PublicationPreview } from '../../../../../../../../packages/publication/src/editions.ts';
 import { workspaceEntry } from '../../../../../workspace-entry.ts';
 import { apiEndpoint, fetchOperation } from '../../../../../api-client.ts';
 import { publicationStart } from '../../../../../publication-client.ts';
@@ -19,50 +19,61 @@ if (entry.redirect) return Astro.redirect(entry.redirect);
 if (!entry.account?.capabilities.includes('publication:manage')) return Astro.rewrite('/404');
 const previewId = Astro.params.previewId ?? '';
 const result = await fetchOperation(Astro.request, 'getPublicationPreview', { previewId });
+if (result.status === 404) return Astro.rewrite('/404');
 const preview: PublicationPreview | undefined = result.ok ? await result.json() : undefined;
+const expired: ExpiredPublicationPreview | undefined = result.status === 410 ? await result.json() : undefined;
 if (!preview) Astro.response.status = result.status;
 const book = preview?.edition;
-const edition = book ? publicEditionLabel(book.editionNumber) : null;
+const edition = publicEditionLabel(book?.editionNumber ?? expired?.editionNumber ?? null);
 const root = sitePath('admin-publications');
-const fresh = preview ? publicationStart(preview.source) : `${root}?source=document`;
+const source = preview?.source ?? expired?.source;
+const fresh = source ? `${publicationStart(source, book?.slug ?? expired?.slug)}&review=again` : root;
+const sourceDetails = preview?.sourceDetails ?? expired?.sourceDetails;
+const review = Astro.url.searchParams.get('review');
+const renewed = review === 'again' || review === 'projection';
+const sourceTitle = [book?.title ?? expired?.title, edition,
+  review === 'projection' && preview?.canPublish && 'Public links refreshed'].filter(Boolean).join(' · ');
+const effectiveAt = sourceDetails?.effectiveAt;
+const waiting = preview?.source.kind === 'document' && !preview.canPublish && effectiveAt && Date.parse(effectiveAt) > Date.now();
+const state = expired ? 'Review again' : preview?.publication ? 'Published'
+  : waiting ? 'Waiting for effective date' : preview?.canPublish && preview.source.kind === 'document' ? 'In force' : null;
 ---
 <WorkspaceLayout title="Publication preview" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
   <a href={root}>← Publications</a>
-  <h1>Publication preview</h1>
-  {preview && book ? <>
-    <p class="source-title">{book.title}{edition && ` · ${edition}`}</p>
-    {preview.canPublish ? <PublishConfirmation client:load csrf={csrfForRequest(Astro.request) ?? ''}
-      endpoint={expandPath(apiEndpoint('publishEdition'), { previewId })} digest={preview.digest} {fresh} /> : <section class="preview-status waiting" aria-label="Publication is waiting">
+  <header class="preview-heading">
+    <div><h1 class="publication-heading">Publication preview</h1>{sourceTitle && <p class="source-title">{sourceTitle}</p>}</div>
+    {state && <span class="publication-badge" data-state={expired || waiting ? 'waiting' : 'published'}>{state}</span>}
+  </header>
+  {expired ? <PreviewRecovery title="This preview expired" message="Generate a fresh preview of the exact source before publishing."
+    {fresh} source={{ label: sourceTitle, path: expired.sourceDetails.path, address: expired.editionPath }}
+    blocker="Preview deadline passed" expiresAt={expired.expiresAt} />
+  : preview && book ? <>
+    {preview.publication ? <>
+      <PublishedConfirmation client:load record={preview.publication} origin={Astro.url.origin} />
+      <PublicationPreviewBody {preview} />
+    </> : preview.canPublish ? <PublishConfirmation client:load csrf={csrfForRequest(Astro.request) ?? ''}
+      endpoint={expandPath(apiEndpoint('publishEdition'), { previewId })} digest={preview.digest} {fresh}
+      {renewed}
+      expiresAt={preview.expiresAt} reviewedSource={{ label: sourceTitle, path: preview.sourceDetails.path, address: book.editionPath }}>
+      <PublicationPreviewBody {preview} />
+    </PublishConfirmation> : <>
+    <section class="preview-status waiting" aria-label="Publication is waiting">
       <div>
-        <h2>Publication is waiting</h2>
+        <h2>{waiting ? `Publication opens ${membershipTime(effectiveAt)}` : 'Publication is waiting'}</h2>
         <ul>{preview.blockers.map((blocker) => <li>{blocker}</li>)}</ul>
       </div>
-      <a href={fresh} class="primary-action">Create fresh preview</a>
-    </section>}
-    <dl class="preview-meta">
-      <div><dt>Audience</dt><dd>Public · No sign-in required</dd></div>
-      <div><dt>Exact public address</dt><dd class="preview-address"><code>{book.editionPath}</code>{edition && <span>{edition}</span>}</dd></div>
-      <div><dt>Preview expires</dt><dd><time datetime={preview.expiresAt}>{preview.expiresAt.slice(11, 16)} UTC</time></dd></div>
-    </dl>
-    <section aria-label="What visitors will read">
-      <h2>Visitor view</h2>
-      <PublicBookContent {book}>
-        <PublicBookHeading slot="header" {book} preview>
-          <div class="visitor-edition">{edition && <span>{edition}</span>}<span>Publication date set when published</span></div>
-        </PublicBookHeading>
-      </PublicBookContent>
+      {waiting ? <button class="secondary-action" disabled>Publish edition</button> : <a href={fresh} class="primary-action">Create fresh preview</a>}
     </section>
+    <PublicationPreviewBody {preview} />
+    </>}
   </> : <section class="preview-status waiting" aria-label="Preview unavailable">
-    <div><h2>This preview is unavailable</h2><p>Create a fresh preview to review its public text again.</p></div>
-    <a href={fresh} class="primary-action">Create fresh preview</a>
+    <div><h2>This preview is unavailable</h2></div>
+    <a href={root} class="secondary-action">Back to publications</a>
   </section>}
 </WorkspaceLayout>
 
 <style>
-  .preview-meta { display: flex; flex-wrap: wrap; gap: 12px 24px; border-bottom: 1px solid var(--divider); padding-bottom: 16px; }
-  .preview-meta dt { color: var(--secondary); font-size: .875rem; }
-  .preview-meta dd { margin: 4px 0; overflow-wrap: anywhere; }
-  .preview-address, .visitor-edition { display: flex; flex-wrap: wrap; gap: 4px 12px; }
-  .preview-address span, .visitor-edition { color: var(--secondary); font-size: .875rem; }
-  .source-title { color: var(--secondary); margin-block: 0 16px; }
+  .preview-heading { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-bottom: 16px; }
+  .source-title { color: var(--secondary); margin: 0; }
+  .publication-badge[data-state='waiting'] { background: var(--attention-tint); }
 </style>

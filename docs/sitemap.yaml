@@ -1,6 +1,6 @@
 # Design draft. Teamseed browser routes and shared contract approval.
 contract: teamseed.sitemap
-version: 0.11.0-draft
+version: 0.12.0-draft
 governance:
   state: draft
   appliesTo: [sitemap.yaml, openapi.yaml, mcp.yaml]
@@ -78,7 +78,7 @@ routes:
     path: /
     role: visitor
     access: public
-    operations: [getPublicSite, listPublicRecords]
+    operations: [getPublicSite, listPublicRecords, getSession]
     primaryAction: {label: Get involved, to: get-involved}
   what-we-do:
     label: What we do
@@ -236,7 +236,7 @@ routes:
     parent: workspace
     role: participant
     access: signed_in
-    operations: [search]
+    operations: [search, listTeams]
     roleNotes: >-
       Keep the query and filter in the URL. Results open canonical authorized locations.
     navigation: false
@@ -246,7 +246,10 @@ routes:
     parent: workspace
     role: participant
     access: signed_in
-    operations: [getSession, beginIdentityLink, unlinkIdentity, beginIdentityRecoveryProof, getNoticePreferences, saveNoticePreferences]
+    operations: [getSession, beginIdentityLink, unlinkIdentity, beginIdentityRecoveryProof, getNoticePreferences, saveNoticePreferences, getWorkHome]
+    roleNotes: >-
+      For a participant with workspace access, use getWorkHome to show the first eligible ballot task with a dueAt.
+      Use the task title, deadline and authorized ballot path. Hide the priority when there is no eligible task.
   notices:
     label: Notices
     path: /work/account/notices
@@ -276,13 +279,16 @@ routes:
     role: participant
     access: signed_in
     operations: [getSession, requestMembership]
+    roleNotes: >-
+      A completed verified Platfolio sync with no qualifying holding shows Activity checked and invites the
+      participant to explore Platfolio. A first sync still pending shows Membership check.
   knowledge:
     label: Knowledge
     path: /work/knowledge
     parent: workspace
     role: participant
     access: record_policy
-    operations: [listDocuments, createKnowledgeExport, getKnowledgeExport, downloadKnowledgeExport]
+    operations: [listDocuments, createKnowledgeExport, getKnowledgeExport, downloadKnowledgeExport, listTeams, getDocument]
     primaryAction: {label: New document, to: document-new}
     roleNotes: >-
       Use /work/knowledge?export={exportId} to reopen an authorized saved preview. Show the cutoff and exact
@@ -290,6 +296,11 @@ routes:
       fresh export under the reader's current permissions.
       Use types=goal for the Goals shelf. Preserve objectiveId, goalId, and the current page and return position.
       Keep a goal's objective or strategy's goal link inside its card. Show the success criterion in the reader.
+      Use listTeams for the authorized Scope choices and bind the selected teamId to listDocuments.
+      Keep the selection through sign-in, searches and pagination. A new scope starts at the first result page.
+      Download Markdown hands the saved file to the browser. After requesting the file, show Download requested
+      and Retry download using the same saved downloadPath. The native download manager reports file completion.
+      Offer a fresh snapshot when the saved snapshot is no longer available under current access.
   document-new:
     label: New document
     path: /work/knowledge/new
@@ -343,7 +354,7 @@ routes:
     parent: workspace
     role: participant
     access: record_policy
-    operations: [listProposals, listBallots, listDecisions, listChambers]
+    operations: [listProposals, listBallots, listDecisions, listChambers, getBallot, getDocumentVersion]
   proposals:
     label: Proposals
     path: /work/governance/proposals
@@ -392,7 +403,7 @@ routes:
     parent: governance
     role: participant
     access: record_policy
-    operations: [listBallots]
+    operations: [listBallots, getBallot]
   ballot:
     label: Review ballot
     path: /work/governance/ballots/{ballotId}
@@ -411,7 +422,7 @@ routes:
     parent: ballot
     role: participant
     access: record_policy
-    operations: [getVoteReceipt]
+    operations: [getVoteReceipt, getBallot]
     navigation: false
   decisions:
     label: Decisions
@@ -419,7 +430,7 @@ routes:
     parent: governance
     role: participant
     access: record_policy
-    operations: [listDecisions, listDecisionDocumentOptions]
+    operations: [listDecisions, listDecisionDocumentOptions, getDocumentVersion]
     roleNotes: >-
       Name the document filter through the independent option lookup. Pass the selected ID to listDecisions.
       Changing the filter clears the result cursor. A direct link can resolve the selected document by ID.
@@ -429,7 +440,11 @@ routes:
     parent: decisions
     role: participant
     access: record_policy
-    operations: [getDecision, createPublicationPreview]
+    operations: [getDecision, createPublicationPreview, getBallot, getDocument]
+    roleNotes: >-
+      Read the candidate and pinned rule through getBallot. When an adopted edition is awaiting effect, or the
+      decision did not adopt a governing edition, resolve the current document with getDocument and link its
+      authorized effectiveVersion when it is in force. Keep the candidate and decision citations pinned.
   chambers:
     label: Chambers
     path: /work/governance/chambers
@@ -470,7 +485,7 @@ routes:
     parent: measures
     role: participant
     access: record_policy
-    operations: [getMeasure, listObservations, recordObservation, getObservation]
+    operations: [getMeasure, listObservations, recordObservation, getObservation, getDocumentVersion]
     roleNotes: >-
       Show the current target, comparison, latest result and governing edition together. Show the registered reporting
       source when present. Display the measure's registered measurementInstructions as plain text under How it’s measured,
@@ -480,6 +495,8 @@ routes:
       Use that same label for the exact cited observation. Preserve the observed date when a late entry is saved.
       For an observation query parameter, fetch the cited observation directly and bring it into view even when it is
       outside the first page.
+      Show the saved registration channel as API or MCP beside the definition source. Omit the channel when null.
+      The channel on each observation continues to use that observation’s recordedVia field.
   strategy-progress:
     label: Strategy progress
     path: /work/knowledge/{documentId}/progress
@@ -528,7 +545,7 @@ routes:
     parent: administration
     role: operator
     access: authorized_operator
-    operations: [listAuthorityGrants, listAuthorityParticipantOptions, createAuthorityGrant, revokeAuthorityGrant]
+    operations: [listAuthorityGrants, listAuthorityParticipantOptions, createAuthorityGrant, revokeAuthorityGrant, listTeams]
     roleNotes: >-
       Use the named participant lookup in filter mode to find people with grants and in grant mode to choose a
       new recipient. Changing the filter resets the result cursor. Submit stable participant IDs.
@@ -538,7 +555,10 @@ routes:
     parent: administration
     role: operator
     access: authorized_operator
-    operations: [listIdentityConnections, saveIdentityConnection, verifyIdentityConnection, disableIdentityConnection, listIdentityRecoveryCases]
+    operations: [listIdentityConnections, saveIdentityConnection, verifyIdentityConnection, disableIdentityConnection, listIdentityRecoveryCases, listIdentityConnectionOptions]
+    roleNotes: >-
+      Load provisioned settings through listIdentityConnectionOptions when editing a connection.
+      Submit the issuer, clientId and credentialRef from one listed option with the expected revision.
   admin-identity-recovery:
     label: Identity recovery review
     path: /work/admin/identity/recoveries/{recoveryId}
@@ -567,7 +587,11 @@ routes:
     parent: administration
     role: operator
     access: authorized_operator
-    operations: [listPublications, createPublicationPreview, withdrawEdition]
+    operations: [listPublications, createPublicationPreview, withdrawEdition, listDocuments, listDecisions, getDecision, getDocumentVersion]
+    roleNotes: >-
+      Use current, earlier and withdrawn publicSeriesState labels for exact publication rows.
+      For withdrawal, review the exact address and current address effect before asking for the reason.
+      Return to the refreshed publication list after recording the withdrawal. Show the recorded UTC withdrawal instant.
   publication-preview:
     label: Preview public edition
     path: /work/admin/publications/previews/{previewId}
@@ -575,7 +599,12 @@ routes:
     role: operator
     access: authorized_operator
     operations: [getPublicationPreview, publishEdition]
-    roleNotes: Show the projected document edition number beside the exact public address when available.
+    roleNotes: >-
+      Show the authorized source link, exact edition number when available, governing effective date, and
+      the adoption decision when visible. Use an expired preview’s recovery projection to generate a fresh
+      preview of that same source and slug. For a changed projection show the 409 review reason and request
+      a new preview. Use the confirmed publication returned on a valid preview read to restore its Published state.
+      A missing or hidden source uses the generic unavailable page.
     navigation: false
   agent-grants:
     label: Agent grants
@@ -583,7 +612,7 @@ routes:
     parent: account
     role: participant
     access: record_policy
-    operations: [listAgentGrants, createAgentGrant, revokeAgentGrant]
+    operations: [listAgentGrants, createAgentGrant, revokeAgentGrant, listTeams]
   admin-audit:
     label: Audit
     path: /work/admin/audit

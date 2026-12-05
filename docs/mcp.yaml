@@ -1,6 +1,6 @@
 # Design draft. Teamseed MCP catalog bound to the reviewed OpenAPI operations.
 contract: teamseed.mcp
-version: 0.11.0-draft
+version: 0.12.0-draft
 governanceRef: sitemap.yaml#/governance
 sources: [design.md, workflows.md]
 specification: {protocolVersion: '2026-07-28', tools: 'https://modelcontextprotocol.io/specification/2026-07-28/server/tools',
@@ -54,11 +54,17 @@ bindings:
     revokeAuthorityGrant, listIdentityConnections, saveIdentityConnection, verifyIdentityConnection, disableIdentityConnection,
     beginIdentityRecoveryProof, listIdentityRecoveryCases, getIdentityRecoveryCase, recordIdentityRecoveryDisposition,
     listAuditEvents, listAgentGrants, createAgentGrant, revokeAgentGrant, submitPublicInquiry,
-    listProposalDocumentOptions, listDecisionDocumentOptions, listAuthorityParticipantOptions, listRepresentativeOptions]
+    listProposalDocumentOptions, listDecisionDocumentOptions, listAuthorityParticipantOptions, listRepresentativeOptions,
+    listIdentityConnectionOptions]
   publicPresentation: >-
     The Administration admission priority reads listMemberships through the authorized browser session.
     Public edition numbers are part of the public HTTP publication projections. Workspace document versions
-    continue to expose their existing number. These presentation changes introduce no MCP binding.
+    continue to expose their existing number. Publication preview recovery and identity settings choices are
+    protected browser operations. No new MCP tool or resource template is introduced by these presentation changes.
+  measureRegistration: >-
+    The shared Measure result includes registeredVia on create and read. MCP registration records mcp
+    only on the first successful commit. A replay returns the persisted channel, including an API first write.
+    Null denotes a legacy registration with no recorded channel. Observation attribution remains independent.
   credentialPolicy: >-
     Accept record IDs and scoped arguments. Credentials, native callback values, and private voter choices are
     outside this tool surface.

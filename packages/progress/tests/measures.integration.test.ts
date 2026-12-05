@@ -24,13 +24,14 @@ test('a late observation pins the historical measure target and remains accessib
     const registration = { title: ' Application review time ', unit: 'business days', reportingSourceLabel: ' Operations reporting ',
       measurementInstructions: ' Count business days from receipt.\r\nUse the reporting calendar. ' };
     const createKey = randomUUID();
-    const measure = await createMeasure(pool, actor, documentId, registration, createKey, later);
+    const measure = await createMeasure(pool, actor, documentId, registration, createKey, later, 'api');
     assert.equal(measure.title, 'Application review time');
     assert.equal(measure.strategyVersionId, null);
     assert.equal(measure.reportingSourceLabel, 'Operations reporting');
     assert.equal(measure.measurementInstructions, 'Count business days from receipt.\nUse the reporting calendar.');
+    assert.equal(measure.registeredVia, 'api');
     assert.deepEqual(await createMeasure(pool, actor, documentId,
-      { ...registration, measurementInstructions: measure.measurementInstructions }, createKey, later), measure);
+      { ...registration, measurementInstructions: measure.measurementInstructions }, createKey, later, 'mcp'), measure);
     assert.equal(measure.comparisonStatus, 'awaiting_target');
     assert.equal(measure.target, null);
     assert.deepEqual(await createMeasure(pool, actor, documentId, registration, createKey, later), measure);
@@ -38,10 +39,10 @@ test('a late observation pins the historical measure target and remains accessib
     const legacyKey = randomUUID();
     const second = await createMeasure(pool, actor, documentId, legacyRegistration, legacyKey, later);
     assert.equal(second.measurementInstructions, null);
-    // A receipt stored by 0.9 has no instructions property.
-    await pool.query(`UPDATE idempotent_writes SET result = result - 'measurementInstructions'
+    assert.equal(second.registeredVia, null);
+    await pool.query(`UPDATE idempotent_writes SET result = result - 'measurementInstructions' - 'registeredVia'
       WHERE workspace_id = $1 AND operation_id = 'createMeasure' AND idempotency_key = $2`, [workspaceId, legacyKey]);
-    assert.deepEqual(await createMeasure(pool, actor, documentId, legacyRegistration, legacyKey, later), second);
+    assert.deepEqual(await createMeasure(pool, actor, documentId, legacyRegistration, legacyKey, later, 'mcp'), second);
     async function adopt(number: number, effectiveAt: Date | string, target: string) {
       const versionId = `ver_${workspaceId}_${number}`;
       await pool.query("INSERT INTO governance_editions (id, document_id, number, created_at, author_id, content) VALUES ($1,$2,$3,$4,$5,$6)",
@@ -82,6 +83,7 @@ test('a late observation pins the historical measure target and remains accessib
     assert.equal(atChange.recordedVia, null);
     const current = await getMeasure(pool, actor, measure.id, later);
     assert.equal(current.target, '10');
+    assert.equal(current.registeredVia, 'api');
     assert.deepEqual(current.latestObservation, atChange);
     const page = await listObservations(pool, actor, measure.id, { limit: 1 }, later);
     assert.deepEqual(page.items, [atChange]);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { tallyElectorate, type ChamberTallyInput, type VotingRules } from '../src/voting-tally.ts';
+import { displayApproval, tallyElectorate, type ChamberTallyInput, type VotingRules } from '../src/voting-tally.ts';
 
 const quorum = { basisPoints: 5000, comparison: 'at_least' } as const;
 const approval = { basisPoints: 7250, comparison: 'at_least' } as const;
@@ -20,6 +20,8 @@ test('the supplier onboarding weighted share meets exactly 72.5 percent and fail
   const tally = tallyElectorate(rules, sample);
   assert.equal(tally.outcome, 'adopted');
   assert.equal(tally.classTallies[0].countedWeight, '18');
+  assert.equal(displayApproval(rules, tally.classTallies).combined, 0.725);
+  assert.equal(displayApproval(rules, tally.classTallies).individual.get('supplier'), 0.75);
   assert.ok(tally.classTallies.every(({ quorumMet }) => quorumMet));
   assert.equal(rules.aggregation.method, 'weighted_class_share');
   assert.equal(tallyElectorate({ ...rules, aggregation: { ...rules.aggregation, approval: { ...approval, comparison: 'more_than' } } }, sample).outcome, 'rejected');
@@ -30,6 +32,7 @@ test('a failed class retains its share of the denominator, while a zero denomina
   const mustMeetAll = { ...rules, aggregation: { ...rules.aggregation, approval: { ...approval, basisPoints: 6000 } } };
   const noSupplier = sample.map((entry) => entry.class === 'supplier' ? { ...entry, castSlots: 0, approve: '0', reject: '0', abstain: '0' } : entry);
   assert.equal(tallyElectorate(mustMeetAll, noSupplier).outcome, 'no_quorum');
+  assert.equal(displayApproval(mustMeetAll, noSupplier).combined, null);
   assert.equal(tallyElectorate({ ...mustMeetAll, aggregation: { ...mustMeetAll.aggregation, requireAllClassQuorums: false } }, noSupplier).outcome, 'rejected');
   const abstained = sample.map((entry) => entry.class === 'supplier' ? { ...entry, approve: '0', reject: '0', abstain: '18' } : entry);
   const consent: VotingRules = { ...rules, aggregation: { method: 'chamber_consent', requiredClasses: ['supplier'] } };

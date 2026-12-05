@@ -11,6 +11,7 @@
     "check:contracts": "node scripts/check-contracts.mjs",
     "build": "npm run check:contracts && astro build",
     "start": "node scripts/start.ts",
+    "audit": "sh scripts/audit.sh",
     "test": "npm run check:contracts && npm run check:types && npm run check:source && npm run test:unit",
     "test:acceptance:http": "node --test tests/acceptance/*.test.ts",
     "test:acceptance:browser": "playwright test",

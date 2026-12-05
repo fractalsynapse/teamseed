@@ -1,19 +1,16 @@
 #!/bin/sh
 set -eu
 
-TEAMSEED_ACCEPTANCE_EXPORT_PROJECT="teamseed-export-acceptance-$$"
-TEAMSEED_PORT=14323
-TEAMSEED_IDENTITY_PORT=18083
-TEAMSEED_MAIL_PORT=18085
-TEAMSEED_ACCEPTANCE_ORIGIN="http://127.0.0.1:$TEAMSEED_PORT"
-TEAMSEED_ACCEPTANCE_ISSUER="http://127.0.0.1:$TEAMSEED_IDENTITY_PORT/realms/teamseed"
+if [ -z "${TEAMSEED_AUDIT_PROJECT:-}" ]; then
+  exec sh scripts/audit.sh export-recovery
+fi
+
+TEAMSEED_ACCEPTANCE_EXPORT_PROJECT=$TEAMSEED_AUDIT_PROJECT
 TEAMSEED_ACCEPTANCE_EXPECT_LARGE=1
-export TEAMSEED_ACCEPTANCE_EXPORT_PROJECT TEAMSEED_PORT TEAMSEED_IDENTITY_PORT TEAMSEED_MAIL_PORT
-export TEAMSEED_ACCEPTANCE_ORIGIN TEAMSEED_ACCEPTANCE_ISSUER TEAMSEED_ACCEPTANCE_EXPECT_LARGE
+export TEAMSEED_ACCEPTANCE_EXPORT_PROJECT TEAMSEED_ACCEPTANCE_EXPECT_LARGE
 
 compose() { docker compose -p "$TEAMSEED_ACCEPTANCE_EXPORT_PROJECT" "$@"; }
-trap 'compose down --volumes' EXIT
-compose up --wait --wait-timeout 120
+compose up --wait --wait-timeout 150
 
 compose exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d teamseed <<'SQL'
 INSERT INTO governance_books (id, workspace_id, document_type, title, visibility)

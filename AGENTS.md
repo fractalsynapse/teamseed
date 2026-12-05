@@ -87,6 +87,10 @@ Retaining experimental work as a product requires applicable acceptance and revi
 
 ## Research and diagnose
 
+Run live Teamseed acceptance and parity audits through the single-stack runner in
+the [local development guide](docs/local-development.md#run-a-single-stack-audit).
+Use its scoped teardown to release the disposable stack and volumes after each run.
+
 Check primary sources before relying on uncertain external APIs, versions, behavior
 or limitations. Use authorized research directly and respect user access restrictions;
 if sources are unavailable, mark the claim unverified. A failed experiment establishes

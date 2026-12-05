@@ -3,10 +3,12 @@ import { scopedCapability } from '../../access/src/authority.ts';
 import { readBooks, type Book, type BookSnapshot } from '../../knowledge/src/books.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
 import type { Executor } from '../../access/src/membership/records.ts';
+import type { OperationChannel } from '../../runtime/src/operations.ts';
 
 export type MeasureRow = {
   id: string; document_id: string; title: string; unit: string;
   reporting_source_label: string | null; measurement_instructions: string | null;
+  registered_via: OperationChannel | null;
 };
 export type ProgressCapability = 'progress:read' | 'progress:manage' | 'progress:update';
 

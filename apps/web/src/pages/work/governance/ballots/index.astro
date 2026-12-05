@@ -35,17 +35,25 @@ const items = await Promise.all(page.items.map(async (ballot) => {
 }));
 const sets = [{ title: 'Open for voting', selector: (state: string) => state === 'open' },
   { title: 'Scheduled', selector: (state: string) => state === 'scheduled' },
-  { title: 'Past ballots', selector: (state: string) => state !== 'open' && state !== 'scheduled' }];
+  { title: 'Past ballots', selector: (state: string) => state !== 'open' && state !== 'scheduled' }]
+  .map(({ title, selector }) => ({ title, rows: items.filter((item) => selector(item.state)) }))
+  .filter(({ rows }) => rows.length);
 ---
 <ProposalLayout title="Ballots" displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="ballots">
   <header slot="header" class="proposal-header"><h1>Ballots</h1><p>Open a ballot to see the candidate and how your vote counts.</p></header>
-  <form action={path} class="record-command collection-filter" aria-label="Filter ballots">
+  <form action={path} class="record-command collection-filter" aria-label="Filter ballots" data-ballot-filter>
     <label>Ballot state<select name="state"><option value="">All ballot states</option>
       {Object.entries(ballotLabels).map(([key, label]) => <option value={key} selected={key === state}>{label}</option>)}
     </select></label>
-    <button class="secondary-action" type="submit">Filter</button>{state && <a href={path}>Clear filters</a>}
+    <noscript><button class="secondary-action" type="submit">Filter</button></noscript>
+    {state && <a href={path}>Clear filters</a>}
   </form>
-  {sets.filter((set) => !state || set.selector(state)).map((set) =>
-    <GovernanceRows title={set.title} items={items.filter((item) => set.selector(item.state))} empty="No ballots match this page." />)}
+  {sets.map(({ title, rows }) => <GovernanceRows {title} items={rows} />)}
+  {!items.length && <GovernanceRows title="Ballots" items={[]} empty="No ballots match these filters." />}
   <CollectionPager {path} {filter} {cursor} nextCursor={page.nextCursor} label="Ballot pages" />
 </ProposalLayout>
+
+<script>
+  const state = document.querySelector<HTMLSelectElement>('[data-ballot-filter] select[name=state]');
+  state?.addEventListener('change', () => state.form?.requestSubmit());
+</script>

@@ -8,3 +8,7 @@
 .record-command .check-option input { min-height: 0; width: auto; }
 .collection-filter { display: flex; flex-wrap: wrap; gap: 16px; align-items: end; margin-bottom: 16px; }
 .collection-filter label { width: min(100%, 270px); }
+@media (max-width: 620px) {
+  .collection-filter { gap: 12px; }
+  .collection-filter label, .collection-filter .named-picker { width: 100%; }
+}

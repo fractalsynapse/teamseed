@@ -50,7 +50,11 @@ test('a supplier casts through the ballot reader, opens a private receipt, and r
     await expect(operator.getByRole('heading', { name: 'Manage ballot' })).toBeVisible();
     const ballot = new URL(operator.url());
     const ballotId = ballot.pathname.split('/').at(-1)!;
-    await signIn(supplier, ballot.pathname, 'supplier');
+    await signIn(supplier, '/work/account', 'supplier');
+    const priority = supplier.getByRole('region', { name: `Vote on the ${title} revision` });
+    await expect(priority.getByRole('link', { name: 'Review ballot' })).toHaveAttribute('href', ballot.pathname);
+    await expect(priority.locator('time')).toBeVisible();
+    await priority.getByRole('link', { name: 'Review ballot' }).click();
     await expect(supplier.getByRole('region', { name: 'Your vote' })).toContainText('Northline Systems · 1 weight within chamber');
     await expect(supplier.getByRole('region', { name: 'Your vote' })).toContainText('Chamber share of the combined result · 40%');
     await supplier.setViewportSize({ width: 390, height: 844 });
@@ -61,6 +65,10 @@ test('a supplier casts through the ballot reader, opens a private receipt, and r
     await expect(supplier.getByRole('heading', { name: 'Vote receipt' })).toBeVisible();
     await expect(supplier.getByRole('region', { name: 'Private receipt' })).toContainText('Supplier chamber · Northline Systems');
     const receipt = new URL(supplier.url());
+    await supplier.goto('/work/account');
+    await expect(priority).toHaveCount(0);
+    await supplier.goto(receipt.pathname);
+    await expect(supplier.getByRole('link', { name: 'Return to ballot' })).toHaveAttribute('href', ballot.pathname);
     const receiptId = receipt.pathname.split('/').at(-1)!;
     const receiptEndpoint = operation('getVoteReceipt', { ballotId, receiptId });
     const own = await supplier.request.get(receiptEndpoint);
@@ -74,7 +82,9 @@ test('a supplier casts through the ballot reader, opens a private receipt, and r
     await supplier.reload();
     await expect(supplier.getByRole('heading', { name: 'Vote receipt' })).toBeVisible();
     expect((await (await operator.request.get(operation('getBallot', { ballotId }))).json()).ballot.state).toBe('cancelled');
-    await supplier.goto('/work/governance/ballots?state=cancelled');
+    await supplier.goto('/work/governance/ballots');
+    await supplier.getByLabel('Ballot state').selectOption('cancelled');
+    await expect(supplier).toHaveURL(/\?state=cancelled$/);
     await expect(supplier.getByRole('link', { name: title, exact: true })).toBeVisible();
   } finally { await Promise.all([operator.close(), supplier.close()]); }
 });
@@ -105,6 +115,9 @@ test('finalizing a closed sandbox ballot binds the exact read across browser, HT
     await expect(operator.getByRole('region', { name: 'Frozen tally' })).toContainText('No quorum');
     await operator.getByRole('button', { name: 'Finalize ballot' }).click();
     await expect(operator.getByRole('region', { name: 'Recorded outcome' })).toContainText('sandbox decision');
+    await expect(operator.getByRole('region', { name: 'Vote result' })).toContainText('Below quorum');
+    await expect(operator.getByRole('region', { name: 'Decision record' }).getByRole('link', { name: 'Proposal and changes' }))
+      .toHaveAttribute('href', new RegExp(`${proposal.proposalId}\\?candidateVersionId=${proposal.candidateVersionId}$`));
     const decisionId = new URL(operator.url()).pathname.split('/').at(-1)!;
     const decision = await (await operator.request.get(operation('getDecision', { decisionId }))).json();
     expect(decision).toMatchObject({ candidateVersionId: proposal.candidateVersionId, mode: 'sandbox', outcome: 'no_quorum', adoptedVersionId: null });

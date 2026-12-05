@@ -11,7 +11,7 @@ const project = process.env.TEAMSEED_ACCEPTANCE_EXPORT_PROJECT;
 const run = promisify(execFile);
 
 test('a saved pack survives a new governing edition, restart, and restoration', { skip: !project }, async () => {
-  assert.match(project!, /^teamseed-export-acceptance-\d+$/);
+  assert.match(project!, /^teamseed-audit-\d+$/);
   const compose = (args: string[], input?: Buffer | string) => execFileSync('docker', ['compose', '-p', project!, ...args], {
     input, timeout: 90_000, stdio: ['pipe', 'pipe', 'pipe'],
   });
@@ -79,7 +79,7 @@ test('a saved pack survives a new governing edition, restart, and restoration', 
 });
 
 test('a disposable Compose restore keeps the realm, exact citations, replay, and exported bytes', { skip: !project }, async () => {
-  assert.match(project!, /^teamseed-export-acceptance-\d+$/);
+  assert.match(project!, /^teamseed-audit-\d+$/);
   const restored = `${project}-restored`;
   const compose = (name: string, args: string[], input?: Buffer) => execFileSync('docker', ['compose', '-p', name, ...args], {
     input, timeout: 160_000, maxBuffer: 32 * 1024 * 1024, stdio: ['pipe', 'pipe', 'pipe'],

@@ -7,7 +7,7 @@ import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.t
 import { localAccounts, verifiedSubject, type IdentityProof, type IdentityProvider } from './local-accounts.ts';
 import type { Principal } from './principal.ts';
 import { accountMemberships } from './membership/memberships.ts';
-import { accountActivity } from './membership/activity.ts';
+import { readAccountActivity } from './membership/activity.ts';
 import { accountRecoveries, mayProveRecovery } from './identity-recovery.ts';
 
 export async function readAccount(pool: Pick<Pool, 'query'>, principal: Principal) {
@@ -21,7 +21,8 @@ export async function readAccount(pool: Pick<Pool, 'query'>, principal: Principa
     participantId: principal.id, displayName: account.displayName, capabilities: principal.capabilities,
     identities: query.rows.map((item) => ({ id: item.id, provider: item.provider, label: item.provider === 'platfolio' ? 'Platfolio' : 'Fractal Synapse', linkedAt: item.linked_at.toISOString() })),
     memberships, nextPath: sitePath('workspace'),
-    platfolioActivity: accountActivity(query.rows.some(({ provider }) => provider === 'platfolio'), memberships.flatMap(({ activity }) => activity ? [activity] : [])),
+    platfolioActivity: await readAccountActivity(pool, principal.workspaceId, principal.id,
+      query.rows.some(({ provider }) => provider === 'platfolio'), memberships.flatMap(({ activity }) => activity ? [activity] : [])),
     identityRecoveries: await accountRecoveries(pool, principal),
   };
 }

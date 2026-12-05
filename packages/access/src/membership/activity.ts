@@ -26,6 +26,16 @@ export async function recordPlatfolioActivity(db: Executor, workspaceId: string,
   [membershipId, workspaceId, attempt.state, attempt.checkedAt, verified?.asOf ?? null, verified ? JSON.stringify(verified.snapshot) : null]);
 }
 
+type AccountCheck = { state: Exclude<SyncState, 'unlinked'>; checkedAt: string };
+
+export async function recordPlatfolioAccountCheck(db: Executor, workspaceId: string, participantId: string, check: AccountCheck) {
+  await db.query(`INSERT INTO platfolio_account_checks AS recorded (workspace_id, participant_id, sync_state, checked_at, verified_at)
+    VALUES ($1,$2,$3,$4,CASE WHEN $3 = 'current' THEN $4::timestamptz END)
+    ON CONFLICT (workspace_id, participant_id) DO UPDATE SET sync_state = EXCLUDED.sync_state,
+      checked_at = EXCLUDED.checked_at, verified_at = COALESCE(EXCLUDED.verified_at, recorded.verified_at)
+    WHERE EXCLUDED.checked_at > recorded.checked_at`, [workspaceId, participantId, check.state, check.checkedAt]);
+}
+
 export function projectActivity(row: ActivityRow): Activity {
   return {
     sync: { state: row.sync_state ?? 'syncing', checkedAt: row.checked_at?.toISOString() ?? null },
@@ -36,6 +46,15 @@ export function projectActivity(row: ActivityRow): Activity {
 }
 
 const attentionOrder: SyncState[] = ['verification_required', 'delayed', 'syncing', 'current'];
+
+export async function readAccountActivity(db: Executor, workspaceId: string, participantId: string, linked: boolean, activities: Activity[]): Promise<SyncStatus> {
+  if (!linked) return { state: 'unlinked', checkedAt: null };
+  const { rows: [check] } = await db.query<{ sync_state: AccountCheck['state']; checked_at: Date; verified_at: Date | null }>(
+    'SELECT sync_state, checked_at, verified_at FROM platfolio_account_checks WHERE workspace_id = $1 AND participant_id = $2',
+    [workspaceId, participantId]);
+  if (check) return { state: check.verified_at ? check.sync_state : 'syncing', checkedAt: check.checked_at.toISOString() };
+  return accountActivity(linked, activities);
+}
 
 export function accountActivity(linked: boolean, activities: Activity[]): SyncStatus {
   if (!linked) return { state: 'unlinked', checkedAt: null };

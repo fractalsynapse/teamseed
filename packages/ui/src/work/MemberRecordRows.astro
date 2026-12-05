@@ -5,23 +5,28 @@ import { chamberPath } from '../../../governance/src/chambers.ts';
 import { classNames, membershipDate, membershipSources, membershipStates, sourceNames } from './membership-labels.ts';
 import MembershipActivity from './MembershipActivity.astro';
 
-interface Props { items: ReturnType<typeof projectMembership>[]; heading: string; admin?: boolean; details?: boolean; chambers?: boolean }
-const { items, heading, admin = false, details = false, chambers = false } = Astro.props;
+type Holding = ReturnType<typeof projectMembership> & { holderDisplayName?: string };
+interface Props { items: Holding[]; heading: string; admin?: boolean; details?: boolean; chambers?: boolean; delayed?: boolean }
+const { items, heading, admin = false, details = false, chambers = false, delayed = false } = Astro.props;
 ---
-<section class="member-records" aria-label={heading}>
-  <h2>{heading}</h2>
+<section class:list={['member-records', { 'record-cards': details, delayed }]} aria-label={heading}>
+  <h2 class:list={{ 'visually-hidden': details && !delayed && items.length > 0 }}>{heading}</h2>
+  {delayed && <p class="sync-description">Verify current eligibility on the ballot before voting.</p>}
   {items.length ? <ul class:list={{ cards: details }}>{items.map((item) => {
-    const holder = item.organizationName ?? item.participantId;
+    const holder = item.holderDisplayName ?? item.organizationName ?? item.participantId;
     const date = item.pendingSince ?? item.effectiveAt;
     return <li>
       <div class="holder">{details && <h3>{classNames[item.class]}</h3>}
         {admin ? <a href={sitePath('admin-member', { membershipId: item.id })}>{holder}</a> : <strong>{holder}</strong>}
-        <span>{item.organizationId ? 'Organization' : 'Individual'} · {classNames[item.class]}</span></div>
+        {!details && <span>{item.organizationId ? 'Organization' : 'Individual'} · {classNames[item.class]}</span>}</div>
       <span class="source">{sourceNames[item.source] ?? membershipSources[item.class]}</span>
       <div class="time"><span>{item.state === 'pending' ? 'Pending since' : 'Member since'}</span>
         {date ? <time datetime={date}>{membershipDate(date)}</time> : <span>Unavailable</span>}</div>
-      <span class:list={['badge', item.state]}>{membershipStates[item.state]}</span>
+      <span class:list={['badge', item.state, { 'awaiting-sync': details && delayed && item.activity?.sync.state === 'delayed' }]}>
+        {details && delayed && item.activity?.sync.state === 'delayed' ? 'Awaiting sync' : membershipStates[item.state]}
+      </span>
       {details && item.activity && <div class="card-activity"><MembershipActivity activity={item.activity} /></div>}
+      {details && item.class === 'employee' && <p class="card-activity employment">Fractal Synapse manages this membership in its employee system.</p>}
       {chambers && item.state === 'active' && <a class="card-activity chamber-link" href={chamberPath(item.class)}>Open {item.class} chamber</a>}
     </li>;
   })}</ul> : <p>No membership records to show.</p>}
@@ -39,14 +44,23 @@ const { items, heading, admin = false, details = false, chambers = false } = Ast
   .badge { justify-self: end; padding: 4px 8px; border-radius: 4px; background: var(--subtle); font-size: .8rem; font-weight: 650; }
   .badge.active { color: var(--primary); background: var(--positive-tint); }
   .badge.pending { color: var(--attention-text); background: var(--attention-tint); }
-  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(350px, 100%), 1fr)); gap: 16px; }
-  .cards > li { grid-template-columns: 1fr auto; align-items: start; border: 1px solid var(--divider); border-radius: 8px; padding: 16px; }
+  .badge.awaiting-sync { color: var(--attention-text); background: var(--attention-tint); }
+  .record-cards:not(.delayed):has(.cards) { padding: 0; border: 0; background: transparent; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+  .sync-description, .employment { color: var(--secondary); margin: 0; }
+  .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .cards > li { grid-template-columns: minmax(0, 1fr) auto; align-items: start; border: 1px solid var(--divider); border-radius: 8px; padding: 16px; background: var(--surface); }
+  .cards > li:only-child, .cards > li:has(.employment), .delayed .cards > li { grid-column: 1 / -1; }
+  .delayed .cards > li { border-inline: 0; border-bottom: 0; border-radius: 0; padding-inline: 0; margin-top: 14px; }
+  .delayed .card-activity :global(.activity-facts) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .employment { border-top: 1px solid var(--divider); padding-top: 12px; }
   .cards .holder h3 { margin: 0; }
   .cards .badge { grid-row: 1; grid-column: 2; }
   .cards .source, .cards .time { grid-row: 2; }
   .card-activity { grid-column: 1 / -1; }
   .chamber-link { justify-self: start; display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; }
   @media (max-width: 740px) {
+    .cards { grid-template-columns: 1fr; }
     li { grid-template-columns: minmax(0, 1fr) minmax(100px, auto); align-items: start; }
     .badge { grid-row: 1; grid-column: 2; }
     .source, .time { grid-row: 2; }

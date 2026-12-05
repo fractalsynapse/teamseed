@@ -1,0 +1,20 @@
+.book-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.book-actions > * {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 12px;
+  border: 1px solid var(--divider);
+  border-radius: 6px;
+  font-size: .875rem;
+  font-weight: 650;
+}
+.book-actions [aria-current] {
+  background: var(--primary);
+  color: var(--on-primary);
+}

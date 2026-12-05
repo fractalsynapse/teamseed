@@ -3,7 +3,7 @@ import WorkspaceLayout from '../../../../../../packages/ui/src/work/WorkspaceLay
 import BookCard from '../../../../../../packages/ui/src/work/BookCard.astro';
 import ExportPage from '../../../../../../packages/ui/src/work/ExportPage.astro';
 import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
-import { loadLibraryPage } from '../../../library-page.ts';
+import { loadLibraryPage, loadTeamScopes } from '../../../library-page.ts';
 import { loadExportPage } from '../../../export-page.ts';
 import { workspaceEntry } from '../../../workspace-entry.ts';
 
@@ -16,6 +16,7 @@ if (signIn) return Astro.redirect(signIn);
 if (exportPage?.unavailable || page?.unavailable) return Astro.rewrite('/404');
 if (exportPage?.unavailableSnapshot) Astro.response.status = 404;
 const { account } = await workspaceEntry(Astro.request, Astro.url);
+const scopes = !exportPage && account?.capabilities.includes('workspace:read') ? await loadTeamScopes(Astro.request) : null;
 const { filters, groups = [], objectives = [], goals = [], error } = page ?? {};
 const types = ['bylaw', 'purpose', 'objective', 'goal', 'strategy', 'guide', 'policy', 'report'];
 const editions = [['effective', 'In force'], ['draft', 'Draft'], ['historical', 'Historical'], ['any', 'All visible editions']];
@@ -27,9 +28,14 @@ const editions = [['effective', 'In force'], ['draft', 'Draft'], ['historical', 
   </header>
 
   <form class="filters" action={sitePath('knowledge')}>
+    {!scopes && filters?.has('teamId') && <input type="hidden" name="teamId" value={filters.get('teamId')} />}
     <label class="filter-search">Find a document <input name="q" type="search" value={filters?.get('q') ?? ''} placeholder="Search documents" maxlength="200" /></label>
     <button class="primary-action" type="submit">Find documents</button>
     <div class="filter-fields">
+      {scopes && <div><label for="document-scope">Scope</label><select id="document-scope" name="teamId">
+        <option value="">All visible scopes</option>
+        {scopes.map(({ id, name }) => <option value={id} selected={filters?.get('teamId') === id}>{name}</option>)}
+      </select></div>}
       <div><label for="document-type">Document type</label><select id="document-type" name="types"><option value="">All document types</option>
         {types.map((type) => <option value={type} selected={filters?.get('types') === type}>{type === 'bylaw' ? 'Bylaws' : type[0].toUpperCase() + type.slice(1)}</option>)}
       </select></div>
@@ -68,7 +74,7 @@ const editions = [['effective', 'In force'], ['draft', 'Draft'], ['historical', 
   .filters label { display: grid; gap: 6px; min-width: 0; font-size: .875rem; font-weight: 650; }
   .filters input, .filters select { min-height: 44px; width: 100%; min-width: 0; padding: 0 10px; background: var(--surface); color: var(--text); border: 1px solid var(--control-border); border-radius: 6px; font: inherit; font-weight: 400; }
   .filters button { border: 0; font: inherit; font-weight: 650; cursor: pointer; }
-  .filter-fields { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .filter-fields { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 142px), 1fr)); gap: 12px; }
   .filter-fields > div { display: grid; align-content: end; gap: 6px; min-width: 0; }
   .shelves:not(:empty), .page-links { margin-top: 24px; }
   .shelves { display: grid; gap: 18px; }

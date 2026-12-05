@@ -2,11 +2,12 @@ import MarkdownIt from 'markdown-it';
 import { scopedCapability } from '../../access/src/authority.ts';
 import type { Principal } from '../../access/src/principal.ts';
 import type { Executor } from '../../access/src/membership/records.ts';
+import { sitePath } from '../../contracts/src/site.ts';
 import { readAuthorizedDecision } from '../../governance/src/decision-records.ts';
 import { readBooks } from '../../knowledge/src/books.ts';
 import { authoredParent } from '../../knowledge/src/projection.ts';
-import { unavailableRecord } from '../../runtime/src/problem.ts';
-import { publicEditionPaths, type ProjectionInput, type PublicationCandidate, type PublicTarget } from './editions.ts';
+import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
+import { publicEditionPaths, type PreviewSourceDetails, type ProjectionInput, type PublicationCandidate, type PublicTarget } from './editions.ts';
 
 const markdown = new MarkdownIt({ html: false, linkify: false });
 const titles = { adopted: 'Adopted', rejected: 'Rejected', no_quorum: 'No quorum' };
@@ -18,7 +19,18 @@ export function hasWorkspaceMarkdownLinks(text: string) {
   }));
 }
 
-export async function renderPublicationSource(db: Executor, actor: Principal, input: PublicationCandidate, now: Date) {
+async function adoptionDecision(db: Executor, actor: Principal, decisionId: string, versionId: string, now: Date) {
+  try {
+    const { row } = await readAuthorizedDecision(db, actor, decisionId, now);
+    if (row.mode !== 'binding' || row.adopted_version_id !== versionId) return null;
+    return { id: row.id, path: sitePath('decision', { decisionId: row.id }), decidedAt: row.decided_at.toISOString() };
+  } catch (error) {
+    if (error instanceof OperationProblem && error.status === 404) return null;
+    throw error;
+  }
+}
+
+export async function renderPublicationSource(db: Executor, actor: Principal, input: PublicationCandidate, now: Date, includeSourceDetails = false) {
   const { slug, source } = input;
   const blockers: string[] = [];
   if (!scopedCapability(actor, 'publication:manage', null)) throw unavailableRecord();
@@ -36,7 +48,9 @@ export async function renderPublicationSource(db: Executor, actor: Principal, in
         bodyMarkdown: body.join('\n\n'), ...publicEditionPaths(slug, null) },
       targets: row.adopted_version_id ? [{ kind: 'document', id: row.document_id, versionId: row.adopted_version_id }] : [],
     };
-    return { projection, blockers };
+    const sourceDetails: PreviewSourceDetails = { path: sitePath('decision', { decisionId: row.id }),
+      effectiveAt: row.effective_at?.toISOString() ?? null, adoptionDecision: null };
+    return { projection, blockers, sourceDetails };
   }
 
   const snapshot = await readBooks(db, actor, now);
@@ -60,5 +74,8 @@ export async function renderPublicationSource(db: Executor, actor: Principal, in
     targets: [...links.flatMap(({ target }) => trackable(target)),
       ...(version.decisionId ? [{ kind: 'decision' as const, id: version.decisionId }] : [])], ...(parent ? { parent } : {}),
   };
-  return { projection, blockers };
+  const sourceDetails: PreviewSourceDetails = { path: sitePath('document-version', { documentId: book.id, versionId: version.id }),
+    effectiveAt: version.effectiveAt?.toISOString() ?? null,
+    adoptionDecision: includeSourceDetails && version.decisionId ? await adoptionDecision(db, actor, version.decisionId, version.id, now) : null };
+  return { projection, blockers, sourceDetails };
 }

@@ -27,6 +27,18 @@ a { color: var(--link); text-underline-offset: .2em; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 h1, h2, h3 { font-family: var(--heading-font); line-height: 1.08; }
 
+.copy-citation button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  color: var(--link);
+  background: none;
+  font: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .primary-action {
   display: inline-flex;
   align-items: center;

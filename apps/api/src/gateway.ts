@@ -3,13 +3,13 @@ import { Hono, type MiddlewareHandler } from 'hono';
 import { readBrowserCookie } from '../../../packages/access/src/browser-intents.ts';
 import type { ContractMethod } from '../../../packages/contracts/src/method.ts';
 import type { OperationInput } from '../../../packages/runtime/src/operations.ts';
-import { OperationProblem, unavailableRecord } from '../../../packages/runtime/src/problem.ts';
+import { ExpiredRecord, OperationProblem, unavailableRecord } from '../../../packages/runtime/src/problem.ts';
 
 export const apiPrefix = '/api/v1';
 
 const noStoreRecords: MiddlewareHandler = async (context, next) => {
   await next();
-  context.header('Cache-Control', 'no-store');
+  if (!context.res.headers.has('Cache-Control')) context.header('Cache-Control', 'no-store');
 };
 
 async function readJson(request: Request): Promise<unknown> {
@@ -59,7 +59,7 @@ export const apiGateway = {
     app.onError((error) => {
       if (error instanceof OperationProblem) {
         const headers = error.status === 401 ? { 'WWW-Authenticate': 'Bearer', ...error.headers } : error.headers;
-        return Response.json(error.toJSON(), { status: error.status, headers });
+        return Response.json(error instanceof ExpiredRecord ? error.recovery : error.toJSON(), { status: error.status, headers });
       }
       console.error('The Teamseed API request failed.', error);
       return Response.json({ code: 'unavailable', message: 'This capability is unavailable.' }, { status: 503 });

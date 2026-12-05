@@ -1,5 +1,5 @@
 import type { PoolClient } from 'pg';
-import { recordPlatfolioActivity, sampleMembershipLevel } from './activity.ts';
+import { recordPlatfolioAccountCheck, recordPlatfolioActivity, sampleMembershipLevel } from './activity.ts';
 
 const activityPeriod = '2026-01-01T05:00:00.000Z';
 const activityCutoff = '2026-12-04T14:10:00.000Z';
@@ -13,6 +13,7 @@ function sourceActivity(chamber: string, effectiveAt: string) {
 }
 
 export async function seedMemberships(db: PoolClient, workspaceId: string) {
+  await recordPlatfolioAccountCheck(db, workspaceId, 'platfolio-observer', { state: 'current', checkedAt: activityCutoff });
   const fixtures = [
     { class: 'employee', participant: 'employee-author', source: 'employee_system', since: '2023-09-15T12:00:00Z' },
     { class: 'supplier', participant: 'supplier-delegate', source: 'platfolio', since: '2026-08-12T12:00:00Z',

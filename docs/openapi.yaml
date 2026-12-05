@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Teamseed product API
-  version: 0.11.0-draft
+  version: 0.12.0-draft
   summary: Target contract for public knowledge, cooperative governance, and scoped work
   description: >-
     Design draft for joint review. Teamseed is greenfield. The contract is a proposed implementation target, pending
@@ -2283,6 +2283,11 @@ paths:
     get:
       operationId: listPublications
       summary: List public-edition records within the publisher’s scope
+      description: >-
+        Each row describes whether its exact edition occupies the current public address, remains available at
+        its earlier exact address, or is withdrawn. Resolve publicSeriesState across the full publication series
+        before pagination, including withdrawn entries. A withdrawal at the current address leaves that address
+        unavailable until a new edition is published. Independently readable earlier editions keep their exact links.
       tags: [Publication]
       security:
       - {BrowserSession: []}
@@ -2340,7 +2345,12 @@ paths:
   /publication-previews/{previewId}:
     get:
       operationId: getPublicationPreview
-      summary: Read the same unexpired authorized preview
+      summary: Read an authorized preview or its expired recovery metadata
+      description: >-
+        Recheck the original reviewer and current source access. A known expired preview with a still-authorized
+        source returns the saved source and reviewed address for a fresh preview. An unexpired preview includes its
+        still-published record when this preview already published successfully. Use the generic 404 for an
+        unknown preview, another reviewer, or a source that has become unavailable. An expired preview cannot publish.
       tags: [Publication]
       security:
       - {BrowserSession: []}
@@ -2358,6 +2368,13 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/Hidden'}
+        '410':
+          description: The original reviewer may reopen the exact source and reviewed slug in a fresh preview.
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExpiredPublicationPreview'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/Unavailable'}
   /publication-previews/{previewId}/publish:
@@ -2367,6 +2384,10 @@ paths:
       description: >-
         Recheck the digest, actor, source, effective version or authorized decision, audience, and slug. If anything
         changed, require a new preview. Return success only after the published edition is available.
+        For an authorized review conflict use transition_conflict with details.publicationReviewReason.
+        Use projection_changed when the saved digest matched but the current projection changed, preview_expired
+        when the deadline passed, and review_required for a stale supplied digest or a remaining blocker.
+        If the source is unavailable use the generic 404. Retain the existing idempotency conflict response.
       tags: [Publication]
       security:
       - {BrowserSession: []}
@@ -2421,7 +2442,7 @@ paths:
           description: Result
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/PublishedRecord'}
+              schema: {$ref: '#/components/schemas/PublicationWithdrawalReceipt'}
         '400': {$ref: '#/components/responses/Invalid'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
@@ -2529,7 +2550,8 @@ paths:
       description: >-
         Register the measure identity on an authorized strategy, including a strategy with no effective edition
         yet. Save any measurement instructions and reporting-source label with the measure registration. The reporting
-        actor is attributed on each observation.
+        actor is attributed on each observation. Save the gateway that first commits the measure registration.
+        Equivalent replay through another gateway retains the original recorded value.
         Set its target and comparison through a strategy edition using the returned measure ID.
         Require current progress management authority over the strategy. An agent also needs a matching active sponsored grant.
       tags: [Progress]
@@ -3240,6 +3262,35 @@ paths:
         '404': {$ref: '#/components/responses/Hidden'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/identity-connections/{connectionId}/options:
+    get:
+      operationId: listIdentityConnectionOptions
+      summary: List settings provisioned for an identity connection
+      description: >-
+        Return the permitted combinations of issuer, client ID, and opaque credential reference with their
+        display labels for the named connection. Use an empty list when no combination is provisioned.
+        Use generic 404 for an unknown or hidden connection. The save operation validates the combination again.
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: identity, capability: 'identity:admin', effect: read}
+      parameters:
+      - {name: connectionId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '200':
+          description: Provisioned setting choices
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IdentityConnectionOptions'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /admin/identity-connections/{connectionId}:
     put:
       operationId: saveIdentityConnection
@@ -3672,6 +3723,10 @@ components:
         currentVersionId: {$ref: '#/components/schemas/Id'}
         currentRevision: {$ref: '#/components/schemas/Revision'}
         retryAfterSeconds: {type: integer, minimum: 0}
+        publicationReviewReason:
+          type: string
+          enum: [projection_changed, preview_expired, review_required]
+          description: Review reason for an authorized publishEdition transition conflict.
         nextPath: {$ref: '#/components/schemas/SitePath'}
     TargetRef:
       type: object
@@ -3951,7 +4006,12 @@ components:
         displayName: {$ref: '#/components/schemas/ShortText'}
         identities: {type: array, items: {$ref: '#/components/schemas/SignInLink'}}
         memberships: {type: array, items: {$ref: '#/components/schemas/Membership'}}
-        platfolioActivity: {$ref: '#/components/schemas/PlatfolioActivityStatus'}
+        platfolioActivity:
+          $ref: '#/components/schemas/PlatfolioActivityStatus'
+          description: >-
+            Present the latest account-level activity check. Use current with the recorded checkedAt after a completed
+            verified check, including when the source reported no qualifying holding and the memberships contain
+            no Platfolio entry. Use syncing for a connected account awaiting its first verified result.
         capabilities: {type: array, items: {$ref: '#/components/schemas/Capability'}}
         nextPath: {anyOf: [{$ref: '#/components/schemas/SitePath'}, {type: 'null'}]}
         identityRecoveries: {type: array, items: {$ref: '#/components/schemas/IdentityRecoveryStatus'}}
@@ -5050,14 +5110,53 @@ components:
       properties:
         source: {$ref: '#/components/schemas/PublicationSource'}
         slug: {$ref: '#/components/schemas/Slug'}
+    PublicationPreviewSourceDetails:
+      type: object
+      additionalProperties: false
+      required: [path, effectiveAt, adoptionDecision]
+      properties:
+        path:
+          anyOf: [{$ref: '#/components/schemas/SitePath'}, {type: 'null'}]
+          description: Authorized workspace path to the exact document edition or binding decision.
+        effectiveAt:
+          anyOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]
+          description: Governing effective instant when available to the reviewer.
+        adoptionDecision:
+          anyOf:
+          - type: object
+            additionalProperties: false
+            required: [id, path, decidedAt]
+            properties:
+              id: {$ref: '#/components/schemas/Id'}
+              path: {$ref: '#/components/schemas/SitePath'}
+              decidedAt: {$ref: '#/components/schemas/Timestamp'}
+          - type: 'null'
+          description: Authorized binding adoption decision when the source has one.
+    ExpiredPublicationPreview:
+      type: object
+      additionalProperties: false
+      required: [id, source, title, editionNumber, slug, editionPath, expiresAt, sourceDetails]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        source: {$ref: '#/components/schemas/PublicationSource'}
+        title: {$ref: '#/components/schemas/ShortText'}
+        editionNumber: {$ref: '#/components/schemas/PublicEditionNumber'}
+        slug: {$ref: '#/components/schemas/Slug'}
+        editionPath:
+          $ref: '#/components/schemas/SitePath'
+          description: The reviewed public address. Its presence does not establish publication.
+        expiresAt: {$ref: '#/components/schemas/Timestamp'}
+        sourceDetails: {$ref: '#/components/schemas/PublicationPreviewSourceDetails'}
     PublicationPreview:
       type: object
       additionalProperties: false
-      required: [id, source, edition, digest, createdAt, expiresAt, canPublish, blockers]
+      required: [id, source, edition, digest, createdAt, expiresAt, canPublish, blockers, sourceDetails, publication]
       properties:
         id: {$ref: '#/components/schemas/Id'}
         source: {$ref: '#/components/schemas/PublicationSource'}
         edition: {$ref: '#/components/schemas/ProspectiveEdition'}
+        sourceDetails: {$ref: '#/components/schemas/PublicationPreviewSourceDetails'}
+        publication: {anyOf: [{$ref: '#/components/schemas/PublishedRecord'}, {type: 'null'}]}
         digest: {$ref: '#/components/schemas/Digest'}
         createdAt: {$ref: '#/components/schemas/Timestamp'}
         expiresAt: {$ref: '#/components/schemas/Timestamp'}
@@ -5104,12 +5203,36 @@ components:
         source: {$ref: '#/components/schemas/PublicationSource'}
         edition: {$ref: '#/components/schemas/PublicEdition'}
         state: {type: string, enum: [published, withdrawn]}
+    PublicationListEntry:
+      type: object
+      additionalProperties: false
+      required: [id, source, edition, state, publicSeriesState, withdrawnAt]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        source: {$ref: '#/components/schemas/PublicationSource'}
+        edition: {$ref: '#/components/schemas/PublicEdition'}
+        state: {type: string, enum: [published, withdrawn]}
+        publicSeriesState: {type: string, enum: [current, earlier, withdrawn]}
+        withdrawnAt: {anyOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]}
+      if: {properties: {state: {const: withdrawn}}}
+      then: {properties: {publicSeriesState: {const: withdrawn}, withdrawnAt: {$ref: '#/components/schemas/Timestamp'}}}
+      else: {properties: {publicSeriesState: {enum: [current, earlier]}, withdrawnAt: {type: 'null'}}}
+    PublicationWithdrawalReceipt:
+      type: object
+      additionalProperties: false
+      required: [id, source, edition, state, withdrawnAt]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        source: {$ref: '#/components/schemas/PublicationSource'}
+        edition: {$ref: '#/components/schemas/PublicEdition'}
+        state: {const: withdrawn}
+        withdrawnAt: {$ref: '#/components/schemas/Timestamp'}
     PublishedRecordPage:
       type: object
       additionalProperties: false
       required: [items, nextCursor]
       properties:
-        items: {type: array, items: {$ref: '#/components/schemas/PublishedRecord'}}
+        items: {type: array, items: {$ref: '#/components/schemas/PublicationListEntry'}}
         nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
     WithdrawalInput:
       type: object
@@ -5208,7 +5331,7 @@ components:
       type: object
       additionalProperties: false
       required: [kind, id, strategyId, strategyTitle, title, unit, reportingSourceLabel, measurementInstructions, target,
-        targetComparison, comparisonStatus, strategyVersionId, latestObservation, path]
+        targetComparison, comparisonStatus, strategyVersionId, latestObservation, path, registeredVia]
       properties:
         kind: {const: measure}
         id: {$ref: '#/components/schemas/Id'}
@@ -5225,6 +5348,10 @@ components:
         measurementInstructions:
           anyOf: [{$ref: '#/components/schemas/MeasurementInstructions'}, {type: 'null'}]
           description: The instructions authored at registration. Null when none were saved.
+        registeredVia:
+          readOnly: true
+          anyOf: [{$ref: '#/components/schemas/ObservationChannel'}, {type: 'null'}]
+          description: Gateway that first registered this measure. Null for records with no saved channel.
         targetComparison:
           anyOf: [{$ref: '#/components/schemas/MeasureTargetComparison'}, {type: 'null'}]
           description: Comparison from the same strategy edition as target, when available.
@@ -5318,6 +5445,23 @@ components:
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/AgentGrant'}}
         nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+    IdentityConnectionOptions:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [issuer, issuerLabel, clientId, credentialRef, credentialLabel]
+            properties:
+              issuer: {type: string, format: uri, pattern: '^https://'}
+              issuerLabel: {$ref: '#/components/schemas/ShortText'}
+              clientId: {$ref: '#/components/schemas/ShortText'}
+              credentialRef: {$ref: '#/components/schemas/Id'}
+              credentialLabel: {$ref: '#/components/schemas/ShortText'}
     IdentityConnectionInput:
       type: object
       additionalProperties: false

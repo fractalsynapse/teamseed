@@ -1,21 +1,46 @@
 ---
-import type { tallyElectorate } from '../../../governance/src/voting-tally.ts';
+import { displayApproval, type tallyElectorate, type VotingRules } from '../../../governance/src/voting-tally.ts';
 import { classNames } from './membership-labels.ts';
 import { outcomeLabels } from './voting-labels.ts';
 
-interface Props { title: string; tally: ReturnType<typeof tallyElectorate> }
-const { title, tally } = Astro.props;
+interface Props { title: string; tally: ReturnType<typeof tallyElectorate>; rules?: VotingRules; policy?: { title: string; path: string } }
+const { title, tally, rules, policy } = Astro.props;
+const approval = rules && displayApproval(rules, tally.classTallies);
+const weightedRule = rules?.aggregation.method === 'weighted_class_share' ? rules.aggregation : undefined;
+const totalShare = weightedRule?.classWeights.reduce((total, item) => total + Number(item.weight), 0) ?? 0;
+const percent = new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 2 });
+const decisiveOnly = rules?.chambers.every((chamber) => chamber.approvalDenominator === 'decisive_cast_weight');
 ---
 <section class="proposal-panel" aria-label={title}>
-  <h2>{title}</h2><p><strong>{outcomeLabels[tally.outcome]}</strong></p>
-  <ul>{tally.classTallies.map((row) => <li>
-    <strong>{classNames[row.class]}</strong> · {row.castSlots} of {row.eligibleSlots} voted · {row.quorumMet ? 'Quorum met' : 'Below quorum'}
-    <p>{row.approve} approve weight · {row.reject} reject weight · {row.abstain} abstain weight</p>
-  </li>)}</ul>
+  <h2>{title}</h2>
+  {policy && <p><a href={policy.path}>{policy.title}</a> · Aggregate results</p>}
+  <div class="result" data-outcome={tally.outcome}>
+    {approval?.combined != null && weightedRule ? <><strong>{percent.format(approval.combined)}</strong>
+      <div>Weighted approval<small>{weightedRule.approval.comparison === 'at_least' ? 'At least' : 'More than'} {percent.format(weightedRule.approval.basisPoints / 10_000)} required</small></div></>
+      : <strong>{outcomeLabels[tally.outcome]}</strong>}
+  </div>
+  <ul>{tally.classTallies.map((row) => {
+    const classApproval = approval?.individual.get(row.class);
+    const share = weightedRule?.classWeights.find((weight) => weight.class === row.class);
+    return <li>
+      <div><strong>{classNames[row.class]}</strong>{share && totalShare > 0 && <small>{percent.format(Number(share.weight) / totalShare)} of combined result</small>}</div>
+      <div>{classApproval != null && <strong>{percent.format(classApproval)} approval</strong>}
+        <small>{row.approve} approve · {row.reject} reject · {row.abstain} abstain (weight)</small></div>
+      <div><strong>{row.castSlots} of {row.eligibleSlots} voted</strong><small>{row.quorumMet ? 'Quorum met' : 'Below quorum'}</small></div>
+    </li>;
+  })}</ul>
+  {decisiveOnly && rules?.allowAbstention && <p class="tally-note">Abstentions count toward quorum. Approval uses approve and reject votes.</p>}
 </section>
 <style>
   h2 { margin: 0; }
-  ul { list-style: none; padding: 0; }
-  li { border-top: 1px solid var(--divider); padding-block: 10px; }
-  li p { margin: 5px 0 0; color: var(--secondary); }
+  p { margin-block: 6px 12px; }
+  .result { display: flex; align-items: center; gap: 14px; padding: 12px; margin-block: 12px 8px; border-radius: 6px; background: var(--subtle); }
+  .result[data-outcome='adopted'] { color: var(--primary); background: var(--positive-tint); }
+  .result[data-outcome='no_quorum'] { color: var(--attention-text); background: var(--attention-tint); }
+  .result > strong { font-size: 1.5rem; }
+  ul { list-style: none; padding: 0; margin: 8px 0 0; }
+  li { display: grid; grid-template-columns: 1fr 1.35fr 1fr; gap: 12px; border-top: 1px solid var(--divider); padding-block: 10px; }
+  small { display: block; margin-top: 3px; color: var(--secondary); }
+  .tally-note { margin-block: 10px 0; color: var(--secondary); }
+  @media (max-width: 620px) { li { grid-template-columns: 1fr 1fr; } li > :first-child { grid-column: 1 / -1; } }
 </style>

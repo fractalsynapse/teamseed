@@ -6,4 +6,5 @@ operations:
   getMeasure: Current edition target and comparison result with the latest visible observation and registered source.
   getStrategyProgress: Paged visible measures for the named strategy.
   createMeasure: A manager or an agent with a matching active sponsored progress management grant registers an immutable measure identity, unit, optional measurement instructions, and optional reporting source label. The strategy edition owns the target and comparison.
+registrationChannel: Store the first committed gateway as api or mcp. Replays preserve that value across both gateways. Historical records without a saved channel return null.
 observations: observations.yaml

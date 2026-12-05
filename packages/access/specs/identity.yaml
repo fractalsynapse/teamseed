@@ -29,6 +29,10 @@ interfaces:
     input: Provider, verified Teamseed issuer, and signed ID token claims
     result: Local fixture participant with the persisted issuer and subject binding
     checks: Require a verified email and the signed provider claim. An active binding may authenticate its original participant. A revoked binding cannot authenticate or transfer to another participant.
+  listIdentityConnectionOptions:
+    input: An identity administrator and an authorized connection ID
+    result: Permitted HTTPS issuer, client ID, and opaque credential reference combinations with safe labels
+    checks: Return no credentials. Validate the full combination again with the expected connection revision on save.
   beginIdentityLink:
     input: Current participant, browser-bound session proof, and second provider
     result: One-use, expiring link intent followed by native provider proof

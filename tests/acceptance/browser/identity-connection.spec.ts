@@ -4,6 +4,20 @@ import { apiEndpoint } from '../../../apps/web/src/api-client.ts';
 import { expandPath } from '../../../packages/contracts/src/path.ts';
 import { signIn } from './sign-in.ts';
 
+test('the local broker editor lists only provisioned choices and keeps unconfigured input out of the form', async ({ page }) => {
+  await signIn(page, '/work/admin/identity', 'operator');
+  const options = (connectionId: string) => expandPath(apiEndpoint('listIdentityConnectionOptions'), { connectionId });
+  const response = await page.request.get(options('connection_platfolio'));
+  expect(response.status()).toBe(200);
+  expect(response.headers()['cache-control']).toBe('private, no-store');
+  expect(await response.json()).toEqual({ items: [] });
+  expect((await page.request.get(options('connection_missing'))).status()).toBe(404);
+  await page.getByRole('link', { name: 'Edit connection' }).click();
+  await expect(page.getByRole('heading', { name: 'Edit Platfolio connection' })).toBeVisible();
+  await expect(page.getByText('No editable HTTPS broker configuration is provisioned', { exact: false })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save configuration' })).toHaveCount(0);
+});
+
 test('a live broker test can verify a configuration and restore it after disabling', async ({ page, browser, isMobile }) => {
   test.skip(isMobile || process.env.TEAMSEED_IDENTITY_MUTATIONS !== '1', 'Run the broker mutation proof on the isolated Compose project after browser regression checks.');
   await signIn(page, '/work/account', 'operator');
