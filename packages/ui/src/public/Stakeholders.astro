@@ -1,0 +1,26 @@
+---
+import { sitePath } from '../../../contracts/src/site.ts';
+import { chambers } from '../../../publication/src/corporate.ts';
+---
+<figure class="stakeholders" aria-labelledby="stakeholder-title">
+  <h3 id="stakeholder-title">Who shapes Fractal Synapse?</h3>
+  <div class="stakeholder-grid">
+    {chambers.map((chamber) => <a class="stakeholder" href={`${sitePath('membership')}#${chamber.slug}`}>
+      <strong>{chamber.name}</strong><span>{chamber.role}</span>
+    </a>)}
+    <div class="member-governance"><strong>Member governance</strong><span>Proposals, debate, weighted votes</span></div>
+  </div>
+  <figcaption>The applicable voting policy sets eligibility and how each member class is weighted.</figcaption>
+</figure>
+
+<style>
+  .stakeholders { margin: 0; padding: clamp(18px, 3vw, 36px); border-radius: 12px; background: radial-gradient(#436b57 1px, transparent 1px) 0 0 / 18px 18px, #172f25; color: var(--surface); }
+  h3 { margin: 0 0 22px; font-size: clamp(1.5rem, 2.6vw, 2rem); }
+  .stakeholder-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; text-align: center; }
+  .stakeholder, .member-governance { display: grid; gap: 4px; border-radius: 8px; padding: 14px 8px; line-height: 1.35; }
+  .stakeholder { color: var(--surface); background: #203e31; border: 1px solid #81a494; text-decoration: none; }
+  .stakeholder:hover { background: #325644; }
+  .stakeholder span, .member-governance span { font-size: .83rem; }
+  .member-governance { grid-column: 1 / -1; grid-row: 2; justify-self: center; background: #b5dfbf; color: #14291d; padding-inline: 18px; }
+  figcaption { margin-top: 18px; font-size: .83rem; line-height: 1.5; text-align: center; }
+</style>

@@ -128,7 +128,7 @@ An authorized author saves a new candidate privately while members deliberate on
 
 ### Moderate an argument during deliberation
 
-An authorized moderator opens the full argument and chooses **Manage visibility**. Review the exact argument and candidate, then record the reason for restriction or restoration. Members see the arguments in their scope, ranked by upvotes on each side. Direct links outside a member’s scope lead back to the available arguments. Authorized Audit readers can trace the visibility change to the moderator, reason, time, and source. **Done when** the visible discussion reflects the recorded change and authorized moderators can restore the argument. The proposed comment flow limits the visibility change to the selected thread while leaving the argument readable. [Moderation mockups](mockups/README.md#argument-moderation)
+An authorized moderator opens the full argument and chooses **Manage visibility** for the whole argument or **Restrict thread** for one comment and its replies. Review the exact argument and candidate, then record the reason for restriction or restoration. Members see the arguments in their scope, ranked by upvotes on each side. A restricted thread leaves the argument, its upvotes, and its other threads accessible. Direct links outside a member’s scope lead back to the available arguments. Authorized Audit readers can trace the visibility change to the moderator, reason, time, and exact record. **Done when** the visible discussion reflects the recorded change and an authorized moderator can restore the same argument or thread. [Moderation mockups](mockups/README.md#argument-moderation)
 
 ## 4. Vote and record a decision
 
@@ -168,7 +168,7 @@ Select **Export** in the workspace header. All approved editions in force that t
 
 ### Report measures and updates from connected systems
 
-A connected backend uses the scoped API or MCP server to define a measure under a strategy. The strategy edition supplies its target. The reporter submits the value, observed date, and available evidence. Teamseed stores the target and edition that applied on the observed date, including for a late entry. A connected backend can post a narrative update pinned to a specific goal or strategy edition. **Done when** members can trace the report to its source, evidence, and edition. [Proposed reporting contract](teamseed/interface-contract.md#proposed-progress-reporting-contract)
+A connected backend uses the scoped API or MCP server to define a measure under a strategy. The registration can describe how to produce the value and name its reporting source. The strategy edition supplies its target and comparison. The reporter submits the value, observed date, and available evidence. Teamseed stores the edition, target, comparison, result, and registered source label as of the observed date, including for a late entry. Each observation keeps the API or MCP channel from its original write. An authorized reporter can post a narrative update pinned to a specific effective or historical goal or strategy edition. **Done when** members can trace the report to its source, evidence, and edition. [Approved reporting contract](p8-progress-reporting-contract-review.md)
 
 ### Review reported progress
 

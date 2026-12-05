@@ -1,0 +1,51 @@
+import type { Context } from 'cordis';
+import { unavailableRecord } from '../../../runtime/src/problem.ts';
+import type { OperationInput } from '../../../runtime/src/operations.ts';
+import type { Principal } from '../principal.ts';
+import { createAuthorityGrant, listAuthorityGrants, listAuthorityParticipantOptions, revokeAuthorityGrant } from '../authority.ts';
+import { changeIdentityConnection, listIdentityConnections } from '../identity-connections.ts';
+import { createAgentGrant, listAgentGrants, revokeAgentGrant } from '../agent-grants.ts';
+import { acceptInvitation, createInvitation, getInvitation, listInvitations, revokeInvitation } from './invitations.ts';
+import { decideMembership, listMemberships, membershipById, projectMembership } from './memberships.ts';
+import { createRepresentation, listRepresentations, listRepresentativeOptions, revokeRepresentation } from './representations.ts';
+import { requestMembership } from './requests.ts';
+
+export const membershipPlugin = {
+  inject: ['teamseedOperations', 'teamseedPool'],
+  apply(ctx: Context) {
+    const pool = ctx.teamseedPool;
+    function register(id: string, handle: (input: OperationInput, principal: Principal, now: Date, key: string) => unknown) {
+      ctx.effect(() => ctx.teamseedOperations.register(id, (input, principal) => {
+        if (!principal) throw unavailableRecord();
+        return handle(input, principal, new Date(), String(input.header['Idempotency-Key'] ?? ''));
+      }));
+    }
+
+    register('listInvitations', ({ query }, actor, now) => listInvitations(pool, actor, query, now, false));
+    register('getInvitation', ({ path }, actor, now) => getInvitation(pool, actor, String(path.invitationId), now));
+    register('acceptInvitation', ({ path, body }, actor, now, key) => acceptInvitation(pool, actor, String(path.invitationId), body as Parameters<typeof acceptInvitation>[3], key, now));
+    register('requestMembership', ({ body }, actor, now, key) => requestMembership(pool, actor, body as Parameters<typeof requestMembership>[2], key, now));
+    register('listManagedInvitations', ({ query }, actor, now) => listInvitations(pool, actor, query, now, true));
+    register('createInvitation', ({ body }, actor, now, key) => createInvitation(pool, actor, body as Parameters<typeof createInvitation>[2], key, now));
+    register('revokeInvitation', ({ path, body }, actor, now, key) => revokeInvitation(pool, actor, String(path.invitationId), body as Parameters<typeof revokeInvitation>[3], key, now));
+    register('listMemberships', ({ query }, actor) => listMemberships(pool, actor, query));
+    register('getMembership', async ({ path }, actor) => projectMembership(await membershipById(pool, actor.workspaceId, String(path.membershipId))));
+    register('decideMembership', ({ path, body }, actor, _now, key) => decideMembership(pool, actor, String(path.membershipId), body as Parameters<typeof decideMembership>[3], key));
+    register('listRepresentativeOptions', ({ query, path }, actor) => listRepresentativeOptions(pool, actor, String(path.membershipId), query));
+    register('listRepresentations', ({ query }, actor) => listRepresentations(pool, actor, query));
+    register('createRepresentation', ({ body }, actor, _now, key) => createRepresentation(pool, actor, body as Parameters<typeof createRepresentation>[2], key));
+    register('revokeRepresentation', ({ path, body }, actor, _now, key) => revokeRepresentation(pool, actor, String(path.representationId), body as Parameters<typeof revokeRepresentation>[3], key));
+    register('listAuthorityParticipantOptions', ({ query }, actor) => listAuthorityParticipantOptions(pool, actor,
+      query as Parameters<typeof listAuthorityParticipantOptions>[2]));
+    register('listAuthorityGrants', ({ query }, actor) => listAuthorityGrants(pool, actor, query));
+    register('createAuthorityGrant', ({ body }, actor, _now, key) => createAuthorityGrant(pool, actor, body as Parameters<typeof createAuthorityGrant>[2], key));
+    register('revokeAuthorityGrant', ({ path, body }, actor, _now, key) => revokeAuthorityGrant(pool, actor, String(path.grantId), body as Parameters<typeof revokeAuthorityGrant>[3], key));
+    register('listIdentityConnections', ({ query }, actor) => listIdentityConnections(pool, actor, query));
+    const identityChanges = ['saveIdentityConnection', 'verifyIdentityConnection', 'disableIdentityConnection'] as const;
+    for (const operation of identityChanges) register(operation, ({ path, body }, actor, _now, key) =>
+      changeIdentityConnection(pool, actor, String(path.connectionId), { operation, settings: body } as Parameters<typeof changeIdentityConnection>[3], key));
+    register('listAgentGrants', ({ query }, actor, now) => listAgentGrants(pool, actor, query, now));
+    register('createAgentGrant', ({ body }, actor, now, key) => createAgentGrant(pool, actor, body as Parameters<typeof createAgentGrant>[2], key, now));
+    register('revokeAgentGrant', ({ path, body }, actor, now, key) => revokeAgentGrant(pool, actor, String(path.grantId), body as Parameters<typeof revokeAgentGrant>[3], key, now));
+  },
+};

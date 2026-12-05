@@ -1,0 +1,29 @@
+---
+import type { Activity, Money } from '../../../access/src/membership/activity.ts';
+import { membershipDate, membershipTime } from './membership-labels.ts';
+
+interface Props { activity: Activity }
+const { activity } = Astro.props;
+const stale = activity.sync.state === 'delayed' || activity.sync.state === 'verification_required';
+const money = (entries: Money[]) => entries.map(({ amount, currency }) => {
+  const [whole, cents = ''] = amount.split('.');
+  const units = new Intl.NumberFormat('en-US').format(BigInt(whole));
+  const sign = units === '0' && whole.startsWith('-') ? '-' : '';
+  return `${sign}${units}.${cents.padEnd(2, '0')} ${currency}`;
+}).join(', ');
+---
+{activity.asOf ? <dl class="activity-facts">
+  <div><dt>{stale ? 'Last verified activity' : 'Verified activity through'}</dt><dd><time datetime={activity.asOf}>{membershipTime(activity.asOf)}</time></dd></div>
+  {activity.periodStart && <div><dt>Period start</dt><dd><time datetime={activity.periodStart}>{membershipDate(activity.periodStart)}</time></dd></div>}
+  {stale && activity.sync.checkedAt && <div><dt>Latest sync attempt</dt><dd><time datetime={activity.sync.checkedAt}>{membershipTime(activity.sync.checkedAt)}</time></dd></div>}
+  <div><dt>{stale ? 'Last verified level' : 'Membership level'}</dt><dd>{activity.level?.label ?? 'No level recorded'}</dd></div>
+  {activity.netSpend && <div><dt>Net spend</dt><dd>{money(activity.netSpend) || 'No qualifying spend'}</dd></div>}
+  {activity.netIncome && <div><dt>Net income</dt><dd>{money(activity.netIncome) || 'No qualifying income'}</dd></div>}
+  {activity.publicContributions !== null && <div><dt>Public contributions</dt><dd>{activity.publicContributions}</dd></div>}
+</dl> : <p>Verified activity is pending.</p>}
+
+<style>
+  .activity-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(125px, 100%), 1fr)); gap: 12px 16px; border-top: 1px solid var(--divider); padding-top: 14px; }
+  .activity-facts dt { font-size: .875rem; color: var(--secondary); }
+  .activity-facts dd { margin: 4px 0 0; font-weight: 650; overflow-wrap: anywhere; }
+</style>

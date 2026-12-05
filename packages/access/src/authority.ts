@@ -1,0 +1,108 @@
+import { randomUUID } from 'node:crypto';
+import type { Pool } from 'pg';
+import { commitIntent } from '../../runtime/src/idempotency.ts';
+import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
+import { checkRevision, conflict, membershipPage, requireReason, type Executor, type PageInput, type ReasonedRevision } from './membership/records.ts';
+import { namedChoices, namedChoice, type ChoiceQuery } from './named-choices.ts';
+import { localAccounts, participantName } from './local-accounts.ts';
+import type { Principal } from './principal.ts';
+
+const teamCapabilities = new Set(['knowledge:read', 'knowledge:draft', 'workspace:read', 'search:read']);
+const workspaceCapabilities = new Set([...teamCapabilities, 'knowledge:export', 'membership:admin', 'identity:admin', 'authority:admin']);
+type AuthorityRow = { id: string; participant_id: string; team_id: string | null; capabilities: string[]; revision: number; revoked_at: Date | null };
+const project = (row: AuthorityRow) => ({ id: row.id, participantId: row.participant_id, teamId: row.team_id, capabilities: row.capabilities,
+  revision: row.revision, state: row.revoked_at ? 'revoked' : 'active' });
+
+export function scopedCapability(actor: Principal, capability: string, teamId: string | null) {
+  const global = actor.workspaceCapabilities ?? actor.capabilities;
+  return global.includes(capability) || (teamId !== null && actor.teamCapabilities?.[teamId]?.includes(capability) === true);
+}
+
+export async function effectiveAuthority(db: Executor, principal: Principal) {
+  const { rows } = await db.query<Pick<AuthorityRow, 'capabilities' | 'team_id'>>(`SELECT capabilities, team_id FROM authority_grants
+    WHERE workspace_id = $1 AND participant_id = $2 AND revoked_at IS NULL`, [principal.workspaceId, principal.id]);
+  if (!rows.length) return principal;
+  const byTeam: Record<string, string[]> = {};
+  const global = new Set(principal.capabilities);
+  for (const row of rows) {
+    if (row.team_id) byTeam[row.team_id] = [...new Set([...(byTeam[row.team_id] ?? []), ...row.capabilities])];
+    else for (const capability of row.capabilities) global.add(capability);
+  }
+  return {
+    ...principal, workspaceCapabilities: [...global], teamCapabilities: byTeam,
+    capabilities: [...new Set([...global, ...Object.values(byTeam).flat()])],
+    teamIds: [...new Set([...principal.teamIds, ...Object.keys(byTeam)])],
+  };
+}
+
+export async function listAuthorityGrants(db: Executor, actor: Principal, input: PageInput & { participantId?: string }) {
+  return membershipPage(db, actor, input, ['authority', input.participantId ?? null], async (after, limit) => {
+    const { rows } = await db.query<AuthorityRow>(`SELECT * FROM authority_grants WHERE workspace_id = $1 AND id COLLATE "C" > $2
+      AND ($3::text IS NULL OR participant_id = $3) ORDER BY id COLLATE "C" LIMIT $4`, [actor.workspaceId, after, input.participantId ?? null, limit]);
+    return rows.map(project);
+  });
+}
+
+export function listAuthorityParticipantOptions(db: Executor, actor: Principal,
+  input: ChoiceQuery & { participantId?: string; purpose: 'filter' | 'grant' }) {
+  return namedChoices(db, actor, input, ['authority-participants', input.purpose], input.participantId, async () => {
+    const humanIds = input.purpose === 'grant' ? Object.keys(localAccounts) :
+      (await db.query<{ participant_id: string }>('SELECT DISTINCT participant_id FROM authority_grants WHERE workspace_id = $1',
+        [actor.workspaceId])).rows.map(({ participant_id }) => participant_id);
+    return humanIds.flatMap((id) => {
+      const displayName = participantName(id);
+      return displayName ? [namedChoice(id, displayName, { id, displayName })] : [];
+    });
+  });
+}
+
+type GrantInput = { participantId: string; teamId?: string; capabilities: string[]; reason: string };
+
+export async function createAuthorityGrant(pool: Pool, actor: Principal, input: GrantInput, key: string) {
+  const teamId = input.teamId ?? null;
+  const reason = requireReason(input.reason);
+  const capabilities = [...input.capabilities].sort();
+  const allowed = teamId ? teamCapabilities : workspaceCapabilities;
+  return commitIntent(pool, {
+    workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'createAuthorityGrant', targetId: input.participantId, idempotencyKey: key,
+    normalizedInput: { ...input, teamId, capabilities, reason },
+  }, {
+    async authorize() {
+      if (!participantName(input.participantId) || (teamId && !actor.teamIds.includes(teamId))) throw unavailableRecord();
+      if (capabilities.some((capability) => !allowed.has(capability) || !scopedCapability(actor, capability, teamId))) {
+        throw new OperationProblem(403, 'not_authorized', 'This operator cannot delegate the selected capabilities in this scope.');
+      }
+    },
+    async execute(transaction) {
+      const { rows: [row] } = await transaction.query<AuthorityRow>(`INSERT INTO authority_grants
+        (id, workspace_id, participant_id, team_id, capabilities, issued_by, reason) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
+      [`authority_${randomUUID()}`, actor.workspaceId, input.participantId, teamId, capabilities, actor.id, reason]);
+      return project(row);
+    },
+    workEvent: (grant) => ({ event: 'authority_grant.created', target: { kind: 'authority_grant', id: grant.id }, result: grant.state }),
+  });
+}
+
+async function authorityById(db: Executor, workspace: string, id: string) {
+  const { rows: [row] } = await db.query<AuthorityRow>('SELECT * FROM authority_grants WHERE workspace_id = $1 AND id = $2 FOR UPDATE', [workspace, id]);
+  if (!row) throw unavailableRecord();
+  return row;
+}
+
+export async function revokeAuthorityGrant(pool: Pool, actor: Principal, id: string, input: ReasonedRevision, key: string) {
+  const reason = requireReason(input.reason);
+  return commitIntent(pool, {
+    workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'revokeAuthorityGrant', targetId: id, idempotencyKey: key, normalizedInput: { ...input, reason },
+  }, {
+    async authorize(transaction) { await authorityById(transaction, actor.workspaceId, id); },
+    async execute(transaction) {
+      const active = await authorityById(transaction, actor.workspaceId, id);
+      checkRevision(active.revision, input.expectedRevision);
+      if (active.revoked_at) throw conflict('This authority grant was already revoked.');
+      const { rows: [row] } = await transaction.query<AuthorityRow>(`UPDATE authority_grants SET revoked_at = now(), revoked_by = $2,
+        revoke_reason = $3, revision = revision + 1 WHERE id = $1 RETURNING *`, [id, actor.id, reason]);
+      return project(row);
+    },
+    workEvent: (grant) => ({ event: 'authority_grant.revoked', target: { kind: 'authority_grant', id: grant.id }, result: grant.state }),
+  });
+}

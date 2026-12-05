@@ -1,0 +1,66 @@
+import { expect, test } from '@playwright/test';
+import { apiEndpoint } from '../../../apps/web/src/api-client.ts';
+import { expandPath } from '../../../packages/contracts/src/path.ts';
+import { signIn } from './sign-in.ts';
+
+test('an operator reads the local policy edition and evaluates the mockup sample from the browser', async ({ page }) => {
+  await signIn(page, '/work/admin', 'operator');
+  await page.getByRole('link', { name: 'Voting policy', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Policy in force' })).toContainText('60% combined approval');
+  await expect(page.getByRole('link', { name: 'Read exact policy edition' }))
+    .toHaveAttribute('href', '/work/knowledge/doc_cooperative_voting_policy/versions/ver_cooperative_voting_policy_1');
+  const path = expandPath(apiEndpoint('getVotingPolicy'), { policyVersionId: 'ver_cooperative_voting_policy_1' });
+  const policy = await (await page.request.get(path)).json();
+  expect(policy).toMatchObject({ state: 'effective', documentId: 'doc_cooperative_voting_policy',
+    rules: { aggregation: { approval: { basisPoints: 6000 } } } });
+  await page.getByRole('button', { name: 'Test policy', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Adopted in this test');
+  await expect(page.getByRole('status')).toContainText('18 of 25 voted');
+  await page.getByRole('group', { name: 'Supplier', exact: true }).getByLabel('Eligible slots').fill('50');
+  await page.getByRole('button', { name: 'Test policy', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Quorum was not met in this test');
+  await page.getByRole('link', { name: 'Read exact policy edition' }).click();
+  await expect(page.getByRole('heading', { name: 'Cooperative voting policy' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Voting rules' })).toContainText('60% combined approval');
+});
+
+test('a policy amendment uses the policy already in force and previews only aggregate eligibility', async ({ page, browser, baseURL, isMobile }) => {
+  test.skip(isMobile, 'The amendment uses the same preview on both browser widths.');
+  await signIn(page, '/work/admin/policies', 'operator');
+  await page.getByRole('link', { name: 'Draft an amendment' }).click();
+  await expect(page.getByRole('heading', { name: 'Draft a voting policy amendment' })).toBeVisible();
+  await page.getByLabel('Combined approval (%)', { exact: true }).fill('65');
+  await page.getByLabel('Revision summary').fill('Require broader support.');
+  await page.getByLabel('Proposal rationale').fill('Use a 65% weighted threshold.');
+  await page.getByRole('button', { name: 'Review proposal', exact: true }).click();
+  await expect(page.getByLabel('Voting rule changes')).toContainText('65% combined approval');
+  await page.getByRole('button', { name: 'Send for review' }).click();
+  await page.getByRole('button', { name: 'Open deliberation' }).click();
+  await expect(page.getByText('In deliberation', { exact: true })).toBeVisible();
+  const overview = new URL(page.url());
+  const proposalId = overview.pathname.split('/').at(-1)!;
+  const read = await page.request.get(expandPath(apiEndpoint('getProposal'), { proposalId }));
+  expect(read.status()).toBe(200);
+  const { proposal } = await read.json();
+  await page.goto(proposal.reviewPath);
+  await page.getByRole('link', { name: 'Prepare ballot', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Prepare ballot', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Policy in force' })).toContainText('60% combined approval');
+  const region = page.getByRole('region', { name: 'Electorate preview' });
+  await expect(region).toContainText('Supplier');
+  await expect(region).not.toContainText('Northline Systems');
+  const endpoint = expandPath(apiEndpoint('previewBallot'), { proposalId });
+  const exact = `${endpoint}?${new URLSearchParams({ candidateVersionId: proposal.candidateVersionId })}`;
+  const response = await page.request.get(exact);
+  expect(response.status()).toBe(200);
+  expect(response.headers()['cache-control']).toBe('private, no-store');
+  expect(await response.json()).toMatchObject({ policy: { id: 'ver_cooperative_voting_policy_1' }, electorate: { status: 'projected' } });
+  expect((await page.request.get(`${endpoint}?candidateVersionId=wrong_candidate`)).status()).toBe(409);
+  const supplier = await browser.newPage({ baseURL });
+  try {
+    await signIn(supplier, '/work/account', 'supplier');
+    expect((await supplier.request.get(exact)).status()).toBe(403);
+  } finally {
+    await supplier.close();
+  }
+});

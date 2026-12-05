@@ -1,0 +1,99 @@
+---
+import { renderBookMarkdown } from '../../../knowledge/src/reader-markdown.ts';
+import { membershipTime } from './membership-labels.ts';
+import { ArgumentModeration } from './ArgumentModeration';
+import { ArgumentActivity, type ArgumentEndpoints } from './ArgumentActivity';
+import type { getArgument, projectArgument } from '../../../governance/src/argument-records.ts';
+import { sitePath } from '../../../contracts/src/site.ts';
+
+interface Props { argument: ReturnType<typeof projectArgument>; candidateNumber?: number; moderation?: { endpoint: string; csrf: string; auditPath?: string };
+  endpoints: ArgumentEndpoints; csrf: string; selection?: Awaited<ReturnType<typeof getArgument>>; returnPath: string }
+const { argument, candidateNumber, moderation, endpoints, csrf, selection, returnPath } = Astro.props;
+const { html, passages } = renderBookMarkdown(argument.bodyMarkdown, `${argument.id}-`);
+const sourceLink = argument.anchor ? sitePath('document-version',
+  { documentId: argument.anchor.sourceId, versionId: argument.anchor.versionId }) : undefined;
+const id = `read-${argument.id}`;
+const evidence = argument.evidence.map(({ type, id, versionId }) => {
+  if (type === 'document') return versionId
+    ? { label: `Document edition · ${versionId}`, href: sitePath('document-version', { documentId: id, versionId }) }
+    : { label: `Document · ${id}`, href: sitePath('document', { documentId: id }) };
+  if (type === 'proposal') return { label: `Proposal · ${id}`, href: sitePath('proposal', { proposalId: id }) };
+  return { label: type === 'measure' ? `Measure · ${id}` : id };
+});
+---
+<button type="button" class="secondary-action reader-trigger" data-argument-dialog={id} aria-haspopup="dialog">Read argument</button>
+<dialog {id} class="argument-reader" aria-labelledby={`${id}-title`} data-open-exact={selection ? returnPath : undefined}>
+  <header>
+    <div><p>{argument.position === 'support' ? 'For' : 'Against'} {candidateNumber === undefined ? 'an earlier candidate' : `candidate v${candidateNumber}`}</p>
+      <h2 id={`${id}-title`}>{argument.title}</h2>
+      <p>{argument.authorId}{argument.authorClass ? ` · ${argument.authorClass} member` : ''} · <time datetime={argument.createdAt}>{membershipTime(argument.createdAt)}</time> · Revision {argument.revision}</p>
+    </div>
+    <div class="reader-actions">
+      <button type="button" class="secondary-action" data-full-screen aria-pressed="false">Full screen</button>
+      <form method="dialog"><button class="secondary-action" autofocus>Close</button></form>
+    </div>
+  </header>
+  {moderation && <div class="argument-moderation"><ArgumentModeration client:load {...moderation} /></div>}
+  <div data-passage-root>
+  <article data-passage-content>
+    {argument.anchor && <blockquote>{argument.anchor.quote}<footer><a href={`${sourceLink}#${argument.anchor.sectionId}`}>Read cited edition</a></footer></blockquote>}
+    <div set:html={html} />
+    {evidence.length > 0 && <section aria-label="Evidence">
+      <h3>Evidence</h3>
+      <ul>{evidence.map(({ label, href }) => <li>{href ? <a {href}>{label}</a> : label}</li>)}</ul>
+    </section>}
+  </article>
+  <div class="argument-moderation discussion-actions"><ArgumentActivity client:load {argument} initial={selection} {endpoints} {csrf} {returnPath} sections={passages} /></div>
+  </div>
+</dialog>
+
+<script>
+  for (const trigger of document.querySelectorAll<HTMLButtonElement>('[data-argument-dialog]')) {
+    const reader = document.getElementById(trigger.dataset.argumentDialog ?? '');
+    if (!(reader instanceof HTMLDialogElement)) continue;
+    function open() {
+      if (!(reader instanceof HTMLDialogElement) || reader.open) return;
+      reader.showModal();
+      reader.dispatchEvent(new Event('teamseed:open-argument'));
+    }
+    trigger.addEventListener('click', open);
+    reader.addEventListener('close', () => {
+      if (reader.dataset.openExact) window.history.replaceState(window.history.state, '', reader.dataset.openExact);
+      trigger.focus({ preventScroll: true });
+    });
+    if (reader.dataset.openExact) open();
+    const full = reader.querySelector<HTMLButtonElement>('[data-full-screen]');
+    full?.addEventListener('click', () => {
+      const expanded = reader.toggleAttribute('data-expanded');
+      full.setAttribute('aria-pressed', String(expanded));
+      full.textContent = expanded ? 'Exit full screen' : 'Full screen';
+    });
+  }
+</script>
+
+<style>
+  :global(html:has(dialog.argument-reader)) { scrollbar-gutter: stable; }
+  :global(html:has(dialog.argument-reader[open])) { overflow: hidden; }
+  .argument-reader { max-width: min(900px, calc(100% - 32px)); width: 100%; max-height: calc(100dvh - 48px); padding: 0; border: 1px solid var(--divider); border-radius: 10px; background: var(--surface); color: var(--text); overflow: auto; overscroll-behavior: contain; }
+  .argument-reader::backdrop { background: rgb(24 42 35 / 56%); }
+  .argument-reader[data-expanded] { max-width: 100%; max-height: 100%; width: 100%; height: 100%; border: 0; border-radius: 0; }
+  header { position: sticky; top: 0; display: flex; justify-content: space-between; gap: 16px; padding: clamp(16px, 3vw, 24px); border-bottom: 1px solid var(--divider); background: var(--canvas); }
+  h2 { margin: 6px 0; font-size: clamp(1.55rem, 4vw, 2.4rem); }
+  p { margin: 0; color: var(--secondary); }
+  article { max-width: 76ch; margin: 0 auto; padding: clamp(16px, 4vw, 30px); line-height: 1.7; overflow-wrap: anywhere; }
+  .argument-moderation { max-width: 76ch; margin: 0 auto; padding: 16px clamp(16px, 4vw, 30px) 0; }
+  .argument-moderation :global(summary) { cursor: pointer; color: var(--link); font-weight: 650; }
+  .argument-moderation :global(form) { margin-top: 10px; padding: 14px; background: var(--subtle); border-radius: 8px; }
+  .discussion-actions { padding-bottom: 26px; }
+  .discussion-actions :global(details) { margin-block: 12px; }
+  .discussion-actions :global(.argument-threads) { margin-block: 24px 0; border-top: 1px solid var(--divider); }
+  .discussion-actions :global(.argument-threads ol) { list-style: none; padding-inline-start: 0; }
+  .discussion-actions :global(.argument-threads li) { margin-top: 10px; border-left: 2px solid var(--divider); padding: 8px; }
+  .discussion-actions :global(.argument-threads ol ol ol li) { padding-inline-start: 4px; }
+  .discussion-actions :global(.argument-threads button) { margin: 4px 8px 4px 0; }
+  .discussion-actions :global(.comment-wording) { overflow-wrap: anywhere; }
+  :global(.argument-reader blockquote) { margin: 12px 0; padding: 10px 12px; border-inline-start: 3px solid var(--link); background: var(--subtle); }
+  .reader-actions { display: flex; align-items: flex-start; gap: 8px; flex-shrink: 0; }
+  .reader-trigger { font-weight: 650; }
+  @media (max-width: 650px) { header { flex-direction: column; } .argument-reader { max-width: 100%; max-height: 100%; } }
+</style>

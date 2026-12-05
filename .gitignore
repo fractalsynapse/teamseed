@@ -18,3 +18,5 @@ node_modules/
 .astro/
 dist/
 .teamseed/
+test-results/
+playwright-report/

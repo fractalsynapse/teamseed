@@ -1,0 +1,15 @@
+.editorial-section { padding-block: clamp(32px, 5vw, 64px); }
+.editorial-section + .editorial-section { border-top: 1px solid var(--divider); }
+.editorial-title { font-size: clamp(2.45rem, 6vw, 5.2rem); line-height: 1.02; letter-spacing: -.045em; margin: 0 0 16px; }
+.editorial-heading { font-size: clamp(1.85rem, 4vw, 3.5rem); line-height: 1.05; letter-spacing: -.035em; margin: 0 0 16px; }
+.editorial-lede { font-size: clamp(1rem, 1.5vw, 1.2rem); color: var(--secondary); line-height: 1.6; max-width: 67ch; }
+.editorial-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(16px, 4vw, 56px); align-items: center; }
+.editorial-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 16px; }
+.editorial-card { background: var(--surface); border: 1px solid var(--divider); border-radius: 10px; padding: clamp(16px, 2.2vw, 24px); }
+.editorial-card h3 { font-size: clamp(1.2rem, 2vw, 1.7rem); margin: 0 0 8px; }
+.editorial-card p { color: var(--secondary); line-height: 1.55; }
+.editorial-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 16px; }
+.editorial-action { display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; }
+.editorial-banner { padding: clamp(20px, 4vw, 44px); background: var(--positive-tint); border-radius: 12px; }
+.lavender { --project-border: #d4c9e7; --project-ink: #49366e; --project-surface: #ece5f6; --project-text: #262138; }
+@media (max-width: 760px) { .editorial-split { grid-template-columns: minmax(0, 1fr); } }

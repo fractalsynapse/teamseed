@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Teamseed product API
-  version: 0.3.0-draft
+  version: 0.10.0-draft
   summary: Target contract for public knowledge, cooperative governance, and scoped work
   description: >-
     Design draft for joint review. Teamseed is greenfield. The contract is a proposed implementation target, pending
@@ -35,6 +35,13 @@ x-design:
       Accept API-audience bearer grants only on declared operations. Resolve current sponsor permission, scoped
       targets, and revocation on every request. MCP resolves the same domain principal after independently verifying
       its own audience.
+    cooperativeVotingPolicy: >-
+      Each cooperative has one designated organization-wide policy document. Amend it through ordinary document
+      versioning, proposal, deliberation, vote and adoption. A future candidate, standalone policy book, or sandbox
+      evaluation cannot set the governing rule. Schedule or open every ballot under the policy edition in force at
+      that transition, including a ballot on the policy itself. Reject an expected policy ID that no longer matches
+      before creating a ballot. A later policy adoption changes new ballots at its effective instant and leaves
+      existing ballot, receipt and decision references intact.
     electorate: >-
       Freeze one eligibility snapshot per ballot from the authoritative state at opensAt, including when processing
       resumes after that instant. An eligible membership or organization representation contributes only the slots
@@ -56,7 +63,8 @@ x-design:
     publication: >-
       Publication projects approved public fields and relations that are publicly readable. Previews have no publication
       effect. An official decision may expose only approved tally evidence. Prevent stale cached public reads
-      after withdrawal under the approved retention policy.
+      after withdrawal under the approved retention policy. Public downloads include publications visible at their
+      request cutoff and are served as attachments without caching.
   compatibility:
     ids: >-
       Record, participant, and exact-edition IDs are stable. Visibility is rechecked on every read. Use the approved
@@ -107,13 +115,56 @@ x-design:
         links use public slug, path, and edition references. An independently published book remains available when
         related books are withdrawn. Suppress withdrawn links, filter choices, and matches in new public reads.
     knowledgeExport: mcp.yaml#/knowledgeExport
+    namedLookups: >-
+      Apply each option operation’s visibility and eligibility checks before text search and paging. Trim q and
+      reject an empty normalized query. Match a case-insensitive substring of the displayed name using Unicode NFC
+      and default case folding. Sort by that normalized folded name, then ID in ascending Unicode code point order.
+      Bind cursors to the option scope, actor, normalized query, ordering, and applicable visibility rules.
+      An exact ID query returns one authorized item and nextCursor null. Combining it with q, cursor, or limit
+      returns 400 invalid_request. Unknown or unavailable exact IDs return the generic hidden 404. Unmatched
+      list queries return an empty page. Option reads have no side effects and do not grant write authority.
     measureTargets: >-
-      Register a stable measure identity and unit under its strategy. The strategy edition owns the target.
-      Reads that include a Measure resolve its current target from the strategy edition in force at read time.
-      The target changes when the new edition takes effect. Drafting, voting, and public publication leave this
-      projection governed by the effective edition. Each accepted Observation snapshots the target, unit, and
-      strategy edition in force at observedAt, including when submitted later. Resolve the historical target at
-      write time and retain the stored snapshot on reads and equivalent retries.
+      Register a stable measure identity and unit under its strategy. The strategy edition owns the target and
+      comparison together. The current pair changes when a new strategy edition takes effect. Drafting, voting,
+      and public publication do not advance it. Compare exact base-10 quantities without rounding, tolerance, or
+      unit conversion. At most accepts equality and fails above the target. At least accepts equality and fails
+      below the target. Equal to accepts equality and fails outside it. Keep stored editions without a comparison
+      as they were saved. Render an explicit comparison as a structured fact in the authorized edition reader,
+      candidate comparison and new workspace knowledge snapshots. Where an author describes the direction in
+      prose, update that wording in the same candidate and show both changes to reviewers. Do not infer or rewrite
+      directional prose from a number or unit. Existing exported packs retain their saved bytes.
+    measurementInstructions: >-
+      An authorized registering actor may include plain-text instructions describing how to produce a value in the
+      registered unit. Validate the supplied string against MeasurementInstructions, then normalize CRLF and CR line
+      endings to LF, trim leading and trailing whitespace, and preserve internal spacing and line breaks. Compare
+      normalized text for idempotency. Omitted input keeps the existing normalization of registration requests.
+      Save the instructions with the measure identity. Legacy measures with no saved instructions return null.
+      A changed calculation method requires a new measure identity. Existing report history stays with its original
+      measure. Set any target for the new measure through a strategy edition using the new measure ID.
+    reportingSources: >-
+      An authorized registering actor may supply a display label for the designated reporting system. Trim the
+      label and return 422 invalid_input for whitespace-only input. Normalize it before comparing idempotent
+      requests. The label is immutable with this registration and is independent of the actual reporting actor.
+      Retain actorId on every observation and apply the existing report authority checks. Accept no source
+      override in an observation submission. Missing measure labels and legacy observation snapshots read as null.
+    observationChannels: >-
+      The server sets recordedVia to api when it first commits recordObservation from the Teamseed HTTP API,
+      including a browser session, or to mcp when it first commits from the MCP tool binding. Use trusted gateway
+      context. Client arguments, headers, credentials, and the reporting-source label do not determine this field.
+      Save the channel with the observation in the same write. Exclude the channel from the normalized idempotency
+      input and scope. An equivalent authorized replay through either binding returns the original observation
+      with its saved channel, and a changed payload with the same key still yields idempotency_conflict.
+      Older observations without a recorded channel read as null. Leave them unclassified on reads and retries.
+    observationComparisons: >-
+      At recording, snapshot the historical target, its comparison, the measure unit, the strategy edition in force
+      at observedAt, and the measure's registered source label. Save the historical result from that pair when
+      comparison is available. Preserve these fields on exact reads and equivalent retries. A late observation
+      uses its original governing edition, and at the effective instant of a new edition it uses the new edition.
+      Older observations without a saved comparison or result expose null for those fields. Do not assign them the
+      current comparison. Compute the current result separately using the latest authorized observation in the same
+      unit and the target and comparison in force at read time. Return awaiting_target if the current target is
+      absent, then awaiting_observation if no eligible observation is visible, then comparison_unavailable if the
+      comparison is missing or the units differ. Otherwise return the exact comparison result.
     timestamps: Use UTC date-time values on the wire. Use the server clock for deadlines, scheduling, and effectiveness.
   workflowCoverage:
     initial: [knowledge, deliberation, governance]
@@ -155,6 +206,52 @@ paths:
               schema: {$ref: '#/components/schemas/PublicSite'}
         '400': {$ref: '#/components/responses/Invalid'}
         '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /public/knowledge-export:
+    get:
+      operationId: downloadPublicKnowledgeExport
+      summary: Stream current public governance books as one Markdown file
+      description: >-
+        At a single server-selected visibility cutoff, select the current public document editions in the requested
+        shelves. Omit shelves to include all current public documents. This read is independent of library search
+        filters and page cursors. Include each whole public book in stable order by shelf and then slug. Include its
+        exact edition ID, publication date, public permalink, and saved goal criterion where applicable. Include
+        public references available at the cutoff and cite them by their public permalink. A private, historical,
+        or withdrawn edition cannot enter the selection even if an earlier exact link remains public. Independently
+        published decision records can be cited through allowed links. A decision's body, private goal or strategy
+        updates, and nonpublic measures or observations are outside the pack. Use no Teamseed file size limit.
+        Stream complete UTF-8 Markdown with a cutoff in the file. A new request, including a retry, evaluates a new
+        cutoff. The public download has no server-retained pack ID and does not modify saved workspace exports.
+      tags: [Public]
+      security: []
+      x-phase: governance
+      x-policy: {actor: public, scope: public, capability: 'public:read', effect: read}
+      parameters:
+      - name: shelves
+        in: query
+        style: form
+        explode: true
+        description: Repeat for each chosen shelf. Other documents include published policies, guides, and reports.
+        schema:
+          type: array
+          minItems: 1
+          maxItems: 5
+          uniqueItems: true
+          items: {type: string, enum: [bylaws, purpose_and_objectives, goals, strategies, other_documents]}
+      responses:
+        '200':
+          description: Complete public Markdown streamed with charset=utf-8
+          headers:
+            Cache-Control: {required: true, schema: {type: string, const: no-store}}
+            Content-Disposition:
+              required: true
+              schema: {type: string, const: 'attachment; filename="teamseed-public-knowledge.md"'}
+          content:
+            text/markdown:
+              schema: {type: string}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '422': {$ref: '#/components/responses/Validation'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/Unavailable'}
   /public/records:
@@ -209,10 +306,70 @@ paths:
         '404': {$ref: '#/components/responses/Hidden'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/Unavailable'}
+  /public/inquiries:
+    post:
+      operationId: submitPublicInquiry
+      summary: Record a public contact message or investor inquiry
+      description: >-
+        Accept anonymous same-origin submissions. Commit intake and delivery intent together and return a
+        receipt before attempting staff delivery. Equivalent retries return the saved receipt. A reused key
+        with changed values conflicts. Retries of staff delivery require no repeat submission. An inquiry
+        is independent from membership or admission.
+      tags: [Public]
+      security: []
+      x-phase: administration
+      x-policy: {actor: browser_context, scope: public, capability: 'public:read', effect: create}
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PublicInquiryInput'}
+      responses:
+        '201':
+          description: Durable receipt
+          headers:
+            Cache-Control: {required: true, schema: {type: string, const: 'private, no-store'}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PublicInquiryReceipt'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /public/investor-prospectus:
+    get:
+      operationId: downloadInvestorProspectus
+      summary: Download the published mini prospectus PDF
+      tags: [Public]
+      security: []
+      x-phase: administration
+      x-policy: {actor: public, scope: public, capability: 'public:read', effect: read}
+      responses:
+        '200':
+          description: Approved prospectus available without an account or inquiry
+          headers:
+            Content-Disposition: {required: true, schema: {type: string}}
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /me:
     get:
       operationId: getSession
-      summary: Read the current account and effective access
+      summary: Read the current account, effective access, and unread notice count
+      description: >-
+        Count all distinct unread notices the signed-in participant can currently see under the same recipient,
+        delivery, enabled-topic and target-access rules as listNotices, before pagination. Return the exact
+        count scoped to the current participant and workspace. Exclude undelivered notices, suppressed notices,
+        and notices whose target is inaccessible. A disabled notices feature or an empty result returns zero.
+        Reads do not mark notices read. A subsequent session read reflects a completed markNoticeRead, preference
+        or access change. If the authorized count cannot be established, return 503 instead of a placeholder count.
       tags: [Account]
       security:
       - {BrowserSession: []}
@@ -221,9 +378,11 @@ paths:
       responses:
         '200':
           description: Result
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/Account'}
+              schema: {$ref: '#/components/schemas/SessionAccount'}
         '400': {$ref: '#/components/responses/Invalid'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
@@ -266,6 +425,9 @@ paths:
     post:
       operationId: beginIdentityLink
       summary: Start proof of control for a second sign-in identity
+      description: >-
+        If verified provider evidence identifies an existing different participant, open or resume a recovery case
+        for separate review without moving an identity or merging participant records.
       tags: [Account]
       security:
       - {BrowserSession: []}
@@ -312,6 +474,42 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Account'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /account/identity-recoveries/{recoveryId}/proof:
+    post:
+      operationId: beginIdentityRecoveryProof
+      summary: Start fresh provider proof for one participant in a recovery case
+      description: >-
+        Only a participant already recorded on the case may start proof. The native callback consumes the
+        intent once and verifies a fresh signed identity for the same recorded participant and provider.
+        This operation does not transfer sign-in methods or reveal the other participant’s account details.
+      tags: [Account]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: account, capability: 'account:write', effect: handoff}
+      parameters:
+      - {name: recoveryId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LinkIdentityInput'}
+      responses:
+        '200':
+          description: Expiring first-party provider handoff
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IdentityHandoff'}
         '400': {$ref: '#/components/responses/Invalid'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
@@ -772,6 +970,12 @@ paths:
         adoption. Accept measureTargetChanges only on strategies. Apply them by measureId to the base edition’s
         targets and store the resulting set on the immutable candidate. Omitted changes carry the base targets
         forward. A new strategy has an empty base set. Reject duplicate measure IDs or measures outside this strategy.
+        A supplied comparison replaces the base comparison for that measure. If only the amount is sent, keep the
+        base comparison when one exists. Return 422 invalid_input when the amount is new or changes and neither
+        the entry nor its base specifies a comparison. An unchanged legacy amount with no comparison may be
+        carried forward. Apply explicit comparison-only changes to the candidate even when the amount is identical.
+        Resolve an omitted comparison against the submitted base before idempotency comparison, so resending
+        the same inherited comparison explicitly is an equivalent request.
         Apply the OGSM authorship and parent-version rules. Return 422 invalid_input for an invalid criterion or a
         missing, duplicate, or wrong-type primary parent. Return the generic hidden 404 for a hidden or unknown
         parent document or parent edition.
@@ -1016,10 +1220,49 @@ paths:
         '422': {$ref: '#/components/responses/Validation'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/Unavailable'}
+  /proposals/document-options:
+    get:
+      operationId: listProposalDocumentOptions
+      summary: Find named documents for the proposals filter
+      description: >-
+        List distinct documents with at least one proposal visible under listProposals across all stages and
+        pages. Use the visible in-force title or the authorized document identity title before its first edition
+        takes effect. An exact documentId may also resolve a currently visible filter target with zero visible
+        proposals, using the same explicit document filter checks as listProposals. Do not expose hidden drafts,
+        proposal counts, proposal titles, or candidate text.
+      tags: [Proposals]
+      security:
+      - {BrowserSession: []}
+      x-phase: deliberation
+      x-policy: {actor: human, scope: governance, capability: 'proposals:read', effect: read}
+      parameters:
+      - {name: documentId, in: query, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/ChoiceQuery'}
+      - {$ref: '#/components/parameters/ChoiceCursor'}
+      - {$ref: '#/components/parameters/ChoiceLimit'}
+      responses:
+        '200':
+          description: Authorized name choices
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentOptionPage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /proposals/{proposalId}:
     get:
       operationId: getProposal
       summary: Read a proposal and its pinned comparison
+      description: >-
+        Without a candidateVersionId, return the active candidate. An authorized earlier candidate returns its own
+        governing base and comparison with an empty actions array. The proposal object always identifies the active
+        candidate. With a returned candidate available, include the authorized comparison against that returned wording.
+        An unrelated or hidden candidate returns 404.
       tags: [Proposals]
       security:
       - {BrowserSession: []}
@@ -1028,12 +1271,42 @@ paths:
       x-policy: {actor: human_or_scoped_agent, scope: proposal, capability: 'proposals:read', effect: read}
       parameters:
       - {name: proposalId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: candidateVersionId, in: query, schema: {$ref: '#/components/schemas/Id'}}
       responses:
         '200':
           description: Result
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ProposalDetail'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /proposals/{proposalId}/candidates:
+    get:
+      operationId: listProposalCandidates
+      summary: Read the authorized history of proposal candidates
+      description: >-
+        List exact candidates in reverse order of replacement. Opened discussion remains readable after replacement.
+        Include private candidate and attribution fields only when the caller can read that exact edition.
+      tags: [Proposals]
+      security:
+      - {BrowserSession: []}
+      - {ApiGrant: []}
+      x-phase: deliberation
+      x-policy: {actor: human_or_scoped_agent, scope: proposal, capability: 'proposals:read', effect: read}
+      parameters:
+      - {name: proposalId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {$ref: '#/components/schemas/DiscussionPageLimit'}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProposalCandidatePage'}
         '400': {$ref: '#/components/responses/Invalid'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
@@ -1047,7 +1320,8 @@ paths:
       description: >-
         Human authors may revise drafts or proposals in deliberation if authorized. Scoped agents may revise an
         authorized private draft. Preserve prior candidates and their arguments. Recheck effective base and expected
-        candidate before reassignment.
+        candidate before reassignment. An optional baseVersionId explicitly rebases onto the effective edition if it has changed.
+        The new edition must already have that parent. Retain the governing base for each previously saved candidate.
       tags: [Proposals]
       security:
       - {BrowserSession: []}
@@ -1202,6 +1476,11 @@ paths:
     get:
       operationId: listArguments
       summary: Read visible support and opposition on one candidate
+      description: >-
+        Default to the active candidate. An earlier candidate with opened discussion retains a read-only record.
+        Search title, argument wording and visible author. Limit to a stance or to an anchored proposal section.
+        Order by current revision upvotes descending, then creation time ascending, then ID ascending.
+        Apply all filters and visibility before paging. A cursor is valid only for the same filter and access scope.
       tags: [Proposals]
       security:
       - {BrowserSession: []}
@@ -1213,6 +1492,9 @@ paths:
       - {name: candidateVersionId, in: query, schema: {$ref: '#/components/schemas/Id'}}
       - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
       - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+      - {name: position, in: query, schema: {$ref: '#/components/schemas/ArgumentPosition'}}
+      - {name: q, in: query, schema: {$ref: '#/components/schemas/DiscussionQuery'}}
+      - {name: sectionId, in: query, schema: {$ref: '#/components/schemas/Id'}}
       responses:
         '200':
           description: Result
@@ -1228,6 +1510,9 @@ paths:
     post:
       operationId: postArgument
       summary: Post an attributed argument on the active candidate in deliberation
+      description: >-
+        The human participant chooses a stance. An optional passage anchor names a verified selection on the candidate
+        or its exact governing base. The title and wording are saved as the first immutable argument revision.
       tags: [Proposals]
       security:
       - {BrowserSession: []}
@@ -1248,6 +1533,242 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Argument'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /proposals/{proposalId}/arguments/{argumentId}:
+    get:
+      operationId: getArgument
+      summary: Read an exact argument revision and its authorized discussion context
+      description: >-
+        Default to the current revision. Exact older revisions use the same record visibility.
+        When restricted, ordinary participants and scoped agents receive a hidden response. A moderator may open an
+        exact restricted argument within their human moderation authority. Only the current revision on the active
+        deliberating candidate can receive new upvotes or comments.
+      tags: [Proposals]
+      security:
+      - {BrowserSession: []}
+      - {ApiGrant: []}
+      x-phase: deliberation
+      x-policy: {actor: human_or_scoped_agent, scope: proposal, capability: 'arguments:read', effect: read}
+      parameters:
+      - {name: proposalId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: argumentId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: argumentRevisionId, in: query, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ArgumentDetail'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    post:
+      operationId: reviseArgument
+      summary: Save a new immutable revision of an argument
+      description: >-
+        Require the human author, the active candidate in deliberation and the expected current argument revision.
+        Keep stance, anchors, prior wording, upvotes and comments attached to their original records.
+      tags: [Proposals]
+      security:
+      - {BrowserSession: []}
+      x-phase: deliberation
+      x-policy: {actor: human, scope: proposal, capability: 'arguments:post', effect: write}
+      parameters:
+      - {name: proposalId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: argumentId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ArgumentRevisionInput'}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Argument'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /proposals/{proposalId}/arguments/{argumentId}/revisions:
+    get:
+      operationId: listArgumentRevisions
+      summary: Read retained revisions of one argument
+      description: >-
+        Return immutable revisions newest first after applying current argument and proposal visibility.
+      tags: [Proposals]
+      security:
+      - {BrowserSession: []}
+      - {ApiGrant: []}
+      x-phase: deliberation
+      x-policy: {actor: human_or_scoped_agent, scope: proposal, capability: 'arguments:read', effect: read}
+      parameters:
+      - {name: proposalId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: argumentId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {$ref: '#/components/schemas/DiscussionPageLimit'}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ArgumentPage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /proposals/{proposalId}/arguments/{argumentId}/upvote:
+    post:
+      operationId: setArgumentUpvote
+      summary: Set the participant’s upvote for an exact revision
+      description: >-
+        Record one upvote per human participant per revision, independent of ballot capacity. The requested revision
+        must still be current on the active deliberating candidate. Revisions start with their own count.
+      tags: [Proposals]
+      security:
+      - {BrowserSession: []}
+      x-phase: deliberation
+      x-policy: {actor: human, scope: proposal, capability: 'arguments:post', effect: write}
+      parameters:
+      - {name: proposalId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: argumentId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ArgumentUpvoteInput'}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ArgumentUpvote'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /proposals/{proposalId}/arguments/{argumentId}/comments:
+    get:
+      operationId: listArgumentComments
+      summary: Read comments or the immediate replies to one comment on an exact argument revision
+      description: >-
+        Without parentId, page root comments. With parentId, page immediate visible replies to that comment.
+        Sort chronologically with ID as the stable tiebreaker. Restriction of a root hides the whole thread,
+        including counts and anchors, from ordinary participants and scoped agents.
+      tags: [Proposals]
+      security:
+      - {BrowserSession: []}
+      - {ApiGrant: []}
+      x-phase: deliberation
+      x-policy: {actor: human_or_scoped_agent, scope: proposal, capability: 'arguments:read', effect: read}
+      parameters:
+      - {name: proposalId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: argumentId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: argumentRevisionId, in: query, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: parentId, in: query, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {$ref: '#/components/schemas/DiscussionPageLimit'}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ArgumentCommentPage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    post:
+      operationId: postArgumentComment
+      summary: Post a comment or reply on a specific argument revision
+      description: >-
+        Require the current visible argument revision on the active deliberating candidate. A reply names a parent
+        on that same revision. A passage anchor is optional on a root comment and belongs to the exact argument revision.
+      tags: [Proposals]
+      security:
+      - {BrowserSession: []}
+      x-phase: deliberation
+      x-policy: {actor: human, scope: proposal, capability: 'arguments:post', effect: create}
+      parameters:
+      - {name: proposalId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: argumentId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ArgumentCommentInput'}
+      responses:
+        '201':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ArgumentComment'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /proposals/{proposalId}/arguments/{argumentId}/comments/{commentId}/moderation:
+    post:
+      operationId: moderateArgumentThread
+      summary: Restrict or restore one comment thread
+      description: >-
+        Require current human moderation authority and a reason. Name a root comment on the exact argument revision.
+        Apply the change only to that thread and record the actor, reason, visibility, timestamp and exact target in Audit.
+      tags: [Proposals]
+      security:
+      - {BrowserSession: []}
+      x-phase: deliberation
+      x-policy: {actor: human, scope: proposal, capability: 'arguments:moderate', effect: moderate}
+      parameters:
+      - {name: proposalId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: argumentId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: commentId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ThreadModerationInput'}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ArgumentThreadModeration'}
         '400': {$ref: '#/components/responses/Invalid'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
@@ -1339,7 +1860,10 @@ paths:
   /voting-policies:
     get:
       operationId: listVotingPolicies
-      summary: List the actor’s visible voting policy versions
+      summary: List the actor’s visible editions of the cooperative voting policy
+      description: >-
+        Return authorized draft sample, effective and historical editions of the same designated policy document.
+        The effective edition is resolved from authorized adoption at read time. Exclude unrelated policy books.
       tags: [Governance]
       security:
       - {BrowserSession: []}
@@ -1363,7 +1887,7 @@ paths:
   /voting-policies/{policyVersionId}:
     get:
       operationId: getVotingPolicy
-      summary: Read an exact visible voting policy version
+      summary: Read an exact visible edition of the cooperative voting policy
       tags: [Governance]
       security:
       - {BrowserSession: []}
@@ -1465,13 +1989,47 @@ paths:
         '404': {$ref: '#/components/responses/Hidden'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/Unavailable'}
+  /proposals/{proposalId}/ballot/preview:
+    get:
+      operationId: previewBallot
+      summary: Preview the exact candidate, applicable voting policy and projected electorate
+      description: >-
+        Require the current authorized operator, an active deliberating candidate and its current governing
+        base. Resolve this cooperative's policy in force at read time. Assess aggregate eligibility with
+        current verified records and that policy. The result is provisional and creates no ballot or
+        snapshot. Return a conflict if the candidate or base changed or no applicable policy is in force.
+      tags: [Governance]
+      security:
+      - {BrowserSession: []}
+      x-phase: governance
+      x-policy: {actor: human, scope: proposal, capability: 'ballots:manage', effect: read}
+      parameters:
+      - {name: proposalId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: candidateVersionId, in: query, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '200':
+          description: Authorized ballot preparation preview
+          headers:
+            Cache-Control: {required: true, schema: {type: string, const: 'private, no-store'}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BallotPreparation'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /proposals/{proposalId}/ballot:
     post:
       operationId: openBallot
       summary: Schedule or open a ballot for the authorized candidate and policy
       description: >-
-        Require deliberation, current base, allowed policy, and ordered timestamps. Pin candidate and policy at
-        scheduling. Freeze the electorate and its weights at opensAt. Permit one scheduled or unfinalized ballot
+        Require deliberation, the current base, ordered timestamps, and the expected policy edition in force.
+        Pin the candidate and policy at scheduling or immediate opening. If the expected policy changed, return
+        409 version_conflict and require renewed operator confirmation. Freeze the electorate and its weights at
+        opensAt. Permit one scheduled or unfinalized ballot
         per document. An adopted successor awaiting effect also blocks opening. The server derives sandbox or
         binding mode from the approved deployment and applicable policy.
       tags: [Governance]
@@ -1662,6 +2220,39 @@ paths:
         '404': {$ref: '#/components/responses/Hidden'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/Unavailable'}
+  /decisions/document-options:
+    get:
+      operationId: listDecisionDocumentOptions
+      summary: Find named documents for the decisions filter
+      description: >-
+        List distinct documents with at least one decision visible under listDecisions across all pages.
+        Use the visible in-force title or the authorized document identity title before its first edition takes
+        effect. An exact documentId may also resolve a currently visible filter target with zero visible decisions,
+        using the same explicit document filter checks as listDecisions. Do not expose decision counts or tallies.
+      tags: [Governance]
+      security:
+      - {BrowserSession: []}
+      x-phase: governance
+      x-policy: {actor: human, scope: governance, capability: 'decisions:read', effect: read}
+      parameters:
+      - {name: documentId, in: query, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/ChoiceQuery'}
+      - {$ref: '#/components/parameters/ChoiceCursor'}
+      - {$ref: '#/components/parameters/ChoiceLimit'}
+      responses:
+        '200':
+          description: Authorized name choices
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentOptionPage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /decisions/{decisionId}:
     get:
       operationId: getDecision
@@ -1837,11 +2428,49 @@ paths:
         '422': {$ref: '#/components/responses/Validation'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/Unavailable'}
+  /progress/strategy-options:
+    get:
+      operationId: listMeasureStrategyOptions
+      summary: Find named strategies for the measures filter
+      description: >-
+        List every strategy the actor may use as a listMeasures filter, including visible strategies with no
+        measures. Use the visible in-force title or the authorized document identity title before its first
+        edition takes effect. Use the same title in Measure.strategyTitle. An exact strategyId must pass the
+        same progress-read and record checks. Apply sponsor and grant restrictions for agents.
+      tags: [Progress]
+      security:
+      - {BrowserSession: []}
+      - {ApiGrant: []}
+      x-phase: progress
+      x-policy: {actor: human_or_scoped_agent, scope: progress, capability: 'progress:read', effect: read}
+      parameters:
+      - {name: strategyId, in: query, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/ChoiceQuery'}
+      - {$ref: '#/components/parameters/ChoiceCursor'}
+      - {$ref: '#/components/parameters/ChoiceLimit'}
+      responses:
+        '200':
+          description: Authorized name choices
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentOptionPage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /measures:
     get:
       operationId: listMeasures
       summary: List authorized measures
-      description: Each current target comes from the strategy edition in force.
+      description: >-
+        Project the strategy title, registered measurement instructions, and the current target, comparison and result
+        from the same authorized read.
+        Filter by a visible strategy before paging. An authorized strategy with no measures returns an empty page.
+        An unknown or hidden strategy returns the generic hidden 404.
       tags: [Progress]
       security:
       - {BrowserSession: []}
@@ -1868,7 +2497,9 @@ paths:
     get:
       operationId: getMeasure
       summary: Read a measure and its target in force
-      description: The current target and the latest observation’s historical target are separate fields.
+      description: >-
+        Read the registered measurement instructions. The current target and comparison result are separate from
+        the latest observation’s stored historical result and recording channel.
       tags: [Progress]
       security:
       - {BrowserSession: []}
@@ -1892,15 +2523,19 @@ paths:
   /strategies/{strategyId}/measures:
     post:
       operationId: createMeasure
-      summary: Register a measure and unit for an authorized strategy
+      summary: Register a measure with its unit, optional instructions, and optional reporting-source label
       description: >-
         Register the measure identity on an authorized strategy, including a strategy with no effective edition
-        yet. Set its target through a strategy edition using the returned measure ID.
+        yet. Save any measurement instructions and reporting-source label with the measure registration. The reporting
+        actor is attributed on each observation.
+        Set its target and comparison through a strategy edition using the returned measure ID.
+        Require current progress management authority over the strategy. An agent also needs a matching active sponsored grant.
       tags: [Progress]
       security:
       - {BrowserSession: []}
+      - {ApiGrant: []}
       x-phase: progress
-      x-policy: {actor: human, scope: strategy, capability: 'progress:manage', effect: create}
+      x-policy: {actor: human_or_scoped_agent, scope: strategy, capability: 'progress:manage', effect: create}
       parameters:
       - {name: strategyId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
       - {$ref: '#/components/parameters/IdempotencyKey'}
@@ -1931,6 +2566,7 @@ paths:
       description: >-
         Return permitted observations in descending observedAt order, then recordedAt and ID descending.
         Use each stored target and strategy edition, including when they differ from the measure’s current target.
+        Include the stored recording channel for each observation.
       tags: [Progress]
       security:
       - {BrowserSession: []}
@@ -1955,12 +2591,15 @@ paths:
         '503': {$ref: '#/components/responses/Unavailable'}
     post:
       operationId: recordObservation
-      summary: Record an observation with the target in force at observedAt
+      summary: Record an observation with the target and comparison in force at observedAt
       description: >-
         The server selects the most recent authorized strategy edition effective at or before observedAt
-        and snapshots its target in the measure’s unit. At the new edition’s effective timestamp, use the new
-        target. Return 422 invalid_input when observedAt is in the future or the applicable history has no
-        configured target. Apply record and edition visibility checks before returning the snapshot.
+        and snapshots its target, comparison, measure unit and registered source label. Store the historical
+        result when a comparison was specified. At a new edition’s effective timestamp, use that edition.
+        Return 422 invalid_input when observedAt is in the future or the applicable history has no configured
+        target. A legacy target without a comparison permits recording with a null comparison and result.
+        Apply record and edition visibility checks before returning the snapshot. New accepted writes through this
+        HTTP operation save recordedVia as api. An authorized equivalent retry keeps the channel of the original write.
       tags: [Progress]
       security:
       - {BrowserSession: []}
@@ -1996,7 +2635,8 @@ paths:
       summary: Read one observation with its stored strategy edition and target
       description: >-
         Apply the observation list's record, historical edition, and related-record visibility checks. Return the
-        original target and unit regardless of the current strategy. Use the same hidden response for unknown,
+        original target, comparison, result, unit, saved source label, and recording channel regardless of the
+        current strategy or how the observation is being read. Use the same hidden response for unknown,
         inaccessible, and mismatched measure and observation IDs.
       tags: [Progress]
       security:
@@ -2019,10 +2659,14 @@ paths:
         '404': {$ref: '#/components/responses/Hidden'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/Unavailable'}
-  /actions:
+  /progress/updates:
     get:
-      operationId: listActions
-      summary: List authorized actions
+      operationId: listProgressUpdates
+      summary: List authorized goal and strategy progress updates
+      description: >-
+        Return newest recorded updates first, ordered by recordedAt and update ID descending. Apply authority for
+        the record, its exact edition, and related evidence. A supplied versionId requires documentId and filters to
+        that exact visible edition. Explicit hidden or mismatched filters return the generic unavailable result.
       tags: [Progress]
       security:
       - {BrowserSession: []}
@@ -2030,70 +2674,53 @@ paths:
       x-phase: progress
       x-policy: {actor: human_or_scoped_agent, scope: progress, capability: 'progress:read', effect: read}
       parameters:
-      - {name: strategyId, in: query, schema: {$ref: '#/components/schemas/Id'}}
-      - {name: assignedToMe, in: query, schema: {type: boolean}}
+      - {name: documentId, in: query, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: versionId, in: query, schema: {$ref: '#/components/schemas/Id'}}
       - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
       - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
       responses:
         '200':
-          description: Result
+          description: Authorized progress updates
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/ActionPage'}
+              schema: {$ref: '#/components/schemas/ProgressUpdatePage'}
         '400': {$ref: '#/components/responses/Invalid'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/Hidden'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/Unavailable'}
-  /actions/{actionId}:
-    get:
-      operationId: getAction
-      summary: Read the action and its governing strategy link
+  /documents/{documentId}/progress-updates:
+    post:
+      operationId: recordProgressUpdate
+      summary: Record a narrative update against an exact goal or strategy edition
+      description: >-
+        Require progress update authority over the document and its exact named edition, and current permission to
+        cite each submitted evidence record. The edition must have taken effect by the server recording time.
+        Preserve the edition, reporting actor, and authorizing sponsor when an active agent grant applies.
+        A later adoption leaves the saved update and citations intact. Enforce idempotent replay under current
+        authority. Progress updates leave governing documents and public publications intact.
       tags: [Progress]
       security:
       - {BrowserSession: []}
       - {ApiGrant: []}
       x-phase: progress
-      x-policy: {actor: human_or_scoped_agent, scope: action, capability: 'progress:read', effect: read}
+      x-policy: {actor: human_or_scoped_agent, scope: progress, capability: 'progress:update', effect: create}
       parameters:
-      - {name: actionId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
-      responses:
-        '200':
-          description: Result
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/Action'}
-        '400': {$ref: '#/components/responses/Invalid'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/Hidden'}
-        '429': {$ref: '#/components/responses/Throttled'}
-        '503': {$ref: '#/components/responses/Unavailable'}
-  /strategies/{strategyId}/actions:
-    post:
-      operationId: createAction
-      summary: Assign an action under the effective strategy
-      tags: [Progress]
-      security:
-      - {BrowserSession: []}
-      x-phase: progress
-      x-policy: {actor: human, scope: strategy, capability: 'progress:manage', effect: create}
-      parameters:
-      - {name: strategyId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: documentId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
       - {$ref: '#/components/parameters/IdempotencyKey'}
       - {$ref: '#/components/parameters/CsrfToken'}
       requestBody:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/ActionInput'}
+            schema: {$ref: '#/components/schemas/ProgressUpdateInput'}
       responses:
         '201':
-          description: Result
+          description: Recorded update and its exact edition and evidence
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/Action'}
+              schema: {$ref: '#/components/schemas/ProgressUpdate'}
         '400': {$ref: '#/components/responses/Invalid'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
@@ -2102,72 +2729,41 @@ paths:
         '422': {$ref: '#/components/responses/Validation'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/Unavailable'}
-  /actions/{actionId}/updates:
+  /documents/{documentId}/progress-updates/{updateId}:
     get:
-      operationId: listActionUpdates
-      summary: Read authorized progress history for the action
-      tags: [Progress]
-      security:
-      - {BrowserSession: []}
-      - {ApiGrant: []}
-      x-phase: progress
-      x-policy: {actor: human_or_scoped_agent, scope: action, capability: 'progress:read', effect: read}
-      parameters:
-      - {name: actionId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
-      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
-      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
-      responses:
-        '200':
-          description: Result
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/ActionUpdatePage'}
-        '400': {$ref: '#/components/responses/Invalid'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/Hidden'}
-        '429': {$ref: '#/components/responses/Throttled'}
-        '503': {$ref: '#/components/responses/Unavailable'}
-    post:
-      operationId: updateAction
-      summary: Record attributed progress on an authorized action
+      operationId: getProgressUpdate
+      summary: Read one authorized progress update and its exact references
       description: >-
-        Check expected revision and acting scope. Keep the original strategy citation. Where governing direction
-        changed, return the allowed successor link for review before recording incompatible work.
+        The update must belong to the named document. Recheck the exact edition and related evidence at read time.
+        Hidden and mismatched identities have the same unavailable response.
       tags: [Progress]
       security:
       - {BrowserSession: []}
       - {ApiGrant: []}
       x-phase: progress
-      x-policy: {actor: human_or_scoped_agent, scope: action, capability: 'progress:update', effect: write}
+      x-policy: {actor: human_or_scoped_agent, scope: progress, capability: 'progress:read', effect: read}
       parameters:
-      - {name: actionId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
-      - {$ref: '#/components/parameters/IdempotencyKey'}
-      - {$ref: '#/components/parameters/CsrfToken'}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/ActionUpdateInput'}
+      - {name: documentId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: updateId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
       responses:
         '200':
-          description: Result
+          description: Exact progress update
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/ActionUpdate'}
+              schema: {$ref: '#/components/schemas/ProgressUpdate'}
         '400': {$ref: '#/components/responses/Invalid'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/Hidden'}
-        '409': {$ref: '#/components/responses/Conflict'}
-        '422': {$ref: '#/components/responses/Validation'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/Unavailable'}
   /strategies/{strategyId}/progress:
     get:
       operationId: getStrategyProgress
-      summary: Read a scoped page of measures and actions for a strategy
-      description: Measure rows carry the current target and retain the original target on each included observation.
+      summary: Read a scoped page of measures for a strategy
+      description: >-
+        Measure rows carry the registered measurement instructions and current target. Each included observation
+        retains its original target and recording channel.
       tags: [Progress]
       security:
       - {BrowserSession: []}
@@ -2357,6 +2953,41 @@ paths:
         '422': {$ref: '#/components/responses/Validation'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/memberships/{membershipId}/representative-options:
+    get:
+      operationId: listRepresentativeOptions
+      summary: Find eligible human representatives for an organization membership
+      description: >-
+        For an active organization membership, list human participants with a current verified role for that
+        organization from the membership’s designated source. Exclude participants with an active representation
+        of this membership. For a visible membership that is inactive or belongs to an individual, listing returns
+        an empty page. If its authoritative role source cannot establish eligibility, return 503. Apply the same
+        eligibility checks to exact participantId requests. Return stable participant IDs and display names only.
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: membership, capability: 'membership:admin', effect: read}
+      parameters:
+      - {name: membershipId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: participantId, in: query, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/ChoiceQuery'}
+      - {$ref: '#/components/parameters/ChoiceCursor'}
+      - {$ref: '#/components/parameters/ChoiceLimit'}
+      responses:
+        '200':
+          description: Authorized name choices
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ParticipantOptionPage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /admin/representations:
     get:
       operationId: listRepresentations
@@ -2385,6 +3016,12 @@ paths:
     post:
       operationId: createRepresentation
       summary: Authorize a human representative for an organization
+      description: >-
+        Recheck the active membership, its organization, the participant’s verified role from the membership’s
+        designated source, and existing representation before committing. A visible membership that became
+        ineligible, a lost role, or an existing active representation returns 409 transition_conflict. If the
+        role source cannot establish eligibility, return 503. Use the generic hidden 404 for inaccessible
+        membership or participant identities.
       tags: [Administration]
       security:
       - {BrowserSession: []}
@@ -2473,8 +3110,9 @@ paths:
       operationId: createAuthorityGrant
       summary: Grant explicitly delegated work or operator authority
       description: >-
-        The administrator must be authorized to delegate every requested capability. Authority grants alone never
-        create a chamber membership or ballot slot.
+        Recheck the selected participant’s current eligibility and the administrator’s authority to delegate every
+        requested capability in the requested scope before issuing a grant. Authority grants alone never create
+        a chamber membership or ballot slot.
       tags: [Administration]
       security:
       - {BrowserSession: []}
@@ -2500,6 +3138,41 @@ paths:
         '404': {$ref: '#/components/responses/Hidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/authority-grants/participant-options:
+    get:
+      operationId: listAuthorityParticipantOptions
+      summary: Find participants for authority filtering or delegation
+      description: >-
+        For purpose filter, list humans with an existing active or revoked grant visible to this operator.
+        For purpose grant, list eligible active human participants in the workspace under the same participant
+        checks as createAuthorityGrant. Selected scopes and capabilities are checked again on grant creation.
+        Apply the chosen purpose to exact participantId requests. Return stable participant IDs and display names
+        only. Do not expose email, provider identifiers, roles, or grant details in this projection.
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: authority, capability: 'authority:admin', effect: read}
+      parameters:
+      - {name: purpose, in: query, required: true, schema: {type: string, enum: [filter, grant]}}
+      - {name: participantId, in: query, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/ChoiceQuery'}
+      - {$ref: '#/components/parameters/ChoiceCursor'}
+      - {$ref: '#/components/parameters/ChoiceLimit'}
+      responses:
+        '200':
+          description: Authorized name choices
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ParticipantOptionPage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/Unavailable'}
   /admin/authority-grants/{grantId}/revoke:
@@ -2663,6 +3336,87 @@ paths:
         '422': {$ref: '#/components/responses/Validation'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/identity-recoveries:
+    get:
+      operationId: listIdentityRecoveryCases
+      summary: List recovery cases in the authorized identity administrator’s scope
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: identity, capability: 'identity:admin', effect: read}
+      parameters:
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IdentityRecoveryPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/identity-recoveries/{recoveryId}:
+    get:
+      operationId: getIdentityRecoveryCase
+      summary: Read an authorized recovery review and its proof and impact status
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: identity, capability: 'identity:admin', effect: read}
+      parameters:
+      - {name: recoveryId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IdentityRecoveryCase'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/identity-recoveries/{recoveryId}/disposition:
+    post:
+      operationId: recordIdentityRecoveryDisposition
+      summary: Record the authorized disposition after reviewing a recovery case
+      description: >-
+        Require fresh recorded proof from both participants, review of affected record categories, and the
+        expected case revision. Record the administrator, selected disposition, reason, and time. Keep both
+        participant identities, their grants and memberships, and all private ballot and document records intact.
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: identity, capability: 'identity:admin', effect: bind}
+      parameters:
+      - {name: recoveryId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/IdentityRecoveryDispositionInput'}
+      responses:
+        '200':
+          description: Recorded disposition
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IdentityRecoveryCase'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /admin/audit:
     get:
       operationId: listAuditEvents
@@ -2794,7 +3548,23 @@ components:
       description: Required on same-origin browser writes, including anonymous continuations. Obtain a session-bound
         token from the page. Direct API-grant requests use their bearer authorization.
       schema: {type: string, minLength: 16, maxLength: 256}
+    ChoiceQuery:
+      name: q
+      in: query
+      schema: {type: string, minLength: 1, maxLength: 200}
+    ChoiceCursor:
+      name: cursor
+      in: query
+      schema: {$ref: '#/components/schemas/Cursor'}
+    ChoiceLimit:
+      name: limit
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 100, default: 30}
   headers:
+    PrivateNoStore:
+      required: true
+      description: Prevent caching of actor-scoped session or choice data
+      schema: {type: string, const: 'private, no-store'}
     KnowledgeExportCacheControl:
       required: true
       description: Prevent caching of private export data
@@ -2861,19 +3631,18 @@ components:
     Digest: {type: string, pattern: '^sha256:[0-9a-f]{64}$'}
     Revision: {type: integer, minimum: 1}
     DocumentType: {type: string, enum: [purpose, objective, goal, bylaw, strategy, policy, guide, report]}
-    RecordKind: {type: string, enum: [document, proposal, decision, measure, action]}
+    RecordKind: {type: string, enum: [document, proposal, decision, measure]}
     ChamberClass: {type: string, enum: [employee, customer, supplier, investor]}
     ProposalState: {type: string, enum: [draft, in_review, deliberation, voting, decided]}
     BallotState: {type: string, enum: [scheduled, open, closed, finalized, cancelled]}
     VoteChoice: {type: string, enum: [approve, reject, abstain]}
     ArgumentPosition: {type: string, enum: [support, oppose]}
     MembershipState: {type: string, enum: [pending, active, declined, revoked]}
-    ActionState: {type: string, enum: [open, in_progress, blocked, completed, cancelled]}
     SignInProvider: {type: string, enum: [teamseed, platfolio]}
     Capability: {type: string, maxLength: 96, pattern: '^[a-z][a-z_]*:[a-z][a-z_]*$'}
     DeliveryPhase: {type: string, enum: [knowledge, deliberation, governance, progress, administration]}
     GrantScope: {type: string, enum: ['knowledge:read', 'knowledge:draft', 'knowledge:export', 'proposals:read', 'proposals:draft',
-        'arguments:read', 'decisions:read', 'progress:read', 'progress:update']}
+        'arguments:read', 'decisions:read', 'progress:read', 'progress:update', 'progress:manage']}
     EditionFilter: {type: string, enum: [effective, draft, historical, any]}
     Problem:
       type: object
@@ -3023,6 +3792,26 @@ components:
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/PublicEditionSummary'}}
         nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+    PublicInquiryInput:
+      type: object
+      additionalProperties: false
+      required: [topic, name, email]
+      properties:
+        topic: {type: string, enum: [general, project, supplier, account_access, investor]}
+        name: {type: string, minLength: 1, maxLength: 120, pattern: '\S'}
+        email: {type: string, format: email, maxLength: 254}
+        message: {type: string, maxLength: 4000, pattern: '\S'}
+      allOf:
+      - if: {properties: {topic: {not: {const: investor}}}, required: [topic]}
+        then: {required: [message]}
+    PublicInquiryReceipt:
+      type: object
+      additionalProperties: false
+      required: [id, receivedAt]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        receivedAt: {$ref: '#/components/schemas/Timestamp'}
+      description: Evidence of durable intake with no contact data or staff delivery status.
     ContinuationInput:
       type: object
       additionalProperties: false
@@ -3055,6 +3844,55 @@ components:
         revision: {$ref: '#/components/schemas/Revision'}
         updatedAt: {$ref: '#/components/schemas/Timestamp'}
         nextPath: {anyOf: [{$ref: '#/components/schemas/SitePath'}, {type: 'null'}]}
+        source: {$ref: '#/components/schemas/MembershipSource'}
+        effectiveAt:
+          description: Authoritative instant at which membership took effect. Retain it after revocation.
+          anyOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]
+        pendingSince:
+          description: Instant this holding entered its current admission review, if pending.
+          anyOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]
+        activity: {$ref: '#/components/schemas/PlatfolioMembershipActivity'}
+    MembershipSource: {type: string, enum: [platfolio, employee_system, investor_admission]}
+    MembershipActivityMoney:
+      type: object
+      additionalProperties: false
+      required: [amount, currency]
+      properties:
+        amount: {type: string, pattern: '^-?(0|[1-9][0-9]*)(\.[0-9]+)?$', maxLength: 40}
+        currency: {type: string, pattern: '^[A-Z]{3}$'}
+    PlatfolioActivityStatus:
+      type: object
+      additionalProperties: false
+      required: [state, checkedAt]
+      properties:
+        state: {type: string, enum: [unlinked, syncing, current, delayed, verification_required]}
+        checkedAt: {anyOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]}
+      description: Most recent authorized Platfolio sync status. A failure retains prior verified data.
+    PlatfolioMembershipActivity:
+      type: object
+      additionalProperties: false
+      required: [sync, periodStart, asOf, netSpend, netIncome, publicContributions, level]
+      properties:
+        sync: {$ref: '#/components/schemas/PlatfolioActivityStatus'}
+        periodStart: {anyOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]}
+        asOf:
+          description: Cutoff of the last verified source snapshot, distinct from the last sync attempt.
+          anyOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]
+        netSpend: {anyOf: [{type: array, items: {$ref: '#/components/schemas/MembershipActivityMoney'}}, {type: 'null'}]}
+        netIncome: {anyOf: [{type: array, items: {$ref: '#/components/schemas/MembershipActivityMoney'}}, {type: 'null'}]}
+        publicContributions: {anyOf: [{type: integer, minimum: 0}, {type: 'null'}]}
+        level: {anyOf: [{$ref: '#/components/schemas/MembershipLevel'}, {type: 'null'}]}
+      description: Role-scoped, source-qualified totals for the holding. Null denotes unavailable or inapplicable evidence.
+    MembershipLevel:
+      type: object
+      additionalProperties: false
+      required: [id, label, policyVersionId, effectiveAt]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        label: {$ref: '#/components/schemas/ShortText'}
+        policyVersionId: {$ref: '#/components/schemas/Id'}
+        effectiveAt: {$ref: '#/components/schemas/Timestamp'}
+      description: Effective level under an identified source mapping version. It does not assign ballot weights.
     MembershipPage:
       type: object
       additionalProperties: false
@@ -3080,8 +3918,86 @@ components:
         displayName: {$ref: '#/components/schemas/ShortText'}
         identities: {type: array, items: {$ref: '#/components/schemas/SignInLink'}}
         memberships: {type: array, items: {$ref: '#/components/schemas/Membership'}}
+        platfolioActivity: {$ref: '#/components/schemas/PlatfolioActivityStatus'}
         capabilities: {type: array, items: {$ref: '#/components/schemas/Capability'}}
         nextPath: {anyOf: [{$ref: '#/components/schemas/SitePath'}, {type: 'null'}]}
+        identityRecoveries: {type: array, items: {$ref: '#/components/schemas/IdentityRecoveryStatus'}}
+        unreadNoticeCount: {type: integer, minimum: 0, maximum: 9007199254740991}
+    SessionAccount:
+      allOf:
+      - $ref: '#/components/schemas/Account'
+      - {type: object, required: [unreadNoticeCount]}
+    IdentityRecoveryState: {type: string, enum: [proof_required, review_ready, resolved]}
+    IdentityRecoveryChoice: {type: string, enum: [keep_separate, refer_to_source]}
+    IdentityRecoveryStatus:
+      type: object
+      additionalProperties: false
+      required: [id, state, proofRequired]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        state: {$ref: '#/components/schemas/IdentityRecoveryState'}
+        proofRequired: {type: boolean, description: Whether the current participant must renew their own proof.}
+    IdentityRecoveryProof:
+      type: object
+      additionalProperties: false
+      required: [participantId, provider, verifiedAt, expiresAt]
+      properties:
+        participantId: {$ref: '#/components/schemas/Id'}
+        provider: {$ref: '#/components/schemas/SignInProvider'}
+        verifiedAt: {anyOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]}
+        expiresAt: {anyOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]}
+    IdentityRecoveryKind:
+      type: string
+      enum: [membership_and_representation, ballot_eligibility_and_receipts, authority_and_agent_grants, document_ownership]
+    IdentityRecoveryDispositionInput:
+      type: object
+      additionalProperties: false
+      required: [expectedRevision, decision, reason, reviewedCategories]
+      properties:
+        expectedRevision: {$ref: '#/components/schemas/Revision'}
+        decision: {$ref: '#/components/schemas/IdentityRecoveryChoice'}
+        reason: {$ref: '#/components/schemas/Explanation'}
+        reviewedCategories: {type: array, items: {$ref: '#/components/schemas/IdentityRecoveryKind'}, minItems: 4, maxItems: 4, uniqueItems: true}
+    IdentityRecoveryCase:
+      type: object
+      additionalProperties: false
+      required: [id, state, revision, proofs, impacts, disposition, path]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        state: {$ref: '#/components/schemas/IdentityRecoveryState'}
+        revision: {$ref: '#/components/schemas/Revision'}
+        proofs: {type: array, items: {$ref: '#/components/schemas/IdentityRecoveryProof'}, minItems: 2, maxItems: 2}
+        impacts:
+          description: Per-category presence, including when a connected source cannot currently be checked.
+          type: array
+          minItems: 4
+          maxItems: 4
+          items:
+            type: object
+            additionalProperties: false
+            required: [kind, state]
+            properties:
+              kind: {$ref: '#/components/schemas/IdentityRecoveryKind'}
+              state: {type: string, enum: [present, none, unavailable]}
+        disposition:
+          anyOf:
+          - type: 'null'
+          - type: object
+            additionalProperties: false
+            required: [decision, actorId, recordedAt, reason]
+            properties:
+              decision: {$ref: '#/components/schemas/IdentityRecoveryChoice'}
+              actorId: {$ref: '#/components/schemas/Id'}
+              recordedAt: {$ref: '#/components/schemas/Timestamp'}
+              reason: {$ref: '#/components/schemas/Explanation'}
+        path: {$ref: '#/components/schemas/SitePath'}
+    IdentityRecoveryPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/IdentityRecoveryCase'}}
+        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
     LinkIdentityInput:
       type: object
       additionalProperties: false
@@ -3165,6 +4081,15 @@ components:
         organizationId: {$ref: '#/components/schemas/Id'}
         revision: {$ref: '#/components/schemas/Revision'}
         state: {type: string, enum: [active, revoked]}
+        verifiedRole:
+          type: object
+          additionalProperties: false
+          required: [source, verifiedAt, state]
+          properties:
+            source: {$ref: '#/components/schemas/MembershipSource'}
+            verifiedAt: {$ref: '#/components/schemas/Timestamp'}
+            state: {type: string, enum: [active, revoked]}
+          description: Verified organization role used as evidence. Representation authority is evaluated separately.
     RepresentationPage:
       type: object
       additionalProperties: false
@@ -3211,7 +4136,7 @@ components:
       additionalProperties: false
       required: [kind, title, path, targetId, versionId, dueAt]
       properties:
-        kind: {type: string, enum: [ballot, proposal_review, draft, action, membership]}
+        kind: {type: string, enum: [ballot, proposal_review, draft, membership]}
         title: {$ref: '#/components/schemas/ShortText'}
         path: {$ref: '#/components/schemas/SitePath'}
         targetId: {$ref: '#/components/schemas/Id'}
@@ -3256,7 +4181,7 @@ components:
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/SearchHit'}}
         nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
-    NoticeTopic: {type: string, enum: [proposal, ballot, decision, publication, action, membership]}
+    NoticeTopic: {type: string, enum: [proposal, ballot, decision, publication, progress_update, membership]}
     Notice:
       type: object
       additionalProperties: false
@@ -3281,6 +4206,34 @@ components:
       required: [enabledTopics]
       properties:
         enabledTopics: {type: array, items: {$ref: '#/components/schemas/NoticeTopic'}, uniqueItems: true}
+    DocumentOption:
+      type: object
+      additionalProperties: false
+      required: [id, title]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        title: {$ref: '#/components/schemas/ShortText'}
+    DocumentOptionPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/DocumentOption'}}
+        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+    ParticipantOption:
+      type: object
+      additionalProperties: false
+      required: [id, displayName]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        displayName: {$ref: '#/components/schemas/ShortText'}
+    ParticipantOptionPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/ParticipantOption'}}
+        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
     DocumentSummary:
       type: object
       additionalProperties: false
@@ -3433,7 +4386,9 @@ components:
         measureTargetChanges:
           type: array
           items: {$ref: '#/components/schemas/MeasureTarget'}
-          description: Added or revised targets for this strategy only. Omitted entries retain the targets from the base edition.
+          description: >-
+            Added or revised targets and comparisons for this strategy. Omitted entries retain the exact base fields.
+            An omitted comparison on a supplied entry inherits it from the base, subject to the candidate write rules.
         votingRules: {$ref: '#/components/schemas/VotingRules'}
     DocumentDetail:
       type: object
@@ -3487,6 +4442,9 @@ components:
       properties:
         proposal: {$ref: '#/components/schemas/Proposal'}
         comparison: {$ref: '#/components/schemas/VersionComparison'}
+        returnedComparison:
+          $ref: '#/components/schemas/VersionComparison'
+          description: Optional additional comparison from the last returned candidate to the active candidate.
         actions: {type: array, items: {$ref: '#/components/schemas/ShortText'}}
     ProposalInput:
       type: object
@@ -3505,6 +4463,9 @@ components:
       properties:
         expectedCandidateVersionId: {$ref: '#/components/schemas/Id'}
         candidateVersionId: {$ref: '#/components/schemas/Id'}
+        baseVersionId:
+          anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]
+          description: Omit to retain the existing base. Supply the current governing edition to explicitly rebase.
         rationale: {$ref: '#/components/schemas/Explanation'}
     ExpectedCandidateInput:
       type: object
@@ -3554,6 +4515,12 @@ components:
         authorId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
         authorClass: {anyOf: [{$ref: '#/components/schemas/ChamberClass'}, {type: 'null'}]}
         createdAt: {$ref: '#/components/schemas/Timestamp'}
+        argumentRevisionId: {$ref: '#/components/schemas/Id'}
+        revision: {$ref: '#/components/schemas/Revision'}
+        revisedAt: {$ref: '#/components/schemas/Timestamp'}
+        upvoteCount: {type: integer, minimum: 0}
+        anchor: {$ref: '#/components/schemas/PassageAnchor'}
+        path: {$ref: '#/components/schemas/SitePath'}
     ArgumentPage:
       type: object
       additionalProperties: false
@@ -3571,6 +4538,7 @@ components:
         title: {$ref: '#/components/schemas/ShortText'}
         bodyMarkdown: {$ref: '#/components/schemas/Markdown'}
         evidence: {type: array, items: {$ref: '#/components/schemas/TargetRef'}, maxItems: 25}
+        anchor: {$ref: '#/components/schemas/PassageAnchor'}
     ModerationInput:
       type: object
       additionalProperties: false
@@ -3586,6 +4554,139 @@ components:
         argumentId: {$ref: '#/components/schemas/Id'}
         visibility: {type: string, enum: [visible, restricted]}
         recordedAt: {$ref: '#/components/schemas/Timestamp'}
+    DiscussionPageLimit: {type: integer, minimum: 1, maximum: 100, default: 30}
+    DiscussionQuery: {type: string, minLength: 1, maxLength: 240}
+    ProposalCandidate:
+      type: object
+      additionalProperties: false
+      required: [documentId, versionId, number, baseVersionId, savedAt, authorId, sponsorId, discussionOpened, reviewPath]
+      properties:
+        documentId: {$ref: '#/components/schemas/Id'}
+        versionId: {$ref: '#/components/schemas/Id'}
+        number: {$ref: '#/components/schemas/Revision'}
+        baseVersionId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+        savedAt: {$ref: '#/components/schemas/Timestamp'}
+        authorId: {$ref: '#/components/schemas/Id'}
+        sponsorId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+        discussionOpened: {type: boolean}
+        reviewPath: {$ref: '#/components/schemas/SitePath'}
+        discussionPath:
+          $ref: '#/components/schemas/SitePath'
+          description: Include only if this candidate was opened for deliberation and that discussion is authorized.
+    ProposalCandidatePage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/ProposalCandidate'}}
+        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+    PassageAnchor:
+      type: object
+      additionalProperties: false
+      description: >-
+        A verified selection in one exact reader section. sectionId is the stable anchor in that immutable text.
+        Offsets count Unicode code points in the section's reader text, starting at zero, including start and
+        excluding end. The reader text joins rendered inline text in source order, with LF between blocks and
+        for explicit line breaks. The quote must match the range exactly. Keep the selection on its original
+        edition or revision even if the source later changes. If a caller cannot see that source, omit the
+        anchor and its quote from the returned record.
+      required: [sourceType, sourceId, versionId, sectionId, start, end, quote]
+      properties:
+        sourceType: {type: string, enum: [document, argument]}
+        sourceId: {$ref: '#/components/schemas/Id'}
+        versionId:
+          $ref: '#/components/schemas/Id'
+          description: The immutable document edition ID or the argument revision ID.
+        sectionId: {$ref: '#/components/schemas/Id'}
+        start: {type: integer, minimum: 0}
+        end: {type: integer, minimum: 1}
+        quote: {type: string, minLength: 1, maxLength: 2000}
+    ArgumentDetail:
+      type: object
+      additionalProperties: false
+      required: [argument, currentRevisionId, upvoted, actions]
+      properties:
+        argument: {$ref: '#/components/schemas/Argument'}
+        currentRevisionId: {$ref: '#/components/schemas/Id'}
+        upvoted:
+          type: boolean
+          description: The requesting human's own upvote on the selected revision. False for a scoped agent.
+        actions: {type: array, items: {$ref: '#/components/schemas/ShortText'}}
+        visibility: {type: string, enum: [visible, restricted]}
+    ArgumentRevisionInput:
+      type: object
+      additionalProperties: false
+      required: [expectedArgumentRevisionId, title, bodyMarkdown, evidence]
+      properties:
+        expectedArgumentRevisionId: {$ref: '#/components/schemas/Id'}
+        title: {$ref: '#/components/schemas/ShortText'}
+        bodyMarkdown: {$ref: '#/components/schemas/Markdown'}
+        evidence: {type: array, items: {$ref: '#/components/schemas/TargetRef'}, maxItems: 25}
+    ArgumentUpvoteInput:
+      type: object
+      additionalProperties: false
+      required: [argumentRevisionId, upvoted]
+      properties:
+        argumentRevisionId: {$ref: '#/components/schemas/Id'}
+        upvoted: {type: boolean}
+    ArgumentUpvote:
+      type: object
+      additionalProperties: false
+      required: [argumentId, argumentRevisionId, upvoted, upvoteCount]
+      properties:
+        argumentId: {$ref: '#/components/schemas/Id'}
+        argumentRevisionId: {$ref: '#/components/schemas/Id'}
+        upvoted: {type: boolean}
+        upvoteCount: {type: integer, minimum: 0}
+    ArgumentCommentInput:
+      type: object
+      additionalProperties: false
+      required: [argumentRevisionId, bodyMarkdown]
+      properties:
+        argumentRevisionId: {$ref: '#/components/schemas/Id'}
+        bodyMarkdown: {$ref: '#/components/schemas/Explanation'}
+        parentId: {$ref: '#/components/schemas/Id'}
+        anchor: {$ref: '#/components/schemas/PassageAnchor'}
+    ArgumentComment:
+      type: object
+      additionalProperties: false
+      required: [id, argumentRevisionId, createdAt, authorId, bodyMarkdown, parentId, replyCount]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        argumentRevisionId: {$ref: '#/components/schemas/Id'}
+        createdAt: {$ref: '#/components/schemas/Timestamp'}
+        authorId: {$ref: '#/components/schemas/Id'}
+        authorClass: {$ref: '#/components/schemas/ChamberClass'}
+        bodyMarkdown: {$ref: '#/components/schemas/Explanation'}
+        parentId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+        replyCount: {type: integer, minimum: 0}
+        anchor: {$ref: '#/components/schemas/PassageAnchor'}
+        visibility: {type: string, enum: [visible, restricted]}
+    ArgumentCommentPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/ArgumentComment'}}
+        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+    ThreadModerationInput:
+      type: object
+      additionalProperties: false
+      required: [argumentRevisionId, reason, visibility, expectedVisibility]
+      properties:
+        argumentRevisionId: {$ref: '#/components/schemas/Id'}
+        reason: {$ref: '#/components/schemas/Explanation'}
+        visibility: {type: string, enum: [visible, restricted]}
+        expectedVisibility: {type: string, enum: [visible, restricted]}
+    ArgumentThreadModeration:
+      type: object
+      additionalProperties: false
+      required: [commentId, argumentRevisionId, recordedAt, visibility]
+      properties:
+        commentId: {$ref: '#/components/schemas/Id'}
+        argumentRevisionId: {$ref: '#/components/schemas/Id'}
+        recordedAt: {$ref: '#/components/schemas/Timestamp'}
+        visibility: {type: string, enum: [visible, restricted]}
     Chamber:
       type: object
       additionalProperties: false
@@ -3773,6 +4874,43 @@ components:
         weight: {$ref: '#/components/schemas/VoteWeight'}
         state: {type: string, enum: [eligible, accepted, unavailable]}
         receiptId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+    BallotElectorateClass:
+      type: object
+      additionalProperties: false
+      required: [class, eligibleSlots, eligibleWeight]
+      properties:
+        class: {$ref: '#/components/schemas/ChamberClass'}
+        eligibleSlots: {type: integer, minimum: 0}
+        eligibleWeight: {$ref: '#/components/schemas/VoteWeight'}
+    BallotElectorate:
+      type: object
+      additionalProperties: false
+      required: [status, asOf, classes]
+      properties:
+        status: {type: string, enum: [projected, frozen]}
+        asOf:
+          $ref: '#/components/schemas/Timestamp'
+          description: Current evaluation instant for a projection or opensAt for a frozen result.
+        classes: {type: array, items: {$ref: '#/components/schemas/BallotElectorateClass'}, maxItems: 4}
+    BallotPreparation:
+      type: object
+      additionalProperties: false
+      required: [proposalId, candidateVersionId, baseVersionId, policy, electorate]
+      properties:
+        proposalId: {$ref: '#/components/schemas/Id'}
+        candidateVersionId: {$ref: '#/components/schemas/Id'}
+        baseVersionId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+        policy: {$ref: '#/components/schemas/PolicyVersion'}
+        electorate:
+          $ref: '#/components/schemas/BallotElectorate'
+          description: Always projected. Include configured classes with zero eligible slots.
+    BallotFinalizationPreview:
+      type: object
+      additionalProperties: false
+      required: [outcome, classTallies]
+      properties:
+        outcome: {$ref: '#/components/schemas/Outcome'}
+        classTallies: {type: array, items: {$ref: '#/components/schemas/ClassTally'}, maxItems: 4}
     BallotDetail:
       type: object
       additionalProperties: false
@@ -3783,6 +4921,16 @@ components:
         policy: {$ref: '#/components/schemas/PolicyVersion'}
         slots: {type: array, items: {$ref: '#/components/schemas/ParticipationSlot'}}
         choices: {type: array, items: {$ref: '#/components/schemas/VoteChoice'}}
+        electorate:
+          $ref: '#/components/schemas/BallotElectorate'
+          description: >-
+            Authorized ballot managers see a projection under the pinned rule before opening and the frozen
+            aggregate after opening. Individual participation and votes are excluded.
+        finalizationPreview:
+          $ref: '#/components/schemas/BallotFinalizationPreview'
+          description: >-
+            Only include for an authorized finalizer on a closed unfinalized ballot. Read the deterministic
+            aggregate from accepted votes under the pinned rule with no decision or adoption side effect.
     VoteInput:
       type: object
       additionalProperties: false
@@ -3943,10 +5091,12 @@ components:
           $ref: '#/components/schemas/Timestamp'
           description: When the value was observed. The server uses this instant to resolve its historical target.
         evidence: {type: array, items: {$ref: '#/components/schemas/TargetRef'}, maxItems: 25}
+    ObservationChannel: {type: string, enum: [api, mcp]}
     Observation:
       type: object
       additionalProperties: false
-      required: [id, measureId, value, observedAt, recordedAt, actorId, evidence, strategyVersionId, targetAtObservation, unit]
+      required: [id, measureId, value, observedAt, recordedAt, actorId, evidence, strategyVersionId, targetAtObservation, unit,
+        targetComparisonAtObservation, targetResultAtObservation, reportingSourceLabelAtObservation, recordedVia]
       properties:
         id: {$ref: '#/components/schemas/Id'}
         measureId: {$ref: '#/components/schemas/Id'}
@@ -3962,6 +5112,19 @@ components:
           $ref: '#/components/schemas/Decimal'
           description: Target from that strategy edition, stored with the observation.
         unit: {$ref: '#/components/schemas/ShortText'}
+        targetComparisonAtObservation:
+          anyOf: [{$ref: '#/components/schemas/MeasureTargetComparison'}, {type: 'null'}]
+          description: Stored comparison from the strategy edition in force at observedAt.
+        targetResultAtObservation:
+          anyOf: [{$ref: '#/components/schemas/MeasureTargetResult'}, {type: 'null'}]
+          description: Stored result using the historical comparison and exact value. Null when unavailable.
+        reportingSourceLabelAtObservation:
+          anyOf: [{$ref: '#/components/schemas/ShortText'}, {type: 'null'}]
+          description: Saved display label from the measure registration. It does not identify the actual reporting actor.
+        recordedVia:
+          readOnly: true
+          anyOf: [{$ref: '#/components/schemas/ObservationChannel'}, {type: 'null'}]
+          description: Gateway that first recorded this observation. Null when no channel was recorded.
     ObservationPage:
       type: object
       additionalProperties: false
@@ -3969,6 +5132,12 @@ components:
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/Observation'}}
         nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+    MeasurementInstructions:
+      type: string
+      minLength: 1
+      maxLength: 2000
+      pattern: '\S'
+      description: Plain-text instructions for producing a value in the measure’s registered unit.
     MeasureInput:
       type: object
       additionalProperties: false
@@ -3976,6 +5145,18 @@ components:
       properties:
         title: {$ref: '#/components/schemas/ShortText'}
         unit: {$ref: '#/components/schemas/ShortText'}
+        reportingSourceLabel:
+          $ref: '#/components/schemas/ShortText'
+          description: Optional immutable display label for the designated reporting system.
+        measurementInstructions:
+          $ref: '#/components/schemas/MeasurementInstructions'
+          description: Optional instructions authored at registration and kept with the measure identity.
+    MeasureTargetComparison: {type: string, enum: [at_most, at_least, equal_to]}
+    MeasureTargetResult: {type: string, enum: [within_target, above_target, below_target, outside_target]}
+    MeasureComparisonStatus:
+      anyOf:
+      - $ref: '#/components/schemas/MeasureTargetResult'
+      - {type: string, enum: [awaiting_target, awaiting_observation, comparison_unavailable]}
     MeasureTarget:
       type: object
       additionalProperties: false
@@ -3983,19 +5164,36 @@ components:
       properties:
         measureId: {$ref: '#/components/schemas/Id'}
         target: {$ref: '#/components/schemas/Decimal'}
+        comparison:
+          $ref: '#/components/schemas/MeasureTargetComparison'
+          description: Omitted in stored legacy targets that have no comparison. Candidate writes apply the base inheritance rule.
     Measure:
       type: object
       additionalProperties: false
-      required: [kind, id, strategyId, title, unit, target, strategyVersionId, latestObservation, path]
+      required: [kind, id, strategyId, strategyTitle, title, unit, reportingSourceLabel, measurementInstructions, target,
+        targetComparison, comparisonStatus, strategyVersionId, latestObservation, path]
       properties:
         kind: {const: measure}
         id: {$ref: '#/components/schemas/Id'}
         strategyId: {$ref: '#/components/schemas/Id'}
+        strategyTitle:
+          $ref: '#/components/schemas/ShortText'
+          description: Visible in-force strategy title, or its authorized identity title before an edition takes effect.
         title: {$ref: '#/components/schemas/ShortText'}
         unit: {$ref: '#/components/schemas/ShortText'}
         target:
           anyOf: [{$ref: '#/components/schemas/Decimal'}, {type: 'null'}]
           description: Current target from the strategy edition in force. Null when that edition has no target or no edition is in force.
+        reportingSourceLabel: {anyOf: [{$ref: '#/components/schemas/ShortText'}, {type: 'null'}]}
+        measurementInstructions:
+          anyOf: [{$ref: '#/components/schemas/MeasurementInstructions'}, {type: 'null'}]
+          description: The instructions authored at registration. Null when none were saved.
+        targetComparison:
+          anyOf: [{$ref: '#/components/schemas/MeasureTargetComparison'}, {type: 'null'}]
+          description: Comparison from the same strategy edition as target, when available.
+        comparisonStatus:
+          $ref: '#/components/schemas/MeasureComparisonStatus'
+          description: Latest visible observation evaluated against the current target and comparison.
         strategyVersionId:
           anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]
           description: Current strategy edition in force. Null before the first edition takes effect.
@@ -4010,73 +5208,47 @@ components:
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/Measure'}}
         nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
-    ActionInput:
+    ProgressUpdateInput:
       type: object
       additionalProperties: false
-      required: [title, ownerId, dueAt, strategyVersionId, expectedEvidence]
+      required: [versionId, title, note, evidence]
       properties:
+        versionId: {$ref: '#/components/schemas/Id'}
         title: {$ref: '#/components/schemas/ShortText'}
-        ownerId: {$ref: '#/components/schemas/Id'}
-        dueAt: {anyOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]}
-        strategyVersionId: {$ref: '#/components/schemas/Id'}
-        expectedEvidence: {$ref: '#/components/schemas/Explanation'}
-    Action:
-      type: object
-      additionalProperties: false
-      required: [kind, id, strategyId, title, ownerId, dueAt, strategyVersionId, expectedEvidence, state, revision,
-        path]
-      properties:
-        kind: {const: action}
-        id: {$ref: '#/components/schemas/Id'}
-        strategyId: {$ref: '#/components/schemas/Id'}
-        title: {$ref: '#/components/schemas/ShortText'}
-        ownerId: {$ref: '#/components/schemas/Id'}
-        dueAt: {anyOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]}
-        strategyVersionId: {$ref: '#/components/schemas/Id'}
-        expectedEvidence: {$ref: '#/components/schemas/Explanation'}
-        state: {$ref: '#/components/schemas/ActionState'}
-        revision: {$ref: '#/components/schemas/Revision'}
-        path: {$ref: '#/components/schemas/SitePath'}
-    ActionPage:
-      type: object
-      additionalProperties: false
-      required: [items, nextCursor]
-      properties:
-        items: {type: array, items: {$ref: '#/components/schemas/Action'}}
-        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
-    ActionUpdateInput:
-      type: object
-      additionalProperties: false
-      required: [expectedRevision, state, note, evidence]
-      properties:
-        expectedRevision: {$ref: '#/components/schemas/Revision'}
-        state: {$ref: '#/components/schemas/ActionState'}
         note: {$ref: '#/components/schemas/Explanation'}
         evidence: {type: array, items: {$ref: '#/components/schemas/TargetRef'}, maxItems: 25}
-    ActionUpdate:
+    ProgressUpdate:
       type: object
       additionalProperties: false
-      required: [id, action, note, evidence, actorId, recordedAt]
+      required: [id, documentId, documentType, versionId, title, note, evidence, actorId, sponsorId, recordedAt, path, citationUri]
       properties:
         id: {$ref: '#/components/schemas/Id'}
-        action: {$ref: '#/components/schemas/Action'}
+        documentId: {$ref: '#/components/schemas/Id'}
+        documentType: {type: string, enum: [goal, strategy]}
+        versionId: {$ref: '#/components/schemas/Id'}
+        title: {$ref: '#/components/schemas/ShortText'}
         note: {$ref: '#/components/schemas/Explanation'}
         evidence: {type: array, items: {$ref: '#/components/schemas/TargetRef'}}
         actorId: {$ref: '#/components/schemas/Id'}
+        sponsorId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
         recordedAt: {$ref: '#/components/schemas/Timestamp'}
-    ActionUpdatePage:
+        path:
+          $ref: '#/components/schemas/SitePath'
+          description: Opens the exact update in Strategy progress or the goal reader's Updates view.
+        citationUri: {$ref: '#/components/schemas/ResourceUri'}
+    ProgressUpdatePage:
       type: object
       additionalProperties: false
       required: [items, nextCursor]
       properties:
-        items: {type: array, items: {$ref: '#/components/schemas/ActionUpdate'}}
+        items: {type: array, items: {$ref: '#/components/schemas/ProgressUpdate'}}
         nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
     StrategyProgressPage:
       type: object
       additionalProperties: false
       required: [items, nextCursor]
       properties:
-        items: {type: array, items: {oneOf: [{$ref: '#/components/schemas/Measure'}, {$ref: '#/components/schemas/Action'}]}}
+        items: {type: array, items: {$ref: '#/components/schemas/Measure'}}
         nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
     AgentGrantInput:
       type: object
@@ -4142,8 +5314,8 @@ components:
       additionalProperties: false
       required: [kind, id]
       properties:
-        kind: {type: string, enum: [document, proposal, decision, ballot, argument, publication, measure, action,
-            membership, invitation, representation, authority_grant, agent_grant, identity_connection]}
+        kind: {type: string, enum: [document, proposal, decision, ballot, argument, publication, measure, observation, progress_update,
+            membership, invitation, representation, authority_grant, agent_grant, identity_connection, argument_comment]}
         id: {$ref: '#/components/schemas/Id'}
         versionId: {$ref: '#/components/schemas/Id'}
     AuditEvent:
@@ -4158,6 +5330,9 @@ components:
         onBehalfOfId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
         occurredAt: {$ref: '#/components/schemas/Timestamp'}
         result: {$ref: '#/components/schemas/ShortText'}
+        reason:
+          $ref: '#/components/schemas/Explanation'
+          description: Authorized moderation reason when the event restricted or restored an argument or thread.
     AuditPage:
       type: object
       additionalProperties: false

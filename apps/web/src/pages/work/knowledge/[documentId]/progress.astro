@@ -1,0 +1,56 @@
+---
+import ProgressLayout from '../../../../../../../packages/ui/src/work/ProgressLayout.astro';
+import ProgressReports from '../../../../../../../packages/ui/src/work/ProgressReports.astro';
+import MeasureRows from '../../../../../../../packages/ui/src/work/MeasureRows.astro';
+import CollectionPager from '../../../../../../../packages/ui/src/work/CollectionPager.astro';
+import { sitePath } from '../../../../../../../packages/contracts/src/site.ts';
+import { membershipDate } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
+import type { Measure } from '../../../../../../../packages/progress/src/measures.ts';
+import type { Detail } from '../../../../knowledge-client.ts';
+import { workspaceEntry } from '../../../../workspace-entry.ts';
+import { fetchOperation } from '../../../../api-client.ts';
+import { loadProgressReports, type ProgressPage } from '../../../../progress-client.ts';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const entry = await workspaceEntry(Astro.request, Astro.url);
+if (entry.redirect) return Astro.redirect(entry.redirect);
+if (!entry.account?.capabilities.includes('progress:read')) return Astro.rewrite('/404');
+const documentId = Astro.params.documentId ?? '';
+const cursor = Astro.url.searchParams.get('cursor');
+const [document, progress, reports] = await Promise.all([
+  fetchOperation(Astro.request, 'getDocument', { documentId }),
+  fetchOperation(Astro.request, 'getStrategyProgress', { strategyId: documentId }, new URLSearchParams(cursor ? { cursor } : {})),
+  loadProgressReports(Astro.request, Astro.url, { documentId }),
+]);
+if (!document.ok || !progress.ok) return Astro.rewrite('/404');
+const detail: Detail = await document.json();
+const { effectiveVersion, ogsm } = detail;
+const page: ProgressPage<Measure> = await progress.json();
+const path = sitePath('strategy-progress', { documentId });
+const current = sitePath('document', { documentId });
+const measureFilter = new URLSearchParams(Astro.url.searchParams);
+measureFilter.delete('cursor');
+measureFilter.delete('updateId');
+---
+<ProgressLayout title={detail.document.title} displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
+  <a slot="before" href={sitePath('knowledge')}>← Knowledge</a>
+  <p slot="summary" class="subtle">Strategy progress{ogsm?.parent && <> · Supports <a href={ogsm.parent.path}>{ogsm.parent.title}</a></>}</p>
+  <nav class="progress-tabs" aria-label="Strategy sections"><a href={current}>Document</a><a href={`${current}?tab=versions`}>Versions</a><a href={path} aria-current="page">Progress</a></nav>
+  <section class="progress-panel" aria-labelledby="commitments">
+    <h2 id="commitments">Commitments in force</h2>
+    {effectiveVersion ? <>
+      <p>Version {effectiveVersion.number}{effectiveVersion.effectiveAt && ` · Effective ${membershipDate(effectiveVersion.effectiveAt)}`}</p>
+      <p>{effectiveVersion.summary}</p>
+      <div class="progress-actions"><a href={effectiveVersion.path}>Read exact strategy</a>
+        {entry.account.capabilities.includes('knowledge:export') && <a href={`${sitePath('knowledge')}?${new URLSearchParams({ export: 'new', documentId })}`}>Export this strategy</a>}
+      </div>
+    </> : <p>No edition is in force.</p>}
+  </section>
+  <section class="progress-panel" aria-labelledby="strategy-measures">
+    <h2 id="strategy-measures">Measures for this strategy</h2>
+    <a href={`${sitePath('measures')}?${new URLSearchParams({ strategyId: documentId })}`}>Browse in Measures</a>
+    <MeasureRows items={page.items} />
+    <CollectionPager {path} filter={measureFilter} {cursor} nextCursor={page.nextCursor} label="Strategy measure pages" />
+  </section>
+  <ProgressReports title="Strategy updates" {reports} />
+</ProgressLayout>

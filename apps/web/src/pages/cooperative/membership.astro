@@ -1,0 +1,35 @@
+---
+import PublicLayout from '../../../../../packages/ui/src/public/PublicLayout.astro';
+import { sitePath } from '../../../../../packages/contracts/src/site.ts';
+import { chambers, projects } from '../../../../../packages/publication/src/corporate.ts';
+
+const participation: Record<string, string> = {
+  employees: 'Use the Fractal Synapse account provisioned for your role. Employee membership is managed through our employee system.',
+  customers: 'Your linked Platfolio activity, including eligible spend and public contributions, informs your membership level.',
+  suppliers: 'Your linked Platfolio activity, including eligible income and public contributions, informs your membership level.',
+  investors: 'Investor members are admitted through the cooperative’s invitation and membership review process.',
+};
+---
+<PublicLayout title="Membership">
+  <section class="editorial-section">
+    <a class="editorial-action" href={sitePath('cooperative')}>← Cooperative</a>
+    <h1 class="editorial-title">Membership</h1>
+    <p class="editorial-lede">Membership gives eligible participants a voice in how Fractal Synapse is governed. Your membership class determines the capacity in which you participate.</p>
+    <h2 class="editorial-heading">How you participate</h2>
+    <div class="editorial-grid">
+      {chambers.map((chamber) => <article class="editorial-card" id={chamber.slug}>
+        <h3>{chamber.name}</h3>
+        <strong>{chamber.value}</strong>
+        <p>{chamber.summary}</p>
+        <p>{participation[chamber.slug]}</p>
+        {['customers', 'suppliers'].includes(chamber.slug) && <a class="editorial-action" href={`${sitePath('sign-in')}?provider=platfolio`}>Check membership with Platfolio</a>}
+        {chamber.slug === 'employees' && <a class="editorial-action" href={sitePath('sign-in')}>Sign in with Fractal Synapse</a>}
+        {chamber.slug === 'investors' && <a class="editorial-action" href={sitePath('investor-inquiries')}>Interested in investing?</a>}
+      </article>)}
+    </div>
+  </section>
+  <section class="editorial-section editorial-split">
+    <div><h2 class="editorial-heading">Start with Platfolio</h2><p class="editorial-lede">Using the software is the primary path for customers and suppliers. Teamseed uses verified activity from the product to reflect membership.</p></div>
+    <div class="editorial-actions"><a href={projects.platfolio.site} class="primary-action">Visit Platfolio</a><a href={sitePath('get-involved')} class="editorial-action">Get involved</a></div>
+  </section>
+</PublicLayout>

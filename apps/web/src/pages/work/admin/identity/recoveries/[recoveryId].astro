@@ -1,0 +1,56 @@
+---
+import WorkspaceLayout from '../../../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
+import { RecordCommand } from '../../../../../../../../packages/ui/src/work/RecordCommand';
+import { impactLabels, providerLabels, recoveryDecisions } from '../../../../../../../../packages/ui/src/work/recovery-labels.ts';
+import { membershipTime } from '../../../../../../../../packages/ui/src/work/membership-labels.ts';
+import '../../../../../../../../packages/ui/src/work/record-command.css';
+import '../../../../../../../../packages/ui/src/work/recovery-panel.css';
+import { expandPath } from '../../../../../../../../packages/contracts/src/path.ts';
+import { sitePath } from '../../../../../../../../packages/contracts/src/site.ts';
+import { csrfForRequest } from '../../../../../../../../packages/access/src/browser-sessions.ts';
+import type { getIdentityRecovery } from '../../../../../../../../packages/access/src/identity-recovery.ts';
+import { apiEndpoint, fetchOperation } from '../../../../../api-client.ts';
+import { workspaceEntry } from '../../../../../workspace-entry.ts';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const entry = await workspaceEntry(Astro.request, Astro.url);
+if (entry.redirect) return Astro.redirect(entry.redirect);
+if (!entry.account?.capabilities.includes('identity:admin')) return Astro.rewrite('/404');
+const recoveryId = Astro.params.recoveryId!;
+const request = await fetchOperation(Astro.request, 'getIdentityRecoveryCase', { recoveryId });
+if (!request.ok) return Astro.rewrite('/404');
+const recovery: Awaited<ReturnType<typeof getIdentityRecovery>> = await request.json();
+const csrf = csrfForRequest(Astro.request) ?? '';
+const states = { present: 'Records present', none: 'No records found', unavailable: 'Review unavailable' };
+const status = { proof_required: 'Account recovery needs verification', review_ready: 'Both accounts are verified', resolved: 'Disposition recorded' };
+---
+<WorkspaceLayout title="Identity recovery review" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
+  <a href={sitePath('admin-identity')}>← Identity connections</a>
+  <h1>Identity recovery review</h1>
+  <section class:list={['recovery-panel', { attention: recovery.state === 'proof_required' }]}>
+    <h2>{status[recovery.state]}</h2>
+    {recovery.disposition ? <>
+      <p><strong>{recoveryDecisions[recovery.disposition.decision]}</strong></p>
+      <p>{recovery.disposition.reason}</p>
+      <p>Recorded by {recovery.disposition.actorId} · <time datetime={recovery.disposition.recordedAt}>{membershipTime(recovery.disposition.recordedAt)}</time></p>
+    </> : <p>Verify control of both sign-in identities and review the affected records before recording a disposition.</p>}
+  </section>
+  <section class="recovery-panel">
+    <h2>Identities under review</h2>
+    <dl>{recovery.proofs.map((proof) => <div>
+      <dt><strong>{proof.participantId}</strong> · {providerLabels[proof.provider]}</dt>
+      <dd>{proof.verifiedAt ? <>Proof recorded <time datetime={proof.verifiedAt}>{membershipTime(proof.verifiedAt)}</time>
+        {proof.expiresAt && <> · Expires <time datetime={proof.expiresAt}>{membershipTime(proof.expiresAt)}</time></>}</> : 'Proof pending'}</dd>
+    </div>)}</dl>
+  </section>
+  <section class="recovery-panel">
+    <h2>Records to check</h2>
+    <dl>{recovery.impacts.map(({ kind, state }) => <div><dt>{impactLabels[kind]}</dt><dd>{states[state]}</dd></div>)}</dl>
+    {recovery.state === 'review_ready' && <RecordCommand client:load endpoint={expandPath(apiEndpoint('recordIdentityRecoveryDisposition'), { recoveryId })}
+      csrf={csrf} next={recovery.path} input={{ expectedRevision: recovery.revision }}
+      fields={[{ name: 'reviewedCategories', label: 'Records reviewed', kind: 'checkboxes',
+        choices: recovery.impacts.map(({ kind }) => ({ value: kind, label: impactLabels[kind] })) },
+        { name: 'reason', label: 'Reason for disposition', kind: 'textarea' }]}
+      actions={Object.entries(recoveryDecisions).map(([decision, label]) => ({ label, input: { decision } }))} />}
+  </section>
+</WorkspaceLayout>

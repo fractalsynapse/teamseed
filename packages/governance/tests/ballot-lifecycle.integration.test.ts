@@ -1,0 +1,280 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { test } from 'node:test';
+import type { Principal } from '../../access/src/principal.ts';
+import { readBooks, type DocumentType, type EditionContent } from '../../knowledge/src/books.ts';
+import { createBook, createEdition } from '../../knowledge/src/drafting.ts';
+import { supplierFixture } from '../../knowledge/src/fixtures.ts';
+import { createPool } from '../../runtime/src/postgres.ts';
+import { createPublicationPreview, publishEdition } from '../../publication/src/publication-writes.ts';
+import { openPublicRecord } from '../../publication/src/public-records.ts';
+import { getBallot } from '../src/ballot-detail.ts';
+import { finalizeBallot } from '../src/ballot-finalization.ts';
+import { castVote, getVoteReceipt } from '../src/ballot-participation.ts';
+import { previewBallot } from '../src/ballot-preparation.ts';
+import { listBallots } from '../src/ballot-records.ts';
+import { cancelBallot, openBallot } from '../src/ballot-writes.ts';
+import { getDecision, listDecisions } from '../src/decision-records.ts';
+import { createProposal, reviewProposal } from '../src/proposal-writes.ts';
+import { getVotingPolicy } from '../src/voting-policy.ts';
+
+test('late opening freezes eligibility, competing capacities cast once, and cancellation preserves private receipts', async () => {
+  const scenario = await votingScenario();
+  const { pool, operator, policy, member, opening, closing } = scenario;
+  try {
+    const proposal = await scenario.propose('Supplier access guide');
+    const preview = await previewBallot(pool, operator, proposal.id, proposal.candidateVersionId);
+    assert.equal(preview.policy.id, policy.id);
+    assert.equal(preview.electorate.classes.find((item) => item.class === 'supplier')?.eligibleSlots, 1);
+    const ballot = await openBallot(pool, operator, proposal.id, scenario.input(proposal.candidateVersionId, policy.id), randomUUID(), scenario.before);
+    assert.equal(ballot.state, 'scheduled');
+    const futureRepresentative = member('late-rep');
+    await addRepresentative(pool, operator.workspaceId, futureRepresentative.id, scenario.afterOpen);
+    const late = await getBallot(pool, operator, ballot.id, scenario.afterOpen);
+    assert.equal(late.electorate?.status, 'frozen');
+    assert.equal(late.electorate?.asOf, opening.toISOString());
+    assert.equal(late.electorate?.classes.find((item) => item.class === 'supplier')?.eligibleSlots, 1);
+    assert.deepEqual((await getBallot(pool, futureRepresentative, ballot.id, scenario.afterOpen)).slots, []);
+    const voter = member('multi-member');
+    const detail = await getBallot(pool, voter, ballot.id, scenario.afterOpen);
+    assert.deepEqual(detail.slots.map(({ class: chamber }) => chamber).sort(), ['customer', 'supplier']);
+    assert.equal(detail.electorate, undefined);
+    const inputs = detail.slots.map((slot) => ({
+      key: randomUUID(), data: { candidateVersionId: ballot.candidateVersionId, participationId: slot.id, choice: 'approve' as const },
+    }));
+    const outcomes = await Promise.allSettled(inputs.map(({ data, key }) => castVote(pool, voter, ballot.id, data, key, scenario.afterOpen)));
+    const winner = outcomes.findIndex(({ status }) => status === 'fulfilled');
+    assert.equal(outcomes.filter(({ status }) => status === 'fulfilled').length, 1);
+    const accepted = outcomes[winner] as PromiseFulfilledResult<Awaited<ReturnType<typeof castVote>>>;
+    assert.equal('choice' in accepted.value, false);
+    await assert.rejects(getVoteReceipt(pool, member('unrelated'), ballot.id, accepted.value.id, scenario.afterOpen), { status: 404 });
+    const cancelled = await cancelBallot(pool, operator, ballot.id,
+      { candidateVersionId: ballot.candidateVersionId, reason: 'Review verified representation.' }, randomUUID(), scenario.afterOpen);
+    assert.equal(cancelled.state, 'cancelled');
+    const { key, data } = inputs[winner];
+    assert.deepEqual(await castVote(pool, voter, ballot.id, data, key, closing), accepted.value);
+    await assert.rejects(castVote(pool, voter, ballot.id, data, randomUUID(), closing), { status: 409 });
+    assert.deepEqual(await getVoteReceipt(pool, voter, ballot.id, accepted.value.id, closing), accepted.value);
+    assert.equal((await listBallots(pool, operator, { state: 'cancelled' }, closing)).items[0].id, ballot.id);
+  } finally { await pool.end(); }
+});
+
+test('a policy amendment pins the old rule and an isolated binding adoption changes only future ballots', async () => {
+  const scenario = await votingScenario();
+  const { pool, operator, policy, member, closing, effectiveAt } = scenario;
+  try {
+    const rules = scenario.rules;
+    assert.equal(rules.aggregation.method, 'weighted_class_share');
+    const unrelated = await scenario.seedBook('Standalone policy book', 'policy', { votingRules: rules });
+    await assert.rejects(getVotingPolicy(pool, operator, unrelated.id, scenario.before), { status: 404 });
+    const amended = { ...rules, aggregation: { ...rules.aggregation, approval: { ...rules.aggregation.approval, basisPoints: 6500 } } };
+    const amendment = await scenario.propose('Cooperative voting policy amendment', { id: policy.documentId, base: policy.id, rules: amended });
+    await assert.rejects(openBallot(pool, operator, amendment.id, scenario.input(amendment.candidateVersionId, amendment.candidateVersionId),
+      randomUUID(), scenario.before), { status: 409, code: 'version_conflict' });
+    const ballot = await openBallot(pool, operator, amendment.id, scenario.input(amendment.candidateVersionId, policy.id), randomUUID(), scenario.before);
+    // Only the isolated test sets a fixture ballot to binding. The web gateway always creates sandbox ballots.
+    await pool.query("UPDATE ballots SET mode = 'binding' WHERE id = $1", [ballot.id]);
+    await approveAll(scenario, ballot);
+    const latest = await getBallot(pool, operator, ballot.id, closing);
+    assert.equal(latest.finalizationPreview?.outcome, 'adopted');
+    const intent = { candidateVersionId: ballot.candidateVersionId, policyVersionId: ballot.policyVersionId };
+    const key = randomUUID();
+    const decision = await finalizeBallot(pool, operator, ballot.id, intent, key, closing);
+    assert.equal(decision.adoptedVersionId, amendment.candidateVersionId);
+    assert.equal(decision.effectiveAt, effectiveAt.toISOString());
+    assert.deepEqual(await finalizeBallot(pool, operator, ballot.id, intent, key, closing), decision);
+    const previous = await getVotingPolicy(pool, operator, policy.id, closing);
+    assert.equal(previous.state, 'effective');
+    assert.equal((await getVotingPolicy(pool, operator, policy.id, effectiveAt)).state, 'historical');
+    assert.equal((await getBallot(pool, member('employee-member'), ballot.id, effectiveAt)).policy.id, policy.id);
+    const books = await readBooks(pool, operator, effectiveAt);
+    assert.equal(books.effective(policy.documentId)?.id, amendment.candidateVersionId);
+    const subsequent = await scenario.propose('Follow-up document');
+    assert.equal((await previewBallot(pool, operator, subsequent.id, subsequent.candidateVersionId, effectiveAt)).policy.id, amendment.candidateVersionId);
+    assert.equal((await listDecisions(pool, operator, { documentId: policy.documentId }, effectiveAt)).items[0].id, decision.id);
+    assert.equal((await getDecision(pool, operator, decision.id)).citationUri, `teamseed://decisions/${decision.id}`);
+  } finally { await pool.end(); }
+});
+
+test('a sandbox decision records the tally under its pinned rule and leaves the supplier target in force', async () => {
+  const scenario = await votingScenario();
+  const { pool, operator, policy, closing } = scenario;
+  try {
+    const objective = await scenario.seedBook('Supplier participation', 'objective');
+    const goal = await scenario.seedBook('Improve supplier participation', 'goal', { successCriterion: 'Review applications promptly.',
+      links: [{ relation: 'serves_objective', target: { type: 'document', id: objective.documentId, versionId: objective.id } }] });
+    const links = [{ relation: 'serves_goal', target: { type: 'document', id: goal.documentId, versionId: goal.id } }];
+    const body = '# Supplier onboarding\n\nReview applications within 15 business days.';
+    const strategy = await scenario.seedBook('Supplier onboarding', 'strategy', { bodyMarkdown: body, links });
+    const revision = await scenario.propose('Supplier onboarding v4', { id: strategy.documentId, base: strategy.id,
+      bodyMarkdown: body.replace('15 business days', '10 business days'), links });
+    const ballot = await openBallot(pool, operator, revision.id, scenario.input(revision.candidateVersionId, policy.id), randomUUID(), scenario.before);
+    await approveAll(scenario, ballot);
+    const result = await finalizeBallot(pool, operator, ballot.id,
+      { candidateVersionId: ballot.candidateVersionId, policyVersionId: ballot.policyVersionId }, randomUUID(), closing);
+    assert.equal(result.outcome, 'adopted');
+    assert.equal(result.mode, 'sandbox');
+    assert.equal(result.effectiveAt, null);
+    assert.equal(result.adoptedVersionId, null);
+    const governing = (await readBooks(pool, operator, scenario.effectiveAt)).effective(strategy.documentId);
+    assert.equal(governing?.id, strategy.id);
+    assert.match(governing!.content.bodyMarkdown, /15 business days/);
+
+    const candidateVersionId = revision.candidateVersionId;
+    const request = await createProposal(pool, operator, { title: 'Binding fixture for supplier onboarding v4', rationale: 'Verify the effective transition.',
+      documentId: strategy.documentId, baseVersionId: strategy.id, candidateVersionId }, randomUUID());
+    const reviewed = await reviewProposal(pool, operator, request.id, { operation: 'sendProposalForReview',
+      input: { candidateVersionId, expectedRevision: request.revision } }, randomUUID());
+    await reviewProposal(pool, operator, request.id, { operation: 'openDeliberation',
+      input: { candidateVersionId, expectedRevision: reviewed.revision } }, randomUUID());
+    const afterOpen = new Date(closing.getTime() + 1_001);
+    const secondClose = new Date(closing.getTime() + 60_000);
+    const effective = new Date(secondClose.getTime() + 60_000);
+    const binding = await openBallot(pool, operator, request.id, { candidateVersionId, policyVersionId: policy.id,
+      opensAt: new Date(closing.getTime() + 1_000).toISOString(), closesAt: secondClose.toISOString(),
+      effectiveAtIfAdopted: effective.toISOString() }, randomUUID(), closing);
+    await pool.query("UPDATE ballots SET mode = 'binding' WHERE id = $1", [binding.id]);
+    await approveAll({ ...scenario, afterOpen }, binding);
+    const adopted = await finalizeBallot(pool, operator, binding.id, {
+      candidateVersionId, policyVersionId: binding.policyVersionId,
+    }, randomUUID(), secondClose);
+    assert.equal(adopted.adoptedVersionId, candidateVersionId);
+    const justBefore = (await readBooks(pool, operator, new Date(effective.getTime() - 1))).effective(strategy.documentId);
+    const inForce = (await readBooks(pool, operator, effective)).effective(strategy.documentId);
+    assert.equal(justBefore?.id, strategy.id);
+    assert.equal(inForce?.id, candidateVersionId);
+    assert.match(inForce!.content.bodyMarkdown, /10 business days/);
+    const recent = await listDecisions(pool, operator, { documentId: strategy.documentId, limit: 1 }, effective);
+    assert.equal(recent.items[0].id, adopted.id);
+    assert.ok(recent.nextCursor);
+    const earlier = await listDecisions(pool, operator, { documentId: strategy.documentId, limit: 1, cursor: recent.nextCursor }, effective);
+    assert.equal(earlier.items[0].id, result.id);
+    assert.equal(earlier.nextCursor, null);
+    await assert.rejects(listDecisions(pool, operator, { limit: 1, cursor: recent.nextCursor }, effective), { status: 400 });
+    const ballotPage = await listBallots(pool, operator, { state: 'finalized', limit: 1 }, effective);
+    assert.equal(ballotPage.items[0].id, binding.id);
+    assert.ok(ballotPage.nextCursor);
+    assert.equal((await listBallots(pool, operator, { state: 'finalized', limit: 1, cursor: ballotPage.nextCursor }, effective)).items[0].id, ballot.id);
+
+    operator.capabilities.push('publication:manage');
+    const sandbox = await createPublicationPreview(pool, operator, { source: { kind: 'decision', decisionId: result.id }, slug: 'supplier-sandbox' }, randomUUID(), effective);
+    assert.match(sandbox.blockers.join(' '), /sandbox/);
+    const decisionPreview = await createPublicationPreview(pool, operator, { source: { kind: 'decision', decisionId: adopted.id }, slug: 'supplier-decision' }, randomUUID(), effective);
+    assert.equal(decisionPreview.canPublish, true);
+    assert.deepEqual(decisionPreview.edition.links, []);
+    const publicDecision = await publishEdition(pool, operator, decisionPreview.id, { digest: decisionPreview.digest }, randomUUID(), effective);
+    assert.equal(publicDecision.edition.versionId, null);
+    assert.match(publicDecision.edition.bodyMarkdown, /Outcome: Adopted/);
+    assert.doesNotMatch(publicDecision.edition.bodyMarkdown, /classTallies|employee-member|multi-member/);
+    const document = await createPublicationPreview(pool, operator, { source: { kind: 'document', documentId: strategy.documentId, versionId: candidateVersionId },
+      slug: 'supplier-onboarding' }, randomUUID(), effective);
+    const publicDocument = await publishEdition(pool, operator, document.id, { digest: document.digest }, randomUUID(), effective);
+    assert.equal((await openPublicRecord(pool, operator.workspaceId, 'supplier-decision')).links[0].path, publicDocument.edition.editionPath);
+  } finally { await pool.end(); }
+});
+
+test('rejection and stale binding confirmation leave the governing edition intact', async () => {
+  const scenario = await votingScenario();
+  const { pool, operator, policy, closing, afterOpen } = scenario;
+  try {
+    const guide = await scenario.seedBook('Existing guide', 'guide');
+    const first = await scenario.propose('Rejected amendment', { id: guide.documentId, base: guide.id });
+    const opened = await openBallot(pool, operator, first.id, scenario.input(first.candidateVersionId, policy.id), randomUUID(), scenario.before);
+    await pool.query("UPDATE ballots SET mode = 'binding' WHERE id = $1", [opened.id]);
+    await approveAll(scenario, opened, 'reject');
+    const rejected = await finalizeBallot(pool, operator, opened.id, { candidateVersionId: first.candidateVersionId, policyVersionId: policy.id },
+      randomUUID(), closing);
+    assert.equal(rejected.outcome, 'rejected');
+    assert.equal(rejected.adoptedVersionId, null);
+    assert.equal((await readBooks(pool, operator, closing)).effective(guide.documentId)?.id, guide.id);
+
+    const second = await scenario.propose('Candidate with a displaced base', { id: guide.documentId, base: guide.id });
+    const other = await scenario.propose('Intervening edition', { id: guide.documentId, base: guide.id });
+    const contested = await openBallot(pool, operator, second.id, scenario.input(second.candidateVersionId, policy.id), randomUUID(), scenario.before);
+    await pool.query("UPDATE ballots SET mode = 'binding' WHERE id = $1", [contested.id]);
+    await approveAll(scenario, contested);
+    await pool.query('INSERT INTO governance_adoptions VALUES ($1,$2,$3,$4)',
+      [guide.documentId, other.candidateVersionId, `fixture_${randomUUID()}`, afterOpen]);
+    await assert.rejects(finalizeBallot(pool, operator, contested.id, {
+      candidateVersionId: second.candidateVersionId, policyVersionId: policy.id,
+    }, randomUUID(), closing), { status: 409, code: 'version_conflict' });
+    assert.equal((await readBooks(pool, operator, closing)).effective(guide.documentId)?.id, other.candidateVersionId);
+    assert.equal((await listDecisions(pool, operator, { documentId: guide.documentId }, closing)).items.length, 1);
+  } finally { await pool.end(); }
+});
+
+type Pool = ReturnType<typeof createPool>;
+
+async function addRepresentative(pool: Pool, workspace: string, identity: string, since: Date) {
+  const organization = `supplier_${workspace}`;
+  await pool.query('INSERT INTO verified_organization_roles (organization_id, participant_id, evidence_ref, verified_at) VALUES ($1,$2,$3,$4)',
+    [organization, identity, 'verified fixture', since]);
+  await pool.query(`INSERT INTO membership_representations (id, membership_id, organization_id, participant_id, created_by, reason, created_at)
+    VALUES ($1,$2,$3,$4,'fixture','Verified fixture',$5)`, [randomUUID(), `supplier_membership_${workspace}`, organization, identity, since]);
+}
+
+async function votingScenario() {
+  if (process.env.TEAMSEED_ISOLATED_ACCEPTANCE !== '1') throw new Error('Run in the isolated Compose project.');
+  const pool = createPool();
+  const workspace = `fixture_${randomUUID()}`;
+  const member = (id: string): Principal => ({ id, kind: 'human', workspaceId: workspace, teamIds: [],
+    capabilities: ['knowledge:read', 'proposals:read', 'ballots:read', 'ballots:cast', 'decisions:read'] });
+  const operator = member('test-operator');
+  operator.capabilities.push('knowledge:draft', 'proposals:draft', 'proposals:submit', 'proposals:review', 'ballots:manage', 'ballots:finalize', 'policies:read');
+  const rules = supplierFixture().documents.votingPolicy.rules;
+  const settledAt = new Date(Date.now() - 86_400_000);
+  const before = new Date(Date.now() + 60_000);
+  const opening = new Date(before.getTime() + 60_000);
+  const afterOpen = new Date(opening.getTime() + 1_000);
+  const closing = new Date(opening.getTime() + 120_000);
+  const effectiveAt = new Date(closing.getTime() + 60_000);
+  async function seedBook(title: string, type: DocumentType, content: Partial<EditionContent> = {}) {
+    const book = await createBook(pool, operator, { title, type }, randomUUID());
+    const { id } = await createEdition(pool, operator, book.id, {
+      title, baseVersionId: null, summary: title, bodyMarkdown: title, links: [], ...content,
+    }, randomUUID()) as { id: string };
+    await pool.query('INSERT INTO governance_adoptions VALUES ($1,$2,$3,$4)', [book.id, id, `fixture_${randomUUID()}`, settledAt]);
+    return { documentId: book.id, id };
+  }
+  async function propose(title: string, record?: { id: string; base: string; rules?: EditionContent['votingRules'];
+    bodyMarkdown?: string; links?: EditionContent['links'] }) {
+    const documentId = record?.id ?? (await createBook(pool, operator, { title, type: 'guide' }, randomUUID())).id;
+    const baseVersionId = record?.base ?? null;
+    const { id: candidateVersionId } = await createEdition(pool, operator, documentId, {
+      title, baseVersionId, summary: title, bodyMarkdown: record?.bodyMarkdown ?? title, links: record?.links ?? [],
+      ...(record?.rules ? { votingRules: record.rules } : {}),
+    }, randomUUID()) as { id: string };
+    const proposal = await createProposal(pool, operator, { title, rationale: 'Assess the amendment', documentId, baseVersionId, candidateVersionId }, randomUUID());
+    const review = await reviewProposal(pool, operator, proposal.id, { operation: 'sendProposalForReview',
+      input: { candidateVersionId, expectedRevision: proposal.revision } }, randomUUID());
+    return reviewProposal(pool, operator, proposal.id, { operation: 'openDeliberation',
+      input: { candidateVersionId, expectedRevision: review.revision } }, randomUUID());
+  }
+  await pool.query(`INSERT INTO local_fixture_manifests (workspace_id, manifest) VALUES ($1, '{}'::jsonb)`, [workspace]);
+  await pool.query('INSERT INTO library_cursor_keys (workspace_id) VALUES ($1)', [workspace]);
+  const policy = await seedBook('Cooperative voting policy', 'policy', { votingRules: rules });
+  await pool.query('INSERT INTO cooperative_voting_policies (workspace_id, document_id) VALUES ($1,$2)', [workspace, policy.documentId]);
+  const organization = `supplier_${workspace}`;
+  await pool.query('INSERT INTO membership_organizations (id, workspace_id, name) VALUES ($1,$2,$3)', [organization, workspace, 'Supplier fixture']);
+  for (const [chamber, identity, source] of [['employee', 'employee-member', 'employee_system'], ['supplier', 'multi-member', 'platfolio'],
+    ['customer', 'multi-member', 'platfolio'], ['investor', 'investor-member', 'investor_admission']]) {
+    await pool.query(`INSERT INTO memberships (id, workspace_id, participant_id, class, source, state, organization_id, effective_at)
+      VALUES ($1,$2,$3,$4,$5,'active',$6,$7)`, [`${chamber}_membership_${workspace}`, workspace, identity, chamber, source, chamber === 'supplier' ? organization : null, settledAt]);
+  }
+  for (const identity of ['multi-member', 'supplier-rep']) await addRepresentative(pool, workspace, identity, settledAt);
+  const input = (candidateVersionId: string, policyVersionId: string) => ({ candidateVersionId, policyVersionId,
+    opensAt: opening.toISOString(), closesAt: closing.toISOString(), effectiveAtIfAdopted: effectiveAt.toISOString() });
+  return { pool, operator, policy, rules, member, before, opening, afterOpen, closing, effectiveAt, seedBook, propose, input };
+}
+
+async function approveAll(scenario: Awaited<ReturnType<typeof votingScenario>>, ballot: Awaited<ReturnType<typeof openBallot>>,
+  choice: 'approve' | 'reject' = 'approve') {
+  for (const identity of ['employee-member', 'multi-member', 'supplier-rep', 'investor-member']) {
+    const actor = scenario.member(identity);
+    const detail = await getBallot(scenario.pool, actor, ballot.id, scenario.afterOpen);
+    const slot = detail.slots.find(({ state, class: chamber }) => state === 'eligible' && (identity !== 'multi-member' || chamber === 'customer'));
+    assert.ok(slot);
+    await castVote(scenario.pool, actor, ballot.id, { candidateVersionId: ballot.candidateVersionId, participationId: slot.id, choice },
+      randomUUID(), scenario.afterOpen);
+  }
+}

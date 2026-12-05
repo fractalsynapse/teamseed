@@ -1,0 +1,48 @@
+title: Teamseed local identity adapter
+provider: Bundled Teamseed Keycloak realm
+interfaces:
+  checkDiscovery:
+    input: Configured canonical issuer and internal provider origin
+    result: Success when OIDC discovery advertises the expected issuer and browser origin
+    errors: Unreachable provider or an issuer mismatch keeps readiness unavailable.
+  sandboxGrantSubject:
+    input: Authorization header, exact resource audience, and expected sandbox client
+    result: Verified subject for the expected API or MCP client, if present
+    checks: Issuer, audience, signature, expiry, issued-at, subject, and authorized client
+    scope: Sandbox authentication only. Product operations require their own scoped grant checks.
+  createBrowserSessions:
+    input: Teamseed database pool and clock
+    result: Issue, resolve, and revoke opaque time-limited browser credentials
+    effects: Store the session identifier digest and derive a separate request-bound CSRF token.
+  issueBrowserIntent:
+    input: Browser proof cookie, matching CSRF proof, approved route, and idempotency key
+    result: Expiring opaque reference to the approved route
+    checks: Resolve the locked sitemap route and its exact parameter set before writing the browser-bound intent.
+  consumeBrowserIntent:
+    input: Opaque reference and the issuing browser proof cookie
+    result: Destination when a live matching intent was consumed atomically
+  createContinuations:
+    input: OIDC state, PKCE verifier, nonce, sign-in provider, and approved return path
+    result: Expiring, one-time authorization code continuation bound to an independent browser proof
+    checks: The request must present its original browser proof and OAuth state before the code is exchanged.
+  linkLocalSubject:
+    input: Provider, verified Teamseed issuer, and signed ID token claims
+    result: Local fixture participant with the persisted issuer and subject binding
+    checks: Require a verified email and the signed provider claim. An active binding may authenticate its original participant. A revoked binding cannot authenticate or transfer to another participant.
+  beginIdentityLink:
+    input: Current participant, browser-bound session proof, and second provider
+    result: One-use, expiring link intent followed by native provider proof
+    checks: Redeem only within the issuing browser session. Bind the return to both the sign-in continuation and issuing account.
+  completeIdentityLink:
+    input: Original participant and newly verified issuer, subject, and provider
+    result: An active linked identity for the same participant, or an unresolved recovery case for two existing participant records
+    checks: Use the verified issuer and subject to identify a distinct participant. Preserve existing identity ownership and access.
+  identityRecovery:
+    cases: Deduplicate an open case for the same workspace and unordered pair. Only the two participants can initiate proof. Only an authorized identity operator reads the full review.
+    proof: Consume a browser-bound, one-use provider intent. Require fresh signed authentication time, the exact previously bound issuer and subject, the recorded sign-in provider, and the issuing participant session. Both proofs expire fifteen minutes after successful verification.
+    review: Record the current case revision, all reviewed category states, reason, disposition, actor, and time after both proofs. Keep each participant and related record distinct.
+    impact: Return only record-category presence. Ballot and receipt presence remains unavailable until the ballot package owns those records.
+  unlinkIdentity:
+    input: Current participant, owned identity, and idempotency key
+    result: Revoke the link and its sessions while keeping a usable sign-in method
+    checks: Serialize changes per participant so concurrent removals still preserve one active identity.

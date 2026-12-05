@@ -1,6 +1,6 @@
 # Design draft. Teamseed browser routes and shared contract approval.
 contract: teamseed.sitemap
-version: 0.3.0-draft
+version: 0.10.0-draft
 governance:
   state: draft
   appliesTo: [sitemap.yaml, openapi.yaml, mcp.yaml]
@@ -53,16 +53,20 @@ address:
     only through a verified proof flow.
   allowedContinuationTargets: [workspace, team, search, account, notices, invitations, invitation, membership-request,
     knowledge, document-new, document, document-version, document-revision, governance, proposals, proposal, proposal-review,
-    ballots, ballot, vote-receipt, decisions, decision, chambers, chamber, progress, measures, measure, actions,
-    action, strategy-progress, administration, admin-memberships, admin-member, admin-authority, admin-identity,
+    ballots, ballot, vote-receipt, decisions, decision, chambers, chamber, progress, measures, measure,
+    strategy-progress, administration, admin-memberships, admin-member, admin-authority, admin-identity, admin-identity-recovery,
     admin-policies, admin-publications, publication-preview, agent-grants, admin-audit]
 navigation:
   header: [workspace, search, notices, account]
+  unreadNotices: >-
+    Read unreadNoticeCount through the shared signed-in getSession binding. Show the exact count beside Notices
+    when positive and include it in the accessible name. Omit the badge at zero. Refresh after successful
+    markNoticeRead or saveNoticePreferences and on subsequent session reads.
   public: [home, what-we-do, purpose, cooperative, public-record, get-involved]
   anonymousAction: sign-in
   sidebar: [workspace, knowledge, governance, progress, administration]
   governance: [proposals, ballots, decisions, chambers]
-  progress: [measures, actions]
+  progress: [measures]
   account: [account, invitations, membership-request, notices, agent-grants]
   administration: [admin-memberships, admin-authority, admin-identity, admin-policies, admin-publications, admin-audit]
   continuation: {operations: [createContinuation], usage: Resume the exact authorized task through SSO}
@@ -108,18 +112,38 @@ routes:
     access: public
     operations: [getPublicSite]
     primaryAction: {label: Get involved, to: get-involved}
+  investor-inquiries:
+    label: Investing in Fractal Synapse
+    path: /cooperative/membership/investors
+    parent: membership
+    role: visitor
+    access: public
+    operations: [submitPublicInquiry, downloadInvestorProspectus]
+    roleNotes: >-
+      Publish the approved investor copy and offer the prospectus before asking for contact information.
+      Require name and reply email. Discussion text is optional. Inquiry intake does not issue an invitation.
+    navigation: false
+  investor-prospectus:
+    label: Download mini prospectus
+    path: /cooperative/membership/investors/mini-prospectus.pdf
+    parent: investor-inquiries
+    role: visitor
+    access: public
+    operations: [downloadInvestorProspectus]
+    navigation: false
   public-record:
     label: Public record
     path: /record
     parent: home
     role: visitor
     access: public
-    operations: [listPublicRecords]
+    operations: [listPublicRecords, downloadPublicKnowledgeExport]
     roleNotes: >-
       Show Bylaws, Purpose and objectives, Goals, and Strategies. Bind type=goal to the Goals shelf. Keep
       objectiveSlug and goalSlug in the URL. Use type=goal with objectiveSlug to list available goals for an
       objective. Preserve filters and return position. Open the current book from its title and keep its parent
-      link inside the card. Public export uses current public editions at its cutoff. Workspace export uses signed-in scope.
+      link inside the card. Export knowledge selects shelves in this page. Download the current public books in the selected shelves at
+      one cutoff. Shelf selection is independent of library search and pagination.
   public-edition:
     label: Published record
     path: /record/{slug}
@@ -147,10 +171,10 @@ routes:
     parent: home
     role: visitor
     access: public
-    operations: [getPublicSite, createContinuation]
+    operations: [getPublicSite, createContinuation, submitPublicInquiry]
     roleNotes: >-
-      Choose the relevant public contact or membership path. Store the authorized continuation where sign-in is
-      needed.
+      Choose the relevant public contact or membership path. Store the authorized continuation where sign-in
+      is needed. Project, supplier and account-access entry points carry the selected topic into the contact form.
   sign-in:
     label: Sign in
     path: /sign-in
@@ -191,7 +215,7 @@ routes:
     operations: [getSession, getWorkHome, listTeams]
     roleNotes: >-
       Show a scoped next action in a pending account. Active participants see only tasks they can act on. Link
-      directly to the relevant ballot, proposal, or action. The signed-in header's Export action opens the
+      directly to the relevant ballot, proposal, or draft. The signed-in header's Export action opens the
       Knowledge export flow with all authorized approved editions in force selected.
   team:
     label: Team
@@ -219,7 +243,7 @@ routes:
     parent: workspace
     role: participant
     access: signed_in
-    operations: [getSession, beginIdentityLink, unlinkIdentity, getNoticePreferences, saveNoticePreferences]
+    operations: [getSession, beginIdentityLink, unlinkIdentity, beginIdentityRecoveryProof, getNoticePreferences, saveNoticePreferences]
   notices:
     label: Notices
     path: /work/account/notices
@@ -280,19 +304,23 @@ routes:
     parent: knowledge
     role: participant
     access: record_policy
-    operations: [getDocument, listDocumentVersions, listMeasures, createPublicationPreview]
+    operations: [getDocument, listDocumentVersions, listMeasures, createPublicationPreview, listProgressUpdates, getProgressUpdate]
     roleNotes: >-
       Show a goal's success criterion and the permitted parent and immediate supporting books for the current edition.
+      Goal Updates shows permission-filtered narrative reports and opens an exact update by ID. Each report links its saved goal edition.
   document-version:
     label: Document edition
     path: /work/knowledge/{documentId}/versions/{versionId}
     parent: document
     role: participant
     access: record_policy
-    operations: [getDocumentVersion, compareDocumentVersions, listMeasures, createPublicationPreview]
+    operations: [getDocumentVersion, compareDocumentVersions, listMeasures, createPublicationPreview, listProposals,
+      listProgressUpdates, getProgressUpdate]
     roleNotes: >-
-      Show the saved goal criterion and authorized exact relationships on an exact edition. An effective strategy
-      edition can open the Knowledge export flow with that document selected.
+      Show the saved goal criterion, authorized exact relationships, and reports pinned to the selected edition. An effective strategy
+      edition can open the Knowledge export flow with that document selected. When the selected edition is the
+      candidate or governing base of a visible active discussion, a passage selection can open its proposal composer
+      with that exact selection and stance. Preserve the authorized source edition and the target candidate separately.
     navigation: false
   document-revision:
     label: Propose revision
@@ -319,28 +347,41 @@ routes:
     parent: governance
     role: participant
     access: record_policy
-    operations: [listProposals]
+    operations: [listProposals, listProposalDocumentOptions]
+    roleNotes: >-
+      Name the document filter through the independent option lookup. Pass the selected ID to listProposals.
+      Changing either filter clears the result cursor. A direct link can resolve the selected document by ID.
   proposal:
     label: Proposal
     path: /work/governance/proposals/{proposalId}
     parent: proposals
     role: participant
     access: record_policy
-    operations: [getProposal, listMeasures, listArguments, postArgument, moderateArgument]
+    operations: [getProposal, listProposalCandidates, listMeasures, listArguments, postArgument, getArgument,
+      listArgumentRevisions, reviseArgument, setArgumentUpvote, listArgumentComments, postArgumentComment,
+      moderateArgument, moderateArgumentThread]
     roleNotes: >-
       Open comparisons and arguments without leaving the proposal. Show changed targets alongside the base and
-      candidate. Follow the exact pinned ballot or decision from this page.
+      candidate. Follow the exact pinned ballot or decision from this page. Show the top argument on each side below the document.
+      Keep the Arguments tab, candidate, stance, search and section filters in the URL. Open one exact argument
+      revision in a dialog with a full-screen reading option. Restore position and focus on close. Upvoting and
+      commenting appear in the reader. Earlier candidate discussions and argument revisions remain read-only.
   proposal-review:
     label: Review proposal
     path: /work/governance/proposals/{proposalId}/review
     parent: proposal
     role: participant
     access: record_policy
-    operations: [getProposal, listMeasures, listProposalReviewNotes, requestProposalChanges, openDeliberation, replaceProposalCandidate,
-      createDocumentVersion, sendProposalForReview, listVotingPolicies, getVotingPolicy, openBallot]
+    operations: [getProposal, listProposalCandidates, listMeasures, listProposalReviewNotes, requestProposalChanges, openDeliberation, replaceProposalCandidate,
+      createDocumentVersion, sendProposalForReview, listVotingPolicies, getVotingPolicy, previewBallot, openBallot]
     roleNotes: >-
       Use this human handoff for an agent-authored draft. A review or transition identifies the candidate and
       allowed next action. Compare the base and candidate goal criterion and primary parent before deliberation or voting.
+      Show saved candidate provenance and exact history. After a return for changes, default to the comparison against
+      the returned candidate and let reviewers switch to the governing base. If the base changed, preserve draft text
+      and require the author to confirm the new base before sending the revised candidate. Authorized ballot operators
+      see the exact candidate, the one policy edition in force and projected class eligibility before confirming.
+      Require renewed confirmation when the expected policy changes.
     navigation: false
   ballots:
     label: Ballots
@@ -358,7 +399,9 @@ routes:
     operations: [getBallot, castVote, cancelBallot, finalizeBallot]
     roleNotes: >-
       Give a visible comparison or its link, eligible capacity, close time and permitted choices. Cast from the
-      same review surface; show the confirmed receipt without an intermediate success page.
+      same review surface; show the confirmed receipt without an intermediate success page. Authorized managers
+      can read projected eligibility until opening and the frozen electorate afterward. Authorized finalizers
+      preview the aggregate and outcome after closing before recording the decision.
   vote-receipt:
     label: Vote receipt
     path: /work/governance/ballots/{ballotId}/receipts/{receiptId}
@@ -373,7 +416,10 @@ routes:
     parent: governance
     role: participant
     access: record_policy
-    operations: [listDecisions]
+    operations: [listDecisions, listDecisionDocumentOptions]
+    roleNotes: >-
+      Name the document filter through the independent option lookup. Pass the selected ID to listDecisions.
+      Changing the filter clears the result cursor. A direct link can resolve the selected document by ID.
   decision:
     label: Decision
     path: /work/governance/decisions/{decisionId}
@@ -401,15 +447,20 @@ routes:
     parent: workspace
     role: participant
     access: record_policy
-    operations: [listMeasures, listActions]
+    operations: [listMeasures, listProgressUpdates]
   measures:
     label: Measures
     path: /work/progress/measures
     parent: progress
     role: participant
     access: record_policy
-    operations: [listMeasures]
-    roleNotes: Show the current target from the strategy edition in force.
+    operations: [listMeasures, listMeasureStrategyOptions]
+    roleNotes: >-
+      Show a searchable Strategy picker with All strategies as the default. Read named choices independently of
+      the measure page and resolve a selected ID directly. Selecting a strategy sets strategyId and resets the
+      measure cursor. Clearing the filter removes strategyId and the measure cursor. Show the configured reporting
+      source when present, the latest report, and the current target and comparison result in force.
+      The latest report links to the exact observation and its stored historical result.
   measure:
     label: Measure
     path: /work/progress/measures/{measureId}
@@ -418,33 +469,25 @@ routes:
     access: record_policy
     operations: [getMeasure, listObservations, recordObservation, getObservation]
     roleNotes: >-
-      Show the current target with its governing edition. Show the stored target and source edition next to each
-      historical observation. Preserve the observed date when a late entry is saved. For an observation query
-      parameter, fetch the cited observation directly and bring it into view even when it is outside the first page.
-  actions:
-    label: Actions
-    path: /work/progress/actions
-    parent: progress
-    role: participant
-    access: record_policy
-    operations: [listActions]
-  action:
-    label: Action
-    path: /work/progress/actions/{actionId}
-    parent: actions
-    role: participant
-    access: record_policy
-    operations: [getAction, listActionUpdates, updateAction]
+      Show the current target, comparison, latest result and governing edition together. Show the registered reporting
+      source when present. Display the measure's registered measurementInstructions as plain text under How it’s measured,
+      including when the target is pending. If absent, show the registered unit and governing strategy reference when available.
+      For each historical observation show the stored target, comparison, result, reporting source label and exact edition
+      when available. Show recordedVia beside the reporting details as API, MCP, or Channel unavailable for null.
+      Use that same label for the exact cited observation. Preserve the observed date when a late entry is saved.
+      For an observation query parameter, fetch the cited observation directly and bring it into view even when it is
+      outside the first page.
   strategy-progress:
     label: Strategy progress
     path: /work/knowledge/{documentId}/progress
     parent: document
     role: participant
     access: record_policy
-    operations: [getDocument, getStrategyProgress, createMeasure, createAction]
+    operations: [getDocument, getStrategyProgress, listProgressUpdates, getProgressUpdate]
     roleNotes: >-
       The document must be a strategy. Resolve its document ID as strategyId before binding progress operations.
-      Register new measures here and set their targets through the strategy revision.
+      Show narrative reports and their exact strategy editions. Authorized integrations register measures and optional
+      measurement instructions through the API or MCP. Set targets through the strategy revision.
     navigation: false
   administration:
     label: Administration
@@ -466,31 +509,50 @@ routes:
     parent: admin-memberships
     role: operator
     access: authorized_operator
-    operations: [getMembership, decideMembership, listRepresentations, createRepresentation, revokeRepresentation]
+    operations: [getMembership, decideMembership, listRepresentations, listRepresentativeOptions, createRepresentation,
+      revokeRepresentation]
+    roleNotes: >-
+      For representation changes, search eligible verified people by name within this membership’s organization.
+      Submit the selected participant ID to createRepresentation and recheck the role before granting authority.
   admin-authority:
     label: Authority
     path: /work/admin/authority
     parent: administration
     role: operator
     access: authorized_operator
-    operations: [listAuthorityGrants, createAuthorityGrant, revokeAuthorityGrant]
+    operations: [listAuthorityGrants, listAuthorityParticipantOptions, createAuthorityGrant, revokeAuthorityGrant]
+    roleNotes: >-
+      Use the named participant lookup in filter mode to find people with grants and in grant mode to choose a
+      new recipient. Changing the filter resets the result cursor. Submit stable participant IDs.
   admin-identity:
     label: Identity connections
     path: /work/admin/identity
     parent: administration
     role: operator
     access: authorized_operator
-    operations: [listIdentityConnections, saveIdentityConnection, verifyIdentityConnection, disableIdentityConnection]
+    operations: [listIdentityConnections, saveIdentityConnection, verifyIdentityConnection, disableIdentityConnection, listIdentityRecoveryCases]
+  admin-identity-recovery:
+    label: Identity recovery review
+    path: /work/admin/identity/recoveries/{recoveryId}
+    parent: admin-identity
+    role: operator
+    access: authorized_operator
+    operations: [getIdentityRecoveryCase, recordIdentityRecoveryDisposition]
+    roleNotes: >-
+      Require fresh, case-bound proof of control for each existing account. Review affected record categories
+      before recording a disposition. This workflow preserves both participant records and their existing authority.
+    navigation: false
   admin-policies:
-    label: Voting policies
+    label: Voting policy
     path: /work/admin/policies
     parent: administration
     role: operator
     access: authorized_operator
     operations: [listVotingPolicies, getVotingPolicy, evaluateVotingPolicy]
     roleNotes: >-
-      Open a policy document revision for proposed changes. Preview a sample electorate independently of binding
-      decisions.
+      Open a revision of the designated cooperative policy document for any policy change. Amend it through
+      ordinary governance under the policy already in force. Preview sample votes independently of the electorate
+      and aggregate on an actual ballot.
   admin-publications:
     label: Publications
     path: /work/admin/publications
@@ -526,10 +588,10 @@ workflowReview:
   proposeAndDeliberate: [document-revision, document-new, proposal, proposal-review]
   voteAndDecide: [workspace, proposal-review, ballot, vote-receipt, decision]
   publish: [decision, document-version, admin-publications, publication-preview, public-edition]
-  progress: [workspace, measures, measure, actions, action, strategy-progress]
+  progress: [workspace, progress, measures, measure, strategy-progress, document]
   manageAuthority: [account, chamber, admin-memberships, admin-member, admin-authority, admin-identity, admin-policies,
     admin-audit]
-  delegateAndResume: [agent-grants, proposal-review, document-version, action]
+  delegateAndResume: [agent-grants, proposal-review, document-version, progress]
 legacy:
   purpose: Greenfield baseline. The mockup paths are review fixtures.
   aliases: []

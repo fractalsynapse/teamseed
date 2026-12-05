@@ -1,0 +1,25 @@
+---
+import WorkspaceLayout from './WorkspaceLayout.astro';
+import EditionChanges from './EditionChanges.astro';
+import type { BookEdition } from '../../../knowledge/src/projection.ts';
+
+interface Props { base: BookEdition | null; candidate: BookEdition }
+const { base, candidate } = Astro.props;
+---
+<WorkspaceLayout title={`Changes to ${candidate.title}`}>
+  <h1>{candidate.title}</h1>
+  <p>{base ? `Version ${base.number} to version ${candidate.number}` : `New document · Version ${candidate.number}`}</p>
+  <nav aria-label="Edition view"><a href={candidate.path}>Full document</a> <strong aria-current="page">Changes</strong></nav>
+  <section class="change-sheet" aria-labelledby="change-heading">
+    <h2 id="change-heading">Document changes</h2>
+    <EditionChanges base={base} candidate={candidate} />
+  </section>
+</WorkspaceLayout>
+
+<style>
+  h1 { margin: 0 0 6px; font-size: clamp(2.25rem, 4.2vw, 3.75rem); letter-spacing: -.04em; }
+  p { color: var(--secondary); }
+  nav { display: flex; gap: 14px; align-items: center; margin: 18px 0; }
+  .change-sheet { background: var(--surface); border: 1px solid var(--divider); padding: clamp(16px, 2.2vw, 24px); border-radius: 10px; }
+  .change-sheet h2 { margin-block: 0 8px; }
+</style>

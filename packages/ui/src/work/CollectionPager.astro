@@ -1,0 +1,40 @@
+---
+interface Props { path: string; filter: URLSearchParams; cursor?: string | null; nextCursor: string | null; label: string; cursorParam?: string }
+const { path, filter, cursor, nextCursor, label, cursorParam = 'cursor' } = Astro.props;
+const first = `${path}${filter.size ? `?${filter}` : ''}`;
+const next = nextCursor ? `${path}?${new URLSearchParams({ ...Object.fromEntries(filter), [cursorParam]: nextCursor })}` : undefined;
+---
+{(cursor || next) && <nav class="proposal-views" aria-label={label} data-collection-pager>
+  {cursor && <a href={first} data-previous-page>First page</a>}
+  <span data-page-number hidden>Page 1</span>
+  {next && <a class="secondary-action" href={next} data-next-page>Next page</a>}
+</nav>}
+<script>
+  for (const pager of document.querySelectorAll('[data-collection-pager]')) {
+    const location = window.location.pathname + window.location.search;
+    const key = (path: string) => `teamseed.page:${path}`;
+    const previous = pager.querySelector<HTMLAnchorElement>('[data-previous-page]');
+    const next = pager.querySelector<HTMLAnchorElement>('[data-next-page]');
+    const number = pager.querySelector<HTMLElement>('[data-page-number]');
+    let page = previous ? undefined : 1;
+    try {
+      const stored = window.sessionStorage.getItem(key(location));
+      if (previous && stored) {
+        const state: { previous: string; page: number } = JSON.parse(stored);
+        const prior = new URL(state.previous, window.location.origin);
+        if (prior.origin === window.location.origin && prior.pathname === window.location.pathname && Number.isSafeInteger(state.page)) {
+          previous.href = prior.pathname + prior.search;
+          previous.textContent = 'Previous page';
+          page = state.page;
+        }
+      }
+    } catch { /* The first-page link remains available without session storage. */ }
+    if (number && page !== undefined) { number.textContent = `Page ${page}`; number.hidden = false; }
+    next?.addEventListener('click', () => {
+      try {
+        const target = new URL(next.href);
+        window.sessionStorage.setItem(key(target.pathname + target.search), JSON.stringify({ previous: location, page: (page ?? 1) + 1 }));
+      } catch { /* Normal link navigation remains available. */ }
+    });
+  }
+</script>

@@ -1,0 +1,92 @@
+---
+import WorkspaceLayout from '../../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
+import MemberRecordRows from '../../../../../../../packages/ui/src/work/MemberRecordRows.astro';
+import { RecordCommand } from '../../../../../../../packages/ui/src/work/RecordCommand';
+import '../../../../../../../packages/ui/src/work/record-command.css';
+import { classNames, membershipDate, membershipStates } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
+import { sitePath } from '../../../../../../../packages/contracts/src/site.ts';
+import { expandPath } from '../../../../../../../packages/contracts/src/path.ts';
+import { csrfForRequest } from '../../../../../../../packages/access/src/browser-sessions.ts';
+import type { listMemberships } from '../../../../../../../packages/access/src/membership/memberships.ts';
+import type { listInvitations } from '../../../../../../../packages/access/src/membership/invitations.ts';
+import { workspaceEntry } from '../../../../workspace-entry.ts';
+import { apiEndpoint, fetchOperation } from '../../../../api-client.ts';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const entry = await workspaceEntry(Astro.request, Astro.url);
+if (entry.redirect) return Astro.redirect(entry.redirect);
+if (!entry.account?.capabilities.includes('membership:admin')) return Astro.rewrite('/404');
+const { account } = entry;
+const path = sitePath('admin-memberships');
+const input = Astro.url.searchParams;
+const managed = input.get('view') === 'invitations';
+const filters = new URLSearchParams();
+for (const key of managed ? ['cursor'] : ['cursor', 'class', 'state']) {
+  if (input.get(key)) filters.set(key, input.get(key)!);
+}
+const response = await fetchOperation(Astro.request, managed ? 'listManagedInvitations' : 'listMemberships', {}, filters);
+if (!response.ok) return Astro.rewrite('/404');
+const memberships: Awaited<ReturnType<typeof listMemberships>> | undefined = !managed ? await response.json() : undefined;
+const invitations: Awaited<ReturnType<typeof listInvitations>> | undefined = managed ? await response.json() : undefined;
+const invitation = invitations?.items.find((item) => item.id === input.get('invitation'));
+const csrf = csrfForRequest(Astro.request) ?? '';
+const next = memberships?.nextCursor ?? invitations?.nextCursor;
+const nextFilters = new URLSearchParams(filters);
+if (managed) nextFilters.set('view', 'invitations');
+if (next) nextFilters.set('cursor', next);
+---
+<WorkspaceLayout title="Memberships" displayName={account.displayName} capabilities={account.capabilities}>
+  <a href={sitePath('administration')}>← Administration</a>
+  <h1>Memberships</h1>
+  <nav class="tabs" aria-label="Membership administration">
+    <a href={path} aria-current={managed ? undefined : 'page'}>Membership records</a>
+    <a href={`${path}?view=invitations`} aria-current={managed ? 'page' : undefined}>Investor invitations</a>
+  </nav>
+  {memberships && <>
+    <form class="record-command collection-filter" action={path}>
+      <label>Membership class <select name="class"><option value="">All classes</option>
+        {Object.entries(classNames).map(([value, label]) => <option value={value} selected={value === input.get('class')}>{label}</option>)}</select></label>
+      <label>Status <select name="state"><option value="">All statuses</option>
+        {Object.entries(membershipStates).map(([value, label]) => <option value={value} selected={value === input.get('state')}>{label}</option>)}</select></label>
+      <button type="submit" class="secondary-action">Filter</button>
+    </form>
+    <MemberRecordRows items={memberships.items} heading="Membership records" admin />
+  </>}
+  {invitations && <section class="managed" aria-label="Investor invitations">
+    <h2>Investor invitations</h2>
+    {invitation?.state === 'revoked' && <p role="status">Invitation revoked.</p>}
+    <details class="invitation-form">
+      <summary role="button">New investor invitation</summary>
+      <RecordCommand client:load endpoint={apiEndpoint('createInvitation')} csrf={csrf} input={{ class: 'investor' }}
+        next={`${path}?view=invitations`} linkReceipt={{ title: 'Investor invitation saved.', linkLabel: 'Invitation link',
+          copyLabel: 'Copy invitation link', copied: 'Invitation link copied.', doneLabel: 'View managed invitations' }}
+        fields={[{ name: 'email', label: 'Recipient email', kind: 'email' },
+          { name: 'organizationId', label: 'Organization ID', required: false }]} actions={[{ label: 'Create invitation' }]} />
+    </details>
+    {invitations.items.length ? <ul>{invitations.items.map((item) => <li>
+      <div><strong>{item.organizationName ?? 'Individual investor'}</strong><p>{item.state} · Expires {membershipDate(item.expiresAt)}</p></div>
+      <a href={item.path}>View link</a>
+      {item.state === 'pending' && <details class="revoke-form"><summary>Revoke invitation</summary>
+        <p>The recipient will need a fresh link to continue investor admission.</p>
+        <RecordCommand client:load endpoint={expandPath(apiEndpoint('revokeInvitation'), { invitationId: item.id })}
+          csrf={csrf} input={{ expectedRevision: item.revision }} next={`${path}?${new URLSearchParams({ ...Object.fromEntries(filters), view: 'invitations', invitation: item.id })}`}
+          actions={[{ label: 'Revoke invitation' }]} />
+      </details>}
+    </li>)}</ul> : <p>No investor invitations have been issued.</p>}
+  </section>}
+  {next && <p><a href={`${path}?${nextFilters}`}>Next page</a></p>}
+</WorkspaceLayout>
+
+<style>
+  .tabs { display: flex; gap: 24px; flex-wrap: wrap; border-bottom: 1px solid var(--divider); margin-bottom: 20px; }
+  .tabs a { min-height: 44px; display: grid; align-items: center; text-decoration: none; border-bottom: 3px solid transparent; }
+  .tabs a[aria-current] { border-color: var(--primary); font-weight: 650; }
+  .managed { background: var(--surface); border: 1px solid var(--divider); border-radius: 10px; padding: clamp(16px, 2.5vw, 24px); }
+  .managed h2 { margin-top: 0; }
+  .managed ul { list-style: none; padding: 0; }
+  .managed li { display: grid; grid-template-columns: 1fr auto; align-items: start; gap: 8px; padding: 14px 0; border-top: 1px solid var(--divider); }
+  .managed p { margin: 4px 0; }
+  .invitation-form, .revoke-form { max-width: 540px; }
+  .revoke-form { grid-column: 1 / -1; }
+  summary { padding: 8px 0; color: var(--link); font-weight: 650; cursor: pointer; }
+</style>

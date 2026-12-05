@@ -1,0 +1,17 @@
+title: Teamseed sponsored agent authority
+interfaces:
+  createAgentGrant:
+    input: Signed-in sponsor, known agent, operation scopes, optional team and record targets, expiry, and idempotency key
+    result: Grant metadata and exact duration
+    authorization: The sponsor must hold each delegable capability and have access to every chosen target.
+  revokeAgentGrant:
+    input: Sponsor, grant ID, expected revision, reason, and idempotency key
+    result: Retained revoked grant metadata
+  resolveSponsoredAgent:
+    input: Verified issuer, resource audience, authorized client subject, clock, and current grants
+    result: Agent principal with the intersection of current sponsor authority and each grant’s scopes and targets
+    authorization: Expired and revoked grants add zero authority. Browser-only operations cannot be delegated.
+  selectRecordAuthority:
+    input: Resolved grant set, operation capability, record ID, and record scope
+    result: An applicable active grant for a permitted record, else hidden or denied
+    evidence: Persist the grant and sponsor used for an attributed write. Keep existing authorship after revocation.

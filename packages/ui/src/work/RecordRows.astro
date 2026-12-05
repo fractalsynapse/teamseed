@@ -1,0 +1,24 @@
+---
+interface Props {
+  heading: string;
+  items: { title: string; path: string; caption?: string }[];
+  empty?: string;
+  action?: { label: string; href: string };
+}
+const { heading, items, empty, action } = Astro.props;
+---
+<section class="record-panel" aria-label={heading}>
+  <header><h2>{heading}</h2>{action && <a href={action.href}>{action.label}</a>}</header>
+  {items.length ? <ul>{items.map(({ title, path, caption }) => <li><a href={path}>{title}</a>{caption && <p>{caption}</p>}</li>)}</ul> : <p>{empty}</p>}
+</section>
+
+<style>
+  .record-panel { background: var(--surface); border: 1px solid var(--divider); border-radius: 10px; padding: clamp(16px, 2.5vw, 24px); }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; }
+  h2 { margin: 0; }
+  ul { list-style: none; padding: 0; margin: 16px 0 0; }
+  li { border-top: 1px solid var(--divider); padding: 12px 0; }
+  li a, header a { font-weight: 650; }
+  p { color: var(--secondary); margin: 4px 0 0; }
+  header + p { margin-top: 12px; }
+</style>

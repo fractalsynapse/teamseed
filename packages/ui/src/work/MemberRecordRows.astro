@@ -1,0 +1,54 @@
+---
+import type { projectMembership } from '../../../access/src/membership/memberships.ts';
+import { sitePath } from '../../../contracts/src/site.ts';
+import { chamberPath } from '../../../governance/src/chambers.ts';
+import { classNames, membershipDate, membershipSources, membershipStates, sourceNames } from './membership-labels.ts';
+import MembershipActivity from './MembershipActivity.astro';
+
+interface Props { items: ReturnType<typeof projectMembership>[]; heading: string; admin?: boolean; details?: boolean; chambers?: boolean }
+const { items, heading, admin = false, details = false, chambers = false } = Astro.props;
+---
+<section class="member-records" aria-label={heading}>
+  <h2>{heading}</h2>
+  {items.length ? <ul class:list={{ cards: details }}>{items.map((item) => {
+    const holder = item.organizationName ?? item.participantId;
+    const date = item.pendingSince ?? item.effectiveAt;
+    return <li>
+      <div class="holder">{details && <h3>{classNames[item.class]}</h3>}
+        {admin ? <a href={sitePath('admin-member', { membershipId: item.id })}>{holder}</a> : <strong>{holder}</strong>}
+        <span>{item.organizationId ? 'Organization' : 'Individual'} · {classNames[item.class]}</span></div>
+      <span class="source">{sourceNames[item.source] ?? membershipSources[item.class]}</span>
+      <div class="time"><span>{item.state === 'pending' ? 'Pending since' : 'Member since'}</span>
+        {date ? <time datetime={date}>{membershipDate(date)}</time> : <span>Unavailable</span>}</div>
+      <span class:list={['badge', item.state]}>{membershipStates[item.state]}</span>
+      {details && item.activity && <div class="card-activity"><MembershipActivity activity={item.activity} /></div>}
+      {chambers && item.state === 'active' && <a class="card-activity chamber-link" href={chamberPath(item.class)}>Open {item.class} chamber</a>}
+    </li>;
+  })}</ul> : <p>No membership records to show.</p>}
+  <slot />
+</section>
+
+<style>
+  .member-records { padding: clamp(16px, 2.5vw, 24px); background: var(--surface); border: 1px solid var(--divider); border-radius: 10px; }
+  h2 { margin: 0 0 14px; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { display: grid; grid-template-columns: minmax(130px, 1.6fr) minmax(100px, 1fr) minmax(110px, .8fr) auto; gap: 8px 16px; align-items: center; border-top: 1px solid var(--divider); padding: 14px 0; }
+  .holder, .time { display: grid; gap: 4px; overflow-wrap: anywhere; }
+  .holder > span, .source, .time > span { color: var(--secondary); font-size: .875rem; }
+  .holder a, time { font-weight: 650; }
+  .badge { justify-self: end; padding: 4px 8px; border-radius: 4px; background: var(--subtle); font-size: .8rem; font-weight: 650; }
+  .badge.active { color: var(--primary); background: var(--positive-tint); }
+  .badge.pending { color: var(--attention-text); background: var(--attention-tint); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(350px, 100%), 1fr)); gap: 16px; }
+  .cards > li { grid-template-columns: 1fr auto; align-items: start; border: 1px solid var(--divider); border-radius: 8px; padding: 16px; }
+  .cards .holder h3 { margin: 0; }
+  .cards .badge { grid-row: 1; grid-column: 2; }
+  .cards .source, .cards .time { grid-row: 2; }
+  .card-activity { grid-column: 1 / -1; }
+  .chamber-link { justify-self: start; display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; }
+  @media (max-width: 740px) {
+    li { grid-template-columns: minmax(0, 1fr) minmax(100px, auto); align-items: start; }
+    .badge { grid-row: 1; grid-column: 2; }
+    .source, .time { grid-row: 2; }
+  }
+</style>

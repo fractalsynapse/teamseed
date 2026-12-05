@@ -1,0 +1,63 @@
+---
+import type { ComponentProps } from 'react';
+import type { KnowledgeExport } from '../../../knowledge/src/exports.ts';
+import { sitePath } from '../../../contracts/src/site.ts';
+import WorkspaceLayout from './WorkspaceLayout.astro';
+import { ExportForm } from './ExportForm';
+import { renderBookMarkdown } from '../../../knowledge/src/reader-markdown.ts';
+
+interface Props { form?: ComponentProps<typeof ExportForm>; snapshot?: KnowledgeExport }
+const { form, snapshot } = Astro.props;
+const cutoff = snapshot ? new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(new Date(snapshot.receipt.asOf)) : '';
+const excerpt = snapshot ? renderBookMarkdown(snapshot.markdown.slice(0, 1600).split('\n---\n', 1)[0]).html : '';
+---
+<WorkspaceLayout title="Export knowledge">
+  <a href={sitePath('knowledge')}>← Knowledge</a>
+  <h1>Export knowledge</h1>
+  <p>Download the approved editions in force within your export scope.</p>
+  {form && <section class="export-panel" aria-labelledby="prepare-title">
+    <h2 id="prepare-title">Download snapshot</h2>
+    <ExportForm {...form} client:load />
+  </section>}
+  {snapshot && <div class="export-grid">
+    <section class="export-panel" aria-labelledby="snapshot-title">
+      <h2 id="snapshot-title">Download snapshot</h2>
+      <dl>
+        <dt>Included</dt><dd>{snapshot.receipt.documentCount} documents</dd>
+        <dt>Snapshot</dt><dd>{cutoff} UTC</dd>
+        <dt>File</dt><dd>{snapshot.receipt.filename}</dd>
+      </dl>
+      <a class="primary-action" href={snapshot.receipt.downloadPath} download>Download Markdown</a>
+    </section>
+    <section class="export-panel" aria-labelledby="preview-title">
+      <h2 id="preview-title">Markdown preview</h2>
+      <p>Excerpt from the saved pack.</p>
+      <div class="preview" set:html={excerpt} />
+    </section>
+    <section class="export-panel" aria-labelledby="included-title">
+      <h2 id="included-title">Included editions</h2>
+      <details><summary>Show all {snapshot.editions.length} exact edition links</summary>
+        <ul>{snapshot.editions.map((edition) => <li><a href={sitePath('document-version', { documentId: edition.documentId, versionId: edition.versionId })}>{edition.title}</a></li>)}</ul>
+      </details>
+    </section>
+  </div>}
+</WorkspaceLayout>
+
+<style>
+  h1 { margin: 18px 0 10px; font-size: clamp(2.3rem, 4.4vw, 3.75rem); letter-spacing: -.04em; }
+  h2 { margin-top: 0; }
+  p, dt { color: var(--secondary); }
+  .export-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 16px; align-items: start; }
+  .export-panel { max-width: 780px; padding: clamp(16px, 2.2vw, 24px); border: 1px solid var(--divider); border-radius: 10px; background: var(--surface); }
+  .export-panel dl { display: grid; grid-template-columns: auto 1fr; gap: 12px; overflow-wrap: anywhere; }
+  .export-panel dd { margin: 0; font-weight: 650; }
+  .export-panel details li { margin: 10px 0; }
+  .preview { background: var(--subtle); padding: 16px; border-radius: 6px; overflow-wrap: anywhere; }
+  .preview :global(h2) { font-size: 1.25rem; }
+  :global(.export-form) { display: grid; gap: 10px; max-width: 520px; }
+  :global(.export-form select), :global(.export-form button) { min-height: 44px; font: inherit; }
+  :global(.export-form select) { color: var(--text); background: var(--surface); border: 1px solid var(--control-border); border-radius: 6px; padding-inline: 8px; }
+  :global(.export-form button) { justify-self: start; border: 0; cursor: pointer; }
+  :global(.export-choice) { display: flex; gap: 8px; margin: 8px 0; }
+  @media (max-width: 850px) { .export-grid { grid-template-columns: 1fr; } }
+</style>

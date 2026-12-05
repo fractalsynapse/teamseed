@@ -1,0 +1,26 @@
+---
+import WorkspaceLayout from '../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
+import RecordRows from '../../../../../../packages/ui/src/work/RecordRows.astro';
+import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
+import { workspaceEntry } from '../../../workspace-entry.ts';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const entry = await workspaceEntry(Astro.request, Astro.url);
+if (entry.redirect) return Astro.redirect(entry.redirect);
+if (!entry.account) return Astro.rewrite('/404');
+const { account } = entry;
+const sections = [
+  { title: 'Memberships', id: 'admin-memberships', capability: 'membership:admin', caption: 'Review holders, invitations, and representation.' },
+  { title: 'Authority', id: 'admin-authority', capability: 'authority:admin', caption: 'Review, grant, or revoke permission to work in the cooperative.' },
+  { title: 'Identity connections', id: 'admin-identity', capability: 'identity:admin', caption: 'Review and test the Platfolio sign-in connection.' },
+  { title: 'Voting policy', id: 'admin-policies', capability: 'policies:read', caption: 'Read the policy in force and test a sample electorate.' },
+  { title: 'Publications', id: 'admin-publications', capability: 'publication:manage', caption: 'Preview, publish, and withdraw exact public editions.' },
+  { title: 'Audit', id: 'admin-audit', capability: 'audit:read', caption: 'Review recorded actions and moderation outcomes.' },
+];
+const visible = sections.filter((section) => account.capabilities.includes(section.capability));
+if (!visible.length) return Astro.rewrite('/404');
+---
+<WorkspaceLayout title="Administration" displayName={account.displayName} capabilities={account.capabilities}>
+  <h1>Administration</h1>
+  <RecordRows heading="Cooperative administration" items={visible.map((section) => ({ ...section, path: sitePath(section.id) }))} />
+</WorkspaceLayout>

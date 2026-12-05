@@ -1,0 +1,56 @@
+import { proposalDiscussionPath, sitePath } from '../../../packages/contracts/src/site.ts';
+import type { BookEdition } from '../../../packages/knowledge/src/projection.ts';
+import type { listProposals } from '../../../packages/governance/src/proposal-lists.ts';
+import { fetchOperation } from './api-client.ts';
+
+export type Detail = {
+  document: { type: string; title: string; visibility: 'team' | 'organization' };
+  effectiveVersion: BookEdition | null;
+  selectedVersion: BookEdition | null;
+  ogsm?: BookEdition['ogsm'];
+};
+
+export async function loadEdition(request: Request, documentId: string, versionId?: string) {
+  const exact = Boolean(versionId);
+  const response = await fetchOperation(request, exact ? 'getDocumentVersion' : 'getDocument', {
+    documentId, ...(versionId ? { versionId } : {}),
+  });
+
+  if (response.status === 401) {
+    const url = new URL(request.url);
+    const resume = `${url.pathname}${url.search}`;
+    return { signIn: `${sitePath('sign-in')}?${new URLSearchParams({ continue: resume })}` };
+  }
+  if (!response.ok) return { unavailable: true };
+
+  if (exact) {
+    const edition: BookEdition = await response.json();
+    const detail = await fetchOperation(request, 'getDocument', { documentId });
+    const current: Detail | undefined = detail.ok ? await detail.json() : undefined;
+    return { edition, ...(current ? { type: current.document.type, current: current.effectiveVersion, visibility: current.document.visibility } : {}) };
+  }
+
+  const detail: Detail = await response.json();
+  if (!detail.selectedVersion) return { unavailable: true };
+  return {
+    type: detail.document.type, edition: { ...detail.selectedVersion, ogsm: detail.ogsm ?? detail.selectedVersion.ogsm },
+    current: detail.effectiveVersion, visibility: detail.document.visibility,
+  };
+}
+
+export async function listEditionDiscussions(request: Request, edition: BookEdition, capabilities?: string[]) {
+  if (!capabilities?.includes('arguments:post')) return [];
+  const query = new URLSearchParams({ documentId: edition.documentId, state: 'deliberation', limit: '100' });
+  const targets = [];
+  for (;;) {
+    const response = await fetchOperation(request, 'listProposals', {}, query);
+    if (!response.ok) return targets;
+    const page: Awaited<ReturnType<typeof listProposals>> = await response.json();
+    for (const proposal of page.items) {
+      if (proposal.baseVersionId === edition.id || proposal.candidateVersionId === edition.id)
+        targets.push({ title: proposal.title, path: proposalDiscussionPath(proposal.id, proposal.candidateVersionId) });
+    }
+    if (!page.nextCursor) return targets;
+    query.set('cursor', page.nextCursor);
+  }
+}

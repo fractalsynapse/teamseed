@@ -2,7 +2,7 @@
 
 **Approved architecture.** Build Teamseed as three gateway apps over shared TypeScript packages composed with Cordis. Astro renders the site and hosts interactive React islands. Hono serves the versioned HTTP API. The MCP server gives authorized agents tools and citable resources. A change to a document, vote, observation, or export goes through the same package operation whichever gateway receives it.
 
-The approved interface baseline is `709936c` (`0.3.0-draft`), including OGSM goals. The [design index](design-index.md) connects workflows, pages, operations, and mockups. Use it to scope each increment. The [implementation decisions](#implementation-decisions) record PostgreSQL 18 as the first record store and identify work to verify in each slice. [Contract lock](contract-lock.json) · [Contract review policy](sitemap.yaml#L17)
+The [contract lock](contract-lock.json) records the current approved interface revision. The [design index](design-index.md) connects workflows, pages, operations, and mockups. Use it to scope each increment. The [implementation decisions](#implementation-decisions) record PostgreSQL 18 as the first record store and identify work to verify in each slice. [Contract review policy](sitemap.yaml#L17)
 
 The product is the cooperative’s shared governance record. Purpose and objectives guide bylaws and the goals and strategies that follow. Measures show how those strategies are working. Members propose, deliberate, decide, and publish exact editions so people and agents can work from the same direction. [Governance library design](design.md#governance-library-and-book-reader) · [Service workflows](workflows.md)
 
@@ -55,7 +55,7 @@ Create packages as their first feature lands. A package contains the public inte
 | `packages/knowledge` | Document identities, immutable editions, OGSM parent pins and shared relationship resolution, version comparison, effective-edition lookup, citations, and knowledge export snapshots. | `specs/documents.yaml`, `specs/exports.yaml` |
 | `packages/governance` | Proposal lifecycle, deliberation and review, voting policy, eligibility and ballots, vote receipts, decisions, and adoption. Calls Knowledge to validate the pinned parent at the child’s effective instant. | `specs/proposals.yaml`, `specs/voting.yaml` |
 | `packages/publication` | Exact public editions, publication preview and withdrawal, and public library and corporate-site reads. Supplies publication visibility to shared OGSM traversal and returns the public link projection. | `specs/publications.yaml` |
-| `packages/progress` | Strategy measure definitions, observation recording and historical reads, and contracted progress projections. | `specs/measures.yaml`, `specs/observations.yaml` |
+| `packages/progress` | Strategy measures, historical observations, and narrative progress updates pinned to goal and strategy editions. | `specs/measures.yaml`, `specs/observations.yaml`, `specs/updates.yaml` |
 | `packages/workspace` | Work Home, team views, search, notices, and administrative read models composed from the feature services. | `specs/workspace.yaml` |
 | `packages/ui` | Shared Astro layouts, React primitives and feature components, browser page context, and semantic design tokens. | `specs/page-context.yaml`, `specs/components.yaml` |
 
@@ -141,7 +141,7 @@ Create a draft proposal against that candidate through `createProposal` or `team
 | **Decisions, publication, and distribution** | Prove ballot capacity, frozen policy and eligibility, private receipts, effective adoption, and exact public publication. Exercise v3 and v4 before effectiveness, after effectiveness, and after publication. Verify workspace export eligibility at each point. [Decision walkthroughs](design-index.md#acceptance-walkthroughs) |
 | **Progress and membership integrations** | Tie measures to strategy editions and accept end-to-end reporting and exact observation citations. Add the verified membership and representation integrations as their upstream evidence is available. Review the remaining design and contract gaps as their workflows are selected. [Progress and authority workflows](design-index.md#measures-and-progress) · [Contract gaps](design-index.md#contract-gaps-and-proposed-behavior) |
 
-The first slice can seed an approved edition and test realm to exercise the readers and citations. Use the ballot and publication paths to establish those records when their slices land. Sandbox acceptance precedes binding production operation. Actions and project task tracking remain deferred under the design index’s scope decision. [Deployment policy](openapi.yaml#L22) · [Progress scope](design-index.md#progress-reporting-and-actions)
+The first slice can seed an approved edition and test realm to exercise the readers and citations. Use the ballot and publication paths to establish those records when their slices land. Sandbox acceptance precedes binding production operation. Project trackers handle operational tasks under the approved P8.2 reporting contract. [Deployment policy](openapi.yaml#L22) · [Progress scope](design-index.md#progress-reporting-and-actions)
 
 ### Code review rules
 

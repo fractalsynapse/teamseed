@@ -1,11 +1,11 @@
 {
   "state": "locked",
-  "version": "0.3.0-draft",
-  "approvedRevision": "709936ce4265a5a59098e072c7565a03bf14708a",
-  "approval": "The Teamseed maintainer approved this exact OGSM goal contract revision and directed that it be merged into staging.",
+  "version": "0.10.0-draft",
+  "approvedRevision": "83a55ec8effabe1a16093c062c7607b185c6dad5",
+  "approval": "The Teamseed maintainer approved this exact measurement instructions and observation channel revision on December 5, 2026.",
   "files": {
-    "docs/sitemap.yaml": "3e920e19f493fb909cf53c486cb9f14a2c58e35f9864b2eb7a1c7c8ce4724f04",
-    "docs/openapi.yaml": "75938088433f989926ad358e3da3633cc22ea9816755366a406f93b4e174bf01",
-    "docs/mcp.yaml": "022c79a903cd40353d37ba999440378648ad6c99d69ca72bb6f5d21d262171e6"
+    "docs/sitemap.yaml": "42d79c390489739e02b90bee03ec3137fe7d45a9a2cf35cd0dda93e07bbc8f06",
+    "docs/openapi.yaml": "439915b75f7c93bb98da08dc11d8d450f4dbfd38548c6f27d246ca5054087ea8",
+    "docs/mcp.yaml": "6fef560a17c5acf67dcb70466d379c5fc53fe3e0a1a6dcb2c12fd21e61e93ede"
   }
 }

@@ -1,0 +1,69 @@
+---
+import PublicLayout from '../../../../packages/ui/src/public/PublicLayout.astro';
+import ProjectCard from '../../../../packages/ui/src/public/ProjectCard.astro';
+import BenefitCards from '../../../../packages/ui/src/public/BenefitCards.astro';
+import Stakeholders from '../../../../packages/ui/src/public/Stakeholders.astro';
+import FlowSteps from '../../../../packages/ui/src/public/FlowSteps.astro';
+import { sitePath } from '../../../../packages/contracts/src/site.ts';
+import { chambers, corporateSummary, decisionSteps, governanceSteps } from '../../../../packages/publication/src/corporate.ts';
+import { fetchOperation } from '../api-client.ts';
+
+if (Astro.request.headers.get('cookie')) {
+  const session = await fetchOperation(Astro.request, 'getSession');
+  if (session.ok) return Astro.redirect(sitePath('workspace'));
+}
+const response = await fetchOperation(Astro.request, 'getPublicSite');
+const summary = response.ok ? (await response.json()).summary : corporateSummary;
+---
+<PublicLayout title="Build on technology you can own">
+  <section class="editorial-section editorial-split">
+    <div>
+      <h1 class="editorial-title">Build on technology <strong>you can own.</strong></h1>
+      <p class="editorial-lede">{summary}</p>
+      <a href={sitePath('get-involved')} class="primary-action">Get involved</a>
+    </div>
+    <ProjectCard id="platfolio" featured />
+  </section>
+  <section class="editorial-section">
+    <div class="section-heading"><h2 class="editorial-heading">Our public benefit objectives</h2><a href={sitePath('purpose')} class="editorial-action">Explore our purpose</a></div>
+    <BenefitCards />
+  </section>
+  <section class="editorial-section editorial-split stakeholder-row">
+    <div><h2 class="editorial-heading">The people we serve help decide what we build.</h2>
+      <p class="editorial-lede">Employees, customers, suppliers, and investors can become cooperative members. Members can propose changes, debate priorities, and vote when eligible.</p>
+      <a href={sitePath('cooperative')} class="editorial-action">Meet the cooperative</a>
+    </div>
+    <Stakeholders />
+  </section>
+  <section class="editorial-section">
+    <div class="section-heading"><h2 class="editorial-heading">What membership lets you do</h2><a class="editorial-action" href={sitePath('membership')}>How membership works</a></div>
+    <div class="editorial-grid">{chambers.map((chamber) => <article class="editorial-card member-value">
+      <a href={`${sitePath('membership')}#${chamber.slug}`}>{chamber.name}</a>
+      <h3>{chamber.value}</h3><p>{chamber.summary}</p>
+    </article>)}</div>
+  </section>
+  <section class="governance-flow" aria-labelledby="evolution">
+    <h2 class="editorial-heading" id="evolution">How the cooperative evolves</h2>
+    <p>Members set direction, measure how it is working, and share the approved strategy as knowledge.</p>
+    <FlowSteps steps={governanceSteps} />
+    <p class="feedback">Members use the results to propose a new version.</p>
+    <h3>How a proposal becomes a decision</h3>
+    <FlowSteps steps={decisionSteps} />
+  </section>
+  <section class="editorial-section section-heading">
+    <div><h2 class="editorial-heading">Governance documents</h2><p class="editorial-lede">Read the published objectives, bylaws, strategies, and decisions that guide our work.</p></div>
+    <a href={sitePath('public-record')} class="primary-action">Browse documents</a>
+  </section>
+</PublicLayout>
+
+<style>
+  h1 strong { color: var(--primary); }
+  .stakeholder-row { grid-template-columns: minmax(230px, 2fr) minmax(0, 3fr); }
+  .section-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 20px; }
+  .member-value { border-top: 3px solid var(--primary); }
+  .member-value a { display: inline-block; font-size: .875rem; font-weight: 650; margin-bottom: 8px; }
+  .governance-flow { color: var(--surface); background: linear-gradient(130deg, #172e24, #204131); border-radius: 12px; padding: clamp(20px, 4vw, 48px); margin-bottom: 24px; }
+  .governance-flow h3 { font-size: 1.5rem; }
+  .feedback { padding: 16px; border: 1px solid #7ca793; border-radius: 6px; background: #254738; }
+  @media (max-width: 760px) { .stakeholder-row { grid-template-columns: minmax(0, 1fr); } }
+</style>

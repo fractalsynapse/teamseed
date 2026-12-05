@@ -1,0 +1,47 @@
+---
+import type { Observation } from '../../../progress/src/observations.ts';
+import { measureValue } from '../../../contracts/src/measure-target.ts';
+import { membershipDate } from './membership-labels.ts';
+interface Props { observations: Observation[]; editions: Record<string, string | null> }
+const { observations, editions } = Astro.props;
+const time = observations.map((item) => Date.parse(item.observedAt));
+const values = observations.flatMap((item) => [Number(item.value), Number(item.targetAtObservation)]);
+const left = Math.min(...time);
+const duration = Math.max(...time) - left;
+const min = Math.min(...values, 0);
+const range = Math.max(...values, 0) - min;
+const plotX = (instant: number) => duration ? 4 + (instant - left) / duration * 92 : 50;
+const plotY = (value: string) => range ? 5 + (Number(value) - min) / range * 90 : 50;
+const oldest = observations.at(-1);
+const newest = observations[0];
+const targets = [...observations].reverse().map((item) => ({ id: item.strategyVersionId,
+  value: item.targetAtObservation, start: Date.parse(editions[item.strategyVersionId] ?? item.observedAt) }))
+  .filter((item, index, series) => series[index - 1]?.id !== item.id);
+const targetSteps = targets.flatMap((target, index) => {
+  const start = Math.max(left, target.start);
+  const end = targets[index + 1]?.start ?? (left + duration);
+  return end >= start ? [{ left: plotX(start), width: plotX(end) - plotX(start), height: plotY(target.value), change: index > 0 }] : [];
+});
+---
+{observations.length > 0 && <section class="progress-panel" aria-labelledby="measure-chart-title">
+  <h2 id="measure-chart-title">Reported results and targets</h2>
+  <p><span class="mark-value">●</span> Observed result <span class="mark-target">┄</span> Target in force</p>
+  <div class="measure-chart" aria-hidden="true">
+    {targetSteps.map((step) => <>
+      <span class="target-line" style={`left:${step.left}%; width:${step.width}%; bottom:${step.height}%`}></span>
+      {step.change && <span class="edition-mark" style={`left:${step.left}%`}></span>}
+    </>)}
+    {observations.map((item, index) => <span class="measure-dot" style={`left:${plotX(time[index])}%; bottom:${plotY(item.value)}%`}
+      title={`${measureValue(item.value, item.unit)} · ${membershipDate(item.observedAt)}`}></span>)}
+  </div>
+  {oldest && <p class="chart-labels"><span>{membershipDate(oldest.observedAt)}</span>{newest !== oldest && <span>{membershipDate(newest.observedAt)}</span>}</p>}
+</section>}
+<style>
+  .measure-chart { height: clamp(120px, 20vw, 190px); border: 1px solid var(--divider); position: relative; background: repeating-linear-gradient(to top, var(--surface) 0, var(--surface) calc(25% - 1px), var(--divider) calc(25% - 1px), var(--divider) 25%); }
+  .measure-dot { width: 8px; height: 8px; position: absolute; transform: translate(-50%, 50%); border-radius: 50%; background: var(--primary); }
+  .target-line { position: absolute; min-width: 3%; border-top: 2px dashed var(--attention-text); }
+  .edition-mark { position: absolute; inset-block: 0; border-left: 1px solid var(--control-border); }
+  .mark-value { color: var(--primary); }
+  .mark-target { color: var(--attention-text); margin-left: 12px; }
+  .chart-labels { display: flex; justify-content: space-between; gap: 12px; color: var(--secondary); margin: 6px 0 0; font-size: .85rem; }
+</style>

@@ -1,0 +1,17 @@
+title: Teamseed local transactional storage
+adapter: PostgreSQL 18
+interfaces:
+  inTransaction:
+    input: PostgreSQL pool and transaction callback
+    result: Committed callback result
+    effects: Open one transaction, roll back on failure, and release its connection.
+  prepareDatabase:
+    input: PostgreSQL pool, local fixture manifest, and ordered SQL migrations
+    result: Prepared local schema and updated fixture manifest
+    effects: Apply unapplied migrations and seed the manifest under a database transaction lock.
+    errors: Reject missing, renamed, reordered, or edited applied migrations.
+  commitIntent:
+    input: Workspace, actor, operation, target, idempotency key, and normalized JSON input
+    result: Committed result or authorized equivalent replay
+    effects: Serialize equivalent keys, check current authority, and commit result with its write.
+    errors: Unauthorized requests fail before disclosure. Changed authorized intent fails with idempotency_conflict.

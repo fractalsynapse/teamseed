@@ -1,0 +1,32 @@
+title: Teamseed linked governance books
+source: ../../../docs/openapi.yaml
+entries:
+  Book:
+    ownership: Stable cooperative document identity, workspace, type, team, and visibility.
+    projection: '../../../docs/openapi.yaml#/components/schemas/DocumentSummary'
+  Edition:
+    ownership: Immutable content, author, lineage, and saved typed links.
+    projection: '../../../docs/openapi.yaml#/components/schemas/DocumentVersion'
+  Adoption:
+    ownership: Authorized decision and effective instant, stored separately from content.
+  CurrentRead:
+    operationId: getDocument
+    result: The selected edition and the current governing edition are resolved independently.
+  ExactRead:
+    operationId: getDocumentVersion
+    result: The requested visible edition, its saved parent, and qualifying visible children.
+    errors: An unknown or inaccessible book or edition produces the same unavailable result.
+  LibraryPage:
+    operationId: listDocuments
+    result: A title-ordered page of authorized cards with the relevant parent inside each card.
+    checks: Apply filters to the matching edition before paging. Bind nextCursor to the actor, visibility, and filters.
+  DraftIdentity:
+    operationId: createDocument
+    result: Stable document identity with no effective edition.
+  DraftVersion:
+    operationId: createDocumentVersion
+    result: Immutable candidate from the approved base, committed with its idempotency receipt.
+    checks: Validate parent scope and edition pins. Resolve structured strategy targets and their linked wording together.
+  VersionHistory:
+    bindings: [listDocumentVersions, compareDocumentVersions]
+    result: Authorized exact editions ordered newest first, or the selected comparison pair.

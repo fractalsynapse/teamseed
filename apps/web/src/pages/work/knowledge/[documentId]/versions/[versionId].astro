@@ -1,0 +1,30 @@
+---
+import BookView from '../../../../../../../../packages/ui/src/work/BookView.astro';
+import ComparisonView from '../../../../../../../../packages/ui/src/work/ComparisonView.astro';
+import { listEditionDiscussions, loadEdition } from '../../../../../knowledge-client.ts';
+import { fetchOperation } from '../../../../../api-client.ts';
+import { publicationStart } from '../../../../../publication-client.ts';
+import { workspaceEntry } from '../../../../../workspace-entry.ts';
+import { loadProgressReports } from '../../../../../progress-client.ts';
+
+const account = (await workspaceEntry(Astro.request, Astro.url)).account;
+const publisher = account?.capabilities.includes('publication:manage');
+const result = await loadEdition(Astro.request, Astro.params.documentId ?? '', Astro.params.versionId ?? '');
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+if (result.signIn) return Astro.redirect(result.signIn);
+if (!result.edition) return Astro.rewrite('/404');
+const tab = Astro.url.searchParams.get('tab');
+const changes = tab === 'changes'
+  ? await fetchOperation(Astro.request, 'compareDocumentVersions', { documentId: result.edition.documentId, versionId: result.edition.id }) : undefined;
+if (changes && !changes.ok) return Astro.rewrite('/404');
+const comparison = changes ? await changes.json() : undefined;
+const reportsType = result.type ?? (result.edition.successCriterion ? 'goal' : undefined);
+const showUpdates = !comparison && tab === 'updates' && (reportsType === 'goal' || reportsType === 'strategy') && account?.capabilities.includes('progress:read');
+const reports = showUpdates ? await loadProgressReports(Astro.request, Astro.url, { documentId: result.edition.documentId, versionId: result.edition.id }) : undefined;
+const passageTargets = comparison ? undefined : await listEditionDiscussions(Astro.request, result.edition, account?.capabilities);
+const publicationPath = publisher && result.visibility === 'organization' && result.edition.effectiveAt
+  ? publicationStart({ kind: 'document', documentId: result.edition.documentId, versionId: result.edition.id }) : undefined;
+---
+{comparison ? <ComparisonView base={comparison.baseVersion} candidate={comparison.candidateVersion} />
+  : <BookView edition={result.edition} documentType={reportsType} current={result.current} {passageTargets} {publicationPath} {showUpdates} {reports}
+    exact displayName={account?.displayName} capabilities={account?.capabilities} />}

@@ -1,0 +1,25 @@
+---
+import ChamberDetail from '../../../../../../../packages/ui/src/work/ChamberDetail.astro';
+import ProposalLayout from '../../../../../../../packages/ui/src/work/ProposalLayout.astro';
+import { chamberDescriptions } from '../../../../../../../packages/ui/src/work/chamber-copy.ts';
+import '../../../../../../../packages/ui/src/work/proposals.css';
+import type { getChamber } from '../../../../../../../packages/governance/src/chambers.ts';
+import { sitePath } from '../../../../../../../packages/contracts/src/site.ts';
+import { fetchOperation } from '../../../../api-client.ts';
+import { workspaceEntry } from '../../../../workspace-entry.ts';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const entry = await workspaceEntry(Astro.request, Astro.url);
+if (entry.redirect) return Astro.redirect(entry.redirect);
+if (!entry.account) return Astro.rewrite('/404');
+const response = await fetchOperation(Astro.request, 'getChamber', { chamberId: Astro.params.chamberId ?? '' });
+if (!response.ok) return Astro.rewrite('/404');
+const record: Awaited<ReturnType<typeof getChamber>> = await response.json();
+const { chamber } = record;
+---
+<ProposalLayout title={chamber.name} displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="chambers">
+  <header slot="header" class="proposal-header">
+    <a href={sitePath('chambers')}>← All chambers</a><h1>{chamber.name}</h1><p>{chamberDescriptions[chamber.class]}</p>
+  </header>
+  <ChamberDetail {record} />
+</ProposalLayout>

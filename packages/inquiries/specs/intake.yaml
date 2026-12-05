@@ -1,0 +1,12 @@
+title: Teamseed public inquiry intake and local delivery
+baseline: ../../../docs/openapi.yaml
+interfaces:
+  submitPublicInquiry:
+    authority: Require same-origin browser proof, without requiring a member session.
+    input: Accept the approved topic, name, reply email, and message. Investor inquiries allow an omitted message.
+    receipt: Commit the inquiry and delivery intent together. Return the inquiry ID and accepted instant. Equivalent retries in the same browser return the original receipt.
+    throttle: Permit five new messages per browser in fifteen minutes. Evaluate duplicates before the limit.
+  deliverNextInquiry:
+    localSink: Deliver through the bundled Mailpit API to the designated local inbox. Use the inquiry ID as a stable reference.
+    recovery: Lease a ready queue row before delivery. Retry from durable state when the sink is unavailable or the lease expires.
+    membership: Inquiry intake and delivery grant no membership. Investor invitations remain a separate authorized operation.

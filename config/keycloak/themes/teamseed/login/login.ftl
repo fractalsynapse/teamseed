@@ -1,0 +1,43 @@
+<#import "teamseed-page.ftl" as theme>
+<#import "field.ftl" as field>
+<#import "buttons.ftl" as buttons>
+<#import "passkeys.ftl" as passkeys>
+
+<#assign resetSent = message?has_content && message.type == "success" && message.summary == msg("emailSentMessage")>
+<#assign expired = theme.managed && message?has_content && message.summary == msg("expiredActionTokenSessionExistsMessage")>
+<#if resetSent>
+  <@theme.page title="Check your email" intro="If the address matches an account, we’ll send a password reset link." displayMessage=false mailIcon=true>
+    <@theme.action href=url.loginRestartFlowUrl label="Back to sign in" />
+    <p class="teamseed-help">If the email doesn’t arrive, check spam or
+      <a href="${url.loginResetCredentialsUrl}">try entering your address again</a>.
+    </p>
+  </@theme.page>
+<#elseif expired>
+  <@theme.expiredResetPage resetUrl=url.loginResetCredentialsUrl />
+<#else>
+  <#assign title = theme.managed?then("Use your Teamseed account", "Sign in to Platfolio")>
+  <#assign intro = theme.managed?then("Sign in with the account Fractal Synapse set up for you.", "Use your Platfolio account to continue to Teamseed.")>
+  <#assign invalidCredentials = messagesPerField.existsError("username", "password")>
+  <@theme.page title=title intro=intro displayMessage=!invalidCredentials>
+    <#if invalidCredentials>
+      <p class="teamseed-error" role="alert">${messagesPerField.getFirstError("username", "password")} Try again or reset your password.</p>
+    </#if>
+    <#if realm.password>
+      <form id="kc-form-login" class="${properties.kcFormClass!}" action="${url.loginAction}" method="post" onsubmit="login.disabled = true; return true;">
+        <#if !usernameHidden??>
+          <#assign label = realm.loginWithEmailAllowed?then(realm.registrationEmailAsUsername?then(msg("email"), msg("usernameOrEmail")), msg("username"))>
+          <@field.input name="username" label=label error="" value=login.username!'' autofocus=true
+            autocomplete=(enableWebAuthnConditionalUI?has_content)?then("username webauthn", "username") />
+        </#if>
+        <@field.password name="password" label=msg("password") error="" autocomplete="current-password" autofocus=usernameHidden?? forgotPassword=realm.resetPasswordAllowed>
+          <#if realm.rememberMe && !usernameHidden??>
+            <@field.checkbox name="rememberMe" label=msg("rememberMe") value=login.rememberMe?? />
+          </#if>
+        </@field.password>
+        <input type="hidden" name="credentialId" value="${auth.selectedCredential!''}" />
+        <@buttons.loginButton />
+      </form>
+    </#if>
+    <@passkeys.conditionalUIData />
+  </@theme.page>
+</#if>

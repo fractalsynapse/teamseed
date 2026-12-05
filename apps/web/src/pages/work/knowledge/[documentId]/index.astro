@@ -1,0 +1,30 @@
+---
+import BookView from '../../../../../../../packages/ui/src/work/BookView.astro';
+import HistoryView from '../../../../../../../packages/ui/src/work/HistoryView.astro';
+import { loadEdition } from '../../../../knowledge-client.ts';
+import { fetchOperation } from '../../../../api-client.ts';
+import { publicationStart } from '../../../../publication-client.ts';
+import { workspaceEntry } from '../../../../workspace-entry.ts';
+import { loadProgressReports } from '../../../../progress-client.ts';
+
+const result = await loadEdition(Astro.request, Astro.params.documentId ?? '');
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+if (result.signIn) return Astro.redirect(result.signIn);
+if (!result.edition) return Astro.rewrite('/404');
+const tab = Astro.url.searchParams.get('tab');
+const history = tab === 'versions';
+const params = new URLSearchParams();
+const cursor = Astro.url.searchParams.get('cursor');
+if (cursor) params.set('cursor', cursor);
+const versions = history ? await fetchOperation(Astro.request, 'listDocumentVersions', { documentId: result.edition.documentId }, params) : undefined;
+if (versions && !versions.ok) return Astro.rewrite('/404');
+const account = versions ? undefined : (await workspaceEntry(Astro.request, Astro.url)).account;
+const goal = result.type === 'goal' && account?.capabilities.includes('progress:read');
+const showUpdates = goal && tab === 'updates';
+const reports = goal ? await loadProgressReports(Astro.request, Astro.url, { documentId: result.edition.documentId,
+  ...(!showUpdates ? { versionId: result.edition.id } : {}) }) : undefined;
+const publicationPath = account?.capabilities.includes('publication:manage') && result.visibility === 'organization' && result.edition.effectiveAt
+  ? publicationStart({ kind: 'document', documentId: result.edition.documentId, versionId: result.edition.id }) : undefined;
+---
+{versions ? <HistoryView edition={result.edition} page={await versions.json()} /> : <BookView edition={result.edition} documentType={result.type}
+  current={result.current} {publicationPath} {showUpdates} {reports} displayName={account?.displayName} capabilities={account?.capabilities} />}

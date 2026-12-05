@@ -1,0 +1,33 @@
+title: Teamseed cooperative chambers and voting
+source: ../../../docs/openapi.yaml
+interfaces:
+  chamberReads:
+    operations: [listChambers, getChamber]
+    projection: Present the four cooperative classes. Each participant sees their own memberships and verified representations.
+    authority: Roster data also requires workspace membership administration authority.
+  sandboxEvaluation:
+    operationId: evaluateVotingPolicy
+    rules: ../../../docs/openapi.yaml#/components/schemas/VotingRules
+    electorate: ../../../docs/openapi.yaml#/components/schemas/SandboxVote
+    result: ../../../docs/openapi.yaml#/components/schemas/PolicyEvaluation
+    authority: Human operator with policy evaluation authority.
+    invariants: >-
+      Validate matching class inputs and coherent weights. Compare quorum and approval ratios exactly under the
+      supplied rule. A sample evaluation creates no ballot, receipt, decision, adoption or policy edition.
+  policyReads:
+    operations: [listVotingPolicies, getVotingPolicy]
+    projection: Return visible editions of the single designated policy book with structured voting rules and exact links.
+    localEvidence: The seeded cooperative policy is an example rule for local verification.
+  preparation:
+    operationId: previewBallot
+    authority: A human operator with ballot management authority on the proposal's book.
+    invariants: Require the active deliberating candidate and its current base. Project class aggregates using the in-force policy at the evaluation instant.
+    eligibility: Count one verified seat per eligible membership holder in each chamber. An organization's verified representatives share its seat. Capital-weighted membership needs an explicit capital-interest record.
+    effects: Read-only. Individual membership, representation and vote data are absent from the wire result.
+  ballotLifecycle:
+    operations: [listBallots, openBallot, getBallot, castVote, getVoteReceipt, cancelBallot, finalizeBallot, listDecisions, getDecision]
+    record: Store the exact proposal candidate and policy edition at scheduling. Keep archived ballot state and exact outcomes after cancellation or finalization.
+    freeze: Once eligible, materialize the seat and representative records once from the opening instant. Keep the local gateway in sandbox mode.
+    cast: Authorize the human subject and verify current representation. Serialize acceptance with the ballot and enforce a unique seat and participant entitlement in PostgreSQL.
+    receipt: Show the submitting human their own private receipt. The wire projection omits the choice and other participants.
+    adoption: Record the outcome and any authorized adoption in one transaction. Validate the governing base and OGSM parent at effect. The isolated binding test fixture exercises the adoption path.

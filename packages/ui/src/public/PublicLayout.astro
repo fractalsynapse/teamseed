@@ -1,0 +1,41 @@
+---
+import { PrimaryNavigation } from './PrimaryNavigation';
+import { publicPageLinks, sitePath } from '../../../contracts/src/site.ts';
+import CorporateWordmark from './CorporateWordmark.astro';
+import PageFrame from '../PageFrame.astro';
+import './editorial.css';
+
+const { title } = Astro.props;
+const currentPath = Astro.url.pathname;
+---
+<PageFrame title={title}>
+    <header class="public-header frame">
+      <CorporateWordmark />
+      <PrimaryNavigation items={publicPageLinks} currentPath={currentPath} label="Primary" client:load />
+      <a href={sitePath('sign-in')} class="sign-in">Sign in</a>
+    </header>
+    <main id="main" class="frame"><slot /></main>
+    <footer class="public-footer frame">
+      <CorporateWordmark compact />
+      <PrimaryNavigation items={publicPageLinks} currentPath={currentPath} label="Footer" />
+    </footer>
+</PageFrame>
+
+<style is:global>
+  .frame { width: min(calc(100% - 32px), 1280px); margin-inline: auto; }
+  .public-header, .public-footer { display: flex; justify-content: space-between; align-items: center; gap: 24px; }
+  .public-header { min-height: 80px; border-bottom: 1px solid var(--divider); }
+  .public-footer { padding-block: 32px; border-top: 1px solid var(--divider); }
+  .public-navigation { display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: .875rem; }
+  .public-header .public-navigation a { color: var(--text); text-decoration: none; font-weight: 600; }
+  .public-header .public-navigation a:hover, .public-navigation a[aria-current='page'] { text-decoration: underline; }
+  .sign-in { display: grid; place-items: center; min-height: 44px; padding: 0 16px; color: var(--link); border: 1px solid; border-radius: 6px; background: var(--surface); text-decoration: none; font-weight: 650; white-space: nowrap; }
+  @media (max-width: 800px) {
+    .public-header { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding-block: 10px 18px; }
+    .public-header .public-navigation { grid-column: 1 / -1; grid-row: 2; }
+    .public-header .sign-in { grid-column: 2; grid-row: 1; }
+    .public-navigation { gap: 4px 10px; font-size: .75rem; }
+    .public-navigation a { display: inline-flex; align-items: center; min-height: 32px; }
+    .public-footer { display: grid; justify-content: start; gap: 8px; padding-block: 24px; }
+  }
+</style>

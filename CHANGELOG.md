@@ -8,6 +8,9 @@
 - Pin the sitemap, OpenAPI, and MCP contracts and add linked document reads, drafts, and citations across Astro, Hono, and MCP.
 - Add contract definitions for workspace knowledge exports, exact observation citations, and streamed Markdown downloads. Index the workflows, page bindings, and mockups together.
 
+- Deliver the local Teamseed workspace with governance drafting and review, cooperative ballots, publication, membership administration, and scoped API and MCP operations.
+- Add named filters, unread notice counts, strategy target comparisons, authored measurement instructions, and observation channel labels.
+
 ### Changed
 
 - Make agent guidance a generic, technology-neutral starter (#1).

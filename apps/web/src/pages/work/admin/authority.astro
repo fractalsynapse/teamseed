@@ -1,0 +1,88 @@
+---
+import { NamedPicker } from '../../../../../../packages/ui/src/work/NamedPicker.tsx';
+import { selectedOption } from '../../../named-picker.ts';
+import WorkspaceLayout from '../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
+import { RecordCommand } from '../../../../../../packages/ui/src/work/RecordCommand';
+import '../../../../../../packages/ui/src/work/record-command.css';
+import { expandPath } from '../../../../../../packages/contracts/src/path.ts';
+import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
+import { csrfForRequest } from '../../../../../../packages/access/src/browser-sessions.ts';
+import type { listAuthorityGrants } from '../../../../../../packages/access/src/authority.ts';
+import type { pageTeams } from '../../../../../../packages/workspace/src/teams.ts';
+import { apiEndpoint, fetchOperation } from '../../../api-client.ts';
+import { workspaceEntry } from '../../../workspace-entry.ts';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const entry = await workspaceEntry(Astro.request, Astro.url);
+if (entry.redirect) return Astro.redirect(entry.redirect);
+if (!entry.account?.capabilities.includes('authority:admin')) return Astro.rewrite('/404');
+const { account } = entry;
+const query = new URLSearchParams();
+for (const key of ['participantId', 'cursor']) {
+  const value = Astro.url.searchParams.get(key);
+  if (value) query.set(key, value);
+}
+const [response, teamsResponse] = await Promise.all([
+  fetchOperation(Astro.request, 'listAuthorityGrants', {}, query), fetchOperation(Astro.request, 'listTeams'),
+]);
+if (!response.ok || !teamsResponse.ok) return Astro.rewrite('/404');
+const grants: Awaited<ReturnType<typeof listAuthorityGrants>> = await response.json();
+const teams: Awaited<ReturnType<typeof pageTeams>> = await teamsResponse.json();
+const path = sitePath('admin-authority');
+const participant = query.get('participantId');
+const operation = 'listAuthorityParticipantOptions';
+const optionPath = apiEndpoint(operation);
+const names = new Map(await Promise.all([...new Set(grants.items.map((grant) => grant.participantId).concat(participant ?? []))]
+  .map(async (id) => [id, await selectedOption(Astro.request, operation, 'participantId', id, {}, { purpose: 'filter' })] as const)));
+const csrf = csrfForRequest(Astro.request) ?? '';
+const fields = {
+  'knowledge:read': 'Read knowledge', 'knowledge:draft': 'Draft documents', 'workspace:read': 'Open the workspace',
+  'search:read': 'Search', 'knowledge:export': 'Export knowledge', 'membership:admin': 'Administer memberships',
+  'authority:admin': 'Administer authority', 'identity:admin': 'Administer identity',
+};
+const choices = Object.entries(fields).filter(([capability]) => account.capabilities.includes(capability)).map(([value, label]) => ({ value, label }));
+---
+<WorkspaceLayout title="Authority" displayName={account.displayName} capabilities={account.capabilities}>
+  <a href={sitePath('administration')}>← Administration</a>
+  <h1>Authority</h1>
+  <p>Review and delegate permissions by participant and scope.</p>
+  {Astro.url.searchParams.has('saved') && <p role="status">Authority change recorded.</p>}
+  <form class="picker-filters" role="search" aria-label="Filter authority grants" action={path}>
+    <NamedPicker client:load name="participantId" label="Participant" placeholder="All participants"
+      selected={participant ? names.get(participant) ?? { id: participant, label: 'Unavailable participant' } : undefined} endpoint={`${optionPath}?purpose=filter`} allowClear submitFilter />
+    {participant && <a class="secondary-action" href={path}>Clear filter</a>}
+  </form>
+  <section class="authority-panel">
+    <h2>Human authority grants</h2>
+    <p>These grants cover Teamseed work. Manage organization representatives under <a href={sitePath('admin-memberships')}>Memberships</a>.</p>
+    <details><summary class="primary-action">Add grant</summary>
+      <h3>Add authority grant</h3>
+      <RecordCommand client:load endpoint={apiEndpoint('createAuthorityGrant')} csrf={csrf} next={`${path}?saved=1`}
+        fields={[{ name: 'participantId', label: 'Participant', kind: 'lookup', endpoint: `${optionPath}?purpose=grant` }, { name: 'teamId', label: 'Scope', kind: 'select', required: false,
+          choices: [{ value: '', label: 'Workspace' }, ...teams.items.map((team) => ({ value: team.id, label: team.name }))] },
+          { name: 'capabilities', label: 'Capabilities', kind: 'checkboxes', choices }, { name: 'reason', label: 'Grant reason', kind: 'textarea' }]}
+        actions={[{ label: 'Grant authority' }]} />
+    </details>
+    {grants.items.length ? <ul>{grants.items.map((grant) => <li>
+      <strong>{names.get(grant.participantId)?.label ?? grant.participantId}</strong><p>{teams.items.find(({ id }) => id === grant.teamId)?.name ?? (grant.teamId ?? 'Workspace')} · {grant.state}</p>
+      <p>{grant.capabilities.map((capability) => fields[capability as keyof typeof fields] ?? capability).join(', ')}</p>
+      {grant.state === 'active' && <details><summary>Revoke authority grant</summary>
+        <RecordCommand client:load endpoint={expandPath(apiEndpoint('revokeAuthorityGrant'), { grantId: grant.id })} csrf={csrf}
+          next={`${path}?saved=1`} input={{ expectedRevision: grant.revision }}
+          fields={[{ name: 'reason', label: 'Revocation reason', kind: 'textarea' }]} actions={[{ label: 'Revoke grant' }]} />
+      </details>}
+    </li>)}</ul> : <p>{participant ? 'No grants match this participant.' : 'No delegated grants are recorded.'}</p>}
+    {grants.nextCursor && <p><a href={`${path}?${new URLSearchParams({ ...Object.fromEntries(query), cursor: grants.nextCursor })}`}>Next page</a></p>}
+  </section>
+</WorkspaceLayout>
+
+<style>
+  .authority-panel { background: var(--surface); border: 1px solid var(--divider); border-radius: 10px; padding: clamp(16px, 2.5vw, 24px); }
+  .authority-panel h2 { margin-top: 0; }
+  .authority-panel :global(.record-command) { max-width: 540px; }
+  .authority-panel ul { list-style: none; padding: 0; }
+  .authority-panel li { border-block-start: 1px solid var(--divider); padding: 14px 0; }
+  .authority-panel li p { margin: 4px 0; color: var(--secondary); }
+  summary { padding: 8px 0; color: var(--link); cursor: pointer; }
+  summary.primary-action { width: fit-content; padding: 8px 14px; color: var(--on-primary); }
+</style>

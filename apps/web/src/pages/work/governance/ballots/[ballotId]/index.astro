@@ -1,0 +1,83 @@
+---
+import ProposalLayout from '../../../../../../../../packages/ui/src/work/ProposalLayout.astro';
+import VotingPolicySummary from '../../../../../../../../packages/ui/src/work/VotingPolicySummary.astro';
+import VotingTallies from '../../../../../../../../packages/ui/src/work/VotingTallies.astro';
+import ElectorateSummary from '../../../../../../../../packages/ui/src/work/ElectorateSummary.astro';
+import { RecordCommand } from '../../../../../../../../packages/ui/src/work/RecordCommand.tsx';
+import { BallotVote } from '../../../../../../../../packages/ui/src/work/BallotVote.tsx';
+import { ballotLabels } from '../../../../../../../../packages/ui/src/work/voting-labels.ts';
+import { membershipTime } from '../../../../../../../../packages/ui/src/work/membership-labels.ts';
+import '../../../../../../../../packages/ui/src/work/proposals.css';
+import '../../../../../../../../packages/ui/src/work/record-command.css';
+import { proposalDiscussionPath, sitePath } from '../../../../../../../../packages/contracts/src/site.ts';
+import { expandPath } from '../../../../../../../../packages/contracts/src/path.ts';
+import { csrfForRequest } from '../../../../../../../../packages/access/src/browser-sessions.ts';
+import type { getBallot } from '../../../../../../../../packages/governance/src/ballot-detail.ts';
+import { workspaceEntry } from '../../../../../workspace-entry.ts';
+import { fetchOperation, apiEndpoint } from '../../../../../api-client.ts';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const entry = await workspaceEntry(Astro.request, Astro.url);
+if (entry.redirect) return Astro.redirect(entry.redirect);
+if (!entry.account) return Astro.rewrite('/404');
+const ballotId = Astro.params.ballotId ?? '';
+const response = await fetchOperation(Astro.request, 'getBallot', { ballotId });
+if (!response.ok) return Astro.rewrite('/404');
+const detail: Awaited<ReturnType<typeof getBallot>> = await response.json();
+const { ballot, candidate, policy, electorate, finalizationPreview } = detail;
+const csrf = csrfForRequest(Astro.request) ?? '';
+const bind = (operation: string) => expandPath(apiEndpoint(operation), { ballotId });
+const decisionPath = ballot.decisionId ? sitePath('decision', { decisionId: ballot.decisionId }) : undefined;
+const proposalPath = sitePath('proposal', { proposalId: ballot.proposalId });
+---
+<ProposalLayout title="Review ballot" displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="ballots">
+  <header slot="header" class="proposal-header">
+    <a href={sitePath('ballots')}>← Ballots</a>
+    <h1>Review ballot</h1>
+    <p>{candidate.title} · Candidate v{candidate.number} · {ballot.state === 'scheduled' ? `Opens ${membershipTime(ballot.opensAt)}` : `Closes ${membershipTime(ballot.closesAt)}`}</p>
+    <span class="proposal-status">{ballotLabels[ballot.state]}</span>
+    {ballot.mode === 'sandbox' && <span class="proposal-status">Sandbox</span>}
+  </header>
+  <div class="ballot-grid">
+    <section class="proposal-panel subject" aria-label="What you’re voting on">
+      <h2>What you’re voting on</h2>
+      <div class="candidate"><strong><a href={candidate.path}>{candidate.title} · v{candidate.number}</a></strong><p>{candidate.summary}</p></div>
+      <div class="proposal-views"><a href={`${candidate.path}?tab=changes`}>Review document changes</a>
+        <a href={proposalDiscussionPath(ballot.proposalId, candidate.id)}>Read arguments for and against</a></div>
+    </section>
+    <section class="proposal-panel voting" aria-label="Your vote">
+      <h2>Your vote</h2>
+      <BallotVote client:load {detail} endpoint={bind('castVote')} {csrf} receiptTemplate={sitePath('vote-receipt', { ballotId, receiptId: 'RECEIPT_ID' })} />
+      {decisionPath && <a href={decisionPath}>Read the decision</a>}
+    </section>
+    <div class="policy"><VotingPolicySummary title="How votes count" rules={policy.rules} stateLabel={policy.title} exactPath={policy.path} /></div>
+    {electorate && <ElectorateSummary {electorate} />}
+    {finalizationPreview && <>
+      <VotingTallies title="Frozen tally" tally={finalizationPreview} />
+      <section class="proposal-panel" aria-label="Review finalization">
+        <h2>Decision to record</h2>
+        {ballot.effectiveAtIfAdopted && <p>Effective if adopted · {membershipTime(ballot.effectiveAtIfAdopted)}</p>}
+        <RecordCommand client:load endpoint={bind('finalizeBallot')} {csrf}
+          input={{ candidateVersionId: candidate.id, policyVersionId: policy.id }} followResultPath actions={[{ label: 'Finalize ballot' }]} />
+      </section>
+    </>}
+    {entry.account.capabilities.includes('ballots:manage') && electorate && ['scheduled', 'open'].includes(ballot.state) &&
+      <section class="proposal-panel"><details><summary>Cancel ballot</summary>
+        <p>Cancellation returns the proposal to deliberation. Voters keep their private receipts.</p>
+        <RecordCommand client:load endpoint={bind('cancelBallot')} {csrf} input={{ candidateVersionId: candidate.id }}
+          next={proposalPath} fields={[{ name: 'reason', label: 'Reason for cancellation', kind: 'textarea' }]} actions={[{ label: 'Confirm cancellation' }]} />
+      </details></section>}
+  </div>
+</ProposalLayout>
+<style>
+  .ballot-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .policy { grid-column: 1; }
+  h2 { margin-top: 0; }
+  .candidate { padding: 14px; background: var(--positive-tint); border-radius: 8px; }
+  .candidate p { margin-bottom: 0; }
+  .voting { grid-column: 2; grid-row: span 2; }
+  .voting :global(.capacity) { display: flex; padding: 12px; border: 1px solid var(--control-border); border-radius: 6px; margin-top: 8px; align-items: start; }
+  .voting :global(.capacity input) { width: auto; min-height: 0; }
+  .voting :global(.capacity span) { display: block; }
+  @media (max-width: 850px) { .ballot-grid { display: flex; flex-direction: column; align-items: stretch; } }
+</style>

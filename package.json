@@ -3,29 +3,52 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24.0.0" },
+  "engines": {
+    "node": ">=24.0.0"
+  },
   "scripts": {
     "dev": "astro dev",
     "check:contracts": "node scripts/check-contracts.mjs",
     "build": "npm run check:contracts && astro build",
-    "start": "node dist/server/entry.mjs",
-    "test": "npm run check:contracts && node --test tests/*.test.mjs"
+    "start": "node scripts/start.ts",
+    "test": "npm run check:contracts && npm run check:types && npm run check:source && npm run test:unit",
+    "test:acceptance:http": "node --test tests/acceptance/*.test.ts",
+    "test:acceptance:browser": "playwright test",
+    "check:source": "node scripts/check-source-size.mjs",
+    "check:types": "tsc -p tsconfig.json",
+    "test:unit": "node --test packages/*/tests/*.unit.test.ts",
+    "test:integration": "node --test packages/*/tests/*.integration.test.ts"
   },
   "dependencies": {
     "@astrojs/node": "11.1.15",
-    "@astrojs/preact": "6.1.6",
+    "@astrojs/react": "7.1.9",
+    "@fontsource-variable/geist": "5.3.0",
+    "@fontsource-variable/space-grotesk": "5.3.0",
+    "@hono/node-server": "2.1.11",
     "@modelcontextprotocol/server": "2.4.0",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
     "astro": "7.4.14",
+    "cordis": "4.0.0-rc.14",
+    "diff": "9.0.0",
     "hono": "4.13.23",
     "jose": "6.2.19",
     "markdown-it": "15.0.3",
     "openid-client": "6.9.1",
-    "preact": "11.2.0",
+    "pg": "8.23.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "sirv": "3.0.2",
     "yaml": "2.9.1"
   },
   "devDependencies": {
-    "@modelcontextprotocol/client": "2.4.0"
+    "@modelcontextprotocol/client": "2.4.0",
+    "@playwright/test": "1.65.2",
+    "@types/markdown-it": "14.2.0",
+    "@types/node": "24.19.4",
+    "@types/pg": "8.23.1",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "typescript": "7.0.2"
   }
 }

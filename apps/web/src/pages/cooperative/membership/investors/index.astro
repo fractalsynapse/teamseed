@@ -1,0 +1,52 @@
+---
+import MarkdownIt from 'markdown-it';
+import approved from '../../../../../../../docs/mockups/cooperative/membership/investors/copy.md?raw';
+import PublicLayout from '../../../../../../../packages/ui/src/public/PublicLayout.astro';
+import { InquiryForm } from '../../../../../../../packages/ui/src/public/InquiryForm';
+import '../../../../../../../packages/ui/src/public/inquiry.css';
+import { sitePath } from '../../../../../../../packages/contracts/src/site.ts';
+import { prepareInquiry } from '../../../../inquiry-proof.ts';
+import { apiEndpoint } from '../../../../api-client.ts';
+
+const csrf = prepareInquiry(Astro);
+const [introduction, pageSections] = approved.split(/^## Investor page copy\s*$/m)[1].split(/^## Mini prospectus\s*$/m)[0]
+  .split(/^\*\*Download mini prospectus \(PDF\)\*\*\s*$/m);
+const [lead, ...sections] = introduction.trim().split(/^### /m);
+const title = lead.match(/^# (.+)/)?.[1] ?? '';
+const description = lead.replace(/^# .+\n/, '').trim();
+const inquiryName = 'Start an investor conversation';
+const inquiryText = pageSections.trim().split('\n\n').find((paragraph) => paragraph.startsWith('Ask us about')) ?? '';
+const markdown = new MarkdownIt({ html: false });
+---
+<PublicLayout title={title}>
+  <section class="editorial-section investor-lead">
+    <a class="editorial-action" href={sitePath('membership')}>← Membership</a>
+    <h1 class="editorial-title">{title}</h1>
+    <div class="editorial-lede" set:html={markdown.render(description)} />
+    <div class="editorial-actions">
+      <a class="primary-action" href={sitePath('investor-prospectus')}>Download mini prospectus (PDF)</a>
+      <a class="editorial-action" href="#inquiry">Jump to inquiry</a>
+    </div>
+  </section>
+  <div class="investor-layout">
+    <div>{sections.map((section) => <section class="editorial-section investor-section" set:html={markdown.render(`## ${section.trim()}`)} />)}</div>
+    <section id="inquiry" tabindex="-1" class="investor-inquiry">
+      <h2>{inquiryName}</h2>
+      <p>{inquiryText}</p>
+      <InquiryForm client:load title={inquiryName} endpoint={apiEndpoint('submitPublicInquiry')} csrf={csrf} topic="investor" />
+    </section>
+  </div>
+</PublicLayout>
+
+<style>
+  .investor-lead { padding-bottom: 26px; }
+  .investor-lead h1 { margin-top: 18px; }
+  .investor-layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: clamp(20px, 4vw, 56px); align-items: start; margin-bottom: 48px; }
+  .investor-section { border-top: 1px solid var(--divider); padding-block: 16px; }
+  .investor-section :global(h2), .investor-inquiry h2 { margin: 0; font-size: clamp(1.45rem, 4vw, 2rem); }
+  .investor-section :global(p), .investor-inquiry p { color: var(--secondary); }
+  .investor-inquiry { background: var(--surface); border: 1px solid var(--divider); border-radius: 10px; padding: clamp(16px, 3vw, 24px); }
+  .investor-inquiry :global(.inquiry-form) { padding: 0; border: 0; }
+  .investor-inquiry :global(.inquiry-confirmed) { padding: 16px; }
+  @media (max-width: 760px) { .investor-layout { grid-template-columns: 1fr; } }
+</style>

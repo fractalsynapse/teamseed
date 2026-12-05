@@ -1,0 +1,38 @@
+---
+import WorkspaceLayout from '../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
+import RecordRows from '../../../../../../packages/ui/src/work/RecordRows.astro';
+import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
+import type { getTeam } from '../../../../../../packages/workspace/src/teams.ts';
+import type { LibraryPage } from '../../../../../../packages/knowledge/src/library.ts';
+import { fetchOperation } from '../../../api-client.ts';
+import { workspaceEntry } from '../../../workspace-entry.ts';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const entry = await workspaceEntry(Astro.request, Astro.url);
+if (entry.redirect) return Astro.redirect(entry.redirect);
+if (!entry.account) return Astro.rewrite('/404');
+const teamId = Astro.params.teamId!;
+const scope = new URLSearchParams({ teamId });
+const [teamResponse, booksResponse] = await Promise.all([
+  fetchOperation(Astro.request, 'getTeam', { teamId }),
+  fetchOperation(Astro.request, 'listDocuments', {}, new URLSearchParams({ teamId, limit: '8' })),
+]);
+if (!teamResponse.ok || !booksResponse.ok) return Astro.rewrite('/404');
+const team: ReturnType<typeof getTeam> = await teamResponse.json();
+const books: LibraryPage = await booksResponse.json();
+---
+<WorkspaceLayout title={team.name} displayName={entry.account.displayName}>
+  <a href={sitePath('workspace')}>← Home</a>
+  <div class="team-heading">
+    <div><h1>{team.name}</h1><p>{team.description}</p></div>
+    <a class="secondary-action" href={`${sitePath('search')}?${scope}`}>Search {team.name}</a>
+  </div>
+  <RecordRows heading={`${team.name} documents`} empty="This team has no documents in force." items={books.items.map((book) => ({ title: book.title, path: book.path, caption: 'Document in force' }))}
+    action={{ label: 'Browse in Knowledge', href: `${sitePath('knowledge')}?${scope}` }} />
+</WorkspaceLayout>
+
+<style>
+  .team-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; margin: 18px 0; gap: 8px 24px; }
+  .team-heading h1, .team-heading p { margin: 0; }
+  .team-heading p { color: var(--secondary); margin-top: 8px; }
+</style>

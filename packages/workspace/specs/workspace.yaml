@@ -1,0 +1,17 @@
+title: Teamseed workspace service
+interfaces:
+  getWorkHome:
+    input: Verified participant and current authority
+    result: Available personal work and newest exact resume path
+    visibility: Apply team and record policy before selecting tasks.
+  pageTeams:
+    input: Verified participant, cursor, and limit
+    result: Visible teams and a cursor bound to the current participant and team scope
+  getTeam:
+    input: Verified participant and team ID
+    result: Authorized team with its canonical path
+  search:
+    input: Verified participant, query, record kind, team, edition mode, and paging
+    result: Authorized documents, proposals, decisions, and measures with record paths and state labels
+    visibility: Match and paginate after applying record visibility. A hidden scope returns the same result as an unknown scope.
+    edition: Apply the edition filter to document results. Other record kinds retain their own lifecycle.

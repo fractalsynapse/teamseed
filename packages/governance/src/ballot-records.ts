@@ -1,0 +1,52 @@
+import type { Principal } from '../../access/src/principal.ts';
+import { membershipPage, type PageInput } from '../../access/src/membership/records.ts';
+import { sitePath } from '../../contracts/src/site.ts';
+import { readBooks } from '../../knowledge/src/books.ts';
+import { unavailableRecord } from '../../runtime/src/problem.ts';
+import { canWriteProposal, type Executor } from './proposal-records.ts';
+
+export type BallotState = 'scheduled' | 'open' | 'closed' | 'finalized' | 'cancelled';
+export type BallotRow = {
+  id: string; document_id: string; proposal_id: string; candidate_version_id: string; policy_version_id: string;
+  opens_at: Date; closes_at: Date; effective_at_if_adopted: Date | null; terminal_state: 'finalized' | 'cancelled' | null;
+  snapshot_recorded_at: Date | null; mode: 'sandbox' | 'binding'; created_at: Date; decision_id: string | null;
+};
+
+export function ballotState(row: BallotRow, at: Date): BallotState {
+  return row.terminal_state ?? (at < row.opens_at ? 'scheduled' : at < row.closes_at ? 'open' : 'closed');
+}
+
+export function projectBallot(row: BallotRow, at: Date) {
+  return { id: row.id, proposalId: row.proposal_id, candidateVersionId: row.candidate_version_id, policyVersionId: row.policy_version_id,
+    opensAt: row.opens_at.toISOString(), closesAt: row.closes_at.toISOString(), effectiveAtIfAdopted: row.effective_at_if_adopted?.toISOString() ?? null,
+    state: ballotState(row, at), decisionId: row.decision_id, path: sitePath('ballot', { ballotId: row.id }), mode: row.mode };
+}
+
+export async function ballotById(db: Executor, actor: Principal, id: string, capability: string, at: Date, lock = false) {
+  if (actor.kind !== 'human') throw unavailableRecord();
+  const { rows: [row] } = await db.query<BallotRow>(`SELECT b.* FROM ballots b JOIN governance_books document ON document.id = b.document_id
+    WHERE b.id = $1 AND document.workspace_id = $2 ${lock ? 'FOR UPDATE OF b' : ''}`, [id, actor.workspaceId]);
+  if (!row) throw unavailableRecord();
+  const snapshot = await readBooks(db, actor, at);
+  const book = snapshot.book(row.document_id);
+  const candidate = snapshot.exact(row.document_id, row.candidate_version_id);
+  if (!candidate || !canWriteProposal(actor, book, capability)) throw unavailableRecord();
+  return { row, snapshot, book, candidate };
+}
+
+export async function listBallots(db: Executor, actor: Principal, input: PageInput & { state?: BallotState }, at = new Date()) {
+  const snapshot = await readBooks(db, actor, at);
+  const documents = [...snapshot.books.values()].filter((book) => canWriteProposal(actor, book, 'ballots:read')).map(({ id }) => id);
+  return membershipPage(db, actor, input, ['ballots', input.state ?? null, documents], async (after, limit) => {
+    const { rows } = await db.query<BallotRow>(`WITH visible AS (
+      SELECT b.*, COALESCE(b.terminal_state, CASE WHEN $4 < b.opens_at THEN 'scheduled' WHEN $4 < b.closes_at THEN 'open' ELSE 'closed' END) AS stage
+      FROM ballots b WHERE b.document_id = ANY($1::text[])
+    ), ranked AS (SELECT *, CASE stage WHEN 'open' THEN 0 WHEN 'scheduled' THEN 1 ELSE 2 END AS priority
+      FROM visible WHERE $3::text IS NULL OR stage = $3)
+    SELECT b.* FROM ranked b LEFT JOIN ranked previous ON previous.id = $2
+    WHERE previous.id IS NULL OR b.priority > previous.priority OR (b.priority = previous.priority
+      AND (b.created_at, b.id COLLATE "C") < (previous.created_at, previous.id COLLATE "C"))
+    ORDER BY b.priority, b.created_at DESC, b.id COLLATE "C" DESC LIMIT $5`, [documents, after, input.state ?? null, at, limit]);
+    return rows.map((row) => projectBallot(row, at));
+  });
+}

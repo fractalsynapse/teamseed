@@ -1,0 +1,51 @@
+---
+import ProposalLayout from '../../../../../../../packages/ui/src/work/ProposalLayout.astro';
+import GovernanceRows from '../../../../../../../packages/ui/src/work/GovernanceRows.astro';
+import CollectionPager from '../../../../../../../packages/ui/src/work/CollectionPager.astro';
+import { ballotLabels } from '../../../../../../../packages/ui/src/work/voting-labels.ts';
+import { membershipTime } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
+import '../../../../../../../packages/ui/src/work/proposals.css';
+import '../../../../../../../packages/ui/src/work/record-command.css';
+import { sitePath } from '../../../../../../../packages/contracts/src/site.ts';
+import type { listBallots } from '../../../../../../../packages/governance/src/ballot-records.ts';
+import type { getBallot } from '../../../../../../../packages/governance/src/ballot-detail.ts';
+import { workspaceEntry } from '../../../../workspace-entry.ts';
+import { fetchOperation } from '../../../../api-client.ts';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const entry = await workspaceEntry(Astro.request, Astro.url);
+if (entry.redirect) return Astro.redirect(entry.redirect);
+if (!entry.account) return Astro.rewrite('/404');
+const path = sitePath('ballots');
+const state = Astro.url.searchParams.get('state');
+const cursor = Astro.url.searchParams.get('cursor');
+const filter = new URLSearchParams(state ? { state } : {});
+const query = new URLSearchParams({ ...Object.fromEntries(filter), ...(cursor ? { cursor } : {}), limit: '8' });
+const result = await fetchOperation(Astro.request, 'listBallots', {}, query);
+if (!result.ok) return Astro.rewrite('/404');
+const page: Awaited<ReturnType<typeof listBallots>> = await result.json();
+const items = await Promise.all(page.items.map(async (ballot) => {
+  const response = await fetchOperation(Astro.request, 'getBallot', { ballotId: ballot.id });
+  const detail: Awaited<ReturnType<typeof getBallot>> | undefined = response.ok ? await response.json() : undefined;
+  const date = ballot.state === 'scheduled' ? ballot.opensAt : ballot.closesAt;
+  const time = `${{ scheduled: 'Opens', open: 'Closes', closed: 'Closed', finalized: 'Closed', cancelled: 'Scheduled close' }[ballot.state]} ${membershipTime(date)}`;
+  return { label: detail?.candidate.title ?? 'Review ballot', path: ballot.path, status: ballotLabels[ballot.state], state: ballot.state,
+    caption: [detail && `Candidate v${detail.candidate.number}`, time, ballot.mode === 'sandbox' && 'Sandbox'].filter(Boolean).join(' · '),
+    decisionPath: ballot.decisionId ? sitePath('decision', { decisionId: ballot.decisionId }) : undefined };
+}));
+const sets = [{ title: 'Open for voting', selector: (state: string) => state === 'open' },
+  { title: 'Scheduled', selector: (state: string) => state === 'scheduled' },
+  { title: 'Past ballots', selector: (state: string) => state !== 'open' && state !== 'scheduled' }];
+---
+<ProposalLayout title="Ballots" displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="ballots">
+  <header slot="header" class="proposal-header"><h1>Ballots</h1><p>Open a ballot to see the candidate and how your vote counts.</p></header>
+  <form action={path} class="record-command collection-filter" aria-label="Filter ballots">
+    <label>Ballot state<select name="state"><option value="">All ballot states</option>
+      {Object.entries(ballotLabels).map(([key, label]) => <option value={key} selected={key === state}>{label}</option>)}
+    </select></label>
+    <button class="secondary-action" type="submit">Filter</button>{state && <a href={path}>Clear filters</a>}
+  </form>
+  {sets.filter((set) => !state || set.selector(state)).map((set) =>
+    <GovernanceRows title={set.title} items={items.filter((item) => set.selector(item.state))} empty="No ballots match this page." />)}
+  <CollectionPager {path} {filter} {cursor} nextCursor={page.nextCursor} label="Ballot pages" />
+</ProposalLayout>

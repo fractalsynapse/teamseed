@@ -1,0 +1,32 @@
+---
+import { sitePath } from '../../../contracts/src/site.ts';
+import type { readHistory } from '../../../knowledge/src/history.ts';
+import type { BookEdition } from '../../../knowledge/src/projection.ts';
+import WorkspaceLayout from './WorkspaceLayout.astro';
+
+interface Props { edition: BookEdition; page: Awaited<ReturnType<typeof readHistory>> }
+const { edition, page } = Astro.props;
+const documentPath = sitePath('document', { documentId: edition.documentId });
+const next = page.nextCursor ? `${documentPath}?${new URLSearchParams({ tab: 'versions', cursor: page.nextCursor })}` : undefined;
+---
+<WorkspaceLayout title={`Version history · ${edition.title}`}>
+  <a href={documentPath}>← {edition.title}</a>
+  <h1>Version history</h1>
+  <ul class="history">
+    {page.items.map((item) => <li>
+      <div><h2><a href={item.path}>Version {item.number}</a></h2><p>{item.summary}</p></div>
+      <span>{item.status === 'in_force' ? 'In force' : item.status[0].toUpperCase() + item.status.slice(1)}</span>
+      {item.parentVersionId && <a href={`${item.path}?tab=changes`}>Compare</a>}
+    </li>)}
+  </ul>
+  {next && <a href={next}>More versions</a>}
+</WorkspaceLayout>
+
+<style>
+  h1 { font-size: clamp(2.2rem, 4vw, 3.5rem); margin-block: 16px; }
+  .history { padding: 0; list-style: none; border: 1px solid var(--divider); background: var(--surface); border-radius: 10px; }
+  li { display: flex; align-items: baseline; gap: 18px; min-width: 0; padding: 16px; border-bottom: 1px solid var(--divider); }
+  li:last-child { border: 0; }
+  li div { flex: 1; } h2 { margin: 0; font-size: 1.125rem; } p { margin: 8px 0 0; color: var(--secondary); }
+  @media (max-width: 620px) { li { flex-wrap: wrap; gap: 12px; } li div { flex-basis: 100%; } }
+</style>

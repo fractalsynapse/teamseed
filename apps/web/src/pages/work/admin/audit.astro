@@ -1,0 +1,34 @@
+---
+import WorkspaceLayout from '../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
+import AuditEvents from '../../../../../../packages/ui/src/work/AuditEvents.astro';
+import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
+import type { listAuditEvents } from '../../../../../../packages/governance/src/argument-audit.ts';
+import { fetchOperation } from '../../../api-client.ts';
+import { workspaceEntry } from '../../../workspace-entry.ts';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const entry = await workspaceEntry(Astro.request, Astro.url);
+if (entry.redirect) return Astro.redirect(entry.redirect);
+if (!entry.account?.capabilities.includes('audit:read')) return Astro.rewrite('/404');
+const query = new URLSearchParams({ limit: '15' });
+const cursor = Astro.url.searchParams.get('cursor');
+if (cursor) query.set('cursor', cursor);
+const response = await fetchOperation(Astro.request, 'listAuditEvents', {}, query);
+if (!response.ok) return Astro.rewrite('/404');
+const page: Awaited<ReturnType<typeof listAuditEvents>> = await response.json();
+const path = sitePath('admin-audit');
+---
+<WorkspaceLayout title="Audit" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
+  <a href={sitePath('administration')}>← Administration</a>
+  <h1>Audit</h1>
+  <p>Review recorded actions and their exact record references.</p>
+  <AuditEvents events={page.items} />
+  {(cursor || page.nextCursor) && <nav aria-label="Audit pages">
+    {cursor && <a class="secondary-action" href={path}>First page</a>}
+    {page.nextCursor && <a class="secondary-action" href={`${path}?${new URLSearchParams({ cursor: page.nextCursor })}`}>Next page</a>}
+  </nav>}
+</WorkspaceLayout>
+
+<style>
+  nav { display: flex; gap: 12px; margin-top: 16px; }
+</style>

@@ -1,0 +1,29 @@
+---
+import type { ComponentProps } from 'react';
+import WorkspaceLayout from './WorkspaceLayout.astro';
+import { DraftEditor } from './DraftEditor';
+import { sitePath } from '../../../contracts/src/site.ts';
+import './draft-editor.css';
+
+interface Props {
+  title: string;
+  editor: ComponentProps<typeof DraftEditor>;
+  account?: { displayName: string; capabilities: string[] };
+  back?: { path: string; label: string };
+}
+const { title, editor, account, back } = Astro.props;
+---
+<WorkspaceLayout title={title} displayName={account?.displayName} capabilities={account?.capabilities}>
+  <a class="back" href={back?.path ?? (editor.current ? sitePath('document', { documentId: editor.current.documentId }) : sitePath('knowledge'))}>← {back?.label ?? editor.current?.title ?? 'Knowledge'}</a>
+  <h1>{title}</h1>
+  {!editor.current && !editor.candidate && <p>Start a first edition in Knowledge.</p>}
+  {editor.candidate && <p>Editing candidate v{editor.candidate.number}. Saving creates a separate edition.</p>}
+  {editor.current && <p>Governing base <a href={editor.current.path}>version {editor.current.number}</a>.</p>}
+  <DraftEditor {...editor} client:load />
+</WorkspaceLayout>
+
+<style>
+  .back { font-size: .875rem; font-weight: 650; }
+  h1 { margin: 16px 0; font-size: clamp(2.3rem, 4.5vw, 3.75rem); letter-spacing: -.04em; }
+  p { color: var(--secondary); margin: 0 0 20px; }
+</style>

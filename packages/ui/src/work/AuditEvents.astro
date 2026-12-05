@@ -1,0 +1,73 @@
+---
+import { membershipTime } from './membership-labels.ts';
+import { sitePath } from '../../../contracts/src/site.ts';
+
+type Event = { id: string; event: string; actorId: string; result: string; occurredAt: string; onBehalfOfId: string | null; reason?: string;
+  target: { kind: string; id: string; versionId?: string } };
+interface Props { events: Event[] }
+const { events } = Astro.props;
+const moderationLabels = new Map([['argument.visibility_changed', 'Argument'], ['argument_comment.visibility_changed', 'Comment thread']]);
+const eventLabels: Record<string, string> = {
+  'proposal.candidate_saved': 'Candidate draft saved', 'proposal.candidate_replaced': 'Candidate replaced',
+  'proposal.review_stage_changed': 'Proposal review stage changed', 'ballot.created': 'Ballot prepared',
+  'ballot.cancelled': 'Ballot cancelled', 'ballot.finalized': 'Ballot finalized',
+  'publication.published': 'Public edition published', 'publication.withdrawn': 'Public edition withdrawn',
+  'measure.registered': 'Strategy measure registered', 'observation.recorded': 'Observation recorded', 'progress_update.recorded': 'Progress update recorded',
+  'agent_grant.created': 'Agent grant issued', 'agent_grant.revoked': 'Agent grant revoked',
+  'authority_grant.created': 'Authority grant issued', 'authority_grant.revoked': 'Authority grant revoked',
+  'membership.decided': 'Membership decision recorded', 'identity_connection.changed': 'Identity connection changed',
+  'identity_connection.checked': 'Broker sign-in checked',
+};
+const eventTitle = (event: Event) => moderationLabels.has(event.event)
+  ? `${moderationLabels.get(event.event)} visibility ${event.result === 'restricted' ? 'restricted' : 'restored'}` : eventLabels[event.event] ?? event.event;
+function targetPath({ kind, id, versionId }: Event['target']) {
+  switch (kind) {
+    case 'proposal': return `${sitePath('proposal-review', { proposalId: id })}${versionId ? '?' + new URLSearchParams({ candidateVersionId: versionId }) : ''}`;
+    case 'ballot': return sitePath('ballot', { ballotId: id });
+    case 'decision': return sitePath('decision', { decisionId: id });
+    case 'measure': return sitePath('measure', { measureId: id });
+    case 'membership': return sitePath('admin-member', { membershipId: id });
+  }
+}
+---
+<section class="audit-events" aria-label="Recent events">
+  <h2>Recent events</h2>
+  {events.length ? <ul>{events.map((event) => {
+    const path = targetPath(event.target);
+    return <li>
+    <details>
+      <summary>
+        <strong>{eventTitle(event)}</strong>
+        <span class="event-date"><time datetime={event.occurredAt}>{membershipTime(event.occurredAt)}</time>
+          <span>{event.actorId}{event.onBehalfOfId ? ` · on behalf of ${event.onBehalfOfId}` : ''}</span></span>
+      </summary>
+      <dl>
+        <div><dt>Event ID</dt><dd>{event.id}</dd></div>
+        <div><dt>Result</dt><dd>{event.result}</dd></div>
+        <div><dt>Record</dt><dd>{path ? <a href={path}>{event.target.id}</a> : event.target.id}</dd></div>
+        {event.target.versionId && <div><dt>Record revision</dt><dd>{event.target.versionId}</dd></div>}
+        {event.reason && <div><dt>Reason</dt><dd>{event.reason}</dd></div>}
+      </dl>
+    </details>
+  </li>;})}</ul> : <p>No events are available.</p>}
+</section>
+
+<style>
+  .audit-events { background: var(--surface); border: 1px solid var(--divider); border-radius: 10px; padding: clamp(16px, 2.5vw, 24px); }
+  h2, ul { margin: 0; }
+  ul { list-style: none; padding: 0; margin-top: 16px; }
+  li { border-top: 1px solid var(--divider); }
+  summary { display: grid; grid-template-columns: minmax(0, 1fr) auto 14px; gap: 8px 16px; align-items: center; padding: 14px 0; cursor: pointer; color: var(--link); }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: '+'; justify-self: end; }
+  details[open] summary::after { content: '−'; }
+  .event-date { display: grid; gap: 4px; color: var(--secondary); font-size: .9rem; }
+  dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 0; padding-bottom: 14px; }
+  dt { color: var(--secondary); font-size: .85rem; }
+  dd { margin: 6px 0 0; overflow-wrap: anywhere; }
+  @media (max-width: 640px) {
+    summary { grid-template-columns: minmax(0, 1fr) 14px; }
+    summary::after { grid-row: 1; grid-column: 2; }
+    dl { grid-template-columns: 1fr; }
+  }
+</style>

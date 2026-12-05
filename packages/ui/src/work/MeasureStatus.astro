@@ -1,0 +1,15 @@
+---
+import type { ComparisonStatus } from '../../../contracts/src/measure-target.ts';
+import { comparisonStatusLabels } from './measure-labels.ts';
+interface Props { status: ComparisonStatus }
+const { status } = Astro.props;
+const tone = status === 'within_target' ? 'positive' :
+  ['above_target', 'below_target', 'outside_target'].includes(status) ? 'attention' : 'neutral';
+---
+<span class:list={['measure-status', tone]}>{comparisonStatusLabels[status]}</span>
+
+<style>
+  .measure-status { display: inline-block; width: fit-content; padding: 4px 8px; border-radius: 4px; background: var(--subtle); color: var(--secondary); font-size: .8125rem; font-weight: 650; }
+  .positive { background: var(--positive-tint); color: var(--primary); }
+  .attention { background: var(--attention-tint); color: var(--attention-text); }
+</style>

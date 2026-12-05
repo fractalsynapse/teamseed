@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { test } from 'node:test';
+import { createPool } from '../../runtime/src/postgres.ts';
+import { supplierFixture } from '../../knowledge/src/fixtures.ts';
+import type { Principal } from '../src/principal.ts';
+import { acceptInvitation, createInvitation, getInvitation, revokeInvitation } from '../src/membership/invitations.ts';
+import { accountMemberships, listMemberships } from '../src/membership/memberships.ts';
+import { createRepresentation, listRepresentativeOptions, listRepresentations } from '../src/membership/representations.ts';
+import { recordPlatfolioActivity } from '../src/membership/activity.ts';
+
+const skip = process.env.TEAMSEED_ISOLATED_ACCEPTANCE !== '1';
+const operator: Principal = { id: 'governance-operator', workspaceId: supplierFixture().workspace, kind: 'human', teamIds: [], capabilities: ['membership:admin'] };
+const customer = { ...operator, id: 'customer-delegate', capabilities: ['account:read', 'account:write'] };
+
+test('investor invitations are hidden from other participants and reject expiry and revocation', { skip }, async () => {
+  const pool = createPool();
+  try {
+    const now = new Date();
+    const email = 'customer-delegate@example.invalid';
+    const old = await createInvitation(pool, operator, { email, class: 'investor' }, randomUUID(), new Date(now.getTime() - 9 * 86400_000));
+    await assert.rejects(getInvitation(pool, operator, old.id, now), { status: 404 });
+    assert.equal((await getInvitation(pool, customer, old.id, now)).state, 'expired');
+    await assert.rejects(acceptInvitation(pool, customer, old.id, { expectedRevision: old.revision }, randomUUID(), now), { status: 409 });
+    const issue = await createInvitation(pool, operator, { email, class: 'investor' }, randomUUID(), now);
+    const duplicate = await createInvitation(pool, operator, { email, class: 'investor' }, randomUUID(), now);
+    assert.notEqual(issue.id, old.id);
+    assert.equal(duplicate.id, issue.id);
+    const key = randomUUID();
+    const revision = { expectedRevision: issue.revision };
+    const revoked = await revokeInvitation(pool, operator, issue.id, revision, key, now);
+    assert.equal(revoked.state, 'revoked');
+    assert.deepEqual(await revokeInvitation(pool, operator, issue.id, revision, key, now), revoked);
+    await assert.rejects(acceptInvitation(pool, customer, revoked.id, { expectedRevision: revoked.revision }, randomUUID(), now), { status: 409 });
+  } finally {
+    await pool.end();
+  }
+});
+
+test('organization membership is reported separately from verified representation and write scope', { skip }, async () => {
+  const pool = createPool();
+  try {
+    const { items: [holder] } = await listMemberships(pool, operator, { class: 'supplier' });
+    assert.equal(holder.organizationId, 'org_fixture_supplier');
+    const { items: [person] } = await listRepresentations(pool, operator, { membershipId: holder.id });
+    assert.equal(person.participantId, 'supplier-delegate');
+    assert.deepEqual((await listRepresentativeOptions(pool, operator, holder.id, {})).items, []);
+    await assert.rejects(listRepresentativeOptions(pool, operator, holder.id, { participantId: person.participantId }), { status: 404 });
+    assert.equal((await accountMemberships(pool, customer)).some((item) => item.id === holder.id), false);
+    await assert.rejects(createRepresentation(pool, operator, {
+      membershipId: holder.id, participantId: customer.id, reason: 'An unrelated person cannot represent this organization.',
+    }, randomUUID()), { status: 409 });
+  } finally {
+    await pool.end();
+  }
+});
+
+test('representative options require a visible person and verification from the membership source', { skip }, async () => {
+  const pool = createPool();
+  const transaction = await pool.connect();
+  const id = 'employee-author';
+  try {
+    await transaction.query('BEGIN');
+    const membership = 'mem_fixture_supplier';
+    const organization = 'org_fixture_supplier';
+    await transaction.query(`INSERT INTO verified_organization_roles (organization_id, participant_id, evidence_ref, verified_at, verified_source)
+      VALUES ($1,$2,'proof_fixture',now(),'investor_admission')`, [organization, id]);
+    await assert.rejects(listRepresentativeOptions(transaction, operator, membership, { participantId: id }), { status: 404 });
+    await transaction.query(`UPDATE verified_organization_roles SET verified_source = 'platfolio'
+      WHERE organization_id = $1 AND participant_id = $2`, [organization, id]);
+    assert.deepEqual(await listRepresentativeOptions(transaction, operator, membership, { q: ' morgan ' }),
+      { items: [{ id, displayName: 'Morgan Author' }], nextCursor: null });
+    await transaction.query(`UPDATE verified_organization_roles SET verified_source = NULL
+      WHERE organization_id = $1 AND participant_id = $2`, [organization, id]);
+    await assert.rejects(listRepresentativeOptions(transaction, operator, membership, { participantId: id }), { status: 503 });
+    await assert.rejects(listRepresentativeOptions(transaction, operator, membership, { participantId: 'unknown-person' }), { status: 404 });
+  } finally {
+    await transaction.query('ROLLBACK');
+    transaction.release();
+    await pool.end();
+  }
+});
+
+test('Platfolio sync delays preserve the last verified organization snapshot and ignore stale attempts', { skip }, async () => {
+  const pool = createPool();
+  const transaction = await pool.connect();
+  try {
+    await transaction.query('BEGIN');
+    const supplier = { ...customer, id: 'supplier-delegate' };
+    const [initial] = await accountMemberships(transaction, supplier);
+    assert.equal(initial.effectiveAt, '2026-08-12T12:00:00.000Z');
+    assert.equal(initial.activity?.level?.id, 'sample_level_2');
+    await recordPlatfolioActivity(transaction, supplier.workspaceId, initial.id, { state: 'delayed', checkedAt: '2026-12-05T14:00:00.000Z' });
+    await recordPlatfolioActivity(transaction, supplier.workspaceId, initial.id, { state: 'verification_required', checkedAt: '2026-12-05T13:00:00.000Z' });
+    const [after] = await accountMemberships(transaction, supplier);
+    assert.deepEqual(after.activity, { ...initial.activity, sync: { state: 'delayed', checkedAt: '2026-12-05T14:00:00.000Z' } });
+    assert.equal(after.effectiveAt, initial.effectiveAt);
+    assert.equal((await accountMemberships(transaction, customer)).some(({ id }) => id === initial.id), false);
+    const [holding] = await accountMemberships(transaction, { ...customer, id: 'employee-author' });
+    assert.equal(holding.source, 'employee_system');
+    assert.equal(holding.effectiveAt, '2023-09-15T12:00:00.000Z');
+    assert.equal(holding.activity, undefined);
+  } finally {
+    await transaction.query('ROLLBACK');
+    transaction.release();
+    await pool.end();
+  }
+});

@@ -1,0 +1,42 @@
+---
+import type { getChamber } from '../../../governance/src/chambers.ts';
+import { sitePath } from '../../../contracts/src/site.ts';
+import ChamberMemberships from './ChamberMemberships.astro';
+
+interface Props { record: Awaited<ReturnType<typeof getChamber>> }
+const { record: { chamber, visibleActivity, roster } } = Astro.props;
+const activity = [
+  { title: 'Open for participation', records: visibleActivity.filter(({ target }) => target.type !== 'decision'), empty: 'There is no open governance work in this chamber.' },
+  { title: 'Recent decisions', records: visibleActivity.filter(({ target }) => target.type === 'decision'), empty: 'There are no decisions to show.' },
+];
+const organizations = [...new Set((roster ?? []).flatMap((record) => record.organizationName ? [record.organizationName] : []))].sort();
+---
+<div class="chamber-detail">
+  <div>
+    {activity.map((group) => <section class="proposal-panel" aria-label={group.title}>
+      <h2>{group.title}</h2>
+      {group.records.length ? <ul>{group.records.map((record) => <li><a href={record.path}>{record.title}</a> · {record.stateLabel}</li>)}</ul>
+        : <p>{group.empty}</p>}
+    </section>)}
+  </div>
+  <aside>
+    <section class="proposal-panel" aria-labelledby="chamber-membership">
+      <h2 id="chamber-membership">Your membership</h2>
+      <ChamberMemberships memberships={chamber.memberships} />
+      <p>Open a ballot to review your eligibility and vote weight.</p>
+      <a href={sitePath('membership-request')}>View membership</a>
+    </section>
+    {organizations.length > 0 && <section class="proposal-panel" aria-label="Member organizations">
+      <h2>Member organizations</h2><ul>{organizations.map((name) => <li>{name}</li>)}</ul>
+    </section>}
+  </aside>
+</div>
+
+<style>
+  .chamber-detail { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 16px; }
+  .chamber-detail > * { display: grid; gap: 16px; align-content: start; }
+  h2 { margin: 0 0 14px; }
+  p { color: var(--secondary); }
+  li { padding-block: 8px; }
+  @media (max-width: 800px) { .chamber-detail { grid-template-columns: 1fr; } }
+</style>

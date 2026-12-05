@@ -1,0 +1,18 @@
+import type { Pool } from 'pg';
+import type { Principal } from '../../access/src/principal.ts';
+import { sitePath } from '../../contracts/src/site.ts';
+import { getBallot } from './ballot-detail.ts';
+import { listBallots } from './ballot-records.ts';
+
+export async function ballotPriorities(pool: Pool, actor: Principal) {
+  if (actor.kind !== 'human' || !actor.capabilities.includes('ballots:read')) return [];
+  const page = await listBallots(pool, actor, { state: 'open', limit: 12 });
+  const ballots = await Promise.all(page.items.map(({ id }) => getBallot(pool, actor, id)));
+  return ballots.flatMap(({ ballot, candidate, slots }) => {
+    const eligible = slots.some((slot) => slot.state === 'eligible');
+    const accepted = slots.find(({ receiptId }) => receiptId);
+    if (!eligible && !accepted?.receiptId) return [];
+    const path = eligible ? ballot.path : sitePath('vote-receipt', { ballotId: ballot.id, receiptId: accepted!.receiptId! });
+    return [{ kind: 'ballot', title: candidate.title, targetId: ballot.id, versionId: candidate.id, dueAt: eligible ? ballot.closesAt : null, path }];
+  }).sort((a, b) => (a.dueAt ?? '9').localeCompare(b.dueAt ?? '9'));
+}

@@ -1,0 +1,26 @@
+title: Teamseed membership and investor admission
+baseline:
+  lock: ../../../docs/contract-lock.json
+  workflows: ../../../docs/workflows.md
+  acceptance: ../../../docs/plan.md
+interfaces:
+  memberships:
+    reads: Account reads show a personal holding or a holding with an active verified representation for the participant.
+    holder: An organization holds one membership per class and workspace. Personal holdings belong to individual participants.
+    attributes: Keep the first recorded active instant after revocation. Track the pending start separately. An updated time indicates a later state change.
+    changes: Record decisions for investor admission and revocation under administrative authority. Customer, supplier, and employee memberships use their approved sources.
+  invitations:
+    reads: List issued invitations as an authorized operator or the server-verified recipient. Receipt paths expose no email address.
+    issue: Issue investor invitations in the local workspace. Reuse a pending invitation for the same verified address and holder where possible.
+    acceptance: On a verified recipient's explicit action, consume the exact pending revision and create or reuse a pending investor membership in one transaction.
+    terminal: An expired or revoked invitation cannot be accepted. Admission is an independent authorized decision.
+  representation:
+    options: Search named humans with current membership-source role verification and no existing active representation.
+    evidence: An active verified source organization role is required before creating voting representation.
+    scope: Keep the membership holder, verified person's authority to represent it, and internal work grants as distinct records.
+    reads: Include the verified organization role source, proof time, and state independently of the representation state.
+  platfolioActivity:
+    source: Resolve activity from a source-qualified holding. Keep currency totals separate and preserve the cutoff of verified data after a delayed check.
+    level: Evaluate deterministic local totals under fixture_membership_mapping_v1. This sample mapping carries no binding voting authority.
+    retention: Equivalent or older attempts leave the saved result in place. A newer failed check advances check time and retains the verified snapshot.
+    responses: Use the approved Membership and PlatfolioActivityStatus schemas in docs/openapi.yaml.
