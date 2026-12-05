@@ -26,6 +26,10 @@ const transition = { expectedRevision: proposal.revision, candidateVersionId: pr
 const fullPath = `${path}${path.includes('?') ? '&' : '?'}tab=full`;
 const editPath = `${proposal.reviewPath}&tab=edit`;
 const posting = proposal.state === 'deliberation' && account.capabilities.includes('arguments:post');
+const moderation = account.capabilities.includes('arguments:moderate') ? {
+  path: apiEndpoint('moderateArgument'), proposalId: proposal.id,
+  auditPath: account.capabilities.includes('audit:read') ? sitePath('admin-audit') : undefined,
+} : undefined;
 ---
 <ProposalLayout title={title} displayName={account.displayName} capabilities={account.capabilities} section="proposals">
   <header class="proposal-header" slot="header">
@@ -75,7 +79,7 @@ const posting = proposal.state === 'deliberation' && account.capabilities.includ
         {full ? <EditionBody edition={candidateVersion} /> : <EditionChanges base={baseVersion} candidate={candidateVersion} />}
       </section>}
       {showDiscussion && <ArgumentDiscussion page={argumentPage} {path} overview={!argumentsView}
-        candidateVersionId={candidateVersion.id} candidateNumber={candidateVersion.number} {csrf} {cursor}
+        candidateVersionId={candidateVersion.id} candidateNumber={candidateVersion.number} {csrf} {cursor} {moderation}
         endpoint={posting ? endpoint('postArgument') : undefined} />}
       {!review && (proposal.state === 'draft' || proposal.state === 'in_review') && <a href={proposal.reviewPath}>Open proposal review</a>}
     </>}

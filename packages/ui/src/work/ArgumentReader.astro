@@ -1,12 +1,21 @@
 ---
 import { renderBookMarkdown } from './markdown.ts';
 import { membershipTime } from './membership-labels.ts';
+import { ArgumentModeration } from './ArgumentModeration';
 import type { projectArgument } from '../../../governance/src/argument-records.ts';
+import { sitePath } from '../../../contracts/src/site.ts';
 
-interface Props { argument: ReturnType<typeof projectArgument>; candidateNumber: number }
-const { argument, candidateNumber } = Astro.props;
+interface Props { argument: ReturnType<typeof projectArgument>; candidateNumber: number; moderation?: { endpoint: string; csrf: string; auditPath?: string } }
+const { argument, candidateNumber, moderation } = Astro.props;
 const { html } = renderBookMarkdown(argument.bodyMarkdown);
 const id = `read-${argument.id}`;
+const evidence = argument.evidence.map(({ type, id, versionId }) => {
+  if (type === 'document') return versionId
+    ? { label: `Document edition · ${versionId}`, href: sitePath('document-version', { documentId: id, versionId }) }
+    : { label: `Document · ${id}`, href: sitePath('document', { documentId: id }) };
+  if (type === 'proposal') return { label: `Proposal · ${id}`, href: sitePath('proposal', { proposalId: id }) };
+  return { label: type === 'measure' ? `Measure · ${id}` : id };
+});
 ---
 <button type="button" class="secondary-action reader-trigger" data-argument-dialog={id} aria-haspopup="dialog">Read argument</button>
 <dialog {id} class="argument-reader" aria-labelledby={`${id}-title`}>
@@ -20,7 +29,14 @@ const id = `read-${argument.id}`;
       <form method="dialog"><button class="secondary-action" autofocus>Close</button></form>
     </div>
   </header>
-  <article set:html={html} />
+  {moderation && <div class="argument-moderation"><ArgumentModeration client:load {...moderation} /></div>}
+  <article>
+    <div set:html={html} />
+    {evidence.length > 0 && <section aria-label="Evidence">
+      <h3>Evidence</h3>
+      <ul>{evidence.map(({ label, href }) => <li>{href ? <a {href}>{label}</a> : label}</li>)}</ul>
+    </section>}
+  </article>
 </dialog>
 
 <script>
@@ -46,6 +62,9 @@ const id = `read-${argument.id}`;
   h2 { margin: 6px 0; font-size: clamp(1.55rem, 4vw, 2.4rem); }
   p { margin: 0; color: var(--secondary); }
   article { max-width: 76ch; margin: 0 auto; padding: clamp(16px, 4vw, 30px); line-height: 1.7; overflow-wrap: anywhere; }
+  .argument-moderation { max-width: 76ch; margin: 0 auto; padding: 16px clamp(16px, 4vw, 30px) 0; }
+  .argument-moderation :global(summary) { cursor: pointer; color: var(--link); font-weight: 650; }
+  .argument-moderation :global(form) { margin-top: 10px; padding: 14px; background: var(--subtle); border-radius: 8px; }
   .reader-actions { display: flex; align-items: flex-start; gap: 8px; flex-shrink: 0; }
   .reader-trigger { font-weight: 650; }
   @media (max-width: 650px) { header { flex-direction: column; } .argument-reader { max-width: 100%; max-height: 100%; } }

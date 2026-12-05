@@ -22,6 +22,7 @@ export function useBrowserOperation(csrf: string) {
       const result = await response.json();
       if (!response.ok) throw new Error(result.message ?? 'The change could not be saved.');
       consume(result as Result);
+      keys.current.delete(intent);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'The change could not be saved. Try again.');
     } finally {

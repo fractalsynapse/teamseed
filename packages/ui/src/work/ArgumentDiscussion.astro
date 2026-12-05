@@ -2,12 +2,14 @@
 import ArgumentReader from './ArgumentReader.astro';
 import { ArgumentComposer } from './ArgumentComposer';
 import type { listArguments } from '../../../governance/src/argument-records.ts';
+import { expandPath } from '../../../contracts/src/path.ts';
 
 interface Props {
   page?: Awaited<ReturnType<typeof listArguments>>; path: string; overview: boolean; candidateVersionId: string;
   candidateNumber: number; endpoint?: string; csrf: string; cursor?: string | null;
+  moderation?: { path: string; proposalId: string; auditPath?: string };
 }
-const { page, path, overview, candidateVersionId, candidateNumber, endpoint, csrf, cursor } = Astro.props;
+const { page, path, overview, candidateVersionId, candidateNumber, endpoint, csrf, cursor, moderation } = Astro.props;
 const listPath = `${path}?tab=arguments`;
 const positions = [{ id: 'support', title: 'For', action: 'Argue for' }, { id: 'oppose', title: 'Against', action: 'Argue against' }] as const;
 ---
@@ -21,7 +23,9 @@ const positions = [{ id: 'support', title: 'For', action: 'Argue for' }, { id: '
       <h3>{side.title}</h3>
       {args.length ? <ul>{args.slice(0, overview ? 1 : undefined).map((argument) => <li>
         <h4>{argument.title}</h4><p>{argument.authorId}{argument.authorClass && ` · ${argument.authorClass} member`}</p>
-        <ArgumentReader {argument} {candidateNumber} />
+        <ArgumentReader {argument} {candidateNumber} moderation={moderation && {
+          endpoint: expandPath(moderation.path, { proposalId: moderation.proposalId, argumentId: argument.id }), csrf, auditPath: moderation.auditPath,
+        }} />
       </li>)}</ul> : <p>{page.nextCursor ? 'No arguments on this page.' : 'No arguments yet.'}</p>}
       {endpoint && <details class="composer"><summary>{side.action}</summary>
         <ArgumentComposer client:load endpoint={endpoint} {csrf} {candidateVersionId} position={side.id} next={listPath} />

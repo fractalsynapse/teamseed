@@ -115,13 +115,23 @@ test('a scoped agent hands the exact candidate to its sponsor and a reviewer ret
     const visible = (await agentArguments()).structuredContent as { result: { items: { id: string; evidence: unknown[] }[] } };
     expect(visible.result.items).toMatchObject([{ id: argument.id, evidence: [] }]);
 
-    await reviewer.goto('/work/account');
     const moderatePath = expandPath(apiEndpoint('moderateArgument'), { proposalId, argumentId: argument.id });
     const restriction = { visibility: 'restricted', reason: 'Review the passage before it is restored.' };
     expect((await member.request.post(moderatePath, { headers, data: restriction })).status()).toBe(403);
-    const moderationHeaders = await headersFor(reviewer);
-    const restricted = await reviewer.request.post(moderatePath, { headers: moderationHeaders, data: restriction });
-    expect(restricted.status()).toBe(200);
+    await reviewer.goto(`${proposal.path}?tab=arguments`);
+    await reviewer.getByRole('button', { name: 'Read argument' }).click();
+    const moderationReader = reviewer.getByRole('dialog', { name: input.title });
+    const manageVisibility = moderationReader.getByText('Manage visibility', { exact: true });
+    await expect(manageVisibility).toBeVisible();
+    await manageVisibility.click();
+    await moderationReader.getByLabel('Reason recorded in Audit').fill(restriction.reason);
+    const restrictionRequest = reviewer.waitForRequest((request) => new URL(request.url()).pathname === moderatePath && request.method() === 'POST');
+    await moderationReader.getByRole('button', { name: 'Restrict visibility' }).click();
+    const sent = await restrictionRequest;
+    expect(sent.postDataJSON()).toEqual(restriction);
+    const recordedHeaders = await sent.allHeaders();
+    const moderationHeaders = { 'Idempotency-Key': recordedHeaders['idempotency-key'], 'X-CSRF-Token': recordedHeaders['x-csrf-token'] };
+    await expect(moderationReader.getByRole('status')).toHaveText('Argument visibility restricted.');
     expect((await (await member.request.get(notesPath)).json()).items).toHaveLength(0);
     expect((await agentArguments()).structuredContent).toMatchObject({ ok: true, result: { items: [] } });
     expect((await member.request.post(postPath, { headers, data: input })).status()).toBe(404);
@@ -131,10 +141,21 @@ test('a scoped agent hands the exact candidate to its sponsor and a reviewer ret
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({ actorId: 'governance-operator', event: 'argument.visibility_changed', result: 'restricted', target: { kind: 'argument', versionId: expect.any(String) } });
     expect((await member.request.get(apiEndpoint('listAuditEvents'))).status()).toBe(403);
-    expect((await reviewer.request.post(moderatePath, { headers: await headersFor(reviewer),
-      data: { visibility: 'visible', reason: 'The passage review is complete.' } })).status()).toBe(200);
+    const restorationReason = 'The passage review is complete.';
+    await reviewer.setViewportSize({ width: 390, height: 844 });
+    await moderationReader.getByLabel('Reason recorded in Audit').fill(restorationReason);
+    await moderationReader.getByRole('button', { name: 'Restore visibility' }).click();
+    await expect(moderationReader.getByRole('status')).toHaveText('Argument visibility restored.');
     expect((await (await member.request.get(notesPath)).json()).items).toEqual([argument]);
-    await reviewer.goto('/work/admin/audit');
+    await moderationReader.getByLabel('Reason recorded in Audit').fill(restriction.reason);
+    await moderationReader.getByRole('button', { name: 'Restrict visibility' }).click();
+    await expect(moderationReader.getByRole('status')).toHaveText('Argument visibility restricted.');
+    expect((await (await member.request.get(notesPath)).json()).items).toHaveLength(0);
+    await moderationReader.getByLabel('Reason recorded in Audit').fill(restorationReason);
+    await moderationReader.getByRole('button', { name: 'Restore visibility' }).click();
+    await expect(moderationReader.getByRole('status')).toHaveText('Argument visibility restored.');
+    expect((await (await member.request.get(notesPath)).json()).items).toEqual([argument]);
+    await moderationReader.getByRole('link', { name: 'Open Audit' }).click();
     await reviewer.getByText('Argument visibility restored', { exact: true }).first().click();
     await expect(reviewer.locator('details[open]').getByText(argument.id, { exact: true })).toBeVisible();
 
@@ -146,6 +167,8 @@ test('a scoped agent hands the exact candidate to its sponsor and a reviewer ret
     await read.click();
     const reader = member.getByRole('dialog', { name: 'Pilot the shorter timeline' });
     await expect(reader.getByText(input.bodyMarkdown, { exact: true })).toBeVisible();
+    await expect(reader.getByRole('link', { name: `Document edition · ${baseVersionId}`, exact: true })).toHaveAttribute('href', expect.stringMatching(`/${baseVersionId}$`));
+    await expect(reader.getByText('Manage visibility', { exact: true })).toHaveCount(0);
     await reader.getByRole('button', { name: 'Full screen' }).click();
     await expect(reader.getByRole('button', { name: 'Exit full screen' })).toHaveAttribute('aria-pressed', 'true');
     await reader.getByRole('button', { name: 'Close', exact: true }).click();
