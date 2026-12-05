@@ -1,0 +1,24 @@
+---
+import type { PublicBook } from '../../../publication/src/editions.ts';
+import { publicTypeLabel } from './public-record-labels.ts';
+
+interface Props { book: Pick<PublicBook, 'documentType' | 'title' | 'summary'>; preview?: boolean }
+const { book, preview } = Astro.props;
+const Title = preview ? 'h3' : 'h1';
+---
+<header class:list={['edition-heading', { preview }]}>
+  <p class="edition-type">{publicTypeLabel(book.documentType)}</p>
+  <Title>{book.title}</Title>
+  <p class="edition-summary">{book.summary}</p>
+  <slot />
+</header>
+
+<style>
+  .edition-heading { display: grid; justify-items: start; gap: 12px; padding: clamp(20px, 3vw, 32px); border-radius: 10px; background: var(--positive-tint); }
+  .edition-heading.preview { padding: clamp(16px, 3vw, 30px); }
+  .edition-heading :is(h1, h3) { font-size: clamp(2rem, 4.5vw, 3.55rem); line-height: 1.02; letter-spacing: -.045em; }
+  .edition-heading.preview h3 { font-size: clamp(1.65rem, 3.2vw, 2.75rem); }
+  .edition-heading :is(h1, h3, p) { margin: 0; }
+  .edition-type { color: var(--primary); font-size: .875rem; font-weight: 650; }
+  .edition-summary { max-width: 67ch; color: var(--secondary); font-size: clamp(1rem, 1.5vw, 1.2rem); line-height: 1.6; }
+</style>

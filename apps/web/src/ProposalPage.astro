@@ -58,9 +58,16 @@ const handoffEditions = argumentsView && composition ? [readSource(candidateVers
 ---
 <ProposalLayout title={title} displayName={account.displayName} capabilities={account.capabilities} section="proposals">
   <header class="proposal-header" slot="header">
-    <a href={workPath}>← Proposals</a><h1>{title}</h1>
-    <p>{review && <>{proposal.title} · </>}{earlierDiscussion ? 'Proposal discussion' : `Candidate v${candidateVersion.number}`}</p>
-    {!earlierDiscussion && <span class="proposal-status" data-stage={proposal.state}>{proposalStates[proposal.state]}</span>}
+    <a href={workPath}>← Proposals</a>
+    <div class="proposal-heading">
+      <div><h1>{title}</h1>
+        <p>{review && <>{proposal.title} · </>}{earlierDiscussion ? 'Proposal discussion' : `Candidate v${candidateVersion.number}`}</p>
+      </div>
+      {!earlierDiscussion && <div class="proposal-stage">
+        <span class="proposal-status" data-stage={proposal.state}>{proposalStates[proposal.state]}</span>
+        {proposal.ballotId && <a class="primary-action" href={sitePath('ballot', { ballotId: proposal.ballotId })}>Review ballot</a>}
+      </div>}
+    </div>
   </header>
   <div class="proposal-detail">
     {entry.historyView ? <CandidateHistory history={entry.history} activeId={candidateVersion.id} path={entry.historyPath} {cursor} returnPath={path} />
@@ -72,21 +79,25 @@ const handoffEditions = argumentsView && composition ? [readSource(candidateVers
         <a href={entry.historyPath}>Candidate history</a>
       </div>
     </section> : <>
+      {showDiscussion && <nav class="proposal-views proposal-modes" aria-label="Proposal views">
+        <a href={path} aria-current={!argumentsView ? 'page' : undefined}>Proposal overview</a>
+        <a href={discussionPath} aria-current={argumentsView ? 'page' : undefined}>Arguments</a>
+      </nav>}
       {!earlierDiscussion && <>
         <p><strong>Why change it?</strong> {splitObservationCitations(proposal.rationale)
           .map(({ text, path: citation }) => citation ? <a href={citation}>{text}</a> : text)}</p>
         <p>Prepared by {candidateVersion.authorId ?? proposal.createdBy} · <time datetime={candidateVersion.createdAt}>{membershipTime(candidateVersion.createdAt)}</time></p>
       </>}
       <p><a href={entry.historyPath}>Candidate history</a></p>
-      {proposal.ballotId && <p><a class="primary-action" href={sitePath('ballot', { ballotId: proposal.ballotId })}>Review ballot</a></p>}
       {review && proposal.state === 'deliberation' && account.capabilities.includes('ballots:manage') &&
         <p><a class="primary-action" href={`${proposal.reviewPath}&tab=ballot`}>Prepare ballot</a></p>}
       {review && actions.includes('sendProposalForReview') && <section class="proposal-panel" aria-label="Send this candidate for review">
         <h2>Send v{candidateVersion.number} for review</h2>
         <RecordCommand client:load endpoint={endpoint('sendProposalForReview')} {csrf} input={transition} next={proposal.reviewPath} actions={[{ label: 'Send for review' }]} />
       </section>}
-      {review && actions.includes('openDeliberation') && <section class="proposal-panel" aria-label="Review actions">
+      {review && actions.includes('openDeliberation') && <section class="proposal-panel review-actions" aria-label="Review actions">
         <h2>Open v{candidateVersion.number} for member discussion</h2>
+        <p>Eligible participants can read this candidate and post arguments for or against.</p>
         <RecordCommand client:load endpoint={endpoint('openDeliberation')} {csrf} input={transition} next={proposal.path} actions={[{ label: 'Open deliberation' }]} />
         <details><summary>Request changes</summary>
           <RecordCommand client:load endpoint={endpoint('requestProposalChanges')} {csrf} input={transition} next={proposal.reviewPath}
@@ -101,10 +112,6 @@ const handoffEditions = argumentsView && composition ? [readSource(candidateVers
         </div><time datetime={note.createdAt}>{membershipTime(note.createdAt)}</time></li>)}</ul>
       </section>}
       {!earlierDiscussion && actions.includes('replaceProposalCandidate') && <p><a href={editPath}>Revise candidate</a></p>}
-      {showDiscussion && <nav class="proposal-views" aria-label="Proposal views">
-        <a href={path} aria-current={!argumentsView ? 'page' : undefined}>Proposal overview</a>
-        <a href={discussionPath} aria-current={argumentsView ? 'page' : undefined}>Arguments</a>
-      </nav>}
       {earlierDiscussion && <section class:list={['proposal-panel', 'earlier-discussion', { 'available-discussion': argumentPage }]}>
         <div>
           <h2>{argumentPage ? 'Earlier candidate discussion' : 'Discussion unavailable'}</h2>
@@ -140,6 +147,12 @@ const handoffEditions = argumentsView && composition ? [readSource(candidateVers
 </ProposalLayout>
 
 <style>
+  .proposal-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; }
+  .proposal-stage { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+  .proposal-modes a { border: 1px solid var(--divider); border-radius: 6px; background: var(--surface); font-weight: 650; }
+  .proposal-modes a[aria-current] { background: var(--primary); color: var(--on-primary); }
+  .review-actions { background: var(--positive-tint); }
+  .review-actions > p { margin-bottom: 0; }
   details { margin-top: 14px; }
   summary { color: var(--link); font-weight: 650; cursor: pointer; margin-bottom: 12px; }
   .proposal-panel :global(.record-command) { max-width: 640px; margin-top: 14px; }

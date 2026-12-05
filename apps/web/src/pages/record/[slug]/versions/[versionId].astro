@@ -7,4 +7,4 @@ const book = await loadPublicBook(Astro.request, Astro.params.slug ?? '', Astro.
 if (!book) return Astro.rewrite('/404');
 const current = await loadPublicBook(Astro.request, book.slug);
 ---
-<PublicBookView book={book} exact currentVersionId={current?.versionId} />
+<PublicBookView book={book} exact {current} />

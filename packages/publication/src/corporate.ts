@@ -20,19 +20,19 @@ export const projects = {
 
 export const objectives = [
   {
-    slug: 'individual-ownership', version: 'ver_individual_ownership_1', title: 'Individual ownership',
+    slug: 'individual-ownership', version: 'ver_individual_ownership_1', editionNumber: 1, title: 'Individual ownership',
     headline: 'Put ownership in people’s hands',
     summary: 'Decentralize computing and promote individual ownership of hardware, software systems, and technology organizations themselves.',
     explanation: 'We build open and self-hostable software so teams can choose where their systems run and who can access their data. Cooperative membership gives people a way to help direct the organization behind the technology.',
   },
   {
-    slug: 'environment-and-communities', version: 'ver_environment_and_communities_1', title: 'Environment and communities',
+    slug: 'environment-and-communities', version: 'ver_environment_and_communities_1', editionNumber: 1, title: 'Environment and communities',
     headline: 'Build for communities and the environment',
     summary: 'Promote computing systems that benefit the environment and the communities they serve.',
     explanation: 'People who rely on computing systems should be able to influence how they are built and maintained. We look for ways to keep useful infrastructure in service longer and let communities choose systems suited to their needs.',
   },
   {
-    slug: 'accessible-ai', version: 'ver_accessible_ai_1', title: 'Accessible AI',
+    slug: 'accessible-ai', version: 'ver_accessible_ai_1', editionNumber: 1, title: 'Accessible AI',
     headline: 'Make AI accessible to everyone',
     summary: 'Help make AI available to all and easy to integrate into everyday work while preserving freedom and security.',
     explanation: 'People should be able to choose how they use AI, which systems they connect, and what information they share. We focus on making those choices practical for people building and using software in their own work.',

@@ -52,9 +52,15 @@ export function BallotVote({ detail, endpoint, csrf, receiptTemplate }: { detail
   return <>
     {saved.map((entry) => <div role="status" key={entry.id}><ReceiptFacts receipt={entry} link candidate={detail.candidate} mode={detail.ballot.mode}
       capacity={detail.slots.find(({ id }) => id === entry.participationId)} /></div>)}
-    {accepted.length > 0 && <ul>{accepted.map((slot) => <li key={slot.id}>
-      <a href={receiptTemplate.replace('RECEIPT_ID', slot.receiptId!)}>Open {classNames[slot.class].toLowerCase()} vote receipt</a>
-    </li>)}</ul>}
+    {accepted.length > 0 && <section className="vote-recorded" aria-label="Vote received">
+      <h3>Vote received</h3>
+      {accepted.map((slot) => <div key={slot.id}>
+        <p>{classNames[slot.class]} chamber{slot.representedName && ` · ${slot.representedName}`}</p>
+        <a className="secondary-action" href={receiptTemplate.replace('RECEIPT_ID', slot.receiptId!)}>
+          {accepted.length > 1 ? `Open ${classNames[slot.class].toLowerCase()} vote receipt` : 'Open vote receipt'}
+        </a>
+      </div>)}
+    </section>}
     {active.length > 0 ? <form className="record-command" onSubmit={cast}>
       <fieldset><legend>{active.length === 1 ? 'Your voting capacity' : 'Choose your chamber'}</legend>
         {active.map((slot) => {

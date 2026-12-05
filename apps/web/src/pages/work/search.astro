@@ -33,7 +33,12 @@ const path = sitePath('search');
 const first = new URLSearchParams(filters);
 first.delete('cursor');
 const recordKinds = { document: 'Documents', proposal: 'Proposals', decision: 'Decisions', measure: 'Measures' };
-const groups = Object.entries(recordKinds).map(([kind, heading]) => ({ heading,
+const selectedKind = recordKinds[filters.get('kind') as keyof typeof recordKinds];
+const broadSearch = new URLSearchParams(first);
+broadSearch.delete('kind');
+const broaden = broadSearch.size ? `${path}?${broadSearch}` : path;
+const groups = Object.entries(recordKinds).map(([kind, heading]) => ({
+  heading: kind === 'document' && filters.get('edition') === 'historical' ? 'Earlier document editions' : heading,
   items: results?.items.filter(({ target }) => target.type === kind).map((item) => ({ ...item, caption: item.stateLabel })) ?? [],
 })).filter(({ items }) => items.length);
 ---
@@ -47,10 +52,13 @@ const groups = Object.entries(recordKinds).map(([kind, heading]) => ({ heading,
       <label>Record type <select name="kind"><option value="">All record types</option>{Object.entries(recordKinds).map(([value, label]) =>
         <option {value} selected={filters.get('kind') === value}>{label}</option>)}</select></label>
       <label>Document editions <select name="edition">{Object.entries({ effective: 'In force', draft: 'Drafts', historical: 'Earlier editions', any: 'All editions' }).map(([value, label]) => <option value={value} selected={(filters.get('edition') ?? 'effective') === value}>{label}</option>)}</select></label>
+      {[...filters.keys()].some((key) => key !== 'q' && key !== 'cursor' && !(key === 'edition' && filters.get(key) === 'effective')) &&
+        <a class="clear-filters" href={filters.get('q') ? `${path}?${new URLSearchParams({ q: filters.get('q')! })}` : path}>Clear filters</a>}
     </div>
   </form>
   {started && (results ? <div class="results">{groups.length ? groups.map(({ heading, items }) => <RecordRows {heading} {items} />)
-    : <RecordRows heading="Search results" items={[]} empty="No results match these filters." />}</div>
+    : <section class="message" role="status"><h2>No {selectedKind?.toLowerCase() ?? 'results'} match this search</h2>
+      {selectedKind && <a href={broaden}>Search all record types</a>}</section>}</div>
     : <section class="message" role="status"><h2>Search unavailable</h2><p>Check the search filters or start a new search.</p><a href={path}>Clear search filters</a></section>)}
   {started && results && <CollectionPager {path} filter={first} cursor={filters.get('cursor')} nextCursor={results.nextCursor} label="Search pages" />}
 </WorkspaceLayout>
@@ -65,5 +73,11 @@ const groups = Object.entries(recordKinds).map(([kind, heading]) => ({ heading,
   select { display: block; width: 100%; margin-top: 6px; }
   .results { display: grid; gap: 16px; }
   .message { border: 1px solid var(--divider); background: var(--surface); border-radius: 10px; padding: 20px; }
-  @media (max-width: 680px) { .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .message h2 { margin: 0; }
+  .message a, .clear-filters { display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; }
+  @media (min-width: 681px) { .filters:has(.clear-filters) { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; align-items: end; } }
+  @media (max-width: 680px) {
+    .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .filters label:last-child { grid-column: 1 / -1; }
+  }
 </style>

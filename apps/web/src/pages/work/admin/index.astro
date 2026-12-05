@@ -1,7 +1,9 @@
 ---
 import WorkspaceLayout from '../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
-import RecordRows from '../../../../../../packages/ui/src/work/RecordRows.astro';
+import ParticipationPriority from '../../../../../../packages/ui/src/work/ParticipationPriority.astro';
 import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
+import type { listMemberships } from '../../../../../../packages/access/src/membership/memberships.ts';
+import { fetchOperation } from '../../../api-client.ts';
 import { workspaceEntry } from '../../../workspace-entry.ts';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
@@ -19,8 +21,40 @@ const sections = [
 ];
 const visible = sections.filter((section) => account.capabilities.includes(section.capability));
 if (!visible.length) return Astro.rewrite('/404');
+let pending: Awaited<ReturnType<typeof listMemberships>>['items'][number] | undefined;
+if (account.capabilities.includes('membership:admin')) {
+  const query = new URLSearchParams({ class: 'investor', state: 'pending', order: 'oldest_pending', limit: '1' });
+  const response = await fetchOperation(Astro.request, 'listMemberships', {}, query).catch(() => undefined);
+  if (response?.ok) {
+    const queue: Awaited<ReturnType<typeof listMemberships>> = await response.json();
+    pending = queue.items[0];
+  }
+}
 ---
 <WorkspaceLayout title="Administration" displayName={account.displayName} capabilities={account.capabilities}>
   <h1>Administration</h1>
-  <RecordRows heading="Cooperative administration" items={visible.map((section) => ({ ...section, path: sitePath(section.id) }))} />
+  <p class="summary">Manage memberships, access, and governance operations.</p>
+  {pending && <div class="admission-priority">
+    <ParticipationPriority title="Investor admission to review" path={sitePath('admin-member', { membershipId: pending.id })} action="Review membership" arrow>
+      <p>{pending.holderDisplayName} · Pending admission</p>
+    </ParticipationPriority>
+  </div>}
+  <nav aria-label="Cooperative administration">
+    <ul>{visible.map(({ title, id, caption }) => <li>
+      <a href={sitePath(id)}>{title} <span aria-hidden="true">→</span></a>
+      <p>{caption}</p>
+    </li>)}</ul>
+  </nav>
 </WorkspaceLayout>
+
+<style>
+  .summary, li p { color: var(--secondary); line-height: 1.5; }
+  .summary { margin: 0 0 24px; }
+  .admission-priority { margin-bottom: 24px; }
+  ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 28px; margin: 0; padding: 0; list-style: none; }
+  li { border-top: 1px solid var(--divider); padding-block: 12px 4px; }
+  li a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font: 650 1.4rem/1.15 var(--heading-font); }
+  li p { margin: 0; }
+  @media (max-width: 1040px) { ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 600px) { ul { grid-template-columns: 1fr; gap: 10px; } }
+</style>

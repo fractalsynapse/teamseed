@@ -4,8 +4,9 @@ import { sitePath } from '../../../contracts/src/site.ts';
 import type { Principal } from '../principal.ts';
 import { OperationProblem, unavailableRecord } from '../../../runtime/src/problem.ts';
 import { commitIntent } from '../../../runtime/src/idempotency.ts';
+import { participantName } from '../local-accounts.ts';
 import { projectActivity, type ActivityRow } from './activity.ts';
-import { checkRevision, conflict, lockHolder, membershipPage, namedOrganization, requireReason, type ChamberClass, type Executor,
+import { checkRevision, conflict, lockHolder, membershipPage, namedOrganization, requireReason, scopedPageCursor, type ChamberClass, type Executor,
   type MembershipState, type PageInput, type ReasonedRevision } from './records.ts';
 
 export type MembershipRow = {
@@ -22,9 +23,11 @@ export function projectMembership(row: MembershipRow) {
     ...(row.source === 'platfolio' ? { activity: projectActivity(row) } : {}) };
 }
 
-const joined = `SELECT m.*, o.name AS organization_name, a.sync_state, a.checked_at, a.as_of, a.snapshot FROM memberships m
+const columns = 'm.*, o.name AS organization_name, a.sync_state, a.checked_at, a.as_of, a.snapshot';
+const membershipFrom = `FROM memberships m
   LEFT JOIN membership_organizations o ON o.id = m.organization_id
   LEFT JOIN platfolio_membership_activity a ON a.membership_id = m.id`;
+const joined = `SELECT ${columns} ${membershipFrom}`;
 
 export async function membershipById(db: Executor, workspace: string, id: string, forUpdate = false) {
   const { rows: [row] } = await db.query<MembershipRow>(`${joined} WHERE m.workspace_id = $1 AND m.id = $2 ${forUpdate ? 'FOR UPDATE OF m' : ''}`, [workspace, id]);
@@ -41,12 +44,44 @@ export async function accountMemberships(db: Executor, actor: Principal) {
   return rows.map(projectMembership);
 }
 
-export async function listMemberships(db: Executor, actor: Principal, input: PageInput & { state?: MembershipState; class?: ChamberClass }) {
+function projectListedMembership(row: MembershipRow) {
+  const holderDisplayName = row.organization_id
+    ? row.organization_name || row.organization_id
+    : participantName(row.participant_id) || row.participant_id;
+  return { ...projectMembership(row), holderDisplayName };
+}
+
+async function listPendingInvestors(db: Executor, actor: Principal, input: PageInput) {
+  const { limit, cursor } = await scopedPageCursor<{ id: string; pendingSince: string | null }>(db, actor, input,
+    ['admin-memberships', 'pending', 'investor', 'oldest_pending']);
+  const after = input.cursor ? cursor.decode(input.cursor) : null;
+  // Retain the database timestamp's full precision in the cursor. JavaScript dates round to milliseconds.
+  const { rows } = await db.query<MembershipRow & { cursor_time: string | null }>(`
+    SELECT ${columns}, m.pending_since::text AS cursor_time ${membershipFrom}
+    WHERE m.workspace_id = $1 AND m.class = 'investor' AND m.state = 'pending' AND m.source = 'investor_admission'
+      AND ($2::text IS NULL OR
+        (m.pending_since IS NULL, COALESCE(m.pending_since, '-infinity'), m.id COLLATE "C") >
+        ($3::timestamptz IS NULL, COALESCE($3::timestamptz, '-infinity'), $2 COLLATE "C"))
+    ORDER BY m.pending_since ASC NULLS LAST, m.id COLLATE "C" LIMIT $4`,
+  [actor.workspaceId, after?.id ?? null, after?.pendingSince ?? null, limit + 1]);
+  const last = rows[limit - 1];
+  return { items: rows.slice(0, limit).map(projectListedMembership),
+    nextCursor: rows.length > limit ? cursor.encode({ id: last.id, pendingSince: last.cursor_time }) : null };
+}
+
+export async function listMemberships(db: Executor, actor: Principal,
+  input: PageInput & { state?: MembershipState; class?: ChamberClass; order?: 'oldest_pending' }) {
+  if (input.order === 'oldest_pending') {
+    if (input.class !== 'investor' || input.state !== 'pending') {
+      throw new OperationProblem(400, 'invalid_request', 'Oldest pending order requires the pending investor admission filters.');
+    }
+    return listPendingInvestors(db, actor, input);
+  }
   return membershipPage(db, actor, input, ['admin-memberships', input.state ?? null, input.class ?? null], async (after, limit) => {
     const { rows } = await db.query<MembershipRow>(`${joined} WHERE m.workspace_id = $1 AND m.id COLLATE "C" > $2
       AND ($3::text IS NULL OR m.state = $3) AND ($4::text IS NULL OR m.class = $4) ORDER BY m.id COLLATE "C" LIMIT $5`,
     [actor.workspaceId, after, input.state ?? null, input.class ?? null, limit]);
-    return rows.map(projectMembership);
+    return rows.map(projectListedMembership);
   });
 }
 

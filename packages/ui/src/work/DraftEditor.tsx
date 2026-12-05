@@ -18,6 +18,7 @@ type Props = {
   createPath: string;
   versionPath: string;
   documentPath: string;
+  formId?: string;
   policySandbox?: string;
   proposal?: { createPath: string; initialRationale?: string; replacement?: { proposalId: string; path: string; rationale: string; rebase?: { governing: BookEdition | null } } };
 };
@@ -30,7 +31,7 @@ class DraftProblem extends Error {
   }
 }
 
-export function DraftEditor({ current, candidate, type, parentOptions, measures, csrf, createPath, versionPath, documentPath, proposal, policySandbox }: Props) {
+export function DraftEditor({ current, candidate, type, parentOptions, measures, csrf, createPath, versionPath, documentPath, proposal, policySandbox, formId }: Props) {
   const starting = candidate ?? current;
   const replacement = proposal?.replacement;
   const [title, setTitle] = useState(starting?.title ?? '');
@@ -54,6 +55,8 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
   const comparisonBase = rebase ? rebase.governing : current;
   const changes = comparisonBase ? compareSections(comparisonBase.bodyMarkdown, savedWording) : [];
   const parentType = documentType === 'goal' ? 'objective' : documentType === 'strategy' ? 'goal' : undefined;
+  const summaryField = <label>Revision summary<textarea required rows={3} maxLength={8000} value={summary}
+    onChange={(event) => setSummary(event.target.value)} /></label>;
 
   function updateSection(values: Partial<BookSection>) {
     setSections((items) => items.map((section, index) => index === selected ? { ...section, ...values } : section));
@@ -99,6 +102,7 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving) return;
     const prepare = proposal && (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'review';
     setError('');
     setSaving(true);
@@ -152,13 +156,14 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
     } finally { setSaving(false); }
   }
 
-  return <><form className="draft-editor" onSubmit={save}>
+  return <><form id={formId} className="draft-editor" onSubmit={save}>
     <fieldset disabled={saving} className="draft-fields">
       {rebase && <div className="draft-target">
         <h2>The governing base changed</h2>
         <p>{rebase.governing ? <a href={rebase.governing.path}>Version {rebase.governing.number} is now in force.</a> : 'There is no edition in force.'} Your candidate wording is still in the editor.</p>
         <label className="confirm-base"><input type="checkbox" required checked={confirmBase} onChange={(event) => setConfirmBase(event.target.checked)} />Use the current governing base</label>
       </div>}
+      {formId && <h2>Document</h2>}
       <div className="draft-identity">
         <label>Title<input required maxLength={240} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
         {!starting && <label>Document type<select required value={documentType} disabled={Boolean(recordId)} onChange={(event) => { setType(event.target.value); setParent(''); }}>
@@ -166,14 +171,15 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
           {['purpose', 'objective', 'goal', 'bylaw', 'strategy', 'policy', 'guide', 'report'].map((item) => <option key={item} value={item}>{item[0].toUpperCase() + item.slice(1)}</option>)}
         </select></label>}
       </div>
+      {formId && summaryField}
       {parentType && <label>{parentType === 'goal' ? 'Goal' : 'Objective'}<select required value={parent} onChange={(event) => setParent(event.target.value)}>
         <option value="">Choose a {parentType}</option>
         {parentOptions.filter((option) => option.type === parentType).map((option) => <option key={option.id} value={option.id}>{option.title}</option>)}
       </select></label>}
       {documentType === 'goal' && <label>Success criterion<textarea required maxLength={8000} value={criterion} onChange={(event) => setCriterion(event.target.value)} /></label>}
       {votingRules && <VotingRuleFields rules={votingRules} update={setVotingRules} />}
-      <h2>Document text</h2>
-      <div className="section-tools">
+      {!formId && <h2>Document text</h2>}
+      {(!formId || sections.length > 1) && <div className="section-tools">
         <label>Section to edit<select value={selected} onChange={(event) => setSelected(Number(event.target.value))}>
           {sections.map((section, index) => <option key={index} value={index}>{index + 1}. {section.heading || (index === 0 ? 'Introduction' : 'Untitled section')}</option>)}
         </select></label>
@@ -186,9 +192,10 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
             setSelected(Math.max(0, selected - 1));
           }}>Remove section</button>
         </details>
-      </div>
+      </div>}
       <label>Section heading<input value={active.heading} onChange={(event) => updateSection({ heading: event.target.value })} /></label>
       <label>Section text<textarea rows={7} value={active.body} onChange={(event) => updateSection({ body: event.target.value })} /></label>
+      {formId && sections.length === 1 && <button className="add-draft-section" type="button" onClick={addSection}>Add section</button>}
       {targets.map((target) => <details className="draft-target" key={target.measureId}>
         <summary>Change draft target for {measures.find((item) => item.id === target.measureId)?.title ?? target.measureId}</summary>
         <TargetField target={target} unit={measures.find((item) => item.id === target.measureId)?.unit} apply={updateTarget} />
@@ -198,17 +205,18 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
           <summary>Set draft target for {measure.title}</summary>
           <TargetField target={{ measureId: measure.id, target: '' }} unit={measure.unit} apply={updateTarget} />
         </details>)}
-      <label>Revision summary<textarea required rows={3} maxLength={8000} value={summary} onChange={(event) => setSummary(event.target.value)} /></label>
-      {proposal && <label>Proposal rationale<textarea rows={3} maxLength={8000} value={rationale} onChange={(event) => setRationale(event.target.value)} /></label>}
+      {!formId && summaryField}
     </fieldset>
-    <aside className="draft-review">
+    <fieldset className="draft-review" disabled={saving}>
+      {formId && <><h2>Review details</h2><p>Your reviewer will see the first edition and your rationale.</p></>}
       {comparisonBase && <><h2>Changes from v{comparisonBase.number}</h2>
         {changes.length ? <ul>{changes.map((item, index) => <li key={index}>{item.label} <strong>{item.kind}</strong></li>)}</ul> : <p>Text changes appear here as you edit.</p>}
       </>}
+      {proposal && <label>Proposal rationale<textarea rows={3} maxLength={8000} value={rationale} onChange={(event) => setRationale(event.target.value)} /></label>}
       {error && <p role="alert">{error}</p>}
-      {!replacement && <button className="primary-action" disabled={saving} type="submit" value="draft">{saving ? 'Saving…' : 'Save draft'}</button>}
+      {!replacement && !formId && <button className="secondary-action" type="submit" value="draft">{saving ? 'Saving…' : 'Save draft'}</button>}
       {proposal && <button className="primary-action" disabled={saving} type="submit" value="review">{replacement ? 'Save and replace candidate' : 'Review proposal'}</button>}
-    </aside>
+    </fieldset>
   </form>{votingRules && policySandbox && <DraftVotingSandbox rules={votingRules} csrf={csrf} endpoint={policySandbox} />}</>;
 }
 

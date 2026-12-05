@@ -7,18 +7,18 @@ import { publicationSnapshot, publicEditionPaths, type PublishedEntry, type Publ
 type Executor = Pick<Pool, 'query'>;
 const publishedAt = '2026-11-10T12:00:00.000Z';
 
-function localPublicBook(book: { slug: string; version: string; title: string; summary: string; type: 'objective' | 'purpose'; text: string }): PublishedEntry {
-  const { slug, version, title, summary, type, text } = book;
+function localPublicBook(book: { slug: string; version: string; editionNumber: number; title: string; summary: string; type: 'objective' | 'purpose'; text: string }): PublishedEntry {
+  const { slug, version, editionNumber, title, summary, type, text } = book;
   return {
     id: version, publishedAt, withdrawn: false, targets: [],
     source: { kind: 'document', documentId: version, versionId: version },
-    edition: { kind: 'document', slug, versionId: version, title, summary, documentType: type,
+    edition: { kind: 'document', slug, versionId: version, editionNumber, title, summary, documentType: type,
       ...publicEditionPaths(slug, version), bodyMarkdown: text },
   };
 }
 
 const localRecords = [
-  localPublicBook({ slug: 'purpose', version: 'ver_public_purpose_1', type: 'purpose', title: 'Why we exist', summary: corporateSummary,
+  localPublicBook({ slug: 'purpose', version: 'ver_public_purpose_1', editionNumber: 1, type: 'purpose', title: 'Why we exist', summary: corporateSummary,
     text: `## Purpose\n\n${corporateSummary}` }),
   ...objectives.map((item) => localPublicBook({ ...item, type: 'objective', text: `## Public benefit objective\n\n${item.summary}\n\n## How we work toward it\n\n${item.explanation}` })),
 ];

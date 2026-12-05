@@ -5,7 +5,10 @@ interface Props { action: string }
 const { action } = Astro.props;
 ---
 <div class="public-export" data-public-export>
-  <button type="button" class="primary-action" aria-expanded="false" aria-controls="public-export-options" data-open-export>Export knowledge</button>
+  <div class="export-intro"><slot /></div>
+  <button type="button" class="primary-action" aria-expanded="false" aria-controls="public-export-options" data-open-export>
+    Export knowledge <span aria-hidden="true">↓</span>
+  </button>
   <section id="public-export-options" aria-labelledby="public-export-title" hidden>
     <h2 id="public-export-title" tabindex="-1">Export knowledge</h2>
     <p>Download one Markdown file with complete public books, publication dates, and exact edition links. Each download uses the editions publicly available when it starts.</p>
@@ -55,10 +58,11 @@ const { action } = Astro.props;
 </script>
 
 <style>
-  .public-export { margin-block: 24px 16px; }
-  .public-export > button { display: block; margin-inline-start: auto; }
+  .public-export { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 16px 24px; }
+  .export-intro :global(p:last-child) { margin-block-end: 0; }
+  .public-export > button { justify-self: start; gap: 10px; }
   .public-export [hidden] { display: none; }
-  section { padding: clamp(16px, 3vw, 28px); background: var(--positive-tint); border: 1px solid var(--divider); border-radius: 8px; }
+  section { grid-column: 1 / -1; padding: clamp(16px, 3vw, 28px); background: var(--positive-tint); border: 1px solid var(--divider); border-radius: 8px; }
   h2 { margin: 0; font-size: clamp(1.5rem, 3vw, 2.5rem); }
   p { color: var(--secondary); margin: 10px 0 18px; }
   fieldset { border: 0; margin: 0; padding: 0; }
@@ -70,8 +74,8 @@ const { action } = Astro.props;
   button { border: 0; cursor: pointer; font: inherit; font-weight: 650; }
   button:disabled { opacity: .55; cursor: default; }
   .cancel-export { background: transparent; color: var(--primary); text-decoration: underline; min-height: 44px; }
-  @media (max-width: 600px) {
-    .public-export > button { margin-inline-start: 0; }
+  @media (max-width: 760px) {
+    .public-export { grid-template-columns: 1fr; }
     .shelf-options { flex-direction: column; }
   }
 </style>

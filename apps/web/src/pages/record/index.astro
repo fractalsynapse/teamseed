@@ -33,11 +33,12 @@ if (listing.nextCursor) query.set('cursor', listing.nextCursor);
 ---
 <PublicLayout title="Governance documents">
   <section class="editorial-section">
-    <h1 class="editorial-title">Governance documents</h1>
-    <p class="editorial-lede">Read our bylaws and follow our public benefit objectives through goals and strategies.</p>
-    <PublicExport action={apiEndpoint('downloadPublicKnowledgeExport')} />
+    <PublicExport action={apiEndpoint('downloadPublicKnowledgeExport')}>
+      <h1 class="editorial-title">Governance documents</h1>
+      <p class="editorial-lede">Read our bylaws and follow our public benefit objectives through goals, strategies, and measures.</p>
+    </PublicExport>
     <form class="public-search" action={root}>
-      <div class="search-book"><label for="record-search">Search documents</label>
+      <div class="search-book"><label for="record-search">Find a book</label>
         <input id="record-search" type="search" name="q" maxlength="200" value={query.get('q') ?? ''} placeholder="Search by title or keyword" />
       </div>
       <div><label for="record-shelf">Shelf</label><select id="record-shelf" name="type"><option value="">All shelves</option>
@@ -51,7 +52,7 @@ if (listing.nextCursor) query.set('cursor', listing.nextCursor);
           hidden={Boolean(objective && book.ogsmParent?.slug !== objective)}>{book.title}</option>)}
       </select></div>
       {query.has('kind') && <input type="hidden" name="kind" value={query.get('kind') ?? ''} />}
-      <button class="primary-action" type="submit">Find documents</button>
+      <button class="primary-action" type="submit">Search</button>
     </form>
     {filters && <a class="editorial-action clear-filters" href={root}>Clear filters</a>}
     {listing.items.length ? publicShelves.map(({ id, title, types }) =>
@@ -88,5 +89,6 @@ if (listing.nextCursor) query.set('cursor', listing.nextCursor);
   @media (max-width: 800px) {
     .public-search { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .search-book { grid-column: 1 / -1; }
+    .public-search button { justify-self: end; }
   }
 </style>

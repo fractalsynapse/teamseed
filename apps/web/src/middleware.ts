@@ -8,7 +8,7 @@ const workspace = sitePath('workspace');
 export const onRequest: MiddlewareHandler = async (context, next) => {
   if (context.url.pathname === workspace || context.url.pathname.startsWith(workspace + '/')) {
     const entry = await workspaceEntry(context.request, context.url);
-    Object.assign(context.locals, { unreadNoticeCount: entry.account?.unreadNoticeCount, sessionPath: apiEndpoint('getSession') });
+    Object.assign(context.locals, { workspaceAccount: entry.account, sessionPath: apiEndpoint('getSession') });
   }
   return next();
 };

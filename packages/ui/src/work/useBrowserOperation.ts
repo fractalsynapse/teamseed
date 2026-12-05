@@ -5,12 +5,14 @@ export function useBrowserOperation(csrf: string) {
   const inFlight = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [failureStatus, setFailureStatus] = useState<number>();
 
   async function submit<Result>(endpoint: string, values: object | undefined, consume: (value: Result) => void, method = 'POST') {
     if (inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
     setError('');
+    setFailureStatus(undefined);
     const body = values ? JSON.stringify(values) : undefined;
     const intent = JSON.stringify([method, endpoint, body ?? null]);
     const key = keys.current.get(intent) ?? crypto.randomUUID();
@@ -20,7 +22,10 @@ export function useBrowserOperation(csrf: string) {
         method, body, headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key, 'X-CSRF-Token': csrf },
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.message ?? 'The change could not be saved.');
+      if (!response.ok) {
+        setFailureStatus(response.status);
+        throw new Error(result.message ?? 'The change could not be saved.');
+      }
       consume(result as Result);
       keys.current.delete(intent);
     } catch (failure) {
@@ -31,5 +36,5 @@ export function useBrowserOperation(csrf: string) {
     }
   }
 
-  return { submit, busy, error };
+  return { submit, busy, error, failureStatus };
 }

@@ -9,6 +9,7 @@ type EditionMetadata = {
   kind: PublicationSource['kind'];
   slug: string;
   versionId: string | null;
+  editionNumber: number | null;
   title: string;
   summary: string;
   documentType: DocumentType | null;

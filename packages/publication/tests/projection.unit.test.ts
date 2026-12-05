@@ -8,7 +8,7 @@ const parent: PublicTarget = { kind: 'document', id: 'goal-book', versionId: 'go
 function entry(slug: string, id: string, version: string, type: 'goal' | 'strategy', parent?: PublicTarget): PublishedEntry {
   return {
     id: version, source: { kind: 'document', documentId: id, versionId: version }, withdrawn: false, publishedAt: '2026-12-05T12:00:00Z',
-    edition: { kind: 'document', slug, versionId: version, title: id, summary: 'Public summary', documentType: type,
+    edition: { kind: 'document', slug, versionId: version, editionNumber: 1, title: id, summary: 'Public summary', documentType: type,
       bodyMarkdown: 'Approved text', ...publicEditionPaths(slug, version) }, targets: [], ...(parent ? { parent } : {}),
   };
 }

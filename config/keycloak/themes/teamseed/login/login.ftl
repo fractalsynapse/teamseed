@@ -29,11 +29,14 @@
           <@field.input name="username" label=label error="" value=login.username!'' autofocus=true
             autocomplete=(enableWebAuthnConditionalUI?has_content)?then("username webauthn", "username") />
         </#if>
-        <@field.password name="password" label=msg("password") error="" autocomplete="current-password" autofocus=usernameHidden?? forgotPassword=realm.resetPasswordAllowed>
+        <@field.password name="password" label=msg("password") error="" autocomplete="current-password" autofocus=usernameHidden??>
           <#if realm.rememberMe && !usernameHidden??>
             <@field.checkbox name="rememberMe" label=msg("rememberMe") value=login.rememberMe?? />
           </#if>
         </@field.password>
+        <#if realm.resetPasswordAllowed>
+          <div class="teamseed-forgot-password"><a href="${url.loginResetCredentialsUrl}">${msg("doForgotPassword")}</a></div>
+        </#if>
         <input type="hidden" name="credentialId" value="${auth.selectedCredential!''}" />
         <@buttons.loginButton />
       </form>

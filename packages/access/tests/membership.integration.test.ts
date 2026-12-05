@@ -42,6 +42,7 @@ test('organization membership is reported separately from verified representatio
   try {
     const { items: [holder] } = await listMemberships(pool, operator, { class: 'supplier' });
     assert.equal(holder.organizationId, 'org_fixture_supplier');
+    assert.equal(holder.holderDisplayName, 'Northline Systems');
     const { items: [person] } = await listRepresentations(pool, operator, { membershipId: holder.id });
     assert.equal(person.participantId, 'supplier-delegate');
     assert.deepEqual((await listRepresentativeOptions(pool, operator, holder.id, {})).items, []);
@@ -51,6 +52,45 @@ test('organization membership is reported separately from verified representatio
       membershipId: holder.id, participantId: customer.id, reason: 'An unrelated person cannot represent this organization.',
     }, randomUUID()), { status: 409 });
   } finally {
+    await pool.end();
+  }
+});
+
+test('the pending investor queue preserves exact ordering and binds its cursor to the filters', { skip }, async () => {
+  const pool = createPool();
+  const db = await pool.connect();
+  try {
+    await db.query('BEGIN');
+    // Include a legacy undated holding without changing the real table or its write constraints.
+    await db.query('CREATE TEMP TABLE memberships (LIKE public.memberships INCLUDING DEFAULTS) ON COMMIT DROP');
+    await db.query(`INSERT INTO memberships (id, workspace_id, participant_id, class, state, source, pending_since)
+      VALUES ('a-later', $1, 'unregistered', 'investor', 'pending', 'investor_admission', '2026-12-05T09:00:00.123002Z'),
+        ('b-oldest', $1, 'investor-applicant', 'investor', 'pending', 'investor_admission', '2026-12-05T09:00:00.123001Z'),
+        ('c-tied', $1, 'investor-delegate', 'investor', 'pending', 'investor_admission', '2026-12-05T09:00:00.123001Z'),
+        ('a-undated', $1, 'undated', 'investor', 'pending', 'investor_admission', NULL),
+        ('a-declined', $1, 'declined', 'investor', 'declined', 'investor_admission', '2026-12-01T09:00:00Z'),
+        ('a-elsewhere', $1, 'investor-synced', 'investor', 'pending', 'platfolio', '2026-12-01T09:00:00Z'),
+        ('a-supplier', $1, 'supplier-delegate', 'supplier', 'pending', 'platfolio', '2026-12-01T09:00:00Z'),
+        ('a-other-workspace', 'other', 'other', 'investor', 'pending', 'investor_admission', '2026-12-01T09:00:00Z')`, [operator.workspaceId]);
+    const filters = { class: 'investor', state: 'pending', order: 'oldest_pending', limit: 1 } as const;
+    const first = await listMemberships(db, operator, filters);
+    assert.equal(first.items[0].id, 'b-oldest');
+    assert.equal(first.items[0].holderDisplayName, 'Riley Applicant');
+    assert.ok(first.nextCursor);
+    const second = await listMemberships(db, operator, { ...filters, cursor: first.nextCursor });
+    assert.equal(second.items[0].id, 'c-tied');
+    const third = await listMemberships(db, operator, { ...filters, cursor: second.nextCursor! });
+    assert.equal(third.items[0].id, 'a-later');
+    assert.equal(third.items[0].holderDisplayName, 'unregistered');
+    const fourth = await listMemberships(db, operator, { ...filters, cursor: third.nextCursor! });
+    assert.equal(fourth.items[0].id, 'a-undated');
+    assert.equal(fourth.nextCursor, null);
+    await assert.rejects(listMemberships(db, operator, { ...filters, order: undefined, cursor: first.nextCursor }), { status: 400 });
+    await assert.rejects(listMemberships(db, operator, { ...filters, class: 'supplier' }), { status: 400 });
+    assert.equal((await listMemberships(db, operator, { ...filters, order: undefined })).items[0].id, 'a-elsewhere');
+  } finally {
+    await db.query('ROLLBACK');
+    db.release();
     await pool.end();
   }
 });

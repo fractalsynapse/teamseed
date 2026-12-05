@@ -10,8 +10,9 @@ const relatedPaths = new Set([book.ogsm?.parent?.path, ...(book.ogsm?.children ?
 const extra = book.links.filter(({ path }) => !relatedPaths.has(path));
 const reader = Astro.slots.has('header');
 const related = Boolean(book.ogsm?.parent || book.ogsm?.children.length || extra.length);
+const hasReference = Astro.slots.has('reference');
 ---
-<div class:list={['public-book', { reader, related }]}>
+<div class:list={['public-book', { reader, 'has-aside': related || hasReference }]}>
   {reader && <div class="book-intro"><slot name="header" /></div>}
   <details class="book-disclosure" data-book-contents open>
     <summary>Contents</summary>
@@ -27,14 +28,17 @@ const related = Boolean(book.ogsm?.parent || book.ogsm?.children.length || extra
       <h2>Success criterion</h2><p>{book.successCriterion}</p>
     </section>}
   </div>
-  {related && <section class="book-related" aria-label="Related governance documents">
+  {(related || hasReference) && <aside class="book-aside" aria-label="Edition details">
+    <slot name="reference" />
+    {related && <section class="book-related" aria-label="Related governance documents">
       <h2>Related governance documents</h2>
       {book.ogsm?.parent && <p>{publicTypeLabel(book.ogsm.parent.documentType)} <a href={book.ogsm.parent.path}>{book.ogsm.parent.title}</a></p>}
       {book.ogsm?.children.length ? <ul>{book.ogsm.children.map((child) => <li>
         <a href={child.path}>{child.title}</a> <span>{publicTypeLabel(child.documentType)}</span>
       </li>)}</ul> : null}
       {extra.length > 0 && <ul>{extra.map((link) => <li><a href={link.path}>{link.title}</a></li>)}</ul>}
-  </section>}
+    </section>}
+  </aside>}
 </div>
 
 <script>
@@ -58,19 +62,22 @@ const related = Boolean(book.ogsm?.parent || book.ogsm?.children.length || extra
   .book-text { line-height: 1.65; max-width: 72ch; overflow-wrap: anywhere; }
   .book-text :global(h2:first-child) { margin-block-start: 0; }
   .book-criterion, .book-related { border-top: 1px solid var(--divider); padding-top: 20px; margin-top: 24px; }
-  .book-related { grid-column: 2; margin-top: 0; }
+  .book-aside { grid-column: 2; display: grid; align-content: start; gap: 12px; }
+  .book-related { margin-top: 0; }
   .book-related h2 { font-size: 1.12rem; margin-top: 0; }
   .book-related ul { padding-inline-start: 20px; }
   .book-related li { margin-block: 8px; }
   .book-related span { color: var(--secondary); padding-inline-start: 4px; }
   @media (min-width: 1040px) {
-    .public-book.reader.related { grid-template-columns: minmax(145px, 190px) minmax(0, 1fr) minmax(180px, 235px); grid-template-areas: 'contents intro related' 'contents reading related'; }
-    .reader .book-related { grid-area: related; align-self: start; border: 1px solid var(--divider); border-radius: 8px; padding: 16px; background: var(--surface); }
+    .public-book.reader.has-aside { grid-template-columns: minmax(140px, 190px) minmax(0, 1fr) minmax(180px, 264px); grid-template-areas: 'contents intro aside' 'contents reading aside'; }
+    .reader .book-aside { grid-area: aside; }
+    .reader .book-related { border: 1px solid var(--divider); border-radius: 8px; padding: 16px; background: var(--surface); }
   }
   @media (max-width: 700px) {
     .public-book { grid-template-columns: 1fr; }
     .public-book.reader { grid-template-areas: 'intro' 'contents' 'reading'; }
-    .book-related { grid-column: 1; }
+    .book-aside { grid-column: 1; }
+    .book-disclosure { border: 1px solid var(--control-border); background: var(--surface); }
     .book-disclosure summary { display: list-item; }
     .book-contents { padding-top: 0; }
     .book-contents strong { display: none; }

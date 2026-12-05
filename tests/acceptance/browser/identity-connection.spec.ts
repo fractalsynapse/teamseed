@@ -1,10 +1,24 @@
 import { expect, test, type Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+import { apiEndpoint } from '../../../apps/web/src/api-client.ts';
+import { expandPath } from '../../../packages/contracts/src/path.ts';
 import { signIn } from './sign-in.ts';
 
 test('a live broker test can verify a configuration and restore it after disabling', async ({ page, browser, isMobile }) => {
   test.skip(isMobile || process.env.TEAMSEED_IDENTITY_MUTATIONS !== '1', 'Run the broker mutation proof on the isolated Compose project after browser regression checks.');
-  await signIn(page, '/work/admin/identity', 'operator');
+  await signIn(page, '/work/account', 'operator');
   const origin = new URL(page.url()).origin;
+  const csrf = await page.locator('input[name="csrf"]').inputValue();
+  const connections = apiEndpoint('listIdentityConnections');
+  const { items: [connection] } = await (await page.request.get(connections)).json();
+  const rejected = await page.request.put(expandPath(apiEndpoint('saveIdentityConnection'), { connectionId: connection.id }), {
+    headers: { 'X-CSRF-Token': csrf, 'Idempotency-Key': randomUUID() },
+    data: { expectedRevision: connection.revision, issuer: 'https://unprovisioned.example.invalid/realm',
+      clientId: connection.clientId, credentialRef: 'unprovisioned_reference' },
+  });
+  expect(rejected.status()).toBe(422);
+  expect((await (await page.request.get(connections)).json()).items[0]).toEqual(connection);
+  await page.goto('/work/admin/identity');
   async function verify(target: Page) {
     await target.getByRole('link', { name: 'Test sign-in' }).click();
     await expect(target).toHaveURL(/\/realms\/platfolio-local\//);

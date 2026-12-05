@@ -5,6 +5,7 @@ import ExportPage from '../../../../../../packages/ui/src/work/ExportPage.astro'
 import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
 import { loadLibraryPage } from '../../../library-page.ts';
 import { loadExportPage } from '../../../export-page.ts';
+import { workspaceEntry } from '../../../workspace-entry.ts';
 
 const exportId = Astro.url.searchParams.get('export');
 const exportPage = exportId ? await loadExportPage(Astro.request, exportId) : undefined;
@@ -13,14 +14,16 @@ Astro.response.headers.set('Cache-Control', 'private, no-store');
 const signIn = exportPage?.signIn ?? page?.signIn;
 if (signIn) return Astro.redirect(signIn);
 if (exportPage?.unavailable || page?.unavailable) return Astro.rewrite('/404');
+if (exportPage?.unavailableSnapshot) Astro.response.status = 404;
+const { account } = await workspaceEntry(Astro.request, Astro.url);
 const { filters, groups = [], objectives = [], goals = [], error } = page ?? {};
 const types = ['bylaw', 'purpose', 'objective', 'goal', 'strategy', 'guide', 'policy', 'report'];
 const editions = [['effective', 'In force'], ['draft', 'Draft'], ['historical', 'Historical'], ['any', 'All visible editions']];
 ---
-{exportPage ? <ExportPage form={exportPage.form} snapshot={exportPage.snapshot} /> : <WorkspaceLayout title="Knowledge">
+{exportPage ? <ExportPage form={exportPage.form} snapshot={exportPage.snapshot} unavailableSnapshot={exportPage.unavailableSnapshot} /> : <WorkspaceLayout title="Knowledge">
   <header class="shelf-header">
     <div><h1>Knowledge</h1><p>Find the official documents and working guides you can access.</p></div>
-    <a class="primary-action" href={sitePath('document-new')}>New document</a>
+    {account?.capabilities.includes('knowledge:draft') && <a class="primary-action" href={sitePath('document-new')}>New document</a>}
   </header>
 
   <form class="filters" action={sitePath('knowledge')}>
@@ -43,10 +46,12 @@ const editions = [['effective', 'In force'], ['draft', 'Draft'], ['historical', 
   </form>
 
   {error && <p role="status">{error} <a href={sitePath('knowledge')}>Reset filters</a></p>}
-  {groups.filter((group) => group.page.items.length > 0).map((group) => <section class="group" aria-label={group.label}>
-    <div class="group-heading"><h2>{group.label}</h2>{group.link && group.page.nextCursor && <a href={group.link}>View all {group.label.toLowerCase()} →</a>}</div>
-    <div class="book-grid">{group.page.items.map((item) => <BookCard item={item} />)}</div>
-  </section>)}
+  <div class:list={['shelves', { 'shelf-overview': groups.length > 1 }]}>
+    {groups.filter((group) => group.page.items.length > 0).map((group) => <section aria-label={group.label}>
+      <div class="group-heading"><h2>{group.label}</h2>{group.link && group.page.nextCursor && <a href={group.link}>View all {group.label.toLowerCase()} →</a>}</div>
+      <div class="book-grid">{group.page.items.map((item) => <BookCard item={item} />)}</div>
+    </section>)}
+  </div>
   {!error && !groups.some((group) => group.page.items.length) && <p role="status">No documents match these filters. <a href={sitePath('knowledge')}>Reset filters</a></p>}
   {(page?.firstPage || page?.nextPage) && <nav class="page-links" aria-label="Document pages">
     {page?.firstPage && <a href={page.firstPage}>First page</a>}
@@ -65,15 +70,17 @@ const editions = [['effective', 'In force'], ['draft', 'Draft'], ['historical', 
   .filters button { border: 0; font: inherit; font-weight: 650; cursor: pointer; }
   .filter-fields { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
   .filter-fields > div { display: grid; align-content: end; gap: 6px; min-width: 0; }
-  .group, .page-links { margin-top: 28px; }
+  .shelves:not(:empty), .page-links { margin-top: 24px; }
+  .shelves { display: grid; gap: 18px; }
+  .shelf-overview .book-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
+  @media (min-width: 1080px) { .shelf-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .group-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
   .group-heading h2 { margin: 0; font-size: 1.65rem; }
   .group-heading a, .page-links a { font-size: .875rem; font-weight: 650; }
   .book-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 255px), 1fr)); gap: 12px; }
   .page-links { display: flex; gap: 24px; }
   @media (max-width: 680px) {
-    .filters { grid-template-columns: 1fr; }
     .filter-fields { grid-row: 2; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .filters button { justify-self: start; }
+    .filters button { font-size: .875rem; padding-inline: 12px; }
   }
 </style>

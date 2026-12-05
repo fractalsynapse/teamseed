@@ -6,7 +6,7 @@ type Field = 'name' | 'email' | 'topic' | 'message';
 type Errors = Partial<Record<Field, string>>;
 
 export function InquiryForm({ endpoint, csrf, title, topic }: { endpoint: string; csrf: string; title: string; topic?: InquiryTopic }) {
-  const { submit, busy, error } = useBrowserOperation(csrf);
+  const { submit, busy, error, failureStatus } = useBrowserOperation(csrf);
   const [receipt, setReceipt] = useState<InquiryReceipt>();
   const [errors, setErrors] = useState<Errors>({});
   const confirmed = useRef<HTMLHeadingElement>(null);
@@ -25,7 +25,7 @@ export function InquiryForm({ endpoint, csrf, title, topic }: { endpoint: string
     const missing: Errors = {};
     if (!name) missing.name = 'Enter your name.';
     const input = form.elements.namedItem('email') as HTMLInputElement;
-    if (!email || !input.validity.valid) missing.email = 'Enter a valid email address.';
+    if (!email || !input.validity.valid) missing.email = 'Enter a complete email address, such as name@example.com.';
     if (!selected) missing.topic = 'Choose a topic.';
     if (!investor && !message) missing.message = 'Enter a message.';
     setErrors(missing);
@@ -53,7 +53,13 @@ export function InquiryForm({ endpoint, csrf, title, topic }: { endpoint: string
     <button type="button" className="secondary-action" onClick={() => setReceipt(undefined)}>{investor ? 'Send another inquiry' : 'Send another message'}</button>
   </div>;
 
+  const subject = investor ? 'inquiry' : 'message';
   return <form className="inquiry-form" aria-label={title} data-csrf={csrf} onSubmit={send} noValidate>
+    {busy && <p className="inquiry-sending" role="status">Sending your {subject}…</p>}
+    {error && <div role="alert" className="inquiry-warning">
+      <strong>{failureStatus === 429 ? 'Please try again shortly.' : `We couldn’t confirm receipt of your ${subject}.`}</strong>
+      <p>{failureStatus && failureStatus !== 429 ? error : 'Your entries are still here. You can retry without re-entering them.'}</p>
+    </div>}
     <div className="inquiry-contact-fields">
       <div><label>Name<input {...field('name')} autoComplete="name" required maxLength={120} /></label>{hint('name')}</div>
       <div><label>Email address<input {...field('email')} type="email" autoComplete="email" required maxLength={254} /></label>{hint('email')}</div>
@@ -64,7 +70,6 @@ export function InquiryForm({ endpoint, csrf, title, topic }: { endpoint: string
     </select></label>{hint('topic')}</div>}
     <div><label>{investor ? 'What would you like to discuss? (optional)' : 'Message'}
       <textarea {...field('message')} required={!investor} rows={5} maxLength={4000} /></label>{hint('message')}</div>
-    {error && <p role="alert">{error === 'Failed to fetch' ? 'The response was interrupted. Your entries are still here. Try again.' : error}</p>}
     <button className="primary-action" type="submit" disabled={busy}>
       {busy ? 'Sending…' : error ? investor ? 'Retry inquiry' : 'Retry message' : investor ? 'Send inquiry' : 'Send message'}
     </button>

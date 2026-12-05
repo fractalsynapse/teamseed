@@ -2,6 +2,7 @@
 import WorkspaceLayout from './WorkspaceLayout.astro';
 import { sitePath } from '../../../contracts/src/site.ts';
 import './progress.css';
+import './workspace-tabs.css';
 interface Props { title: string; displayName?: string; capabilities: string[]; section?: 'progress' | 'measures' }
 const { title, displayName, capabilities, section } = Astro.props;
 ---
@@ -10,7 +11,7 @@ const { title, displayName, capabilities, section } = Astro.props;
     <slot name="before" />
     <h1>{title}</h1>
     <slot name="summary" />
-    {section && <nav class="progress-tabs" aria-label="Progress sections">
+    {section && <nav class="workspace-tabs" aria-label="Progress sections">
       <a href={sitePath('progress')} aria-current={section === 'progress' ? 'page' : undefined}>Overview</a>
       <a href={sitePath('measures')} aria-current={section === 'measures' ? 'page' : undefined}>Measures</a>
     </nav>}

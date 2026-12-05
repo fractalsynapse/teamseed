@@ -196,13 +196,13 @@ Entry to [Account Membership](#membership-request) and the proposed [investor pa
 
 #### public-record
 
-**Public record** · `/record` · `visitor` / `public` · [Sitemap](sitemap.yaml#L130)
+**Public record** · `/record` · `visitor` / `public` · [Sitemap](sitemap.yaml#L134)
 
-The product uses **Governance documents** for this library. **Export knowledge** opens the public shelf selector on this page. The download uses current publications at its own cutoff. [Export scope](#knowledge-export).
+The product uses **Governance documents** for this library. Numbered book cards show the current public document edition. **Export knowledge** opens the public shelf selector on this page. The download uses current publications at its own cutoff. [Export scope](#knowledge-export).
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
-| [`GET /api/v1/public/records`](openapi.yaml#L216) · `listPublicRecords` | — |
+| [`GET /api/v1/public/records`](openapi.yaml#L257) · `listPublicRecords` | — |
 | [`GET /api/v1/public/knowledge-export`](openapi.yaml#L170) · `downloadPublicKnowledgeExport` | — |
 
 **Mockups**
@@ -217,13 +217,13 @@ The product uses **Governance documents** for this library. **Export knowledge**
 
 #### public-edition
 
-**Published record** · `/record/{slug}` · `visitor` / `public` · [Sitemap](sitemap.yaml#L143)
+**Published record** · `/record/{slug}` · `visitor` / `public` · [Sitemap](sitemap.yaml#L148)
 
-The slug resolves the current published document or decision. The fixture includes purpose, objectives, bylaws, a goal, strategies, and an adoption decision. [Exact reader](#public-version) · [Unavailable page](#public-fallback).
+The slug resolves the current published document or decision. A numbered document shows its edition beside the publication date. The fixture includes purpose, objectives, bylaws, a goal, strategies, and an adoption decision. [Exact reader](#public-version) · [Unavailable page](#public-fallback).
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
-| [`GET /api/v1/public/records/{slug}`](openapi.yaml#L243) · `getPublicRecord` | — |
+| [`GET /api/v1/public/records/{slug}`](openapi.yaml#L284) · `getPublicRecord` | — |
 
 **Mockups**
 
@@ -286,13 +286,13 @@ Fixture `/record/supplier-onboarding-v4-decision`
 
 #### public-version
 
-**Published edition** · `/record/{slug}/versions/{versionId}` · `visitor` / `public` · [Sitemap](sitemap.yaml#L153)
+**Published edition** · `/record/{slug}/versions/{versionId}` · `visitor` / `public` · [Sitemap](sitemap.yaml#L159)
 
-The path version becomes the API `versionId` query. A published edition’s address remains exact across later releases. Withdrawal may send the reader to the [unavailable page](#public-fallback).
+The path version becomes the API `versionId` query. A published edition’s address and edition number remain exact across later releases. The heading and citation use that number when available. Withdrawal may send the reader to the [unavailable page](#public-fallback).
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
-| [`GET /api/v1/public/records/{slug}`](openapi.yaml#L243) · `getPublicRecord` | — |
+| [`GET /api/v1/public/records/{slug}`](openapi.yaml#L284) · `getPublicRecord` | — |
 
 **Mockups**
 
@@ -1323,11 +1323,14 @@ Fixture `/work/knowledge/doc_supplier_onboarding/progress`
 
 #### administration
 
-**Administration** · `/work/admin` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L472)
+**Administration** · `/work/admin` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L495)
+
+An operator with `membership:admin` sees the oldest pending investor admission above the destination grid when one is available. **Review membership** opens the [exact holding](#admin-member).
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
-| [`GET /api/v1/me`](openapi.yaml#L348) · `getSession` | Browser only |
+| [`GET /api/v1/me`](openapi.yaml#L364) · `getSession` | Browser only |
+| [`GET /api/v1/admin/memberships`](openapi.yaml#L2791) · `listMemberships` with `class=investor&state=pending&order=oldest_pending&limit=1` | Browser only |
 
 **Mockups**
 
@@ -1524,14 +1527,14 @@ Select the exact source, create the private publication preview, and withdraw a 
 
 #### publication-preview
 
-**Preview public edition** · `/work/admin/publications/previews/{previewId}` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L536)
+**Preview public edition** · `/work/admin/publications/previews/{previewId}` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L571)
 
-Current, blocked, expired, renewed, and published are states of this route. A document and its adoption decision can each have a distinct publication.
+Current, blocked, expired, renewed, and published are states of this route. A document and its adoption decision can each have a distinct publication. A document preview shows the exact edition number beside its public address and in the visitor view.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
-| [`GET /api/v1/publication-previews/{previewId}`](openapi.yaml#L2215) · `getPublicationPreview` | Browser only |
-| [`POST /api/v1/publication-previews/{previewId}/publish`](openapi.yaml#L2238) · `publishEdition` | Browser only |
+| [`GET /api/v1/publication-previews/{previewId}`](openapi.yaml#L2340) · `getPublicationPreview` | Browser only |
+| [`POST /api/v1/publication-previews/{previewId}/publish`](openapi.yaml#L2363) · `publishEdition` | Browser only |
 
 **Mockups**
 

@@ -74,7 +74,7 @@ try {
   await root.use(localServices, config);
   for (const feature of [knowledgePlugin, accountPlugin, workspacePlugin, membershipPlugin, governancePlugin, progressPlugin]) {
     requireServices(root, feature.inject);
-    await root.use(feature);
+    await root.use(feature, config);
   }
   requireServices(root, publicSitePlugin.inject);
   await root.use(publicSitePlugin, config);

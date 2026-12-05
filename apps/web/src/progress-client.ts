@@ -28,7 +28,7 @@ export async function loadExactObservation(request: Request, measureId: string, 
   return response.ok ? await response.json() as Observation : undefined;
 }
 
-export async function loadProgressReports(request: Request, url: URL, filter: { documentId?: string; versionId?: string } = {}) {
+export async function loadProgressReports(request: Request, url: URL, filter: { documentId?: string; versionId?: string; limit?: string } = {}) {
   const cursor = url.searchParams.get('updatesCursor');
   const updateId = filter.documentId ? url.searchParams.get('updateId') : null;
   const query = new URLSearchParams({ ...filter, ...(cursor ? { cursor } : {}) });
