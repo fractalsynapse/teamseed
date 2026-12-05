@@ -6,11 +6,11 @@ Track implementation against the [phased plan](plan.md). Each task ID matches a 
 
 | Field | Current state |
 | --- | --- |
-| Next task | **P2.1** Verify the export acceptance path and implement the shared snapshot operation. |
-| Last verified implementation revision | `0bed487` |
-| Active branch or worktree | `codex/teamseed-p2-knowledge-export` |
+| Next task | **P3.1** Implement the public site, project links, and benefit objective entry points. |
+| Last verified implementation revision | `063c88b` |
+| Active branch or worktree | `codex/teamseed-p3-public-site-and-access` |
 | Compose project and fixture | `teamseed-acceptance-p0` running on default ports · [Supplier onboarding](../fixtures/supplier-onboarding.json) |
-| Blocker or approval in progress | None for P2. Later decisions are listed in the plan. |
+| Blocker or approval in progress | The approved Platfolio URL currently fails TLS hostname verification from this environment. Continue the public-site build with the reviewed destination and verified GitHub link. |
 
 At the start of a session, read the latest handoff and confirm the branch, effective lock, and Compose project. Before pausing, update the next task, revision, environment, and blocker above. Link evidence in the log below. For unfinished work, include the exact next command or step and any retained containers or volumes needed to reproduce it. Keep credentials within the local secret configuration.
 
@@ -37,8 +37,8 @@ A checked task means its acceptance is verified against the recorded revision an
 
 [Plan for P2](plan.md#p2--export-approved-workspace-knowledge)
 
-- [ ] **P2.1** Verify header Export, eligible edition selection, and one immutable snapshot through the API and MCP.
-- [ ] **P2.2** Verify a large complete MCP read, streamed download, lifetime retention, restore, equivalent replay, revocation, and checksum parity.
+- [x] **P2.1** Verify header Export, eligible edition selection, and one immutable snapshot through the API and MCP.
+- [x] **P2.2** Verify a large complete MCP read, streamed download, lifetime retention, restore, equivalent replay, revocation, and checksum parity.
 
 ## P3 · Public site, sign-in, and workspace navigation
 
@@ -107,3 +107,4 @@ Add a row for each verification run or handoff needed to resume. Include the tas
 | 2026-12-05 | P0.3–P0.4 · `1b530a4` | Default Compose assembly, Chromium 159 desktop and mobile, MCP SDK 2.4.0 | `npm test` passed 6 package unit checks plus types, source limits, and the contract lock. `npm run test:acceptance:browser` passed 4 Playwright cases and `npm run test:acceptance:http` passed 5 live cases. `docker compose -p teamseed-acceptance-p0 run --rm -e TEAMSEED_ISOLATED_ACCEPTANCE=1 app npm run test:integration` passed 2 PostgreSQL and Keycloak integration tests. Verified MCP 2026-07-28 negotiation, unavailable-state rendering, native provider callback targeting, and credential separation. | P1 will exercise the Teamseed callback, scoped document operations, and exact resources. |
 | 2026-12-05 | P1.1 · `47a7fc8` | `teamseed-acceptance-p0`, seeded supplier onboarding editions | The new exact-read tests initially reached unavailable routes. After implementation, 6 Playwright cases and 7 live HTTP/MCP cases passed. The browser exercised Keycloak sign-in and resumed the exact book on desktop and mobile. The API and MCP tool and resource returned the same v3. Three package integration tests verified PostgreSQL history, exact OGSM pins, and credential separation. Seven package unit checks passed with type, source, and contract checks. [PostgreSQL constraints](https://www.postgresql.org/docs/18/ddl-constraints.html) · [OIDC code grant](https://github.com/panva/openid-client/blob/main/docs/functions/authorizationCodeGrant.md) | Build P1.2 shelves and visibility-bound pagination. |
 | 2026-12-05 | P1.2–P1.3 · `0bed487` | `teamseed-acceptance-p0`, seeded library with 36 additional strategies and exercised drafts | `npm test` passed 10 unit tests plus types, source limits, and contract lock. Compose passed 4 package integration tests, 9 live HTTP/MCP tests, and 12 desktop/mobile Playwright tests. Verified paging before disclosure, hidden filters, exact parent pins across a newer parent edition, return to a filtered shelf, new goal criteria, and document history. MCP and browser revisions kept the 10-business-day candidate wording aligned with its stored target while v3 remained in force. Expected pre-implementation failures covered unavailable shelf and drafting operations. | Build P2 export artifacts and receipt parity. |
+| 2026-12-05 | P2.1–P2.2 · `063c88b` | `teamseed-acceptance-p0` and disposable `teamseed-export-acceptance-*` | 14 Playwright cases, 11 live HTTP/MCP cases, 5 package integration tests, and 10 unit tests passed. `sh tests/acceptance/export-recovery.sh` passed 3 dedicated cases, including a complete MCP read over 2 MiB, full HTTP retry with the saved checksum, changed access and equivalent replay denial, retained volumes and pack restoration. The recovery test that the default suite skips ran in the disposable project. The v3-to-v4 transition was a fixture update. [Node file APIs](https://nodejs.org/docs/latest-v24.x/api/fs.html) · [Compose volumes](https://docs.docker.com/engine/storage/volumes/) | Verify the same history after exercised decisions and publication in P7 and again at P9. Start P3. |
