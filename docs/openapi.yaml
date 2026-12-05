@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Teamseed product API
-  version: 0.2.0-draft
+  version: 0.3.0-draft
   summary: Target contract for public knowledge, cooperative governance, and scoped work
   description: >-
     Design draft for joint review. Teamseed is greenfield. The contract is a proposed implementation target, pending
@@ -73,6 +73,39 @@ x-design:
       Pin expected versions and mutable revisions at review or write. Keep version bytes immutable. Derive the
       effective edition from the most recent applied authorized adoption at or before the read time. Do not replace
       a newer governing version by applying a stale decision.
+    ogsm:
+      authorship: >-
+        A goal is a document. Require one serves_objective link to an objective and a nonblank successCriterion
+        on every new goal edition. Require one serves_goal link to a goal on every new strategy edition. Only
+        strategy editions may author serves_goal and only goal editions may set successCriterion. Store the primary
+        link on the child edition. Keep historical links and edition bytes, including existing strategy links to an
+        objective. The next revision of an older strategy requires an explicit goal. Reparent by revising the child.
+        Show the saved goal criterion in readers, previews, comparisons, and Markdown exports. Omit it from list cards.
+      parentVersion: >-
+        The primary parent link targets a document in scope. Store the exact versionId. If omitted, resolve it to
+        the visible in-force parent edition when saving the candidate. An authorized parent candidate may be pinned
+        by supplying its exact ID. Before applying a binding adoption, verify that the pinned parent edition has
+        been adopted and takes effect no later than the child. A historically effective parent remains valid.
+      currentRelationships: >-
+        For a current read, resolve the parent by its stable document ID to the visible in-force workspace edition
+        or the current public publication. Derive immediate children from active visible child editions pointing to
+        the parent document ID. Sort the children by title, then stable record identity.
+      exactRelationships: >-
+        For an exact read, resolve the parent from the selected child edition's saved pin. For each child document,
+        show its newest visible qualifying edition that cites the selected parent edition. A qualifying workspace
+        edition has taken effect, including historical editions. A qualifying public edition is independently public.
+        Preserve selected edition text, criterion, and its authored parent pin. Reverse links may reflect later
+        qualifying editions. Omit a relationship when the linked edition is unavailable in that audience.
+      filters: >-
+        Match an objective with its goals and, through those goals, their strategies. Match a goal with its
+        strategies. Apply both filters as an intersection. Current lists use current relationships. Workspace draft
+        and history lists use the matching edition's pinned relationships. Apply audience visibility to every hop
+        before paging and use the same parent in the card projection. Return the same hidden 404 for unknown or
+        inaccessible explicit filter targets. An empty match among visible filters returns an empty page.
+      publication: >-
+        Include the approved goal success criterion in the public book and its publication preview. Public OGSM
+        links use public slug, path, and edition references. An independently published book remains available when
+        related books are withdrawn. Suppress withdrawn links, filter choices, and matches in new public reads.
     knowledgeExport: mcp.yaml#/knowledgeExport
     measureTargets: >-
       Register a stable measure identity and unit under its strategy. The strategy edition owns the target.
@@ -128,6 +161,7 @@ paths:
     get:
       operationId: listPublicRecords
       summary: Find published records
+      description: Use the public OGSM filters and card parent projections over current public editions.
       tags: [Public]
       security: []
       x-phase: knowledge
@@ -136,6 +170,8 @@ paths:
       - {name: q, in: query, schema: {type: string, minLength: 1, maxLength: 200}}
       - {name: type, in: query, schema: {$ref: '#/components/schemas/DocumentType'}}
       - {name: kind, in: query, schema: {type: string, enum: [document, decision]}}
+      - {name: objectiveSlug, in: query, schema: {$ref: '#/components/schemas/Slug'}}
+      - {name: goalSlug, in: query, schema: {$ref: '#/components/schemas/Slug'}}
       - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
       - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
       responses:
@@ -154,7 +190,8 @@ paths:
       summary: Read a current or exact public edition
       description: >-
         A supplied version resolves only that published edition under the named slug. An unavailable edition returns
-        404. A request without a version returns the current published edition.
+        404. A request without a version returns the current published edition. Apply the corresponding current or
+        exact OGSM relationship projection and include the success criterion for a goal edition.
       tags: [Public]
       security: []
       x-phase: knowledge
@@ -606,7 +643,8 @@ paths:
       summary: Find documents and their effective version references
       description: >-
         Serialize types as repeated query parameters. Default to documents with an effective edition. Draft, historical,
-        and any filters explicitly request other visible editions without widening access.
+        and any filters explicitly request other visible editions without widening access. Apply the OGSM filters to
+        the matching edition before paging and include the authorized parent for that edition where available.
       tags: [Knowledge]
       security:
       - {BrowserSession: []}
@@ -616,9 +654,11 @@ paths:
       parameters:
       - {name: q, in: query, schema: {type: string, minLength: 1, maxLength: 200}}
       - {name: types, in: query, schema: {type: array, items: {$ref: '#/components/schemas/DocumentType'}, minItems: 1,
-          maxItems: 7, uniqueItems: true}}
+          maxItems: 8, uniqueItems: true}}
       - {name: teamId, in: query, schema: {$ref: '#/components/schemas/Id'}}
       - {name: edition, in: query, schema: {$ref: '#/components/schemas/EditionFilter'}}
+      - {name: objectiveId, in: query, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: goalId, in: query, schema: {$ref: '#/components/schemas/Id'}}
       - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
       - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
       responses:
@@ -674,7 +714,8 @@ paths:
       description: >-
         Return the in-force edition as effectiveVersion when visible. selectedVersion is the requested visible
         version, or the effective edition by default. An unknown or hidden requested version returns 404 without
-        fallback.
+        fallback. The detail's ogsm field uses the exact projection when versionId is requested, and the current
+        projection otherwise. Nested DocumentVersion results describe their exact editions.
       tags: [Knowledge]
       security:
       - {BrowserSession: []}
@@ -731,6 +772,9 @@ paths:
         adoption. Accept measureTargetChanges only on strategies. Apply them by measureId to the base edition’s
         targets and store the resulting set on the immutable candidate. Omitted changes carry the base targets
         forward. A new strategy has an empty base set. Reject duplicate measure IDs or measures outside this strategy.
+        Apply the OGSM authorship and parent-version rules. Return 422 invalid_input for an invalid criterion or a
+        missing, duplicate, or wrong-type primary parent. Return the generic hidden 404 for a hidden or unknown
+        parent document or parent edition.
       tags: [Knowledge]
       security:
       - {BrowserSession: []}
@@ -764,6 +808,7 @@ paths:
     get:
       operationId: getDocumentVersion
       summary: Read a specific immutable edition
+      description: Return the saved goal criterion and visibility-filtered exact OGSM relationships for this edition.
       tags: [Knowledge]
       security:
       - {BrowserSession: []}
@@ -791,7 +836,7 @@ paths:
       summary: Compare two authorized versions of one document
       description: >-
         When baseVersionId is omitted, use the declared parent. A requested base must belong to the same document
-        and remain visible.
+        and remain visible. Return each edition's saved goal criterion and visible authored primary parent for comparison.
       tags: [Knowledge]
       security:
       - {BrowserSession: []}
@@ -1560,7 +1605,9 @@ paths:
         Verify the pinned policy and candidate and compute the decision from frozen inputs with exact decimal
         arithmetic. Sandbox decisions are illustrative and leave effectiveAt and adoptedVersionId null. For an
         adopted binding version, effectiveAt is decidedAt or the later effective time on the ballot. Publish the
-        resulting effective date on the decision. Never backdate effect.
+        resulting effective date on the decision. Never backdate effect. Before recording a binding adoption, recheck
+        the pinned OGSM parent against the chosen effective instant. If it is ineligible, return 409 transition_conflict
+        without recording the adoption.
       tags: [Governance]
       security:
       - {BrowserSession: []}
@@ -2813,7 +2860,7 @@ components:
     VoteWeight: {type: string, pattern: '^(0|[1-9][0-9]{0,17})(\.[0-9]{1,9})?$'}
     Digest: {type: string, pattern: '^sha256:[0-9a-f]{64}$'}
     Revision: {type: integer, minimum: 1}
-    DocumentType: {type: string, enum: [purpose, objective, bylaw, strategy, policy, guide, report]}
+    DocumentType: {type: string, enum: [purpose, objective, goal, bylaw, strategy, policy, guide, report]}
     RecordKind: {type: string, enum: [document, proposal, decision, measure, action]}
     ChamberClass: {type: string, enum: [employee, customer, supplier, investor]}
     ProposalState: {type: string, enum: [draft, in_review, deliberation, voting, decided]}
@@ -2861,11 +2908,57 @@ components:
       additionalProperties: false
       required: [relation, target]
       properties:
-        relation: {type: string, enum: [serves_objective, governed_by, measured_by, implemented_by, proposed_by,
+        relation: {type: string, enum: [serves_objective, serves_goal, governed_by, measured_by, implemented_by, proposed_by,
             decided_by, evidenced_by]}
         target: {$ref: '#/components/schemas/TargetRef'}
         title: {$ref: '#/components/schemas/ShortText'}
         path: {$ref: '#/components/schemas/SitePath'}
+    GoalSuccessCriterion:
+      type: string
+      $ref: '#/components/schemas/Explanation'
+      pattern: '\S'
+    OgsmBookLink:
+      type: object
+      description: A related governance book. The path opens the current or exact reader appropriate to the projection.
+      required: [documentType, title, path, versionId]
+      properties:
+        documentType: {type: string, enum: [objective, goal, strategy]}
+        title: {$ref: '#/components/schemas/ShortText'}
+        path: {$ref: '#/components/schemas/SitePath'}
+        versionId: {$ref: '#/components/schemas/Id'}
+    WorkspaceOgsmBookLink:
+      type: object
+      allOf:
+      - {$ref: '#/components/schemas/OgsmBookLink'}
+      - required: [documentId, citationUri]
+        properties:
+          documentId: {$ref: '#/components/schemas/Id'}
+          citationUri: {$ref: '#/components/schemas/ResourceUri'}
+      unevaluatedProperties: false
+    PublicOgsmBookLink:
+      type: object
+      allOf:
+      - {$ref: '#/components/schemas/OgsmBookLink'}
+      - required: [slug]
+        properties:
+          slug: {$ref: '#/components/schemas/Slug'}
+      unevaluatedProperties: false
+    OgsmRelationships:
+      type: object
+      additionalProperties: false
+      description: Authorized workspace relationships. Use a null parent or empty child list for unavailable relationships.
+      required: [parent, children]
+      properties:
+        parent: {anyOf: [{$ref: '#/components/schemas/WorkspaceOgsmBookLink'}, {type: 'null'}]}
+        children: {type: array, items: {$ref: '#/components/schemas/WorkspaceOgsmBookLink'}}
+    PublicOgsmRelationships:
+      type: object
+      additionalProperties: false
+      description: Independently published relationships. Use a null parent or empty child list when unavailable.
+      required: [parent, children]
+      properties:
+        parent: {anyOf: [{$ref: '#/components/schemas/PublicOgsmBookLink'}, {type: 'null'}]}
+        children: {type: array, items: {$ref: '#/components/schemas/PublicOgsmBookLink'}}
     PublicSite:
       type: object
       additionalProperties: false
@@ -2891,6 +2984,9 @@ components:
       additionalProperties: false
       required: [kind, slug, versionId, documentType, title, summary, publishedAt, publicPath, editionPath, links,
         bodyMarkdown]
+      if: {properties: {documentType: {const: goal}}}
+      then: {required: [successCriterion]}
+      else: {properties: {successCriterion: false}}
       properties:
         kind: {type: string, enum: [document, decision]}
         slug: {$ref: '#/components/schemas/Slug'}
@@ -2903,6 +2999,8 @@ components:
         editionPath: {$ref: '#/components/schemas/SitePath'}
         links: {type: array, items: {$ref: '#/components/schemas/PublicLink'}}
         bodyMarkdown: {$ref: '#/components/schemas/Markdown'}
+        successCriterion: {$ref: '#/components/schemas/GoalSuccessCriterion'}
+        ogsm: {$ref: '#/components/schemas/PublicOgsmRelationships'}
     PublicEditionSummary:
       type: object
       additionalProperties: false
@@ -2917,6 +3015,7 @@ components:
         publishedAt: {$ref: '#/components/schemas/Timestamp'}
         publicPath: {$ref: '#/components/schemas/SitePath'}
         editionPath: {$ref: '#/components/schemas/SitePath'}
+        ogsmParent: {$ref: '#/components/schemas/PublicOgsmBookLink'}
     PublicEditionPage:
       type: object
       additionalProperties: false
@@ -3194,6 +3293,9 @@ components:
         visibility: {type: string, enum: [team, organization]}
         effectiveVersionId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
         path: {$ref: '#/components/schemas/SitePath'}
+        ogsmParent:
+          $ref: '#/components/schemas/WorkspaceOgsmBookLink'
+          description: Authorized parent of the listed edition. Omit when unavailable.
     DocumentPage:
       type: object
       additionalProperties: false
@@ -3282,6 +3384,8 @@ components:
         status: {type: string, enum: [draft, proposed, adopted, in_force, historical]}
         path: {$ref: '#/components/schemas/SitePath'}
         citationUri: {$ref: '#/components/schemas/ResourceUri'}
+        successCriterion: {$ref: '#/components/schemas/GoalSuccessCriterion'}
+        ogsm: {$ref: '#/components/schemas/OgsmRelationships'}
         measureTargets:
           type: array
           items: {$ref: '#/components/schemas/MeasureTarget'}
@@ -3323,6 +3427,9 @@ components:
         bodyMarkdown: {$ref: '#/components/schemas/Markdown'}
         summary: {$ref: '#/components/schemas/Explanation'}
         links: {type: array, items: {$ref: '#/components/schemas/TypedLink'}, maxItems: 100}
+        successCriterion:
+          $ref: '#/components/schemas/GoalSuccessCriterion'
+          description: Nonblank success criterion required when authoring an edition of a goal. Omit for other document types.
         measureTargetChanges:
           type: array
           items: {$ref: '#/components/schemas/MeasureTarget'}
@@ -3337,6 +3444,7 @@ components:
         effectiveVersion: {anyOf: [{$ref: '#/components/schemas/DocumentVersion'}, {type: 'null'}]}
         selectedVersion: {anyOf: [{$ref: '#/components/schemas/DocumentVersion'}, {type: 'null'}]}
         links: {type: array, items: {$ref: '#/components/schemas/TypedLink'}}
+        ogsm: {$ref: '#/components/schemas/OgsmRelationships'}
         openProposalIds: {type: array, items: {$ref: '#/components/schemas/Id'}}
         actions: {type: array, items: {$ref: '#/components/schemas/ShortText'}}
     VersionComparison:
@@ -3779,6 +3887,9 @@ components:
       additionalProperties: false
       required: [kind, slug, versionId, documentType, title, summary, publishedAt, publicPath, editionPath, links,
         bodyMarkdown]
+      if: {properties: {documentType: {const: goal}}}
+      then: {required: [successCriterion]}
+      else: {properties: {successCriterion: false}}
       properties:
         kind: {type: string, enum: [document, decision]}
         slug: {$ref: '#/components/schemas/Slug'}
@@ -3791,6 +3902,8 @@ components:
         editionPath: {$ref: '#/components/schemas/SitePath'}
         links: {type: array, items: {$ref: '#/components/schemas/PublicLink'}}
         bodyMarkdown: {$ref: '#/components/schemas/Markdown'}
+        successCriterion: {$ref: '#/components/schemas/GoalSuccessCriterion'}
+        ogsm: {$ref: '#/components/schemas/PublicOgsmRelationships'}
     PublishInput:
       type: object
       additionalProperties: false

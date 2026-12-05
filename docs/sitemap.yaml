@@ -1,6 +1,6 @@
 # Design draft. Teamseed browser routes and shared contract approval.
 contract: teamseed.sitemap
-version: 0.2.0-draft
+version: 0.3.0-draft
 governance:
   state: draft
   appliesTo: [sitemap.yaml, openapi.yaml, mcp.yaml]
@@ -115,7 +115,11 @@ routes:
     role: visitor
     access: public
     operations: [listPublicRecords]
-    roleNotes: Public export uses current public editions at its cutoff. The workspace export operations use signed-in scope.
+    roleNotes: >-
+      Show Bylaws, Purpose and objectives, Goals, and Strategies. Bind type=goal to the Goals shelf. Keep
+      objectiveSlug and goalSlug in the URL. Use type=goal with objectiveSlug to list available goals for an
+      objective. Preserve filters and return position. Open the current book from its title and keep its parent
+      link inside the card. Public export uses current public editions at its cutoff. Workspace export uses signed-in scope.
   public-edition:
     label: Published record
     path: /record/{slug}
@@ -123,6 +127,9 @@ routes:
     role: visitor
     access: public
     operations: [getPublicRecord]
+    roleNotes: >-
+      Show permitted parent and immediate supporting books from current published editions. Show a goal's success
+      criterion in its book.
   public-version:
     label: Published edition
     path: /record/{slug}/versions/{versionId}
@@ -132,6 +139,7 @@ routes:
     operations: [getPublicRecord]
     roleNotes: >-
       Bind the route’s versionId to the API query. Preserve exact edition identity and publication visibility.
+      Show a goal's saved success criterion and link to exact related editions when independently public.
     navigation: false
   get-involved:
     label: Get involved
@@ -253,13 +261,18 @@ routes:
       Use /work/knowledge?export={exportId} to reopen an authorized saved preview. Show the cutoff and exact
       edition manifest and stream the same saved Markdown on download or retry. If pack access changes, offer a
       fresh export under the reader's current permissions.
+      Use types=goal for the Goals shelf. Preserve objectiveId, goalId, and the current page and return position.
+      Keep a goal's objective or strategy's goal link inside its card. Show the success criterion in the reader.
   document-new:
     label: New document
     path: /work/knowledge/new
     parent: knowledge
     role: participant
     access: record_policy
-    operations: [createDocument, createDocumentVersion, createProposal, sendProposalForReview]
+    operations: [listDocuments, createDocument, createDocumentVersion, createProposal, sendProposalForReview]
+    roleNotes: >-
+      Offer Goal in the type picker. Use the authorized document list to choose one objective for a goal or one
+      goal for a strategy. Capture the goal's success criterion before saving its edition.
     navigation: false
   document:
     label: Official document
@@ -268,6 +281,8 @@ routes:
     role: participant
     access: record_policy
     operations: [getDocument, listDocumentVersions, listMeasures, createPublicationPreview]
+    roleNotes: >-
+      Show a goal's success criterion and the permitted parent and immediate supporting books for the current edition.
   document-version:
     label: Document edition
     path: /work/knowledge/{documentId}/versions/{versionId}
@@ -275,7 +290,9 @@ routes:
     role: participant
     access: record_policy
     operations: [getDocumentVersion, compareDocumentVersions, listMeasures, createPublicationPreview]
-    roleNotes: An effective strategy edition can open the Knowledge export flow with that document selected.
+    roleNotes: >-
+      Show the saved goal criterion and authorized exact relationships on an exact edition. An effective strategy
+      edition can open the Knowledge export flow with that document selected.
     navigation: false
   document-revision:
     label: Propose revision
@@ -283,10 +300,11 @@ routes:
     parent: document
     role: participant
     access: record_policy
-    operations: [getDocument, listMeasures, createDocumentVersion, createProposal, sendProposalForReview]
+    operations: [getDocument, listDocuments, listMeasures, createDocumentVersion, createProposal, sendProposalForReview]
     roleNotes: >-
       Reuse the effective base and its related records. Show inline comparison and preserve saved text when the
       base changes. Edit a measure target as part of the strategy candidate and show the change in the comparison.
+      Use the authorized document list for the parent picker. Show changes to the goal criterion or primary parent.
     navigation: false
   governance:
     label: Governance
@@ -322,7 +340,7 @@ routes:
       createDocumentVersion, sendProposalForReview, listVotingPolicies, getVotingPolicy, openBallot]
     roleNotes: >-
       Use this human handoff for an agent-authored draft. A review or transition identifies the candidate and
-      allowed next action.
+      allowed next action. Compare the base and candidate goal criterion and primary parent before deliberation or voting.
     navigation: false
   ballots:
     label: Ballots
