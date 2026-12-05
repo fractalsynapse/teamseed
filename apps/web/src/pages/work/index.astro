@@ -1,16 +1,32 @@
 ---
 import WorkspaceLayout from '../../../../../packages/ui/src/work/WorkspaceLayout.astro';
+import RecordRows from '../../../../../packages/ui/src/work/RecordRows.astro';
 import { sitePath } from '../../../../../packages/contracts/src/site.ts';
 import { fetchOperation } from '../../api-client.ts';
+import { workspaceEntry } from '../../workspace-entry.ts';
+import type { pageTeams } from '../../../../../packages/workspace/src/teams.ts';
+import type { workHome } from '../../../../../packages/workspace/src/plugin.ts';
 
-const session = await fetchOperation(Astro.request, 'getSession');
 Astro.response.headers.set('Cache-Control', 'private, no-store');
-if (session.status === 401) return Astro.redirect(sitePath('sign-in'));
-if (!session.ok) return Astro.rewrite('/404');
-const account = await session.json();
+const entry = await workspaceEntry(Astro.request, Astro.url);
+if (entry.redirect) return Astro.redirect(entry.redirect);
+if (!entry.account) return Astro.rewrite('/404');
+const [homeResponse, teamsResponse] = await Promise.all(['getWorkHome', 'listTeams'].map((id) => fetchOperation(Astro.request, id)));
+if (!homeResponse.ok || !teamsResponse.ok) return Astro.rewrite('/404');
+const home: Awaited<ReturnType<typeof workHome>> = await homeResponse.json();
+const teams: Awaited<ReturnType<typeof pageTeams>> = await teamsResponse.json();
 ---
-<WorkspaceLayout title="Work home" displayName={account.displayName}>
-  <h1>Work home</h1>
-  <p>Welcome, {account.displayName}.</p>
-  <a class="primary-action" href={sitePath('knowledge')}>Open Knowledge</a>
+<WorkspaceLayout title="Home" displayName={entry.account.displayName}>
+  <h1>Home</h1>
+  <p>Welcome, {entry.account.displayName}.</p>
+  <div class="home-grid">
+    <RecordRows heading="Your drafts" empty="No drafts to resume." items={home.tasks.map((task) => ({ ...task, caption: 'Your draft' }))}
+      action={home.resumePath ? { label: 'Resume latest draft', href: home.resumePath } : { label: 'Open Knowledge', href: sitePath('knowledge') }} />
+    <RecordRows heading="Your teams" empty="You have no assigned teams." items={teams.items.map((team) => ({ title: team.name, path: team.path, caption: team.description }))} />
+  </div>
 </WorkspaceLayout>
+
+<style>
+  .home-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); align-items: start; gap: 16px; }
+  @media (max-width: 920px) { .home-grid { grid-template-columns: 1fr; } }
+</style>

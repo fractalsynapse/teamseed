@@ -5,18 +5,23 @@ import { sitePath } from '../../../contracts/src/site.ts';
 interface Props { title: string; displayName?: string }
 const { title, displayName } = Astro.props;
 const initials = displayName?.split(/\s+/).slice(0, 2).map((word) => word[0]).join('');
+const current = (id: string) => Astro.url.pathname === sitePath(id) ? 'page' : undefined;
 ---
 <PageFrame title={title}>
   <header class="work-header">
-    <a href={sitePath('knowledge')} class="teamseed-brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span> Teamseed</a>
+    <a href={sitePath('workspace')} class="teamseed-brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span> Teamseed</a>
     <span class="workspace-name">Fractal Synapse</span>
-    {displayName && <span class="member" title={displayName}>{initials}</span>}
+    <a class="work-search" href={sitePath('search')} aria-current={current('search')}>Search</a>
+    <a class="account-link" href={sitePath('account')} aria-current={current('account')} aria-label={displayName ? `Account for ${displayName}` : 'Account'}>
+      {displayName ? <><span class="member" aria-hidden="true">{initials}</span><span class="member-name">{displayName}</span></> : 'Account'}
+    </a>
     <a class="primary-action export-action" href={`${sitePath('knowledge')}?export=new`}>Export</a>
   </header>
   <div class="workspace">
     <nav aria-label="Workspace" class="work-nav">
-      <a href={sitePath('knowledge')} aria-current="location">Knowledge</a>
-      <a href={sitePath('home')}>Public site</a>
+      <a href={sitePath('workspace')} aria-current={current('workspace')}>Home</a>
+      <a href={sitePath('knowledge')} aria-current={current('knowledge')}>Knowledge</a>
+      <a href={sitePath('what-we-do')}>Public site</a>
     </nav>
     <main id="main"><slot /></main>
   </div>
@@ -31,9 +36,10 @@ const initials = displayName?.split(/\s+/).slice(0, 2).map((word) => word[0]).jo
   .mark i:nth-child(3) { transform: rotate(-90deg); }
   .mark i:nth-child(4) { transform: rotate(180deg); }
   .workspace-name { color: var(--secondary); border-left: 1px solid var(--divider); padding-left: 16px; font-size: .875rem; }
-  .member { border-radius: 50%; background: var(--subtle); color: var(--primary); padding: 8px; margin-left: auto; font-weight: 650; }
-  .export-action { font-size: .875rem; margin-left: auto; }
-  .member + .export-action { margin-left: 0; }
+  .member { border-radius: 50%; background: var(--subtle); color: var(--primary); padding: 8px; font-weight: 650; }
+  .export-action, .account-link, .work-search { font-size: .875rem; }
+  .account-link { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; font-weight: 650; }
+  .work-search { margin-left: auto; }
   .workspace { display: grid; grid-template-columns: 214px minmax(0, 1fr); min-height: calc(100svh - 64px); }
   .work-nav { display: grid; align-content: start; gap: 8px; padding: 24px 16px; background: var(--subtle); border-right: 1px solid var(--divider); }
   .work-nav a { padding: 12px; border-radius: 6px; text-decoration: none; font-size: .875rem; font-weight: 650; }
@@ -43,7 +49,7 @@ const initials = displayName?.split(/\s+/).slice(0, 2).map((word) => word[0]).jo
     .workspace { display: block; }
     .work-header { min-height: 48px; padding-inline: 16px; }
     .work-nav { grid-auto-flow: column; justify-content: start; gap: 12px; padding: 0 8px; border-right: 0; border-bottom: 1px solid var(--divider); }
-    .workspace-name { display: none; }
+    .workspace-name, .member-name { display: none; }
     main { padding: 24px 16px; }
   }
 </style>

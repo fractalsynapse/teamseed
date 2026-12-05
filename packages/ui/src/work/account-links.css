@@ -1,0 +1,7 @@
+.account-panel { background: var(--surface); border: 1px solid var(--divider); border-radius: 10px; padding: clamp(16px, 2.5vw, 24px); }
+.account-panel h2 { margin-top: 0; }
+.account-panel ul { list-style: none; padding: 0; }
+.account-panel li { border-top: 1px solid var(--divider); padding: 10px 0; }
+.method-row { display: flex; min-height: 40px; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-weight: 650; }
+.unlink-review { border-radius: 6px; background: var(--subtle); padding: 12px; }
+.text-button { min-height: 44px; padding: 6px; border: 0; background: transparent; color: var(--link); font: inherit; text-decoration: underline; text-underline-offset: .15em; cursor: pointer; }

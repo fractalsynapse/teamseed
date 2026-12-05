@@ -21,11 +21,14 @@ export function csrfForRequest(request: Request) {
 
 export function createBrowserSessions(pool: Pool, now: () => Date = () => new Date()) {
   return {
-    async issue(participantId: string, expiresAt: Date) {
+    async issue(participantId: string, expiresAt: Date, identity?: { id: string; logoutHint: string }) {
       if (!participantId || expiresAt <= now() || !Number.isFinite(expiresAt.valueOf())) throw new Error('Invalid browser session expiry or participant.');
       const identifier = randomBytes(32).toString('base64url');
-      await pool.query('INSERT INTO browser_sessions (identifier_digest, participant_id, expires_at) VALUES ($1, $2, $3)',
-        [digest(identifier), participantId, expiresAt]);
+      const { rowCount } = await pool.query(`INSERT INTO browser_sessions (identifier_digest, participant_id, expires_at, identity_id, oidc_logout_hint)
+        SELECT $1, $2, $3, $4, $5 WHERE $4::text IS NULL OR EXISTS (
+          SELECT 1 FROM participant_identities WHERE id = $4 AND participant_id = $2 AND revoked_at IS NULL FOR UPDATE
+        )`, [digest(identifier), participantId, expiresAt, identity?.id ?? null, identity?.logoutHint ?? null]);
+      if (!rowCount) throw new Error('The sign-in identity is unavailable.');
       return { identifier, csrfToken: csrfFor(identifier), expiresAt };
     },
     async resolve(cookies: string | null) {
@@ -39,6 +42,19 @@ export function createBrowserSessions(pool: Pool, now: () => Date = () => new Da
     },
     async revoke(identifier: string) {
       if (sessionIdentifier.test(identifier)) await pool.query('DELETE FROM browser_sessions WHERE identifier_digest = $1', [digest(identifier)]);
+    },
+    async providerLogoutHint(request: Request) {
+      const identifier = cookieIdentifier(request.headers.get('cookie'));
+      if (!identifier) return undefined;
+      const { rows: [row] } = await pool.query<{ oidc_logout_hint: string | null }>(`SELECT oidc_logout_hint FROM browser_sessions
+        WHERE identifier_digest = $1 AND expires_at > $2`, [digest(identifier), now()]);
+      return row?.oidc_logout_hint ?? undefined;
+    },
+    async end(request: Request, csrf: string | null) {
+      const identifier = cookieIdentifier(request.headers.get('cookie'));
+      if (!identifier || !validCsrf(csrfFor(identifier), csrf)) return false;
+      await pool.query('DELETE FROM browser_sessions WHERE identifier_digest = $1', [digest(identifier)]);
+      return true;
     },
   };
 }

@@ -1,10 +1,12 @@
 import type { Context } from 'cordis';
-import { Hono } from 'hono';
+import { Hono, type Context as HonoContext } from 'hono';
 import { getCookie, setCookie } from 'hono/cookie';
 import * as oidc from 'openid-client';
 import { createContinuations } from '../../../packages/access/src/continuations.ts';
 import { createBrowserSessions, sessionCookie } from '../../../packages/access/src/browser-sessions.ts';
 import { linkLocalSubject } from '../../../packages/access/src/local-accounts.ts';
+import type { IdentityProvider } from '../../../packages/access/src/local-accounts.ts';
+import { completeIdentityLink, consumeLinkIntent } from '../../../packages/access/src/identity-management.ts';
 import { consumeBrowserIntent, readBrowserCookie } from '../../../packages/access/src/browser-intents.ts';
 import { safeResume } from '../../../packages/access/src/return-paths.ts';
 import { sitePath } from '../../../packages/contracts/src/site.ts';
@@ -13,6 +15,7 @@ import type { LocalConfig } from '../../../packages/runtime/src/local-config.ts'
 const proofCookie = 'teamseed_oidc_proof';
 const signInPath = sitePath('sign-in');
 const returnPath = sitePath('identity-return');
+const accountPath = sitePath('account');
 
 export const localSignInGateway = {
   inject: ['teamseedMounts', 'teamseedPool'],
@@ -33,24 +36,52 @@ export const localSignInGateway = {
     const callback = new URL(returnPath, config.origin);
     const cookies = { path: '/', secure: config.origin.protocol === 'https:', httpOnly: true, sameSite: 'Lax' as const };
 
-    app.get(signInPath, async (c) => {
-      const provider = c.req.query('provider');
-      if (provider !== 'teamseed' && provider !== 'platfolio') return c.redirect(`${signInPath}?issue=provider`);
-      const intentId = c.req.query('intent');
-      const stored = intentId ? await consumeBrowserIntent(ctx.teamseedPool, intentId, readBrowserCookie(c.req.header('cookie') ?? null)) : undefined;
-      if (intentId && !stored) return c.redirect(`${signInPath}?issue=expired`);
-      const destination = safeResume(stored ?? c.req.query('continue'), config.origin);
+    async function startProvider(c: HonoContext, input: {
+      provider: IdentityProvider; destination: string; recover?: boolean; logoutHint?: string;
+      linkParticipantId?: string; linkSessionProof?: string;
+    }) {
+      const { provider, recover, logoutHint, ...handoff } = input;
       const state = oidc.randomState();
       const verifier = oidc.randomPKCECodeVerifier();
       const nonce = oidc.randomNonce();
-      const proof = await continuations.issue({ state, verifier, nonce, destination, provider });
+      const proof = await continuations.issue({ ...handoff, state, verifier, nonce, provider, afterProviderLogout: Boolean(logoutHint) });
       setCookie(c, proofCookie, proof, { ...cookies, maxAge: 600 });
+      c.header('Cache-Control', 'private, no-store');
+      c.header('Referrer-Policy', 'no-referrer');
+      if (logoutHint) return c.redirect(oidc.buildEndSessionUrl(oidcConfig, {
+        id_token_hint: logoutHint, post_logout_redirect_uri: callback.href, state,
+      }).href);
       return c.redirect(oidc.buildAuthorizationUrl(oidcConfig, {
-        redirect_uri: callback.href, scope: 'openid profile email', state, nonce,
+        redirect_uri: callback.href, scope: 'openid profile email', state, nonce, prompt: 'login',
         code_challenge: await oidc.calculatePKCECodeChallenge(verifier), code_challenge_method: 'S256',
         ...(provider === 'platfolio' ? { kc_idp_hint: 'platfolio' } : {}),
-        ...(c.req.query('recover') === '1' && provider === 'teamseed' ? { kc_action: 'UPDATE_PASSWORD' } : {}),
+        ...(recover && provider === 'teamseed' ? { kc_action: 'UPDATE_PASSWORD' } : {}),
       }).href);
+    }
+
+    app.post(signInPath, async (c) => {
+      if (c.req.query('sign-out') !== '1' || c.req.header('origin') !== config.origin.origin) return c.body(null, 403);
+      const csrf = (await c.req.formData()).get('csrf');
+      if (!await sessions.end(c.req.raw, typeof csrf === 'string' ? csrf : null)) return c.body(null, 403);
+      setCookie(c, sessionCookie, '', { ...cookies, maxAge: 0 });
+      return c.redirect(sitePath('home'), 303);
+    });
+
+    app.get(signInPath, async (c) => {
+      const provider = c.req.query('provider');
+      if (provider !== 'teamseed' && provider !== 'platfolio') return c.redirect(`${signInPath}?issue=provider`);
+      const requestedLink = c.req.query('link');
+      const linkSession = requestedLink ? await sessions.resolve(c.req.header('cookie') ?? null) : null;
+      if (requestedLink && (!linkSession || !await consumeLinkIntent(ctx.teamseedPool, {
+        id: requestedLink, participantId: linkSession.participantId, provider, sessionProof: linkSession.csrfToken,
+      }))) return c.redirect(`${accountPath}?issue=expired`);
+      const intentId = c.req.query('intent');
+      const stored = intentId ? await consumeBrowserIntent(ctx.teamseedPool, intentId, readBrowserCookie(c.req.header('cookie') ?? null)) : undefined;
+      if (intentId && !stored) return c.redirect(`${signInPath}?issue=expired`);
+      const destination = linkSession ? accountPath : safeResume(stored ?? c.req.query('continue'), config.origin);
+      return startProvider(c, { provider, destination, recover: c.req.query('recover') === '1',
+        logoutHint: linkSession ? await sessions.providerLogoutHint(c.req.raw) : undefined,
+        linkParticipantId: linkSession?.participantId, linkSessionProof: linkSession?.csrfToken });
     });
 
     app.get(returnPath, async (c) => {
@@ -61,15 +92,26 @@ export const localSignInGateway = {
       if (!intent || !state) return c.text('This sign-in request is unavailable. Return to sign in and try again.', 400);
 
       try {
+        const current = intent.linkParticipantId ? await sessions.resolve(c.req.header('cookie') ?? null) : null;
+        if (intent.linkParticipantId && (!current || current.participantId !== intent.linkParticipantId || current.csrfToken !== intent.linkSessionProof)) {
+          return c.redirect(`${accountPath}?issue=expired`, 303);
+        }
+        if (intent.afterProviderLogout && current) return startProvider(c, {
+          provider: intent.provider, destination: intent.destination, linkParticipantId: current.participantId, linkSessionProof: current.csrfToken,
+        });
         const received = new URL(callback);
         received.search = new URL(c.req.url).search;
         const tokens = await oidc.authorizationCodeGrant(oidcConfig, received, {
           pkceCodeVerifier: intent.verifier, expectedState: state, expectedNonce: intent.nonce, idTokenExpected: true,
         });
         const claims = tokens.claims();
-        const participant = claims ? await linkLocalSubject(ctx.teamseedPool, intent.provider, config.issuer.href, claims) : null;
-        if (!participant) return c.redirect(`${signInPath}?issue=account`, 303);
-        const session = await sessions.issue(participant, new Date(Date.now() + 8 * 60 * 60 * 1000));
+        if (current) {
+          const linked = claims && await completeIdentityLink(ctx.teamseedPool, current.participantId, intent.provider, config.issuer.href, claims);
+          return c.redirect(`${accountPath}?${linked ? 'connected=1' : 'issue=link'}`, 303);
+        }
+        const identity = claims ? await linkLocalSubject(ctx.teamseedPool, intent.provider, config.issuer.href, claims) : null;
+        if (!identity || !tokens.id_token) return c.redirect(`${signInPath}?issue=account`, 303);
+        const session = await sessions.issue(identity.participantId, new Date(Date.now() + 8 * 60 * 60 * 1000), { id: identity.id, logoutHint: tokens.id_token });
         setCookie(c, sessionCookie, session.identifier, { ...cookies, expires: session.expiresAt });
         return c.redirect(intent.destination, 303);
       } catch {
@@ -77,7 +119,8 @@ export const localSignInGateway = {
       }
     });
 
-    ctx.effect(() => ctx.teamseedMounts.register(signInPath, app.fetch, { exact: true, matches: (url) => url.searchParams.has('provider') }));
+    ctx.effect(() => ctx.teamseedMounts.register(signInPath, app.fetch, { exact: true,
+      matches: (url) => url.searchParams.has('provider') || url.searchParams.has('sign-out') }));
     ctx.effect(() => ctx.teamseedMounts.register(returnPath, app.fetch, { exact: true }));
   },
 };

@@ -18,8 +18,8 @@ export function createSandboxPrincipals(config: LocalConfig, identity: LocalIden
   function human(id: string): Principal | null {
     const account = Object.hasOwn(localAccounts, id) ? localAccounts[id] : undefined;
     if (!account) return null;
-    const member = ['account:read', 'knowledge:read', 'knowledge:export', 'workspace:read', 'search:read'];
-    return { id, kind: 'human', workspaceId, teamIds: account.teamIds, capabilities: account.chamber === 'employee' ? [...member, 'knowledge:draft', 'account:write'] : member };
+    const member = ['account:read', 'account:write', 'knowledge:read', 'knowledge:export', 'workspace:read', 'search:read'];
+    return { id, kind: 'human', workspaceId, teamIds: account.teamIds, capabilities: account.chamber === 'employee' ? [...member, 'knowledge:draft'] : member };
   }
 
   async function grantFor(request: Request, gateway: 'api' | 'mcp'): Promise<Principal | null> {

@@ -1,0 +1,45 @@
+---
+import WorkspaceLayout from '../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
+import { AccountLinks } from '../../../../../../packages/ui/src/work/AccountLinks';
+import '../../../../../../packages/ui/src/work/account-links.css';
+import { csrfForRequest } from '../../../../../../packages/access/src/browser-sessions.ts';
+import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
+import { expandPath } from '../../../../../../packages/contracts/src/path.ts';
+import { apiEndpoint } from '../../../api-client.ts';
+import { workspaceEntry } from '../../../workspace-entry.ts';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const entry = await workspaceEntry(Astro.request, Astro.url);
+if (entry.redirect) return Astro.redirect(entry.redirect);
+if (!entry.account) return Astro.rewrite('/404');
+const { account } = entry;
+const csrf = csrfForRequest(Astro.request) ?? '';
+const unlinkEndpoints = Object.fromEntries(account.identities.map(({ id }) => [id, expandPath(apiEndpoint('unlinkIdentity'), { identityId: id })]));
+const query = Astro.url.searchParams;
+const issue = query.get('issue');
+const message = issue === 'expired' ? 'This link request expired. Start from your sign-in methods again.' : issue === 'link'
+  ? 'This sign-in could not be linked. Verify the other account or use account recovery.' : query.has('connected')
+  ? 'Sign-in method connected.' : query.has('unlinked') ? 'Sign-in method removed.' : '';
+---
+<WorkspaceLayout title="Account" displayName={account.displayName}>
+  <header class="account-heading">
+    <div><h1>Account</h1><p>{account.displayName} · Fractal Synapse</p></div>
+    <form action={`${sitePath('sign-in')}?sign-out=1`} method="POST">
+      <input type="hidden" name="csrf" value={csrf} />
+      <button type="submit" class="secondary-action">Sign out</button>
+    </form>
+  </header>
+  {message && <div class="account-message" role="status">{message}{issue === 'link' && <> <a href={sitePath('account-recovery')}>Recover sign-in</a></>}</div>}
+  <div class="account-grid">
+    <AccountLinks client:load methods={account.identities} linkEndpoint={apiEndpoint('beginIdentityLink')} unlinkEndpoints={unlinkEndpoints}
+      csrf={csrf} editable={account.capabilities.includes('account:write')} />
+  </div>
+</WorkspaceLayout>
+
+<style>
+  .account-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+  .account-heading h1 { margin: 0; }
+  .account-heading p { color: var(--secondary); margin: 8px 0 0; }
+  .account-message { background: var(--positive-tint); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+  .account-grid { max-width: 680px; }
+</style>

@@ -37,3 +37,17 @@ h1, h2, h3 { font-family: var(--heading-font); line-height: 1.08; }
 }
 
 .primary-action:hover { background: var(--primary-hover); }
+
+.secondary-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--primary);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--primary);
+  text-decoration: none;
+  font: inherit;
+  font-weight: 650;
+}

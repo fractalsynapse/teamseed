@@ -28,4 +28,16 @@ interfaces:
   linkLocalSubject:
     input: Provider, verified Teamseed issuer, and signed ID token claims
     result: Local fixture participant with the persisted issuer and subject binding
-    checks: Require a verified email from the expected provider during fixture provisioning. A persisted identity cannot transfer to another participant.
+    checks: Require a verified email and the signed provider claim. An active binding may authenticate its original participant. A revoked binding cannot authenticate or transfer to another participant.
+  beginIdentityLink:
+    input: Current participant, browser-bound session proof, and second provider
+    result: One-use, expiring link intent followed by native provider proof
+    checks: Redeem only within the issuing browser session. Bind the return to both the sign-in continuation and issuing account.
+  completeIdentityLink:
+    input: Original participant and newly verified issuer, subject, and provider
+    result: Active linked identity for that same participant
+    checks: Decline a subject already reserved or owned by another participant. Never merge two participant records through this flow.
+  unlinkIdentity:
+    input: Current participant, owned identity, and idempotency key
+    result: Revoke the link and its sessions while keeping a usable sign-in method
+    checks: Serialize changes per participant so concurrent removals still preserve one active identity.

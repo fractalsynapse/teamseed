@@ -1,8 +1,8 @@
 import type { Context } from 'cordis';
-import { sitePath } from '../../contracts/src/site.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
-import { localAccounts } from './local-accounts.ts';
+import type { IdentityProvider } from './local-accounts.ts';
 import { issueBrowserIntent } from './browser-intents.ts';
+import { beginIdentityLink, readAccount, unlinkIdentity } from './identity-management.ts';
 import { resolveResume } from './return-paths.ts';
 
 export const accountPlugin = {
@@ -18,16 +18,16 @@ export const accountPlugin = {
       });
     }));
     ctx.effect(() => ctx.teamseedOperations.register('getSession', async (_input, principal) => {
-      if (!principal || !Object.hasOwn(localAccounts, principal.id)) throw unavailableRecord();
-      const account = localAccounts[principal.id];
-      const query = await ctx.teamseedPool.query<{ id: string; provider: string; linked_at: Date }>(`
-        SELECT id, provider, linked_at FROM participant_identities WHERE participant_id = $1 ORDER BY provider, id
-      `, [principal.id]);
-      return {
-        participantId: principal.id, displayName: account.displayName, capabilities: principal.capabilities,
-        identities: query.rows.map((item) => ({ id: item.id, provider: item.provider, label: item.provider === 'platfolio' ? 'Platfolio' : 'Fractal Synapse', linkedAt: item.linked_at.toISOString() })),
-        memberships: [], nextPath: sitePath('workspace'),
-      };
+      if (!principal) throw unavailableRecord();
+      return readAccount(ctx.teamseedPool, principal);
+    }));
+    ctx.effect(() => ctx.teamseedOperations.register('beginIdentityLink', async ({ body, header }, principal) => {
+      if (!principal) throw unavailableRecord();
+      return beginIdentityLink(ctx.teamseedPool, principal, (body as { provider: IdentityProvider }).provider, String(header['Idempotency-Key']));
+    }));
+    ctx.effect(() => ctx.teamseedOperations.register('unlinkIdentity', async ({ path, header }, principal) => {
+      if (!principal) throw unavailableRecord();
+      return unlinkIdentity(ctx.teamseedPool, principal, String(path.identityId), String(header['Idempotency-Key']));
     }));
   },
 };

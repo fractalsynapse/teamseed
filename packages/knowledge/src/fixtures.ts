@@ -85,6 +85,11 @@ export async function seedSupplierBooks(client: PoolClient, fixture: SupplierFix
     { id: 'ver_restricted_objective_1', number: 1, effectiveAt: adoptedAt }, 'objective', {
       summary: 'An out-of-scope record for visibility acceptance.', links: [], bodyMarkdown: '## Restricted\n\nThis fixture belongs to another team.',
     });
+  await seed({ id: 'doc_supplier_review_handoff', title: 'Supplier review handoff', teamId: 'team_operations' },
+    { id: 'ver_supplier_review_handoff_1', number: 1, effectiveAt: adoptedAt }, 'guide', {
+      summary: 'Operations assigns a reviewer and records a handoff when the supplier application is complete.', links: [],
+      bodyMarkdown: '## Handoff procedure\n\nGive the next reviewer the current application and a summary of the outstanding questions.',
+    });
   await seed({ id: 'doc_fractal_synapse_bylaws', title: 'Fractal Synapse bylaws' },
     { id: 'ver_fractal_synapse_bylaws_1', number: 1, effectiveAt: adoptedAt }, 'bylaw', {
       summary: 'Example membership and governance articles for the local sandbox.', links: [],

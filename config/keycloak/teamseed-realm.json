@@ -39,7 +39,15 @@
       "directAccessGrantsEnabled": false,
       "redirectUris": ["${TEAMSEED_ORIGIN}/auth/oidc/callback"],
       "webOrigins": ["${TEAMSEED_ORIGIN}"],
-      "attributes": { "pkce.code.challenge.method": "S256" }
+      "attributes": { "pkce.code.challenge.method": "S256", "post.logout.redirect.uris": "${TEAMSEED_ORIGIN}/auth/oidc/callback" },
+      "protocolMappers": [
+        {
+          "name": "Verified sign-in provider",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usersessionmodel-note-mapper",
+          "config": { "user.session.note": "identity_provider", "claim.name": "teamseed_provider", "jsonType.label": "String", "id.token.claim": "true" }
+        }
+      ]
     },
     {
       "clientId": "teamseed-sandbox-api",

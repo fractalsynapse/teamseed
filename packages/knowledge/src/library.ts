@@ -31,8 +31,7 @@ function editionMatches(snapshot: BookSnapshot, book: Book, edition: Edition, qu
   return Boolean(goal && authoredParent(goal)?.id === query.objectiveId);
 }
 
-export async function pageBooks(pool: Pool, principal: Principal, query: Query, now: Date) {
-  const snapshot = await readBooks(pool, principal, now);
+function selectBooks(snapshot: BookSnapshot, principal: Principal, query: Query) {
   for (const [type, id] of [['objective', query.objectiveId], ['goal', query.goalId]] as const) {
     if (id && snapshot.books.get(id)?.document_type !== type) throw unavailableRecord();
   }
@@ -51,18 +50,18 @@ export async function pageBooks(pool: Pool, principal: Principal, query: Query, 
       return true;
     });
     const selected = matches.find((version) => editionMatches(snapshot, book, version, query, current));
-    if (selected) {
-      const projection = projectBook(snapshot, book, selected, current ? 'current' : 'exact');
-      books.push(current ? projection : { ...projection, path: sitePath('document-version', { documentId: book.id, versionId: selected.id }) });
-    }
+    if (selected) books.push({ book, selected });
   }
+  return books;
+}
 
+async function pageResults<T extends PagePosition>(pool: Pool, principal: Principal, query: Query, books: T[], scopeName: string) {
   const { rows: [workspace] } = await pool.query<{ signing_key: string }>('SELECT signing_key FROM library_cursor_keys WHERE workspace_id = $1', [principal.workspaceId]);
   if (!workspace) throw new OperationProblem(503, 'unavailable', 'The library is unavailable.');
   const limit = query.limit ?? 30;
   const scope = JSON.stringify([
     principal.id, principal.kind, principal.workspaceId, [...principal.teamIds].sort(), query.q ?? null, [...(query.types ?? [])].sort(),
-    filter, query.teamId ?? null, query.objectiveId ?? null, query.goalId ?? null, limit, 'title-id',
+    query.edition ?? 'effective', query.teamId ?? null, query.objectiveId ?? null, query.goalId ?? null, limit, scopeName,
   ]);
   const cursor = listCursor(workspace.signing_key, scope);
   const after = query.cursor ? cursor.decode(query.cursor) : undefined;
@@ -70,6 +69,30 @@ export async function pageBooks(pool: Pool, principal: Principal, query: Query, 
   const items = orderedBooks.slice(0, limit);
   const last = items.at(-1);
   return { items, nextCursor: last && orderedBooks.length > limit ? cursor.encode({ id: last.id, title: last.title }) : null };
+}
+
+export async function pageBooks(pool: Pool, principal: Principal, query: Query, now: Date) {
+  const snapshot = await readBooks(pool, principal, now);
+  const current = !query.edition || query.edition === 'effective';
+  const books = selectBooks(snapshot, principal, query).map(({ book, selected }) => {
+    const projection = projectBook(snapshot, book, selected, current ? 'current' : 'exact');
+    return current ? projection : { ...projection, path: sitePath('document-version', { documentId: book.id, versionId: selected.id }) };
+  });
+  return pageResults(pool, principal, query, books, 'title-id');
+}
+
+export async function searchBooks(pool: Pool, principal: Principal, query: Query & { kind?: string }, now: Date) {
+  const snapshot = await readBooks(pool, principal, now);
+  const matches = !query.kind || query.kind === 'document' ? selectBooks(snapshot, principal, query) : [];
+  const results = matches.map(({ book, selected }) => {
+    const status = !selected.effectiveAt ? 'Draft' : selected.effectiveAt > now ? 'Adopted' : snapshot.effective(book.id)?.id === selected.id ? 'In force' : 'Earlier edition';
+    return {
+      id: book.id, title: selected.content.title, target: { type: 'document' as const, id: book.id, versionId: selected.id },
+      path: sitePath('document-version', { documentId: book.id, versionId: selected.id }), stateLabel: `Version ${selected.number} · ${status}`,
+    };
+  });
+  const page = await pageResults(pool, principal, query, results, `workspace-search:${query.kind ?? 'all'}`);
+  return { items: page.items.map(({ title, target, path, stateLabel }) => ({ title, target, path, stateLabel })), nextCursor: page.nextCursor };
 }
 
 export type LibraryPage = Awaited<ReturnType<typeof pageBooks>>;

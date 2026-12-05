@@ -1,14 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-
-async function openAsEmployee(page: Page, path: string) {
-  await page.goto(path);
-  await page.getByRole('link', { name: 'Continue with Fractal Synapse' }).click();
-  await page.getByLabel('Username or email').fill('employee-author');
-  await page.getByLabel('Password', { exact: true }).fill('local-employee-fixture');
-  await page.getByRole('button', { name: 'Sign In' }).click();
-  await expect(page).toHaveURL(new RegExp(`${path}$`));
-}
+import { signIn as openAsEmployee } from './sign-in.ts';
 
 test('an employee resumes an exact book after signing in', async ({ page }) => {
   const exact = '/work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboarding_3';
@@ -73,6 +65,12 @@ test('a new goal saves its criterion and exact objective with the first draft', 
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Success criterion' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Supplier participation', exact: true })).toHaveAttribute('href', /versions\/ver_supplier_participation_1$/);
+  const exact = new URL(page.url()).pathname;
+  await page.getByRole('navigation', { name: 'Workspace' }).getByRole('link', { name: 'Home', exact: true }).click();
+  const draft = page.getByRole('region', { name: 'Your drafts' }).getByRole('link', { name: title, exact: true });
+  await expect(draft).toHaveAttribute('href', exact);
+  await draft.click();
+  await expect(page).toHaveURL((url) => url.pathname === exact);
 });
 
 test('the workspace Export opens and downloads an approved snapshot', async ({ page }) => {

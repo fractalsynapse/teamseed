@@ -16,6 +16,7 @@ import { knowledgePlugin } from '../packages/knowledge/src/plugin.ts';
 import { supplierFixture } from '../packages/knowledge/src/fixtures.ts';
 import { publicSitePlugin } from '../packages/publication/src/plugin.ts';
 import { readLocalConfig, type LocalConfig } from '../packages/runtime/src/local-config.ts';
+import { workspacePlugin } from '../packages/workspace/src/plugin.ts';
 import { createMounts, requireServices, type GatewayMounts } from '../packages/runtime/src/mounts.ts';
 import { createPool } from '../packages/runtime/src/postgres.ts';
 import { createOperations, type Operations } from '../packages/runtime/src/operations.ts';
@@ -67,7 +68,7 @@ const root = new Context();
 
 try {
   await root.use(localServices, config);
-  for (const feature of [knowledgePlugin, publicSitePlugin, accountPlugin]) {
+  for (const feature of [knowledgePlugin, publicSitePlugin, accountPlugin, workspacePlugin]) {
     requireServices(root, feature.inject);
     await root.use(feature);
   }

@@ -8,7 +8,7 @@ const allowed = sitemap.address.allowedContinuationTargets.map((routeId) => {
   const params = Array.from(path.matchAll(/\{([^}]+)\}/g), (match) => match[1]);
   return { routeId, params, pathname: new RegExp(`^${path.replace(/\{[^}]+\}/g, '([A-Za-z0-9_-]+)')}$`) };
 });
-const filters = new Set(['export', 'documentId', 'q', 'types', 'teamId', 'edition', 'objectiveId', 'goalId', 'cursor', 'tab']);
+const filters = new Set(['export', 'documentId', 'q', 'kind', 'types', 'teamId', 'edition', 'objectiveId', 'goalId', 'cursor', 'tab']);
 
 export function identifyResume(path: string) {
   for (const route of allowed) {
