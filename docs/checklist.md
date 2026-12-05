@@ -6,11 +6,11 @@ Track implementation against the [phased plan](plan.md). Each task ID matches a 
 
 | Field | Current state |
 | --- | --- |
-| Next task | **P8.1** Build and verify measures, exact observations and reports, and strategy progress. |
-| Last verified implementation revision | `6b68bc7` |
+| Next task | **P8.2** Lock the exact reporting revision after approval, then implement delegated registration, version-pinned narrative updates, and the Actions disposition. |
+| Last verified implementation revision | `8e30c32` |
 | Active branch or worktree | `codex/teamseed-p4-membership-and-authority` |
-| Compose project and fixture | `teamseed-p73-acceptance` on ports 14347, 18119, and 18120. PostgreSQL integration exercised the supplier onboarding v3/v4 timeline and streamed a library larger than a page. [Supplier onboarding fixture](../fixtures/supplier-onboarding.json) |
-| Blocker or approval in progress | P7.3 is approved and locked at `b412a53ae16dc117a84649de63bbd89555ab161f`. [Active lock](contract-lock.json) · [Approval review](p7-public-export-contract-review.md) |
+| Compose project and fixture | `teamseed-p73-acceptance` on ports 14347, 18119, and 18120, now with migration 031. The workspace browser uses the seeded supplier review measure. An isolated PostgreSQL workspace verifies historical targets and sponsored reporting. [Supplier onboarding fixture](../fixtures/supplier-onboarding.json) |
+| Blocker or approval in progress | P8.2 requires exact approval of `35dc118369dfb5dc8523ef17db26fbe666d21088` on `codex/teamseed-p82-progress-reporting-contract`. Read `git show 35dc118:docs/p8-progress-reporting-contract-review.md`. [Active P7.3 lock](contract-lock.json) |
 
 At the start of a session, read the latest handoff and confirm the branch, effective lock, and Compose project. Before pausing, update the next task, revision, environment, and blocker above. Link evidence in the log below. For unfinished work, include the exact next command or step and any retained containers or volumes needed to reproduce it. Keep credentials within the local secret configuration.
 
@@ -84,7 +84,7 @@ A checked task means its acceptance is verified against the recorded revision an
 
 [Plan for P8](plan.md#p8--progress-return-to-work-and-audit)
 
-- [ ] **P8.1** Verify measure definitions, progress reads, historical target snapshots, late and exact observation reads, and proposal citations.
+- [x] **P8.1** Verify measure definitions, progress reads, historical target snapshots, late and exact observation reads, and proposal citations.
 - [ ] **P8.2** Record the approved reporting authority and Actions disposition. Verify scoped measure registration and version-pinned strategy and goal updates.
 - [ ] **P8.3** Verify notices and preferences, resumable work, durable projection retries, and authorized audit evidence.
 
@@ -135,3 +135,5 @@ Add a row for each verification run or handoff needed to resume. Include the tas
 | 2026-12-05 | P7.3 contract review · `b412a53` | Separate `codex/teamseed-p7-public-export-contract` worktree | Compiled all API and MCP schemas, checked the library route binding and download headers, and tested full-library and selected-shelf query validation. The draft has 55 routes, 107 HTTP operations, 26 MCP tools, and four MCP resource templates. | Await exact human approval before locking the draft and implementing public export. |
 | 2026-12-05 | P7.3 workspace export baseline · `2a0ca78` | `teamseed-p7-review` · isolated PostgreSQL workspace, disposable on-disk packs, and live HTTP/MCP | All 24 integration and 23 unit tests passed. The new integration case saved the 15-business-day v3 pack, then exported the 10-business-day v4 at effectiveness, after publication, and after withdrawal. The original v3 receipt replayed and the reopened Markdown and downloadable bytes retained their original SHA-256. Separately, both live workspace export cases passed across HTTP and MCP. [Controlled test clock](https://nodejs.org/docs/latest-v24.x/api/test.html#dates) | The workspace case is verified. The anonymous export timeline still depends on exact approval of `b412a53`. |
 | 2026-12-05 | P7.3 · `6b68bc7` | Fresh `teamseed-p73-acceptance` · Chromium desktop and mobile, assembled HTTP and MCP, PostgreSQL and Keycloak | Passed 70 browser cases with 16 profile or dedicated-mutation skips, 18 live HTTP/MCP cases with two dedicated skips, 25 PostgreSQL integration cases, and 23 unit tests. Verified selected shelves independent of library filters, whole-library streaming of over 2 MiB and more than one page, exact public citations and eligible decision links, snapshot consistency during withdrawal, cancellation releasing the database connection, and identical reopened workspace bytes. [P7 approval review](p7-public-export-contract-review.md) | Continue with P8.1. |
+| 2026-12-05 | P8.1 · `8e30c32` | Updated populated `teamseed-p73-acceptance` · Chromium desktop and mobile, live HTTP/MCP, PostgreSQL and Keycloak | Passed 18 focused browser cases with four single-profile mutation skips, 19 live HTTP/MCP cases with two dedicated skips, 26 PostgreSQL integration cases, and 23 unit tests. Verified measure registration and setting the first target in a draft, late v3 and boundary v4 observations with targets 15 and 10 respectively, exact reads beyond the first page, generic mismatched-record denial, and sponsored reporting replay denied after revocation. The browser preserved an observation citation through sign-in and a new proposal. [Measure workflow](workflows.md#use-results-to-change-direction) | The separate P8.2 revision governs the next work. |
+| 2026-12-05 | P8.2 contract review · `35dc118` | Separate `codex/teamseed-p82-progress-reporting-contract` worktree | Compiled the API and MCP schemas and validated 53 routes, 105 HTTP operations, 26 tools, and five resource templates. The proposal adds scoped measure registration and exact narrative progress bindings and removes the project Actions surface. | Await exact human approval before locking or implementing the revised contracts. |

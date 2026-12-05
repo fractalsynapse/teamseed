@@ -1196,14 +1196,14 @@ Fixture `/work/governance/chambers/chamber_supplier`
 
 #### progress
 
-**Progress** · `/work/progress` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L398)
+**Progress** · `/work/progress` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L432)
 
 The locked overview includes an Actions read. The reviewed mockup displays measures and strategy or goal updates. [Reporting and Actions scope](#progress-reporting-and-actions).
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
-| [`GET /api/v1/measures`](openapi.yaml#L1842) · `listMeasures` | — |
-| [`GET /api/v1/actions`](openapi.yaml#L2024) · `listActions` | — |
+| [`GET /api/v1/measures`](openapi.yaml#L2306) · `listMeasures` | — |
+| [`GET /api/v1/actions`](openapi.yaml#L2488) · `listActions` | — |
 
 **Mockups**
 
@@ -1213,11 +1213,11 @@ The locked overview includes an Actions read. The reviewed mockup displays measu
 
 #### measures
 
-**Measures** · `/work/progress/measures` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L405)
+**Measures** · `/work/progress/measures` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L439)
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
-| [`GET /api/v1/measures`](openapi.yaml#L1842) · `listMeasures` | — |
+| [`GET /api/v1/measures`](openapi.yaml#L2306) · `listMeasures` | — |
 
 **Mockups**
 
@@ -1228,16 +1228,16 @@ The locked overview includes an Actions read. The reviewed mockup displays measu
 
 #### measure
 
-**Measure** · `/work/progress/measures/{measureId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L413)
+**Measure** · `/work/progress/measures/{measureId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L447)
 
-Compare the current official target with immutable observation evidence. Backend reporting writes through the authorized API or MCP binding. An [exact-observation read](#export-and-observation-bindings) opens cited evidence directly on this page.
+Compare the current official target with immutable observation evidence. Backend reporting writes through the authorized API or MCP binding. An [exact-observation read](#export-and-observation-bindings) opens cited evidence on this page using `observationId`, including when the observation is outside the current page. **Use in revision** carries the exact citation to the proposal rationale.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
-| [`GET /api/v1/measures/{measureId}`](openapi.yaml#L1869) · `getMeasure` | [`teamseed_get_measure`](mcp.yaml#L701) |
-| [`GET /api/v1/measures/{measureId}/observations`](openapi.yaml#L1929) · `listObservations` | [`teamseed_list_observations`](mcp.yaml#L731) |
-| [`POST /api/v1/measures/{measureId}/observations`](openapi.yaml#L1957) · `recordObservation` | [`teamseed_record_observation`](mcp.yaml#L825) |
-| [`GET /api/v1/measures/{measureId}/observations/{observationId}`](openapi.yaml#L1995) · `getObservation` | [`teamseed://measures/{measureId}/observations/{observationId}`](mcp.yaml#L126) |
+| [`GET /api/v1/measures/{measureId}`](openapi.yaml#L2333) · `getMeasure` | [`teamseed_get_measure`](mcp.yaml#L842) |
+| [`GET /api/v1/measures/{measureId}/observations`](openapi.yaml#L2393) · `listObservations` | [`teamseed_list_observations`](mcp.yaml#L872) |
+| [`POST /api/v1/measures/{measureId}/observations`](openapi.yaml#L2422) · `recordObservation` | [`teamseed_record_observation`](mcp.yaml#L966) |
+| [`GET /api/v1/measures/{measureId}/observations/{observationId}`](openapi.yaml#L2459) · `getObservation` | [`teamseed://measures/{measureId}/observations/{observationId}`](mcp.yaml#L129) |
 
 **Mockups**
 
@@ -1257,16 +1257,16 @@ Fixture `/work/progress/measures/measure_supplier_review_duration`
 
 #### strategy-progress
 
-**Strategy progress** · `/work/knowledge/{documentId}/progress` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L438)
+**Strategy progress** · `/work/knowledge/{documentId}/progress` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L472)
 
 Use the strategy document ID as the API strategy ID. The contract includes create-measure and create-action operations. The reviewed view focuses on strategy and measure reporting. [Reporting and Actions scope](#progress-reporting-and-actions).
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
 | [`GET /api/v1/documents/{documentId}`](openapi.yaml#L712) · `getDocument` | [`teamseed_get_document`](mcp.yaml#L185) → [Official document](#document) |
-| [`GET /api/v1/strategies/{strategyId}/progress`](openapi.yaml#L2168) · `getStrategyProgress` | [`teamseed_get_progress`](mcp.yaml#L669) |
-| [`POST /api/v1/strategies/{strategyId}/measures`](openapi.yaml#L1894) · `createMeasure` | Browser only |
-| [`POST /api/v1/strategies/{strategyId}/actions`](openapi.yaml#L2075) · `createAction` | Browser only |
+| [`GET /api/v1/strategies/{strategyId}/progress`](openapi.yaml#L2632) · `getStrategyProgress` | [`teamseed_get_progress`](mcp.yaml#L810) |
+| [`POST /api/v1/strategies/{strategyId}/measures`](openapi.yaml#L2358) · `createMeasure` | Browser only |
+| [`POST /api/v1/strategies/{strategyId}/actions`](openapi.yaml#L2539) · `createAction` | Browser only |
 
 **Mockups**
 
@@ -1597,7 +1597,7 @@ The signed-in header opens export on [Knowledge](#knowledge). The workspace snap
 | Reopen a snapshot on [Knowledge](#knowledge) or in the [MCP client](#mcp-client) | [`GET /api/v1/knowledge-exports/{exportId}`](openapi.yaml#L901) · `getKnowledgeExport` | [`teamseed://knowledge-exports/{exportId}`](mcp.yaml#L117) returns the full manifest and Markdown. | [Earlier snapshot](mockups/work/knowledge/earlier-snapshot.png) · [Access changed](mockups/work/knowledge/snapshot-access-changed.png) |
 | Stream that snapshot’s full Markdown from [Knowledge](#knowledge) or an authorized client | [`GET /api/v1/knowledge-exports/{exportId}/file`](openapi.yaml#L930) · `downloadKnowledgeExport` | The streamed file matches the Markdown and checksum from the export resource. | [Interrupted download](mockups/work/knowledge/download-interrupted.png) |
 | Download current publications from [Governance documents](#public-record) | [`GET /api/v1/public/knowledge-export`](openapi.yaml#L168) · `downloadPublicKnowledgeExport` | Public HTTP download | [Shelf selector](mockups/record/export-knowledge-pack.png) · [After withdrawal](mockups/record/public-export-after-withdrawal.png) |
-| [Use results to change direction](workflows.md#use-results-to-change-direction) by following a citation to [Measure detail](#measure) | [`GET /api/v1/measures/{measureId}/observations/{observationId}`](openapi.yaml#L1995) · `getObservation` | [`teamseed://measures/{measureId}/observations/{observationId}`](mcp.yaml#L126) | [Agent observation](mockups/work/progress/measures/measure_supplier_review_duration/agent-observation.png) · [Late observation](mockups/work/progress/measures/measure_supplier_review_duration/late-observation.png) |
+| [Use results to change direction](workflows.md#use-results-to-change-direction) by following a citation to [Measure detail](#measure) | [`GET /api/v1/measures/{measureId}/observations/{observationId}`](openapi.yaml#L2459) · `getObservation` | [`teamseed://measures/{measureId}/observations/{observationId}`](mcp.yaml#L129) | [Agent observation](mockups/work/progress/measures/measure_supplier_review_duration/agent-observation.png) · [Late observation](mockups/work/progress/measures/measure_supplier_review_duration/late-observation.png) |
 
 ## Contract gaps and proposed behavior
 
