@@ -1,6 +1,6 @@
 # Design draft. Teamseed browser routes and shared contract approval.
 contract: teamseed.sitemap
-version: 0.5.0-draft
+version: 0.6.0-draft
 governance:
   state: draft
   appliesTo: [sitemap.yaml, openapi.yaml, mcp.yaml]
@@ -363,13 +363,15 @@ routes:
     role: participant
     access: record_policy
     operations: [getProposal, listProposalCandidates, listMeasures, listProposalReviewNotes, requestProposalChanges, openDeliberation, replaceProposalCandidate,
-      createDocumentVersion, sendProposalForReview, listVotingPolicies, getVotingPolicy, openBallot]
+      createDocumentVersion, sendProposalForReview, listVotingPolicies, getVotingPolicy, previewBallot, openBallot]
     roleNotes: >-
       Use this human handoff for an agent-authored draft. A review or transition identifies the candidate and
       allowed next action. Compare the base and candidate goal criterion and primary parent before deliberation or voting.
       Show saved candidate provenance and exact history. After a return for changes, default to the comparison against
       the returned candidate and let reviewers switch to the governing base. If the base changed, preserve draft text
-      and require the author to confirm the new base before sending the revised candidate.
+      and require the author to confirm the new base before sending the revised candidate. Authorized ballot operators
+      see the exact candidate, the one policy edition in force and projected class eligibility before confirming.
+      Require renewed confirmation when the expected policy changes.
     navigation: false
   ballots:
     label: Ballots
@@ -387,7 +389,9 @@ routes:
     operations: [getBallot, castVote, cancelBallot, finalizeBallot]
     roleNotes: >-
       Give a visible comparison or its link, eligible capacity, close time and permitted choices. Cast from the
-      same review surface; show the confirmed receipt without an intermediate success page.
+      same review surface; show the confirmed receipt without an intermediate success page. Authorized managers
+      can read projected eligibility until opening and the frozen electorate afterward. Authorized finalizers
+      preview the aggregate and outcome after closing before recording the decision.
   vote-receipt:
     label: Vote receipt
     path: /work/governance/ballots/{ballotId}/receipts/{receiptId}
@@ -522,15 +526,16 @@ routes:
       before recording a disposition. This workflow preserves both participant records and their existing authority.
     navigation: false
   admin-policies:
-    label: Voting policies
+    label: Voting policy
     path: /work/admin/policies
     parent: administration
     role: operator
     access: authorized_operator
     operations: [listVotingPolicies, getVotingPolicy, evaluateVotingPolicy]
     roleNotes: >-
-      Open a policy document revision for proposed changes. Preview a sample electorate independently of binding
-      decisions.
+      Open a revision of the designated cooperative policy document for any policy change. Amend it through
+      ordinary governance under the policy already in force. Preview sample votes independently of the electorate
+      and aggregate on an actual ballot.
   admin-publications:
     label: Publications
     path: /work/admin/publications

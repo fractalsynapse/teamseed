@@ -6,11 +6,11 @@ Track implementation against the [phased plan](plan.md). Each task ID matches a 
 
 | Field | Current state |
 | --- | --- |
-| Next task | **P6.1** After exact approval, lock the P6 contract revision and implement the policy amendment flow, operator electorate preview, paged ballot and decision lists, and capacity views. Chamber reads, exact voting policy reads, and the policy sandbox are verified. |
+| Next task | **P6.1** Implement the policy amendment flow, operator electorate preview, paged ballot and decision lists, and capacity views. Chamber reads, exact voting policy reads, and the policy sandbox are verified. |
 | Last verified implementation revision | `37c6ca4` |
 | Active branch or worktree | `codex/teamseed-p4-membership-and-authority` |
 | Compose project and fixture | `teamseed-p6-policy-acceptance` on ports 14335, 18107, and 18108 verified the current browser, HTTP, MCP, and package integration suites with PostgreSQL, Keycloak, and the local Platfolio broker. The policy in force is the local test fixture. [Supplier onboarding and policy v1](../fixtures/supplier-onboarding.json) |
-| Blocker or approval in progress | P5.2 is approved and locked at `3867572bdb90fe943ef9dd93790a160b88c0923a`. P6 electorate and finalization previews and confirmation of the cooperative policy amendment rules await exact approval of `350c75cd13155f97cb068262dfdbb0e2fd5c0fd4` on `codex/teamseed-p6-contract-review`. Review the three files with `git diff 5e5fd6b 350c75c -- docs/sitemap.yaml docs/openapi.yaml docs/mcp.yaml`. Production activity feeds and a binding membership-level mapping remain outside local evidence. [Active lock](contract-lock.json) |
+| Blocker or approval in progress | P6 is approved and locked at `350c75cd13155f97cb068262dfdbb0e2fd5c0fd4`. Production activity feeds and a binding membership-level mapping remain outside local evidence. [P6 review](p6-voting-contract-review.md) · [Active lock](contract-lock.json) |
 
 At the start of a session, read the latest handoff and confirm the branch, effective lock, and Compose project. Before pausing, update the next task, revision, environment, and blocker above. Link evidence in the log below. For unfinished work, include the exact next command or step and any retained containers or volumes needed to reproduce it. Keep credentials within the local secret configuration.
 
