@@ -2,11 +2,12 @@
 import WorkspaceLayout from './WorkspaceLayout.astro';
 import { CopyCitation } from './CopyCitation';
 import EditionBody from './EditionBody.astro';
+import type { PassageTarget } from './ArgumentComposer.tsx';
 import { sitePath } from '../../../contracts/src/site.ts';
 import type { BookEdition } from '../../../knowledge/src/projection.ts';
 
-interface Props { edition: BookEdition; documentType?: string; current?: BookEdition | null }
-const { edition, documentType, current } = Astro.props;
+interface Props { edition: BookEdition; documentType?: string; current?: BookEdition | null; passageTargets?: PassageTarget[] }
+const { edition, documentType, current, passageTargets } = Astro.props;
 const type = documentType ?? (edition.successCriterion ? 'Goal' : edition.measureTargets.length ? 'Strategy' : 'Governance book');
 const label = type[0].toUpperCase() + type.slice(1);
 const status = { in_force: 'In force', historical: 'Historical', adopted: 'Adopted', draft: 'Draft' }[edition.status] ?? edition.status;
@@ -32,7 +33,7 @@ const date = edition.effectiveAt ? new Intl.DateTimeFormat('en-US', { dateStyle:
   <section class="book-surface" aria-label="Document text">
     <h2>{label} text</h2>
     <p class="byline">Version {edition.number}{date && ` · Effective ${date}`}</p>
-    <EditionBody edition={edition} />
+    <EditionBody edition={edition} {passageTargets} />
   </section>
   {edition.ogsm && (edition.ogsm.parent || edition.ogsm.children.length > 0) && <section class="book-surface related" aria-labelledby="related-heading">
     <h2 id="related-heading">Related governance books</h2>

@@ -10,7 +10,8 @@ import { getProposal } from '../src/proposal-records.ts';
 import { createProposal, replaceCandidate, reviewProposal } from '../src/proposal-writes.ts';
 import { listAuditEvents } from '../src/argument-audit.ts';
 import { listArguments } from '../src/argument-records.ts';
-import { moderateArgument, postArgument } from '../src/argument-writes.ts';
+import { moderateArgument, postArgument, reviseArgument } from '../src/argument-writes.ts';
+import { listArgumentComments, moderateArgumentThread, postArgumentComment } from '../src/argument-comments.ts';
 
 test('proposal privacy precedes paging, a competing revision loses, and a stale base blocks review', async () => {
   if (process.env.TEAMSEED_ISOLATED_ACCEPTANCE !== '1') throw new Error('Run in the isolated Compose project.');
@@ -99,7 +100,7 @@ test('moderation preserves the immutable argument and earlier candidates keep th
   if (process.env.TEAMSEED_ISOLATED_ACCEPTANCE !== '1') throw new Error('Run in the isolated Compose project.');
   const pool = createPool();
   const author: Principal = { id: 'employee-author', kind: 'human', workspaceId: 'ws_fractal_synapse', teamIds: [],
-    capabilities: ['knowledge:draft', 'proposals:draft', 'proposals:submit', 'proposals:read', 'arguments:post', 'arguments:read'] };
+    capabilities: ['knowledge:draft', 'knowledge:read', 'proposals:draft', 'proposals:submit', 'proposals:read', 'arguments:post', 'arguments:read'] };
   const operator: Principal = { ...author, id: 'governance-operator', capabilities: ['proposals:review', 'proposals:read', 'arguments:read', 'arguments:moderate', 'audit:read'] };
   try {
     const title = `Supplier support ${randomUUID()}`;
@@ -135,6 +136,64 @@ test('moderation preserves the immutable argument and earlier candidates keep th
     assert.deepEqual((await listArguments(pool, author, proposal.id, {})).items, []);
     assert.deepEqual((await listArguments(pool, author, proposal.id, { candidateVersionId })).items, [argument]);
     await assert.rejects(postArgument(pool, author, proposal.id, input, randomUUID()), { status: 409 });
+  } finally {
+    await pool.end();
+  }
+});
+
+test('thread moderation hides every descendant and exact argument revisions retain original comments', async () => {
+  if (process.env.TEAMSEED_ISOLATED_ACCEPTANCE !== '1') throw new Error('Run in the isolated Compose project.');
+  const pool = createPool();
+  const author: Principal = { id: 'employee-author', kind: 'human', workspaceId: 'ws_fractal_synapse', teamIds: [],
+    capabilities: ['knowledge:draft', 'knowledge:read', 'proposals:draft', 'proposals:submit', 'proposals:read', 'arguments:post', 'arguments:read'] };
+  const operator: Principal = { ...author, id: 'governance-operator',
+    capabilities: ['proposals:review', 'proposals:read', 'arguments:read', 'arguments:moderate', 'audit:read'] };
+  try {
+    const title = `Guide ${randomUUID()}`;
+    const { id: documentId } = await createBook(pool, author, { title, type: 'guide' }, randomUUID());
+    const { id: candidateVersionId } = await createEdition(pool, author, documentId, { title, baseVersionId: null,
+      summary: 'A guide for working applications.', links: [], bodyMarkdown: '# Guide\n\nA direct path.' }, randomUUID()) as { id: string };
+    const proposal = await createProposal(pool, author, { documentId, baseVersionId: null, candidateVersionId, title, rationale: 'Explain the direct path.' }, randomUUID());
+    const awaiting = await reviewProposal(pool, author, proposal.id, { operation: 'sendProposalForReview',
+      input: { candidateVersionId, expectedRevision: proposal.revision } }, randomUUID());
+    await reviewProposal(pool, operator, proposal.id, { operation: 'openDeliberation',
+      input: { candidateVersionId, expectedRevision: awaiting.revision } }, randomUUID());
+    const bookAnchor = { sourceType: 'document' as const, sourceId: documentId, versionId: candidateVersionId, sectionId: 'guide', start: 8, end: 14, quote: 'direct' };
+    const draft = { candidateVersionId, position: 'support' as const, title: 'Test the direct path', evidence: [], anchor: bookAnchor,
+      bodyMarkdown: 'Try 😀 the **direct** path.' };
+    await assert.rejects(postArgument(pool, author, proposal.id, { ...draft, anchor: { ...bookAnchor, quote: 'forged' } }, randomUUID()), { status: 422 });
+    const argument = await postArgument(pool, author, proposal.id, draft, randomUUID());
+    assert.deepEqual(argument.anchor, bookAnchor);
+    assert.equal((await listArguments(pool, author, proposal.id, { sectionId: 'guide' })).items.length, 1);
+    const argumentRevisionId = argument.argumentRevisionId;
+    const post = (bodyMarkdown: string, parentId?: string) => postArgumentComment(pool, author, proposal.id, argument.id,
+      { argumentRevisionId, bodyMarkdown, ...(parentId ? { parentId } : {}) }, randomUUID());
+    const anchor = { sourceType: 'argument' as const, sourceId: argument.id, versionId: argumentRevisionId, sectionId: 'start', start: 4, end: 5, quote: '😀' };
+    const rootInput = { argumentRevisionId, bodyMarkdown: 'Review this selection.', anchor };
+    const first = await postArgumentComment(pool, author, proposal.id, argument.id, rootInput, randomUUID());
+    assert.deepEqual(first.anchor, anchor);
+    const reply = await post('Immediate reply', first.id);
+    await post('Nested reply', reply.id);
+    const independentlyVisible = await post('Another thread');
+    const moderation = { argumentRevisionId, reason: 'Restrict this thread only.', visibility: 'restricted' as const, expectedVisibility: 'visible' as const };
+    const key = randomUUID();
+    const restricted = await moderateArgumentThread(pool, operator, proposal.id, argument.id, first.id, moderation, key);
+    assert.deepEqual(await moderateArgumentThread(pool, operator, proposal.id, argument.id, first.id, moderation, key), restricted);
+    await assert.rejects(moderateArgumentThread(pool, operator, proposal.id, argument.id, first.id, moderation, randomUUID()), { status: 409 });
+    assert.deepEqual((await listArgumentComments(pool, author, proposal.id, argument.id, { argumentRevisionId, limit: 1 })).items.map(({ id }) => id), [independentlyVisible.id]);
+    await assert.rejects(listArgumentComments(pool, author, proposal.id, argument.id, { argumentRevisionId, parentId: reply.id }), { status: 404 });
+    await assert.rejects(post('Cannot reply to a restricted descendant.', reply.id), { status: 404 });
+    const audit = (await listAuditEvents(pool, operator, { limit: 100 })).items.filter(({ target }) => target.id === first.id);
+    assert.equal(audit.length, 1);
+    assert.equal(audit[0].reason, moderation.reason);
+    await moderateArgumentThread(pool, operator, proposal.id, argument.id, first.id,
+      { ...moderation, visibility: 'visible', expectedVisibility: 'restricted' }, randomUUID());
+    const replacement = await reviseArgument(pool, author, proposal.id, argument.id, { expectedArgumentRevisionId: argumentRevisionId,
+      title: argument.title, bodyMarkdown: 'Use both paths.', evidence: [] }, randomUUID());
+    assert.deepEqual(replacement.anchor, bookAnchor);
+    assert.deepEqual((await listArgumentComments(pool, author, proposal.id, argument.id, { argumentRevisionId: replacement.argumentRevisionId })).items, []);
+    assert.equal((await listArgumentComments(pool, author, proposal.id, argument.id, { argumentRevisionId, parentId: reply.id })).items[0].bodyMarkdown, 'Nested reply');
+    await assert.rejects(post('The selected version is historical.'), { status: 409 });
   } finally {
     await pool.end();
   }

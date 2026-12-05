@@ -1,6 +1,8 @@
-import { sitePath } from '../../../packages/contracts/src/site.ts';
+import { proposalDiscussionPath, sitePath } from '../../../packages/contracts/src/site.ts';
 import type { BookEdition } from '../../../packages/knowledge/src/projection.ts';
+import type { listProposals } from '../../../packages/governance/src/proposal-lists.ts';
 import { fetchOperation } from './api-client.ts';
+import { workspaceEntry } from './workspace-entry.ts';
 
 export type Detail = {
   document: { type: string; title: string };
@@ -34,4 +36,22 @@ export async function loadEdition(request: Request, documentId: string, versionI
     type: detail.document.type, edition: { ...detail.selectedVersion, ogsm: detail.ogsm ?? detail.selectedVersion.ogsm },
     current: detail.effectiveVersion,
   };
+}
+
+export async function listEditionDiscussions(request: Request, url: URL, edition: BookEdition) {
+  const { account } = await workspaceEntry(request, url);
+  if (!account?.capabilities.includes('arguments:post')) return [];
+  const query = new URLSearchParams({ documentId: edition.documentId, state: 'deliberation', limit: '100' });
+  const targets = [];
+  for (;;) {
+    const response = await fetchOperation(request, 'listProposals', {}, query);
+    if (!response.ok) return targets;
+    const page: Awaited<ReturnType<typeof listProposals>> = await response.json();
+    for (const proposal of page.items) {
+      if (proposal.baseVersionId === edition.id || proposal.candidateVersionId === edition.id)
+        targets.push({ title: proposal.title, path: proposalDiscussionPath(proposal.id, proposal.candidateVersionId) });
+    }
+    if (!page.nextCursor) return targets;
+    query.set('cursor', page.nextCursor);
+  }
 }

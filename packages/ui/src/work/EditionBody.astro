@@ -1,17 +1,22 @@
 ---
-import { renderBookMarkdown } from './markdown.ts';
+import { renderBookMarkdown } from '../../../knowledge/src/reader-markdown.ts';
 import type { BookEdition } from '../../../knowledge/src/projection.ts';
+import { EditionPassageHandoff, PassageArgumentComposer, type ArgumentComposition, type PassageTarget } from './ArgumentComposer.tsx';
 
-interface Props { edition: BookEdition }
-const { edition } = Astro.props;
-const content = renderBookMarkdown(edition.bodyMarkdown);
+interface Props { edition: BookEdition; composition?: ArgumentComposition; passageTargets?: PassageTarget[]; idPrefix?: string }
+const { edition, composition, passageTargets, idPrefix = '' } = Astro.props;
+const content = renderBookMarkdown(edition.bodyMarkdown, idPrefix);
+const source = { sourceType: 'document' as const, sourceId: edition.documentId, versionId: edition.id };
 ---
 {edition.successCriterion && <section class="criterion"><h3>Success criterion</h3><p>{edition.successCriterion}</p></section>}
-<div class="book-body">
+<div class="book-body" data-passage-root={composition || passageTargets?.length ? true : undefined}>
   {content.headings.length > 0 && <details class="contents" open><summary>Contents</summary><nav aria-label="Contents">
-    {content.headings.map((item) => <a href={`#${item.id}`}>{item.title}</a>)}
+    {content.headings.map((item) => <a href={`#${idPrefix}${item.id}`}>{item.title}</a>)}
   </nav></details>}
-  <article class="edition-markdown" set:html={content.html} />
+  <article class="edition-markdown" data-passage-content set:html={content.html} />
+  {composition && content.passages.length > 0 && <PassageArgumentComposer client:load {...composition} {source} sections={content.passages} />}
+  {passageTargets && passageTargets.length > 0 && content.passages.length > 0 && <EditionPassageHandoff client:load {source}
+    sections={content.passages} targets={passageTargets} label={`Version ${edition.number}`} />}
 </div>
 
 <style>
@@ -27,5 +32,7 @@ const content = renderBookMarkdown(edition.bodyMarkdown);
   .edition-markdown :global(h2) { font-size: 1.35rem; margin: 18px 0 0; padding-top: 15px; border-top: 1px solid var(--divider); }
   .edition-markdown :global(h2:first-child) { margin-top: 0; padding: 0; border: 0; }
   .edition-markdown :global(p) { margin-block: 8px 14px; }
+  .book-body :global(.passage-composer) { grid-column: 2; }
+  .book-body :global(.passage-composer blockquote) { margin: 12px 0; padding: 12px; background: var(--subtle); border-inline-start: 3px solid var(--link); }
   @media (max-width: 800px) { .book-body { display: block; } .contents { margin-bottom: 16px; } }
 </style>

@@ -128,7 +128,7 @@ An authorized author saves a new candidate privately while members deliberate on
 
 ### Moderate an argument during deliberation
 
-An authorized moderator opens the full argument and chooses **Manage visibility**. Review the exact argument and candidate, then record the reason for restriction or restoration. Members see the arguments in their scope, ranked by upvotes on each side. Direct links outside a member’s scope lead back to the available arguments. Authorized Audit readers can trace the visibility change to the moderator, reason, time, and source. **Done when** the visible discussion reflects the recorded change and authorized moderators can restore the argument. The proposed comment flow limits the visibility change to the selected thread while leaving the argument readable. [Moderation mockups](mockups/README.md#argument-moderation)
+An authorized moderator opens the full argument and chooses **Manage visibility** for the whole argument or **Restrict thread** for one comment and its replies. Review the exact argument and candidate, then record the reason for restriction or restoration. Members see the arguments in their scope, ranked by upvotes on each side. A restricted thread leaves the argument, its upvotes, and its other threads accessible. Direct links outside a member’s scope lead back to the available arguments. Authorized Audit readers can trace the visibility change to the moderator, reason, time, and exact record. **Done when** the visible discussion reflects the recorded change and an authorized moderator can restore the same argument or thread. [Moderation mockups](mockups/README.md#argument-moderation)
 
 ## 4. Vote and record a decision
 

@@ -1,7 +1,11 @@
 import type { Principal } from '../../access/src/principal.ts';
 import { selectRecordAuthority } from '../../access/src/agent-grants.ts';
-import { membershipPage, type ChamberClass, type PageInput } from '../../access/src/membership/records.ts';
+import { localAccounts } from '../../access/src/local-accounts.ts';
+import { accountMemberships } from '../../access/src/membership/memberships.ts';
+import { membershipPage, scopedPageCursor, type ChamberClass, type PageInput } from '../../access/src/membership/records.ts';
+import { proposalDiscussionPath } from '../../contracts/src/site.ts';
 import { readBooks, type BookSnapshot, type DocumentLink } from '../../knowledge/src/books.ts';
+import type { PassageAnchor } from '../../knowledge/src/reader-markdown.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 import { canWriteProposal, getProposal, proposalById, type Executor } from './proposal-records.ts';
 
@@ -9,26 +13,39 @@ export type Visibility = 'visible' | 'restricted';
 export type Evidence = DocumentLink['target'];
 export type ArgumentRow = { id: string; proposal_id: string; candidate_version_id: string; position: 'support' | 'oppose';
   author_id: string; author_class: ChamberClass | null; created_at: Date; revision_id: string; visibility: Visibility;
-  title: string; body_markdown: string; evidence: Evidence[] };
+  title: string; body_markdown: string; evidence: Evidence[]; revision: number; revised_at: Date; current_revision_id: string;
+  upvote_count: number; cursor_date: string; anchor: PassageAnchor | null };
 
-const currentArgument = `SELECT a.*, r.id AS revision_id, r.title, r.body_markdown, r.evidence FROM proposal_arguments a
-  JOIN LATERAL (SELECT id, title, body_markdown, evidence FROM proposal_argument_revisions
-    WHERE argument_id = a.id ORDER BY revision DESC LIMIT 1) r ON true`;
+function argumentSelect(exact = false) {
+  const latest = 'SELECT * FROM proposal_argument_revisions WHERE argument_id = a.id ORDER BY revision DESC LIMIT 1';
+  const join = exact ? 'JOIN proposal_argument_revisions r ON r.argument_id = a.id' : `JOIN LATERAL (${latest}) r ON true`;
+  const current = exact ? `(SELECT id FROM (${latest}) current)` : 'r.id';
+  return `SELECT a.*, a.created_at::text AS cursor_date, r.id AS revision_id, r.title, r.body_markdown, r.evidence, r.revision, r.created_at AS revised_at,
+    ${current} AS current_revision_id, (SELECT count(*)::int FROM proposal_argument_upvotes u WHERE u.argument_revision_id = r.id) AS upvote_count
+    FROM proposal_arguments a ${join}`;
+}
 
 export async function proposalDiscussion(db: Executor, actor: Principal, proposalId: string, capability: string, lock = false) {
   const proposal = await proposalById(db, actor.workspaceId, proposalId, lock);
   const books = await readBooks(db, actor, new Date());
   const book = books.book(proposal.document_id);
   if (!canWriteProposal(actor, book, capability)) throw unavailableRecord();
+  if (actor.grants && !selectRecordAuthority(actor, capability, book.id, book.team_id, book.visibility)) throw unavailableRecord();
   const moderator = actor.kind === 'human' && canWriteProposal(actor, book, 'arguments:moderate');
   return { proposal, book, moderator };
 }
 
-export async function argumentById(db: Executor, proposalId: string, argumentId: string, lock = false) {
-  const { rows: [row] } = await db.query<ArgumentRow>(`${currentArgument} WHERE a.proposal_id = $1 AND a.id = $2 ${lock ? 'FOR UPDATE OF a' : ''}`,
-    [proposalId, argumentId]);
+export async function argumentById(db: Executor, proposalId: string, argumentId: string, lock = false, revisionId?: string) {
+  const { rows: [row] } = await db.query<ArgumentRow>(`${argumentSelect(Boolean(revisionId))} WHERE a.proposal_id = $1 AND a.id = $2
+    ${revisionId ? 'AND r.id = $3' : ''} ${lock ? 'FOR UPDATE OF a' : ''}`, [proposalId, argumentId, ...(revisionId ? [revisionId] : [])]);
   if (!row) throw unavailableRecord();
   return row;
+}
+
+export async function activeArgumentMember(db: Executor, actor: Principal) {
+  const active = actor.kind === 'human' ? (await accountMemberships(db, actor)).filter(({ state }) => state === 'active') : [];
+  const classes = [...new Set(active.map((record) => record.class))];
+  return classes.length ? { authorClass: classes.length === 1 ? classes[0] : null } : undefined;
 }
 
 async function visibleEvidence(db: Executor, actor: Principal, record: Evidence, snapshot: BookSnapshot) {
@@ -54,24 +71,94 @@ export async function filterEvidence(db: Executor, actor: Principal, evidence: E
   return evidence.filter((_, index) => visible[index]);
 }
 
-export function projectArgument(row: ArgumentRow, evidence = row.evidence) {
+export function projectArgument(row: ArgumentRow, evidence = row.evidence, anchor = row.anchor) {
   return { id: row.id, proposalId: row.proposal_id, candidateVersionId: row.candidate_version_id, position: row.position,
     title: row.title, bodyMarkdown: row.body_markdown, evidence, authorId: row.author_id, authorClass: row.author_class,
-    createdAt: row.created_at.toISOString() };
+    createdAt: row.created_at.toISOString(), argumentRevisionId: row.revision_id, revision: row.revision, revisedAt: row.revised_at.toISOString(),
+    upvoteCount: row.upvote_count, ...(anchor ? { anchor } : {}),
+    path: `${proposalDiscussionPath(row.proposal_id, row.candidate_version_id)}&${new URLSearchParams({ argumentId: row.id, argumentRevisionId: row.revision_id })}` };
 }
 
-export async function listArguments(db: Executor, actor: Principal, proposalId: string, input: PageInput & { candidateVersionId?: string }) {
+export async function discussionSources(db: Executor, actor: Principal, documentId: string, candidateId: string, books?: BookSnapshot) {
+  const snapshot = books ?? await readBooks(db, { ...actor, operationCapability: 'knowledge:read' }, new Date());
+  const book = snapshot.books.get(documentId);
+  if (!book || !canWriteProposal(actor, book, 'knowledge:read')) return [];
+  const candidate = snapshot.exact(documentId, candidateId);
+  const parent = candidate?.parent_version_id ? snapshot.exact(documentId, candidate.parent_version_id) : undefined;
+  return candidate ? [candidate, ...(parent ? [parent] : [])] : [];
+}
+
+export async function visibleArgument(db: Executor, actor: Principal, row: ArgumentRow, documentId: string, books?: BookSnapshot) {
+  const evidence = await filterEvidence(db, actor, row.evidence, books);
+  const sources = row.anchor ? await discussionSources(db, actor, documentId, row.candidate_version_id, books) : [];
+  const anchor = sources.some(({ id }) => id === row.anchor?.versionId) ? row.anchor : null;
+  return projectArgument(row, evidence, anchor);
+}
+
+export async function readVisibleArgument(db: Executor, actor: Principal, proposalId: string, argumentId: string, revisionId?: string) {
+  const context = await proposalDiscussion(db, actor, proposalId, 'arguments:read');
+  const row = await argumentById(db, proposalId, argumentId, false, revisionId);
+  if (row.visibility === 'restricted' && !context.moderator) throw unavailableRecord();
+  return { ...context, row };
+}
+
+export async function getArgument(db: Executor, actor: Principal, proposalId: string, argumentId: string, revisionId?: string) {
+  const { row, proposal, book, moderator } = await readVisibleArgument(db, actor, proposalId, argumentId, revisionId);
+  const { rowCount } = actor.kind === 'human' ? await db.query('SELECT 1 FROM proposal_argument_upvotes WHERE argument_revision_id = $1 AND participant_id = $2',
+    [row.revision_id, actor.id]) : { rowCount: 0 };
+  const actions: string[] = [];
+  if (moderator) actions.push('moderateArgument');
+  if (row.visibility === 'visible' && row.revision_id === row.current_revision_id && proposal.state === 'deliberation'
+    && proposal.candidate_version_id === row.candidate_version_id && canWriteProposal(actor, book, 'arguments:post') && await activeArgumentMember(db, actor)) {
+    actions.push('setArgumentUpvote', 'postArgumentComment');
+    if (actor.id === row.author_id) actions.push('reviseArgument');
+  }
+  return { argument: await visibleArgument(db, actor, row, book.id), currentRevisionId: row.current_revision_id,
+    upvoted: Boolean(rowCount), actions, ...(moderator ? { visibility: row.visibility } : {}) };
+}
+
+export async function listArgumentRevisions(db: Executor, actor: Principal, proposalId: string, argumentId: string, input: PageInput) {
+  const { moderator, book } = await readVisibleArgument(db, actor, proposalId, argumentId);
+  const page = await membershipPage(db, actor, input, ['argument-revisions', proposalId, argumentId, moderator, actor.grants ?? []], async (after, limit) => {
+    const { rows } = await db.query<ArgumentRow>(`${argumentSelect(true)}
+      LEFT JOIN proposal_argument_revisions previous ON previous.argument_id = a.id AND previous.id = $3
+      WHERE a.proposal_id = $1 AND a.id = $2 AND ($4::boolean OR a.visibility = 'visible')
+      AND (previous.id IS NULL OR r.revision < previous.revision) ORDER BY r.revision DESC LIMIT $5`, [proposalId, argumentId, after, moderator, limit]);
+    const books = rows.some(({ evidence, anchor }) => evidence.length || anchor)
+      ? await readBooks(db, { ...actor, operationCapability: 'knowledge:read' }, new Date()) : undefined;
+    return Promise.all(rows.map(async (row) => ({ id: row.revision_id, argument: await visibleArgument(db, actor, row, book.id, books) })));
+  });
+  return { items: page.items.map(({ argument }) => argument), nextCursor: page.nextCursor };
+}
+
+type ArgumentQuery = PageInput & { candidateVersionId?: string; position?: ArgumentRow['position']; q?: string; sectionId?: string };
+type ArgumentCursor = { id: string; upvotes: number; date: string };
+
+export async function listArguments(db: Executor, actor: Principal, proposalId: string, input: ArgumentQuery) {
   const { proposal, book, moderator } = await proposalDiscussion(db, actor, proposalId, 'arguments:read');
-  if (actor.grants && !selectRecordAuthority(actor, 'arguments:read', book.id, book.team_id, book.visibility)) throw unavailableRecord();
   const candidate = input.candidateVersionId ?? proposal.candidate_version_id;
   const { rowCount } = await db.query(`SELECT 1 FROM proposal_candidates WHERE proposal_id = $1 AND version_id = $2
     AND discussion_opened_at IS NOT NULL`, [proposalId, candidate]);
   if (!rowCount) throw unavailableRecord();
-  return membershipPage(db, actor, input, ['proposal-arguments', proposalId, candidate, moderator], async (after, limit) => {
-    const { rows } = await db.query<ArgumentRow>(`${currentArgument} WHERE a.proposal_id = $1 AND a.candidate_version_id = $2
-      AND a.id COLLATE "C" > $3 AND ($4::boolean OR a.visibility = 'visible') ORDER BY a.id COLLATE "C" LIMIT $5`,
-    [proposalId, candidate, after, moderator, limit]);
-    const books = rows.some(({ evidence }) => evidence.length) ? await readBooks(db, { ...actor, operationCapability: 'knowledge:read' }, new Date()) : undefined;
-    return Promise.all(rows.map(async (row) => projectArgument(row, await filterEvidence(db, actor, row.evidence, books))));
-  });
+  const query = input.q?.trim().toLocaleLowerCase('en-US') || null;
+  const authors = query ? Object.values(localAccounts).filter(({ displayName }) => displayName.toLocaleLowerCase('en-US').includes(query))
+    .map(({ username }) => username) : [];
+  const sourceIds = input.sectionId ? (await discussionSources(db, actor, book.id, candidate)).map(({ id }) => id) : [];
+  const { limit, cursor } = await scopedPageCursor<ArgumentCursor>(db, actor, input,
+    ['ranked-arguments', proposalId, candidate, moderator, actor.grants ?? [], input.position ?? null, query, input.sectionId ?? null, sourceIds]);
+  const after = input.cursor ? cursor.decode(input.cursor) : undefined;
+  const { rows } = await db.query<ArgumentRow>(`WITH filtered AS (${argumentSelect()} WHERE a.proposal_id = $1 AND a.candidate_version_id = $2
+    AND ($3::boolean OR a.visibility = 'visible') AND ($4::text IS NULL OR a.position = $4)
+    AND ($5::text IS NULL OR strpos(lower(r.title || E'\\n' || r.body_markdown || E'\\n' || a.author_id), $5) > 0 OR a.author_id = ANY($6::text[]))
+    AND ($7::text IS NULL OR (a.anchor ->> 'versionId' = ANY($8::text[]) AND a.anchor ->> 'sectionId' = $7)))
+    SELECT * FROM filtered WHERE $9::int IS NULL OR (-upvote_count, created_at, id COLLATE "C") > (-$9, $10::timestamptz, $11::text COLLATE "C")
+    ORDER BY upvote_count DESC, created_at ASC, id COLLATE "C" ASC LIMIT $12`,
+  [proposalId, candidate, moderator, input.position ?? null, query, authors, input.sectionId ?? null, sourceIds,
+    after?.upvotes ?? null, after?.date ?? null, after?.id ?? null, limit + 1]);
+  const entries = rows.slice(0, limit);
+  const books = entries.some(({ evidence, anchor }) => evidence.length || anchor)
+    ? await readBooks(db, { ...actor, operationCapability: 'knowledge:read' }, new Date()) : undefined;
+  const last = entries.at(-1);
+  return { items: await Promise.all(entries.map((row) => visibleArgument(db, actor, row, book.id, books))),
+    nextCursor: rows.length > limit && last ? cursor.encode({ id: last.id, upvotes: last.upvote_count, date: last.cursor_date }) : null };
 }

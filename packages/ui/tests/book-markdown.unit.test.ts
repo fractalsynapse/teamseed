@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { renderBookMarkdown } from '../src/work/markdown.ts';
+import { renderBookMarkdown } from '../../knowledge/src/reader-markdown.ts';
 import { bookSections, compareSections, joinBookSections } from '../src/work/book-sections.ts';
 
 test('the book reader creates durable unique section anchors and escapes authored HTML', () => {

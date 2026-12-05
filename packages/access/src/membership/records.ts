@@ -36,12 +36,16 @@ export async function namedOrganization(db: Executor, workspace: string, id: str
 
 export async function membershipPage<T extends { id: string }>(db: Executor, actor: Principal, input: PageInput, scope: unknown[],
   read: (after: string, limit: number) => Promise<T[]>) {
-  const limit = input.limit ?? 30;
-  const { rows: [row] } = await db.query<{ signing_key: string }>('SELECT signing_key FROM library_cursor_keys WHERE workspace_id = $1', [actor.workspaceId]);
-  if (!row) throw new OperationProblem(503, 'unavailable', 'The membership records are unavailable.');
-  const cursor = listCursor<{ id: string }>(row.signing_key, JSON.stringify([actor.workspaceId, actor.id, scope, limit]));
+  const { limit, cursor } = await scopedPageCursor<{ id: string }>(db, actor, input, scope);
   const after = input.cursor ? cursor.decode(input.cursor).id : '';
   const result = await read(after, limit + 1);
   const items = result.slice(0, limit);
   return { items, nextCursor: result.length > limit ? cursor.encode({ id: items[limit - 1].id }) : null };
+}
+
+export async function scopedPageCursor<T extends object>(db: Executor, actor: Principal, input: PageInput, scope: unknown[]) {
+  const limit = input.limit ?? 30;
+  const { rows: [row] } = await db.query<{ signing_key: string }>('SELECT signing_key FROM library_cursor_keys WHERE workspace_id = $1', [actor.workspaceId]);
+  if (!row) throw new OperationProblem(503, 'unavailable', 'The membership records are unavailable.');
+  return { limit, cursor: listCursor<T>(row.signing_key, JSON.stringify([actor.workspaceId, actor.id, scope, limit])) };
 }

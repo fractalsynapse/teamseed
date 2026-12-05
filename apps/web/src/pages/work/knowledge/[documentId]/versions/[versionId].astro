@@ -1,7 +1,7 @@
 ---
 import BookView from '../../../../../../../../packages/ui/src/work/BookView.astro';
 import ComparisonView from '../../../../../../../../packages/ui/src/work/ComparisonView.astro';
-import { loadEdition } from '../../../../../knowledge-client.ts';
+import { listEditionDiscussions, loadEdition } from '../../../../../knowledge-client.ts';
 import { fetchOperation } from '../../../../../api-client.ts';
 
 const result = await loadEdition(Astro.request, Astro.params.documentId ?? '', Astro.params.versionId ?? '');
@@ -12,5 +12,7 @@ const changes = Astro.url.searchParams.get('tab') === 'changes'
   ? await fetchOperation(Astro.request, 'compareDocumentVersions', { documentId: result.edition.documentId, versionId: result.edition.id }) : undefined;
 if (changes && !changes.ok) return Astro.rewrite('/404');
 const comparison = changes ? await changes.json() : undefined;
+const passageTargets = comparison ? undefined : await listEditionDiscussions(Astro.request, Astro.url, result.edition);
 ---
-{comparison ? <ComparisonView base={comparison.baseVersion} candidate={comparison.candidateVersion} /> : <BookView edition={result.edition} documentType={result.type} current={result.current} />}
+{comparison ? <ComparisonView base={comparison.baseVersion} candidate={comparison.candidateVersion} />
+  : <BookView edition={result.edition} documentType={result.type} current={result.current} {passageTargets} />}

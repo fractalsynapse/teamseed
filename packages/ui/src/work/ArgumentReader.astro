@@ -1,13 +1,17 @@
 ---
-import { renderBookMarkdown } from './markdown.ts';
+import { renderBookMarkdown } from '../../../knowledge/src/reader-markdown.ts';
 import { membershipTime } from './membership-labels.ts';
 import { ArgumentModeration } from './ArgumentModeration';
-import type { projectArgument } from '../../../governance/src/argument-records.ts';
+import { ArgumentActivity, type ArgumentEndpoints } from './ArgumentActivity';
+import type { getArgument, projectArgument } from '../../../governance/src/argument-records.ts';
 import { sitePath } from '../../../contracts/src/site.ts';
 
-interface Props { argument: ReturnType<typeof projectArgument>; candidateNumber?: number; moderation?: { endpoint: string; csrf: string; auditPath?: string } }
-const { argument, candidateNumber, moderation } = Astro.props;
-const { html } = renderBookMarkdown(argument.bodyMarkdown);
+interface Props { argument: ReturnType<typeof projectArgument>; candidateNumber?: number; moderation?: { endpoint: string; csrf: string; auditPath?: string };
+  endpoints: ArgumentEndpoints; csrf: string; selection?: Awaited<ReturnType<typeof getArgument>>; returnPath: string }
+const { argument, candidateNumber, moderation, endpoints, csrf, selection, returnPath } = Astro.props;
+const { html, passages } = renderBookMarkdown(argument.bodyMarkdown, `${argument.id}-`);
+const sourceLink = argument.anchor ? sitePath('document-version',
+  { documentId: argument.anchor.sourceId, versionId: argument.anchor.versionId }) : undefined;
 const id = `read-${argument.id}`;
 const evidence = argument.evidence.map(({ type, id, versionId }) => {
   if (type === 'document') return versionId
@@ -18,11 +22,11 @@ const evidence = argument.evidence.map(({ type, id, versionId }) => {
 });
 ---
 <button type="button" class="secondary-action reader-trigger" data-argument-dialog={id} aria-haspopup="dialog">Read argument</button>
-<dialog {id} class="argument-reader" aria-labelledby={`${id}-title`}>
+<dialog {id} class="argument-reader" aria-labelledby={`${id}-title`} data-open-exact={selection ? returnPath : undefined}>
   <header>
     <div><p>{argument.position === 'support' ? 'For' : 'Against'} {candidateNumber === undefined ? 'an earlier candidate' : `candidate v${candidateNumber}`}</p>
       <h2 id={`${id}-title`}>{argument.title}</h2>
-      <p>{argument.authorId}{argument.authorClass ? ` · ${argument.authorClass} member` : ''} · <time datetime={argument.createdAt}>{membershipTime(argument.createdAt)}</time></p>
+      <p>{argument.authorId}{argument.authorClass ? ` · ${argument.authorClass} member` : ''} · <time datetime={argument.createdAt}>{membershipTime(argument.createdAt)}</time> · Revision {argument.revision}</p>
     </div>
     <div class="reader-actions">
       <button type="button" class="secondary-action" data-full-screen aria-pressed="false">Full screen</button>
@@ -30,21 +34,34 @@ const evidence = argument.evidence.map(({ type, id, versionId }) => {
     </div>
   </header>
   {moderation && <div class="argument-moderation"><ArgumentModeration client:load {...moderation} /></div>}
-  <article>
+  <div data-passage-root>
+  <article data-passage-content>
+    {argument.anchor && <blockquote>{argument.anchor.quote}<footer><a href={`${sourceLink}#${argument.anchor.sectionId}`}>Read cited edition</a></footer></blockquote>}
     <div set:html={html} />
     {evidence.length > 0 && <section aria-label="Evidence">
       <h3>Evidence</h3>
       <ul>{evidence.map(({ label, href }) => <li>{href ? <a {href}>{label}</a> : label}</li>)}</ul>
     </section>}
   </article>
+  <div class="argument-moderation discussion-actions"><ArgumentActivity client:load {argument} initial={selection} {endpoints} {csrf} {returnPath} sections={passages} /></div>
+  </div>
 </dialog>
 
 <script>
   for (const trigger of document.querySelectorAll<HTMLButtonElement>('[data-argument-dialog]')) {
     const reader = document.getElementById(trigger.dataset.argumentDialog ?? '');
     if (!(reader instanceof HTMLDialogElement)) continue;
-    trigger.addEventListener('click', () => reader.showModal());
-    reader.addEventListener('close', () => trigger.focus({ preventScroll: true }));
+    function open() {
+      if (!(reader instanceof HTMLDialogElement) || reader.open) return;
+      reader.showModal();
+      reader.dispatchEvent(new Event('teamseed:open-argument'));
+    }
+    trigger.addEventListener('click', open);
+    reader.addEventListener('close', () => {
+      if (reader.dataset.openExact) window.history.replaceState(window.history.state, '', reader.dataset.openExact);
+      trigger.focus({ preventScroll: true });
+    });
+    if (reader.dataset.openExact) open();
     const full = reader.querySelector<HTMLButtonElement>('[data-full-screen]');
     full?.addEventListener('click', () => {
       const expanded = reader.toggleAttribute('data-expanded');
@@ -67,6 +84,15 @@ const evidence = argument.evidence.map(({ type, id, versionId }) => {
   .argument-moderation { max-width: 76ch; margin: 0 auto; padding: 16px clamp(16px, 4vw, 30px) 0; }
   .argument-moderation :global(summary) { cursor: pointer; color: var(--link); font-weight: 650; }
   .argument-moderation :global(form) { margin-top: 10px; padding: 14px; background: var(--subtle); border-radius: 8px; }
+  .discussion-actions { padding-bottom: 26px; }
+  .discussion-actions :global(details) { margin-block: 12px; }
+  .discussion-actions :global(.argument-threads) { margin-block: 24px 0; border-top: 1px solid var(--divider); }
+  .discussion-actions :global(.argument-threads ol) { list-style: none; padding-inline-start: 0; }
+  .discussion-actions :global(.argument-threads li) { margin-top: 10px; border-left: 2px solid var(--divider); padding: 8px; }
+  .discussion-actions :global(.argument-threads ol ol ol li) { padding-inline-start: 4px; }
+  .discussion-actions :global(.argument-threads button) { margin: 4px 8px 4px 0; }
+  .discussion-actions :global(.comment-wording) { overflow-wrap: anywhere; }
+  :global(.argument-reader blockquote) { margin: 12px 0; padding: 10px 12px; border-inline-start: 3px solid var(--link); background: var(--subtle); }
   .reader-actions { display: flex; align-items: flex-start; gap: 8px; flex-shrink: 0; }
   .reader-trigger { font-weight: 650; }
   @media (max-width: 650px) { header { flex-direction: column; } .argument-reader { max-width: 100%; max-height: 100%; } }

@@ -4,7 +4,7 @@ import type { KnowledgeExport } from '../../../knowledge/src/exports.ts';
 import { sitePath } from '../../../contracts/src/site.ts';
 import WorkspaceLayout from './WorkspaceLayout.astro';
 import { ExportForm } from './ExportForm';
-import { renderBookMarkdown } from './markdown.ts';
+import { renderBookMarkdown } from '../../../knowledge/src/reader-markdown.ts';
 
 interface Props { form?: ComponentProps<typeof ExportForm>; snapshot?: KnowledgeExport }
 const { form, snapshot } = Astro.props;

@@ -2,9 +2,21 @@ import type { APIContext } from 'astro';
 import { proposalDiscussionPath, sitePath } from '../../../packages/contracts/src/site.ts';
 import type { getProposal } from '../../../packages/governance/src/proposal-records.ts';
 import type { listProposalCandidates, listReviewNotes } from '../../../packages/governance/src/proposal-lists.ts';
-import type { listArguments } from '../../../packages/governance/src/argument-records.ts';
+import type { getArgument, listArguments } from '../../../packages/governance/src/argument-records.ts';
 import { fetchOperation } from './api-client.ts';
 import { workspaceEntry } from './workspace-entry.ts';
+
+async function loadArgumentPage(request: Request, proposalId: string, query: URLSearchParams, overview: boolean) {
+  type Page = Awaited<ReturnType<typeof listArguments>>;
+  const read = async (parameters: URLSearchParams): Promise<Page | undefined> => {
+    const response = await fetchOperation(request, 'listArguments', { proposalId }, parameters);
+    return response.ok ? response.json() : undefined;
+  };
+  if (!overview) return read(query);
+  const [support, oppose] = await Promise.all(['support', 'oppose'].map((position) => new URLSearchParams({ ...Object.fromEntries(query), position }))
+    .map(read));
+  if (support && oppose) return { items: [...support.items, ...oppose.items], nextCursor: null };
+}
 
 export async function proposalEntry({ request, url, params, response }: Pick<APIContext, 'request' | 'url' | 'params'> & { response: { headers: Headers } }, review: boolean) {
   response.headers.set('Cache-Control', 'private, no-store');
@@ -25,21 +37,37 @@ export async function proposalEntry({ request, url, params, response }: Pick<API
   const activeCandidateId = detail.proposal.candidateVersionId;
   const discussionCandidateId = (argumentsView && expected) || activeCandidateId;
   const earlierDiscussion = discussionCandidateId !== activeCandidateId;
-  const argumentQuery = new URLSearchParams({ candidateVersionId: discussionCandidateId, limit: argumentsView ? '18' : '60' });
+  const argumentQuery = new URLSearchParams({ candidateVersionId: discussionCandidateId, limit: argumentsView ? '18' : '1' });
+  const filters = new URLSearchParams();
+  if (argumentsView) {
+    const q = url.searchParams.get('q')?.trim();
+    const position = url.searchParams.get('position');
+    const sectionId = url.searchParams.get('sectionId');
+    if (q) filters.set('q', q);
+    if (position === 'support' || position === 'oppose') filters.set('position', position);
+    if (sectionId) filters.set('sectionId', sectionId);
+  }
+  for (const [key, value] of filters) argumentQuery.set(key, value);
   const cursor = argumentsView || historyView ? url.searchParams.get('cursor') : null;
+  const argumentId = argumentsView ? url.searchParams.get('argumentId') : null;
+  const argumentRevisionId = url.searchParams.get('argumentRevisionId');
   if (argumentsView && cursor) argumentQuery.set('cursor', cursor);
-  const [notes, argumentResponse, historyResponse, earlierResponse] = await Promise.all([
+  const [notes, argumentPage, historyResponse, earlierResponse, selectedResponse] = await Promise.all([
     review && !historyView && !displaced && entry.account.capabilities.includes('proposals:read_review') ? fetchOperation(request, 'listProposalReviewNotes', { proposalId }) : null,
-    showDiscussion ? fetchOperation(request, 'listArguments', { proposalId }, argumentQuery) : null,
+    showDiscussion ? loadArgumentPage(request, proposalId, argumentQuery, !argumentsView) : undefined,
     historyView ? fetchOperation(request, 'listProposalCandidates', { proposalId }, new URLSearchParams(cursor ? { cursor } : {})) : null,
-    displaced && expected ? fetchOperation(request, 'getProposal', { proposalId }, new URLSearchParams({ candidateVersionId: expected })) : null,
+    (displaced || earlierDiscussion) && expected ? fetchOperation(request, 'getProposal', { proposalId }, new URLSearchParams({ candidateVersionId: expected })) : null,
+    showDiscussion && argumentId ? fetchOperation(request, 'getArgument', { proposalId, argumentId },
+      new URLSearchParams(argumentRevisionId ? { argumentRevisionId } : {})) : null,
   ]);
   const notesPage: Awaited<ReturnType<typeof listReviewNotes>> | null = notes?.ok ? await notes.json() : null;
-  const argumentPage: Awaited<ReturnType<typeof listArguments>> | undefined = argumentResponse?.ok ? await argumentResponse.json() : undefined;
   const history: Awaited<ReturnType<typeof listProposalCandidates>> | undefined = historyResponse?.ok ? await historyResponse.json() : undefined;
   const earlier: Awaited<ReturnType<typeof getProposal>> | undefined = earlierResponse?.ok ? await earlierResponse.json() : undefined;
+  const selected: Awaited<ReturnType<typeof getArgument>> | undefined = selectedResponse?.ok ? await selectedResponse.json() : undefined;
   return { ...entry, detail, notes: notesPage?.items ?? [], path, review, displaced,
     workPath: sitePath('proposals'), full: tab === 'full', governingBaseView: tab === 'base', argumentsView, argumentPage, showDiscussion, cursor,
     earlierDiscussion, discussionCandidateId, discussionPath: proposalDiscussionPath(proposalId, discussionCandidateId),
-    currentDiscussionPath: proposalDiscussionPath(proposalId, activeCandidateId), historyView, historyPath, history, earlierCandidate: earlier?.comparison.candidateVersion };
+    currentDiscussionPath: proposalDiscussionPath(proposalId, activeCandidateId), historyView, historyPath, history,
+    earlierCandidate: earlier?.comparison.candidateVersion, argumentFilters: filters, argumentSource: earlier?.comparison ?? detail.comparison,
+    selectedArgument: selected?.argument.candidateVersionId === discussionCandidateId ? selected : undefined, requestedArgument: Boolean(argumentId) };
 }

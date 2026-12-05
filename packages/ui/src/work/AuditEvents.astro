@@ -1,12 +1,13 @@
 ---
 import { membershipTime } from './membership-labels.ts';
 
-type Event = { id: string; event: string; actorId: string; result: string; occurredAt: string; onBehalfOfId: string | null;
+type Event = { id: string; event: string; actorId: string; result: string; occurredAt: string; onBehalfOfId: string | null; reason?: string;
   target: { kind: string; id: string; versionId?: string } };
 interface Props { events: Event[] }
 const { events } = Astro.props;
-const eventTitle = (event: Event) => event.event === 'argument.visibility_changed'
-  ? `Argument visibility ${event.result === 'restricted' ? 'restricted' : 'restored'}` : event.event;
+const moderationLabels = new Map([['argument.visibility_changed', 'Argument'], ['argument_comment.visibility_changed', 'Comment thread']]);
+const eventTitle = (event: Event) => moderationLabels.has(event.event)
+  ? `${moderationLabels.get(event.event)} visibility ${event.result === 'restricted' ? 'restricted' : 'restored'}` : event.event;
 ---
 <section class="audit-events" aria-label="Recent events">
   <h2>Recent events</h2>
@@ -22,6 +23,7 @@ const eventTitle = (event: Event) => event.event === 'argument.visibility_change
         <div><dt>Result</dt><dd>{event.result}</dd></div>
         <div><dt>Record</dt><dd>{event.target.id}</dd></div>
         {event.target.versionId && <div><dt>Record revision</dt><dd>{event.target.versionId}</dd></div>}
+        {event.reason && <div><dt>Reason</dt><dd>{event.reason}</dd></div>}
       </dl>
     </details>
   </li>)}</ul> : <p>No events are available.</p>}
