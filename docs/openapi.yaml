@@ -1,0 +1,3869 @@
+# Design draft. Teamseed HTTP contract for joint human review.
+openapi: 3.1.1
+info:
+  title: Teamseed product API
+  version: 0.1.0-draft
+  summary: Target contract for public knowledge, cooperative governance, and scoped work
+  description: >-
+    Design draft for joint review. Teamseed is greenfield. The contract is a proposed implementation target, pending
+    human approval.
+externalDocs: {description: OpenAPI specification used by this draft, url: 'https://spec.openapis.org/oas/v3.1.1.html'}
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+servers:
+- {url: /api/v1, description: Proposed same-origin JSON API}
+x-design:
+  sources: [design.md, workflows.md]
+  governanceRef: sitemap.yaml#/governance
+  sitemap: sitemap.yaml
+  mcp: mcp.yaml
+  transport: >-
+    Astro, authorized direct clients, and MCP call the same domain authorization and result path. The native Keycloak
+    and MCP protocol endpoints retain their protocol contracts.
+  deployment: >-
+    Build and accept scoped reads and writes using sandbox fixtures first. Enable binding operations only with
+    authorized production policy and configured identity mappings. Phases gate operation availability, not shape.
+  policyEvaluation:
+    readScope: >-
+      Check current actor, capability, record relationships, version, and publication audience before rendering
+      data, search, related links, or errors. Unknown or hidden resources both return 404. Use 403 for an insufficient
+      capability in an already visible scope.
+    humanAuthority: >-
+      Browser human actions require the current session and request-bound CSRF protection. Issuer-and-subject
+      linkage establishes identity. Verified Teamseed membership, representation, and operator records supply
+      governance authority.
+    delegation: >-
+      Accept API-audience bearer grants only on declared operations. Resolve current sponsor permission, scoped
+      targets, and revocation on every request. MCP resolves the same domain principal after independently verifying
+      its own audience.
+    electorate: >-
+      Freeze one eligibility snapshot per ballot from the authoritative state at opensAt, including when processing
+      resumes after that instant. An eligible membership or organization representation contributes only the slots
+      allowed by the approved policy. Slots bind subject and capacity to the frozen ballot. If several capacities
+      are available under one_slot_total, the first accepted cast consumes the shared entitlement atomically.
+      Revocation stops unauthorized future actions. Apply any change to a live frozen ballot only through the
+      approved intervention procedure, preserving cast receipts and history.
+    tally: >-
+      Use sums of exact decimal weights. Require unique class entries and a positive sum of aggregation weights.
+      For quorum compare cast with eligible slots or weight as configured. Each included abstention counts toward
+      quorum. For approval compare approve weight with the named denominator. Compare ratios by cross multiplication
+      against the basis-point threshold with no intermediate rounding. An exactly equal ratio meets an at_least
+      threshold and fails more_than. A zero denominator fails the test. Chamber consent requires quorum and approval
+      in all named classes. Weighted class share is the class-weighted mean of class approve ratios, treating
+      a failed class quorum or zero denominator as a zero share and retaining its configured weight. All-class
+      quorum, when required, must pass; otherwise at least one class with a positive aggregation weight must meet
+      quorum. Missing required participation yields no_quorum; a quorum-valid result below its applicable approval
+      rules is rejected.
+    publication: >-
+      Publication projects approved public fields and relations that are publicly readable. Previews have no publication
+      effect. An official decision may expose only approved tally evidence. Prevent stale cached public reads
+      after withdrawal under the approved retention policy.
+  compatibility:
+    ids: >-
+      Record, participant, and exact-edition IDs are stable. Visibility is rechecked on every read. Use the approved
+      equivalent redirect if a public slug must move.
+    pagination: >-
+      Bind opaque cursors to actor visibility, filters, and order. Cursor limits are 1 through 100 with a default
+      of 30. Preserve result ordering within retries.
+    idempotency: >-
+      Require Idempotency-Key for writes. Scope it to actor, workspace, target, and operation. Normalize inputs
+      before comparing them. A successful equivalent replay returns the original authorized result. Reuse for
+      different input returns idempotency_conflict. Reconcile uncertain completion before retrying with the same
+      key. Revoked actors receive no replayed data.
+    versioning: >-
+      Pin expected versions and mutable revisions at review or write. Keep version bytes immutable. Derive the
+      effective edition from the most recent applied authorized adoption at or before the read time. Do not replace
+      a newer governing version by applying a stale decision.
+    measureTargets: >-
+      Register a stable measure identity and unit under its strategy. The strategy edition owns the target.
+      Reads that include a Measure resolve its current target from the strategy edition in force at read time.
+      The target changes when the new edition takes effect. Drafting, voting, and public publication leave this
+      projection governed by the effective edition. Each accepted Observation snapshots the target, unit, and
+      strategy edition in force at observedAt, including when submitted later. Resolve the historical target at
+      write time and retain the stored snapshot on reads and equivalent retries.
+    timestamps: Use UTC date-time values on the wire. Use the server clock for deadlines, scheduling, and effectiveness.
+  workflowCoverage:
+    initial: [knowledge, deliberation, governance]
+    subsequent: [progress, administration]
+    conditional: Notifications and production federation depend on deployment configuration.
+    reviewDecisions: workflows.md#decisions-from-the-workflow-review
+  nativeSurfaces:
+    identity: >-
+      Teamseed-managed Keycloak handles native login and recovery. Platfolio Keycloak may be configured as an
+      upstream OIDC broker. Handle state, nonce, PKCE, and callback verification under the native protocol. Resume
+      the bound Teamseed intent after authority is rechecked. Keep credential values with the identity provider
+      or deployment secret store.
+    mcp: Use the protocol and authorization metadata specified in mcp.yaml.
+tags:
+- {name: Public}
+- {name: Account}
+- {name: Workspace}
+- {name: Knowledge}
+- {name: Proposals}
+- {name: Governance}
+- {name: Publication}
+- {name: Progress}
+- {name: Administration}
+- {name: Agents}
+paths:
+  /public/site:
+    get:
+      operationId: getPublicSite
+      summary: Read Fractal Synapse’s public site content and participation paths
+      tags: [Public]
+      security: []
+      x-phase: knowledge
+      x-policy: {actor: public, scope: public, capability: 'public:read', effect: read}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PublicSite'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /public/records:
+    get:
+      operationId: listPublicRecords
+      summary: Find published records
+      tags: [Public]
+      security: []
+      x-phase: knowledge
+      x-policy: {actor: public, scope: public, capability: 'public:read', effect: read}
+      parameters:
+      - {name: q, in: query, schema: {type: string, minLength: 1, maxLength: 200}}
+      - {name: type, in: query, schema: {$ref: '#/components/schemas/DocumentType'}}
+      - {name: kind, in: query, schema: {type: string, enum: [document, decision]}}
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PublicEditionPage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /public/records/{slug}:
+    get:
+      operationId: getPublicRecord
+      summary: Read a current or exact public edition
+      description: >-
+        A supplied version resolves only that published edition under the named slug. An unavailable edition returns
+        404. A request without a version returns the current published edition.
+      tags: [Public]
+      security: []
+      x-phase: knowledge
+      x-policy: {actor: public, scope: public, capability: 'public:read', effect: read}
+      parameters:
+      - {name: slug, in: path, required: true, schema: {$ref: '#/components/schemas/Slug'}}
+      - {name: versionId, in: query, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PublicEdition'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /me:
+    get:
+      operationId: getSession
+      summary: Read the current account and effective access
+      tags: [Account]
+      security:
+      - {BrowserSession: []}
+      x-phase: knowledge
+      x-policy: {actor: session, scope: account, capability: 'account:read', effect: read}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Account'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /account/continuations:
+    post:
+      operationId: createContinuation
+      summary: Save an allowlisted return intent before sign-in
+      description: >-
+        Bind an expiring, one-use intent to the initiating browser. An allowlisted route ID and named parameters
+        resolve the target. Recheck target access after native OIDC success.
+      tags: [Account]
+      security: []
+      x-phase: knowledge
+      x-policy: {actor: browser_context, scope: account, capability: 'account:handoff', effect: create}
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ContinuationInput'}
+      responses:
+        '201':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Continuation'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /account/identity-links:
+    post:
+      operationId: beginIdentityLink
+      summary: Start proof of control for a second sign-in identity
+      tags: [Account]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: account, capability: 'account:write', effect: handoff}
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LinkIdentityInput'}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IdentityHandoff'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /account/identity-links/{identityId}/unlink:
+    post:
+      operationId: unlinkIdentity
+      summary: Remove a sign-in link while retaining an available sign-in path
+      tags: [Account]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: account, capability: 'account:write', effect: revoke}
+      parameters:
+      - {name: identityId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Account'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /account/invitations:
+    get:
+      operationId: listInvitations
+      summary: List invitations the actor can accept
+      tags: [Account]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: session, scope: account, capability: 'account:read', effect: read}
+      parameters:
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InvitationPage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /account/invitations/{invitationId}:
+    get:
+      operationId: getInvitation
+      summary: Read an invitation after recipient verification
+      tags: [Account]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: session, scope: account, capability: 'account:read', effect: read}
+      parameters:
+      - {name: invitationId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Invitation'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /account/invitations/{invitationId}/accept:
+    post:
+      operationId: acceptInvitation
+      summary: Accept the invitation as the verified recipient
+      description: >-
+        Apply the invitation’s approved class and scope. Return the resulting membership status. Acceptance can
+        leave a membership pending when admission requires a separate decision.
+      tags: [Account]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: account, capability: 'account:write', effect: accept}
+      parameters:
+      - {name: invitationId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExpectedRevisionInput'}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Membership'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /account/membership-requests:
+    post:
+      operationId: requestMembership
+      summary: Request membership or resolve missing admission evidence
+      description: >-
+        Reuse a pending application for the same actor, requested class, and organization. Record authorized evidence
+        on that request and return the next step.
+      tags: [Account]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: account, capability: 'account:write', effect: create}
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MembershipRequestInput'}
+      responses:
+        '201':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Membership'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /work:
+    get:
+      operationId: getWorkHome
+      summary: Read the actor’s eligible work and resume links
+      tags: [Workspace]
+      security:
+      - {BrowserSession: []}
+      x-phase: knowledge
+      x-policy: {actor: session, scope: workspace, capability: 'workspace:read', effect: read}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WorkHome'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /teams:
+    get:
+      operationId: listTeams
+      summary: List teams within the actor’s workspace scope
+      tags: [Workspace]
+      security:
+      - {BrowserSession: []}
+      x-phase: knowledge
+      x-policy: {actor: session, scope: workspace, capability: 'workspace:read', effect: read}
+      parameters:
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TeamPage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /teams/{teamId}:
+    get:
+      operationId: getTeam
+      summary: Read the named workspace team
+      tags: [Workspace]
+      security:
+      - {BrowserSession: []}
+      x-phase: knowledge
+      x-policy: {actor: session, scope: team, capability: 'workspace:read', effect: read}
+      parameters:
+      - {name: teamId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Team'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /search:
+    get:
+      operationId: search
+      summary: Search authorized records across workspace areas
+      description: >-
+        Default document hits to effective editions. Apply an explicit edition filter to document hits only. Search
+        returns the exact permitted record path.
+      tags: [Workspace]
+      security:
+      - {BrowserSession: []}
+      x-phase: knowledge
+      x-policy: {actor: session, scope: workspace, capability: 'workspace:read', effect: read}
+      parameters:
+      - {name: q, in: query, schema: {type: string, minLength: 1, maxLength: 200}}
+      - {name: kind, in: query, schema: {$ref: '#/components/schemas/RecordKind'}}
+      - {name: teamId, in: query, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: edition, in: query, schema: {$ref: '#/components/schemas/EditionFilter'}}
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SearchPage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /account/notices:
+    get:
+      operationId: listNotices
+      summary: List permitted notices where enabled
+      tags: [Account]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: session, scope: account, capability: 'account:read', effect: read}
+      parameters:
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NoticePage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /account/notices/{noticeId}/read:
+    post:
+      operationId: markNoticeRead
+      summary: Mark an accessible notice as read
+      tags: [Account]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: account, capability: 'account:write', effect: write}
+      parameters:
+      - {name: noticeId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Notice'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /account/notice-preferences:
+    get:
+      operationId: getNoticePreferences
+      summary: Read notice preferences
+      tags: [Account]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: session, scope: account, capability: 'account:read', effect: read}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NoticePreferences'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    put:
+      operationId: saveNoticePreferences
+      summary: Replace notice preferences
+      tags: [Account]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: account, capability: 'account:write', effect: write}
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NoticePreferences'}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NoticePreferences'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /documents:
+    get:
+      operationId: listDocuments
+      summary: Find documents and their effective version references
+      description: >-
+        Serialize types as repeated query parameters. Default to documents with an effective edition. Draft, historical,
+        and any filters explicitly request other visible editions without widening access.
+      tags: [Knowledge]
+      security:
+      - {BrowserSession: []}
+      - {ApiGrant: []}
+      x-phase: knowledge
+      x-policy: {actor: human_or_scoped_agent, scope: knowledge, capability: 'knowledge:read', effect: read}
+      parameters:
+      - {name: q, in: query, schema: {type: string, minLength: 1, maxLength: 200}}
+      - {name: types, in: query, schema: {type: array, items: {$ref: '#/components/schemas/DocumentType'}, minItems: 1,
+          maxItems: 7, uniqueItems: true}}
+      - {name: teamId, in: query, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: edition, in: query, schema: {$ref: '#/components/schemas/EditionFilter'}}
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentPage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    post:
+      operationId: createDocument
+      summary: Create a draft document identity
+      description: >-
+        Return a new document with no effective version. Resolve and verify team and visibility from the acting
+        scope. A draft identity grants no new access.
+      tags: [Knowledge]
+      security:
+      - {BrowserSession: []}
+      - {ApiGrant: []}
+      x-phase: knowledge
+      x-policy: {actor: human_or_scoped_agent, scope: knowledge, capability: 'knowledge:draft', effect: create}
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DocumentInput'}
+      responses:
+        '201':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentSummary'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /documents/{documentId}:
+    get:
+      operationId: getDocument
+      summary: Read a document with its effective or specifically requested edition
+      description: >-
+        Return the in-force edition as effectiveVersion when visible. selectedVersion is the requested visible
+        version, or the effective edition by default. An unknown or hidden requested version returns 404 without
+        fallback.
+      tags: [Knowledge]
+      security:
+      - {BrowserSession: []}
+      - {ApiGrant: []}
+      x-phase: knowledge
+      x-policy: {actor: human_or_scoped_agent, scope: document, capability: 'knowledge:read', effect: read}
+      parameters:
+      - {name: documentId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: versionId, in: query, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentDetail'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /documents/{documentId}/versions:
+    get:
+      operationId: listDocumentVersions
+      summary: List versions the actor may see
+      tags: [Knowledge]
+      security:
+      - {BrowserSession: []}
+      - {ApiGrant: []}
+      x-phase: knowledge
+      x-policy: {actor: human_or_scoped_agent, scope: document, capability: 'knowledge:read', effect: read}
+      parameters:
+      - {name: documentId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentVersionPage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    post:
+      operationId: createDocumentVersion
+      summary: Save an immutable candidate version
+      description: >-
+        The expected base is the effective version or null for a new record. Permit branches from the same current
+        base. Structured votingRules are accepted only on a policy document and remain a draft until authorized
+        adoption. Accept measureTargetChanges only on strategies. Apply them by measureId to the base edition’s
+        targets and store the resulting set on the immutable candidate. Omitted changes carry the base targets
+        forward. A new strategy has an empty base set. Reject duplicate measure IDs or measures outside this strategy.
+      tags: [Knowledge]
+      security:
+      - {BrowserSession: []}
+      - {ApiGrant: []}
+      x-phase: knowledge
+      x-policy: {actor: human_or_scoped_agent, scope: document, capability: 'knowledge:draft', effect: create}
+      parameters:
+      - {name: documentId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/VersionInput'}
+      responses:
+        '201':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentVersion'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /documents/{documentId}/versions/{versionId}:
+    get:
+      operationId: getDocumentVersion
+      summary: Read a specific immutable edition
+      tags: [Knowledge]
+      security:
+      - {BrowserSession: []}
+      - {ApiGrant: []}
+      x-phase: knowledge
+      x-policy: {actor: human_or_scoped_agent, scope: document, capability: 'knowledge:read', effect: read}
+      parameters:
+      - {name: documentId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: versionId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentVersion'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /documents/{documentId}/versions/{versionId}/comparison:
+    get:
+      operationId: compareDocumentVersions
+      summary: Compare two authorized versions of one document
+      description: >-
+        When baseVersionId is omitted, use the declared parent. A requested base must belong to the same document
+        and remain visible.
+      tags: [Knowledge]
+      security:
+      - {BrowserSession: []}
+      - {ApiGrant: []}
+      x-phase: knowledge
+      x-policy: {actor: human_or_scoped_agent, scope: document, capability: 'knowledge:read', effect: read}
+      parameters:
+      - {name: documentId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: versionId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: baseVersionId, in: query, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VersionComparison'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /proposals:
+    get:
+      operationId: listProposals
+      summary: Find authorized proposals
+      tags: [Proposals]
+      security:
+      - {BrowserSession: []}
+      - {ApiGrant: []}
+      x-phase: deliberation
+      x-policy: {actor: human_or_scoped_agent, scope: governance, capability: 'proposals:read', effect: read}
+      parameters:
+      - {name: state, in: query, schema: {$ref: '#/components/schemas/ProposalState'}}
+      - {name: documentId, in: query, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProposalPage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    post:
+      operationId: createProposal
+      summary: Create a private draft proposal with a pinned candidate
+      tags: [Proposals]
+      security:
+      - {BrowserSession: []}
+      - {ApiGrant: []}
+      x-phase: deliberation
+      x-policy: {actor: human_or_scoped_agent, scope: document, capability: 'proposals:draft', effect: create}
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProposalInput'}
+      responses:
+        '201':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Proposal'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /proposals/{proposalId}:
+    get:
+      operationId: getProposal
+      summary: Read a proposal and its pinned comparison
+      tags: [Proposals]
+      security:
+      - {BrowserSession: []}
+      - {ApiGrant: []}
+      x-phase: deliberation
+      x-policy: {actor: human_or_scoped_agent, scope: proposal, capability: 'proposals:read', effect: read}
+      parameters:
+      - {name: proposalId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProposalDetail'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /proposals/{proposalId}/candidate:
+    post:
+      operationId: replaceProposalCandidate
+      summary: Update a proposal to a newly saved candidate
+      description: >-
+        Human authors may revise drafts or proposals in deliberation if authorized. Scoped agents may revise an
+        authorized private draft. Preserve prior candidates and their arguments. Recheck effective base and expected
+        candidate before reassignment.
+      tags: [Proposals]
+      security:
+      - {BrowserSession: []}
+      - {ApiGrant: []}
+      x-phase: deliberation
+      x-policy: {actor: human_or_scoped_agent, scope: proposal, capability: 'proposals:draft', effect: write}
+      parameters:
+      - {name: proposalId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CandidateInput'}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Proposal'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /proposals/{proposalId}/review:
+    post:
+      operationId: sendProposalForReview
+      summary: Send the exact candidate for human review
+      tags: [Proposals]
+      security:
+      - {BrowserSession: []}
+      x-phase: deliberation
+      x-policy: {actor: human, scope: proposal, capability: 'proposals:submit', effect: submit}
+      parameters:
+      - {name: proposalId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExpectedCandidateInput'}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Proposal'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /proposals/{proposalId}/review-notes:
+    get:
+      operationId: listProposalReviewNotes
+      summary: Read authorized review notes
+      tags: [Proposals]
+      security:
+      - {BrowserSession: []}
+      x-phase: deliberation
+      x-policy: {actor: session, scope: proposal, capability: 'proposals:read_review', effect: read}
+      parameters:
+      - {name: proposalId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReviewNotePage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /proposals/{proposalId}/review/changes:
+    post:
+      operationId: requestProposalChanges
+      summary: Return the proposal draft with an attributed review note
+      tags: [Proposals]
+      security:
+      - {BrowserSession: []}
+      x-phase: deliberation
+      x-policy: {actor: human, scope: proposal, capability: 'proposals:review', effect: review}
+      parameters:
+      - {name: proposalId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RequestChangesInput'}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Proposal'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /proposals/{proposalId}/deliberation:
+    post:
+      operationId: openDeliberation
+      summary: Open deliberation on the reviewed candidate
+      tags: [Proposals]
+      security:
+      - {BrowserSession: []}
+      x-phase: deliberation
+      x-policy: {actor: human, scope: proposal, capability: 'proposals:review', effect: open}
+      parameters:
+      - {name: proposalId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExpectedCandidateInput'}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Proposal'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /proposals/{proposalId}/arguments:
+    get:
+      operationId: listArguments
+      summary: Read visible support and opposition on one candidate
+      tags: [Proposals]
+      security:
+      - {BrowserSession: []}
+      - {ApiGrant: []}
+      x-phase: deliberation
+      x-policy: {actor: human_or_scoped_agent, scope: proposal, capability: 'arguments:read', effect: read}
+      parameters:
+      - {name: proposalId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: candidateVersionId, in: query, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ArgumentPage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    post:
+      operationId: postArgument
+      summary: Post an attributed argument on the active candidate in deliberation
+      tags: [Proposals]
+      security:
+      - {BrowserSession: []}
+      x-phase: deliberation
+      x-policy: {actor: human, scope: proposal, capability: 'arguments:post', effect: create}
+      parameters:
+      - {name: proposalId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ArgumentInput'}
+      responses:
+        '201':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Argument'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /proposals/{proposalId}/arguments/{argumentId}/moderation:
+    post:
+      operationId: moderateArgument
+      summary: Record and apply an authorized argument visibility change
+      tags: [Proposals]
+      security:
+      - {BrowserSession: []}
+      x-phase: deliberation
+      x-policy: {actor: human, scope: proposal, capability: 'arguments:moderate', effect: moderate}
+      parameters:
+      - {name: proposalId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: argumentId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ModerationInput'}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ModerationResult'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /chambers:
+    get:
+      operationId: listChambers
+      summary: List visible chambers and the actor’s memberships
+      tags: [Governance]
+      security:
+      - {BrowserSession: []}
+      x-phase: deliberation
+      x-policy: {actor: session, scope: governance, capability: 'chambers:read', effect: read}
+      parameters:
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ChamberPage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /chambers/{chamberId}:
+    get:
+      operationId: getChamber
+      summary: Read a chamber and any authorized roster and activity
+      tags: [Governance]
+      security:
+      - {BrowserSession: []}
+      x-phase: deliberation
+      x-policy: {actor: session, scope: chamber, capability: 'chambers:read', effect: read}
+      parameters:
+      - {name: chamberId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ChamberDetail'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /voting-policies:
+    get:
+      operationId: listVotingPolicies
+      summary: List the actor’s visible voting policy versions
+      tags: [Governance]
+      security:
+      - {BrowserSession: []}
+      x-phase: governance
+      x-policy: {actor: session, scope: governance, capability: 'policies:read', effect: read}
+      parameters:
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PolicyPage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /voting-policies/{policyVersionId}:
+    get:
+      operationId: getVotingPolicy
+      summary: Read an exact visible voting policy version
+      tags: [Governance]
+      security:
+      - {BrowserSession: []}
+      x-phase: governance
+      x-policy: {actor: session, scope: policy, capability: 'policies:read', effect: read}
+      parameters:
+      - {name: policyVersionId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PolicyVersion'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /voting-policy-evaluations:
+    post:
+      operationId: evaluateVotingPolicy
+      summary: Evaluate an explicit sample electorate as a sandbox result
+      description: >-
+        Validate nonnegative weights, unique class rules, valid totals, and coverage of referenced classes. Return
+        evidence for review without creating a ballot or decision.
+      tags: [Governance]
+      security:
+      - {BrowserSession: []}
+      x-phase: governance
+      x-policy: {actor: human, scope: governance, capability: 'policies:evaluate', effect: simulate}
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PolicyEvaluationInput'}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PolicyEvaluation'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /ballots:
+    get:
+      operationId: listBallots
+      summary: List visible ballots
+      tags: [Governance]
+      security:
+      - {BrowserSession: []}
+      x-phase: governance
+      x-policy: {actor: human, scope: governance, capability: 'ballots:read', effect: read}
+      parameters:
+      - {name: state, in: query, schema: {$ref: '#/components/schemas/BallotState'}}
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BallotPage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /ballots/{ballotId}:
+    get:
+      operationId: getBallot
+      summary: Read a ballot, candidate, policy, and the actor’s own participation slots
+      tags: [Governance]
+      security:
+      - {BrowserSession: []}
+      x-phase: governance
+      x-policy: {actor: human, scope: ballot, capability: 'ballots:read', effect: read}
+      parameters:
+      - {name: ballotId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BallotDetail'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /proposals/{proposalId}/ballot:
+    post:
+      operationId: openBallot
+      summary: Schedule or open a ballot for the authorized candidate and policy
+      description: >-
+        Require deliberation, current base, allowed policy, and ordered timestamps. Pin candidate and policy at
+        scheduling. Freeze the electorate and its weights at opensAt. Permit one scheduled or unfinalized ballot
+        per document. An adopted successor awaiting effect also blocks opening. The server derives sandbox or
+        binding mode from the approved deployment and applicable policy.
+      tags: [Governance]
+      security:
+      - {BrowserSession: []}
+      x-phase: governance
+      x-policy: {actor: human, scope: proposal, capability: 'ballots:manage', effect: create}
+      parameters:
+      - {name: proposalId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BallotInput'}
+      responses:
+        '201':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Ballot'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /ballots/{ballotId}/cast:
+    post:
+      operationId: castVote
+      summary: Cast one explicit human vote and return its receipt
+      description: >-
+        Atomically check the caller’s slot, pinned version, window and prior cast. A receipt and vote are stored
+        once. Repeated intent uses the same key. Disallow another cast under a new key for the same slot. Keep
+        the choice out of the receipt.
+      tags: [Governance]
+      security:
+      - {BrowserSession: []}
+      x-phase: governance
+      x-policy: {actor: human, scope: ballot, capability: 'ballots:cast', effect: bind}
+      parameters:
+      - {name: ballotId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/VoteInput'}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VoteReceipt'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /ballots/{ballotId}/receipts/{receiptId}:
+    get:
+      operationId: getVoteReceipt
+      summary: Read the caller’s own vote receipt
+      tags: [Governance]
+      security:
+      - {BrowserSession: []}
+      x-phase: governance
+      x-policy: {actor: human, scope: ballot, capability: 'ballots:cast', effect: read}
+      parameters:
+      - {name: ballotId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: receiptId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VoteReceipt'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /ballots/{ballotId}/cancel:
+    post:
+      operationId: cancelBallot
+      summary: Cancel a scheduled or open ballot under the authorized policy
+      description: >-
+        Preserve the frozen record and receipts. Return the proposal to deliberation. A replacement uses a new
+        ballot and the applicable approval process.
+      tags: [Governance]
+      security:
+      - {BrowserSession: []}
+      x-phase: governance
+      x-policy: {actor: human, scope: ballot, capability: 'ballots:manage', effect: cancel}
+      parameters:
+      - {name: ballotId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CancelBallotInput'}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Ballot'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /ballots/{ballotId}/finalize:
+    post:
+      operationId: finalizeBallot
+      summary: Finalize the closed ballot once under its pinned rule
+      description: >-
+        Verify the pinned policy and candidate and compute the decision from frozen inputs with exact decimal
+        arithmetic. Sandbox decisions are illustrative and leave effectiveAt and adoptedVersionId null. For an
+        adopted binding version, effectiveAt is decidedAt or the later effective time on the ballot. Publish the
+        resulting effective date on the decision. Never backdate effect.
+      tags: [Governance]
+      security:
+      - {BrowserSession: []}
+      x-phase: governance
+      x-policy: {actor: human, scope: ballot, capability: 'ballots:finalize', effect: bind}
+      parameters:
+      - {name: ballotId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FinalizeInput'}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Decision'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /decisions:
+    get:
+      operationId: listDecisions
+      summary: Find authorized decisions
+      tags: [Governance]
+      security:
+      - {BrowserSession: []}
+      - {ApiGrant: []}
+      x-phase: governance
+      x-policy: {actor: human_or_scoped_agent, scope: governance, capability: 'decisions:read', effect: read}
+      parameters:
+      - {name: documentId, in: query, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DecisionPage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /decisions/{decisionId}:
+    get:
+      operationId: getDecision
+      summary: Read the decision and permitted outcome evidence
+      tags: [Governance]
+      security:
+      - {BrowserSession: []}
+      - {ApiGrant: []}
+      x-phase: governance
+      x-policy: {actor: human_or_scoped_agent, scope: decision, capability: 'decisions:read', effect: read}
+      parameters:
+      - {name: decisionId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Decision'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /publications:
+    get:
+      operationId: listPublications
+      summary: List public-edition records within the publisher’s scope
+      tags: [Publication]
+      security:
+      - {BrowserSession: []}
+      x-phase: governance
+      x-policy: {actor: human, scope: publication, capability: 'publication:manage', effect: read}
+      parameters:
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PublishedRecordPage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /publication-previews:
+    post:
+      operationId: createPublicationPreview
+      summary: Preview the exact public content and links
+      description: >-
+        The server renders the allowed projection from the pinned source and returns the digest and blockers.
+        A future-effective document may be previewed but remains blocked from publication.
+      tags: [Publication]
+      security:
+      - {BrowserSession: []}
+      x-phase: governance
+      x-policy: {actor: human, scope: publication, capability: 'publication:manage', effect: preview}
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PublicationCandidate'}
+      responses:
+        '201':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PublicationPreview'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /publication-previews/{previewId}:
+    get:
+      operationId: getPublicationPreview
+      summary: Read the same unexpired authorized preview
+      tags: [Publication]
+      security:
+      - {BrowserSession: []}
+      x-phase: governance
+      x-policy: {actor: human, scope: publication, capability: 'publication:manage', effect: read}
+      parameters:
+      - {name: previewId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PublicationPreview'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /publication-previews/{previewId}/publish:
+    post:
+      operationId: publishEdition
+      summary: Publish the reviewed edition and return its public permalink
+      description: >-
+        Recheck the digest, actor, source, effective version or authorized decision, audience, and slug. If anything
+        changed, require a new preview. Return success only after the published edition is available.
+      tags: [Publication]
+      security:
+      - {BrowserSession: []}
+      x-phase: governance
+      x-policy: {actor: human, scope: publication, capability: 'publication:manage', effect: create}
+      parameters:
+      - {name: previewId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PublishInput'}
+      responses:
+        '201':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PublishedRecord'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /publications/{publicationId}/withdraw:
+    post:
+      operationId: withdrawEdition
+      summary: Withdraw a specific public edition under the approved retention policy
+      description: >-
+        Withdraw only the named edition and check its expected version. Update public reads, links, and search
+        together. If the current edition is removed, do not substitute an earlier one automatically.
+      tags: [Publication]
+      security:
+      - {BrowserSession: []}
+      x-phase: governance
+      x-policy: {actor: human, scope: publication, capability: 'publication:withdraw', effect: withdraw}
+      parameters:
+      - {name: publicationId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithdrawalInput'}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PublishedRecord'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /measures:
+    get:
+      operationId: listMeasures
+      summary: List authorized measures
+      description: Each current target comes from the strategy edition in force.
+      tags: [Progress]
+      security:
+      - {BrowserSession: []}
+      - {ApiGrant: []}
+      x-phase: progress
+      x-policy: {actor: human_or_scoped_agent, scope: progress, capability: 'progress:read', effect: read}
+      parameters:
+      - {name: strategyId, in: query, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MeasurePage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /measures/{measureId}:
+    get:
+      operationId: getMeasure
+      summary: Read a measure and its target in force
+      description: The current target and the latest observation’s historical target are separate fields.
+      tags: [Progress]
+      security:
+      - {BrowserSession: []}
+      - {ApiGrant: []}
+      x-phase: progress
+      x-policy: {actor: human_or_scoped_agent, scope: measure, capability: 'progress:read', effect: read}
+      parameters:
+      - {name: measureId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Measure'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /strategies/{strategyId}/measures:
+    post:
+      operationId: createMeasure
+      summary: Register a measure and unit for an authorized strategy
+      description: >-
+        Register the measure identity on an authorized strategy, including a strategy with no effective edition
+        yet. Set its target through a strategy edition using the returned measure ID.
+      tags: [Progress]
+      security:
+      - {BrowserSession: []}
+      x-phase: progress
+      x-policy: {actor: human, scope: strategy, capability: 'progress:manage', effect: create}
+      parameters:
+      - {name: strategyId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MeasureInput'}
+      responses:
+        '201':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Measure'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /measures/{measureId}/observations:
+    get:
+      operationId: listObservations
+      summary: Read dated observations with their original targets
+      description: >-
+        Return permitted observations in descending observedAt order, then recordedAt and ID descending.
+        Use each stored target and strategy edition, including when they differ from the measure’s current target.
+      tags: [Progress]
+      security:
+      - {BrowserSession: []}
+      - {ApiGrant: []}
+      x-phase: progress
+      x-policy: {actor: human_or_scoped_agent, scope: measure, capability: 'progress:read', effect: read}
+      parameters:
+      - {name: measureId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ObservationPage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    post:
+      operationId: recordObservation
+      summary: Record an observation with the target in force at observedAt
+      description: >-
+        The server selects the most recent authorized strategy edition effective at or before observedAt
+        and snapshots its target in the measure’s unit. At the new edition’s effective timestamp, use the new
+        target. Return 422 invalid_input when observedAt is in the future or the applicable history has no
+        configured target. Apply record and edition visibility checks before returning the snapshot.
+      tags: [Progress]
+      security:
+      - {BrowserSession: []}
+      - {ApiGrant: []}
+      x-phase: progress
+      x-policy: {actor: human_or_scoped_agent, scope: measure, capability: 'progress:update', effect: create}
+      parameters:
+      - {name: measureId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ObservationInput'}
+      responses:
+        '201':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Observation'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /actions:
+    get:
+      operationId: listActions
+      summary: List authorized actions
+      tags: [Progress]
+      security:
+      - {BrowserSession: []}
+      - {ApiGrant: []}
+      x-phase: progress
+      x-policy: {actor: human_or_scoped_agent, scope: progress, capability: 'progress:read', effect: read}
+      parameters:
+      - {name: strategyId, in: query, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: assignedToMe, in: query, schema: {type: boolean}}
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ActionPage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /actions/{actionId}:
+    get:
+      operationId: getAction
+      summary: Read the action and its governing strategy link
+      tags: [Progress]
+      security:
+      - {BrowserSession: []}
+      - {ApiGrant: []}
+      x-phase: progress
+      x-policy: {actor: human_or_scoped_agent, scope: action, capability: 'progress:read', effect: read}
+      parameters:
+      - {name: actionId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Action'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /strategies/{strategyId}/actions:
+    post:
+      operationId: createAction
+      summary: Assign an action under the effective strategy
+      tags: [Progress]
+      security:
+      - {BrowserSession: []}
+      x-phase: progress
+      x-policy: {actor: human, scope: strategy, capability: 'progress:manage', effect: create}
+      parameters:
+      - {name: strategyId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ActionInput'}
+      responses:
+        '201':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Action'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /actions/{actionId}/updates:
+    get:
+      operationId: listActionUpdates
+      summary: Read authorized progress history for the action
+      tags: [Progress]
+      security:
+      - {BrowserSession: []}
+      - {ApiGrant: []}
+      x-phase: progress
+      x-policy: {actor: human_or_scoped_agent, scope: action, capability: 'progress:read', effect: read}
+      parameters:
+      - {name: actionId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ActionUpdatePage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    post:
+      operationId: updateAction
+      summary: Record attributed progress on an authorized action
+      description: >-
+        Check expected revision and acting scope. Keep the original strategy citation. Where governing direction
+        changed, return the allowed successor link for review before recording incompatible work.
+      tags: [Progress]
+      security:
+      - {BrowserSession: []}
+      - {ApiGrant: []}
+      x-phase: progress
+      x-policy: {actor: human_or_scoped_agent, scope: action, capability: 'progress:update', effect: write}
+      parameters:
+      - {name: actionId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ActionUpdateInput'}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ActionUpdate'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /strategies/{strategyId}/progress:
+    get:
+      operationId: getStrategyProgress
+      summary: Read a scoped page of measures and actions for a strategy
+      description: Measure rows carry the current target and retain the original target on each included observation.
+      tags: [Progress]
+      security:
+      - {BrowserSession: []}
+      - {ApiGrant: []}
+      x-phase: progress
+      x-policy: {actor: human_or_scoped_agent, scope: strategy, capability: 'progress:read', effect: read}
+      parameters:
+      - {name: strategyId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StrategyProgressPage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/memberships:
+    get:
+      operationId: listMemberships
+      summary: List membership states and admission queue
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: membership, capability: 'membership:admin', effect: read}
+      parameters:
+      - {name: state, in: query, schema: {$ref: '#/components/schemas/MembershipState'}}
+      - {name: class, in: query, schema: {$ref: '#/components/schemas/ChamberClass'}}
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MembershipPage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/memberships/{membershipId}:
+    get:
+      operationId: getMembership
+      summary: Review an authorized membership
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: membership, capability: 'membership:admin', effect: read}
+      parameters:
+      - {name: membershipId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Membership'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/memberships/{membershipId}/decision:
+    post:
+      operationId: decideMembership
+      summary: Apply the authorized admission or revocation decision
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: membership, capability: 'membership:admin', effect: bind}
+      parameters:
+      - {name: membershipId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MembershipDecisionInput'}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Membership'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/invitations:
+    post:
+      operationId: createInvitation
+      summary: Issue an invitation in an explicitly authorized class
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: membership, capability: 'membership:admin', effect: create}
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/InvitationInput'}
+      responses:
+        '201':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Invitation'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    get:
+      operationId: listManagedInvitations
+      summary: List invitations in the administrator’s scope
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: membership, capability: 'membership:admin', effect: read}
+      parameters:
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InvitationPage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/invitations/{invitationId}/revoke:
+    post:
+      operationId: revokeInvitation
+      summary: Revoke a pending invitation
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: membership, capability: 'membership:admin', effect: revoke}
+      parameters:
+      - {name: invitationId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExpectedRevisionInput'}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Invitation'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/representations:
+    get:
+      operationId: listRepresentations
+      summary: List organizational representations in scope
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: membership, capability: 'membership:admin', effect: read}
+      parameters:
+      - {name: membershipId, in: query, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RepresentationPage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    post:
+      operationId: createRepresentation
+      summary: Authorize a human representative for an organization
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: membership, capability: 'membership:admin', effect: create}
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RepresentationInput'}
+      responses:
+        '201':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Representation'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/representations/{representationId}/revoke:
+    post:
+      operationId: revokeRepresentation
+      summary: End the named representation grant
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: membership, capability: 'membership:admin', effect: revoke}
+      parameters:
+      - {name: representationId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RevokeRevisionInput'}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Representation'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/authority-grants:
+    get:
+      operationId: listAuthorityGrants
+      summary: List operator and work authority grants
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: authority, capability: 'authority:admin', effect: read}
+      parameters:
+      - {name: participantId, in: query, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AuthorityGrantPage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    post:
+      operationId: createAuthorityGrant
+      summary: Grant explicitly delegated work or operator authority
+      description: >-
+        The administrator must be authorized to delegate every requested capability. Authority grants alone never
+        create a chamber membership or ballot slot.
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: authority, capability: 'authority:admin', effect: create}
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AuthorityGrantInput'}
+      responses:
+        '201':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AuthorityGrant'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/authority-grants/{grantId}/revoke:
+    post:
+      operationId: revokeAuthorityGrant
+      summary: Revoke the named authority grant
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: authority, capability: 'authority:admin', effect: revoke}
+      parameters:
+      - {name: grantId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RevokeRevisionInput'}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AuthorityGrant'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/identity-connections:
+    get:
+      operationId: listIdentityConnections
+      summary: Read identity connection status and verification evidence
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: identity, capability: 'identity:admin', effect: read}
+      parameters:
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IdentityConnectionPage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/identity-connections/{connectionId}:
+    put:
+      operationId: saveIdentityConnection
+      summary: Configure the preprovisioned broker connection
+      description: >-
+        Use an approved issuer and resolve an already provisioned opaque credential reference in the deployment
+        custody boundary. Return no secret. An unverified connection does not appear as a sign-in option.
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: identity, capability: 'identity:admin', effect: write}
+      parameters:
+      - {name: connectionId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/IdentityConnectionInput'}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IdentityConnection'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/identity-connections/{connectionId}/verify:
+    post:
+      operationId: verifyIdentityConnection
+      summary: Read back a verified test connection
+      description: >-
+        Require a successful broker test sign-in and verify the expected configuration version. Return dated evidence.
+        Configuration and token discovery alone are insufficient.
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: identity, capability: 'identity:admin', effect: verify}
+      parameters:
+      - {name: connectionId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExpectedRevisionInput'}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IdentityConnection'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/identity-connections/{connectionId}/disable:
+    post:
+      operationId: disableIdentityConnection
+      summary: Disable the upstream broker sign-in path
+      description: >-
+        Preserve record history and independent local Keycloak access. Withdraw the connected issuer sign-in option
+        and reject new authentication through it.
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: identity, capability: 'identity:admin', effect: revoke}
+      parameters:
+      - {name: connectionId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RevokeRevisionInput'}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IdentityConnection'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/audit:
+    get:
+      operationId: listAuditEvents
+      summary: Read redacted audit events in the actor’s administrative scope
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: audit, capability: 'audit:read', effect: read}
+      parameters:
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AuditPage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /agent-grants:
+    get:
+      operationId: listAgentGrants
+      summary: List scoped agent grants the sponsor can manage
+      tags: [Agents]
+      security:
+      - {BrowserSession: []}
+      x-phase: knowledge
+      x-policy: {actor: human, scope: agent_grant, capability: 'agents:manage', effect: read}
+      parameters:
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AgentGrantPage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    post:
+      operationId: createAgentGrant
+      summary: Authorize a named agent for specific Teamseed capabilities and scope
+      description: >-
+        Review the agent, covered targets, required scope and expiry. Effective authority is the intersection
+        with what the sponsor can currently delegate. The result is a grant record, never a bearer token.
+      tags: [Agents]
+      security:
+      - {BrowserSession: []}
+      x-phase: knowledge
+      x-policy: {actor: human, scope: agent_grant, capability: 'agents:manage', effect: create}
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AgentGrantInput'}
+      responses:
+        '201':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AgentGrant'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /agent-grants/{grantId}/revoke:
+    post:
+      operationId: revokeAgentGrant
+      summary: Revoke the named agent grant
+      tags: [Agents]
+      security:
+      - {BrowserSession: []}
+      x-phase: knowledge
+      x-policy: {actor: human, scope: agent_grant, capability: 'agents:manage', effect: revoke}
+      parameters:
+      - {name: grantId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RevokeRevisionInput'}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AgentGrant'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+components:
+  securitySchemes:
+    BrowserSession: {type: apiKey, in: cookie, name: teamseed_session, description: Same-origin session authenticated
+        by the configured Keycloak realm}
+    ApiGrant: {type: http, scheme: bearer, description: Scoped OAuth access token with the API resource audience}
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: {type: string, minLength: 16, maxLength: 128, pattern: '^[A-Za-z0-9_-]+$'}
+    CsrfToken:
+      name: X-CSRF-Token
+      in: header
+      required: false
+      description: Required on same-origin browser writes, including anonymous continuations. Obtain a session-bound
+        token from the page. Direct API-grant requests use their bearer authorization.
+      schema: {type: string, minLength: 16, maxLength: 256}
+  responses:
+    Invalid:
+      description: Invalid request parameters or body
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Unauthorized:
+      description: Missing or expired authentication
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Problem'}
+      headers:
+        WWW-Authenticate:
+          schema: {type: string}
+    Forbidden:
+      description: Known scope but insufficient authority
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Hidden:
+      description: Requested resource unavailable
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Conflict:
+      description: Expected version, state, or idempotency key conflicts
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Validation:
+      description: Valid request syntax with invalid domain inputs
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Throttled:
+      description: Rate limit exceeded
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Problem'}
+      headers:
+        Retry-After:
+          schema: {type: integer, minimum: 0}
+    Unavailable:
+      description: Capability unavailable or an outcome is awaiting reconciliation
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Problem'}
+  schemas:
+    Id: {type: string, minLength: 1, maxLength: 128, pattern: '^[A-Za-z0-9_-]+$'}
+    Cursor: {type: string, minLength: 1, maxLength: 1024}
+    Timestamp: {type: string, format: date-time, pattern: Z$}
+    Slug: {type: string, minLength: 1, maxLength: 96, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$'}
+    ResourceUri: {type: string, format: uri}
+    SitePath: {type: string, pattern: '^/(?!/)[^\\\s]*$', maxLength: 1024}
+    ShortText: {type: string, minLength: 1, maxLength: 240}
+    Markdown: {type: string, minLength: 1, maxLength: 262144}
+    Explanation: {type: string, minLength: 1, maxLength: 8000}
+    Decimal: {type: string, pattern: '^-?(0|[1-9][0-9]{0,17})(\.[0-9]{1,9})?$', description: Exact base-10 quantity}
+    VoteWeight: {type: string, pattern: '^(0|[1-9][0-9]{0,17})(\.[0-9]{1,9})?$'}
+    Digest: {type: string, pattern: '^sha256:[0-9a-f]{64}$'}
+    Revision: {type: integer, minimum: 1}
+    DocumentType: {type: string, enum: [purpose, objective, bylaw, strategy, policy, guide, report]}
+    RecordKind: {type: string, enum: [document, proposal, decision, measure, action]}
+    ChamberClass: {type: string, enum: [employee, customer, supplier, investor]}
+    ProposalState: {type: string, enum: [draft, in_review, deliberation, voting, decided]}
+    BallotState: {type: string, enum: [scheduled, open, closed, finalized, cancelled]}
+    VoteChoice: {type: string, enum: [approve, reject, abstain]}
+    ArgumentPosition: {type: string, enum: [support, oppose]}
+    MembershipState: {type: string, enum: [pending, active, declined, revoked]}
+    ActionState: {type: string, enum: [open, in_progress, blocked, completed, cancelled]}
+    SignInProvider: {type: string, enum: [teamseed, platfolio]}
+    Capability: {type: string, maxLength: 96, pattern: '^[a-z][a-z_]*:[a-z][a-z_]*$'}
+    DeliveryPhase: {type: string, enum: [knowledge, deliberation, governance, progress, administration]}
+    GrantScope: {type: string, enum: ['knowledge:read', 'knowledge:draft', 'proposals:read', 'proposals:draft',
+        'arguments:read', 'decisions:read', 'progress:read', 'progress:update']}
+    EditionFilter: {type: string, enum: [effective, draft, historical, any]}
+    Problem:
+      type: object
+      additionalProperties: false
+      required: [code, message]
+      properties:
+        code: {type: string, enum: [invalid_request, invalid_input, unauthenticated, not_authorized, not_found,
+            version_conflict, transition_conflict, idempotency_conflict, rate_limited, unavailable]}
+        message: {$ref: '#/components/schemas/ShortText'}
+        details: {$ref: '#/components/schemas/ProblemDetails'}
+    ProblemDetails:
+      type: object
+      additionalProperties: false
+      properties:
+        fields: {type: array, items: {type: object, additionalProperties: false, required: [field, message], properties: {
+              field: {$ref: '#/components/schemas/ShortText'}, message: {$ref: '#/components/schemas/ShortText'}}},
+          maxItems: 50}
+        currentVersionId: {$ref: '#/components/schemas/Id'}
+        currentRevision: {$ref: '#/components/schemas/Revision'}
+        retryAfterSeconds: {type: integer, minimum: 0}
+        nextPath: {$ref: '#/components/schemas/SitePath'}
+    TargetRef:
+      type: object
+      additionalProperties: false
+      required: [type, id]
+      properties:
+        type: {$ref: '#/components/schemas/RecordKind'}
+        id: {$ref: '#/components/schemas/Id'}
+        versionId: {$ref: '#/components/schemas/Id'}
+    TypedLink:
+      type: object
+      additionalProperties: false
+      required: [relation, target]
+      properties:
+        relation: {type: string, enum: [serves_objective, governed_by, measured_by, implemented_by, proposed_by,
+            decided_by, evidenced_by]}
+        target: {$ref: '#/components/schemas/TargetRef'}
+        title: {$ref: '#/components/schemas/ShortText'}
+        path: {$ref: '#/components/schemas/SitePath'}
+    PublicSite:
+      type: object
+      additionalProperties: false
+      required: [name, summary, offerings, participation]
+      properties:
+        name: {$ref: '#/components/schemas/ShortText'}
+        summary: {$ref: '#/components/schemas/Explanation'}
+        offerings: {type: array, items: {type: object, additionalProperties: false, required: [title, summary,
+              path], properties: {title: {$ref: '#/components/schemas/ShortText'}, summary: {$ref: '#/components/schemas/Explanation'},
+              path: {$ref: '#/components/schemas/SitePath'}}}}
+        participation: {type: array, items: {type: object, additionalProperties: false, required: [title, summary,
+              path], properties: {title: {$ref: '#/components/schemas/ShortText'}, summary: {$ref: '#/components/schemas/Explanation'},
+              path: {$ref: '#/components/schemas/SitePath'}}}}
+    PublicLink:
+      type: object
+      additionalProperties: false
+      required: [title, path]
+      properties:
+        title: {$ref: '#/components/schemas/ShortText'}
+        path: {$ref: '#/components/schemas/SitePath'}
+    PublicEdition:
+      type: object
+      additionalProperties: false
+      required: [kind, slug, versionId, documentType, title, summary, publishedAt, publicPath, editionPath, links,
+        bodyMarkdown]
+      properties:
+        kind: {type: string, enum: [document, decision]}
+        slug: {$ref: '#/components/schemas/Slug'}
+        versionId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+        documentType: {anyOf: [{$ref: '#/components/schemas/DocumentType'}, {type: 'null'}]}
+        title: {$ref: '#/components/schemas/ShortText'}
+        summary: {$ref: '#/components/schemas/Explanation'}
+        publishedAt: {$ref: '#/components/schemas/Timestamp'}
+        publicPath: {$ref: '#/components/schemas/SitePath'}
+        editionPath: {$ref: '#/components/schemas/SitePath'}
+        links: {type: array, items: {$ref: '#/components/schemas/PublicLink'}}
+        bodyMarkdown: {$ref: '#/components/schemas/Markdown'}
+    PublicEditionSummary:
+      type: object
+      additionalProperties: false
+      required: [kind, slug, versionId, documentType, title, summary, publishedAt, publicPath, editionPath]
+      properties:
+        kind: {type: string, enum: [document, decision]}
+        slug: {$ref: '#/components/schemas/Slug'}
+        versionId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+        documentType: {anyOf: [{$ref: '#/components/schemas/DocumentType'}, {type: 'null'}]}
+        title: {$ref: '#/components/schemas/ShortText'}
+        summary: {$ref: '#/components/schemas/Explanation'}
+        publishedAt: {$ref: '#/components/schemas/Timestamp'}
+        publicPath: {$ref: '#/components/schemas/SitePath'}
+        editionPath: {$ref: '#/components/schemas/SitePath'}
+    PublicEditionPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/PublicEditionSummary'}}
+        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+    ContinuationInput:
+      type: object
+      additionalProperties: false
+      required: [routeId]
+      properties:
+        routeId: {$ref: '#/components/schemas/ShortText'}
+        params:
+          type: object
+          maxProperties: 6
+          additionalProperties: {$ref: '#/components/schemas/Id'}
+      description: The route ID selects the permitted parameter names, types, and destination.
+    Continuation:
+      type: object
+      additionalProperties: false
+      required: [id, expiresAt]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        expiresAt: {$ref: '#/components/schemas/Timestamp'}
+    Membership:
+      type: object
+      additionalProperties: false
+      required: [id, participantId, class, state, organizationId, organizationName, revision, updatedAt, nextPath]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        participantId: {$ref: '#/components/schemas/Id'}
+        class: {$ref: '#/components/schemas/ChamberClass'}
+        state: {$ref: '#/components/schemas/MembershipState'}
+        organizationId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+        organizationName: {anyOf: [{$ref: '#/components/schemas/ShortText'}, {type: 'null'}]}
+        revision: {$ref: '#/components/schemas/Revision'}
+        updatedAt: {$ref: '#/components/schemas/Timestamp'}
+        nextPath: {anyOf: [{$ref: '#/components/schemas/SitePath'}, {type: 'null'}]}
+    MembershipPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Membership'}}
+        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+    SignInLink:
+      type: object
+      additionalProperties: false
+      required: [id, provider, label, linkedAt]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        provider: {$ref: '#/components/schemas/SignInProvider'}
+        label: {$ref: '#/components/schemas/ShortText'}
+        linkedAt: {$ref: '#/components/schemas/Timestamp'}
+    Account:
+      type: object
+      additionalProperties: false
+      required: [participantId, displayName, identities, memberships, capabilities, nextPath]
+      properties:
+        participantId: {$ref: '#/components/schemas/Id'}
+        displayName: {$ref: '#/components/schemas/ShortText'}
+        identities: {type: array, items: {$ref: '#/components/schemas/SignInLink'}}
+        memberships: {type: array, items: {$ref: '#/components/schemas/Membership'}}
+        capabilities: {type: array, items: {$ref: '#/components/schemas/Capability'}}
+        nextPath: {anyOf: [{$ref: '#/components/schemas/SitePath'}, {type: 'null'}]}
+    LinkIdentityInput:
+      type: object
+      additionalProperties: false
+      required: [provider]
+      properties:
+        provider: {$ref: '#/components/schemas/SignInProvider'}
+    IdentityHandoff:
+      type: object
+      additionalProperties: false
+      required: [expiresAt, nextPath]
+      properties:
+        expiresAt: {$ref: '#/components/schemas/Timestamp'}
+        nextPath: {$ref: '#/components/schemas/SitePath'}
+      description: First-party browser route for proof of account control
+    Invitation:
+      type: object
+      additionalProperties: false
+      required: [id, class, state, organizationName, expiresAt, revision, path]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        class: {$ref: '#/components/schemas/ChamberClass'}
+        state: {type: string, enum: [pending, accepted, expired, revoked]}
+        organizationName: {anyOf: [{$ref: '#/components/schemas/ShortText'}, {type: 'null'}]}
+        expiresAt: {$ref: '#/components/schemas/Timestamp'}
+        revision: {$ref: '#/components/schemas/Revision'}
+        path: {$ref: '#/components/schemas/SitePath'}
+    InvitationPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Invitation'}}
+        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+    InvitationInput:
+      type: object
+      additionalProperties: false
+      required: [email, class]
+      properties:
+        email: {type: string, format: email, maxLength: 254}
+        class: {$ref: '#/components/schemas/ChamberClass'}
+        organizationId: {$ref: '#/components/schemas/Id'}
+    ExpectedRevisionInput:
+      type: object
+      additionalProperties: false
+      required: [expectedRevision]
+      properties:
+        expectedRevision: {$ref: '#/components/schemas/Revision'}
+    MembershipRequestInput:
+      type: object
+      additionalProperties: false
+      required: [class, statement]
+      properties:
+        class: {$ref: '#/components/schemas/ChamberClass'}
+        organizationId: {$ref: '#/components/schemas/Id'}
+        statement: {$ref: '#/components/schemas/Explanation'}
+        evidence: {type: array, items: {$ref: '#/components/schemas/TargetRef'}, maxItems: 25}
+    MembershipDecisionInput:
+      type: object
+      additionalProperties: false
+      required: [expectedRevision, decision, reason]
+      properties:
+        expectedRevision: {$ref: '#/components/schemas/Revision'}
+        decision: {type: string, enum: [admit, decline, revoke]}
+        reason: {$ref: '#/components/schemas/Explanation'}
+    RepresentationInput:
+      type: object
+      additionalProperties: false
+      required: [membershipId, participantId, reason]
+      properties:
+        membershipId: {$ref: '#/components/schemas/Id'}
+        participantId: {$ref: '#/components/schemas/Id'}
+        reason: {$ref: '#/components/schemas/Explanation'}
+    Representation:
+      type: object
+      additionalProperties: false
+      required: [id, membershipId, participantId, organizationId, revision, state]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        membershipId: {$ref: '#/components/schemas/Id'}
+        participantId: {$ref: '#/components/schemas/Id'}
+        organizationId: {$ref: '#/components/schemas/Id'}
+        revision: {$ref: '#/components/schemas/Revision'}
+        state: {type: string, enum: [active, revoked]}
+    RepresentationPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Representation'}}
+        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+    RevokeRevisionInput:
+      type: object
+      additionalProperties: false
+      required: [expectedRevision, reason]
+      properties:
+        expectedRevision: {$ref: '#/components/schemas/Revision'}
+        reason: {$ref: '#/components/schemas/Explanation'}
+    AuthorityGrantInput:
+      type: object
+      additionalProperties: false
+      required: [participantId, capabilities, reason]
+      properties:
+        participantId: {$ref: '#/components/schemas/Id'}
+        capabilities: {type: array, items: {$ref: '#/components/schemas/Capability'}, minItems: 1, uniqueItems: true}
+        teamId: {$ref: '#/components/schemas/Id'}
+        reason: {$ref: '#/components/schemas/Explanation'}
+    AuthorityGrant:
+      type: object
+      additionalProperties: false
+      required: [id, participantId, capabilities, teamId, state, revision]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        participantId: {$ref: '#/components/schemas/Id'}
+        capabilities: {type: array, items: {$ref: '#/components/schemas/Capability'}}
+        teamId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+        state: {type: string, enum: [active, revoked]}
+        revision: {$ref: '#/components/schemas/Revision'}
+    AuthorityGrantPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/AuthorityGrant'}}
+        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+    Task:
+      type: object
+      additionalProperties: false
+      required: [kind, title, path, targetId, versionId, dueAt]
+      properties:
+        kind: {type: string, enum: [ballot, proposal_review, draft, action, membership]}
+        title: {$ref: '#/components/schemas/ShortText'}
+        path: {$ref: '#/components/schemas/SitePath'}
+        targetId: {$ref: '#/components/schemas/Id'}
+        versionId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+        dueAt: {anyOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]}
+    WorkHome:
+      type: object
+      additionalProperties: false
+      required: [tasks, resumePath]
+      properties:
+        tasks: {type: array, items: {$ref: '#/components/schemas/Task'}}
+        resumePath: {anyOf: [{$ref: '#/components/schemas/SitePath'}, {type: 'null'}]}
+    Team:
+      type: object
+      additionalProperties: false
+      required: [id, name, description, path]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        name: {$ref: '#/components/schemas/ShortText'}
+        description: {$ref: '#/components/schemas/Explanation'}
+        path: {$ref: '#/components/schemas/SitePath'}
+    TeamPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Team'}}
+        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+    SearchHit:
+      type: object
+      additionalProperties: false
+      required: [target, title, stateLabel, path]
+      properties:
+        target: {$ref: '#/components/schemas/TargetRef'}
+        title: {$ref: '#/components/schemas/ShortText'}
+        stateLabel: {$ref: '#/components/schemas/ShortText'}
+        path: {$ref: '#/components/schemas/SitePath'}
+    SearchPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/SearchHit'}}
+        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+    NoticeTopic: {type: string, enum: [proposal, ballot, decision, publication, action, membership]}
+    Notice:
+      type: object
+      additionalProperties: false
+      required: [id, topic, title, path, createdAt, readAt]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        topic: {$ref: '#/components/schemas/NoticeTopic'}
+        title: {$ref: '#/components/schemas/ShortText'}
+        path: {$ref: '#/components/schemas/SitePath'}
+        createdAt: {$ref: '#/components/schemas/Timestamp'}
+        readAt: {anyOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]}
+    NoticePage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Notice'}}
+        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+    NoticePreferences:
+      type: object
+      additionalProperties: false
+      required: [enabledTopics]
+      properties:
+        enabledTopics: {type: array, items: {$ref: '#/components/schemas/NoticeTopic'}, uniqueItems: true}
+    DocumentSummary:
+      type: object
+      additionalProperties: false
+      required: [id, type, title, teamId, visibility, effectiveVersionId, path]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        type: {$ref: '#/components/schemas/DocumentType'}
+        title: {$ref: '#/components/schemas/ShortText'}
+        teamId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+        visibility: {type: string, enum: [team, organization]}
+        effectiveVersionId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+        path: {$ref: '#/components/schemas/SitePath'}
+    DocumentPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/DocumentSummary'}}
+        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+    DocumentInput:
+      type: object
+      additionalProperties: false
+      required: [type, title]
+      properties:
+        type: {$ref: '#/components/schemas/DocumentType'}
+        title: {$ref: '#/components/schemas/ShortText'}
+        teamId: {$ref: '#/components/schemas/Id'}
+        visibility: {type: string, enum: [team, organization]}
+    DocumentVersion:
+      type: object
+      additionalProperties: false
+      required: [id, documentId, number, parentVersionId, title, bodyMarkdown, summary, links, authorId, createdAt,
+        effectiveAt, decisionId, status, path, citationUri, measureTargets]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        documentId: {$ref: '#/components/schemas/Id'}
+        number: {$ref: '#/components/schemas/Revision'}
+        parentVersionId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+        title: {$ref: '#/components/schemas/ShortText'}
+        bodyMarkdown: {$ref: '#/components/schemas/Markdown'}
+        summary: {$ref: '#/components/schemas/Explanation'}
+        links: {type: array, items: {$ref: '#/components/schemas/TypedLink'}}
+        authorId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+        createdAt: {$ref: '#/components/schemas/Timestamp'}
+        effectiveAt: {anyOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]}
+        decisionId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+        status: {type: string, enum: [draft, proposed, adopted, in_force, historical]}
+        path: {$ref: '#/components/schemas/SitePath'}
+        citationUri: {$ref: '#/components/schemas/ResourceUri'}
+        measureTargets:
+          type: array
+          items: {$ref: '#/components/schemas/MeasureTarget'}
+          description: Authorized targets defined by this exact edition. Empty for other document types.
+        votingRules: {$ref: '#/components/schemas/VotingRules'}
+    DocumentVersionSummary:
+      type: object
+      additionalProperties: false
+      required: [id, documentId, number, parentVersionId, title, summary, authorId, createdAt, effectiveAt, decisionId,
+        status, path, citationUri]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        documentId: {$ref: '#/components/schemas/Id'}
+        number: {$ref: '#/components/schemas/Revision'}
+        parentVersionId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+        title: {$ref: '#/components/schemas/ShortText'}
+        summary: {$ref: '#/components/schemas/Explanation'}
+        authorId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+        createdAt: {$ref: '#/components/schemas/Timestamp'}
+        effectiveAt: {anyOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]}
+        decisionId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+        status: {type: string, enum: [draft, proposed, adopted, in_force, historical]}
+        path: {$ref: '#/components/schemas/SitePath'}
+        citationUri: {$ref: '#/components/schemas/ResourceUri'}
+    DocumentVersionPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/DocumentVersionSummary'}}
+        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+    VersionInput:
+      type: object
+      additionalProperties: false
+      required: [baseVersionId, title, bodyMarkdown, summary, links]
+      properties:
+        baseVersionId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+        title: {$ref: '#/components/schemas/ShortText'}
+        bodyMarkdown: {$ref: '#/components/schemas/Markdown'}
+        summary: {$ref: '#/components/schemas/Explanation'}
+        links: {type: array, items: {$ref: '#/components/schemas/TypedLink'}, maxItems: 100}
+        measureTargetChanges:
+          type: array
+          items: {$ref: '#/components/schemas/MeasureTarget'}
+          description: Added or revised targets for this strategy only. Omitted entries retain the targets from the base edition.
+        votingRules: {$ref: '#/components/schemas/VotingRules'}
+    DocumentDetail:
+      type: object
+      additionalProperties: false
+      required: [document, effectiveVersion, selectedVersion, links, openProposalIds, actions]
+      properties:
+        document: {$ref: '#/components/schemas/DocumentSummary'}
+        effectiveVersion: {anyOf: [{$ref: '#/components/schemas/DocumentVersion'}, {type: 'null'}]}
+        selectedVersion: {anyOf: [{$ref: '#/components/schemas/DocumentVersion'}, {type: 'null'}]}
+        links: {type: array, items: {$ref: '#/components/schemas/TypedLink'}}
+        openProposalIds: {type: array, items: {$ref: '#/components/schemas/Id'}}
+        actions: {type: array, items: {$ref: '#/components/schemas/ShortText'}}
+    VersionComparison:
+      type: object
+      additionalProperties: false
+      required: [baseVersion, candidateVersion]
+      properties:
+        baseVersion: {anyOf: [{$ref: '#/components/schemas/DocumentVersion'}, {type: 'null'}]}
+        candidateVersion: {$ref: '#/components/schemas/DocumentVersion'}
+    Proposal:
+      type: object
+      additionalProperties: false
+      required: [id, documentId, baseVersionId, candidateVersionId, title, rationale, state, createdBy, revision,
+        ballotId, decisionId, path, reviewPath]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        documentId: {$ref: '#/components/schemas/Id'}
+        baseVersionId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+        candidateVersionId: {$ref: '#/components/schemas/Id'}
+        title: {$ref: '#/components/schemas/ShortText'}
+        rationale: {$ref: '#/components/schemas/Explanation'}
+        state: {$ref: '#/components/schemas/ProposalState'}
+        createdBy: {$ref: '#/components/schemas/Id'}
+        revision: {$ref: '#/components/schemas/Revision'}
+        ballotId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+        decisionId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+        path: {$ref: '#/components/schemas/SitePath'}
+        reviewPath: {$ref: '#/components/schemas/SitePath'}
+    ProposalPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Proposal'}}
+        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+    ProposalDetail:
+      type: object
+      additionalProperties: false
+      required: [proposal, comparison, actions]
+      properties:
+        proposal: {$ref: '#/components/schemas/Proposal'}
+        comparison: {$ref: '#/components/schemas/VersionComparison'}
+        actions: {type: array, items: {$ref: '#/components/schemas/ShortText'}}
+    ProposalInput:
+      type: object
+      additionalProperties: false
+      required: [documentId, baseVersionId, candidateVersionId, title, rationale]
+      properties:
+        documentId: {$ref: '#/components/schemas/Id'}
+        baseVersionId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+        candidateVersionId: {$ref: '#/components/schemas/Id'}
+        title: {$ref: '#/components/schemas/ShortText'}
+        rationale: {$ref: '#/components/schemas/Explanation'}
+    CandidateInput:
+      type: object
+      additionalProperties: false
+      required: [expectedCandidateVersionId, candidateVersionId, rationale]
+      properties:
+        expectedCandidateVersionId: {$ref: '#/components/schemas/Id'}
+        candidateVersionId: {$ref: '#/components/schemas/Id'}
+        rationale: {$ref: '#/components/schemas/Explanation'}
+    ExpectedCandidateInput:
+      type: object
+      additionalProperties: false
+      required: [candidateVersionId, expectedRevision]
+      properties:
+        candidateVersionId: {$ref: '#/components/schemas/Id'}
+        expectedRevision: {$ref: '#/components/schemas/Revision'}
+    RequestChangesInput:
+      type: object
+      additionalProperties: false
+      required: [candidateVersionId, expectedRevision, notes]
+      properties:
+        candidateVersionId: {$ref: '#/components/schemas/Id'}
+        expectedRevision: {$ref: '#/components/schemas/Revision'}
+        notes: {$ref: '#/components/schemas/Explanation'}
+    ReviewNote:
+      type: object
+      additionalProperties: false
+      required: [id, candidateVersionId, authorId, notes, createdAt]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        candidateVersionId: {$ref: '#/components/schemas/Id'}
+        authorId: {$ref: '#/components/schemas/Id'}
+        notes: {$ref: '#/components/schemas/Explanation'}
+        createdAt: {$ref: '#/components/schemas/Timestamp'}
+    ReviewNotePage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/ReviewNote'}}
+        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+    Argument:
+      type: object
+      additionalProperties: false
+      required: [id, proposalId, candidateVersionId, position, title, bodyMarkdown, evidence, authorId, authorClass,
+        createdAt]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        proposalId: {$ref: '#/components/schemas/Id'}
+        candidateVersionId: {$ref: '#/components/schemas/Id'}
+        position: {$ref: '#/components/schemas/ArgumentPosition'}
+        title: {$ref: '#/components/schemas/ShortText'}
+        bodyMarkdown: {$ref: '#/components/schemas/Markdown'}
+        evidence: {type: array, items: {$ref: '#/components/schemas/TargetRef'}}
+        authorId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+        authorClass: {anyOf: [{$ref: '#/components/schemas/ChamberClass'}, {type: 'null'}]}
+        createdAt: {$ref: '#/components/schemas/Timestamp'}
+    ArgumentPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Argument'}}
+        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+    ArgumentInput:
+      type: object
+      additionalProperties: false
+      required: [candidateVersionId, position, title, bodyMarkdown, evidence]
+      properties:
+        candidateVersionId: {$ref: '#/components/schemas/Id'}
+        position: {$ref: '#/components/schemas/ArgumentPosition'}
+        title: {$ref: '#/components/schemas/ShortText'}
+        bodyMarkdown: {$ref: '#/components/schemas/Markdown'}
+        evidence: {type: array, items: {$ref: '#/components/schemas/TargetRef'}, maxItems: 25}
+    ModerationInput:
+      type: object
+      additionalProperties: false
+      required: [reason, visibility]
+      properties:
+        reason: {$ref: '#/components/schemas/Explanation'}
+        visibility: {type: string, enum: [visible, restricted]}
+    ModerationResult:
+      type: object
+      additionalProperties: false
+      required: [argumentId, visibility, recordedAt]
+      properties:
+        argumentId: {$ref: '#/components/schemas/Id'}
+        visibility: {type: string, enum: [visible, restricted]}
+        recordedAt: {$ref: '#/components/schemas/Timestamp'}
+    Chamber:
+      type: object
+      additionalProperties: false
+      required: [id, class, name, memberships, path]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        class: {$ref: '#/components/schemas/ChamberClass'}
+        name: {$ref: '#/components/schemas/ShortText'}
+        memberships: {type: array, items: {$ref: '#/components/schemas/Membership'}}
+        path: {$ref: '#/components/schemas/SitePath'}
+    ChamberDetail:
+      type: object
+      additionalProperties: false
+      required: [chamber, visibleActivity]
+      properties:
+        chamber: {$ref: '#/components/schemas/Chamber'}
+        visibleActivity: {type: array, items: {$ref: '#/components/schemas/SearchHit'}}
+        roster: {type: array, items: {$ref: '#/components/schemas/Membership'}}
+    ChamberPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Chamber'}}
+        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+    Threshold:
+      type: object
+      additionalProperties: false
+      required: [basisPoints, comparison]
+      properties:
+        basisPoints: {type: integer, minimum: 0, maximum: 10000}
+        comparison: {type: string, enum: [at_least, more_than]}
+    ChamberRule:
+      type: object
+      additionalProperties: false
+      required: [class, weightBy, approval, quorum, quorumBy, approvalDenominator]
+      properties:
+        class: {$ref: '#/components/schemas/ChamberClass'}
+        weightBy: {type: string, enum: [eligible_member, eligible_capital_interest]}
+        approval: {$ref: '#/components/schemas/Threshold'}
+        quorum: {$ref: '#/components/schemas/Threshold'}
+        quorumBy: {type: string, enum: [eligible_slots, eligible_weight]}
+        approvalDenominator: {type: string, enum: [all_cast_weight, decisive_cast_weight, eligible_weight]}
+    ChamberWeight:
+      type: object
+      additionalProperties: false
+      required: [class, weight]
+      properties:
+        class: {$ref: '#/components/schemas/ChamberClass'}
+        weight: {$ref: '#/components/schemas/VoteWeight'}
+    ChamberConsent:
+      type: object
+      additionalProperties: false
+      required: [method, requiredClasses]
+      properties:
+        method: {const: chamber_consent}
+        requiredClasses: {type: array, items: {$ref: '#/components/schemas/ChamberClass'}, minItems: 1, uniqueItems: true}
+    WeightedChambers:
+      type: object
+      additionalProperties: false
+      required: [method, classWeights, approval, requireAllClassQuorums]
+      properties:
+        method: {const: weighted_class_share}
+        classWeights: {type: array, items: {$ref: '#/components/schemas/ChamberWeight'}, minItems: 1, maxItems: 4}
+        approval: {$ref: '#/components/schemas/Threshold'}
+        requireAllClassQuorums: {type: boolean}
+    VotingRules:
+      type: object
+      additionalProperties: false
+      required: [chambers, aggregation, multiClass, allowAbstention, tallyVisibility, effectiveTiming]
+      properties:
+        chambers: {type: array, items: {$ref: '#/components/schemas/ChamberRule'}, minItems: 1, maxItems: 4}
+        aggregation:
+          oneOf:
+          - {$ref: '#/components/schemas/ChamberConsent'}
+          - {$ref: '#/components/schemas/WeightedChambers'}
+        multiClass: {type: string, enum: [one_slot_total, one_slot_per_eligible_class]}
+        allowAbstention: {type: boolean}
+        tallyVisibility: {type: string, enum: [operator_only, members_after_finalization, publishable_after_review]}
+        effectiveTiming: {type: string, enum: [on_finalization, scheduled_in_ballot]}
+    PolicyVersion:
+      type: object
+      additionalProperties: false
+      required: [id, documentId, title, state, rules, path]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        documentId: {$ref: '#/components/schemas/Id'}
+        title: {$ref: '#/components/schemas/ShortText'}
+        state: {type: string, enum: [sandbox, effective, historical]}
+        rules: {$ref: '#/components/schemas/VotingRules'}
+        path: {$ref: '#/components/schemas/SitePath'}
+    PolicyPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/PolicyVersion'}}
+        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+    SandboxVote:
+      type: object
+      additionalProperties: false
+      required: [class, eligibleSlots, eligibleWeight, castSlots, approve, reject, abstain]
+      properties:
+        class: {$ref: '#/components/schemas/ChamberClass'}
+        eligibleSlots: {type: integer, minimum: 0}
+        eligibleWeight: {$ref: '#/components/schemas/VoteWeight'}
+        castSlots: {type: integer, minimum: 0}
+        approve: {$ref: '#/components/schemas/VoteWeight'}
+        reject: {$ref: '#/components/schemas/VoteWeight'}
+        abstain: {$ref: '#/components/schemas/VoteWeight'}
+    PolicyEvaluationInput:
+      type: object
+      additionalProperties: false
+      required: [rules, chambers]
+      properties:
+        rules: {$ref: '#/components/schemas/VotingRules'}
+        chambers: {type: array, items: {$ref: '#/components/schemas/SandboxVote'}, maxItems: 4}
+    ClassTally:
+      type: object
+      additionalProperties: false
+      required: [class, eligibleWeight, countedWeight, approve, reject, abstain, eligibleSlots, castSlots, quorumMet,
+        approvalMet]
+      properties:
+        class: {$ref: '#/components/schemas/ChamberClass'}
+        eligibleWeight: {$ref: '#/components/schemas/VoteWeight'}
+        countedWeight: {$ref: '#/components/schemas/VoteWeight'}
+        approve: {$ref: '#/components/schemas/VoteWeight'}
+        reject: {$ref: '#/components/schemas/VoteWeight'}
+        abstain: {$ref: '#/components/schemas/VoteWeight'}
+        eligibleSlots: {type: integer, minimum: 0}
+        castSlots: {type: integer, minimum: 0}
+        quorumMet: {type: boolean}
+        approvalMet: {type: boolean}
+    Outcome: {type: string, enum: [adopted, rejected, no_quorum]}
+    PolicyEvaluation:
+      type: object
+      additionalProperties: false
+      required: [outcome, classTallies, sandbox]
+      properties:
+        outcome: {$ref: '#/components/schemas/Outcome'}
+        classTallies: {type: array, items: {$ref: '#/components/schemas/ClassTally'}}
+        sandbox: {const: true}
+    Ballot:
+      type: object
+      additionalProperties: false
+      required: [id, proposalId, candidateVersionId, policyVersionId, opensAt, closesAt, effectiveAtIfAdopted,
+        state, decisionId, path, mode]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        proposalId: {$ref: '#/components/schemas/Id'}
+        candidateVersionId: {$ref: '#/components/schemas/Id'}
+        policyVersionId: {$ref: '#/components/schemas/Id'}
+        opensAt: {$ref: '#/components/schemas/Timestamp'}
+        closesAt: {$ref: '#/components/schemas/Timestamp'}
+        effectiveAtIfAdopted: {anyOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]}
+        state: {$ref: '#/components/schemas/BallotState'}
+        decisionId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+        path: {$ref: '#/components/schemas/SitePath'}
+        mode: {type: string, enum: [sandbox, binding]}
+    BallotPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Ballot'}}
+        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+    BallotInput:
+      type: object
+      additionalProperties: false
+      required: [candidateVersionId, policyVersionId, opensAt, closesAt]
+      properties:
+        candidateVersionId: {$ref: '#/components/schemas/Id'}
+        policyVersionId: {$ref: '#/components/schemas/Id'}
+        opensAt: {$ref: '#/components/schemas/Timestamp'}
+        closesAt: {$ref: '#/components/schemas/Timestamp'}
+        effectiveAtIfAdopted: {anyOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]}
+    ParticipationSlot:
+      type: object
+      additionalProperties: false
+      required: [id, class, representedName, weight, state, receiptId]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        class: {$ref: '#/components/schemas/ChamberClass'}
+        representedName: {anyOf: [{$ref: '#/components/schemas/ShortText'}, {type: 'null'}]}
+        weight: {$ref: '#/components/schemas/VoteWeight'}
+        state: {type: string, enum: [eligible, accepted, unavailable]}
+        receiptId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+    BallotDetail:
+      type: object
+      additionalProperties: false
+      required: [ballot, candidate, policy, slots, choices]
+      properties:
+        ballot: {$ref: '#/components/schemas/Ballot'}
+        candidate: {$ref: '#/components/schemas/DocumentVersion'}
+        policy: {$ref: '#/components/schemas/PolicyVersion'}
+        slots: {type: array, items: {$ref: '#/components/schemas/ParticipationSlot'}}
+        choices: {type: array, items: {$ref: '#/components/schemas/VoteChoice'}}
+    VoteInput:
+      type: object
+      additionalProperties: false
+      required: [participationId, candidateVersionId, choice]
+      properties:
+        participationId: {$ref: '#/components/schemas/Id'}
+        candidateVersionId: {$ref: '#/components/schemas/Id'}
+        choice: {$ref: '#/components/schemas/VoteChoice'}
+    VoteReceipt:
+      type: object
+      additionalProperties: false
+      required: [id, ballotId, candidateVersionId, participationId, receivedAt, path]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        ballotId: {$ref: '#/components/schemas/Id'}
+        candidateVersionId: {$ref: '#/components/schemas/Id'}
+        participationId: {$ref: '#/components/schemas/Id'}
+        receivedAt: {$ref: '#/components/schemas/Timestamp'}
+        path: {$ref: '#/components/schemas/SitePath'}
+    FinalizeInput:
+      type: object
+      additionalProperties: false
+      required: [candidateVersionId, policyVersionId]
+      properties:
+        candidateVersionId: {$ref: '#/components/schemas/Id'}
+        policyVersionId: {$ref: '#/components/schemas/Id'}
+    CancelBallotInput:
+      type: object
+      additionalProperties: false
+      required: [candidateVersionId, reason]
+      properties:
+        candidateVersionId: {$ref: '#/components/schemas/Id'}
+        reason: {$ref: '#/components/schemas/Explanation'}
+    Decision:
+      type: object
+      additionalProperties: false
+      required: [id, proposalId, documentId, ballotId, candidateVersionId, policyVersionId, mode, outcome, decidedAt,
+        effectiveAt, adoptedVersionId, path, citationUri]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        proposalId: {$ref: '#/components/schemas/Id'}
+        documentId: {$ref: '#/components/schemas/Id'}
+        ballotId: {$ref: '#/components/schemas/Id'}
+        candidateVersionId: {$ref: '#/components/schemas/Id'}
+        policyVersionId: {$ref: '#/components/schemas/Id'}
+        mode: {type: string, enum: [sandbox, binding]}
+        outcome: {$ref: '#/components/schemas/Outcome'}
+        decidedAt: {$ref: '#/components/schemas/Timestamp'}
+        effectiveAt: {anyOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]}
+        adoptedVersionId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+        classTallies: {type: array, items: {$ref: '#/components/schemas/ClassTally'}}
+        path: {$ref: '#/components/schemas/SitePath'}
+        citationUri: {$ref: '#/components/schemas/ResourceUri'}
+    DecisionPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Decision'}}
+        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+    PublicationDocumentSource:
+      type: object
+      additionalProperties: false
+      required: [kind, documentId, versionId]
+      properties:
+        kind: {const: document}
+        documentId: {$ref: '#/components/schemas/Id'}
+        versionId: {$ref: '#/components/schemas/Id'}
+    PublicationDecisionSource:
+      type: object
+      additionalProperties: false
+      required: [kind, decisionId]
+      properties:
+        kind: {const: decision}
+        decisionId: {$ref: '#/components/schemas/Id'}
+    PublicationSource:
+      oneOf:
+      - {$ref: '#/components/schemas/PublicationDocumentSource'}
+      - {$ref: '#/components/schemas/PublicationDecisionSource'}
+    PublicationCandidate:
+      type: object
+      additionalProperties: false
+      required: [source, slug]
+      properties:
+        source: {$ref: '#/components/schemas/PublicationSource'}
+        slug: {$ref: '#/components/schemas/Slug'}
+    PublicationPreview:
+      type: object
+      additionalProperties: false
+      required: [id, source, edition, digest, createdAt, expiresAt, canPublish, blockers]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        source: {$ref: '#/components/schemas/PublicationSource'}
+        edition: {$ref: '#/components/schemas/ProspectiveEdition'}
+        digest: {$ref: '#/components/schemas/Digest'}
+        createdAt: {$ref: '#/components/schemas/Timestamp'}
+        expiresAt: {$ref: '#/components/schemas/Timestamp'}
+        canPublish: {type: boolean}
+        blockers: {type: array, items: {$ref: '#/components/schemas/ShortText'}}
+    ProspectiveEdition:
+      type: object
+      additionalProperties: false
+      required: [kind, slug, versionId, documentType, title, summary, publishedAt, publicPath, editionPath, links,
+        bodyMarkdown]
+      properties:
+        kind: {type: string, enum: [document, decision]}
+        slug: {$ref: '#/components/schemas/Slug'}
+        versionId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+        documentType: {anyOf: [{$ref: '#/components/schemas/DocumentType'}, {type: 'null'}]}
+        title: {$ref: '#/components/schemas/ShortText'}
+        summary: {$ref: '#/components/schemas/Explanation'}
+        publishedAt: {anyOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]}
+        publicPath: {$ref: '#/components/schemas/SitePath'}
+        editionPath: {$ref: '#/components/schemas/SitePath'}
+        links: {type: array, items: {$ref: '#/components/schemas/PublicLink'}}
+        bodyMarkdown: {$ref: '#/components/schemas/Markdown'}
+    PublishInput:
+      type: object
+      additionalProperties: false
+      required: [digest]
+      properties:
+        digest: {$ref: '#/components/schemas/Digest'}
+    PublishedRecord:
+      type: object
+      additionalProperties: false
+      required: [id, source, edition, state]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        source: {$ref: '#/components/schemas/PublicationSource'}
+        edition: {$ref: '#/components/schemas/PublicEdition'}
+        state: {type: string, enum: [published, withdrawn]}
+    PublishedRecordPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/PublishedRecord'}}
+        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+    WithdrawalInput:
+      type: object
+      additionalProperties: false
+      required: [versionId, reason]
+      properties:
+        versionId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+        reason: {$ref: '#/components/schemas/Explanation'}
+    ObservationInput:
+      type: object
+      additionalProperties: false
+      required: [value, observedAt, evidence]
+      properties:
+        value: {$ref: '#/components/schemas/Decimal'}
+        observedAt:
+          $ref: '#/components/schemas/Timestamp'
+          description: When the value was observed. The server uses this instant to resolve its historical target.
+        evidence: {type: array, items: {$ref: '#/components/schemas/TargetRef'}, maxItems: 25}
+    Observation:
+      type: object
+      additionalProperties: false
+      required: [id, measureId, value, observedAt, recordedAt, actorId, evidence, strategyVersionId, targetAtObservation, unit]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        measureId: {$ref: '#/components/schemas/Id'}
+        value: {$ref: '#/components/schemas/Decimal'}
+        observedAt: {$ref: '#/components/schemas/Timestamp'}
+        recordedAt: {$ref: '#/components/schemas/Timestamp'}
+        actorId: {$ref: '#/components/schemas/Id'}
+        evidence: {type: array, items: {$ref: '#/components/schemas/TargetRef'}}
+        strategyVersionId:
+          $ref: '#/components/schemas/Id'
+          description: Strategy edition in force at observedAt, fixed at recording.
+        targetAtObservation:
+          $ref: '#/components/schemas/Decimal'
+          description: Target from that strategy edition, stored with the observation.
+        unit: {$ref: '#/components/schemas/ShortText'}
+    ObservationPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Observation'}}
+        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+    MeasureInput:
+      type: object
+      additionalProperties: false
+      required: [title, unit]
+      properties:
+        title: {$ref: '#/components/schemas/ShortText'}
+        unit: {$ref: '#/components/schemas/ShortText'}
+    MeasureTarget:
+      type: object
+      additionalProperties: false
+      required: [measureId, target]
+      properties:
+        measureId: {$ref: '#/components/schemas/Id'}
+        target: {$ref: '#/components/schemas/Decimal'}
+    Measure:
+      type: object
+      additionalProperties: false
+      required: [kind, id, strategyId, title, unit, target, strategyVersionId, latestObservation, path]
+      properties:
+        kind: {const: measure}
+        id: {$ref: '#/components/schemas/Id'}
+        strategyId: {$ref: '#/components/schemas/Id'}
+        title: {$ref: '#/components/schemas/ShortText'}
+        unit: {$ref: '#/components/schemas/ShortText'}
+        target:
+          anyOf: [{$ref: '#/components/schemas/Decimal'}, {type: 'null'}]
+          description: Current target from the strategy edition in force. Null when that edition has no target or no edition is in force.
+        strategyVersionId:
+          anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]
+          description: Current strategy edition in force. Null before the first edition takes effect.
+        latestObservation:
+          anyOf: [{$ref: '#/components/schemas/Observation'}, {type: 'null'}]
+          description: Most recent visible observation by observedAt, then recordedAt and ID, with its historical target.
+        path: {$ref: '#/components/schemas/SitePath'}
+    MeasurePage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Measure'}}
+        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+    ActionInput:
+      type: object
+      additionalProperties: false
+      required: [title, ownerId, dueAt, strategyVersionId, expectedEvidence]
+      properties:
+        title: {$ref: '#/components/schemas/ShortText'}
+        ownerId: {$ref: '#/components/schemas/Id'}
+        dueAt: {anyOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]}
+        strategyVersionId: {$ref: '#/components/schemas/Id'}
+        expectedEvidence: {$ref: '#/components/schemas/Explanation'}
+    Action:
+      type: object
+      additionalProperties: false
+      required: [kind, id, strategyId, title, ownerId, dueAt, strategyVersionId, expectedEvidence, state, revision,
+        path]
+      properties:
+        kind: {const: action}
+        id: {$ref: '#/components/schemas/Id'}
+        strategyId: {$ref: '#/components/schemas/Id'}
+        title: {$ref: '#/components/schemas/ShortText'}
+        ownerId: {$ref: '#/components/schemas/Id'}
+        dueAt: {anyOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]}
+        strategyVersionId: {$ref: '#/components/schemas/Id'}
+        expectedEvidence: {$ref: '#/components/schemas/Explanation'}
+        state: {$ref: '#/components/schemas/ActionState'}
+        revision: {$ref: '#/components/schemas/Revision'}
+        path: {$ref: '#/components/schemas/SitePath'}
+    ActionPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Action'}}
+        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+    ActionUpdateInput:
+      type: object
+      additionalProperties: false
+      required: [expectedRevision, state, note, evidence]
+      properties:
+        expectedRevision: {$ref: '#/components/schemas/Revision'}
+        state: {$ref: '#/components/schemas/ActionState'}
+        note: {$ref: '#/components/schemas/Explanation'}
+        evidence: {type: array, items: {$ref: '#/components/schemas/TargetRef'}, maxItems: 25}
+    ActionUpdate:
+      type: object
+      additionalProperties: false
+      required: [id, action, note, evidence, actorId, recordedAt]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        action: {$ref: '#/components/schemas/Action'}
+        note: {$ref: '#/components/schemas/Explanation'}
+        evidence: {type: array, items: {$ref: '#/components/schemas/TargetRef'}}
+        actorId: {$ref: '#/components/schemas/Id'}
+        recordedAt: {$ref: '#/components/schemas/Timestamp'}
+    ActionUpdatePage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/ActionUpdate'}}
+        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+    StrategyProgressPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, items: {oneOf: [{$ref: '#/components/schemas/Measure'}, {$ref: '#/components/schemas/Action'}]}}
+        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+    AgentGrantInput:
+      type: object
+      additionalProperties: false
+      required: [agentId, scopes, expiresAt]
+      properties:
+        agentId: {$ref: '#/components/schemas/Id'}
+        scopes: {type: array, items: {$ref: '#/components/schemas/GrantScope'}, minItems: 1, uniqueItems: true}
+        teamId: {$ref: '#/components/schemas/Id'}
+        targetIds: {type: array, items: {$ref: '#/components/schemas/Id'}, minItems: 1, maxItems: 100, uniqueItems: true}
+        expiresAt: {$ref: '#/components/schemas/Timestamp'}
+    AgentGrant:
+      type: object
+      additionalProperties: false
+      required: [id, agentId, sponsorId, scopes, teamId, targetIds, expiresAt, state, revision]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        agentId: {$ref: '#/components/schemas/Id'}
+        sponsorId: {$ref: '#/components/schemas/Id'}
+        scopes: {type: array, items: {$ref: '#/components/schemas/GrantScope'}}
+        teamId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+        targetIds: {type: array, items: {$ref: '#/components/schemas/Id'}}
+        expiresAt: {$ref: '#/components/schemas/Timestamp'}
+        state: {type: string, enum: [active, revoked, expired]}
+        revision: {$ref: '#/components/schemas/Revision'}
+    AgentGrantPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/AgentGrant'}}
+        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+    IdentityConnectionInput:
+      type: object
+      additionalProperties: false
+      required: [issuer, clientId, credentialRef, expectedRevision]
+      properties:
+        issuer: {type: string, format: uri, pattern: '^https://'}
+        clientId: {$ref: '#/components/schemas/ShortText'}
+        credentialRef: {$ref: '#/components/schemas/Id'}
+        expectedRevision: {$ref: '#/components/schemas/Revision'}
+    IdentityConnection:
+      type: object
+      additionalProperties: false
+      required: [id, provider, issuer, clientId, state, checkedAt, revision]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        provider: {$ref: '#/components/schemas/SignInProvider'}
+        issuer: {$ref: '#/components/schemas/ResourceUri'}
+        clientId: {$ref: '#/components/schemas/ShortText'}
+        state: {type: string, enum: [configured, verified, failed, disabled]}
+        checkedAt: {anyOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]}
+        revision: {$ref: '#/components/schemas/Revision'}
+    IdentityConnectionPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/IdentityConnection'}}
+        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+    AuditTarget:
+      type: object
+      additionalProperties: false
+      required: [kind, id]
+      properties:
+        kind: {type: string, enum: [document, proposal, decision, ballot, argument, publication, measure, action,
+            membership, invitation, representation, authority_grant, agent_grant, identity_connection]}
+        id: {$ref: '#/components/schemas/Id'}
+        versionId: {$ref: '#/components/schemas/Id'}
+    AuditEvent:
+      type: object
+      additionalProperties: false
+      required: [id, event, target, actorId, onBehalfOfId, occurredAt, result]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        event: {$ref: '#/components/schemas/ShortText'}
+        target: {$ref: '#/components/schemas/AuditTarget'}
+        actorId: {$ref: '#/components/schemas/Id'}
+        onBehalfOfId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+        occurredAt: {$ref: '#/components/schemas/Timestamp'}
+        result: {$ref: '#/components/schemas/ShortText'}
+    AuditPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/AuditEvent'}}
+        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}

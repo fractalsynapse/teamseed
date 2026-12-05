@@ -1,0 +1,10 @@
+---
+import Page from "../../layouts/Page.astro";
+import { getRuntime } from "../../server/runtime.mjs";
+const runtime = getRuntime();
+---
+<Page title="Membership" sandbox={runtime.config.sandbox}>
+  <h1>Cooperative membership</h1>
+  <p class="lede">Fractal Synapse includes employee, customer, supplier, and investor members. Sign in to check your membership status.</p>
+  <a class="button" href="/sign-in">Sign in</a>
+</Page>

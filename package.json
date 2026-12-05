@@ -1,0 +1,31 @@
+{
+  "name": "teamseed",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24.0.0" },
+  "scripts": {
+    "dev": "astro dev",
+    "check:contracts": "node scripts/check-contracts.mjs",
+    "build": "npm run check:contracts && astro build",
+    "start": "node dist/server/entry.mjs",
+    "test": "npm run check:contracts && node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@astrojs/node": "11.1.15",
+    "@astrojs/preact": "6.1.6",
+    "@modelcontextprotocol/server": "2.4.0",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "astro": "7.4.14",
+    "hono": "4.13.23",
+    "jose": "6.2.19",
+    "markdown-it": "15.0.3",
+    "openid-client": "6.9.1",
+    "preact": "11.2.0",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.4.0"
+  }
+}

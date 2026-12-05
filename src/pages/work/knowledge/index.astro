@@ -1,0 +1,33 @@
+---
+import Page from "../../../layouts/Page.astro";
+import RecordList from "../../../components/RecordList.astro";
+import { workspace, pageResult } from "../../../server/page.mjs";
+import { capability } from "../../../server/knowledge.mjs";
+
+const session = workspace(Astro, "knowledge");
+if (session.response) return session.response;
+const { actor, runtime } = session;
+const q = Astro.url.searchParams.get("q") || undefined;
+const edition = Astro.url.searchParams.get("edition") || undefined;
+const cursor = Astro.url.searchParams.get("cursor") || undefined;
+const { value, error } = pageResult(Astro, () => runtime.run("listDocuments", actor, { query: { q, edition, cursor } }));
+const next = value?.nextCursor && "?" + new URLSearchParams({ ...(q ? { q } : {}), ...(edition ? { edition } : {}), cursor: value.nextCursor });
+---
+<Page title="Knowledge" workspace sandbox={runtime.config.sandbox}>
+  <h1>Knowledge</h1>
+  <p class="lede">Read the cooperative’s purpose, objectives, bylaws, and strategies.</p>
+  {capability(actor, "knowledge:draft") && <a class="button" href="/work/knowledge/new">New document</a>}
+  <form class="inline actions" action="/work/knowledge">
+    <label>Find documents<input name="q" type="search" value={q} maxlength="200" /></label>
+    <label>Edition<select name="edition">
+      <option value="effective" selected={!edition || edition === "effective"}>In force</option>
+      {capability(actor, "knowledge:draft") && <option value="draft" selected={edition === "draft"}>Draft</option>}
+      <option value="historical" selected={edition === "historical"}>Historical</option>
+    </select></label>
+    <button type="submit">Search</button>
+  </form>
+  <section class="panel">
+    {error ? <p class="error">{error}</p> : <RecordList records={value.items} />}
+    {next && <a href={next}>More documents</a>}
+  </section>
+</Page>

@@ -1,0 +1,22 @@
+---
+import Page from "../../layouts/Page.astro";
+import { workspace } from "../../server/page.mjs";
+
+const session = workspace(Astro, "account");
+if (session.response) return session.response;
+const { actor, runtime, csrf } = session;
+const account = runtime.run("getSession", actor);
+---
+<Page title="Account" workspace sandbox={runtime.config.sandbox}>
+  <h1>Account</h1>
+  <section class="panel">
+    <h2>{account.displayName}</h2>
+    <p>Sign-in method {account.identities.map(identity => identity.label).join(", ")}</p>
+    {account.memberships.length ? <ul>
+      {account.memberships.map(membership => <li>{membership.class} · {membership.state}</li>)}
+    </ul> : <p>Workspace access is pending.</p>}
+    <form method="post" action="/auth/sign-out">
+      <input type="hidden" name="csrf" value={csrf} /><button class="secondary">Sign out</button>
+    </form>
+  </section>
+</Page>
