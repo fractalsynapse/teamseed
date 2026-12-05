@@ -4,7 +4,6 @@ import type { Principal } from '../../access/src/principal.ts';
 import { sitePath } from '../../contracts/src/site.ts';
 import { readBooks } from '../../knowledge/src/books.ts';
 import { supplierFixture } from '../../knowledge/src/fixtures.ts';
-import { searchBooks } from '../../knowledge/src/library.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
 import { pollTask } from '../../runtime/src/poll-task.ts';
 import type { OperationInput } from '../../runtime/src/operations.ts';
@@ -12,9 +11,8 @@ import { projectPendingNotices } from '../../runtime/src/work-events.ts';
 import { listProposals, listSponsoredDrafts } from '../../governance/src/proposal-lists.ts';
 import { ballotPriorities } from '../../governance/src/ballot-priorities.ts';
 import { getTeam, pageTeams } from './teams.ts';
+import { searchWorkspace, type SearchQuery } from './search.ts';
 import { getNoticePreferences, listNotices, markNoticeRead, saveNoticePreferences, type NoticePreferences } from './notices.ts';
-
-type SearchQuery = Parameters<typeof searchBooks>[2];
 
 export async function workHome(pool: Pool, principal: Principal) {
   const [snapshot, review, ballots] = await Promise.all([
@@ -50,11 +48,7 @@ export const workspacePlugin = {
     register('getWorkHome', (_input, principal) => workHome(pool, principal));
     register('listTeams', ({ query }, principal) => pageTeams(pool, principal, query));
     register('getTeam', ({ path }, principal) => getTeam(principal, String(path.teamId)));
-    register('search', ({ query }, principal) => {
-      const input = query as SearchQuery;
-      if (input.teamId) getTeam(principal, input.teamId);
-      return searchBooks(pool, principal, input, new Date());
-    });
+    register('search', ({ query }, principal) => searchWorkspace(pool, principal, query as SearchQuery));
     register('getNoticePreferences', (_input, principal) => getNoticePreferences(pool, principal));
     register('saveNoticePreferences', ({ body }, principal, key) => saveNoticePreferences(pool, principal, body as NoticePreferences, key));
     register('listNotices', ({ query }, principal) => listNotices(pool, principal, query));

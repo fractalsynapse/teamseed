@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createPool } from '../../runtime/src/postgres.ts';
 import { supplierFixture } from '../../knowledge/src/fixtures.ts';
-import { searchBooks } from '../../knowledge/src/library.ts';
+import { searchWorkspace } from '../src/search.ts';
 import { getTeam, pageTeams } from '../src/teams.ts';
 import type { Principal } from '../../access/src/principal.ts';
 
 const skip = process.env.TEAMSEED_ISOLATED_ACCEPTANCE !== '1';
 const employee: Principal = {
   kind: 'human', id: 'employee-author', workspaceId: supplierFixture().workspace,
-  teamIds: ['team_operations', 'team_supplier_operations'], capabilities: ['workspace:read'],
+  teamIds: ['team_operations', 'team_supplier_operations'], capabilities: ['workspace:read', 'knowledge:read', 'progress:read'],
 };
 const supplier = { ...employee, id: 'supplier-delegate', teamIds: ['team_supplier_operations'] };
 
@@ -17,13 +17,15 @@ test('search only returns visible editions and cannot replay a cursor under diff
   const pool = createPool();
   const at = new Date();
   try {
-    const privateHit = await searchBooks(pool, employee, { q: 'handoff procedure', teamId: 'team_operations' }, at);
+    const privateHit = await searchWorkspace(pool, employee, { q: 'handoff procedure', teamId: 'team_operations' }, at);
     assert.deepEqual(privateHit.items.map(({ target }) => target.versionId), ['ver_supplier_review_handoff_1']);
-    assert.deepEqual(await searchBooks(pool, supplier, { q: 'handoff procedure' }, at), { items: [], nextCursor: null });
-    const { nextCursor } = await searchBooks(pool, employee, { q: 'supplier', limit: 1 }, at);
+    assert.deepEqual(await searchWorkspace(pool, supplier, { q: 'handoff procedure' }, at), { items: [], nextCursor: null });
+    const measure = await searchWorkspace(pool, employee, { q: 'Application review time', kind: 'measure', edition: 'draft' }, at);
+    assert.equal(measure.items[0].target.id, 'measure_supplier_review_duration');
+    const { nextCursor } = await searchWorkspace(pool, employee, { q: 'supplier', limit: 1 }, at);
     assert.ok(nextCursor);
-    await assert.rejects(searchBooks(pool, supplier, { q: 'supplier', cursor: nextCursor, limit: 1 }, at), { status: 400 });
-    await assert.rejects(searchBooks(pool, employee, { q: 'supplier', cursor: nextCursor, edition: 'historical', limit: 1 }, at), { status: 400 });
+    await assert.rejects(searchWorkspace(pool, supplier, { q: 'supplier', cursor: nextCursor, limit: 1 }, at), { status: 400 });
+    await assert.rejects(searchWorkspace(pool, employee, { q: 'supplier', cursor: nextCursor, edition: 'historical', limit: 1 }, at), { status: 400 });
   } finally {
     await pool.end();
   }

@@ -97,6 +97,7 @@ Each row links to the full image list and contract status for the indexed entry.
 | [Identity return](design-index.md#identity-return) | 0 | Native handoff | Use provider and sign-in states to verify continuation and return. |
 | [Account recovery](design-index.md#account-recovery) | 3 | Sign-in entry · Result | Recovery choice and linked-account recovery with an authorized next step. |
 | [Investor inquiries](design-index.md#investor-inquiries) | 14 | Public site · Editorial and Edit and review | Investor article, independent downloadable prospectus, contextual contact form and shared submission outcomes. |
+| [Download mini prospectus](design-index.md#investor-prospectus) | 0 | Public document download | The investor page presents the button and the download returns the approved PDF. |
 | [Public fallback](design-index.md#public-fallback) | 2 | Public site · Result | Generic unavailable view, home link and browse link, shared with withdrawn exact links. |
 
 ### Provider-hosted screens
@@ -131,7 +132,7 @@ Each row links to the full image list and contract status for the indexed entry.
 | --- | ---: | --- | --- |
 | [Knowledge](design-index.md#knowledge) | 38 | Workspace · Collection and Edit and review | Shelf previews, full paged collections, team, draft and goal filters, snapshot scope, manifest, download and retry. |
 | [New document](design-index.md#document-new) | 4 | Workspace · Edit and review | Shared edition fields, linked records and draft review details beside the document. |
-| [Official document](design-index.md#document) | 10 | Workspace · Reader and Record detail | Document, Versions and applicable Progress or Updates sections. Shared criterion, evidence links and edition history. |
+| [Official document](design-index.md#document) | 10 | Workspace · Reader and Record detail | Document, Versions and applicable Progress or Updates sections. Goal Updates uses the same report rows as Strategy progress, with exact edition and evidence links. |
 | [Exact document edition](design-index.md#document-version) | 10 | Workspace · Reader | Historical, in-force, candidate, and policy editions, including version comparison and relevant exact links. |
 | [Propose revision](design-index.md#document-revision) | 16 | Workspace · Edit and review | Section editor and comparison, linked target input, stale-base recovery, submitted state, and policy amendment with a sandbox test. |
 
@@ -159,7 +160,6 @@ Each row links to the full image list and contract status for the indexed entry.
 | [Measures](design-index.md#measures) | 4 | Workspace · Collection | Strategy filter, comparative facts, current target, observation and source link. |
 | [Measure](design-index.md#measure) | 8 | Workspace · Record detail | Current-target facts, time series and observation rows, exact evidence, pending target and late report states. |
 | [Strategy progress](design-index.md#strategy-progress) | 2 | Workspace · Record detail | Governing commitments, measure list, and versioned strategy evidence. |
-| [Goal Updates](design-index.md#document) | 2 | Workspace · Reader | The same report rows as Strategy progress, with exact goal edition and evidence links. |
 
 ### Administration
 
@@ -169,7 +169,8 @@ Each row links to the full image list and contract status for the indexed entry.
 | [Memberships](design-index.md#admin-memberships) | 14 | Workspace · Collection and Edit and review | Membership holder rows, since/status fields, filtered list, and investor invitation create, list and revoke. |
 | [Membership record](design-index.md#admin-member) | 28 | Workspace · Record detail and Edit and review | Individual and organization facts, activity, affiliation and representation, impact on open ballots, admission review and recorded outcomes. |
 | [Authority](design-index.md#admin-authority) | 6 | Workspace · Collection and Edit and review | Scope-filtered human grants with add or revoke review. |
-| [Identity connections](design-index.md#admin-identity) | 14 | Workspace · Record detail and Edit and review | Provider configuration facts, edit, sign-in verification, disabled, failed and account recovery review. |
+| [Identity connections](design-index.md#admin-identity) | 12 | Workspace · Record detail and Edit and review | Provider configuration facts, edit, sign-in verification, disabled and failed states, and case listing. |
+| [Identity recovery review](design-index.md#admin-identity-recovery) | 2 | Workspace · Record detail and Edit and review | Require both accounts' proof before showing an authorized disposition and preserve the affected record references. |
 | [Voting policy](design-index.md#admin-policies) | 4 | Workspace · Record detail and Edit and review | One governing policy with version link and a sample electorate test labeled Sandbox. |
 | [Publications](design-index.md#admin-publications) | 14 | Workspace · Collection and Edit and review | Exact source selection, publication queue, edition management, withdrawal impact, reason and outcome. |
 | [Publication preview](design-index.md#publication-preview) | 16 | Workspace · Reader and Edit and review | Real visitor projection beneath exact source and audience facts, readiness, waiting, expired, changed, renewed and published states. |

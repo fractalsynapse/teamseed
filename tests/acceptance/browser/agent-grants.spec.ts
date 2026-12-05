@@ -2,8 +2,36 @@ import { expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { apiEndpoint } from '../../../apps/web/src/api-client.ts';
 import { expandPath } from '../../../packages/contracts/src/path.ts';
+import { loadContracts } from '../../../packages/contracts/src/approved.ts';
 import { endpoint, sandboxMcpClient, sponsoredToken } from '../live-clients.ts';
 import { signIn } from './sign-in.ts';
+
+test('the fully scoped local agent discovers every approved tool and resource template', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'The catalog proof creates one disposable grant for the local OAuth client.');
+  await signIn(page, '/work/account', 'operator');
+  const csrf = await page.locator('input[name="csrf"]').inputValue();
+  const headers = () => ({ 'Idempotency-Key': randomUUID(), 'X-CSRF-Token': csrf });
+  const { tools, resources, operations } = loadContracts();
+  const scopes = [...new Set([...Object.values(tools).map((tool) => tool.policy.capability),
+    ...Object.values(resources).map((resource) => operations.get(resource.operationId)!.operation['x-policy'].capability)])];
+  const created = await page.request.post(apiEndpoint('createAgentGrant'), { headers: headers(),
+    data: { agentId: 'sponsored-drafter', scopes, expiresAt: new Date(Date.now() + 120_000).toISOString() } });
+  expect(created.status()).toBe(201);
+  const grant = await created.json();
+  const { client, transport } = sandboxMcpClient(await sponsoredToken('mcp'));
+  try {
+    await client.connect(transport);
+    expect((await client.listTools()).tools.map(({ name }) => name).sort()).toEqual(Object.keys(tools).sort());
+    expect((await client.listResourceTemplates()).resourceTemplates.map(({ uriTemplate }) => uriTemplate).sort())
+      .toEqual(Object.values(resources).map(({ uriTemplate }) => uriTemplate).sort());
+  } finally {
+    await client.close();
+    const revoked = await page.request.post(expandPath(apiEndpoint('revokeAgentGrant'), { grantId: grant.id }), {
+      headers: headers(), data: { expectedRevision: grant.revision, reason: 'Complete the local release catalog verification.' },
+    });
+    expect(revoked.ok()).toBe(true);
+  }
+});
 
 test('the grant editor shows record scope and usable controls on compact and wide screens', async ({ page }) => {
   await signIn(page, '/work/account/agents?documentId=doc_supplier_onboarding');

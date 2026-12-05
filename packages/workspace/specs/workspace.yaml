@@ -12,5 +12,6 @@ interfaces:
     result: Authorized team with its canonical path
   search:
     input: Verified participant, query, record kind, team, edition mode, and paging
-    result: Authorized exact paths with state labels
+    result: Authorized documents, proposals, decisions, and measures with record paths and state labels
     visibility: Match and paginate after applying record visibility. A hidden scope returns the same result as an unknown scope.
+    edition: Apply the edition filter to document results. Other record kinds retain their own lifecycle.

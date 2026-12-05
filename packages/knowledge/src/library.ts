@@ -1,17 +1,18 @@
 import type { Pool } from 'pg';
 import type { Principal } from '../../access/src/principal.ts';
+import { scopedCapability } from '../../access/src/authority.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 import { sitePath } from '../../contracts/src/site.ts';
 import { readBooks, type Book, type BookSnapshot, type DocumentType, type Edition } from './books.ts';
 import { listCursor, type PagePosition } from './cursors.ts';
 import { authoredParent, projectBook } from './projection.ts';
 
-type Query = { q?: string; types?: DocumentType[]; edition?: 'effective' | 'draft' | 'historical' | 'any';
+export type BookQuery = { q?: string; types?: DocumentType[]; edition?: 'effective' | 'draft' | 'historical' | 'any';
   teamId?: string; objectiveId?: string; goalId?: string; cursor?: string; limit?: number };
 
 const ordered = (left: PagePosition, right: PagePosition) => left.title.localeCompare(right.title, 'en') || left.id.localeCompare(right.id, 'en');
 
-function editionMatches(snapshot: BookSnapshot, book: Book, edition: Edition, query: Query, current: boolean) {
+function editionMatches(snapshot: BookSnapshot, book: Book, edition: Edition, query: BookQuery, current: boolean) {
   const search = query.q?.toLocaleLowerCase('en');
   const { title, summary, bodyMarkdown } = edition.content;
   if (search && !`${title}\n${summary}\n${bodyMarkdown}`.toLocaleLowerCase('en').includes(search)) return false;
@@ -31,7 +32,7 @@ function editionMatches(snapshot: BookSnapshot, book: Book, edition: Edition, qu
   return Boolean(goal && authoredParent(goal)?.id === query.objectiveId);
 }
 
-function selectBooks(snapshot: BookSnapshot, principal: Principal, query: Query) {
+function selectBooks(snapshot: BookSnapshot, principal: Principal, query: BookQuery) {
   for (const [type, id] of [['objective', query.objectiveId], ['goal', query.goalId]] as const) {
     if (id && snapshot.books.get(id)?.document_type !== type) throw unavailableRecord();
   }
@@ -55,7 +56,7 @@ function selectBooks(snapshot: BookSnapshot, principal: Principal, query: Query)
   return books;
 }
 
-async function pageResults<T extends PagePosition>(pool: Pool, principal: Principal, query: Query, books: T[], scopeName: string) {
+export async function pageResults<T extends PagePosition>(pool: Pool, principal: Principal, query: BookQuery, books: T[], scopeName: string) {
   const { rows: [workspace] } = await pool.query<{ signing_key: string }>('SELECT signing_key FROM library_cursor_keys WHERE workspace_id = $1', [principal.workspaceId]);
   if (!workspace) throw new OperationProblem(503, 'unavailable', 'The library is unavailable.');
   const limit = query.limit ?? 30;
@@ -71,7 +72,7 @@ async function pageResults<T extends PagePosition>(pool: Pool, principal: Princi
   return { items, nextCursor: last && orderedBooks.length > limit ? cursor.encode({ id: last.id, title: last.title }) : null };
 }
 
-export async function pageBooks(pool: Pool, principal: Principal, query: Query, now: Date) {
+export async function pageBooks(pool: Pool, principal: Principal, query: BookQuery, now: Date) {
   const snapshot = await readBooks(pool, principal, now);
   const current = !query.edition || query.edition === 'effective';
   const books = selectBooks(snapshot, principal, query).map(({ book, selected }) => {
@@ -81,18 +82,15 @@ export async function pageBooks(pool: Pool, principal: Principal, query: Query, 
   return pageResults(pool, principal, query, books, 'title-id');
 }
 
-export async function searchBooks(pool: Pool, principal: Principal, query: Query & { kind?: string }, now: Date) {
-  const snapshot = await readBooks(pool, principal, now);
-  const matches = !query.kind || query.kind === 'document' ? selectBooks(snapshot, principal, query) : [];
-  const results = matches.map(({ book, selected }) => {
-    const status = !selected.effectiveAt ? 'Draft' : selected.effectiveAt > now ? 'Adopted' : snapshot.effective(book.id)?.id === selected.id ? 'In force' : 'Earlier edition';
+export function matchingBookHits(snapshot: BookSnapshot, principal: Principal, query: BookQuery) {
+  return selectBooks(snapshot, principal, query).filter(({ book }) => scopedCapability(principal, 'knowledge:read', book.team_id)).map(({ book, selected }) => {
+    const status = !selected.effectiveAt ? 'Draft' : selected.effectiveAt > snapshot.at ? 'Adopted'
+      : snapshot.effective(book.id)?.id === selected.id ? 'In force' : 'Earlier edition';
     return {
       id: book.id, title: selected.content.title, target: { type: 'document' as const, id: book.id, versionId: selected.id },
       path: sitePath('document-version', { documentId: book.id, versionId: selected.id }), stateLabel: `Version ${selected.number} · ${status}`,
     };
   });
-  const page = await pageResults(pool, principal, query, results, `workspace-search:${query.kind ?? 'all'}`);
-  return { items: page.items.map(({ title, target, path, stateLabel }) => ({ title, target, path, stateLabel })), nextCursor: page.nextCursor };
 }
 
 export type LibraryPage = Awaited<ReturnType<typeof pageBooks>>;

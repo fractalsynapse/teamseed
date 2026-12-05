@@ -2,7 +2,7 @@
 
 **Approved architecture.** Build Teamseed as three gateway apps over shared TypeScript packages composed with Cordis. Astro renders the site and hosts interactive React islands. Hono serves the versioned HTTP API. The MCP server gives authorized agents tools and citable resources. A change to a document, vote, observation, or export goes through the same package operation whichever gateway receives it.
 
-The approved interface baseline is `709936c` (`0.3.0-draft`), including OGSM goals. The [design index](design-index.md) connects workflows, pages, operations, and mockups. Use it to scope each increment. The [implementation decisions](#implementation-decisions) record PostgreSQL 18 as the first record store and identify work to verify in each slice. [Contract lock](contract-lock.json) · [Contract review policy](sitemap.yaml#L17)
+The [contract lock](contract-lock.json) records the current approved interface revision. The [design index](design-index.md) connects workflows, pages, operations, and mockups. Use it to scope each increment. The [implementation decisions](#implementation-decisions) record PostgreSQL 18 as the first record store and identify work to verify in each slice. [Contract review policy](sitemap.yaml#L17)
 
 The product is the cooperative’s shared governance record. Purpose and objectives guide bylaws and the goals and strategies that follow. Measures show how those strategies are working. Members propose, deliberate, decide, and publish exact editions so people and agents can work from the same direction. [Governance library design](design.md#governance-library-and-book-reader) · [Service workflows](workflows.md)
 

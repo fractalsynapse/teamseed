@@ -14,7 +14,7 @@ docker compose ps --all
 
 The default Teamseed origin is `http://127.0.0.1:4321`. Its readiness endpoint is `/readyz`, the HTTP API runs under `/api/v1`, and the MCP endpoint is `/mcp`. The canonical provider issuer is `http://127.0.0.1:18081/realms/teamseed`. The app checks discovery over the Compose network and verifies that it advertises the canonical browser issuer.
 
-The `migrate` service should exit with status zero. To inspect startup or a failed migration, run `docker compose logs migrate app identity postgres`. Stop with `docker compose down` to retain the database volume. Repeat startup to reopen the same realm and local records. Set credentials and addresses when creating the local project, since an installed PostgreSQL database and Keycloak realm retain their current settings.
+The `migrate` service should exit with status zero. To inspect startup or a failed migration, run `docker compose logs migrate app identity postgres`. Stop with `docker compose down` to retain the database and export volumes. Repeat startup to reopen the same realm and local records. Set credentials and addresses when creating the local project, since an installed PostgreSQL database and Keycloak realm retain their current settings.
 
 The foundation uses sandbox credentials and an example realm. `employee-author` is the browser fixture from `config/keycloak/teamseed-realm.json`. Open the [exact supplier onboarding edition](http://127.0.0.1:4321/work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboarding_3) to sign in and return to the book. The local API and MCP fixture clients can verify the exact saved record with their separate provider audiences. [Fixture manifest](../fixtures/supplier-onboarding.json) · [Progress checklist](checklist.md)
 
@@ -78,3 +78,33 @@ TEAMSEED_ACCEPTANCE_NOTICE_MODE=disabled npx playwright test notices.spec.ts --p
 TEAMSEED_NOTICE_DELIVERY=1 docker compose -p teamseed-acceptance up --no-deps --wait app
 TEAMSEED_ACCEPTANCE_NOTICE_MODE=enabled npx playwright test notices.spec.ts --project desktop --grep 'queued report'
 ```
+
+## Back up and restore a local installation
+
+Keep a backup of both PostgreSQL databases and the export volume. The application stores saved knowledge pack metadata and access scope in PostgreSQL and the exact Markdown in the export volume. Copy the original local configuration separately so the isolated restore uses the recorded issuer, loopback ports, and database credentials. Back up only stacks you control and restrict access to the resulting archives. [PostgreSQL backup format](https://www.postgresql.org/docs/18/app-pgdump.html) · [Docker volumes](https://docs.docker.com/engine/storage/volumes/#back-up-restore-or-migrate-data-volumes)
+
+Pause the writers before taking the three copies. Run these commands from the source checkout with the configuration used for that project.
+
+```sh
+umask 077
+mkdir -p .teamseed/backups
+backup=$(mktemp -d "$PWD/.teamseed/backups/installation.XXXXXX")
+docker compose stop app identity
+docker compose exec -T postgres pg_dump -U postgres -Fc teamseed > "$backup/teamseed.dump"
+docker compose exec -T postgres pg_dump -U postgres -Fc keycloak > "$backup/keycloak.dump"
+docker compose run --rm --no-deps -T --entrypoint tar app -C /var/lib/teamseed/exports -cf - . > "$backup/exports.tar"
+printf 'Backup directory: %s\n' "$backup"
+```
+
+Restore into a new project with empty volumes. Keep the source project stopped while testing on the same loopback ports. Use the same Teamseed build and locally installed role settings for the initial restore, then apply a later build and its migrations as a separate step.
+
+```sh
+docker compose stop
+docker compose -p teamseed-restored up --wait postgres
+docker compose -p teamseed-restored exec -T postgres pg_restore --exit-on-error -U postgres -d teamseed < "$backup/teamseed.dump"
+docker compose -p teamseed-restored exec -T postgres pg_restore --exit-on-error -U postgres -d keycloak < "$backup/keycloak.dump"
+docker compose -p teamseed-restored run --rm --no-deps -T --entrypoint tar app -C /var/lib/teamseed/exports -xf - < "$backup/exports.tar"
+docker compose -p teamseed-restored up --wait
+```
+
+Open `/readyz`, sign in, then reopen a saved knowledge pack and compare its SHA-256 with the original receipt. Check an exact publication and observation link using the restored role and compare the pack and observation against their MCP resources. Stop the isolated restore with `docker compose -p teamseed-restored down` before starting the original. The dedicated `sh tests/acceptance/export-recovery.sh` exercise covers restoration and authorization on the assembled local stack. [PostgreSQL restore](https://www.postgresql.org/docs/18/app-pgrestore.html)

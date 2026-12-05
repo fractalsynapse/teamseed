@@ -51,6 +51,13 @@ test('a scoped agent hands the exact candidate to its sponsor and a reviewer ret
     expect((await member.request.get(detailPath)).status()).toBe(404);
     expect((await member.request.get(versionPath(saved.id))).status()).toBe(404);
     await signIn(sponsor, '/work');
+    const searchPath = `${apiEndpoint('search')}?${new URLSearchParams({ kind: 'proposal', q: 'Supplier onboarding review' })}`;
+    const [sponsorSearch, memberSearch] = await Promise.all([sponsor.request.get(searchPath), member.request.get(searchPath)]);
+    expect(sponsorSearch.status()).toBe(200);
+    expect(memberSearch.status()).toBe(200);
+    const hit = expect.objectContaining({ target: { type: 'proposal', id: proposal.id }, path: proposal.reviewPath });
+    expect((await sponsorSearch.json()).items).toContainEqual(hit);
+    expect((await memberSearch.json()).items).not.toContainEqual(expect.objectContaining({ target: { type: 'proposal', id: proposal.id } }));
     const candidate = sponsor.getByRole('link', { name: 'Supplier onboarding review', exact: true })
       .and(sponsor.locator(`a[href="${proposal.reviewPath}"]`));
     await expect(candidate).toHaveAttribute('href', proposal.reviewPath);

@@ -3,8 +3,10 @@ set -eu
 
 project=${TEAMSEED_ACCEPTANCE_PROJECT:-teamseed-acceptance}
 fault_project="teamseed-migration-failure-$$"
+local_origin=${TEAMSEED_ACCEPTANCE_ORIGIN:-http://127.0.0.1:${TEAMSEED_PORT:-4321}}
 scratch=$(mktemp -d)
 chmod 755 "$scratch"
+database_stopped=
 
 stack() {
   docker compose -p "$project" "$@"
@@ -16,6 +18,7 @@ fault_stack() {
 }
 
 cleanup() {
+  if [ "$database_stopped" ]; then stack up --wait --wait-timeout 150; fi
   if [ -f "$scratch/failure.yaml" ]; then fault_stack down --volumes; fi
   rm -r -- "$scratch"
 }
@@ -45,6 +48,18 @@ stack up --wait --wait-timeout 150
 test "$fixture" = "$(fixture_revision)"
 test "$realm" = "$(keycloak_realm)"
 printf '%s\n' 'Retained database volumes, realm identity, and equivalent fixture retry verified.'
+
+database_stopped=1
+stack stop postgres
+node --input-type=module - "$local_origin" <<'JS'
+import assert from 'node:assert/strict';
+const response = await fetch(new URL('/readyz', process.argv[2]), { signal: AbortSignal.timeout(10_000) });
+assert.equal(response.status, 503);
+assert.deepEqual(await response.json(), { status: 'unavailable' });
+JS
+stack up --wait --wait-timeout 150
+database_stopped=
+printf '%s\n' 'Readiness reported PostgreSQL loss and recovered after the database restarted.'
 
 cp config/postgres/migrations/*.sql "$scratch/"
 printf '%s\n' 'SELECT * FROM migration_acceptance_missing_relation;' > "$scratch/999_intentional_failure.sql"

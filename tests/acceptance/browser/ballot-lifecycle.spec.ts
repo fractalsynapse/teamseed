@@ -108,6 +108,9 @@ test('finalizing a closed sandbox ballot binds the exact read across browser, HT
     const decisionId = new URL(operator.url()).pathname.split('/').at(-1)!;
     const decision = await (await operator.request.get(operation('getDecision', { decisionId }))).json();
     expect(decision).toMatchObject({ candidateVersionId: proposal.candidateVersionId, mode: 'sandbox', outcome: 'no_quorum', adoptedVersionId: null });
+    const search = await operator.request.get(`${apiEndpoint('search')}?${new URLSearchParams({ kind: 'decision', q: title })}`);
+    expect(search.status()).toBe(200);
+    expect((await search.json()).items).toContainEqual(expect.objectContaining({ path: decision.path, target: { type: 'decision', id: decisionId } }));
     await page.goto('/work/account');
     const authorHeaders = { 'Idempotency-Key': randomUUID(), 'X-CSRF-Token': await page.locator('input[name="csrf"]').inputValue() };
     const granted = await page.request.post(apiEndpoint('createAgentGrant'), { headers: authorHeaders,

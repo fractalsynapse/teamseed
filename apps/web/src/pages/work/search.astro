@@ -1,8 +1,9 @@
 ---
 import WorkspaceLayout from '../../../../../packages/ui/src/work/WorkspaceLayout.astro';
 import RecordRows from '../../../../../packages/ui/src/work/RecordRows.astro';
+import CollectionPager from '../../../../../packages/ui/src/work/CollectionPager.astro';
 import { sitePath } from '../../../../../packages/contracts/src/site.ts';
-import type { searchBooks } from '../../../../../packages/knowledge/src/library.ts';
+import type { searchWorkspace } from '../../../../../packages/workspace/src/search.ts';
 import type { pageTeams } from '../../../../../packages/workspace/src/teams.ts';
 import { fetchOperation } from '../../api-client.ts';
 import { workspaceEntry } from '../../workspace-entry.ts';
@@ -21,31 +22,32 @@ if (!response.ok && response.status !== 400 && response.status !== 404) return A
 if (!response.ok) Astro.response.status = response.status;
 const teamsResponse = await fetchOperation(Astro.request, 'listTeams');
 if (!teamsResponse.ok) return Astro.rewrite('/404');
-const results: Awaited<ReturnType<typeof searchBooks>> | null = response.ok ? await response.json() : null;
+const results: Awaited<ReturnType<typeof searchWorkspace>> | null = response.ok ? await response.json() : null;
 const teams: Awaited<ReturnType<typeof pageTeams>> = await teamsResponse.json();
 const path = sitePath('search');
 const first = new URLSearchParams(filters);
 first.delete('cursor');
-const next = new URLSearchParams(first);
-if (results?.nextCursor) next.set('cursor', results.nextCursor);
+const recordKinds = { document: 'Documents', proposal: 'Proposals', decision: 'Decisions', measure: 'Measures' };
+const groups = Object.entries(recordKinds).map(([kind, heading]) => ({ heading,
+  items: results?.items.filter(({ target }) => target.type === kind).map((item) => ({ ...item, caption: item.stateLabel })) ?? [],
+})).filter(({ items }) => items.length);
 ---
-<WorkspaceLayout title="Search" displayName={entry.account.displayName}>
+<WorkspaceLayout title="Search" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
   <h1>Search</h1>
   <form action={path}>
     <label for="query">Search workspace</label>
     <div class="query"><input id="query" name="q" value={filters.get('q') ?? ''} maxlength="200" /><button type="submit" class="primary-action">Search</button></div>
     <div class="filters">
       <label>Scope <select name="teamId"><option value="">All visible scopes</option>{teams.items.map((team) => <option value={team.id} selected={filters.get('teamId') === team.id}>{team.name}</option>)}</select></label>
-      <label>Record type <select name="kind"><option value="">All record types</option><option value="document" selected={filters.get('kind') === 'document'}>Documents</option></select></label>
+      <label>Record type <select name="kind"><option value="">All record types</option>{Object.entries(recordKinds).map(([value, label]) =>
+        <option {value} selected={filters.get('kind') === value}>{label}</option>)}</select></label>
       <label>Document editions <select name="edition">{Object.entries({ effective: 'In force', draft: 'Drafts', historical: 'Earlier editions', any: 'All editions' }).map(([value, label]) => <option value={value} selected={(filters.get('edition') ?? 'effective') === value}>{label}</option>)}</select></label>
     </div>
   </form>
-  {results ? <RecordRows heading={results.items.length ? 'Documents' : 'Search results'} empty="No results match these filters." items={results.items.map((item) => ({ ...item, caption: item.stateLabel }))} />
+  {results ? <div class="results">{groups.length ? groups.map(({ heading, items }) => <RecordRows {heading} {items} />)
+    : <RecordRows heading="Search results" items={[]} empty="No results match these filters." />}</div>
     : <section class="message" role="status"><h2>Search unavailable</h2><p>Check the search filters or start a new search.</p><a href={path}>Clear search filters</a></section>}
-  {results && (filters.has('cursor') || results.nextCursor) && <nav aria-label="Search pages">
-    {filters.has('cursor') && <a href={`${path}?${first}`}>First page</a>}
-    {results.nextCursor && <a href={`${path}?${next}`}>Next page</a>}
-  </nav>}
+  {results && <CollectionPager {path} filter={first} cursor={filters.get('cursor')} nextCursor={results.nextCursor} label="Search pages" />}
 </WorkspaceLayout>
 
 <style>
@@ -56,7 +58,7 @@ if (results?.nextCursor) next.set('cursor', results.nextCursor);
   .filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
   input, select { min-height: 44px; border: 1px solid var(--control-border); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; padding: 8px 12px; }
   select { display: block; width: 100%; margin-top: 6px; }
-  nav { display: flex; gap: 20px; margin-top: 18px; }
+  .results { display: grid; gap: 16px; }
   .message { border: 1px solid var(--divider); background: var(--surface); border-radius: 10px; padding: 20px; }
   @media (max-width: 680px) { .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>

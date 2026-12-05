@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { loadContracts } from '../../packages/contracts/src/approved.ts';
+import { expandPath } from '../../packages/contracts/src/path.ts';
 import { clientCredentialsToken, endpoint, issuer, origin, sandboxMcpClient, sandboxToken } from './live-clients.ts';
 
 test('Compose reports ready after migrations, fixtures and OIDC discovery', async () => {
@@ -19,6 +21,20 @@ test('the live API handles its own unavailable paths', async () => {
   assert.equal(response.status, 404);
   assert.match(response.headers.get('content-type') ?? '', /^application\/json/);
   assert.equal((await response.json()).code, 'not_found');
+});
+
+test('every protected contract operation is mounted and denies anonymous access', async () => {
+  const { operations } = loadContracts();
+  for (const [id, entry] of operations) {
+    if (['public', 'browser_context'].includes(entry.operation['x-policy'].actor)) continue;
+    const params = Object.fromEntries([...entry.path.matchAll(/\{([^}]+)\}/g)].map(([, key]) => [key, 'release_contract_probe']));
+    const response = await fetch(new URL(`/api/v1${expandPath(entry.path, params)}`, origin), {
+      method: entry.method.toUpperCase(),
+      ...(['post', 'put', 'patch'].includes(entry.method.toLowerCase()) ? { body: '{}', headers: { 'Content-Type': 'application/json' } } : {}),
+    });
+    assert.equal(response.status, 401, id);
+    assert.equal((await response.json()).code, 'unauthenticated', id);
+  }
 });
 
 test('the live MCP endpoint requires authorization and advertises its audience', async () => {

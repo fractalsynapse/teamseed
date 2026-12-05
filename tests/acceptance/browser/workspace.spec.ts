@@ -4,6 +4,15 @@ import { apiEndpoint } from '../../../apps/web/src/api-client.ts';
 import { expandPath } from '../../../packages/contracts/src/path.ts';
 import { signIn } from './sign-in.ts';
 
+test('Search finds an exact measure even when document editions are filtered to drafts', async ({ page }) => {
+  await signIn(page, '/work/search?q=Application+review+time&kind=measure&edition=draft');
+  await expect(page.getByRole('heading', { name: 'Measures', exact: true })).toBeVisible();
+  const measure = page.getByRole('link', { name: 'Application review time', exact: true });
+  await expect(measure).toHaveAttribute('href', '/work/progress/measures/measure_supplier_review_duration');
+  await measure.click();
+  await expect(page.getByRole('heading', { name: 'Application review time', exact: true })).toBeVisible();
+});
+
 test('Home opens Operations and preserves the team when entering Search and Knowledge', async ({ page }) => {
   await signIn(page, '/work');
   await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
