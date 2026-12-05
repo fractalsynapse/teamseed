@@ -16,6 +16,9 @@ test('browser return paths resolve only approved route parameters and local filt
   const authority = '/work/admin/authority?participantId=supplier-delegate&cursor=next-page';
   assert.equal(safeResume(authority, origin), authority);
   assert.equal(safeResume('/work/knowledge?participantId=supplier-delegate', origin), '/work');
+  const discussion = '/work/governance/proposals/proposal_supplier?tab=arguments&candidateVersionId=version_supplier&cursor=next-page';
+  assert.equal(safeResume(discussion, origin), discussion);
+  assert.equal(safeResume('/work/knowledge?candidateVersionId=version_supplier', origin), '/work');
   for (const candidate of ['//example.invalid/work', '//%', '/\\example.invalid/work', '/work?continue=//example.invalid', '/work#section']) {
     assert.equal(safeResume(candidate, origin), '/work');
   }

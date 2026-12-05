@@ -5,16 +5,15 @@ import type { listArguments } from '../../../governance/src/argument-records.ts'
 import { expandPath } from '../../../contracts/src/path.ts';
 
 interface Props {
-  page?: Awaited<ReturnType<typeof listArguments>>; path: string; overview: boolean; candidateVersionId: string;
-  candidateNumber: number; endpoint?: string; csrf: string; cursor?: string | null;
+  page?: Awaited<ReturnType<typeof listArguments>>; listPath: string; overview: boolean; candidateVersionId: string;
+  candidateNumber?: number; endpoint?: string; csrf: string; cursor?: string | null;
   moderation?: { path: string; proposalId: string; auditPath?: string };
 }
-const { page, path, overview, candidateVersionId, candidateNumber, endpoint, csrf, cursor, moderation } = Astro.props;
-const listPath = `${path}?tab=arguments`;
+const { page, listPath, overview, candidateVersionId, candidateNumber, endpoint, csrf, cursor, moderation } = Astro.props;
 const positions = [{ id: 'support', title: 'For', action: 'Argue for' }, { id: 'oppose', title: 'Against', action: 'Argue against' }] as const;
 ---
 <section class="proposal-panel" aria-label="Arguments">
-  <header class="discussion-heading"><h2>{overview ? 'Arguments' : `Arguments on v${candidateNumber}`}</h2>
+  <header class="discussion-heading"><h2>{overview || candidateNumber === undefined ? 'Arguments' : `Arguments on v${candidateNumber}`}</h2>
     {overview && <a href={listPath}>View arguments</a>}
   </header>
   {page ? <div class="argument-sides">{positions.map((side) => {

@@ -161,7 +161,10 @@ test('a scoped agent hands the exact candidate to its sponsor and a reviewer ret
 
     await member.goto(proposal.path);
     await expect(member.getByRole('heading', { name: 'Review changes' })).toBeVisible();
-    await member.getByRole('link', { name: 'View arguments' }).click();
+    const pinnedDiscussion = `${proposal.path}?${new URLSearchParams({ tab: 'arguments', candidateVersionId: replacementId })}`;
+    const viewArguments = member.getByRole('link', { name: 'View arguments' });
+    await expect(viewArguments).toHaveAttribute('href', pinnedDiscussion);
+    await viewArguments.click();
     const against = member.getByRole('region', { name: 'Against the proposal' });
     const read = against.getByRole('button', { name: 'Read argument' });
     await read.click();
@@ -173,7 +176,7 @@ test('a scoped agent hands the exact candidate to its sponsor and a reviewer ret
     await expect(reader.getByRole('button', { name: 'Exit full screen' })).toHaveAttribute('aria-pressed', 'true');
     await reader.getByRole('button', { name: 'Close', exact: true }).click();
     await expect(read).toBeFocused();
-    await expect(member).toHaveURL(`${proposal.path}?tab=arguments`);
+    await expect(member).toHaveURL(pinnedDiscussion);
     const support = member.getByRole('region', { name: 'For the proposal' });
     await support.getByText('Argue for', { exact: true }).click();
     await support.getByLabel('Argument title').fill('Keep one review target');
@@ -186,6 +189,44 @@ test('a scoped agent hands the exact candidate to its sponsor and a reviewer ret
     expect(await reader.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
     await member.keyboard.press('Escape');
     await expect(read).toBeFocused();
+
+    await sponsor.goto(proposal.path);
+    await sponsor.getByRole('link', { name: 'Revise candidate' }).click();
+    await sponsor.getByLabel('Section to edit').selectOption({ label: '3. Measurement and reporting' });
+    await sponsor.getByLabel('Section text').fill('Report completed observations with the governing target once per quarter.');
+    await sponsor.getByLabel('Proposal rationale').fill('Specify the cadence that follows from the discussion.');
+    await sponsor.getByRole('button', { name: 'Save and replace candidate' }).click();
+    await expect(sponsor).toHaveURL((url) => {
+      const candidateId = url.searchParams.get('candidateVersionId');
+      return Boolean(candidateId && candidateId !== replacementId && !url.searchParams.has('tab'));
+    });
+    await expect(sponsor.getByText('Specify the cadence that follows from the discussion.')).toBeVisible();
+    const activeId = new URL(sponsor.url()).searchParams.get('candidateVersionId')!;
+    const archivedHttp = await member.request.get(`${notesPath}?${new URLSearchParams({ candidateVersionId: replacementId })}`);
+    expect(archivedHttp.status()).toBe(200);
+    const archivedMcp = (await agentArguments()).structuredContent as { ok: boolean; result: { items: { id: string }[] } };
+    expect(archivedMcp.ok).toBe(true);
+    expect(archivedMcp.result.items.map(({ id }) => id)).toEqual((await archivedHttp.json()).items.map(({ id }: { id: string }) => id));
+
+    const returningReader = await browser.newPage({ baseURL, viewport: { width: 390, height: 844 } });
+    try {
+      await signIn(returningReader, pinnedDiscussion, 'supplier');
+      await expect(returningReader.getByRole('heading', { name: 'Earlier candidate discussion' })).toBeVisible();
+      await expect(returningReader.getByRole('link', { name: 'Read the earlier candidate' })).toHaveAttribute('href', expect.stringMatching(`/${replacementId}$`));
+      await expect(returningReader.getByRole('heading', { name: input.title })).toBeVisible();
+      await expect(returningReader.getByText('Argue against', { exact: true })).toHaveCount(0);
+      await expect(returningReader.getByText('Specify the cadence that follows from the discussion.')).toHaveCount(0);
+      await returningReader.getByRole('link', { name: 'Return to current discussion' }).click();
+      await expect(returningReader).toHaveURL(`${proposal.path}?${new URLSearchParams({ tab: 'arguments', candidateVersionId: activeId })}`);
+      await expect(returningReader.getByRole('heading', { name: input.title })).toHaveCount(0);
+      await expect(returningReader.getByText('Argue against', { exact: true })).toBeVisible();
+      await returningReader.goto(`${proposal.path}?${new URLSearchParams({ tab: 'arguments', candidateVersionId: saved.id })}`);
+      await expect(returningReader.getByText('Arguments are unavailable.')).toBeVisible();
+      await expect(returningReader.getByRole('link', { name: 'Read the earlier candidate' })).toHaveCount(0);
+      expect(await (await member.request.post(postPath, { headers: { ...headers, 'Idempotency-Key': randomUUID() }, data: input })).status()).toBe(409);
+    } finally {
+      await returningReader.close();
+    }
   } finally {
     await client.close();
     await page.request.post(expandPath(apiEndpoint('revokeAgentGrant'), { grantId: grant.id }), {

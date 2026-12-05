@@ -18,6 +18,7 @@ type Entry = Extract<Awaited<ReturnType<typeof proposalEntry>>, { detail: object
 interface Props { entry: Entry }
 const { entry } = Astro.props;
 const { account, detail, review, path, full, notes, displaced, workPath, argumentsView, argumentPage, showDiscussion, cursor } = entry;
+const { earlierDiscussion, discussionCandidateId, discussionPath, currentDiscussionPath } = entry;
 const { proposal, comparison: { baseVersion, candidateVersion }, actions } = detail;
 const title = review ? 'Review proposal' : proposal.title;
 const csrf = csrfForRequest(Astro.request) ?? '';
@@ -25,8 +26,8 @@ const endpoint = (operation: string) => expandPath(apiEndpoint(operation), { pro
 const transition = { expectedRevision: proposal.revision, candidateVersionId: proposal.candidateVersionId };
 const fullPath = `${path}${path.includes('?') ? '&' : '?'}tab=full`;
 const editPath = `${proposal.reviewPath}&tab=edit`;
-const posting = proposal.state === 'deliberation' && account.capabilities.includes('arguments:post');
-const moderation = account.capabilities.includes('arguments:moderate') ? {
+const posting = !earlierDiscussion && proposal.state === 'deliberation' && account.capabilities.includes('arguments:post');
+const moderation = !earlierDiscussion && account.capabilities.includes('arguments:moderate') ? {
   path: apiEndpoint('moderateArgument'), proposalId: proposal.id,
   auditPath: account.capabilities.includes('audit:read') ? sitePath('admin-audit') : undefined,
 } : undefined;
@@ -34,16 +35,18 @@ const moderation = account.capabilities.includes('arguments:moderate') ? {
 <ProposalLayout title={title} displayName={account.displayName} capabilities={account.capabilities} section="proposals">
   <header class="proposal-header" slot="header">
     <a href={workPath}>← Proposals</a><h1>{title}</h1>
-    <p>{review && <>{proposal.title} · </>}Candidate v{candidateVersion.number}</p>
-    <span class="proposal-status" data-stage={proposal.state}>{proposalStates[proposal.state]}</span>
+    <p>{review && <>{proposal.title} · </>}{earlierDiscussion ? 'Proposal discussion' : `Candidate v${candidateVersion.number}`}</p>
+    {!earlierDiscussion && <span class="proposal-status" data-stage={proposal.state}>{proposalStates[proposal.state]}</span>}
   </header>
   <div class="proposal-detail">
     {displaced ? <section class="proposal-panel" aria-label="Displaced review link">
       <h2>This link names a different candidate</h2><p>Open the active candidate before taking action.</p>
       <a class="primary-action" href={proposal.reviewPath}>Open current candidate</a>
     </section> : <>
-      <p><strong>Why change it?</strong> {proposal.rationale}</p>
-      <p>Prepared by {candidateVersion.authorId ?? proposal.createdBy} · <time datetime={candidateVersion.createdAt}>{membershipTime(candidateVersion.createdAt)}</time></p>
+      {!earlierDiscussion && <>
+        <p><strong>Why change it?</strong> {proposal.rationale}</p>
+        <p>Prepared by {candidateVersion.authorId ?? proposal.createdBy} · <time datetime={candidateVersion.createdAt}>{membershipTime(candidateVersion.createdAt)}</time></p>
+      </>}
       {review && actions.includes('sendProposalForReview') && <section class="proposal-panel" aria-label="Send this candidate for review">
         <h2>Send v{candidateVersion.number} for review</h2>
         <RecordCommand client:load endpoint={endpoint('sendProposalForReview')} {csrf} input={transition} next={proposal.reviewPath} actions={[{ label: 'Send for review' }]} />
@@ -63,11 +66,18 @@ const moderation = account.capabilities.includes('arguments:moderate') ? {
             {note.candidateVersionId === candidateVersion.id ? `Candidate v${candidateVersion.number}` : 'Earlier candidate'}</a></p>
         </div><time datetime={note.createdAt}>{membershipTime(note.createdAt)}</time></li>)}</ul>
       </section>}
-      {actions.includes('replaceProposalCandidate') && <p><a href={editPath}>Revise candidate</a></p>}
+      {!earlierDiscussion && actions.includes('replaceProposalCandidate') && <p><a href={editPath}>Revise candidate</a></p>}
       {showDiscussion && <nav class="proposal-views" aria-label="Proposal views">
         <a href={path} aria-current={!argumentsView ? 'page' : undefined}>Proposal overview</a>
-        <a href={`${path}?tab=arguments`} aria-current={argumentsView ? 'page' : undefined}>Arguments</a>
+        <a href={discussionPath} aria-current={argumentsView ? 'page' : undefined}>Arguments</a>
       </nav>}
+      {earlierDiscussion && <section class:list={['proposal-panel', 'earlier-discussion', { 'available-discussion': argumentPage }]}>
+        <div>
+          <h2>{argumentPage ? 'Earlier candidate discussion' : 'Discussion unavailable'}</h2>
+          {argumentPage && <p><a href={sitePath('document-version', { documentId: proposal.documentId, versionId: discussionCandidateId })}>Read the earlier candidate</a>. This discussion is read-only.</p>}
+        </div>
+        <a class="secondary-action" href={currentDiscussionPath}>Return to current discussion</a>
+      </section>}
       {!argumentsView && <section class="proposal-panel" aria-label={full ? 'Full candidate document' : 'Review changes'}>
         <h2>{full ? 'Proposed document' : 'Review changes'}</h2>
         <nav class="proposal-views" aria-label="Candidate view">
@@ -78,8 +88,8 @@ const moderation = account.capabilities.includes('arguments:moderate') ? {
         </nav>
         {full ? <EditionBody edition={candidateVersion} /> : <EditionChanges base={baseVersion} candidate={candidateVersion} />}
       </section>}
-      {showDiscussion && <ArgumentDiscussion page={argumentPage} {path} overview={!argumentsView}
-        candidateVersionId={candidateVersion.id} candidateNumber={candidateVersion.number} {csrf} {cursor} {moderation}
+      {showDiscussion && <ArgumentDiscussion page={argumentPage} listPath={discussionPath} overview={!argumentsView}
+        candidateVersionId={discussionCandidateId} candidateNumber={earlierDiscussion ? undefined : candidateVersion.number} {csrf} {cursor} {moderation}
         endpoint={posting ? endpoint('postArgument') : undefined} />}
       {!review && (proposal.state === 'draft' || proposal.state === 'in_review') && <a href={proposal.reviewPath}>Open proposal review</a>}
     </>}
@@ -90,4 +100,7 @@ const moderation = account.capabilities.includes('arguments:moderate') ? {
   details { margin-top: 14px; }
   summary { color: var(--link); font-weight: 650; cursor: pointer; margin-bottom: 12px; }
   .proposal-panel :global(.record-command) { max-width: 640px; margin-top: 14px; }
+  .earlier-discussion { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; }
+  .available-discussion { background: var(--positive-tint); }
+  .earlier-discussion p { margin: 8px 0 0; }
 </style>

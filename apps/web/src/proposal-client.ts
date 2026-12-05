@@ -17,9 +17,13 @@ export async function proposalEntry({ request, url, params, response }: Pick<API
   const expected = url.searchParams.get('candidateVersionId');
   const displaced = review && Boolean(expected && expected !== detail.proposal.candidateVersionId);
   const path = review ? detail.proposal.reviewPath : detail.proposal.path;
-  const argumentsView = url.searchParams.get('tab') === 'arguments';
+  const argumentsView = !review && url.searchParams.get('tab') === 'arguments';
   const showDiscussion = !review && ['deliberation', 'voting', 'decided'].includes(detail.proposal.state);
-  const argumentQuery = new URLSearchParams({ candidateVersionId: detail.proposal.candidateVersionId, limit: argumentsView ? '18' : '60' });
+  const activeCandidateId = detail.proposal.candidateVersionId;
+  const discussionCandidateId = (argumentsView && expected) || activeCandidateId;
+  const earlierDiscussion = discussionCandidateId !== activeCandidateId;
+  const discussionLink = (candidateVersionId: string) => `${detail.proposal.path}?${new URLSearchParams({ tab: 'arguments', candidateVersionId })}`;
+  const argumentQuery = new URLSearchParams({ candidateVersionId: discussionCandidateId, limit: argumentsView ? '18' : '60' });
   const cursor = argumentsView ? url.searchParams.get('cursor') : null;
   if (cursor) argumentQuery.set('cursor', cursor);
   const [notes, argumentResponse] = await Promise.all([
@@ -29,5 +33,6 @@ export async function proposalEntry({ request, url, params, response }: Pick<API
   const notesPage: Awaited<ReturnType<typeof listReviewNotes>> | null = notes?.ok ? await notes.json() : null;
   const argumentPage: Awaited<ReturnType<typeof listArguments>> | undefined = argumentResponse?.ok ? await argumentResponse.json() : undefined;
   return { ...entry, detail, notes: notesPage?.items ?? [], path, review, displaced,
-    workPath: sitePath('proposals'), full: url.searchParams.get('tab') === 'full', argumentsView, argumentPage, showDiscussion, cursor };
+    workPath: sitePath('proposals'), full: url.searchParams.get('tab') === 'full', argumentsView, argumentPage, showDiscussion, cursor,
+    earlierDiscussion, discussionCandidateId, discussionPath: discussionLink(discussionCandidateId), currentDiscussionPath: discussionLink(activeCandidateId) };
 }

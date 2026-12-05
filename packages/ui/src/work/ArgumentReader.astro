@@ -5,7 +5,7 @@ import { ArgumentModeration } from './ArgumentModeration';
 import type { projectArgument } from '../../../governance/src/argument-records.ts';
 import { sitePath } from '../../../contracts/src/site.ts';
 
-interface Props { argument: ReturnType<typeof projectArgument>; candidateNumber: number; moderation?: { endpoint: string; csrf: string; auditPath?: string } }
+interface Props { argument: ReturnType<typeof projectArgument>; candidateNumber?: number; moderation?: { endpoint: string; csrf: string; auditPath?: string } }
 const { argument, candidateNumber, moderation } = Astro.props;
 const { html } = renderBookMarkdown(argument.bodyMarkdown);
 const id = `read-${argument.id}`;
@@ -20,7 +20,7 @@ const evidence = argument.evidence.map(({ type, id, versionId }) => {
 <button type="button" class="secondary-action reader-trigger" data-argument-dialog={id} aria-haspopup="dialog">Read argument</button>
 <dialog {id} class="argument-reader" aria-labelledby={`${id}-title`}>
   <header>
-    <div><p>{argument.position === 'support' ? 'For' : 'Against'} candidate v{candidateNumber}</p>
+    <div><p>{argument.position === 'support' ? 'For' : 'Against'} {candidateNumber === undefined ? 'an earlier candidate' : `candidate v${candidateNumber}`}</p>
       <h2 id={`${id}-title`}>{argument.title}</h2>
       <p>{argument.authorId}{argument.authorClass ? ` · ${argument.authorClass} member` : ''} · <time datetime={argument.createdAt}>{membershipTime(argument.createdAt)}</time></p>
     </div>

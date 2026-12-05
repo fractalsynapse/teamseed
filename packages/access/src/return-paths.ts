@@ -13,6 +13,7 @@ const routeFilters: Record<string, readonly string[]> = {
   'admin-memberships': ['view', 'class', 'state'],
   'admin-authority': ['participantId'],
   proposals: ['state'],
+  proposal: ['candidateVersionId'],
   'proposal-review': ['candidateVersionId'],
 };
 
