@@ -44,20 +44,26 @@ export type Edition = {
   decisionId: string | null;
 };
 
-type BookRow = { book: Book; edition: Omit<Edition, 'effectiveAt' | 'decisionId'> | null; effective_at: Date | null; decision_id: string | null };
+type BookRow = { book: Book; edition: Omit<Edition, 'effectiveAt' | 'decisionId'> | null; effective_at: Date | null; decision_id: string | null;
+  effective_by_cutoff: boolean | null; governs_at_cutoff: boolean | null };
 
-export async function readBooks(pool: Pick<Pool, 'query'>, principal: Principal, at: Date) {
+export async function readBooks(pool: Pick<Pool, 'query'>, principal: Principal, at: Date, cutoff: Date | string = at) {
   const { rows } = await pool.query<BookRow>(`
-    SELECT to_jsonb(b) AS book, to_jsonb(e) AS edition, a.effective_at, a.decision_id
+    SELECT to_jsonb(b) AS book, to_jsonb(e) AS edition, a.effective_at, a.decision_id,
+      a.effective_at <= $3::timestamptz AS effective_by_cutoff,
+      a.effective_at = max(a.effective_at) FILTER (WHERE a.effective_at <= $3::timestamptz)
+        OVER (PARTITION BY b.id) AS governs_at_cutoff
     FROM governance_books b
     LEFT JOIN governance_editions e ON e.document_id = b.id
     LEFT JOIN governance_adoptions a ON a.version_id = e.id
     WHERE b.workspace_id = $1 AND (b.visibility = 'organization' OR b.team_id = ANY($2::text[]))
     ORDER BY b.id, e.number DESC
-  `, [principal.workspaceId, principal.teamIds]);
+  `, [principal.workspaceId, principal.teamIds, cutoff]);
 
   const books = new Map<string, Book>();
   const editions = new Map<string, Edition[]>();
+  const effectiveIds = new Set<string>();
+  const governing = new Map<string, Edition>();
   for (const row of rows) {
     const { book } = row;
     const capability = principal.operationCapability ?? 'knowledge:read';
@@ -71,8 +77,13 @@ export async function readBooks(pool: Pick<Pool, 'query'>, principal: Principal,
     const reviewer = principal.kind === 'human' && edition.review_visible && scopedCapability(principal, 'proposals:review', book.team_id);
     if (!row.effective_at && !edition.participant_visible && !owner && !reviewer) continue;
     const history = editions.get(book.id) ?? [];
-    history.push({ ...row.edition, effectiveAt: row.effective_at, decisionId: row.decision_id });
+    const entry = { ...row.edition, effectiveAt: row.effective_at, decisionId: row.decision_id };
+    history.push(entry);
     editions.set(book.id, history);
+    if (row.effective_by_cutoff) {
+      effectiveIds.add(entry.id);
+      if (row.governs_at_cutoff) governing.set(book.id, entry);
+    }
   }
 
   function book(id: string) {
@@ -83,12 +94,10 @@ export async function readBooks(pool: Pick<Pool, 'query'>, principal: Principal,
 
   const history = (id: string) => editions.get(id) ?? [];
   const exact = (id: string, versionId: string) => history(id).find((item) => item.id === versionId);
-  const effective = (id: string) => history(id).reduce<Edition | undefined>((current, edition) => {
-    if (!edition.effectiveAt || edition.effectiveAt > at) return current;
-    return !current?.effectiveAt || edition.effectiveAt > current.effectiveAt ? edition : current;
-  }, undefined);
+  const effective = (id: string) => governing.get(id);
+  const effectiveHistory = (id: string) => history(id).filter((item) => effectiveIds.has(item.id));
 
-  return { at, books, book, history, exact, effective };
+  return { at, books, book, history, exact, effective, effectiveHistory };
 }
 
 export type BookSnapshot = Awaited<ReturnType<typeof readBooks>>;

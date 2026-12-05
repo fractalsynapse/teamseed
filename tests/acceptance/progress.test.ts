@@ -12,7 +12,7 @@ test('API and MCP agree on the recorded observation, exact citation, and target 
   const current = await request(measurePath);
   assert.equal(current.status, 200);
   assert.equal((await current.json()).target, '15');
-  const payload = { value: '12', observedAt: '2026-11-28T13:00:00.000Z', evidence: [] };
+  const payload = { value: '12', observedAt: '2026-11-28T13:00:00.000000042Z', evidence: [] };
   const idempotency = randomUUID();
   const record = () => request(`${measurePath}/observations`, {
     method: 'POST', headers: { 'Idempotency-Key': idempotency }, body: JSON.stringify(payload),

@@ -7,8 +7,8 @@ import type { Executor } from '../../access/src/membership/records.ts';
 export type MeasureRow = { id: string; document_id: string; title: string; unit: string };
 export type ProgressCapability = 'progress:read' | 'progress:manage' | 'progress:update';
 
-export function progressBooks(db: Executor, actor: Principal, capability: ProgressCapability, at = new Date()) {
-  return readBooks(db, { ...actor, operationCapability: capability }, at);
+export function progressBooks(db: Executor, actor: Principal, capability: ProgressCapability, at = new Date(), cutoff?: string) {
+  return readBooks(db, { ...actor, operationCapability: capability }, at, cutoff);
 }
 
 export function progressStrategy(books: BookSnapshot, actor: Principal, id: string, capability: ProgressCapability) {
@@ -17,15 +17,15 @@ export function progressStrategy(books: BookSnapshot, actor: Principal, id: stri
   return book;
 }
 
-export async function readMeasure(db: Executor, actor: Principal, id: string, capability: ProgressCapability, at = new Date()) {
+export async function readMeasure(db: Executor, actor: Principal, id: string, capability: ProgressCapability, at = new Date(), cutoff?: string) {
   const { rows: [measure] } = await db.query<MeasureRow>(`SELECT m.* FROM strategy_measures m
     JOIN governance_books b ON b.id = m.document_id WHERE m.id = $1 AND b.workspace_id = $2`, [id, actor.workspaceId]);
   if (!measure) throw unavailableRecord();
-  const books = await progressBooks(db, actor, capability, at);
+  const books = await progressBooks(db, actor, capability, at, cutoff);
   const book = progressStrategy(books, actor, measure.document_id, capability);
   return { measure, book, books };
 }
 
 export function admittedVersions(books: BookSnapshot, documentId: string) {
-  return books.history(documentId).filter((edition) => edition.effectiveAt && edition.effectiveAt <= books.at).map(({ id }) => id);
+  return books.effectiveHistory(documentId).map(({ id }) => id);
 }

@@ -29,7 +29,7 @@ test('a late observation pins the historical measure target and remains accessib
     assert.equal(measure.target, null);
     assert.deepEqual(await createMeasure(pool, actor, documentId, registration, createKey, later), measure);
     const second = await createMeasure(pool, actor, documentId, { title: 'No target', unit: 'reviews' }, randomUUID(), later);
-    async function adopt(number: number, effectiveAt: Date, target: string) {
+    async function adopt(number: number, effectiveAt: Date | string, target: string) {
       const versionId = `ver_${workspaceId}_${number}`;
       await pool.query("INSERT INTO governance_editions (id, document_id, number, created_at, author_id, content) VALUES ($1,$2,$3,$4,$5,$6)",
         [versionId, documentId, number, effectiveAt, actor.id, JSON.stringify({
@@ -91,5 +91,36 @@ test('a late observation pins the historical measure target and remains accessib
     assert.deepEqual(source, { sponsor_id: actor.id, grant_id: grantId });
     await pool.query('UPDATE agent_grants SET revoked_at = now() WHERE id = $1', [grantId]);
     await assert.rejects(recordObservation(pool, sponsored, measure.id, agentInput, agentKey, later), { status: 404 });
+
+    const preciseCutoff = '2026-11-26T14:00:00.000500Z';
+    const v5 = await adopt(5, preciseCutoff, '9');
+    assert.equal((await getMeasure(pool, actor, measure.id, new Date('2026-11-26T14:00:00.000Z'))).target, '10');
+    const preciseInput = { value: '12.5', observedAt: '2026-11-26T14:00:00.000499999Z', evidence: [] };
+    const preciseKey = randomUUID();
+    const prior = await recordObservation(pool, actor, measure.id, preciseInput, preciseKey, later);
+    assert.equal(prior.targetAtObservation, '10');
+    assert.equal(prior.strategyVersionId, v4);
+    assert.equal(prior.observedAt, preciseInput.observedAt);
+    assert.deepEqual(await recordObservation(pool, actor, measure.id, {
+      ...preciseInput, observedAt: '2026-11-26T14:00:00.0004999990Z',
+    }, preciseKey, later), prior);
+    const timely = await recordObservation(pool, actor, measure.id, { ...preciseInput, observedAt: preciseCutoff }, randomUUID(), later);
+    assert.equal(timely.strategyVersionId, v5);
+    assert.equal(timely.targetAtObservation, '9');
+    const older = await recordObservation(pool, actor, measure.id, {
+      ...preciseInput, observedAt: '2026-11-26T14:00:00.000499998Z',
+    }, randomUUID(), new Date(later.getTime() + 1));
+    assert.equal((await getMeasure(pool, actor, measure.id, later)).latestObservation?.id, timely.id);
+    const afterCutoff = await listObservations(pool, actor, measure.id, { limit: 1 }, later);
+    assert.deepEqual(afterCutoff.items, [timely]);
+    assert.ok(afterCutoff.nextCursor);
+    const beforeCutoff = await listObservations(pool, actor, measure.id, { limit: 1, cursor: afterCutoff.nextCursor }, later);
+    assert.deepEqual(beforeCutoff.items, [prior]);
+    assert.ok(beforeCutoff.nextCursor);
+    assert.deepEqual((await listObservations(pool, actor, measure.id, { limit: 1, cursor: beforeCutoff.nextCursor }, later)).items, [older]);
+    assert.deepEqual(await getObservation(pool, actor, measure.id, prior.id, later), prior);
+    await assert.rejects(async () => recordObservation(pool, actor, measure.id, {
+      ...preciseInput, observedAt: later.toISOString().replace(/Z$/, '001Z'),
+    }, randomUUID(), later), { status: 422 });
   } finally { await pool.end(); }
 });

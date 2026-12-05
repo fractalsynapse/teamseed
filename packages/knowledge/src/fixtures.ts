@@ -79,9 +79,9 @@ export async function seedSupplierBooks(client: PoolClient, fixture: SupplierFix
 
   await client.query(`
     INSERT INTO strategy_observations (id, measure_id, document_id, strategy_version_id, value, target_at_observation, unit,
-      observed_at, recorded_at, actor_id, evidence)
+      observed_at, observed_at_utc, recorded_at, actor_id, evidence)
     VALUES ('obs_supplier_review_duration_sample', $1, $2, $3, '13', $4, $5,
-      '2026-11-27T15:00:00Z', '2026-11-30T15:00:00Z', 'sandbox-drafter', '[]')
+      '2026-11-27T15:00:00Z', '2026-11-27T15:00:00.000', '2026-11-30T15:00:00Z', 'sandbox-drafter', '[]')
     ON CONFLICT (id) DO NOTHING
   `, [fixture.measure.id, strategy.id, strategyVersion.id, String(strategyVersion.target), fixture.measure.unit]);
 

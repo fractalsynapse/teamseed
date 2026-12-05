@@ -7,7 +7,7 @@ import { sitePath } from '../../contracts/src/site.ts';
 import type { BookSnapshot } from '../../knowledge/src/books.ts';
 import { commitIntent } from '../../runtime/src/idempotency.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
-import { projectObservation, type Observation, type ObservationRow } from './observations.ts';
+import { observationOrder, projectObservation, type Observation, type ObservationRow } from './observations.ts';
 import { admittedVersions, progressBooks, progressStrategy, readMeasure, type MeasureRow } from './records.ts';
 
 type MeasureInput = { title: string; unit: string };
@@ -27,8 +27,8 @@ async function projectMeasures(db: Executor, actor: Principal, measures: Measure
   if (!measures.length) return [];
   const versions = [...new Set(measures.flatMap((measure) => admittedVersions(books, measure.document_id)))];
   const { rows } = await db.query<ObservationRow>(`SELECT latest.* FROM unnest($1::text[]) AS wanted(id)
-    JOIN LATERAL (SELECT * FROM strategy_observations WHERE measure_id = wanted.id AND strategy_version_id = ANY($2::text[])
-    ORDER BY observed_at DESC, recorded_at DESC, id COLLATE "C" DESC LIMIT 1) latest ON true`, [measures.map(({ id }) => id), versions]);
+    JOIN LATERAL (SELECT o.* FROM strategy_observations o WHERE o.measure_id = wanted.id AND o.strategy_version_id = ANY($2::text[])
+    ORDER BY ${observationOrder} LIMIT 1) latest ON true`, [measures.map(({ id }) => id), versions]);
   const latest = new Map(await Promise.all(rows.map(async (row) => [row.measure_id, await projectObservation(db, actor, row)] as const)));
   return measures.map((measure) => projectMeasure(measure, books, latest.get(measure.id)));
 }
