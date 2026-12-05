@@ -9,6 +9,10 @@ const allowed = sitemap.address.allowedContinuationTargets.map((routeId) => {
   return { routeId, params, pathname: new RegExp(`^${path.replace(/\{[^}]+\}/g, '([A-Za-z0-9_-]+)')}$`) };
 });
 const filters = new Set(['export', 'documentId', 'q', 'kind', 'types', 'teamId', 'edition', 'objectiveId', 'goalId', 'cursor', 'tab']);
+const routeFilters: Record<string, readonly string[]> = {
+  'admin-memberships': ['view', 'class', 'state'],
+  'admin-authority': ['participantId'],
+};
 
 export function identifyResume(path: string) {
   for (const route of allowed) {
@@ -35,7 +39,6 @@ export function safeResume(entry: string | undefined | null, origin: URL) {
   }
   const route = identifyResume(target.pathname);
   if (target.origin !== origin.origin || !route || target.hash) return home;
-  const membershipFilters = route.routeId === 'admin-memberships' ? new Set(['view', 'class', 'state']) : new Set<string>();
-  if (Array.from(target.searchParams.keys()).some((key) => !filters.has(key) && !membershipFilters.has(key))) return home;
+  if (Array.from(target.searchParams.keys()).some((key) => !filters.has(key) && !routeFilters[route.routeId]?.includes(key))) return home;
   return target.pathname + target.search;
 }

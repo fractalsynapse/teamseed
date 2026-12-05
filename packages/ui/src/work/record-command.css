@@ -6,3 +6,5 @@
 .record-command fieldset { border: 1px solid var(--divider); border-radius: 6px; padding: 8px 16px; }
 .record-command .check-option { display: flex; align-items: center; gap: 8px; min-height: 36px; }
 .record-command .check-option input { min-height: 0; width: auto; }
+.collection-filter { display: flex; flex-wrap: wrap; gap: 16px; align-items: end; margin-bottom: 16px; }
+.collection-filter label { width: min(100%, 270px); }

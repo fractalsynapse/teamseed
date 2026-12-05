@@ -22,6 +22,21 @@ test('an operator inspects the organization holder and its representative separa
   await expect(page.getByText('supplier-delegate', { exact: true })).toBeVisible();
 });
 
+test('authority review keeps the selected participant through sign-in and supports clearing the filter', async ({ page }) => {
+  await signIn(page, '/work/admin/authority?participantId=supplier-delegate', 'operator');
+  const filter = page.getByRole('search', { name: 'Filter authority grants' });
+  await expect(filter.getByLabel('Participant ID')).toHaveValue('supplier-delegate');
+  const read = page.waitForResponse((response) => response.request().isNavigationRequest()
+    && new URL(response.url()).searchParams.get('participantId') === 'no-matching-participant');
+  await filter.getByLabel('Participant ID').fill('no-matching-participant');
+  await filter.getByRole('button', { name: 'Filter' }).click();
+  expect((await read).status()).toBe(200);
+  await expect(page.getByText('No grants match this participant.')).toBeVisible();
+  await filter.getByRole('link', { name: 'Clear filter' }).click();
+  await expect(page).toHaveURL(/\/work\/admin\/authority$/);
+  await expect(filter.getByLabel('Participant ID')).toHaveValue('');
+});
+
 test('the invitation receipt can be shared and the operator can revoke it using the locked revision input', async ({ page }) => {
   await signIn(page, '/work/admin/memberships?view=invitations', 'operator');
   const hub = page.url();
@@ -68,15 +83,23 @@ test('an authority grant opens only the named team and revocation removes that a
     await signIn(supplier, '/work', 'supplier');
     const teamPath = expandPath(apiEndpoint('getTeam'), { teamId: 'team_operations' });
     expect((await supplier.request.get(teamPath)).status()).toBe(404);
-    await page.getByText('Add authority grant', { exact: true }).click();
-    await page.getByLabel('Participant ID').fill('supplier-delegate');
-    await page.getByRole('combobox', { name: 'Scope', exact: true }).selectOption('team_operations');
-    await page.getByLabel('Read knowledge', { exact: true }).check();
-    await page.getByLabel('Draft documents', { exact: true }).check();
-    await page.getByLabel('Grant reason').fill('Allow this delegate to prepare documents only within Operations.');
-    await page.getByRole('button', { name: 'Grant authority' }).click();
+    const addGrant = page.getByText('Add authority grant', { exact: true });
+    await addGrant.click();
+    const editor = page.locator('details').filter({ has: addGrant });
+    await editor.getByLabel('Participant ID').fill('supplier-delegate');
+    await editor.getByRole('combobox', { name: 'Scope', exact: true }).selectOption('team_operations');
+    await editor.getByLabel('Read knowledge', { exact: true }).check();
+    await editor.getByLabel('Draft documents', { exact: true }).check();
+    await editor.getByLabel('Grant reason').fill('Allow this delegate to prepare documents only within Operations.');
+    await editor.getByRole('button', { name: 'Grant authority' }).click();
     await expect(page.getByText('Authority change recorded.')).toBeVisible();
     expect((await supplier.request.get(teamPath)).status()).toBe(200);
+    const filter = page.getByRole('search', { name: 'Filter authority grants' });
+    await filter.getByLabel('Participant ID').fill('supplier-delegate');
+    await filter.getByRole('button', { name: 'Filter' }).click();
+    await expect(page).toHaveURL(/\?participantId=supplier-delegate$/);
+    const selected = page.getByRole('listitem').filter({ hasText: 'Operations · active' });
+    await expect(selected.getByText('supplier-delegate', { exact: true })).toBeVisible();
     await supplier.goto('/work/account');
     const csrf = await supplier.locator('input[name="csrf"]').inputValue();
     const outOfScope = await supplier.request.post(apiEndpoint('createDocument'), {
@@ -102,9 +125,9 @@ test('an authority grant opens only the named team and revocation removes that a
     } finally {
       await client.close();
     }
-    await page.getByText('Revoke authority grant', { exact: true }).first().click();
-    await page.getByLabel('Revocation reason').first().fill('The scoped work is complete.');
-    await page.getByRole('button', { name: 'Revoke grant' }).first().click();
+    await selected.getByText('Revoke authority grant', { exact: true }).click();
+    await selected.getByLabel('Revocation reason').fill('The scoped work is complete.');
+    await selected.getByRole('button', { name: 'Revoke grant' }).click();
     await expect(page.getByText('Operations · revoked')).toBeVisible();
     expect((await supplier.request.get(teamPath)).status()).toBe(404);
     expect((await fetch(endpoint, { method: 'POST', headers: { Authorization: `Bearer ${token}` } })).status).toBe(401);

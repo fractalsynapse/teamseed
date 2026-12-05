@@ -43,7 +43,7 @@ if (next) nextFilters.set('cursor', next);
     <a href={`${path}?view=invitations`} aria-current={managed ? 'page' : undefined}>Investor invitations</a>
   </nav>
   {memberships && <>
-    <form class="record-command members-filter" action={path}>
+    <form class="record-command collection-filter" action={path}>
       <label>Membership class <select name="class"><option value="">All classes</option>
         {Object.entries(classNames).map(([value, label]) => <option value={value} selected={value === input.get('class')}>{label}</option>)}</select></label>
       <label>Status <select name="state"><option value="">All statuses</option>
@@ -81,8 +81,6 @@ if (next) nextFilters.set('cursor', next);
   .tabs { display: flex; gap: 24px; flex-wrap: wrap; border-bottom: 1px solid var(--divider); margin-bottom: 20px; }
   .tabs a { min-height: 44px; display: grid; align-items: center; text-decoration: none; border-bottom: 3px solid transparent; }
   .tabs a[aria-current] { border-color: var(--primary); font-weight: 650; }
-  .members-filter { display: flex; flex-wrap: wrap; gap: 16px; align-items: end; margin-bottom: 16px; }
-  .members-filter label { width: min(100%, 270px); }
   .managed { background: var(--surface); border: 1px solid var(--divider); border-radius: 10px; padding: clamp(16px, 2.5vw, 24px); }
   .managed h2 { margin-top: 0; }
   .managed ul { list-style: none; padding: 0; }

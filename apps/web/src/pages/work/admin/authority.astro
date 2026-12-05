@@ -27,8 +27,8 @@ if (!response.ok || !teamsResponse.ok) return Astro.rewrite('/404');
 const grants: Awaited<ReturnType<typeof listAuthorityGrants>> = await response.json();
 const teams: Awaited<ReturnType<typeof pageTeams>> = await teamsResponse.json();
 const path = sitePath('admin-authority');
+const participant = query.get('participantId');
 const csrf = csrfForRequest(Astro.request) ?? '';
-if (grants.nextCursor) query.set('cursor', grants.nextCursor);
 const fields = {
   'knowledge:read': 'Read knowledge', 'knowledge:draft': 'Draft documents', 'workspace:read': 'Open the workspace',
   'search:read': 'Search', 'knowledge:export': 'Export knowledge', 'membership:admin': 'Administer memberships',
@@ -41,6 +41,11 @@ const choices = Object.entries(fields).filter(([capability]) => account.capabili
   <h1>Authority</h1>
   <p>Assign work permissions to a verified participant. Organization representation is recorded under Memberships.</p>
   {Astro.url.searchParams.has('saved') && <p role="status">Authority change recorded.</p>}
+  <form class="record-command collection-filter" role="search" aria-label="Filter authority grants" action={path}>
+    <label>Participant ID <input name="participantId" value={participant ?? ''} pattern="[A-Za-z0-9_\-]+" maxlength="128" /></label>
+    <button class="secondary-action" type="submit">Filter</button>
+    {participant && <a class="secondary-action" href={path}>Clear filter</a>}
+  </form>
   <section class="authority-panel">
     <h2>Authority grants</h2>
     <details><summary>Add authority grant</summary>
@@ -58,8 +63,8 @@ const choices = Object.entries(fields).filter(([capability]) => account.capabili
           next={`${path}?saved=1`} input={{ expectedRevision: grant.revision }}
           fields={[{ name: 'reason', label: 'Revocation reason', kind: 'textarea' }]} actions={[{ label: 'Revoke grant' }]} />
       </details>}
-    </li>)}</ul> : <p>No delegated grants are recorded.</p>}
-    {grants.nextCursor && <p><a href={`${path}?${query}`}>Next page</a></p>}
+    </li>)}</ul> : <p>{participant ? 'No grants match this participant.' : 'No delegated grants are recorded.'}</p>}
+    {grants.nextCursor && <p><a href={`${path}?${new URLSearchParams({ ...Object.fromEntries(query), cursor: grants.nextCursor })}`}>Next page</a></p>}
   </section>
 </WorkspaceLayout>
 
