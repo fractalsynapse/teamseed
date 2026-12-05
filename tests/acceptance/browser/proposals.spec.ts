@@ -102,8 +102,11 @@ test('a scoped agent hands the exact candidate to its sponsor and a reviewer ret
     const headersFor = async (holder: typeof member) => ({ 'X-CSRF-Token': await holder.locator('input[name="csrf"]').inputValue(), 'Idempotency-Key': randomUUID() });
     const postPath = expandPath(apiEndpoint('postArgument'), { proposalId });
     const headers = await headersFor(member);
+    const firstParagraph = 'Test the change with applicants before retiring their weekly email.';
+    const bodyMarkdown = [firstParagraph, ...Array.from({ length: 24 }, (_, index) =>
+      `## Pilot checkpoint ${index + 1}\n\nAsk applicants which message helped them understand the review process.`)].join('\n\n');
     const input = { candidateVersionId: replacementId, position: 'oppose', title: 'Pilot the shorter timeline',
-      bodyMarkdown: 'Test the change with applicants before retiring their weekly email.', evidence: [{ type: 'document', id: documentId, versionId: baseVersionId }] };
+      bodyMarkdown, evidence: [{ type: 'document', id: documentId, versionId: baseVersionId }] };
     const posted = await member.request.post(postPath, { headers, data: input });
     expect(posted.status()).toBe(201);
     const argument = await posted.json();
@@ -169,11 +172,12 @@ test('a scoped agent hands the exact candidate to its sponsor and a reviewer ret
     const read = against.getByRole('button', { name: 'Read argument' });
     await read.click();
     const reader = member.getByRole('dialog', { name: 'Pilot the shorter timeline' });
-    await expect(reader.getByText(input.bodyMarkdown, { exact: true })).toBeVisible();
+    await expect(reader.getByText(firstParagraph, { exact: true })).toBeVisible();
     await expect(reader.getByRole('link', { name: `Document edition · ${baseVersionId}`, exact: true })).toHaveAttribute('href', expect.stringMatching(`/${baseVersionId}$`));
     await expect(reader.getByText('Manage visibility', { exact: true })).toHaveCount(0);
     await reader.getByRole('button', { name: 'Full screen' }).click();
     await expect(reader.getByRole('button', { name: 'Exit full screen' })).toHaveAttribute('aria-pressed', 'true');
+    await reader.getByRole('button', { name: 'Exit full screen' }).click();
     await reader.getByRole('button', { name: 'Close', exact: true }).click();
     await expect(read).toBeFocused();
     await expect(member).toHaveURL(pinnedDiscussion);
@@ -183,12 +187,34 @@ test('a scoped agent hands the exact candidate to its sponsor and a reviewer ret
     await support.getByLabel('Your argument').fill('A clear target helps applicants plan their next step.');
     await support.getByRole('button', { name: 'Post argument' }).click();
     await expect(support.getByRole('heading', { name: 'Keep one review target' })).toBeVisible();
-    await member.setViewportSize({ width: 390, height: 844 });
-    await read.click();
-    await expect(reader.getByText(input.bodyMarkdown, { exact: true })).toBeVisible();
-    expect(await reader.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
-    await member.keyboard.press('Escape');
-    await expect(read).toBeFocused();
+    for (const size of [{ width: 1100, height: 500 }, { width: 390, height: 844 }]) {
+      await member.setViewportSize(size);
+      await read.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+      const listScroll = await member.evaluate(() => window.scrollY);
+      expect(listScroll).toBeGreaterThan(0);
+      await read.click();
+      await expect(reader.getByText(firstParagraph, { exact: true })).toBeVisible();
+      expect(await reader.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+      const box = (await reader.boundingBox())!;
+      await member.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await member.mouse.wheel(0, 550);
+      await expect.poll(() => reader.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+      await reader.evaluate((element) => { element.scrollTop = 0; });
+      await member.mouse.wheel(0, -1500);
+      await member.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+      expect(await member.evaluate(() => window.scrollY)).toBe(listScroll);
+      if (box.x > 4) {
+        await member.mouse.move(2, box.y + box.height / 2);
+        await member.mouse.wheel(0, -1500);
+        await member.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+        expect(await member.evaluate(() => window.scrollY)).toBe(listScroll);
+      }
+      await member.keyboard.press('Escape');
+      await expect(read).toBeFocused();
+      expect(await member.evaluate(() => window.scrollY)).toBe(listScroll);
+      await member.mouse.wheel(0, -1500);
+      await expect.poll(() => member.evaluate(() => window.scrollY)).toBe(0);
+    }
 
     await sponsor.goto(proposal.path);
     await sponsor.getByRole('link', { name: 'Revise candidate' }).click();
