@@ -54,20 +54,23 @@ if (next) nextFilters.set('cursor', next);
   </>}
   {invitations && <section class="managed" aria-label="Investor invitations">
     <h2>Investor invitations</h2>
-    {invitation && <p role="status">Invitation saved. <a href={invitation.path}>Invitation link</a></p>}
+    {invitation?.state === 'revoked' && <p role="status">Invitation revoked.</p>}
     <details class="invitation-form">
       <summary role="button">New investor invitation</summary>
       <RecordCommand client:load endpoint={apiEndpoint('createInvitation')} csrf={csrf} input={{ class: 'investor' }}
-        next={`${path}?view=invitations`} receiptParam="invitation" fields={[{ name: 'email', label: 'Recipient email', kind: 'email' },
+        next={`${path}?view=invitations`} linkReceipt={{ title: 'Investor invitation saved.', linkLabel: 'Invitation link',
+          copyLabel: 'Copy invitation link', copied: 'Invitation link copied.', doneLabel: 'View managed invitations' }}
+        fields={[{ name: 'email', label: 'Recipient email', kind: 'email' },
           { name: 'organizationId', label: 'Organization ID', required: false }]} actions={[{ label: 'Create invitation' }]} />
     </details>
     {invitations.items.length ? <ul>{invitations.items.map((item) => <li>
       <div><strong>{item.organizationName ?? 'Individual investor'}</strong><p>{item.state} · Expires {membershipDate(item.expiresAt)}</p></div>
       <a href={item.path}>View link</a>
       {item.state === 'pending' && <details class="revoke-form"><summary>Revoke invitation</summary>
+        <p>The recipient will need a fresh link to continue investor admission.</p>
         <RecordCommand client:load endpoint={expandPath(apiEndpoint('revokeInvitation'), { invitationId: item.id })}
-          csrf={csrf} input={{ expectedRevision: item.revision }} next={`${path}?view=invitations&invitation=${item.id}`}
-          fields={[{ name: 'reason', label: 'Revocation reason', kind: 'textarea' }]} actions={[{ label: 'Revoke invitation' }]} />
+          csrf={csrf} input={{ expectedRevision: item.revision }} next={`${path}?${new URLSearchParams({ ...Object.fromEntries(filters), view: 'invitations', invitation: item.id })}`}
+          actions={[{ label: 'Revoke invitation' }]} />
       </details>}
     </li>)}</ul> : <p>No investor invitations have been issued.</p>}
   </section>}

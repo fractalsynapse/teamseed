@@ -1,15 +1,18 @@
-import type { FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useBrowserOperation } from './useBrowserOperation.ts';
+import { CopyText } from './CopyCitation.tsx';
 
 type Field = { name: string; label: string; kind?: 'text' | 'email' | 'textarea' | 'select' | 'checkboxes';
   choices?: { value: string; label: string }[]; required?: boolean; initial?: string };
 type Action = { label: string; input?: Record<string, string | number | boolean> };
 
-export function RecordCommand({ endpoint, csrf, input, next, receiptParam, fields = [], actions, method }: {
-  endpoint: string; csrf: string; input?: Record<string, string | number | boolean>; next?: string; receiptParam?: string;
+export function RecordCommand({ endpoint, csrf, input, next, linkReceipt, fields = [], actions, method }: {
+  endpoint: string; csrf: string; input?: Record<string, string | number | boolean>; next?: string;
+  linkReceipt?: { title: string; linkLabel: string; copyLabel: string; copied: string; doneLabel: string };
   fields?: Field[]; actions: Action[]; method?: string;
 }) {
   const { submit, busy, error } = useBrowserOperation(csrf);
+  const [receipt, setReceipt] = useState<string>();
   function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -20,12 +23,23 @@ export function RecordCommand({ endpoint, csrf, input, next, receiptParam, field
       const value = form.get(field.name);
       return typeof value === 'string' && value.trim() ? [[field.name, value]] : [];
     }));
-    void submit<{ nextPath?: string; id?: string }>(endpoint, { ...input, ...values, ...action.input }, (result) => {
-      const destination = new URL(next ?? result.nextPath ?? window.location.href, window.location.origin);
-      if (receiptParam && result.id) destination.searchParams.set(receiptParam, result.id);
-      window.location.assign(destination.href);
+    void submit<{ nextPath?: string; path?: string }>(endpoint, { ...input, ...values, ...action.input }, (result) => {
+      if (linkReceipt && result.path) {
+        setReceipt(new URL(result.path, window.location.origin).href);
+        return;
+      }
+      window.location.assign(next ?? result.nextPath ?? window.location.href);
     }, method);
   }
+
+  if (linkReceipt && receipt) return <section className="record-command">
+    <p role="status">{linkReceipt.title}</p>
+    <div className="command-actions">
+      <a href={receipt}>{linkReceipt.linkLabel}</a>
+      <CopyText text={receipt} label={linkReceipt.copyLabel} confirmation={linkReceipt.copied} />
+      {next && <a href={next}>{linkReceipt.doneLabel}</a>}
+    </div>
+  </section>;
 
   return <form className="record-command" onSubmit={send} data-csrf={csrf}>
     {fields.map((field) => field.kind === 'checkboxes' ? <fieldset key={field.name}><legend>{field.label}</legend>

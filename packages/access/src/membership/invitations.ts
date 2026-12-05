@@ -6,8 +6,8 @@ import type { Principal } from '../principal.ts';
 import { commitIntent } from '../../../runtime/src/idempotency.ts';
 import { OperationProblem, unavailableRecord } from '../../../runtime/src/problem.ts';
 import { pendingInvestor } from './memberships.ts';
-import { checkRevision, conflict, lockHolder, membershipPage, namedOrganization, requireReason, type ChamberClass, type Executor,
-  type PageInput, type ReasonedRevision, type Revision } from './records.ts';
+import { checkRevision, conflict, lockHolder, membershipPage, namedOrganization, type ChamberClass, type Executor,
+  type PageInput, type Revision } from './records.ts';
 
 type InvitationState = 'pending' | 'accepted' | 'expired' | 'revoked';
 type InvitationRow = {
@@ -101,17 +101,16 @@ export async function acceptInvitation(pool: Pool, actor: Principal, id: string,
   });
 }
 
-export async function revokeInvitation(pool: Pool, actor: Principal, id: string, input: ReasonedRevision, key: string, now: Date) {
-  const reason = requireReason(input.reason);
+export async function revokeInvitation(pool: Pool, actor: Principal, id: string, input: Revision, key: string, now: Date) {
   return commitIntent(pool, {
-    workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'revokeInvitation', targetId: id, idempotencyKey: key, normalizedInput: { ...input, reason },
+    workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'revokeInvitation', targetId: id, idempotencyKey: key, normalizedInput: input,
   }, {
     async authorize(transaction) { await invitationById(transaction, actor.workspaceId, id, undefined, true); },
     async execute(transaction) {
       const row = await invitationById(transaction, actor.workspaceId, id, undefined, true);
       checkRevision(row.revision, input.expectedRevision);
       if (stateAt(row, now) !== 'pending') throw conflict('Only a pending invitation can be revoked.');
-      await transaction.query(`UPDATE membership_invitations SET state = 'revoked', revision = revision + 1, reason = $2 WHERE id = $1`, [id, reason]);
+      await transaction.query(`UPDATE membership_invitations SET state = 'revoked', revision = revision + 1 WHERE id = $1`, [id]);
       return projectInvitation({ ...row, state: 'revoked', revision: row.revision + 1 }, now);
     },
   });

@@ -22,6 +22,43 @@ test('an operator inspects the organization holder and its representative separa
   await expect(page.getByText('supplier-delegate', { exact: true })).toBeVisible();
 });
 
+test('the invitation receipt can be shared and the operator can revoke it using the locked revision input', async ({ page }) => {
+  await signIn(page, '/work/admin/memberships?view=invitations', 'operator');
+  const hub = page.url();
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.getByRole('button', { name: 'New investor invitation' }).click();
+  await page.getByLabel('Recipient email').fill(`invite-proof-${randomUUID()}@example.invalid`);
+  const issued = page.waitForResponse((response) => response.request().method() === 'POST' && new URL(response.url()).pathname === apiEndpoint('createInvitation'));
+  await page.getByRole('button', { name: 'Create invitation' }).click();
+  const created = await issued;
+  expect(created.status()).toBe(201);
+  const invitation = await created.json();
+  const link = new URL(invitation.path, hub).href;
+  await expect(page.getByRole('link', { name: 'Invitation link', exact: true })).toHaveAttribute('href', link);
+  await expect(page).toHaveURL(hub);
+  await page.getByRole('button', { name: 'Copy invitation link' }).click();
+  await expect(page.getByText('Invitation link copied.')).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+
+  await page.getByRole('link', { name: 'View managed invitations' }).click();
+  const row = page.getByRole('listitem').filter({ has: page.locator(`a[href="${invitation.path}"]`) });
+  await row.locator('summary').filter({ hasText: 'Revoke invitation' }).click();
+  const revoke = expandPath(apiEndpoint('revokeInvitation'), { invitationId: invitation.id });
+  const responsePromise = page.waitForResponse((response) => response.request().method() === 'POST' && new URL(response.url()).pathname === revoke);
+  await row.getByRole('button', { name: 'Revoke invitation', exact: true }).click();
+  const response = await responsePromise;
+  expect(response.request().postDataJSON()).toEqual({ expectedRevision: invitation.revision });
+  expect(response.status()).toBe(200);
+  await expect(page.getByText('Invitation revoked.', { exact: true })).toBeVisible();
+  const headers = response.request().headers();
+  const replay = await page.request.post(revoke, {
+    headers: { 'Idempotency-Key': headers['idempotency-key'], 'X-CSRF-Token': headers['x-csrf-token'] },
+    data: { expectedRevision: invitation.revision },
+  });
+  expect(replay.status()).toBe(200);
+  expect(await replay.json()).toMatchObject({ id: invitation.id, state: 'revoked', revision: invitation.revision + 1 });
+});
+
 test('an authority grant opens only the named team and revocation removes that access', async ({ page, browser, isMobile }) => {
   test.skip(isMobile || process.env.TEAMSEED_ADMIN_MUTATIONS !== '1', 'Run the scoped grant proof after browser regression checks to preserve the supplier’s starting access.');
   await signIn(page, '/work/admin/authority', 'operator');

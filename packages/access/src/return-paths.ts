@@ -33,7 +33,9 @@ export function safeResume(entry: string | undefined | null, origin: URL) {
   } catch {
     return home;
   }
-  if (target.origin !== origin.origin || !identifyResume(target.pathname) || target.hash) return home;
-  if (Array.from(target.searchParams.keys()).some((key) => !filters.has(key))) return home;
+  const route = identifyResume(target.pathname);
+  if (target.origin !== origin.origin || !route || target.hash) return home;
+  const membershipFilters = route.routeId === 'admin-memberships' ? new Set(['view', 'class', 'state']) : new Set<string>();
+  if (Array.from(target.searchParams.keys()).some((key) => !filters.has(key) && !membershipFilters.has(key))) return home;
   return target.pathname + target.search;
 }
