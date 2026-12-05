@@ -2,9 +2,11 @@ import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { scopedCapability } from '../../access/src/authority.ts';
 import type { Principal } from '../../access/src/principal.ts';
+import { sitePath } from '../../contracts/src/site.ts';
 import { conflict, membershipPage, requireReason, type Executor, type PageInput } from '../../access/src/membership/records.ts';
 import { commitIntent, digestJson, type Json } from '../../runtime/src/idempotency.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
+import { appendWorkEvent } from '../../runtime/src/work-events.ts';
 import { type ProjectionInput, type PublicationCandidate, type PublicationPreview, type PublishedRecord, sourceTarget } from './editions.ts';
 import { readPublicSnapshot, reservedPublicSlugs } from './public-records.ts';
 import { renderPublicationSource } from './projection.ts';
@@ -132,7 +134,14 @@ export function publishEdition(pool: Pool, actor: Principal, previewId: string, 
         (id, workspace_id, slug, version_id, preview_id, payload, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
       [`publication_${randomUUID()}`, actor.workspaceId, slug, versionId, previewId, JSON.stringify(projection), now]);
       await audit(db, actor, saved.id, 'published', now);
-      return projectRecord(await readPublicSnapshot(db, actor.workspaceId), saved);
+      const record = projectRecord(await readPublicSnapshot(db, actor.workspaceId), saved);
+      if (source.kind === 'document') await appendWorkEvent(db, actor.workspaceId, actor.id, {
+        event: 'publication.published', result: 'published', documentId: source.documentId,
+        target: { kind: 'publication', id: record.id, versionId: source.versionId },
+        notice: { topic: 'publication', title: record.edition.title,
+          path: sitePath('document-version', { documentId: source.documentId, versionId: source.versionId }), capability: 'knowledge:read' },
+      });
+      return record;
     },
   });
 }

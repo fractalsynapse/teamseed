@@ -10,6 +10,7 @@ const allowed = sitemap.address.allowedContinuationTargets.map((routeId) => {
 });
 const filters = new Set(['export', 'documentId', 'q', 'kind', 'types', 'teamId', 'edition', 'objectiveId', 'goalId', 'cursor', 'tab']);
 const routeFilters: Record<string, readonly string[]> = {
+  notices: ['view'],
   'admin-memberships': ['view', 'class', 'state'],
   'admin-authority': ['participantId'],
   proposals: ['state'],

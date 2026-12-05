@@ -95,5 +95,8 @@ export async function decideMembership(pool: Pool, actor: Principal, id: string,
         VALUES ($1,$2,$3,$4,$5,$6)`, [id, result.revision, actor.id, input.decision, reason, result.updated_at]);
       return projectMembership({ ...result, organization_name: row.organization_name });
     },
+    workEvent: (membership) => ({ event: 'membership.decided', result: membership.state,
+      target: { kind: 'membership', id: membership.id },
+      notice: { topic: 'membership', title: 'Your investor membership was updated', path: membership.nextPath } }),
   });
 }

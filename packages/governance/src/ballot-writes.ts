@@ -4,6 +4,7 @@ import type { Principal } from '../../access/src/principal.ts';
 import { conflict, invalid, requireReason } from '../../access/src/membership/records.ts';
 import { designatedPolicyId } from '../../knowledge/src/cooperative-policy.ts';
 import { commitIntent } from '../../runtime/src/idempotency.ts';
+import { appendWorkEvent } from '../../runtime/src/work-events.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 import { ballotById, ballotState, projectBallot, type BallotRow } from './ballot-records.ts';
 import { ballotPreparationContext } from './ballot-preparation.ts';
@@ -69,7 +70,11 @@ export async function openBallot(pool: Pool, actor: Principal, proposalId: strin
       if (!ballot) throw conflict('This document already has a scheduled or unfinalized ballot.');
       await transaction.query(`UPDATE proposals SET state = 'voting', ballot_id = $2, revision = revision + 1 WHERE id = $1`, [proposalId, ballot.id]);
       await freezeBallot(transaction, ballot, actor.workspaceId, policy.rules, now);
-      return projectBallot(ballot, now);
+      const result = projectBallot(ballot, now);
+      await appendWorkEvent(transaction, actor.workspaceId, actor.id, { event: 'ballot.created', result: result.state, documentId: row.document_id,
+        target: { kind: 'ballot', id: ballot.id, versionId: ballot.candidate_version_id },
+        notice: { topic: 'ballot', title: row.title, path: result.path, capability: 'ballots:read' } });
+      return result;
     },
   });
 }
@@ -96,7 +101,11 @@ export async function cancelBallot(pool: Pool, actor: Principal, id: string, inp
         cancelled_at = $2, cancelled_by = $3, cancel_reason = $4 WHERE id = $1 RETURNING *`, [id, now, actor.id, reason]);
       await transaction.query(`UPDATE proposals SET state = 'deliberation', ballot_id = NULL, revision = revision + 1
         WHERE id = $1 AND ballot_id = $2`, [row.proposal_id, id]);
-      return projectBallot(cancelled, now);
+      const result = projectBallot(cancelled, now);
+      await appendWorkEvent(transaction, actor.workspaceId, actor.id, { event: 'ballot.cancelled', result: 'cancelled', documentId: row.document_id,
+        target: { kind: 'ballot', id: row.id, versionId: row.candidate_version_id },
+        notice: { topic: 'ballot', title: 'Ballot cancelled', path: result.path, capability: 'ballots:read' } });
+      return result;
     },
   });
 }

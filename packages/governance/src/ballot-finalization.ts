@@ -65,5 +65,8 @@ export async function finalizeBallot(pool: Pool, actor: Principal, id: string, i
       await transaction.query("UPDATE proposals SET state = 'decided', decision_id = $2, revision = revision + 1 WHERE id = $1", [proposal.id, decisionId]);
       return getDecision(transaction, actor, decisionId, now);
     },
+    workEvent: (decision) => ({ event: 'ballot.finalized', result: decision.outcome, documentId: decision.documentId,
+      target: { kind: 'decision', id: decision.id, versionId: decision.candidateVersionId },
+      notice: { topic: 'decision', title: 'Ballot decision recorded', path: decision.path, capability: 'decisions:read' } }),
   });
 }

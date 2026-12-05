@@ -75,6 +75,7 @@ export async function createAgentGrant(pool: Pool, sponsor: Principal, input: Gr
       [`grant_${randomUUID()}`, sponsor.workspaceId, input.agentId, sponsor.id, scopes, teamId, targetIds, expiresAt]);
       return project(row, now);
     },
+    workEvent: (grant) => ({ event: 'agent_grant.created', target: { kind: 'agent_grant', id: grant.id }, result: grant.state }),
   });
 }
 
@@ -99,6 +100,7 @@ export async function revokeAgentGrant(pool: Pool, sponsor: Principal, id: strin
         revoke_reason = $3, revision = revision + 1 WHERE id = $1 RETURNING *`, [id, now, reason]);
       return project(row, now);
     },
+    workEvent: (grant) => ({ event: 'agent_grant.revoked', target: { kind: 'agent_grant', id: grant.id }, result: grant.state }),
   });
 }
 

@@ -65,6 +65,7 @@ export async function createAuthorityGrant(pool: Pool, actor: Principal, input: 
       [`authority_${randomUUID()}`, actor.workspaceId, input.participantId, teamId, capabilities, actor.id, reason]);
       return project(row);
     },
+    workEvent: (grant) => ({ event: 'authority_grant.created', target: { kind: 'authority_grant', id: grant.id }, result: grant.state }),
   });
 }
 
@@ -88,5 +89,6 @@ export async function revokeAuthorityGrant(pool: Pool, actor: Principal, id: str
         revoke_reason = $3, revision = revision + 1 WHERE id = $1 RETURNING *`, [id, actor.id, reason]);
       return project(row);
     },
+    workEvent: (grant) => ({ event: 'authority_grant.revoked', target: { kind: 'authority_grant', id: grant.id }, result: grant.state }),
   });
 }

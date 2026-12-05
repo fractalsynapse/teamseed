@@ -5,6 +5,7 @@ import { invalid, membershipPage, type Executor, type PageInput } from '../../ac
 import type { Principal } from '../../access/src/principal.ts';
 import { filterEvidence, type Evidence } from '../../governance/src/argument-records.ts';
 import { commitIntent } from '../../runtime/src/idempotency.ts';
+import { appendWorkEvent } from '../../runtime/src/work-events.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
 import { admittedVersions, readMeasure } from './records.ts';
 
@@ -89,6 +90,8 @@ export function recordObservation(pool: Pool, actor: Principal, measureId: strin
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
       [`obs_${randomUUID()}`, measureId, book.id, edition.id, input.value, target, measure.unit, cutoff, observedUtc, at, actor.id,
         grant?.sponsorId ?? null, grant?.id ?? null, JSON.stringify(input.evidence)]);
+      await appendWorkEvent(transaction, actor.workspaceId, actor.id, { event: 'observation.recorded', documentId: book.id,
+        sponsorId: grant?.sponsorId, target: { kind: 'observation', id: row.id, versionId: edition.id }, result: 'recorded' });
       return projectObservation(transaction, actor, row);
     },
   });

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { inTransaction } from './postgres.ts';
 import { OperationProblem } from './problem.ts';
+import { appendWorkEvent, type WorkEvent } from './work-events.ts';
 
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 type Intent = {
@@ -31,6 +32,7 @@ export class IdempotencyConflict extends OperationProblem {
 export async function commitIntent<Result extends Json>(pool: Pool, intent: Intent, actions: {
   authorize: (transaction: PoolClient, replay?: Result) => Promise<void>;
   execute: (transaction: PoolClient) => Promise<Result>;
+  workEvent?: (result: Result) => WorkEvent | undefined;
 }): Promise<Result> {
   const key = [intent.workspaceId, intent.actorId, intent.operationId, intent.targetId, intent.idempotencyKey];
   const digest = digestJson(intent.normalizedInput);
@@ -51,6 +53,8 @@ export async function commitIntent<Result extends Json>(pool: Pool, intent: Inte
     }
 
     const result = await actions.execute(transaction);
+    const event = actions.workEvent?.(result);
+    if (event) await appendWorkEvent(transaction, intent.workspaceId, intent.actorId, event);
     await transaction.query(`
       INSERT INTO idempotent_writes (workspace_id, actor_id, operation_id, target_id, idempotency_key, request_digest, result)
       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)

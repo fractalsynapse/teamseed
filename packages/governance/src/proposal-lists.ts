@@ -2,7 +2,7 @@ import type { Principal } from '../../access/src/principal.ts';
 import { selectRecordAuthority } from '../../access/src/agent-grants.ts';
 import { membershipPage, type PageInput } from '../../access/src/membership/records.ts';
 import { proposalDiscussionPath } from '../../contracts/src/site.ts';
-import { readBooks } from '../../knowledge/src/books.ts';
+import { readBooks, type BookSnapshot } from '../../knowledge/src/books.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
 import { canReadProposal, canWriteProposal, isProposalAuthor, projectProposal, readProposalContext, proposalReviewPath, selectProposals,
   type Executor, type ProposalRow, type ProposalState } from './proposal-records.ts';
@@ -30,6 +30,14 @@ export async function listProposals(db: Executor, actor: Principal, input: PageI
     }
     return visible.slice(0, limit);
   });
+}
+
+export async function listSponsoredDrafts(db: Executor, actor: Principal, snapshot: BookSnapshot) {
+  const { rows } = await db.query<ProposalRow>(`${selectProposals}
+    JOIN proposal_candidates c ON c.proposal_id = p.id AND c.version_id = p.candidate_version_id
+    WHERE p.workspace_id = $1 AND p.sponsor_id = $2 AND p.state = 'draft' AND p.document_id = ANY($3::text[])
+    ORDER BY c.saved_at DESC, p.id COLLATE "C" DESC LIMIT 8`, [actor.workspaceId, actor.id, [...snapshot.books.keys()]]);
+  return rows.filter((row) => snapshot.exact(row.document_id, row.candidate_version_id)).map(projectProposal);
 }
 
 type NoteRow = { id: string; candidate_version_id: string; author_id: string; notes: string; created_at: Date };

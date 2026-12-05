@@ -1,0 +1,72 @@
+---
+import WorkspaceLayout from '../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
+import AccountNav from '../../../../../../packages/ui/src/work/AccountNav.astro';
+import CollectionPager from '../../../../../../packages/ui/src/work/CollectionPager.astro';
+import { RecordCommand } from '../../../../../../packages/ui/src/work/RecordCommand.tsx';
+import { membershipTime } from '../../../../../../packages/ui/src/work/membership-labels.ts';
+import { noticeLabels } from '../../../../../../packages/ui/src/work/notice-labels.ts';
+import '../../../../../../packages/ui/src/work/record-command.css';
+import { csrfForRequest } from '../../../../../../packages/access/src/browser-sessions.ts';
+import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
+import { expandPath } from '../../../../../../packages/contracts/src/path.ts';
+import type { listNotices } from '../../../../../../packages/workspace/src/notices.ts';
+import { apiEndpoint, fetchOperation } from '../../../api-client.ts';
+import { workspaceEntry } from '../../../workspace-entry.ts';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const entry = await workspaceEntry(Astro.request, Astro.url);
+if (entry.redirect) return Astro.redirect(entry.redirect);
+if (!entry.account) return Astro.rewrite('/404');
+const { account } = entry;
+const csrf = csrfForRequest(Astro.request) ?? '';
+const path = sitePath('notices');
+const unread = Astro.url.searchParams.get('view') === 'unread';
+const cursor = Astro.url.searchParams.get('cursor');
+const filter = new URLSearchParams(unread ? { view: 'unread' } : {});
+const query = new URLSearchParams({ limit: '15', ...(cursor ? { cursor } : {}) });
+let page: Awaited<ReturnType<typeof listNotices>> | undefined;
+let items = [] as Awaited<ReturnType<typeof listNotices>>['items'];
+for (;;) {
+  const response = await fetchOperation(Astro.request, 'listNotices', {}, query);
+  if (!response.ok) break;
+  page = await response.json() as Awaited<ReturnType<typeof listNotices>>;
+  items = unread ? page.items.filter((notice) => !notice.readAt) : page.items;
+  if (items.length || !page.nextCursor) break;
+  query.set('cursor', page.nextCursor);
+}
+---
+<WorkspaceLayout title="Notices" displayName={account.displayName} capabilities={account.capabilities}>
+  <header class="notices-heading"><h1>Notices</h1><a class="secondary-action" href={`${sitePath('account')}#notice-preferences`}>Notice preferences</a></header>
+  <AccountNav agents={account.capabilities.includes('agents:manage')} />
+  <section class="notice-panel" aria-label="Notice list">
+    <nav class="notice-views" aria-label="Notices filters">
+      <a href={path} aria-current={!unread ? 'page' : undefined}>All notices</a>
+      <a href={`${path}?view=unread`} aria-current={unread ? 'page' : undefined}>Unread</a>
+    </nav>
+    {!page ? <p role="status">Notices are temporarily unavailable.</p> : items.length ? <ul>{items.map((item) => <li class:list={{ unread: !item.readAt }}>
+      <div><p>{noticeLabels[item.topic]} · <time datetime={item.createdAt}>{membershipTime(item.createdAt)}</time></p>
+        <a href={item.path}>{item.title}</a></div>
+      {!item.readAt && <div class="notice-actions"><span>Unread</span>
+        <RecordCommand client:load endpoint={expandPath(apiEndpoint('markNoticeRead'), { noticeId: item.id })} {csrf} actions={[{ label: 'Mark read' }]} />
+      </div>}
+    </li>)}</ul> : <p>{unread ? 'No unread notices.' : 'No notices for your enabled topics.'}</p>}
+    {page && <CollectionPager {path} {filter} {cursor} nextCursor={page.nextCursor} label="Notice pages" />}
+  </section>
+</WorkspaceLayout>
+
+<style>
+  .notices-heading, .notice-actions, .notice-views { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  .notices-heading { justify-content: space-between; margin-bottom: 12px; }
+  .notices-heading h1 { margin: 0; }
+  .notice-panel { padding: clamp(16px, 3vw, 24px); background: var(--surface); border: 1px solid var(--divider); border-radius: 10px; }
+  .notice-views a { min-height: 44px; display: inline-flex; align-items: center; border-bottom: 3px solid transparent; }
+  .notice-views a[aria-current] { border-color: var(--primary); }
+  ul { margin: 0; padding: 0; list-style: none; }
+  li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; padding: 12px; border-top: 1px solid var(--divider); overflow-wrap: anywhere; }
+  li.unread { background: var(--subtle); border-inline-start: 3px solid var(--primary); }
+  li p { margin: 0 0 6px; color: var(--secondary); font-size: .875rem; }
+  li a { font-weight: 650; }
+  .notice-actions span { color: var(--primary); border-radius: 4px; padding: 4px 8px; background: var(--positive-tint); font-size: .875rem; }
+  .notice-actions :global(.record-command button) { border: 0; background: transparent; color: var(--link); padding: 0; min-height: 44px; text-decoration: underline; }
+  .notice-actions :global(.record-command .command-actions) { margin: 0; }
+</style>

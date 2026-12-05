@@ -84,5 +84,8 @@ export function recordProgressUpdate(pool: Pool, actor: Principal, documentId: s
         grant?.sponsorId ?? null, grant?.id ?? null]);
       return projectUpdate(row, book, input.evidence);
     },
+    workEvent: (update) => ({ event: 'progress_update.recorded', documentId, sponsorId: update.sponsorId, result: 'recorded',
+      target: { kind: 'progress_update', id: update.id, versionId: update.versionId },
+      notice: { topic: 'progress_update', title: update.title, path: update.path, capability: 'progress:read' } }),
   });
 }

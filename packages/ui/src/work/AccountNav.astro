@@ -2,7 +2,7 @@
 import { sitePath } from '../../../contracts/src/site.ts';
 interface Props { agents?: boolean }
 const { agents } = Astro.props;
-const links = [['account', 'Overview'], ['membership-request', 'Membership'], ['invitations', 'Invitations'],
+const links = [['account', 'Overview'], ['membership-request', 'Membership'], ['notices', 'Notices'], ['invitations', 'Invitations'],
   ...(agents ? [['agent-grants', 'Agent grants']] : [])];
 ---
 <nav class="account-nav" aria-label="Account">

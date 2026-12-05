@@ -1,5 +1,7 @@
 import type { Pool } from 'pg';
 import { commitIntent } from '../../runtime/src/idempotency.ts';
+import { inTransaction } from '../../runtime/src/postgres.ts';
+import { appendWorkEvent } from '../../runtime/src/work-events.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 import type { LocalConfig } from '../../runtime/src/local-config.ts';
 import type { Principal } from './principal.ts';
@@ -80,6 +82,8 @@ export async function changeIdentityConnection(pool: Pool, actor: Principal, id:
         revision = revision + 1, changed_by = $2 WHERE id = $1 RETURNING *`, [id, actor.id]);
       return project(verified);
     },
+    workEvent: (connection) => ({ event: 'identity_connection.changed', target: { kind: 'identity_connection', id: connection.id },
+      result: connection.state }),
   });
 }
 
@@ -90,10 +94,15 @@ export async function beginConnectionCheck(db: Executor, actor: Principal, id: s
   return { connectionCheckId: row.id, connectionCheckRevision: row.revision };
 }
 
-export async function reportConnectionCheck(db: Executor, actor: Principal, id: string, revision: number, passed: boolean) {
+export async function reportConnectionCheck(pool: Pool, actor: Principal, id: string, revision: number, passed: boolean) {
   if (!actor.capabilities.includes('identity:admin')) throw unavailableRecord();
-  const { rowCount } = await db.query(`UPDATE identity_connections SET checked_at = now(), check_revision = $3, check_succeeded = $4,
-    state = CASE WHEN NOT $4 AND state <> 'disabled' THEN 'failed' ELSE state END
-    WHERE id = $1 AND workspace_id = $2 AND revision = $3`, [id, actor.workspaceId, revision, passed]);
-  return rowCount === 1;
+  return inTransaction(pool, async (transaction) => {
+    const { rowCount } = await transaction.query(`UPDATE identity_connections SET checked_at = now(), check_revision = $3, check_succeeded = $4,
+      state = CASE WHEN NOT $4 AND state <> 'disabled' THEN 'failed' ELSE state END
+      WHERE id = $1 AND workspace_id = $2 AND revision = $3`, [id, actor.workspaceId, revision, passed]);
+    if (!rowCount) return false;
+    await appendWorkEvent(transaction, actor.workspaceId, actor.id, { event: 'identity_connection.checked',
+      target: { kind: 'identity_connection', id }, result: passed ? 'verified' : 'failed' });
+    return true;
+  });
 }

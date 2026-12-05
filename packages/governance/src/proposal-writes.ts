@@ -4,6 +4,8 @@ import { requireActiveGrant, selectRecordAuthority, type GrantAuthority } from '
 import type { Principal } from '../../access/src/principal.ts';
 import { readBooks, shareEditionForGovernance, type Book, type BookSnapshot } from '../../knowledge/src/books.ts';
 import { commitIntent } from '../../runtime/src/idempotency.ts';
+import { appendWorkEvent } from '../../runtime/src/work-events.ts';
+import { proposalDiscussionPath } from '../../contracts/src/site.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 import { canReadProposal, canWriteProposal, isProposalAuthor, projectProposal, proposalById, type ProposalRow } from './proposal-records.ts';
 
@@ -81,7 +83,11 @@ export async function createProposal(pool: Pool, actor: Principal, input: NewPro
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
       [id, actor.workspaceId, book.id, input.baseVersionId, input.candidateVersionId, title, rationale, actor.id, grant?.sponsorId ?? null, grant?.id ?? null]);
       await recordCandidate(transaction, row, actor, grant);
-      return projectProposal(row);
+      const proposal = projectProposal(row);
+      await appendWorkEvent(transaction, actor.workspaceId, actor.id, { event: 'proposal.candidate_saved', result: 'draft',
+        target: { kind: 'proposal', id, versionId: row.candidate_version_id }, documentId: book.id, sponsorId: grant?.sponsorId,
+        ...(grant ? { notice: { topic: 'proposal', title: proposal.title, path: proposal.reviewPath, recipientId: grant.sponsorId } } : {}) });
+      return proposal;
     },
   });
 }
@@ -118,7 +124,11 @@ export async function replaceCandidate(pool: Pool, actor: Principal, id: string,
         rationale = $3, base_version_id = $4, revision = revision + 1 WHERE id = $1 RETURNING *`, [id, input.candidateVersionId, rationale, base]);
       await recordCandidate(transaction, updated, actor, grant);
       if (updated.state === 'deliberation') await openCandidateDiscussion(transaction, updated);
-      return projectProposal(updated);
+      const proposal = projectProposal(updated);
+      await appendWorkEvent(transaction, actor.workspaceId, actor.id, { event: 'proposal.candidate_replaced', result: proposal.state,
+        target: { kind: 'proposal', id, versionId: proposal.candidateVersionId }, documentId: book.id, sponsorId: grant?.sponsorId,
+        ...(grant ? { notice: { topic: 'proposal', title: proposal.title, path: proposal.reviewPath, recipientId: grant.sponsorId } } : {}) });
+      return proposal;
     },
   });
 }
@@ -148,7 +158,13 @@ export async function reviewProposal(pool: Pool, actor: Principal, id: string, c
       if (state === 'deliberation') await openCandidateDiscussion(transaction, row);
       if (submit) await shareEditionForGovernance(transaction, book.id, row.candidate_version_id, false);
       const { rows: [updated] } = await transaction.query<ProposalRow>('UPDATE proposals SET state = $2, revision = revision + 1 WHERE id = $1 RETURNING *', [id, state]);
-      return projectProposal(updated);
+      const proposal = projectProposal(updated);
+      await appendWorkEvent(transaction, actor.workspaceId, actor.id, { event: 'proposal.review_stage_changed', result: state,
+        target: { kind: 'proposal', id, versionId: proposal.candidateVersionId }, documentId: book.id,
+        notice: { topic: 'proposal', title: proposal.title,
+          path: state === 'deliberation' ? proposalDiscussionPath(id, proposal.candidateVersionId) : proposal.reviewPath,
+          ...(submit ? { capability: 'proposals:review' } : notes ? { recipientId: row.sponsor_id ?? row.created_by } : { capability: 'proposals:read' }) } });
+      return proposal;
     },
   });
 }

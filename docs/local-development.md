@@ -64,3 +64,17 @@ Run the delivery recovery check only against its dedicated acceptance project. U
 ```sh
 TEAMSEED_INQUIRY_RECOVERY_PROJECT=teamseed-acceptance node --test --test-name-pattern 'during local mail' tests/acceptance/inquiries.test.ts
 ```
+
+## Verify notice delivery after restart
+
+Set `TEAMSEED_NOTICE_DELIVERY=0` when recreating the app to pause in-app notice delivery. Reports and their Audit entries are still saved. Recreate the app with `TEAMSEED_NOTICE_DELIVERY=1` to publish queued notices. A participant’s topic preferences and per-notice read times persist separately. [Notice contract](../packages/workspace/specs/notices.yaml)
+
+On an isolated acceptance project with matching local port variables, run the same browser case before and after enabling delivery. Use a distinct report title for each run.
+
+```sh
+export TEAMSEED_ACCEPTANCE_NOTICE_TITLE="Queued report $(date +%s)"
+TEAMSEED_NOTICE_DELIVERY=0 docker compose -p teamseed-acceptance up --no-deps --wait app
+TEAMSEED_ACCEPTANCE_NOTICE_MODE=disabled npx playwright test notices.spec.ts --project desktop --grep 'queued report'
+TEAMSEED_NOTICE_DELIVERY=1 docker compose -p teamseed-acceptance up --no-deps --wait app
+TEAMSEED_ACCEPTANCE_NOTICE_MODE=enabled npx playwright test notices.spec.ts --project desktop --grep 'queued report'
+```

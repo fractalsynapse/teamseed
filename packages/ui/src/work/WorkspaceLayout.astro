@@ -14,6 +14,7 @@ const administrative = capabilities?.some((ability) => ability.endsWith(':admin'
     <a href={sitePath('workspace')} class="teamseed-brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span> Teamseed</a>
     <span class="workspace-name">Fractal Synapse</span>
     {can('workspace:read') && <a class="work-search" href={sitePath('search')} aria-current={current('search')}>Search</a>}
+    {can('account:read') && <a class="work-notices" href={sitePath('notices')} aria-current={current('notices')}>Notices</a>}
     <a class="account-link" href={sitePath('account')} aria-current={current('account')} aria-label={displayName ? `Account for ${displayName}` : 'Account'}>
       {displayName ? <><span class="member" aria-hidden="true">{initials}</span><span class="member-name">{displayName}</span></> : 'Account'}
     </a>
@@ -42,9 +43,10 @@ const administrative = capabilities?.some((ability) => ability.endsWith(':admin'
   .mark i:nth-child(4) { transform: rotate(180deg); }
   .workspace-name { color: var(--secondary); border-left: 1px solid var(--divider); padding-left: 16px; font-size: .875rem; }
   .member { border-radius: 50%; background: var(--subtle); color: var(--primary); padding: 8px; font-weight: 650; }
-  .export-action, .account-link, .work-search { font-size: .875rem; }
+  .export-action, .account-link, .work-search, .work-notices { font-size: .875rem; }
   .account-link { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; font-weight: 650; }
   .work-search { margin-left: auto; }
+  .workspace-name + .work-notices { margin-left: auto; }
   .workspace-name + .account-link { margin-left: auto; }
   .workspace { display: grid; grid-template-columns: 214px minmax(0, 1fr); min-height: calc(100svh - 64px); }
   .work-nav { display: grid; align-content: start; gap: 8px; padding: 24px 16px; background: var(--subtle); border-right: 1px solid var(--divider); }
@@ -53,7 +55,7 @@ const administrative = capabilities?.some((ability) => ability.endsWith(':admin'
   main { width: min(100%, 1440px); min-width: 0; margin-inline: auto; padding: clamp(24px, 3.2vw, 48px); }
   @media (max-width: 800px) {
     .workspace { display: block; }
-    .work-header { min-height: 48px; padding-inline: 16px; }
+    .work-header { min-height: 48px; padding-inline: 16px; flex-wrap: wrap; gap: 6px 12px; }
     .work-nav { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 0 8px; border-right: 0; border-bottom: 1px solid var(--divider); }
     .workspace-name, .member-name { display: none; }
     main { padding: 24px 16px; }

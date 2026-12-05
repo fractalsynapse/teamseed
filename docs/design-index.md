@@ -625,12 +625,14 @@ Account owns sign-in links and notice preferences. Provider proof follows [Sign 
 
 #### notices
 
-**Notices** · `/work/account/notices` · `participant` / `signed_in` · [Sitemap](sitemap.yaml#L223)
+**Notices** · `/work/account/notices` · `participant` / `signed_in` · [Sitemap](sitemap.yaml#L243)
+
+Show delivered notices under the participant's selected topics and current record access. Open the saved target directly and handle read status on the same row. [Notice preferences](#account) · [Delivery recovery](local-development.md#verify-notice-delivery-after-restart)
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
-| [`GET /api/v1/account/notices`](openapi.yaml#L540) · `listNotices` | Browser only |
-| [`POST /api/v1/account/notices/{noticeId}/read`](openapi.yaml#L564) · `markNoticeRead` | Browser only |
+| [`GET /api/v1/account/notices`](openapi.yaml#L684) · `listNotices` | Browser only |
+| [`POST /api/v1/account/notices/{noticeId}/read`](openapi.yaml#L708) · `markNoticeRead` | Browser only |
 
 **Mockups**
 

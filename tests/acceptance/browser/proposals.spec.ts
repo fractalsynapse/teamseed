@@ -50,7 +50,11 @@ test('a scoped agent hands the exact candidate to its sponsor and a reviewer ret
     expect(agentRead.structuredContent).toEqual({ ok: true, result: await httpRead.json() });
     expect((await member.request.get(detailPath)).status()).toBe(404);
     expect((await member.request.get(versionPath(saved.id))).status()).toBe(404);
-    await signIn(sponsor, proposal.reviewPath);
+    await signIn(sponsor, '/work');
+    const candidate = sponsor.getByRole('link', { name: 'Supplier onboarding review', exact: true })
+      .and(sponsor.locator(`a[href="${proposal.reviewPath}"]`));
+    await expect(candidate).toHaveAttribute('href', proposal.reviewPath);
+    await candidate.click();
     await expect(sponsor.getByRole('heading', { name: 'Review proposal' })).toBeVisible();
     await expect(sponsor.getByRole('heading', { name: 'Application follow-up', exact: true })).toBeVisible();
     await sponsor.getByRole('link', { name: 'Full document' }).click();
@@ -59,6 +63,11 @@ test('a scoped agent hands the exact candidate to its sponsor and a reviewer ret
     await expect(sponsor.getByText('In review', { exact: true })).toBeVisible();
 
     await signIn(reviewer, proposal.reviewPath, 'operator');
+    const eventsResponse = await reviewer.request.get('/api/v1/admin/audit?limit=100');
+    expect(eventsResponse.status()).toBe(200);
+    const handoffEvents = (await eventsResponse.json()).items;
+    expect(handoffEvents).toContainEqual(expect.objectContaining({ event: 'proposal.candidate_saved', actorId: 'sponsored-drafter',
+      onBehalfOfId: 'employee-author', target: { kind: 'proposal', id: proposal.id, versionId: saved.id } }));
     await reviewer.getByText('Request changes', { exact: true }).click();
     await reviewer.getByLabel('Review note').fill('Keep the observation date next to the governing target.');
     await reviewer.getByRole('button', { name: 'Record review note' }).click();

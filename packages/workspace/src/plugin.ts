@@ -3,11 +3,16 @@ import type { Pool } from 'pg';
 import type { Principal } from '../../access/src/principal.ts';
 import { sitePath } from '../../contracts/src/site.ts';
 import { readBooks } from '../../knowledge/src/books.ts';
+import { supplierFixture } from '../../knowledge/src/fixtures.ts';
 import { searchBooks } from '../../knowledge/src/library.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
-import { listProposals } from '../../governance/src/proposal-lists.ts';
+import { pollTask } from '../../runtime/src/poll-task.ts';
+import type { OperationInput } from '../../runtime/src/operations.ts';
+import { projectPendingNotices } from '../../runtime/src/work-events.ts';
+import { listProposals, listSponsoredDrafts } from '../../governance/src/proposal-lists.ts';
 import { ballotPriorities } from '../../governance/src/ballot-priorities.ts';
 import { getTeam, pageTeams } from './teams.ts';
+import { getNoticePreferences, listNotices, markNoticeRead, saveNoticePreferences, type NoticePreferences } from './notices.ts';
 
 type SearchQuery = Parameters<typeof searchBooks>[2];
 
@@ -25,32 +30,37 @@ export async function workHome(pool: Pool, principal: Principal) {
     kind: 'draft', title: edition.content.title, targetId: book.id, versionId: edition.id, dueAt: null,
     path: sitePath('document-version', { documentId: book.id, versionId: edition.id }),
   }));
-  const reviewTasks = review?.items.map((proposal) => ({ kind: 'proposal_review', title: proposal.title,
-    targetId: proposal.id, versionId: proposal.candidateVersionId, dueAt: null, path: proposal.reviewPath })) ?? [];
-  return { tasks: [...ballots, ...reviewTasks, ...draftTasks], resumePath: ballots[0]?.path ?? draftTasks[0]?.path ?? null };
+  const sponsored = snapshot && principal.capabilities.includes('proposals:draft') ? await listSponsoredDrafts(pool, principal, snapshot) : [];
+  const reviewTasks = [...sponsored, ...(review?.items ?? [])].map((proposal) => ({ kind: 'proposal_review', title: proposal.title,
+    targetId: proposal.id, versionId: proposal.candidateVersionId, dueAt: null, path: proposal.reviewPath }));
+  const tasks = [...ballots, ...reviewTasks, ...draftTasks];
+  return { tasks, resumePath: tasks[0]?.path ?? null };
 }
 
 export const workspacePlugin = {
   inject: ['teamseedOperations', 'teamseedPool'],
   apply(ctx: Context) {
     const pool = ctx.teamseedPool;
-    ctx.effect(() => ctx.teamseedOperations.register('getWorkHome', (_input, principal) => {
-      if (!principal) throw unavailableRecord();
-      return workHome(pool, principal);
-    }));
-    ctx.effect(() => ctx.teamseedOperations.register('listTeams', ({ query }, principal) => {
-      if (!principal) throw unavailableRecord();
-      return pageTeams(pool, principal, query);
-    }));
-    ctx.effect(() => ctx.teamseedOperations.register('getTeam', ({ path }, principal) => {
-      if (!principal) throw unavailableRecord();
-      return getTeam(principal, String(path.teamId));
-    }));
-    ctx.effect(() => ctx.teamseedOperations.register('search', ({ query }, principal) => {
-      if (!principal) throw unavailableRecord();
+    function register(id: string, handle: (input: OperationInput, principal: Principal, key: string) => unknown) {
+      ctx.effect(() => ctx.teamseedOperations.register(id, (input, principal) => {
+        if (!principal) throw unavailableRecord();
+        return handle(input, principal, String(input.header['Idempotency-Key'] ?? ''));
+      }));
+    }
+    register('getWorkHome', (_input, principal) => workHome(pool, principal));
+    register('listTeams', ({ query }, principal) => pageTeams(pool, principal, query));
+    register('getTeam', ({ path }, principal) => getTeam(principal, String(path.teamId)));
+    register('search', ({ query }, principal) => {
       const input = query as SearchQuery;
       if (input.teamId) getTeam(principal, input.teamId);
       return searchBooks(pool, principal, input, new Date());
-    }));
+    });
+    register('getNoticePreferences', (_input, principal) => getNoticePreferences(pool, principal));
+    register('saveNoticePreferences', ({ body }, principal, key) => saveNoticePreferences(pool, principal, body as NoticePreferences, key));
+    register('listNotices', ({ query }, principal) => listNotices(pool, principal, query));
+    register('markNoticeRead', ({ path }, principal, key) => markNoticeRead(pool, principal, String(path.noticeId), key));
+    const workspaceId = supplierFixture().workspace;
+    if (process.env.TEAMSEED_NOTICE_DELIVERY !== '0') ctx.effect(() => pollTask(() => projectPendingNotices(pool, workspaceId),
+      () => console.error('The local notice queue could not be read.')));
   },
 };

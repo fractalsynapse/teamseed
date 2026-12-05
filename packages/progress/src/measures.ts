@@ -77,5 +77,7 @@ export function createMeasure(pool: Pool, actor: Principal, strategyId: string, 
       [`measure_${randomUUID()}`, strategyId, title, unit, actor.id, grant?.sponsorId ?? null, grant?.id ?? null]);
       return projectMeasure(measure, await progressBooks(transaction, actor, 'progress:manage', at));
     },
+    workEvent: (measure) => ({ event: 'measure.registered', documentId: strategyId, sponsorId: grant?.sponsorId,
+      target: { kind: 'measure', id: measure.id, versionId: measure.strategyVersionId }, result: 'registered' }),
   });
 }
