@@ -14,12 +14,14 @@ The HTTP intake reuses the same-origin browser proof and idempotency patterns. A
 
 ## Exact revision
 
-The patch’s SHA-256 is `eb209e352a0f59f7a9359518bd903595fb50c214848f967485a70b81f504da16`. Applying the three P4 patches in sequence produces this candidate.
+The local review branch `codex/teamseed-p4-contract-review` contains candidate `fc3e81da160f8b120dcb04e7c365942e08b18ce3`. It applies the three P4 patches in sequence and bumps the shared version to `0.4.0-draft`. The inquiry patch’s SHA-256 is `eb209e352a0f59f7a9359518bd903595fb50c214848f967485a70b81f504da16`. The implementation branch still uses the approved `709936c` lock.
 
 | Contract | Candidate SHA-256 |
 | --- | --- |
-| Sitemap | `c0323b1a78e21bd3c305665dec3380e1fe574120f6f122cf49668672d53a20b5` |
-| OpenAPI | `39e310d6d00cd7275ffe33165dd761ca86b1a44d739b11d29f5fbf99ba519e29` |
-| MCP | `de0ecc92d9f8b93203a9dc9ef880aa35cf8b1a07c59afa64b1b61ea1f636d0db` |
+| Sitemap | `9afe85e620316b3e552a10637abacfbb2ddec5de7cccc68f0d695fc2a47a39c1` |
+| OpenAPI | `418815bd668a1f5c0bf40c44922ee3c61de4a590d900bb5a926ba33043fb6a35` |
+| MCP | `103c55116e8dd86950ad19c78e28116427711411a61c2aafb346bfc435dff5d9` |
 
-The patches apply in order, and the resulting contracts load together. Payload checks cover a name-and-email investor inquiry, a contact inquiry with a message, and a contact inquiry with a missing or whitespace-only message. Neither inquiry submission nor PDF download is exposed through MCP.
+The contracts load together at this revision. Payload checks cover a name-and-email investor inquiry, a contact inquiry with a nonblank message, and a recovery disposition with all four review categories. The inquiry and recovery operations use browser authority. The prospectus download is public and has no MCP binding. Existing operation IDs, route paths, and MCP bindings remain in place. [Projection compatibility](membership-projection-contract-draft.md#review-boundary) · [Recovery review](identity-recovery-contract-draft.md#exact-revision)
+
+Maintainer approval applies to the exact commit above. Until then, the active lock remains the implementation and rollback baseline. The review commit changes only the three contract files. Projection backfill, proof storage, and inquiry delivery are implementation work after approval.
