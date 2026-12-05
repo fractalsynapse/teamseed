@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdtempDisposable } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import type { Principal } from '../../access/src/principal.ts';
 import { listAuditEvents } from '../../governance/src/argument-audit.ts';
+import { localArtifacts } from '../../knowledge/src/artifacts.ts';
 import { readBooks, type DocumentType, type EditionContent } from '../../knowledge/src/books.ts';
+import { createExports } from '../../knowledge/src/exports.ts';
 import { createPool } from '../../runtime/src/postgres.ts';
 import { createPublicationPreview, getPublicationPreview, listPublications, publishEdition, withdrawEdition } from '../src/publication-writes.ts';
 import { listPublicRecords, openPublicRecord } from '../src/public-records.ts';
@@ -108,6 +113,61 @@ test('publication pins exact text and requires fresh review after effectiveness,
     const audit = await listAuditEvents(pool, actor, {});
     assert.equal(audit.items[0].target.versionId, v4.versionId);
     assert.equal(audit.items[0].reason, withdrawal.reason);
+  } finally {
+    await pool.end();
+  }
+});
+
+test('the workspace pack follows effectiveness and keeps exact saved bytes through public withdrawal', async (context) => {
+  const pool = createPool();
+  try {
+    const { actor, workspaceId, book, version, publish } = await scenario(pool);
+    const reader = { ...actor, capabilities: ['knowledge:read', 'knowledge:export'] };
+    const documentId = await book('supplier', 'strategy');
+    const v3 = await version(documentId, 3, {}, at(-10));
+    const v4 = await version(documentId, 4, { bodyMarkdown: '## Scope\n\nReview applications within 10 business days.' }, at(10));
+    const slug = 'supplier-onboarding';
+    await publish(v3, slug, at(0));
+
+    await using directory = await mkdtempDisposable(join(tmpdir(), 'teamseed-publication-export-'));
+    const packs = createExports(pool, localArtifacts(directory.path), (id) => ({
+      downloadPath: `/api/v1/knowledge-exports/${id}/file`, resourceUri: `teamseed://knowledge-exports/${id}`,
+    }));
+    const clock = context.mock.timers;
+    clock.enable({ apis: ['Date'], now: at(0) });
+    const firstKey = randomUUID();
+    const original = await packs.create(reader, [documentId], firstKey);
+    const saved = await packs.read(reader, original.exportId);
+    assert.equal(saved.editions[0].versionId, v3.versionId);
+    assert.match(saved.markdown, /15 business days/);
+    assert.ok(saved.markdown.includes(`teamseed://documents/${documentId}/versions/${v3.versionId}`));
+
+    async function assertCurrentPack(minute: number) {
+      clock.setTime(at(minute).getTime());
+      const receipt = await packs.create(reader, [documentId], randomUUID());
+      const snapshot = await packs.read(reader, receipt.exportId);
+      assert.equal(snapshot.receipt.asOf, at(minute).toISOString());
+      assert.equal(snapshot.editions[0].versionId, v4.versionId);
+      assert.match(snapshot.markdown, /10 business days/);
+      assert.ok(snapshot.markdown.includes(`teamseed://documents/${documentId}/versions/${v4.versionId}`));
+    }
+
+    await assertCurrentPack(10);
+    assert.equal((await openPublicRecord(pool, workspaceId, slug)).versionId, v3.versionId);
+    const published = await publish(v4, slug, at(12));
+    await assertCurrentPack(12);
+    assert.equal((await openPublicRecord(pool, workspaceId, slug)).versionId, v4.versionId);
+    await withdrawEdition(pool, actor, published.id, { versionId: v4.versionId, reason: 'Withdraw test edition.' }, randomUUID(), at(15));
+    await assertCurrentPack(15);
+    await assert.rejects(openPublicRecord(pool, workspaceId, slug), { status: 404 });
+    assert.equal((await openPublicRecord(pool, workspaceId, slug, v3.versionId)).versionId, v3.versionId);
+
+    assert.deepEqual(await packs.create(reader, [documentId], firstKey), original);
+    assert.deepEqual(await packs.read(reader, original.exportId), saved);
+    const download = await packs.download(reader, original.exportId);
+    const bytes = Buffer.from(await download.arrayBuffer());
+    assert.deepEqual(bytes, Buffer.from(saved.markdown));
+    assert.equal(createHash('sha256').update(bytes).digest('hex'), original.sha256);
   } finally {
     await pool.end();
   }

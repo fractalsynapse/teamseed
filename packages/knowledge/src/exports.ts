@@ -74,7 +74,7 @@ export function createExports(pool: Pool, artifacts: ArtifactStore, locations: (
   return {
     create(principal: Principal, selected: string[] | undefined, idempotencyKey: string) {
       const selection = selected ? [...selected].sort() : undefined;
-      return commitIntent(pool, {
+      return commitIntent<ExportReceipt>(pool, {
         workspaceId: principal.workspaceId, actorId: principal.id, operationId: 'createKnowledgeExport', targetId: principal.workspaceId,
         idempotencyKey, normalizedInput: { documentIds: selection ?? null },
       }, {
