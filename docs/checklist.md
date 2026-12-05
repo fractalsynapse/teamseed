@@ -6,11 +6,11 @@ Track implementation against the [phased plan](plan.md). Each task ID matches a 
 
 | Field | Current state |
 | --- | --- |
-| Next task | **P5.2** After exact approval, lock the reviewed contracts and implement candidate history, rebasing, argument search and ranking, passage anchors, upvotes, threads, revisions, and thread moderation. Required acceptance includes authorized reads of earlier candidates and exact argument revisions. |
+| Next task | **P5.2** Implement candidate history and rebasing under the approved contracts, followed by argument search and ranking, passage anchors, upvotes, threads, revisions, and moderation. Verify authorized reads of earlier candidates and exact argument revisions. |
 | Last verified implementation revision | `c764fe3` |
 | Active branch or worktree | `codex/teamseed-p4-membership-and-authority` |
 | Compose project and fixture | `teamseed-p5-verification` on ports 14331, 18101, and 18102 for focused checks. A fresh `teamseed-p5-moderation-acceptance` on ports 14330, 18099, and 18100 ran the browser regression suite with the local Platfolio broker and proposal author, sponsor, and operator fixtures. The prior `teamseed-p5-review` volumes were retained. [Supplier onboarding](../fixtures/supplier-onboarding.json) |
-| Blocker or approval in progress | Human approval is pending on `3867572bdb90fe943ef9dd93790a160b88c0923a`. The locked argument operations have local acceptance evidence. Production activity feeds and a binding membership-level mapping remain outside local evidence. The public Platfolio URL still has an external TLS verification issue. [P5 contract review](p5-deliberation-contract-review.md) · [Active lock](contract-lock.json) |
+| Blocker or approval in progress | The maintainer approved `3867572bdb90fe943ef9dd93790a160b88c0923a` and P5.2 implementation can proceed. Production activity feeds and a binding membership-level mapping remain outside local evidence. The public Platfolio URL still has an external TLS verification issue. [P5 contract review](p5-deliberation-contract-review.md) · [Active lock](contract-lock.json) |
 
 At the start of a session, read the latest handoff and confirm the branch, effective lock, and Compose project. Before pausing, update the next task, revision, environment, and blocker above. Link evidence in the log below. For unfinished work, include the exact next command or step and any retained containers or volumes needed to reproduce it. Keep credentials within the local secret configuration.
 

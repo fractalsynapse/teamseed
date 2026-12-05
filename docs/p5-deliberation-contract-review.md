@@ -1,6 +1,6 @@
 # P5 contract review · Candidate history and deliberation
 
-The proposed revision is `3867572bdb90fe943ef9dd93790a160b88c0923a` on `codex/teamseed-p5-contract-review`. It changes the three interface files to `0.5.0-draft`. The implementation branch continues to use the approved `fc3e81d` baseline. Review the exact changes with `git diff fc3e81d 3867572 -- docs/sitemap.yaml docs/openapi.yaml docs/mcp.yaml`.
+The maintainer approved revision `3867572bdb90fe943ef9dd93790a160b88c0923a` on December 5, 2026. The three files are locked at `0.5.0-draft`. Review the exact changes with `git diff fc3e81d 3867572 -- docs/sitemap.yaml docs/openapi.yaml docs/mcp.yaml`. [Contract lock](contract-lock.json)
 
 | Workflow | Page and UI behavior | Proposed HTTP and MCP behavior |
 | --- | --- | --- |
