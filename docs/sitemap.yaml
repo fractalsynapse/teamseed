@@ -1,6 +1,6 @@
 # Design draft. Teamseed browser routes and shared contract approval.
 contract: teamseed.sitemap
-version: 0.1.0-draft
+version: 0.2.0-draft
 governance:
   state: draft
   appliesTo: [sitemap.yaml, openapi.yaml, mcp.yaml]
@@ -115,6 +115,7 @@ routes:
     role: visitor
     access: public
     operations: [listPublicRecords]
+    roleNotes: Public export uses current public editions at its cutoff. The workspace export operations use signed-in scope.
   public-edition:
     label: Published record
     path: /record/{slug}
@@ -182,7 +183,8 @@ routes:
     operations: [getSession, getWorkHome, listTeams]
     roleNotes: >-
       Show a scoped next action in a pending account. Active participants see only tasks they can act on. Link
-      directly to the relevant ballot, proposal, or action.
+      directly to the relevant ballot, proposal, or action. The signed-in header's Export action opens the
+      Knowledge export flow with all authorized approved editions in force selected.
   team:
     label: Team
     path: /work/teams/{teamId}
@@ -245,8 +247,12 @@ routes:
     parent: workspace
     role: participant
     access: record_policy
-    operations: [listDocuments]
+    operations: [listDocuments, createKnowledgeExport, getKnowledgeExport, downloadKnowledgeExport]
     primaryAction: {label: New document, to: document-new}
+    roleNotes: >-
+      Use /work/knowledge?export={exportId} to reopen an authorized saved preview. Show the cutoff and exact
+      edition manifest and stream the same saved Markdown on download or retry. If pack access changes, offer a
+      fresh export under the reader's current permissions.
   document-new:
     label: New document
     path: /work/knowledge/new
@@ -269,6 +275,7 @@ routes:
     role: participant
     access: record_policy
     operations: [getDocumentVersion, compareDocumentVersions, listMeasures, createPublicationPreview]
+    roleNotes: An effective strategy edition can open the Knowledge export flow with that document selected.
     navigation: false
   document-revision:
     label: Propose revision
@@ -391,10 +398,11 @@ routes:
     parent: measures
     role: participant
     access: record_policy
-    operations: [getMeasure, listObservations, recordObservation]
+    operations: [getMeasure, listObservations, recordObservation, getObservation]
     roleNotes: >-
       Show the current target with its governing edition. Show the stored target and source edition next to each
-      historical observation. Preserve the observed date when a late entry is saved.
+      historical observation. Preserve the observed date when a late entry is saved. For an observation query
+      parameter, fetch the cited observation directly and bring it into view even when it is outside the first page.
   actions:
     label: Actions
     path: /work/progress/actions
