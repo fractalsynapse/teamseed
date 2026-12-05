@@ -2,16 +2,31 @@
 import ProposalPage from '../../../../../ProposalPage.astro';
 import { proposalEntry } from '../../../../../proposal-client.ts';
 import DraftPage from '../../../../../../../../packages/ui/src/work/DraftPage.astro';
+import BallotPreparation from '../../../../../../../../packages/ui/src/work/BallotPreparation.astro';
+import ProposalLayout from '../../../../../../../../packages/ui/src/work/ProposalLayout.astro';
+import type { previewBallot } from '../../../../../../../../packages/governance/src/ballot-preparation.ts';
 import { loadDraftPage } from '../../../../../draft-page.ts';
+import { apiEndpoint, fetchOperation } from '../../../../../api-client.ts';
+import { expandPath } from '../../../../../../../../packages/contracts/src/path.ts';
+import { csrfForRequest } from '../../../../../../../../packages/access/src/browser-sessions.ts';
 
 const entry = await proposalEntry(Astro, true);
 if (entry.redirect) return Astro.redirect(entry.redirect);
 if (!entry.detail || !entry.account) return Astro.rewrite('/404');
 const replace = !entry.displaced && Astro.url.searchParams.get('tab') === 'edit' && entry.detail.actions.includes('replaceProposalCandidate');
 const { proposal, comparison } = entry.detail;
+const preparing = !entry.displaced && Astro.url.searchParams.get('tab') === 'ballot' && entry.account.capabilities.includes('ballots:manage');
+const projected = preparing ? await fetchOperation(Astro.request, 'previewBallot', { proposalId: proposal.id },
+  new URLSearchParams({ candidateVersionId: comparison.candidateVersion.id })) : undefined;
+const preview: Awaited<ReturnType<typeof previewBallot>> | undefined = projected?.ok ? await projected.json() : undefined;
+const failure = projected?.status === 409 ? (await projected.json()).message : undefined;
 const draft = replace ? await loadDraftPage(Astro.request, proposal.documentId, {
   proposalId: proposal.id, candidate: comparison.candidateVersion, base: comparison.baseVersion, rationale: proposal.rationale,
 }) : undefined;
 ---
 {draft?.editor?.proposal?.replacement ? <DraftPage title="Revise candidate" editor={draft.editor} back={{ path: proposal.reviewPath,
-  label: `Review candidate v${comparison.candidateVersion.number}` }} /> : <ProposalPage {entry} />}
+  label: `Review candidate v${comparison.candidateVersion.number}` }} />
+  : preparing ? <ProposalLayout title="Prepare ballot" displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="proposals">
+    <div class="proposal-detail"><BallotPreparation detail={entry.detail} {preview} {failure}
+      csrf={csrfForRequest(Astro.request) ?? ''} endpoint={expandPath(apiEndpoint('openBallot'), { proposalId: proposal.id })} /></div>
+  </ProposalLayout> : <ProposalPage {entry} />}

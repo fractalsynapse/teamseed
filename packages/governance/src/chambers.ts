@@ -3,8 +3,9 @@ import { scopedCapability } from '../../access/src/authority.ts';
 import { accountMemberships, listMemberships, type projectMembership } from '../../access/src/membership/memberships.ts';
 import { membershipPage, type ChamberClass, type PageInput } from '../../access/src/membership/records.ts';
 import { sitePath } from '../../contracts/src/site.ts';
+import { readBooks } from '../../knowledge/src/books.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
-import type { Executor } from './proposal-records.ts';
+import { canWriteProposal, type Executor } from './proposal-records.ts';
 
 export type ChamberMembership = ReturnType<typeof projectMembership>;
 type ChamberActivity = { target: { type: string; id: string; versionId?: string }; title: string; stateLabel: string; path: string };
@@ -48,11 +49,37 @@ async function activeRoster(db: Executor, actor: Principal, chamber: ChamberClas
   return roster;
 }
 
+async function chamberActivity(db: Executor, actor: Principal, chamber: ChamberClass): Promise<ChamberActivity[]> {
+  const at = new Date();
+  const snapshot = await readBooks(db, actor, at);
+  const readableIds = (scope: string) => [...snapshot.books.values()].filter((book) => canWriteProposal(actor, book, scope)).map(({ id }) => id);
+  const context = `FROM ballots b JOIN governance_editions rule ON rule.id = b.policy_version_id
+    JOIN governance_editions edition ON edition.id = b.candidate_version_id`;
+  const includesClass = `rule.content -> 'votingRules' -> 'chambers' @> jsonb_build_array(jsonb_build_object('class', $2::text))`;
+  type Activity = { id: string; proposal_id: string; version_id: string; title: string };
+  const [open, decided] = await Promise.all([
+    db.query<Activity>(`SELECT b.id, b.proposal_id, edition.id AS version_id, edition.content ->> 'title' AS title ${context}
+      WHERE b.document_id = ANY($1::text[]) AND ${includesClass} AND b.terminal_state IS NULL AND b.opens_at <= $3 AND b.closes_at > $3
+      ORDER BY b.closes_at, b.id LIMIT 4`, [readableIds('ballots:read'), chamber, at]),
+    db.query<Activity & { outcome: string }>(`SELECT d.id, b.proposal_id, edition.id AS version_id, edition.content ->> 'title' AS title, d.outcome
+      ${context} JOIN governance_decisions d ON d.ballot_id = b.id WHERE b.document_id = ANY($1::text[]) AND ${includesClass}
+      ORDER BY d.decided_at DESC, d.id LIMIT 4`, [readableIds('decisions:read'), chamber]),
+  ]);
+  return [
+    ...open.rows.map((item) => ({ target: { type: 'proposal', id: item.proposal_id, versionId: item.version_id },
+      title: item.title, stateLabel: 'Open', path: sitePath('ballot', { ballotId: item.id }) })),
+    ...decided.rows.map((item) => ({ target: { type: 'decision', id: item.id, versionId: item.version_id },
+      title: item.title, stateLabel: item.outcome === 'adopted' ? 'Adopted' : item.outcome === 'rejected' ? 'Rejected' : 'No quorum',
+      path: sitePath('decision', { decisionId: item.id }) })),
+  ];
+}
+
 export async function getChamber(db: Executor, actor: Principal, chamberId: string): Promise<{
   chamber: Chamber; visibleActivity: ChamberActivity[]; roster?: ChamberMembership[];
 }> {
   const chamber = (await actorChambers(db, actor)).find(({ id }) => id === chamberId);
   if (!chamber) throw unavailableRecord();
-  const roster = scopedCapability(actor, 'membership:admin', null) ? await activeRoster(db, actor, chamber.class) : undefined;
-  return { chamber, visibleActivity: [], ...(roster ? { roster } : {}) };
+  const [visibleActivity, roster] = await Promise.all([chamberActivity(db, actor, chamber.class),
+    scopedCapability(actor, 'membership:admin', null) ? activeRoster(db, actor, chamber.class) : undefined]);
+  return { chamber, visibleActivity, ...(roster ? { roster } : {}) };
 }

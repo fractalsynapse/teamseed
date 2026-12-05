@@ -28,9 +28,9 @@ export function createSandboxPrincipals(config: LocalConfig, identity: LocalIden
     const account = Object.hasOwn(localAccounts, id) ? localAccounts[id] : undefined;
     if (!account) return null;
     const capabilities = ['account:read', 'account:write', 'knowledge:read', 'knowledge:export', 'workspace:read', 'search:read', 'agents:manage'];
-    capabilities.push('proposals:read', 'arguments:read', 'arguments:post', 'chambers:read');
+    capabilities.push('proposals:read', 'arguments:read', 'arguments:post', 'chambers:read', 'ballots:read', 'ballots:cast', 'decisions:read');
     if (account.chamber === 'employee') capabilities.push('knowledge:draft', 'proposals:draft', 'proposals:submit', 'proposals:read_review');
-    if (id === 'governance-operator') capabilities.push('membership:admin', 'authority:admin', 'identity:admin', 'proposals:review', 'arguments:moderate', 'audit:read', 'policies:read', 'policies:evaluate');
+    if (id === 'governance-operator') capabilities.push('membership:admin', 'authority:admin', 'identity:admin', 'proposals:review', 'arguments:moderate', 'audit:read', 'policies:read', 'policies:evaluate', 'ballots:manage', 'ballots:finalize');
     return { id, kind: 'human', workspaceId, teamIds: account.teamIds, capabilities };
   }
 
@@ -40,7 +40,8 @@ export function createSandboxPrincipals(config: LocalConfig, identity: LocalIden
     if (localAccounts[id].chamber === 'investor') {
       const memberships = await accountMemberships(pool, principal);
       if (!memberships.some((membership) => membership.class === 'investor' && membership.state === 'active')) {
-        return { ...principal, capabilities: ['account:read', 'account:write'] };
+        const acceptedBefore = memberships.some((membership) => membership.class === 'investor' && membership.effectiveAt);
+        return { ...principal, capabilities: ['account:read', 'account:write', ...(acceptedBefore ? ['ballots:cast'] : [])] };
       }
     }
     return effectiveAuthority(pool, principal);

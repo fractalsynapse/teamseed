@@ -3,10 +3,8 @@ import WorkspaceLayout from './WorkspaceLayout.astro';
 import { CopyCitation } from './CopyCitation';
 import EditionBody from './EditionBody.astro';
 import type { PassageTarget } from './ArgumentComposer.tsx';
-import VotingPolicySummary from './VotingPolicySummary.astro';
 import { sitePath } from '../../../contracts/src/site.ts';
 import type { BookEdition } from '../../../knowledge/src/projection.ts';
-import type { VotingRules } from '../../../governance/src/voting-tally.ts';
 
 interface Props { edition: BookEdition; documentType?: string; current?: BookEdition | null; passageTargets?: PassageTarget[] }
 const { edition, documentType, current, passageTargets } = Astro.props;
@@ -32,7 +30,6 @@ const date = edition.effectiveAt ? new Intl.DateTimeFormat('en-US', { dateStyle:
     {edition.status === 'in_force' && <a href={`${sitePath('knowledge')}?${new URLSearchParams({ export: 'new', documentId: edition.documentId })}`}>Export this edition</a>}
   </nav>
   {current && current.id !== edition.id && <aside class="current-edition"><h2>Version {current.number} is in force</h2><a href={current.path}>Read the edition in force →</a></aside>}
-  {edition.votingRules && <VotingPolicySummary rules={edition.votingRules as VotingRules} title={`Voting rules · v${edition.number}`} stateLabel={status} />}
   <section class="book-surface" aria-label="Document text">
     <h2>{label} text</h2>
     <p class="byline">Version {edition.number}{date && ` · Effective ${date}`}</p>

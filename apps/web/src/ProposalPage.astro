@@ -76,6 +76,9 @@ const handoffEditions = argumentsView && composition ? [readSource(candidateVers
         <p>Prepared by {candidateVersion.authorId ?? proposal.createdBy} · <time datetime={candidateVersion.createdAt}>{membershipTime(candidateVersion.createdAt)}</time></p>
       </>}
       <p><a href={entry.historyPath}>Candidate history</a></p>
+      {proposal.ballotId && <p><a class="primary-action" href={sitePath('ballot', { ballotId: proposal.ballotId })}>Review ballot</a></p>}
+      {review && proposal.state === 'deliberation' && account.capabilities.includes('ballots:manage') &&
+        <p><a class="primary-action" href={`${proposal.reviewPath}&tab=ballot`}>Prepare ballot</a></p>}
       {review && actions.includes('sendProposalForReview') && <section class="proposal-panel" aria-label="Send this candidate for review">
         <h2>Send v{candidateVersion.number} for review</h2>
         <RecordCommand client:load endpoint={endpoint('sendProposalForReview')} {csrf} input={transition} next={proposal.reviewPath} actions={[{ label: 'Send for review' }]} />

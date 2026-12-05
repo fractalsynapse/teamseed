@@ -1,0 +1,21 @@
+---
+import type { tallyElectorate } from '../../../governance/src/voting-tally.ts';
+import { classNames } from './membership-labels.ts';
+import { outcomeLabels } from './voting-labels.ts';
+
+interface Props { title: string; tally: ReturnType<typeof tallyElectorate> }
+const { title, tally } = Astro.props;
+---
+<section class="proposal-panel" aria-label={title}>
+  <h2>{title}</h2><p><strong>{outcomeLabels[tally.outcome]}</strong></p>
+  <ul>{tally.classTallies.map((row) => <li>
+    <strong>{classNames[row.class]}</strong> · {row.castSlots} of {row.eligibleSlots} voted · {row.quorumMet ? 'Quorum met' : 'Below quorum'}
+    <p>{row.approve} approve weight · {row.reject} reject weight · {row.abstain} abstain weight</p>
+  </li>)}</ul>
+</section>
+<style>
+  h2 { margin: 0; }
+  ul { list-style: none; padding: 0; }
+  li { border-top: 1px solid var(--divider); padding-block: 10px; }
+  li p { margin: 5px 0 0; color: var(--secondary); }
+</style>

@@ -1,0 +1,26 @@
+---
+import type { projectElectorate } from '../../../governance/src/electorate.ts';
+import { classNames, membershipTime } from './membership-labels.ts';
+
+interface Props { electorate: ReturnType<typeof projectElectorate> }
+const { electorate } = Astro.props;
+const projected = electorate.status === 'projected';
+---
+<section class="proposal-panel" aria-label={projected ? 'Electorate preview' : 'Frozen electorate'}>
+  <h2>{projected ? 'Electorate preview' : 'Frozen electorate'}</h2>
+  <p>{projected ? 'Estimated from verified membership. Slots and weights freeze when voting opens.' : 'Eligible slots and weights at ballot opening.'}</p>
+  <dl>
+    {electorate.classes.map((entry) => <div>
+      <dt>{classNames[entry.class]}</dt>
+      <dd>{entry.eligibleSlots} {entry.eligibleSlots === 1 ? 'eligible slot' : 'eligible slots'} · {entry.eligibleWeight} total weight</dd>
+    </div>)}
+  </dl>
+  <time datetime={electorate.asOf}>{membershipTime(electorate.asOf)}</time>
+</section>
+<style>
+  h2 { margin: 0; }
+  p, time { color: var(--secondary); }
+  dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; border-top: 1px solid var(--divider); padding: 10px 0; }
+  dt { font-weight: 650; }
+  dd { margin: 0; }
+</style>

@@ -6,8 +6,9 @@ type Field = { name: string; label: string; kind?: 'text' | 'email' | 'textarea'
   choices?: { value: string; label: string }[]; required?: boolean; initial?: string };
 type Action = { label: string; input?: Record<string, string | number | boolean> };
 
-export function RecordCommand({ endpoint, csrf, input, next, linkReceipt, fields = [], actions, method }: {
+export function RecordCommand({ endpoint, csrf, input, next, followResultPath, linkReceipt, fields = [], actions, method }: {
   endpoint: string; csrf: string; input?: Record<string, string | number | boolean>; next?: string;
+  followResultPath?: boolean;
   linkReceipt?: { title: string; linkLabel: string; copyLabel: string; copied: string; doneLabel: string };
   fields?: Field[]; actions: Action[]; method?: string;
 }) {
@@ -28,7 +29,7 @@ export function RecordCommand({ endpoint, csrf, input, next, linkReceipt, fields
         setReceipt(new URL(result.path, window.location.origin).href);
         return;
       }
-      window.location.assign(next ?? result.nextPath ?? window.location.href);
+      window.location.assign(next ?? result.nextPath ?? (followResultPath ? result.path : undefined) ?? window.location.href);
     }, method);
   }
 

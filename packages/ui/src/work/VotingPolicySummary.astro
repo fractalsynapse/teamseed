@@ -2,8 +2,8 @@
 import type { VotingRules } from '../../../governance/src/voting-tally.ts';
 import { classNames } from './membership-labels.ts';
 
-interface Props { title: string; stateLabel: string; rules: VotingRules; exactPath?: string }
-const { title, stateLabel, rules, exactPath } = Astro.props;
+interface Props { title: string; stateLabel: string; rules: VotingRules; exactPath?: string; amendmentPath?: string }
+const { title, stateLabel, rules, exactPath, amendmentPath } = Astro.props;
 const { aggregation, multiClass, allowAbstention, effectiveTiming, tallyVisibility } = rules;
 const disclosure = { members_after_finalization: 'Members can read aggregate tallies after finalization.',
   operator_only: 'Only authorized operators can read aggregate tallies.',
@@ -31,7 +31,10 @@ const percent = new Intl.NumberFormat('en', { style: 'percent', maximumFractionD
         {' '}{percent.format(rule.quorum.basisPoints / 10000)} of {rule.quorumBy === 'eligible_slots' ? 'eligible slots' : 'eligible weight'}</li>)}</ul>
     </dd></div>
   </dl>
-  {exactPath && <a href={exactPath}>Read exact policy edition</a>}
+  {exactPath && <div class="commands">
+    <a href={exactPath}>Read exact policy edition</a>
+    {amendmentPath && <a class="secondary-action" href={amendmentPath}>Draft an amendment</a>}
+  </div>}
 </section>
 
 <style>
@@ -45,5 +48,6 @@ const percent = new Intl.NumberFormat('en', { style: 'percent', maximumFractionD
   dt { font-size: .85rem; margin-bottom: 4px; }
   dd { font-weight: 650; }
   .quorum-rules { list-style: none; margin: 0; padding: 0; }
+  .commands { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
   @media (max-width: 620px) { .shares { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>

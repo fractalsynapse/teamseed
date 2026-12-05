@@ -12,6 +12,13 @@ import { listArgumentComments, moderateArgumentThread, postArgumentComment } fro
 import { getChamber, listChambers } from './chambers.ts';
 import { evaluateVotingPolicy } from './policy-evaluation.ts';
 import { getVotingPolicy, listVotingPolicies } from './voting-policy.ts';
+import { previewBallot } from './ballot-preparation.ts';
+import { listBallots } from './ballot-records.ts';
+import { cancelBallot, openBallot } from './ballot-writes.ts';
+import { getDecision, listDecisions } from './decision-records.ts';
+import { getBallot } from './ballot-detail.ts';
+import { castVote, getVoteReceipt } from './ballot-participation.ts';
+import { finalizeBallot } from './ballot-finalization.ts';
 
 export const governancePlugin = {
   inject: ['teamseedOperations', 'teamseedPool'],
@@ -45,6 +52,16 @@ export const governancePlugin = {
     register('evaluateVotingPolicy', ({ body }, actor, key) => evaluateVotingPolicy(pool, actor, body as Parameters<typeof evaluateVotingPolicy>[2], key));
     register('listVotingPolicies', ({ query }, actor) => listVotingPolicies(pool, actor, query));
     register('getVotingPolicy', ({ path }, actor) => getVotingPolicy(pool, actor, String(path.policyVersionId)));
+    register('previewBallot', ({ path, query }, actor) => previewBallot(pool, actor, String(path.proposalId), String(query.candidateVersionId)));
+    register('openBallot', ({ path, body }, actor, key) => openBallot(pool, actor, String(path.proposalId), body as Parameters<typeof openBallot>[3], key));
+    register('cancelBallot', ({ path, body }, actor, key) => cancelBallot(pool, actor, String(path.ballotId), body as Parameters<typeof cancelBallot>[3], key));
+    register('finalizeBallot', ({ path, body }, actor, key) => finalizeBallot(pool, actor, String(path.ballotId), body as Parameters<typeof finalizeBallot>[3], key));
+    register('listBallots', ({ query }, actor) => listBallots(pool, actor, query));
+    register('getBallot', ({ path }, actor) => getBallot(pool, actor, String(path.ballotId)));
+    register('castVote', ({ path, body }, actor, key) => castVote(pool, actor, String(path.ballotId), body as Parameters<typeof castVote>[3], key));
+    register('getVoteReceipt', ({ path }, actor) => getVoteReceipt(pool, actor, String(path.ballotId), String(path.receiptId)));
+    register('listDecisions', ({ query }, actor) => listDecisions(pool, actor, query));
+    register('getDecision', ({ path }, actor) => getDecision(pool, actor, String(path.decisionId)));
     for (const operation of ['sendProposalForReview', 'openDeliberation', 'requestProposalChanges'] as const) {
       register(operation, ({ path, body }, actor, key) => reviewProposal(pool, actor, String(path.proposalId), { operation, input: body } as Parameters<typeof reviewProposal>[3], key));
     }

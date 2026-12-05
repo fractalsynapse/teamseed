@@ -36,6 +36,7 @@ export async function loadDraftPage(request: Request, documentId?: string, repla
     candidate: replacement?.candidate, type: detail?.document.type, parentOptions: parentPage.items,
     measures: documentId === fixture.documents.strategy.id ? [fixture.measure] : [],
     csrf, createPath: apiEndpoint('createDocument'), versionPath: apiEndpoint('createDocumentVersion'), documentPath: apiEndpoint('getDocument'),
+    policySandbox: session.account?.capabilities.includes('policies:evaluate') ? apiEndpoint('evaluateVotingPolicy') : undefined,
     proposal: session.account?.capabilities.includes('proposals:draft') ? {
       createPath: apiEndpoint('createProposal'), replacement: replacement && {
         proposalId: replacement.proposalId, path: apiEndpoint('replaceProposalCandidate'), rationale: replacement.rationale,

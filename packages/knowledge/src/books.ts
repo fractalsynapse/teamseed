@@ -3,6 +3,7 @@ import type { Principal } from '../../access/src/principal.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
 import { selectRecordAuthority } from '../../access/src/agent-grants.ts';
 import { scopedCapability } from '../../access/src/authority.ts';
+import type { VotingRules } from '../../contracts/src/voting-rules.ts';
 
 export type DocumentType = 'purpose' | 'objective' | 'goal' | 'bylaw' | 'strategy' | 'policy' | 'guide' | 'report';
 export type MeasureTarget = { measureId: string; target: string };
@@ -19,7 +20,7 @@ export type EditionContent = {
   links: DocumentLink[];
   measureTargets: MeasureTarget[];
   successCriterion?: string;
-  votingRules?: object;
+  votingRules?: VotingRules;
 };
 export type Book = {
   id: string;

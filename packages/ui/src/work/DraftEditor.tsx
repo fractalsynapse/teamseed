@@ -4,6 +4,7 @@ import type { BookEdition } from '../../../knowledge/src/projection.ts';
 import type { MeasureTarget } from '../../../knowledge/src/books.ts';
 import { applyEditionTargets } from '../../../knowledge/src/targets.ts';
 import { bookSections, compareSections, joinBookSections, type BookSection } from './book-sections.ts';
+import { DraftVotingSandbox, VotingRuleFields } from './VotingRuleFields.tsx';
 
 type ParentOption = { id: string; title: string; effectiveVersionId: string | null; type: string };
 type MeasureOption = { id: string; unit: string };
@@ -17,6 +18,7 @@ type Props = {
   createPath: string;
   versionPath: string;
   documentPath: string;
+  policySandbox?: string;
   proposal?: { createPath: string; replacement?: { proposalId: string; path: string; rationale: string; rebase?: { governing: BookEdition | null } } };
 };
 
@@ -28,13 +30,14 @@ class DraftProblem extends Error {
   }
 }
 
-export function DraftEditor({ current, candidate, type, parentOptions, measures, csrf, createPath, versionPath, documentPath, proposal }: Props) {
+export function DraftEditor({ current, candidate, type, parentOptions, measures, csrf, createPath, versionPath, documentPath, proposal, policySandbox }: Props) {
   const starting = candidate ?? current;
   const replacement = proposal?.replacement;
   const [title, setTitle] = useState(starting?.title ?? '');
   const [documentType, setType] = useState(type ?? '');
   const [summary, setSummary] = useState(starting?.summary ?? '');
   const [criterion, setCriterion] = useState(starting?.successCriterion ?? '');
+  const [votingRules, setVotingRules] = useState(starting?.votingRules);
   const [parent, setParent] = useState(starting?.ogsm?.parent?.documentId ?? '');
   const [sections, setSections] = useState<BookSection[]>(() => bookSections(starting?.bodyMarkdown ?? ''));
   const [selected, setSelected] = useState(0);
@@ -121,7 +124,7 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
         title, summary, baseVersionId: comparisonBase?.id ?? null, bodyMarkdown: savedWording, links,
         ...(documentType === 'goal' ? { successCriterion: criterion } : {}),
         ...(targets.length ? { measureTargetChanges: targets } : {}),
-        ...(starting?.votingRules ? { votingRules: starting.votingRules } : {}),
+        ...(votingRules ? { votingRules } : {}),
       });
       if (!prepare || !proposal) {
         window.location.assign(result.path);
@@ -149,7 +152,7 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
     } finally { setSaving(false); }
   }
 
-  return <form className="draft-editor" onSubmit={save}>
+  return <><form className="draft-editor" onSubmit={save}>
     <fieldset disabled={saving} className="draft-fields">
       {rebase && <div className="draft-target">
         <h2>The governing base changed</h2>
@@ -166,6 +169,7 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
         {parentOptions.filter((option) => option.type === parentType).map((option) => <option key={option.id} value={option.id}>{option.title}</option>)}
       </select></label>}
       {documentType === 'goal' && <label>Success criterion<textarea required maxLength={8000} value={criterion} onChange={(event) => setCriterion(event.target.value)} /></label>}
+      {votingRules && <VotingRuleFields rules={votingRules} update={setVotingRules} />}
       <h2>Document text</h2>
       <div className="section-tools">
         <label>Section to edit<select value={selected} onChange={(event) => setSelected(Number(event.target.value))}>
@@ -198,7 +202,7 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
       {!replacement && <button className="primary-action" disabled={saving} type="submit" value="draft">{saving ? 'Saving…' : 'Save draft'}</button>}
       {proposal && <button className="primary-action" disabled={saving} type="submit" value="review">{replacement ? 'Save and replace candidate' : 'Review proposal'}</button>}
     </aside>
-  </form>;
+  </form>{votingRules && policySandbox && <DraftVotingSandbox rules={votingRules} csrf={csrf} endpoint={policySandbox} />}</>;
 }
 
 function TargetField({ target, unit, apply }: { target: MeasureTarget; unit?: string; apply: (target: MeasureTarget) => void }) {

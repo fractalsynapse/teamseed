@@ -26,7 +26,8 @@ const path = sitePath('admin-policies');
 <WorkspaceLayout title="Voting policy" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
   <header class="proposal-header"><a href={sitePath('administration')}>← Administration</a><h1>Voting policy</h1><p>Review the cooperative’s rules and evaluate a sample electorate.</p></header>
   <div class="policy-grid">
-    {current && <VotingPolicySummary title={current.title} rules={current.rules} stateLabel="In force in the local cooperative" exactPath={current.path} />}
+    {current && <VotingPolicySummary title={current.title} rules={current.rules} stateLabel="In force in the local cooperative" exactPath={current.path}
+      amendmentPath={entry.account.capabilities.includes('knowledge:draft') ? sitePath('document-revision', { documentId: current.documentId }) : undefined} />}
     {current && csrf && entry.account.capabilities.includes('policies:evaluate') && <section class="proposal-panel" aria-label="Test a sample electorate">
       <header><h2>Test a sample electorate</h2><span>Sandbox</span></header>
       <p>Enter sample votes to see how this policy behaves.</p>

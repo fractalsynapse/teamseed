@@ -10,6 +10,8 @@ const pool = createPool();
 try {
   await prepareDatabase(pool, fixture, process.env.TEAMSEED_MIGRATIONS_DIRECTORY, async (transaction) => {
     await seedSupplierBooks(transaction, fixture);
+    await transaction.query(`INSERT INTO cooperative_voting_policies (workspace_id, document_id)
+      VALUES ($1, $2) ON CONFLICT (workspace_id) DO NOTHING`, [fixture.workspace, fixture.documents.votingPolicy.id]);
     await seedMemberships(transaction, fixture.workspace);
     await seedIdentityConnection(transaction, readLocalConfig(), fixture.workspace);
   });

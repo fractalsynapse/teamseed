@@ -1,0 +1,47 @@
+---
+import ProposalLayout from '../../../../../../../packages/ui/src/work/ProposalLayout.astro';
+import VotingTallies from '../../../../../../../packages/ui/src/work/VotingTallies.astro';
+import { CopyCitation } from '../../../../../../../packages/ui/src/work/CopyCitation.tsx';
+import { outcomeLabels } from '../../../../../../../packages/ui/src/work/voting-labels.ts';
+import { membershipTime } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
+import '../../../../../../../packages/ui/src/work/proposals.css';
+import { sitePath } from '../../../../../../../packages/contracts/src/site.ts';
+import type { getDecision } from '../../../../../../../packages/governance/src/decision-records.ts';
+import type { getBallot } from '../../../../../../../packages/governance/src/ballot-detail.ts';
+import { workspaceEntry } from '../../../../workspace-entry.ts';
+import { fetchOperation } from '../../../../api-client.ts';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const entry = await workspaceEntry(Astro.request, Astro.url);
+if (entry.redirect) return Astro.redirect(entry.redirect);
+if (!entry.account) return Astro.rewrite('/404');
+const result = await fetchOperation(Astro.request, 'getDecision', { decisionId: Astro.params.decisionId ?? '' });
+if (!result.ok) return Astro.rewrite('/404');
+const decision: Awaited<ReturnType<typeof getDecision>> = await result.json();
+const related = await fetchOperation(Astro.request, 'getBallot', { ballotId: decision.ballotId });
+const ballot: Awaited<ReturnType<typeof getBallot>> | undefined = related.ok ? await related.json() : undefined;
+const candidatePath = sitePath('document-version', { documentId: decision.documentId, versionId: decision.candidateVersionId });
+---
+<ProposalLayout title="Decision" displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="decisions">
+  <header slot="header" class="proposal-header">
+    <a href={sitePath('decisions')}>← Decisions</a><h1>{ballot?.candidate.title ?? 'Recorded decision'}</h1>
+    <p>Decided <time datetime={decision.decidedAt}>{membershipTime(decision.decidedAt)}</time></p>
+    <span class="proposal-status">{outcomeLabels[decision.outcome]}</span>
+    {decision.mode === 'sandbox' && <span class="proposal-status">Sandbox</span>}
+    <CopyCitation client:load citation={decision.citationUri} />
+  </header>
+  <div class="proposal-detail">
+    <section class="proposal-panel" aria-label="Recorded outcome">
+      <h2>Recorded outcome</h2>
+      {decision.mode === 'sandbox' && <p>This is a sandbox decision. The existing edition remains in force.</p>}
+      {decision.effectiveAt && <p>Effective <time datetime={decision.effectiveAt}>{membershipTime(decision.effectiveAt)}</time></p>}
+      <ul>
+        <li><a href={candidatePath}>{decision.adoptedVersionId ? 'Read adopted edition' : 'Read exact candidate'}{ballot && ` · v${ballot.candidate.number}`}</a></li>
+        <li><a href={sitePath('ballot', { ballotId: decision.ballotId })}>Read ballot</a></li>
+        {ballot && <li><a href={ballot.policy.path}>Read exact voting policy</a></li>}
+        <li><a href={sitePath('document', { documentId: decision.documentId })}>Open governance book</a></li>
+      </ul>
+    </section>
+    {decision.classTallies && <VotingTallies title="Recorded tally" tally={{ outcome: decision.outcome, classTallies: decision.classTallies }} />}
+  </div>
+</ProposalLayout>

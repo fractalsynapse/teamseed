@@ -8,7 +8,7 @@ export type SupplierFixture = {
   documents: {
     objective: SourceBook;
     goal: SourceBook;
-    votingPolicy: SourceBook & { rules: object };
+    votingPolicy: SourceBook & { rules: NonNullable<EditionContent['votingRules']> };
     strategy: { id: string; title: string; governingEdition: { id: string; target: number } };
   };
   measure: { id: string; unit: string };

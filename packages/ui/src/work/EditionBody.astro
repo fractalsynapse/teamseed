@@ -2,6 +2,7 @@
 import { renderBookMarkdown } from '../../../knowledge/src/reader-markdown.ts';
 import type { BookEdition } from '../../../knowledge/src/projection.ts';
 import { EditionPassageHandoff, PassageArgumentComposer, type ArgumentComposition, type PassageTarget } from './ArgumentComposer.tsx';
+import VotingPolicySummary from './VotingPolicySummary.astro';
 
 interface Props { edition: BookEdition; composition?: ArgumentComposition; passageTargets?: PassageTarget[]; idPrefix?: string }
 const { edition, composition, passageTargets, idPrefix = '' } = Astro.props;
@@ -9,6 +10,7 @@ const content = renderBookMarkdown(edition.bodyMarkdown, idPrefix);
 const source = { sourceType: 'document' as const, sourceId: edition.documentId, versionId: edition.id };
 ---
 {edition.successCriterion && <section class="criterion"><h3>Success criterion</h3><p>{edition.successCriterion}</p></section>}
+{edition.votingRules && <VotingPolicySummary rules={edition.votingRules} title={`Voting rules · v${edition.number}`} stateLabel={edition.status === 'in_force' ? 'In force' : 'Exact edition'} />}
 <div class="book-body" data-passage-root={composition || passageTargets?.length ? true : undefined}>
   {content.headings.length > 0 && <details class="contents" open><summary>Contents</summary><nav aria-label="Contents">
     {content.headings.map((item) => <a href={`#${idPrefix}${item.id}`}>{item.title}</a>)}

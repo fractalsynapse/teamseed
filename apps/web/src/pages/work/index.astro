@@ -6,6 +6,7 @@ import { fetchOperation } from '../../api-client.ts';
 import { workspaceEntry } from '../../workspace-entry.ts';
 import type { pageTeams } from '../../../../../packages/workspace/src/teams.ts';
 import type { workHome } from '../../../../../packages/workspace/src/plugin.ts';
+import { membershipTime } from '../../../../../packages/ui/src/work/membership-labels.ts';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const entry = await workspaceEntry(Astro.request, Astro.url);
@@ -17,10 +18,14 @@ if (!homeResponse.ok || !teamsResponse.ok) return Astro.rewrite('/404');
 const home: Awaited<ReturnType<typeof workHome>> = await homeResponse.json();
 const teams: Awaited<ReturnType<typeof pageTeams>> = await teamsResponse.json();
 const reviews = home.tasks.filter(({ kind }) => kind === 'proposal_review');
+const ballots = home.tasks.filter(({ kind }) => kind === 'ballot');
 ---
 <WorkspaceLayout title="Home" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
   <h1>Home</h1>
   <p>Welcome, {entry.account.displayName}.</p>
+  {ballots.length > 0 && <RecordRows heading="Ballots" items={ballots.map((task) => ({
+    ...task, caption: task.dueAt ? `Closes ${membershipTime(task.dueAt)}` : 'Open your vote receipt',
+  }))} />}
   {reviews.length > 0 && <RecordRows heading="Ready for review" empty="No proposals to review." items={reviews} />}
   <div class="home-grid">
     <RecordRows heading="Your drafts" empty="No drafts to resume." items={home.tasks.filter(({ kind }) => kind === 'draft').map((task) => ({ ...task, caption: 'Your draft' }))}

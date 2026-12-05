@@ -4,11 +4,13 @@ import type { Principal } from '../../access/src/principal.ts';
 import { scopedCapability } from '../../access/src/authority.ts';
 import { requireActiveGrant, selectRecordAuthority } from '../../access/src/agent-grants.ts';
 import { sitePath } from '../../contracts/src/site.ts';
+import { validateVotingRules } from '../../contracts/src/voting-rules.ts';
 import { commitIntent, type Json } from '../../runtime/src/idempotency.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 import { readBooks, type Book, type BookSnapshot, type DocumentType, type EditionContent, type MeasureTarget } from './books.ts';
 import { projectEdition } from './projection.ts';
 import { applyEditionTargets, invalidDraft } from './targets.ts';
+import { designatedPolicyId } from './cooperative-policy.ts';
 
 type NewBook = { title: string; type: DocumentType; teamId?: string; visibility?: Book['visibility'] };
 type DraftVersion = Omit<EditionContent, 'measureTargets'> & { baseVersionId: string | null; measureTargetChanges?: MeasureTarget[] };
@@ -96,6 +98,10 @@ export async function createEdition(pool: Pool, principal: Principal, documentId
         throw new OperationProblem(409, 'version_conflict', 'The governing edition has changed.', base ? { currentVersionId: base.id } : undefined);
       }
       const links = verifyLinks(book, input, snapshot);
+      if (input.votingRules) validateVotingRules(input.votingRules);
+      else if (book.document_type === 'policy' && documentId === await designatedPolicyId(transaction, principal.workspaceId)) {
+        throw invalidDraft('Provide voting rules for the cooperative policy amendment.');
+      }
       const changes = input.measureTargetChanges ?? [];
       if (changes.length && book.document_type !== 'strategy') throw invalidDraft('Measure targets belong on a strategy.');
       const { rows: measures } = await transaction.query<{ id: string; unit: string }>('SELECT id, unit FROM strategy_measures WHERE document_id=$1', [documentId]);
