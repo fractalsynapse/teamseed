@@ -4,17 +4,12 @@ import { observationCitation, observationPath } from '../../../contracts/src/obs
 import { sitePath } from '../../../contracts/src/site.ts';
 import { membershipTime } from './membership-labels.ts';
 import { CopyCitation } from './CopyCitation.tsx';
+import EvidenceLinks from './EvidenceLinks.astro';
 
 interface Props { observation: Observation; strategyId: string; cited?: boolean; canDraft?: boolean }
 const { observation, strategyId, cited, canDraft } = Astro.props;
 const exact = sitePath('document-version', { documentId: strategyId, versionId: observation.strategyVersionId });
 const draft = `${sitePath('document-revision', { documentId: strategyId })}?${new URLSearchParams({ measureId: observation.measureId, observationId: observation.id })}`;
-const paths: Record<string, (id: string, version?: string) => string> = {
-  document: (id, versionId) => versionId ? sitePath('document-version', { documentId: id, versionId }) : sitePath('document', { documentId: id }),
-  proposal: (proposalId) => sitePath('proposal', { proposalId }),
-  decision: (decisionId) => sitePath('decision', { decisionId }),
-  measure: (measureId) => sitePath('measure', { measureId }),
-};
 ---
 <article class:list={cited && ['progress-panel', 'progress-cited']} aria-label={cited ? 'Cited observation' : undefined}
   tabindex={cited ? -1 : undefined} data-cited-observation={cited ? '' : undefined}>
@@ -28,8 +23,7 @@ const paths: Record<string, (id: string, version?: string) => string> = {
   <details class="progress-disclosure" open={cited}>
     <summary>Source details</summary>
     <p>Reported by {observation.actorId}</p>
-    {observation.evidence.length > 0 && <ul>{observation.evidence.map(({ type, id, versionId }) =>
-      paths[type] && <li><a href={paths[type](id, versionId)}>{type} · {versionId ?? id}</a></li>)}</ul>}
+    <EvidenceLinks evidence={observation.evidence} />
     <div class="progress-actions">
       {!cited && <a href={observationPath(observation.measureId, observation.id)}>Open exact observation</a>}
       <CopyCitation client:load citation={observationCitation(observation.measureId, observation.id)} />

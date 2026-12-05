@@ -2,16 +2,26 @@
 import WorkspaceLayout from './WorkspaceLayout.astro';
 import { CopyCitation } from './CopyCitation';
 import EditionBody from './EditionBody.astro';
+import ProgressReports from './ProgressReports.astro';
 import type { PassageTarget } from './ArgumentComposer.tsx';
 import { sitePath } from '../../../contracts/src/site.ts';
+import { progressUpdatesPath } from '../../../contracts/src/progress-links.ts';
 import type { BookEdition } from '../../../knowledge/src/projection.ts';
+import type { ProgressUpdate } from '../../../progress/src/updates.ts';
 
 interface Props {
   edition: BookEdition; documentType?: string; current?: BookEdition | null; passageTargets?: PassageTarget[];
   publicationPath?: string; displayName?: string; capabilities?: string[];
+  exact?: boolean; showUpdates?: boolean;
+  reports?: { page?: { items: ProgressUpdate[]; nextCursor: string | null }; cited?: ProgressUpdate; missingCitation: boolean };
 }
-const { edition, documentType, current, passageTargets, publicationPath, displayName, capabilities } = Astro.props;
+const { edition, documentType, current, passageTargets, publicationPath, displayName, capabilities, showUpdates, reports, exact } = Astro.props;
 const type = documentType ?? (edition.successCriterion ? 'Goal' : edition.measureTargets.length ? 'Strategy' : 'Governance book');
+const reportType = type.toLowerCase() === 'goal' ? 'goal' : type.toLowerCase() === 'strategy' ? 'strategy' : undefined;
+const updatesPath = reportType && (reportType === 'goal' || exact) && capabilities?.includes('progress:read')
+  ? progressUpdatesPath(reportType, edition.documentId, exact ? { versionId: edition.id } : {}) : undefined;
+const documentPath = exact ? edition.path : sitePath('document', { documentId: edition.documentId });
+const latest = !showUpdates && reportType === 'goal' ? reports?.page?.items[0] : undefined;
 const label = type[0].toUpperCase() + type.slice(1);
 const status = { in_force: 'In force', historical: 'Historical', adopted: 'Adopted', draft: 'Draft' }[edition.status] ?? edition.status;
 const date = edition.effectiveAt ? new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(edition.effectiveAt)) : null;
@@ -26,7 +36,8 @@ const date = edition.effectiveAt ? new Intl.DateTimeFormat('en-US', { dateStyle:
     <CopyCitation citation={edition.citationUri} client:load />
   </header>
   <nav class="book-actions" aria-label="Edition view">
-    <span aria-current="page">Full document</span>
+    {showUpdates ? <a href={documentPath}>Full document</a> : <span aria-current="page">Full document</span>}
+    {updatesPath && (showUpdates ? <span aria-current="page">Updates</span> : <a href={updatesPath}>Updates</a>)}
     <a href={`${sitePath('document', { documentId: edition.documentId })}?tab=versions`}>Versions</a>
     {type.toLowerCase() === 'strategy' && capabilities?.includes('progress:read') &&
       <a href={sitePath('strategy-progress', { documentId: edition.documentId })}>Progress</a>}
@@ -36,16 +47,19 @@ const date = edition.effectiveAt ? new Intl.DateTimeFormat('en-US', { dateStyle:
     {publicationPath && <a href={publicationPath}>Preview public edition</a>}
   </nav>
   {current && current.id !== edition.id && <aside class="current-edition"><h2>Version {current.number} is in force</h2><a href={current.path}>Read the edition in force →</a></aside>}
+  {showUpdates && reports ? <ProgressReports title={reportType === 'goal' ? 'Goal updates' : 'Strategy updates'} {reports} /> : <>
   <section class="book-surface" aria-label="Document text">
     <h2>{label} text</h2>
     <p class="byline">Version {edition.number}{date && ` · Effective ${date}`}</p>
     <EditionBody edition={edition} {passageTargets} />
   </section>
+  {latest && <aside class="current-edition"><h2>Latest goal update</h2><a href={latest.path}>{latest.title}</a></aside>}
   {edition.ogsm && (edition.ogsm.parent || edition.ogsm.children.length > 0) && <section class="book-surface related" aria-labelledby="related-heading">
     <h2 id="related-heading">Related governance books</h2>
     {edition.ogsm.parent && <p>Supports <a href={edition.ogsm.parent.path}>{edition.ogsm.parent.title}</a></p>}
     {edition.ogsm.children.length > 0 && <ul>{edition.ogsm.children.map((child) => <li><a href={child.path}>{child.title}</a></li>)}</ul>}
   </section>}
+  </>}
 </WorkspaceLayout>
 
 <style>

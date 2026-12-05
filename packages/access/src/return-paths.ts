@@ -18,6 +18,10 @@ const routeFilters: Record<string, readonly string[]> = {
   'proposal-review': ['candidateVersionId'],
   measure: ['observationId'],
   measures: ['strategyId'],
+  progress: ['updatesCursor'],
+  'strategy-progress': ['updateId', 'updatesCursor'],
+  document: ['updateId', 'updatesCursor'],
+  'document-version': ['updateId', 'updatesCursor'],
   'document-revision': ['measureId', 'observationId'],
 };
 

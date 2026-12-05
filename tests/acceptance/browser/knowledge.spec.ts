@@ -47,7 +47,14 @@ test('section editing keeps a revised target in step with the wording and compar
   await expect(page.getByRole('heading', { name: 'Record handling' })).toBeVisible();
   await page.getByRole('link', { name: 'Versions', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Version history' })).toBeVisible();
-  await page.getByRole('link', { name: 'Version 3', exact: true }).click();
+  const governing = page.getByRole('link', { name: 'Version 3', exact: true });
+  const more = page.getByRole('link', { name: 'More versions', exact: true });
+  while (!await governing.count() && await more.count()) {
+    const next = await more.getAttribute('href');
+    await more.click();
+    await expect(page).toHaveURL((url) => `${url.pathname}${url.search}` === next);
+  }
+  await governing.click();
   await expect(page.getByText(/15 business days/)).toBeVisible();
 });
 

@@ -2,6 +2,7 @@ import { fetchOperation } from './api-client.ts';
 import { workspaceEntry } from './workspace-entry.ts';
 import type { Measure } from '../../../packages/progress/src/measures.ts';
 import type { Observation } from '../../../packages/progress/src/observations.ts';
+import type { ProgressUpdate } from '../../../packages/progress/src/updates.ts';
 
 export type ProgressPage<T> = { items: T[]; nextCursor: string | null };
 
@@ -24,4 +25,18 @@ export async function loadMeasureCollection(request: Request, url: URL) {
 export async function loadExactObservation(request: Request, measureId: string, observationId: string) {
   const response = await fetchOperation(request, 'getObservation', { measureId, observationId });
   return response.ok ? await response.json() as Observation : undefined;
+}
+
+export async function loadProgressReports(request: Request, url: URL, filter: { documentId?: string; versionId?: string } = {}) {
+  const cursor = url.searchParams.get('updatesCursor');
+  const updateId = filter.documentId ? url.searchParams.get('updateId') : null;
+  const query = new URLSearchParams({ ...filter, ...(cursor ? { cursor } : {}) });
+  const [list, exact] = await Promise.all([
+    fetchOperation(request, 'listProgressUpdates', {}, query),
+    updateId ? fetchOperation(request, 'getProgressUpdate', { documentId: filter.documentId!, updateId }) : undefined,
+  ]);
+  const page: ProgressPage<ProgressUpdate> | undefined = list.ok ? await list.json() : undefined;
+  const report: ProgressUpdate | undefined = exact?.ok ? await exact.json() : undefined;
+  const cited = report && (!filter.versionId || report.versionId === filter.versionId) ? report : undefined;
+  return { page, cited, missingCitation: Boolean(updateId && !cited) };
 }

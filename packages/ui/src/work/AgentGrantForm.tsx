@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { useBrowserOperation } from './useBrowserOperation.ts';
+import { agentPermissions } from './agent-permissions.ts';
 
-export function AgentGrantForm({ endpoint, path, csrf, draft, exportKnowledge, teams, target }: {
-  endpoint: string; path: string; csrf: string; draft: boolean; exportKnowledge: boolean;
+export function AgentGrantForm({ endpoint, path, csrf, capabilities, teams, target }: {
+  endpoint: string; path: string; csrf: string; capabilities: string[];
   teams: { id: string; name: string }[]; target?: string;
 }) {
   const { submit, busy, error } = useBrowserOperation(csrf);
@@ -12,9 +13,7 @@ export function AgentGrantForm({ endpoint, path, csrf, draft, exportKnowledge, t
   const [permissions, setPermissions] = useState(['knowledge:read']);
   const [expires, setExpires] = useState('');
   const [expiryError, setExpiryError] = useState('');
-  const options = [{ id: 'knowledge:read', label: 'Read documents' },
-    ...(draft ? [{ id: 'knowledge:draft', label: 'Draft revisions' }] : []),
-    ...(exportKnowledge ? [{ id: 'knowledge:export', label: 'Export knowledge in this scope' }] : [])];
+  const options = agentPermissions.filter(({ id }) => capabilities.includes(id));
   const recordIds = Array.from(new Set(targets.split(/[\s,]+/).filter(Boolean)));
 
   function send(event: FormEvent<HTMLFormElement>) {

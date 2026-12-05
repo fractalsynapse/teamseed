@@ -1,11 +1,15 @@
 import type { Principal } from '../../access/src/principal.ts';
 import { scopedCapability } from '../../access/src/authority.ts';
-import { readBooks, type BookSnapshot } from '../../knowledge/src/books.ts';
+import { readBooks, type Book, type BookSnapshot } from '../../knowledge/src/books.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
 import type { Executor } from '../../access/src/membership/records.ts';
 
 export type MeasureRow = { id: string; document_id: string; title: string; unit: string };
 export type ProgressCapability = 'progress:read' | 'progress:manage' | 'progress:update';
+
+export function hasProgressAccess(actor: Principal, book: Book, capability: ProgressCapability) {
+  return (book.document_type === 'strategy' || book.document_type === 'goal') && scopedCapability(actor, capability, book.team_id);
+}
 
 export function progressBooks(db: Executor, actor: Principal, capability: ProgressCapability, at = new Date(), cutoff?: string) {
   return readBooks(db, { ...actor, operationCapability: capability }, at, cutoff);
@@ -13,7 +17,7 @@ export function progressBooks(db: Executor, actor: Principal, capability: Progre
 
 export function progressStrategy(books: BookSnapshot, actor: Principal, id: string, capability: ProgressCapability) {
   const book = books.book(id);
-  if (book.document_type !== 'strategy' || !scopedCapability(actor, capability, book.team_id)) throw unavailableRecord();
+  if (book.document_type !== 'strategy' || !hasProgressAccess(actor, book, capability)) throw unavailableRecord();
   return book;
 }
 

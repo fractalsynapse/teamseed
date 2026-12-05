@@ -168,7 +168,7 @@ Select **Export** in the workspace header. All approved editions in force that t
 
 ### Report measures and updates from connected systems
 
-A connected backend uses the scoped API or MCP server to define a measure under a strategy. The strategy edition supplies its target. The reporter submits the value, observed date, and available evidence. Teamseed stores the target and edition that applied on the observed date, including for a late entry. A connected backend can post a narrative update pinned to a specific goal or strategy edition. **Done when** members can trace the report to its source, evidence, and edition. [Proposed reporting contract](teamseed/interface-contract.md#proposed-progress-reporting-contract)
+A connected backend uses the scoped API or MCP server to define a measure under a strategy. The strategy edition supplies its target. The reporter submits the value, observed date, and available evidence. Teamseed stores the target and edition that applied on the observed date, including for a late entry. An authorized reporter can post a narrative update pinned to a specific effective or historical goal or strategy edition. **Done when** members can trace the report to its source, evidence, and edition. [Approved reporting contract](p8-progress-reporting-contract-review.md)
 
 ### Review reported progress
 

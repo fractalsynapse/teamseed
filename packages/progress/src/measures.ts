@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import type { Principal } from '../../access/src/principal.ts';
+import { requireActiveGrant, selectRecordAuthority, type GrantAuthority } from '../../access/src/agent-grants.ts';
 import { scopedCapability } from '../../access/src/authority.ts';
 import { invalid, membershipPage, type Executor, type PageInput } from '../../access/src/membership/records.ts';
 import { sitePath } from '../../contracts/src/site.ts';
@@ -56,17 +57,24 @@ export function createMeasure(pool: Pool, actor: Principal, strategyId: string, 
   const title = input.title.trim();
   const unit = input.unit.trim();
   if (!title || !unit) throw invalid('Enter a measure name and unit.');
+  let grant: GrantAuthority | undefined;
   return commitIntent<Measure>(pool, {
     workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'createMeasure', targetId: strategyId,
     normalizedInput: { title, unit }, idempotencyKey: key,
   }, {
-    async authorize(transaction) {
-      if (actor.kind !== 'human') throw unavailableRecord();
-      progressStrategy(await progressBooks(transaction, actor, 'progress:manage', at), actor, strategyId, 'progress:manage');
+    async authorize(transaction, replay) {
+      const book = progressStrategy(await progressBooks(transaction, actor, 'progress:manage', at), actor, strategyId, 'progress:manage');
+      const recordedSponsor = replay && actor.kind === 'agent'
+        ? (await transaction.query<{ sponsor_id: string | null }>('SELECT sponsor_id FROM strategy_measures WHERE id = $1 AND document_id = $2',
+          [replay.id, strategyId])).rows[0]?.sponsor_id ?? null : undefined;
+      grant = selectRecordAuthority(actor, 'progress:manage', book.id, book.team_id, book.visibility, recordedSponsor);
+      if (actor.kind === 'agent' && !grant) throw unavailableRecord();
+      await requireActiveGrant(transaction, actor, grant);
     },
     async execute(transaction) {
-      const { rows: [measure] } = await transaction.query<MeasureRow>(`INSERT INTO strategy_measures (id, document_id, title, unit)
-        VALUES ($1,$2,$3,$4) RETURNING *`, [`measure_${randomUUID()}`, strategyId, title, unit]);
+      const { rows: [measure] } = await transaction.query<MeasureRow>(`INSERT INTO strategy_measures
+        (id, document_id, title, unit, actor_id, sponsor_id, grant_id) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
+      [`measure_${randomUUID()}`, strategyId, title, unit, actor.id, grant?.sponsorId ?? null, grant?.id ?? null]);
       return projectMeasure(measure, await progressBooks(transaction, actor, 'progress:manage', at));
     },
   });

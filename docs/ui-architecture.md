@@ -159,8 +159,7 @@ Each row links to the full image list and contract status for the indexed entry.
 | [Measures](design-index.md#measures) | 4 | Workspace · Collection | Strategy filter, comparative facts, current target, observation and source link. |
 | [Measure](design-index.md#measure) | 8 | Workspace · Record detail | Current-target facts, time series and observation rows, exact evidence, pending target and late report states. |
 | [Strategy progress](design-index.md#strategy-progress) | 2 | Workspace · Record detail | Governing commitments, measure list, and versioned strategy evidence. |
-| [Actions](design-index.md#actions) | 0 | Contract-only | Deferred under the approved architecture. |
-| [Action](design-index.md#action) | 0 | Contract-only | Deferred under the approved architecture. |
+| [Goal Updates](design-index.md#document) | 2 | Workspace · Reader | The same report rows as Strategy progress, with exact goal edition and evidence links. |
 
 ### Administration
 

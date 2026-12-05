@@ -2,6 +2,7 @@
 import WorkspaceLayout from '../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
 import AccountNav from '../../../../../../packages/ui/src/work/AccountNav.astro';
 import { AgentGrantForm } from '../../../../../../packages/ui/src/work/AgentGrantForm';
+import { agentPermissions } from '../../../../../../packages/ui/src/work/agent-permissions.ts';
 import { CopyBrief } from '../../../../../../packages/ui/src/work/CopyBrief';
 import { RecordCommand } from '../../../../../../packages/ui/src/work/RecordCommand';
 import '../../../../../../packages/ui/src/work/record-command.css';
@@ -28,7 +29,7 @@ const teams: Awaited<ReturnType<typeof pageTeams>> = await teamsResponse.json();
 const receipt = grants.items.find((grant) => grant.id === Astro.url.searchParams.get('grant'));
 const target = Astro.url.searchParams.get('documentId') ?? undefined;
 const csrf = csrfForRequest(Astro.request) ?? '';
-const scopeNames: Record<string, string> = { 'knowledge:read': 'Read documents', 'knowledge:draft': 'Draft revisions', 'knowledge:export': 'Export knowledge' };
+const scopeNames: Record<string, string> = Object.fromEntries(agentPermissions.map(({ id, label }) => [id, label]));
 const expiresAt = (instant: string) => new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/New_York' }).format(new Date(instant));
 const brief = receipt ? [
   `Connect to ${new URL('/mcp', Astro.url.origin)} as ${receipt.agentId}.`,
@@ -49,7 +50,7 @@ const brief = receipt ? [
   </section>}
   <details class="grant-panel" open={Boolean(target)}><summary>New grant</summary>
     <AgentGrantForm client:load endpoint={apiEndpoint('createAgentGrant')} path={path} csrf={csrf} teams={teams.items}
-      draft={account.capabilities.includes('knowledge:draft')} exportKnowledge={account.capabilities.includes('knowledge:export')} target={target} />
+      capabilities={account.capabilities} target={target} />
   </details>
   {['Active grants', 'Previous grants'].map((label, index) => {
     const items = grants.items.filter(({ state }) => (state === 'active') === (index === 0));

@@ -11,13 +11,17 @@ const { entry, page, query, title: strategy } = result;
 const title = section === 'progress' ? 'Progress' : 'Measures';
 const path = sitePath(section);
 const filter = new URLSearchParams(query);
+const updatesCursor = Astro.url.searchParams.get('updatesCursor');
+if (updatesCursor) filter.set('updatesCursor', updatesCursor);
 const cursor = filter.get('cursor');
 filter.delete('cursor');
 ---
 {entry.account && page && <ProgressLayout {title} {section} displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
-  <p slot="summary" class="subtle">{strategy ? `Measures for ${strategy}` : 'Follow current strategy targets and reported observations.'}</p>
+  <p slot="summary" class="subtle">{section === 'progress' ? 'See what goals and strategies are reporting and where measures need review.' : strategy ? `Measures for ${strategy}` : 'Follow current strategy targets and reported observations.'}</p>
+  <slot />
   <section aria-labelledby="progress-measures" class="progress-panel">
-    <h2 id="progress-measures">{section === 'progress' ? 'Strategy measures' : 'Current measures'}</h2>
+    <h2 id="progress-measures">{section === 'progress' ? 'Measures to review' : 'Current measures'}</h2>
+    {section === 'progress' && <a href={sitePath('measures')}>Browse measures</a>}
     {strategy && <div class="progress-actions"><a href={path}>All strategies</a></div>}
     <MeasureRows items={page.items} />
     <CollectionPager {path} {filter} {cursor} nextCursor={page.nextCursor} label="Measures pages" />

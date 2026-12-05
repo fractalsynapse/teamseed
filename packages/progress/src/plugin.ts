@@ -4,6 +4,7 @@ import type { OperationInput } from '../../runtime/src/operations.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
 import { createMeasure, getMeasure, listMeasures } from './measures.ts';
 import { getObservation, listObservations, recordObservation } from './observations.ts';
+import { getProgressUpdate, listProgressUpdates, recordProgressUpdate } from './updates.ts';
 
 export const progressPlugin = {
   inject: ['teamseedOperations', 'teamseedPool'],
@@ -22,5 +23,8 @@ export const progressPlugin = {
     register('listObservations', ({ path, query }, actor) => listObservations(pool, actor, String(path.measureId), query));
     register('getObservation', ({ path }, actor) => getObservation(pool, actor, String(path.measureId), String(path.observationId)));
     register('recordObservation', ({ body, path }, actor, key) => recordObservation(pool, actor, String(path.measureId), body as Parameters<typeof recordObservation>[3], key));
+    register('listProgressUpdates', ({ query }, actor) => listProgressUpdates(pool, actor, query));
+    register('getProgressUpdate', ({ path }, actor) => getProgressUpdate(pool, actor, String(path.documentId), String(path.updateId)));
+    register('recordProgressUpdate', ({ body, path }, actor, key) => recordProgressUpdate(pool, actor, String(path.documentId), body as Parameters<typeof recordProgressUpdate>[3], key));
   },
 };

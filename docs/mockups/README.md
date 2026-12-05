@@ -297,7 +297,7 @@ Avery Chen has an eligible Supplier slot on behalf of Northline Systems. Morgan 
 
 ## Round 14 · Progress and reporting
 
-**Proposed for review.** Four Progress pages remain in scope. The sample reporting window ends December 28, 2026, after Supplier onboarding v4 takes effect on December 18. Operations reporting and the Governance reporting agent are illustrative backend sources. The screens read what those systems report.
+Four Progress pages are in scope. The sample reporting window ends December 28, 2026, after Supplier onboarding v4 takes effect on December 18. Operations reporting and the Governance reporting agent are illustrative backend sources. The screens read what those systems report.
 
 | Page | Mockups | What to review |
 | --- | --- | --- |
@@ -308,7 +308,7 @@ Avery Chen has an eligible Supplier slot on behalf of Northline Systems. Morgan 
 
 The existing goal reader shows its success criterion and links to its reports. Open **Updates** to read backend-posted evidence tied to the goal edition. [Goal desktop](work/knowledge/doc_improve_supplier_participation/index.png) · [Goal mobile](work/knowledge/doc_improve_supplier_participation/mobile.png) · [Goal updates desktop](work/knowledge/doc_improve_supplier_participation/updates.png) · [Goal updates mobile](work/knowledge/doc_improve_supplier_participation/updates-mobile.png)
 
-[Proposed API and MCP reporting contract](../teamseed/interface-contract.md#proposed-progress-reporting-contract)
+[Approved API and MCP reporting contract](../p8-progress-reporting-contract-review.md)
 
 ## Round 13 · Governance export
 

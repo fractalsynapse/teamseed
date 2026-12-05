@@ -1,0 +1,65 @@
+---
+import type { ProgressUpdate } from '../../../progress/src/updates.ts';
+import { sitePath } from '../../../contracts/src/site.ts';
+import CollectionPager from './CollectionPager.astro';
+import { CopyCitation } from './CopyCitation.tsx';
+import EvidenceLinks from './EvidenceLinks.astro';
+import { membershipTime } from './membership-labels.ts';
+import './progress.css';
+
+interface Props {
+  title: string;
+  reports: { page?: { items: ProgressUpdate[]; nextCursor: string | null }; cited?: ProgressUpdate; missingCitation: boolean };
+  summary?: boolean;
+}
+const { title, reports: { page, cited, missingCitation }, summary } = Astro.props;
+const { pathname, searchParams } = Astro.url;
+const filter = new URLSearchParams(searchParams);
+const cursor = filter.get('updatesCursor');
+filter.delete('updatesCursor');
+filter.delete('updateId');
+const items = page?.items.filter(({ id }) => id !== cited?.id) ?? [];
+const label = (type: ProgressUpdate['documentType']) => type === 'goal' ? 'Goal' : 'Strategy';
+---
+<section class="progress-panel" aria-labelledby="progress-report-heading">
+  <h2 id="progress-report-heading">{title}</h2>
+  {missingCitation && <p role="status">The requested update is unavailable.</p>}
+  {!page && <p role="status">Updates are temporarily unavailable.</p>}
+  {page && !items.length && !cited && <p>No updates have been reported for this view.</p>}
+  {(cited || items.length > 0) && <ul class="progress-rows progress-reports">
+    {[...(cited ? [cited] : []), ...items].map((item) => {
+      const selected = item.id === cited?.id;
+      const edition = sitePath('document-version', { documentId: item.documentId, versionId: item.versionId });
+      return <li><article class:list={selected && ['progress-panel', 'progress-cited']} tabindex={selected ? -1 : undefined}
+        aria-label={selected ? 'Cited update' : undefined} data-cited-progress-update={selected ? '' : undefined}>
+        <h3>{summary ? <a href={item.path}>{item.title}</a> : item.title}</h3>
+        <p class="report-meta"><time datetime={item.recordedAt}>{membershipTime(item.recordedAt)}</time> · Reported by {item.actorId}{item.sponsorId && ` · Sponsored by ${item.sponsorId}`}
+          {summary && <> · <a href={edition}>Exact {label(item.documentType).toLowerCase()} edition</a></>}
+        </p>
+        {!summary && <>
+          <p class="report-note">{item.note}</p>
+          <div class="progress-actions">
+            <a href={edition}>Read exact {label(item.documentType).toLowerCase()} edition</a>
+            {!selected && <a href={item.path}>Open exact update</a>}
+            <CopyCitation citation={item.citationUri} client:load />
+          </div>
+          <EvidenceLinks evidence={item.evidence} />
+        </>}
+      </article></li>;
+    })}
+  </ul>}
+  {page && <CollectionPager path={pathname} {filter} {cursor} nextCursor={page.nextCursor} label={`${title} pages`} cursorParam="updatesCursor" />}
+</section>
+
+<script>
+  document.querySelector<HTMLElement>('[data-cited-progress-update]')?.focus();
+</script>
+
+<style>
+  .progress-reports h3 { font-size: 1.0625rem; margin: 0 0 4px; overflow-wrap: anywhere; }
+  .progress-reports .progress-cited { margin: 0; }
+  .report-meta { color: var(--secondary); font-size: .875rem; margin: 4px 0 0; overflow-wrap: anywhere; }
+  .report-note { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .progress-reports :global(.evidence-links) { display: flex; flex-wrap: wrap; gap: 12px 18px; padding: 0; list-style: none; overflow-wrap: anywhere; }
+  .progress-reports :global(.copy-citation button) { min-height: 44px; }
+</style>
