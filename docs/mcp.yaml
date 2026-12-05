@@ -1,6 +1,6 @@
 # Design draft. Teamseed MCP catalog bound to the reviewed OpenAPI operations.
 contract: teamseed.mcp
-version: 0.6.0-draft
+version: 0.7.0-draft
 governanceRef: sitemap.yaml#/governance
 sources: [design.md, workflows.md]
 specification: {protocolVersion: '2026-07-28', tools: 'https://modelcontextprotocol.io/specification/2026-07-28/server/tools',
@@ -89,9 +89,10 @@ knowledgeExport:
     no size limit on the complete pack or the MCP response. The authenticated download operation streams the same
     saved Markdown bytes without buffering the entire file. A download retry uses the same export ID and digest.
   audience: >-
-    The workspace export tool uses authenticated workspace scope. The public library uses current public editions
-    at its own cutoff. Withdrawal affects public export eligibility. An authorized workspace edition in force
-    remains eligible under workspace access rules.
+    The workspace export tool uses authenticated workspace scope. The public library uses downloadPublicKnowledgeExport,
+    an anonymous HTTP download of current public documents at its own cutoff. Withdrawal affects new public exports.
+    The public download has no MCP tool, resource, or retained pack ID. Authorized workspace editions in force remain
+    eligible under workspace access rules.
 observationCitation: >-
   Derive the exact observation URI from the measureId and observation ID already returned by list or record
   operations. Resolve it through getObservation. Return the stored value, times, unit, evidence, strategyVersionId,

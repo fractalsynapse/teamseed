@@ -1,6 +1,6 @@
 # Design draft. Teamseed browser routes and shared contract approval.
 contract: teamseed.sitemap
-version: 0.6.0-draft
+version: 0.7.0-draft
 governance:
   state: draft
   appliesTo: [sitemap.yaml, openapi.yaml, mcp.yaml]
@@ -133,12 +133,13 @@ routes:
     parent: home
     role: visitor
     access: public
-    operations: [listPublicRecords]
+    operations: [listPublicRecords, downloadPublicKnowledgeExport]
     roleNotes: >-
       Show Bylaws, Purpose and objectives, Goals, and Strategies. Bind type=goal to the Goals shelf. Keep
       objectiveSlug and goalSlug in the URL. Use type=goal with objectiveSlug to list available goals for an
       objective. Preserve filters and return position. Open the current book from its title and keep its parent
-      link inside the card. Public export uses current public editions at its cutoff. Workspace export uses signed-in scope.
+      link inside the card. Export knowledge selects shelves in this page. Download the current public books in the selected shelves at
+      one cutoff. Shelf selection is independent of library search and pagination.
   public-edition:
     label: Published record
     path: /record/{slug}
