@@ -1,0 +1,37 @@
+---
+import type { PublicationPreview } from '../../../publication/src/editions.ts';
+import PublicBookContent from '../public/PublicBookContent.astro';
+import PublicBookHeading from '../public/PublicBookHeading.astro';
+import { publicEditionLabel } from '../public/public-record-labels.ts';
+import { membershipTime } from './membership-labels.ts';
+
+interface Props { preview: PublicationPreview }
+const { preview } = Astro.props;
+const { path, effectiveAt, adoptionDecision } = preview.sourceDetails;
+const book = preview.publication?.edition ?? preview.edition;
+const edition = publicEditionLabel(book.editionNumber);
+---
+<dl class="publication-facts preview-meta">
+  <div><dt>Source</dt><dd>{path ? <a href={path}>{book.title}{edition && ` · ${edition}`}</a> : [book.title, edition].filter(Boolean).join(' · ')}</dd></div>
+  <div><dt>Audience</dt><dd>Public · No sign-in required</dd></div>
+  {adoptionDecision && <div><dt>Adoption decision</dt><dd><a href={adoptionDecision.path}>Recorded {membershipTime(adoptionDecision.decidedAt)}</a></dd></div>}
+  {effectiveAt && <div><dt>Effective date</dt><dd><time datetime={effectiveAt}>{membershipTime(effectiveAt)}</time></dd></div>}
+  <div><dt>Exact public address</dt><dd class="preview-address"><code>{book.editionPath}</code>{edition && <span>{edition}</span>}</dd></div>
+  {!book.publishedAt && <div><dt>Preview expires</dt><dd><time datetime={preview.expiresAt}>{membershipTime(preview.expiresAt)}</time></dd></div>}
+</dl>
+<section aria-label="What visitors will read">
+  <h2>Visitor view</h2>
+  <PublicBookContent {book}>
+    <PublicBookHeading slot="header" {book} preview>
+      <div class="preview-address">{edition && <span>{edition}</span>}{book.publishedAt
+        ? <span>Published <time datetime={book.publishedAt}>{membershipTime(book.publishedAt)}</time></span>
+        : <span>Publication date set when published</span>}</div>
+    </PublicBookHeading>
+  </PublicBookContent>
+</section>
+
+<style>
+  .preview-meta { margin-block: 16px; }
+  .preview-address { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+  .preview-address span { color: var(--secondary); font-size: .875rem; }
+</style>

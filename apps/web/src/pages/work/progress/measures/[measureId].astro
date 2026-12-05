@@ -58,7 +58,8 @@ const editions = Object.fromEntries(await Promise.all(history.map(async (version
         <div><dt>Current target</dt><dd><strong>{measure.target !== null ? targetText(measure.target, measure.targetComparison, measure.unit) : 'Target pending'}</strong>
           {exactStrategy && <><span aria-hidden="true"> · </span><a href={exactStrategy}>Read exact strategy</a></>}</dd></div>
       </>}
-      {measure.reportingSourceLabel && <div><dt>{pending ? 'Definition source' : 'Reporting source'}</dt><dd>{measure.reportingSourceLabel}</dd></div>}
+      {(measure.reportingSourceLabel || measure.registeredVia) && <div><dt>{pending ? 'Definition source' : 'Reporting source'}</dt>
+        <dd>{measure.reportingSourceLabel}{measure.registeredVia && <>{measure.reportingSourceLabel && ' · '}<span class="definition-channel">{measure.registeredVia.toUpperCase()}</span></>}</dd></div>}
       {pending && <div><dt>Observations</dt><dd>First report pending</dd></div>}
       {measure.latestObservation && <div><dt>Latest received</dt><dd>{membershipTime(measure.latestObservation.recordedAt)}</dd></div>}
     </dl>
@@ -88,5 +89,6 @@ const editions = Object.fromEntries(await Promise.all(history.map(async (version
   .measure-heading { display: flex; align-items: start; justify-content: space-between; gap: 12px; padding-bottom: 8px; margin-bottom: 12px; border-bottom: 1px solid var(--divider); }
   .measure-heading h2 { margin: 0; }
   .measurement-instructions { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .definition-channel { color: var(--secondary); font-weight: 700; }
   .measure-note { color: var(--secondary); border-top: 1px solid var(--divider); margin: 16px 0 0; padding-top: 12px; }
 </style>

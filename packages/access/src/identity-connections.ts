@@ -53,6 +53,15 @@ export async function listIdentityConnections(db: Executor, actor: Principal, in
   });
 }
 
+export async function listIdentityConnectionOptions(db: Executor, actor: Principal, id: string, config: LocalConfig) {
+  await connectionById(db, actor.workspaceId, id);
+  const broker = configuredBroker(config);
+  const items = broker.issuer.startsWith('https://')
+    ? [{ ...broker, issuerLabel: 'Platfolio', credentialLabel: 'Provisioned broker credential' }]
+    : [];
+  return { items };
+}
+
 type Settings = Revision & { issuer: string; clientId: string; credentialRef: string };
 type Change = { operation: 'saveIdentityConnection'; settings: Settings } | { operation: 'verifyIdentityConnection'; settings: Revision }
   | { operation: 'disableIdentityConnection'; settings: ReasonedRevision };

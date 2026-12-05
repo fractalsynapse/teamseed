@@ -1,8 +1,11 @@
 type ProblemCode = 'invalid_request' | 'invalid_input' | 'unauthenticated' | 'not_authorized' | 'not_found' |
   'version_conflict' | 'transition_conflict' | 'idempotency_conflict' | 'rate_limited' | 'unavailable';
 
+export type PublicationReviewReason = 'projection_changed' | 'preview_expired' | 'review_required';
+type ProblemDetails = { currentVersionId?: string; publicationReviewReason?: PublicationReviewReason };
+
 export class OperationProblem extends Error {
-  constructor(status: number, code: ProblemCode, message: string, details?: { currentVersionId: string }, headers?: Record<string, string>) {
+  constructor(status: number, code: ProblemCode, message: string, details?: ProblemDetails, headers?: Record<string, string>) {
     super(message);
     this.status = status;
     this.code = code;
@@ -12,10 +15,19 @@ export class OperationProblem extends Error {
 
   readonly status: number;
   readonly code: ProblemCode;
-  readonly details?: { currentVersionId: string };
+  readonly details?: ProblemDetails;
   readonly headers?: Record<string, string>;
 
   toJSON() { return { code: this.code, message: this.message, ...(this.details ? { details: this.details } : {}) }; }
+}
+
+export class ExpiredRecord extends OperationProblem {
+  readonly recovery: object;
+
+  constructor(recovery: object) {
+    super(410, 'not_found', 'The record expired.', undefined, { 'Cache-Control': 'private, no-store' });
+    this.recovery = recovery;
+  }
 }
 
 export function unavailableRecord() {

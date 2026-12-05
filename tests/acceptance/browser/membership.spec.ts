@@ -17,6 +17,7 @@ test('an admitted investor sees their organization membership in Account and Mem
 test('a supplier sees dated verified activity after a delayed Platfolio sync', async ({ page }) => {
   await signIn(page, '/work/account/membership', 'supplier');
   await expect(page.getByRole('heading', { name: 'Platfolio activity is delayed' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Last verified activity' }).getByText('Awaiting sync', { exact: true })).toBeVisible();
   await expect(page.getByText('6,120.00 USD', { exact: true })).toBeVisible();
   await expect(page.getByText('Sample Level 2', { exact: true })).toBeVisible();
   const read = await page.request.get(apiEndpoint('getSession'));
@@ -28,6 +29,19 @@ test('a supplier sees dated verified activity after a delayed Platfolio sync', a
       asOf: '2026-12-04T14:10:00.000Z', netSpend: null, netIncome: [{ amount: '6120.00', currency: 'USD' }], publicContributions: 12,
       level: expect.objectContaining({ policyVersionId: 'fixture_membership_mapping_v1' }),
     }) })]);
+});
+
+test('a verified Platfolio check can complete with no cooperative membership', async ({ page }) => {
+  await signIn(page, '/work/account/membership', 'observer');
+  await expect(page.getByRole('heading', { name: 'Platfolio membership check' })).toBeVisible();
+  await expect(page.getByText('Activity checked', { exact: true })).toBeVisible();
+  await expect(page.getByText('No qualifying activity yet')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Explore Platfolio' })).toBeVisible();
+  const session = await page.request.get('/api/v1/me');
+  expect(session.status()).toBe(200);
+  expect(await session.json()).toMatchObject({ memberships: [], platfolioActivity: {
+    state: 'current', checkedAt: '2026-12-04T14:10:00.000Z',
+  } });
 });
 
 test('an operator inspects the organization holder and its representative separately', async ({ page }) => {
@@ -171,6 +185,7 @@ test('an investor invitation needs verified acceptance before an independent adm
   const recipient = await browser.newPage({ baseURL: origin });
   try {
     await signIn(recipient, (await link.getAttribute('href'))!, 'applicant');
+    await expect(recipient.getByText('Ready to accept', { exact: true })).toBeVisible();
     await recipient.getByRole('button', { name: 'Accept invitation' }).click();
     await expect(recipient.getByText('Pending admission', { exact: true })).toBeVisible();
     expect((await recipient.request.get(apiEndpoint('listMemberships'))).status()).toBe(403);

@@ -1,7 +1,9 @@
-import { useState } from 'react';
-import type { PublicationCandidate, PublicationPreview, PublishedRecord } from '../../../publication/src/editions.ts';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { PublicationCandidate, PublicationListEntry, PublicationPreview, PublicationWithdrawalReceipt, PublishedRecord } from '../../../publication/src/editions.ts';
+import { publicEditionLabel, publicTypeLabel } from '../public/public-record-labels.ts';
 import { useBrowserOperation } from './useBrowserOperation.ts';
-import { CopyCitation } from './CopyCitation.tsx';
+import { CopyText } from './CopyCitation.tsx';
+import { membershipTime } from './membership-labels.ts';
 
 type SourceChoice = { source: PublicationCandidate['source']; label: string; slug: string };
 
@@ -35,62 +37,138 @@ export function PublicationSourceForm({ csrf, endpoint, previewLink, choices, pi
   </form>;
 }
 
-export function PublishConfirmation({ csrf, endpoint, digest, fresh }: { csrf: string; endpoint: string; digest: string; fresh: string }) {
-  const request = useBrowserOperation(csrf);
-  const [receipt, setReceipt] = useState<PublishedRecord>();
-  if (receipt) return <section className="preview-status ready" aria-label="Publication confirmed">
-    <h2 role="status">Edition published.</h2>
+export function PublishedConfirmation({ record, origin }: { record: PublishedRecord; origin: string }) {
+  const { edition } = record;
+  const number = publicEditionLabel(edition.editionNumber);
+  return <section className="preview-status ready" aria-label="Publication confirmed">
+    <div><h2 role="status">{number ?? 'Edition'} published.</h2>
+      <p>Published <time dateTime={edition.publishedAt}>{membershipTime(edition.publishedAt)}</time> · Visitors can cite the exact edition.</p></div>
     <div className="publication-actions">
-      <a className="primary-action" href={receipt.edition.editionPath}>Open public edition</a>
-      <CopyCitation citation={new URL(receipt.edition.editionPath, window.location.origin).href} />
+      <a className="primary-action" href={edition.editionPath}>Open public edition</a>
+      <CopyText text={new URL(edition.editionPath, origin).href} label="Copy public link" confirmation="Public link copied." className="copy-citation" />
     </div>
-  </section>;
-  if (request.failureStatus === 409) return <section className="preview-status waiting" aria-label="Review a fresh preview">
-    <div><h2>Review a fresh preview</h2><p role="alert">{request.error}</p></div>
-    <a className="primary-action" href={fresh}>Create fresh preview</a>
-  </section>;
-  return <section className="preview-status ready" aria-label="Ready to publish">
-    <div><h2>Ready to publish</h2><p>Review the exact text, public address, and related links before publishing.</p></div>
-    <form className="publication-form" onSubmit={(event) => {
-      event.preventDefault();
-      void request.submit<PublishedRecord>(endpoint, { digest }, setReceipt);
-    }}>
-      <button type="submit" className="primary-action" disabled={request.busy}>Publish edition</button>
-      {request.error && <p role="alert">{request.error}</p>}
-    </form>
   </section>;
 }
 
+type ReviewedSource = { label: string; path: string | null; address: string };
+
+export function PreviewRecovery({ title, message, fresh, source, blocker, expiresAt, announce }: {
+  title: string; message: string; fresh: string; source: ReviewedSource; blocker: string; expiresAt?: string; announce?: boolean;
+}) {
+  return <>
+    <section className="preview-status waiting" aria-label={title}>
+      <div><h2>{title}</h2><p role={announce ? 'alert' : undefined}>{message}</p></div>
+      <a className="primary-action" href={fresh}>Create fresh preview</a>
+    </section>
+    <section className="publication-review" aria-label="Preview source">
+      <h2>Preview source</h2>
+      <dl className="publication-facts">
+        <div><dt>Source</dt><dd>{source.path ? <a href={source.path}>{source.label}</a> : source.label}</dd></div>
+        <div><dt>Audience</dt><dd>Public</dd></div>
+        <div><dt>Blocker</dt><dd>{blocker}</dd>{expiresAt && <dd><time dateTime={expiresAt}>{membershipTime(expiresAt)}</time></dd>}</div>
+        <div><dt>Reviewed address</dt><dd><code>{source.address}</code></dd></div>
+      </dl>
+    </section>
+  </>;
+}
+
+export function PublishConfirmation({ csrf, endpoint, digest, fresh, renewed, reviewedSource, expiresAt, children }: {
+  csrf: string; endpoint: string; digest: string; fresh: string;
+  renewed?: boolean; reviewedSource: ReviewedSource; expiresAt: string; children?: ReactNode;
+}) {
+  const request = useBrowserOperation(csrf);
+  if (request.failureStatus === 409) {
+    const reason = request.failureDetails?.publicationReviewReason;
+    const expired = reason === 'preview_expired';
+    const changed = reason === 'projection_changed';
+    const next = new URL(fresh, window.location.origin);
+    if (changed) next.searchParams.set('review', 'projection');
+    return <PreviewRecovery title={expired ? 'This preview expired' : changed ? 'Public content changed since review' : 'Review a fresh preview'}
+      message={request.error} fresh={next.pathname + next.search} source={reviewedSource}
+      blocker={expired ? 'Preview deadline passed' : changed ? 'The reviewed projection is no longer current' : 'Fresh review required'}
+      expiresAt={expired ? expiresAt : undefined} announce />;
+  }
+  return <>
+    <section className="preview-status ready" aria-label="Ready to publish">
+      <div><h2>{renewed ? 'Fresh preview ready' : 'Ready to publish'}</h2><p>Review the exact text, public address, and related links before publishing.</p></div>
+      <form className="publication-form" onSubmit={(event) => {
+        event.preventDefault();
+        void request.submit<PublishedRecord>(endpoint, { digest }, () => window.location.reload());
+      }}>
+        <button type="submit" className="primary-action" disabled={request.busy}>Publish edition</button>
+        {request.error && <p role="alert">{request.error}</p>}
+      </form>
+    </section>
+    {children}
+  </>;
+}
+
 export function PublicationEdition({ record, csrf, endpoint }: {
-  record: PublishedRecord; csrf: string; endpoint?: string;
+  record: PublicationListEntry; csrf: string; endpoint?: string;
 }) {
   const request = useBrowserOperation(csrf);
   const [reason, setReason] = useState('');
-  const [receipt, setReceipt] = useState<PublishedRecord>();
-  const { edition, state } = receipt ?? record;
+  const [reviewing, setReviewing] = useState(false);
+  const reviewTrigger = useRef<HTMLButtonElement>(null);
+  const reasonInput = useRef<HTMLTextAreaElement>(null);
+  const restoreFocus = useRef(false);
+  useEffect(() => {
+    if (reviewing) reasonInput.current?.focus();
+    else if (restoreFocus.current) {
+      restoreFocus.current = false;
+      reviewTrigger.current?.focus();
+    }
+  }, [reviewing]);
+  const { edition, state, withdrawnAt } = record;
+  const addressing = record.publicSeriesState === 'current';
   const published = state === 'published';
-  const date = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(edition.publishedAt));
+  const number = publicEditionLabel(edition.editionNumber);
+  const title = [edition.title, number].filter(Boolean).join(' · ');
+  const date = membershipTime(edition.publishedAt);
+  if (reviewing && published && endpoint) return <div className="withdraw-review">
+    <p className="withdraw-subtitle">{title}</p>
+    <section className="publication-review" aria-label="Review withdrawal">
+      <h2>Withdraw {title}?</h2><p>Published <time dateTime={edition.publishedAt}>{date}</time></p>
+      <form className="publication-form" onSubmit={(event) => {
+        event.preventDefault();
+        void request.submit<PublicationWithdrawalReceipt>(endpoint, { versionId: edition.versionId, reason }, (receipt) => {
+          const list = new URL(window.location.href);
+          list.searchParams.set('withdrawn', receipt.id);
+          window.location.assign(list);
+        });
+      }}>
+        <label>Reason for withdrawal <textarea ref={reasonInput} rows={4} required maxLength={8000} value={reason} onChange={(event) => setReason(event.target.value)} /></label>
+        <div className="publication-actions">
+          <button type="submit" className="withdraw-action" disabled={request.busy || !reason.trim()}>Confirm withdrawal</button>
+          <button className="publication-link" type="button" disabled={request.busy} onClick={() => {
+            restoreFocus.current = true;
+            setReviewing(false);
+            setReason('');
+          }}>Keep edition published</button>
+        </div>
+        {request.error && <p role="alert">{request.error}</p>}
+      </form>
+    </section>
+    <section className="publication-review" aria-label="Effect on access">
+      <h2>Effect on access</h2>
+      <dl className="publication-facts">
+        <div><dt>Exact public link</dt><dd>Becomes unavailable</dd><dd><code>{edition.editionPath}</code></dd></div>
+        <div><dt>Current book address</dt><dd>{addressing ? 'Becomes unavailable' : 'Unaffected by this withdrawal'}</dd></div>
+        <div><dt>Public library and new exports</dt><dd>Exclude this edition</dd></div>
+        <div><dt>Earlier published editions</dt><dd>Available by their exact links</dd></div>
+      </dl>
+    </section>
+  </div>;
   return <>
     <div className="publication-edition">
       <div>
         <h3>{published ? <a href={edition.editionPath}>{edition.title}</a> : edition.title}</h3>
-        <p>Published <time dateTime={edition.publishedAt}>{date}</time></p>
+        <p>{publicTypeLabel(edition.documentType)}{number && ` · ${number}`} · {withdrawnAt
+          ? <>Withdrawn <time dateTime={withdrawnAt}>{withdrawnAt}</time></>
+          : <>Published <time dateTime={edition.publishedAt}>{date}</time></>}</p>
       </div>
-      <span className="publication-badge" data-state={state}>{published ? 'Published' : 'Withdrawn'}</span>
+      <span className="publication-badge" data-state={record.publicSeriesState}>{published ? addressing ? 'Current public edition' : 'Earlier public edition' : 'Withdrawn'}</span>
     </div>
-    {receipt && <p role="status">Edition withdrawn.</p>}
-    {published && endpoint && <details className="withdraw-edition">
-      <summary>Withdraw edition</summary>
-      <form className="publication-form" onSubmit={(event) => {
-        event.preventDefault();
-        void request.submit<PublishedRecord>(endpoint, { versionId: edition.versionId, reason }, setReceipt);
-      }}>
-        <p><strong>Exact public address</strong> <code>{edition.editionPath}</code></p>
-        <p>If this is the latest publication, its current address will also become unavailable.</p>
-        <label>Reason for withdrawal <textarea rows={3} required maxLength={8000} value={reason} onChange={(event) => setReason(event.target.value)} /></label>
-        <button type="submit" className="withdraw-action" disabled={request.busy || !reason.trim()}>Confirm withdrawal</button>
-        {request.error && <p role="alert">{request.error}</p>}
-      </form>
-    </details>}
+    {published && endpoint && <button className="publication-link" ref={reviewTrigger} type="button" onClick={() => setReviewing(true)}>Withdraw edition</button>}
   </>;
 }

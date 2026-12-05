@@ -13,6 +13,8 @@ const routeFilters: Record<string, readonly string[]> = {
   notices: ['view'],
   'admin-memberships': ['view', 'class', 'state'],
   'admin-authority': ['participantId'],
+  'admin-publications': ['source', 'sourceCursor', 'versionId', 'decisionId', 'slug'],
+  'publication-preview': ['review'],
   proposals: ['state'],
   ballots: ['state'],
   proposal: ['candidateVersionId', 'position', 'sectionId', 'argumentId', 'argumentRevisionId'],

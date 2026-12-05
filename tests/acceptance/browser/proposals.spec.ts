@@ -473,17 +473,27 @@ test('the proposals list pages within the selected document and stage', async ({
   const edition = await create('createDocumentVersion', {
     baseVersionId: null, title: 'Proposal list fixture', summary: 'Page the proposal list.', bodyMarkdown: 'Example guide.', links: [],
   }, { documentId: book.id });
-  for (let index = 1; index <= 14; index += 1) {
+  for (let index = 1; index <= 26; index += 1) {
     await create('createProposal', { documentId: book.id, baseVersionId: null, candidateVersionId: edition.id,
       title: `Supplier guide option ${index}`, rationale: `Consider guide option ${index}.` });
   }
   await page.goto(`/work/governance/proposals?state=draft&documentId=${book.id}`);
   await expect(page.getByRole('link', { name: /^Supplier guide option/ })).toHaveCount(12);
+  await expect(page.getByRole('link', { name: 'Supplier guide option 26', exact: true })).toBeVisible();
+  const pager = page.getByRole('navigation', { name: 'Proposal pages' });
+  await expect(pager.getByText('Page 1', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Next page' }).click();
+  await expect(pager.getByText('Page 2', { exact: true })).toBeVisible();
+  const secondPage = page.url();
   await expect(page.getByRole('link', { name: 'Supplier guide option 14', exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Next page' }).click();
+  await expect(pager.getByText('Page 3', { exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: /^Supplier guide option/ })).toHaveCount(2);
   await expect(page.getByRole('link', { name: 'Supplier guide option 1', exact: true })).toBeVisible();
   await expect(page.getByLabel('Stage')).toHaveValue('draft');
-  await page.getByRole('link', { name: 'First page' }).click();
+  await page.getByRole('link', { name: 'Previous page' }).click();
+  await expect(page).toHaveURL(secondPage);
+  await expect(pager.getByText('Page 2', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Previous page' }).click();
   await expect(page.getByRole('link', { name: /^Supplier guide option/ })).toHaveCount(12);
 });

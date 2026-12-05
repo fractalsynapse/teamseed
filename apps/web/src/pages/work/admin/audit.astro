@@ -1,6 +1,7 @@
 ---
 import WorkspaceLayout from '../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
 import AuditEvents from '../../../../../../packages/ui/src/work/AuditEvents.astro';
+import CollectionPager from '../../../../../../packages/ui/src/work/CollectionPager.astro';
 import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
 import type { listAuditEvents } from '../../../../../../packages/governance/src/argument-audit.ts';
 import { fetchOperation } from '../../../api-client.ts';
@@ -23,12 +24,5 @@ const path = sitePath('admin-audit');
   <h1>Audit</h1>
   <p>Review recorded actions and their exact record references.</p>
   <AuditEvents events={page.items} />
-  {(cursor || page.nextCursor) && <nav aria-label="Audit pages">
-    {cursor && <a class="secondary-action" href={path}>First page</a>}
-    {page.nextCursor && <a class="secondary-action" href={`${path}?${new URLSearchParams({ cursor: page.nextCursor })}`}>Next page</a>}
-  </nav>}
+  <CollectionPager {path} {cursor} filter={new URLSearchParams()} nextCursor={page.nextCursor} label="Audit pages" />
 </WorkspaceLayout>
-
-<style>
-  nav { display: flex; gap: 12px; margin-top: 16px; }
-</style>

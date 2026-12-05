@@ -25,7 +25,7 @@ const markdown = new MarkdownIt({ html: false });
     <div class="editorial-lede" set:html={markdown.render(description)} />
     <div class="editorial-actions">
       <a class="primary-action" href={sitePath('investor-prospectus')}>Download mini prospectus (PDF)</a>
-      <a class="editorial-action" href="#inquiry">Jump to inquiry</a>
+      <a class="editorial-action inquiry-jump" href="#inquiry">Jump to inquiry</a>
     </div>
   </section>
   <div class="investor-layout">
@@ -41,6 +41,7 @@ const markdown = new MarkdownIt({ html: false });
 <style>
   .investor-lead { padding-bottom: 26px; }
   .investor-lead h1 { margin-top: 18px; }
+  .inquiry-jump { display: none; }
   .investor-layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: clamp(20px, 4vw, 56px); align-items: start; margin-bottom: 48px; }
   .investor-section { border-top: 1px solid var(--divider); padding-block: 16px; }
   .investor-section :global(h2), .investor-inquiry h2 { margin: 0; font-size: clamp(1.45rem, 4vw, 2rem); }
@@ -48,5 +49,8 @@ const markdown = new MarkdownIt({ html: false });
   .investor-inquiry { background: var(--surface); border: 1px solid var(--divider); border-radius: 10px; padding: clamp(16px, 3vw, 24px); }
   .investor-inquiry :global(.inquiry-form) { padding: 0; border: 0; }
   .investor-inquiry :global(.inquiry-confirmed) { padding: 16px; }
-  @media (max-width: 760px) { .investor-layout { grid-template-columns: 1fr; } }
+  @media (max-width: 760px) {
+    .investor-layout { grid-template-columns: 1fr; }
+    .inquiry-jump { display: inline-flex; }
+  }
 </style>

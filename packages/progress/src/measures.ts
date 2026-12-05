@@ -8,6 +8,7 @@ import { sitePath } from '../../contracts/src/site.ts';
 import { bookTitle, type BookSnapshot } from '../../knowledge/src/books.ts';
 import { compareTarget, type ComparisonStatus, type TargetComparison } from '../../contracts/src/measure-target.ts';
 import { commitIntent } from '../../runtime/src/idempotency.ts';
+import type { OperationChannel } from '../../runtime/src/operations.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
 import { observationOrder, projectObservation, type Observation, type ObservationRow } from './observations.ts';
 import { admittedVersions, hasProgressAccess, progressBooks, progressStrategy, readMeasure, type MeasureRow } from './records.ts';
@@ -18,6 +19,7 @@ export type Measure = {
   kind: 'measure'; id: string; strategyId: string; strategyTitle: string; target: string | null;
   targetComparison: TargetComparison | null; comparisonStatus: ComparisonStatus;
   strategyVersionId: string | null; latestObservation: Observation | null; path: string;
+  registeredVia: OperationChannel | null;
 };
 
 function projectMeasure(measure: MeasureRow, books: BookSnapshot, latestObservation: Observation | null = null): Measure {
@@ -31,7 +33,7 @@ function projectMeasure(measure: MeasureRow, books: BookSnapshot, latestObservat
   }
   return { kind: 'measure', id: measure.id, strategyId: measure.document_id, title: measure.title, unit: measure.unit,
     strategyTitle: bookTitle(books, books.book(measure.document_id)), reportingSourceLabel: measure.reporting_source_label,
-    measurementInstructions: measure.measurement_instructions,
+    measurementInstructions: measure.measurement_instructions, registeredVia: measure.registered_via,
     target: target?.target ?? null, targetComparison: target?.comparison ?? null, comparisonStatus: comparisonStatus(),
     strategyVersionId: edition?.id ?? null, latestObservation, path: sitePath('measure', { measureId: measure.id }) };
 }
@@ -76,7 +78,7 @@ export async function listMeasures(db: Executor, actor: Principal, input: PageIn
   });
 }
 
-export function createMeasure(pool: Pool, actor: Principal, strategyId: string, input: MeasureInput, key: string, at = new Date()) {
+export function createMeasure(pool: Pool, actor: Principal, strategyId: string, input: MeasureInput, key: string, at = new Date(), channel: OperationChannel | null = null) {
   const title = input.title.trim();
   const unit = input.unit.trim();
   const reportingSourceLabel = input.reportingSourceLabel?.trim();
@@ -103,7 +105,7 @@ export function createMeasure(pool: Pool, actor: Principal, strategyId: string, 
     },
     async replay(transaction, result) {
       // Older receipts lack these projections. Preserve their point-in-time target and observation values.
-      const receipt = { ...result, measurementInstructions: result.measurementInstructions ?? null };
+      const receipt = { ...result, measurementInstructions: result.measurementInstructions ?? null, registeredVia: result.registeredVia ?? null };
       if (result.strategyTitle !== undefined) return receipt;
       const books = await progressBooks(transaction, actor, 'progress:manage', at);
       const book = books.book(strategyId);
@@ -113,10 +115,10 @@ export function createMeasure(pool: Pool, actor: Principal, strategyId: string, 
     },
     async execute(transaction) {
       const { rows: [measure] } = await transaction.query<MeasureRow>(`INSERT INTO strategy_measures
-        (id, document_id, title, unit, actor_id, sponsor_id, grant_id, reporting_source_label, measurement_instructions)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+        (id, document_id, title, unit, actor_id, sponsor_id, grant_id, reporting_source_label, measurement_instructions, registered_via)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
       [`measure_${randomUUID()}`, strategyId, title, unit, actor.id, grant?.sponsorId ?? null, grant?.id ?? null,
-        reportingSourceLabel ?? null, measurementInstructions ?? null]);
+        reportingSourceLabel ?? null, measurementInstructions ?? null, channel]);
       return projectMeasure(measure, await progressBooks(transaction, actor, 'progress:manage', at));
     },
     workEvent: (measure) => ({ event: 'measure.registered', documentId: strategyId, sponsorId: grant?.sponsorId,

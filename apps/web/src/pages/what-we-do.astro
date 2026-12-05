@@ -9,15 +9,15 @@ import { sitePath } from '../../../../packages/contracts/src/site.ts';
     <p class="editorial-lede">We build software that gives people more control over the systems they run and the organizations they take part in.</p>
     <div class="editorial-split projects"><ProjectCard id="platfolio" /><ProjectCard id="teamseed" /></div>
   </section>
-  <section class="editorial-section editorial-split">
+  <section class="editorial-section purpose-summary">
     <div><h2 class="editorial-heading">Why we build this way</h2><p class="editorial-lede">Our public benefit objectives guide what we build and how we govern it.</p></div>
-    <div class="editorial-actions">
-      <a href={sitePath('purpose')} class="primary-action">Explore our purpose</a>
-      <a href={`${sitePath('get-involved')}?topic=project#contact`} class="editorial-action">Contact us about a project</a>
-    </div>
+    <a href={sitePath('purpose')} class="secondary-action">Explore our purpose <span aria-hidden="true">→</span></a>
   </section>
 </PublicLayout>
 
 <style>
-  .projects { margin-top: 30px; align-items: stretch; }
+  .projects { margin-top: 30px; gap: 16px; align-items: stretch; }
+  .purpose-summary { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px 24px; }
+  .purpose-summary p { margin-block: 0; }
+  .purpose-summary span { margin-inline-start: 10px; }
 </style>

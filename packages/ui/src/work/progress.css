@@ -12,5 +12,4 @@
 .progress-actions { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; margin-top: 14px; }
 .progress-cited { background: var(--positive-tint); scroll-margin: 18px; }
 .progress-disclosure { margin-top: 14px; }
-.progress-page button.copy-citation, .progress-page .copy-citation button { background: none; padding: 0; border: 0; color: var(--link); font: inherit; text-decoration: underline; cursor: pointer; min-height: 44px; }
 @media (max-width: 620px) { .progress-row { grid-template-columns: 1fr; } }

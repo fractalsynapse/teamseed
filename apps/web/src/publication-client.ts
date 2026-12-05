@@ -1,11 +1,18 @@
 import { sitePath } from '../../../packages/contracts/src/site.ts';
-import type { PublicationSource, PublishedRecord } from '../../../packages/publication/src/editions.ts';
+import type { PublicationListEntry, PublicationSource, PublishedRecord } from '../../../packages/publication/src/editions.ts';
 import type { getDecision, listDecisions } from '../../../packages/governance/src/decision-records.ts';
 import type { BookEdition } from '../../../packages/knowledge/src/projection.ts';
 import { fetchOperation } from './api-client.ts';
 
-export function publicationStart(source: PublicationSource) {
-  return `${sitePath('admin-publications')}?${new URLSearchParams(source)}`;
+export function publicationStart(source: PublicationSource, slug?: string) {
+  const query = new URLSearchParams(source);
+  if (slug) query.set('slug', slug);
+  return `${sitePath('admin-publications')}?${query}`;
+}
+
+export function publicationSourcePath(source: PublicationSource) {
+  return source.kind === 'document' ? sitePath('document-version', { documentId: source.documentId, versionId: source.versionId })
+    : sitePath('decision', { decisionId: source.decisionId });
 }
 
 export function sourceFromSearch(query: URLSearchParams): PublicationSource | undefined {
@@ -19,16 +26,46 @@ export function sourceFromSearch(query: URLSearchParams): PublicationSource | un
 type Choice = { source: PublicationSource; label: string; slug: string };
 type DocumentPage = { items: { id: string; title: string; effectiveVersionId: string | null; visibility: string }[]; nextCursor: string | null };
 
+export async function loadPublicationPriority(request: Request, publications: PublicationListEntry[]) {
+  const current = new Map(publications.flatMap((record) => record.publicSeriesState === 'current' && record.source.kind === 'document'
+    ? [[record.source.documentId, record] as const] : []));
+  const query = new URLSearchParams({ limit: '100' });
+  while (current.size) {
+    const response = await fetchOperation(request, 'listDocuments', {}, query);
+    if (!response.ok) break;
+    const { items, nextCursor }: DocumentPage = await response.json();
+    for (const { id, effectiveVersionId, visibility } of items) {
+      const published = current.get(id);
+      if (!published) continue;
+      current.delete(id);
+      if (visibility !== 'organization' || !effectiveVersionId || published.edition.versionId === effectiveVersionId) continue;
+      const source = { kind: 'document' as const, documentId: id, versionId: effectiveVersionId };
+      const result = await fetchOperation(request, 'getDocumentVersion', { documentId: id, versionId: effectiveVersionId });
+      if (!result.ok) continue;
+      const edition: BookEdition = await result.json();
+      if (edition.status === 'in_force' && edition.effectiveAt) {
+        return { edition, previousNumber: published.edition.editionNumber, path: publicationStart(source, published.edition.slug) };
+      }
+    }
+    if (!nextCursor) break;
+    query.set('cursor', nextCursor);
+  }
+  return null;
+}
+
 function suggestedSlug(title: string) {
   return title.normalize('NFKD').replace(/\p{Mark}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 96).replace(/^-|-$/g, '');
 }
 
 export async function loadPublicationChoices(request: Request, query: URLSearchParams, publications: PublishedRecord[]) {
   const pinned = sourceFromSearch(query);
+  const reviewedSlug = pinned ? query.get('slug') : null;
   function choice(source: PublicationSource, label: string, title: string): Choice {
     const previous = publications.find(({ source: other }) => source.kind === 'document' && other.kind === 'document' && other.documentId === source.documentId
       || source.kind === 'decision' && other.kind === 'decision' && other.decisionId === source.decisionId);
-    return { source, label, slug: previous?.edition.slug ?? suggestedSlug(title) };
+    const slug = reviewedSlug && reviewedSlug.length <= 96 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(reviewedSlug) ? reviewedSlug
+      : previous?.edition.slug ?? suggestedSlug(title);
+    return { source, label, slug };
   }
 
   async function readDecision(decision: Awaited<ReturnType<typeof getDecision>>) {

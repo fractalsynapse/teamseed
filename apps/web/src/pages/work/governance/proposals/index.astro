@@ -3,6 +3,7 @@ import { NamedPicker } from '../../../../../../../packages/ui/src/work/NamedPick
 import { selectedOption } from '../../../../named-picker.ts';
 import ProposalLayout from '../../../../../../../packages/ui/src/work/ProposalLayout.astro';
 import ProposalRows from '../../../../../../../packages/ui/src/work/ProposalRows.astro';
+import CollectionPager from '../../../../../../../packages/ui/src/work/CollectionPager.astro';
 import { proposalStates } from '../../../../../../../packages/ui/src/work/proposal-labels.ts';
 import '../../../../../../../packages/ui/src/work/proposals.css';
 import '../../../../../../../packages/ui/src/work/record-command.css';
@@ -27,7 +28,8 @@ const page: Awaited<ReturnType<typeof listProposals>> = await response.json();
 const path = sitePath('proposals');
 const reset = new URLSearchParams(query);
 reset.delete('limit'); reset.delete('cursor');
-const next = page.nextCursor ? `${path}?${new URLSearchParams({ ...Object.fromEntries(reset), cursor: page.nextCursor })}` : null;
+const active = page.items.filter(({ state }) => state !== 'decided');
+const past = page.items.filter(({ state }) => state === 'decided');
 const selected = await selectedOption(Astro.request, 'listProposalDocumentOptions', 'documentId', query.get('documentId'));
 ---
 <ProposalLayout title="Proposals" displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="proposals">
@@ -41,12 +43,10 @@ const selected = await selectedOption(Astro.request, 'listProposalDocumentOption
     <noscript><button class="secondary-action" type="submit">Filter</button></noscript>
     {reset.size > 0 && <a href={path}>Clear filters</a>}
   </form>
-  <ProposalRows records={page.items.filter(({ state }) => state !== 'decided')} title="Active and draft proposals" empty="No active or draft proposals match this page." />
-  <ProposalRows records={page.items.filter(({ state }) => state === 'decided')} title="Past proposals" empty="No past proposals match this page." />
-  {(next || query.has('cursor')) && <nav class="proposal-views" aria-label="Proposal pages">
-    {query.has('cursor') && <a href={`${path}${reset.size ? `?${reset}` : ''}`}>First page</a>}
-    {next && <a class="secondary-action" href={next}>Next page</a>}
-  </nav>}
+  {active.length > 0 && <ProposalRows records={active} title="Active and draft proposals" />}
+  {past.length > 0 && <ProposalRows records={past} title="Past proposals" />}
+  {!page.items.length && <ProposalRows records={[]} title="Proposals" empty="No proposals match these filters." />}
+  <CollectionPager {path} filter={reset} cursor={query.get('cursor')} nextCursor={page.nextCursor} label="Proposal pages" />
 </ProposalLayout>
 
 <script>

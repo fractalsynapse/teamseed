@@ -18,13 +18,32 @@ if (!result.ok) return Astro.rewrite('/404');
 const receipt: Awaited<ReturnType<typeof getVoteReceipt>> = await result.json();
 const ballot = entry.account.capabilities.includes('ballots:read') ? await fetchOperation(Astro.request, 'getBallot', { ballotId }) : undefined;
 const detail: Awaited<ReturnType<typeof getBallot>> | undefined = ballot?.ok ? await ballot.json() : undefined;
+const ballotPath = sitePath('ballot', { ballotId });
 ---
 <ProposalLayout title="Vote receipt" displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="ballots">
   <header slot="header" class="proposal-header">
-    <a href={sitePath('ballot', { ballotId })}>← Ballot</a><h1>Vote receipt</h1>
+    <a href={ballotPath}>← Ballot</a><h1>Vote receipt</h1>
     {detail && <p>{detail.candidate.title} · Candidate v{detail.candidate.number}</p>}
   </header>
-  <section class="proposal-panel" aria-label="Private receipt"><ReceiptFacts {receipt} candidate={detail?.candidate}
-    mode={detail?.ballot.mode} candidatePath={detail?.candidate.path}
-    capacity={detail?.slots.find(({ id }) => id === receipt.participationId)} /></section>
+  <section class="proposal-panel private-receipt" aria-label="Private receipt">
+    <ReceiptFacts {receipt} candidate={detail?.candidate} mode={detail?.ballot.mode} candidatePath={detail?.candidate.path}
+      capacity={detail?.slots.find(({ id }) => id === receipt.participationId)} />
+    {detail && <a href={ballotPath} class="secondary-action">Return to ballot <span aria-hidden="true">→</span></a>}
+  </section>
 </ProposalLayout>
+
+<style>
+  .private-receipt { max-width: 48rem; }
+  .private-receipt :global(dl) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 20px;
+    border-block: 1px solid var(--divider);
+    padding-block: 16px;
+    overflow-wrap: anywhere;
+  }
+  .private-receipt :global(dt) { color: var(--secondary); font-size: .875rem; }
+  .private-receipt :global(dd) { margin: 4px 0 0; font-weight: 650; }
+  .private-receipt > a { display: inline-flex; gap: 8px; }
+  @media (max-width: 620px) { .private-receipt :global(dl) { grid-template-columns: minmax(0, 1fr); } }
+</style>

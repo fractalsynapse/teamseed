@@ -1,6 +1,9 @@
 ---
 import WorkspaceLayout from '../../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
 import { PublicationSourceForm, PublicationEdition } from '../../../../../../../packages/ui/src/work/PublicationControls.tsx';
+import { publicEditionLabel } from '../../../../../../../packages/ui/src/public/public-record-labels.ts';
+import { membershipTime } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
+import ParticipationPriority from '../../../../../../../packages/ui/src/work/ParticipationPriority.astro';
 import '../../../../../../../packages/ui/src/work/publication-controls.css';
 import { sitePath } from '../../../../../../../packages/contracts/src/site.ts';
 import { expandPath } from '../../../../../../../packages/contracts/src/path.ts';
@@ -8,7 +11,7 @@ import { csrfForRequest } from '../../../../../../../packages/access/src/browser
 import type { listPublications } from '../../../../../../../packages/publication/src/publication-writes.ts';
 import { workspaceEntry } from '../../../../workspace-entry.ts';
 import { apiEndpoint, fetchOperation } from '../../../../api-client.ts';
-import { loadPublicationChoices, sourceFromSearch } from '../../../../publication-client.ts';
+import { loadPublicationChoices, loadPublicationPriority, publicationSourcePath, sourceFromSearch } from '../../../../publication-client.ts';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const entry = await workspaceEntry(Astro.request, Astro.url);
@@ -21,16 +24,31 @@ if (cursor) listing.set('cursor', cursor);
 const response = await fetchOperation(Astro.request, 'listPublications', {}, listing);
 if (!response.ok) return Astro.rewrite('/404');
 const publications: Awaited<ReturnType<typeof listPublications>> = await response.json();
+const withdrawal = publications.items.find((record) => record.id === query.get('withdrawn') && record.withdrawnAt);
 const choosing = query.has('source') || Boolean(sourceFromSearch(query));
+const priority = !choosing && !withdrawal ? await loadPublicationPriority(Astro.request, publications.items) : null;
 const { choices, pinned, nextCursor } = choosing ? await loadPublicationChoices(Astro.request, query, publications.items) : { choices: [] };
 const csrf = csrfForRequest(Astro.request) ?? '';
 const root = sitePath('admin-publications');
 const sourceKind = query.get('source') === 'decision' ? 'decision' : 'document';
+const review = query.get('review');
+const previewLink = sitePath('publication-preview', { previewId: 'preview-placeholder' }) +
+  (pinned && (review === 'again' || review === 'projection') ? `?review=${review}` : '');
 ---
 <WorkspaceLayout title="Publications" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
   <a href={sitePath('administration')}>← Administration</a>
-  <h1>Publications</h1>
-  {!choosing && <p class="publication-summary">See which editions are available on the public site.</p>}
+  <h1 class="publication-heading">Publications</h1>
+  {withdrawal?.withdrawnAt && !choosing ? <section class="preview-status ready" role="status">
+    <div><h2>{publicEditionLabel(withdrawal.edition.editionNumber) ?? 'Public edition'} withdrawn.</h2>
+      <p>Recorded <time datetime={withdrawal.withdrawnAt}>{withdrawal.withdrawnAt}</time>. The exact public link is unavailable.</p></div>
+    <a class="secondary-action" href={publicationSourcePath(withdrawal.source)}>{withdrawal.source.kind === 'document' ? 'Open official edition' : 'Open official decision'}</a>
+  </section> : priority ? <div class="publication-priority">
+    <ParticipationPriority title={`${priority.edition.title} v${priority.edition.number} is ready for public review`}
+      path={priority.path} action="Preview public edition" arrow>
+      <p>In force since <time datetime={priority.edition.effectiveAt}>{membershipTime(priority.edition.effectiveAt)}</time>.
+        {priority.previousNumber !== null && ` The current public edition is v${priority.previousNumber}.`}</p>
+    </ParticipationPriority>
+  </div> : !choosing && <p class="publication-summary">See which editions are available on the public site.</p>}
   {choosing ? <section class="publication-panel" aria-labelledby="source">
     <h2 id="source">Select an exact source</h2>
     {!pinned && <nav aria-label="Publication source">
@@ -38,7 +56,7 @@ const sourceKind = query.get('source') === 'decision' ? 'decision' : 'document';
       <a href={`${root}?source=decision`} aria-current={sourceKind === 'decision' ? 'page' : undefined}>Decisions</a>
     </nav>}
     {choices.length ? <PublicationSourceForm client:load {csrf} {choices} {pinned} endpoint={apiEndpoint('createPublicationPreview')}
-      previewLink={sitePath('publication-preview', { previewId: 'preview-placeholder' })} />
+      {previewLink} />
       : <p>No eligible source is available here.</p>}
     {nextCursor && <a href={`${root}?${new URLSearchParams({ source: sourceKind, sourceCursor: nextCursor })}`}>More sources</a>}
     <a href={root}>Back to publications</a>
@@ -65,6 +83,12 @@ const sourceKind = query.get('source') === 'decision' ? 'decision' : 'document';
   .publication-panel a[aria-current] { font-weight: 700; }
   .publication-panel ul { padding: 0; list-style: none; }
   .publication-panel li { border-top: 1px solid var(--divider); padding-block: 15px; }
+  .publication-priority { margin-bottom: 16px; }
+  :is(.publication-summary, .publication-priority):has(+ .publication-panel :global(.withdraw-review)) { display: none; }
+  .publication-panel:has(:global(.withdraw-review)) { padding: 0; background: transparent; border: 0; }
+  .publication-panel:has(:global(.withdraw-review)) > :is(header, nav),
+  .publication-panel:has(:global(.withdraw-review)) li:not(:has(:global(.withdraw-review))) { display: none; }
+  .publication-panel:has(:global(.withdraw-review)) li { padding: 0; border: 0; }
   .publication-summary, .publication-panel :global(p) { color: var(--secondary); }
   .publication-panel :global(code) { overflow-wrap: anywhere; }
   .publication-panel :global(summary) { margin-top: 8px; color: var(--link); cursor: pointer; width: fit-content; padding-block: 8px; }

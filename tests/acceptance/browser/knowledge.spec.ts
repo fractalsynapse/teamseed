@@ -32,6 +32,22 @@ test('an employee filters a large shelf and follows the parent goal inside a car
   await expect(page.getByLabel('Goal', { exact: true })).toHaveValue('doc_improve_supplier_participation');
 });
 
+test('the Knowledge shelf keeps its team scope through sign-in and a new search', async ({ page }) => {
+  const filtered = '/work/knowledge?teamId=team_operations&q=supplier';
+  await openAsEmployee(page, filtered);
+  const scopes = page.getByRole('combobox', { name: 'Scope' });
+  await expect(scopes).toHaveValue('team_operations');
+  await expect(page.getByRole('searchbox', { name: 'Find a document' })).toHaveValue('supplier');
+  await page.getByRole('searchbox', { name: 'Find a document' }).fill('handoff');
+  await page.getByRole('button', { name: 'Find documents' }).click();
+  await expect(page).toHaveURL((url) => url.searchParams.get('teamId') === 'team_operations' && url.searchParams.get('q') === 'handoff');
+  await expect(page.getByRole('link', { name: 'Supplier review handoff' })).toBeVisible();
+  await scopes.selectOption('team_supplier_operations');
+  await page.getByRole('button', { name: 'Find documents' }).click();
+  await expect(page).toHaveURL((url) => url.searchParams.get('teamId') === 'team_supplier_operations' && !url.searchParams.has('cursor'));
+  await expect(page.getByRole('link', { name: 'Supplier review handoff' })).toHaveCount(0);
+});
+
 test('section editing keeps a revised target in step with the wording and comparison', async ({ page }) => {
   const strategy = '/work/knowledge/doc_supplier_onboarding';
   await openAsEmployee(page, `${strategy}/revise`);
@@ -100,6 +116,11 @@ test('the workspace Export opens and downloads an approved snapshot', async ({ p
   expect(file.suggestedFilename()).toMatch(/^fractalsynapse-knowledge-.*\.md$/);
   expect(await readFile((await file.path())!, 'utf8')).toContain('15 business days');
   await expect(page.getByRole('heading', { name: 'Markdown download requested' })).toBeVisible();
+  const retry = page.getByRole('link', { name: 'Retry download', exact: true });
+  await expect(retry).toHaveAttribute('href', /\/knowledge-exports\/pack_.*\/file$/);
+  await expect(page.getByRole('heading', { name: 'Snapshot ready' })).toBeVisible();
+  const [retried] = await Promise.all([page.waitForEvent('download'), retry.click()]);
+  expect(await readFile((await retried.path())!)).toEqual(await readFile((await file.path())!));
   await page.goto(savedUrl);
   await expect(page.getByRole('link', { name: 'Download Markdown', exact: true })).toBeVisible();
   const unavailable = await page.goto('/work/knowledge?export=pack_unavailable_fixture');

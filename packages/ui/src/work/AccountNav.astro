@@ -1,11 +1,16 @@
 ---
 import { sitePath } from '../../../contracts/src/site.ts';
 import './workspace-tabs.css';
-interface Props { agents?: boolean }
-const { agents } = Astro.props;
-const links = [['account', 'Overview'], ['membership-request', 'Membership'], ['notices', 'Notices'], ['invitations', 'Invitations'],
-  ...(agents ? [['agent-grants', 'Agent grants']] : [])];
+interface Props { agents?: boolean; limited?: boolean; membershipSelected?: boolean }
+const { agents, limited, membershipSelected } = Astro.props;
+const links = [['account', 'Overview'], ['membership-request', 'Membership'],
+  ...(!limited ? [['notices', 'Notices'], ['invitations', 'Invitations']] : []), ...(agents ? [['agent-grants', 'Agent grants']] : [])];
+const current = (id: string) => Astro.url.pathname === sitePath(id) || (membershipSelected && id === 'membership-request');
 ---
-<nav class="workspace-tabs" aria-label="Account">
-  {links.map(([id, label]) => <a href={sitePath(id)} aria-current={Astro.url.pathname === sitePath(id) ? 'page' : undefined}>{label}</a>)}
+<nav class:list={['workspace-tabs', { limited }]} aria-label="Account">
+  {links.map(([id, label]) => <a href={sitePath(id)} aria-current={current(id) ? 'page' : undefined}>{label}</a>)}
 </nav>
+
+<style>
+  @media (max-width: 620px) { .limited { justify-content: space-between; } }
+</style>

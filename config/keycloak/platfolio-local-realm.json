@@ -45,6 +45,15 @@
       "credentials": [{ "type": "password", "value": "local-platfolio-fixture", "temporary": false }]
     },
     {
+      "username": "platfolio-observer",
+      "firstName": "Taylor",
+      "lastName": "Observer",
+      "enabled": true,
+      "email": "platfolio-observer@example.invalid",
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "local-platfolio-fixture", "temporary": false }]
+    },
+    {
       "username": "secondary-fixture",
       "firstName": "Ari",
       "lastName": "Second Account",

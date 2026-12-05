@@ -4,6 +4,7 @@ const credentials = {
   employee: { provider: 'Fractal Synapse', username: 'employee-author', password: 'local-employee-fixture' },
   customer: { provider: 'Platfolio', username: 'customer-delegate', password: 'local-platfolio-fixture' },
   supplier: { provider: 'Platfolio', username: 'supplier-delegate', password: 'local-platfolio-fixture' },
+  observer: { provider: 'Platfolio', username: 'platfolio-observer', password: 'local-platfolio-fixture' },
   operator: { provider: 'Fractal Synapse', username: 'governance-operator', password: 'local-operator-fixture' },
   investor: { provider: 'Fractal Synapse', username: 'investor-delegate', password: 'local-investor-fixture' },
   applicant: { provider: 'Fractal Synapse', username: 'investor-applicant', password: 'local-applicant-fixture' },

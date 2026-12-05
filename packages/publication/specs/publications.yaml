@@ -13,15 +13,18 @@ operations:
     cutoff: A read-only repeatable-read snapshot covers book selection, exact citations, related links, and text.
     delivery: Stream each book from the snapshot. Release the database read when the stream completes or is cancelled.
   listPublications:
-    result: Paged exact publication records including withdrawn editions.
+    result: Paged exact publication records with current, earlier, or withdrawn series state and a recorded withdrawal time when applicable.
+    consistency: Classify rows and resolve public references against the same read snapshot.
   createPublicationPreview:
-    result: The exact visitor projection, digest, expiry, and publication blockers for one operator.
+    result: The exact visitor projection, digest, expiry, authorized source metadata, and publication blockers for one operator.
   getPublicationPreview:
-    result: The same unexpired projection scoped to its creator and workspace.
+    result: The reviewed projection and any still-published result of the preview.
+    recovery: Recheck the creator and current access to the exact source. An expired preview returns private recovery metadata with no digest or visitor content.
   publishEdition:
     result: An audited public edition after exact digest, source, address, audience, and effective-version checks.
+    reviewConflicts: Report a changed projection, expired deadline, or required review after authorizing the exact source.
   withdrawEdition:
-    result: An audited withdrawal of the expected exact edition with the operator's reason.
+    result: An audited withdrawal of the expected exact edition with the operator's reason and the original recorded time on replay.
   downloadInvestorProspectus:
     result: The byte-identical approved mini prospectus served as a PDF attachment to any visitor.
     source: ../../../docs/mockups/cooperative/membership/investors/mini-prospectus.pdf

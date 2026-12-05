@@ -56,7 +56,7 @@ const title = finalizationPreview ? 'Review finalization' : managing ? 'Manage b
     <div class="policy"><VotingPolicySummary title="How votes count" rules={policy.rules} stateLabel={policy.title} exactPath={policy.path} /></div>
     {!managing && electorate && <ElectorateSummary {electorate} />}
     {finalizationPreview && <>
-      <VotingTallies title="Frozen tally" tally={finalizationPreview} />
+      <VotingTallies title="Frozen tally" tally={finalizationPreview} rules={policy.rules} {policy} />
       <section class="proposal-panel" aria-label="Review finalization">
         <h2>Decision to record</h2>
         {ballot.effectiveAtIfAdopted && <p>Effective if adopted · {membershipTime(ballot.effectiveAtIfAdopted)}</p>}

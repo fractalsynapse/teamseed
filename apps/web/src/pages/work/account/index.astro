@@ -3,6 +3,9 @@ import WorkspaceLayout from '../../../../../../packages/ui/src/work/WorkspaceLay
 import { AccountLinks } from '../../../../../../packages/ui/src/work/AccountLinks';
 import { NoticePreferences } from '../../../../../../packages/ui/src/work/NoticePreferences.tsx';
 import AccountNav from '../../../../../../packages/ui/src/work/AccountNav.astro';
+import ParticipationPriority from '../../../../../../packages/ui/src/work/ParticipationPriority.astro';
+import { membershipTime } from '../../../../../../packages/ui/src/work/membership-labels.ts';
+import type { workHome } from '../../../../../../packages/workspace/src/plugin.ts';
 import MemberRecordRows from '../../../../../../packages/ui/src/work/MemberRecordRows.astro';
 import { RecordCommand } from '../../../../../../packages/ui/src/work/RecordCommand';
 import { providerLabels, recoveryStates } from '../../../../../../packages/ui/src/work/recovery-labels.ts';
@@ -20,7 +23,12 @@ const entry = await workspaceEntry(Astro.request, Astro.url);
 if (entry.redirect) return Astro.redirect(entry.redirect);
 if (!entry.account) return Astro.rewrite('/404');
 const { account } = entry;
-const preferences = await fetchOperation(Astro.request, 'getNoticePreferences');
+const [preferences, homeResponse] = await Promise.all([
+  fetchOperation(Astro.request, 'getNoticePreferences'),
+  account.capabilities.includes('workspace:read') ? fetchOperation(Astro.request, 'getWorkHome') : null,
+]);
+const home: Awaited<ReturnType<typeof workHome>> | null = homeResponse?.ok ? await homeResponse.json() : null;
+const eligibleBallot = home?.tasks.find((task) => task.kind === 'ballot' && task.dueAt);
 const csrf = csrfForRequest(Astro.request) ?? '';
 const unlinkEndpoints = Object.fromEntries(account.identities.map(({ id }) => [id, expandPath(apiEndpoint('unlinkIdentity'), { identityId: id })]));
 const query = Astro.url.searchParams;
@@ -39,6 +47,9 @@ const message = issue === 'expired' ? 'This link request expired. Start from you
     </form>
   </header>
   <AccountNav agents={account.capabilities.includes('agents:manage')} />
+  {eligibleBallot?.dueAt && <ParticipationPriority title={`Vote on the ${eligibleBallot.title} revision`} path={eligibleBallot.path} action="Review ballot" arrow>
+    <p>Closes <time datetime={eligibleBallot.dueAt}>{membershipTime(eligibleBallot.dueAt)}</time></p>
+  </ParticipationPriority>}
   {message && <div class="account-message" role="status">{message}{issue === 'link' && <> <a href={sitePath('account-recovery')}>Recover sign-in</a></>}</div>}
   {account.identityRecoveries?.length > 0 && <section class="recovery-panel" aria-label="Identity recovery">
     <h2>Identity recovery</h2>

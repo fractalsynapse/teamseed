@@ -1,13 +1,14 @@
 ---
 import WorkspaceLayout from '../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
 import { RecordCommand } from '../../../../../../packages/ui/src/work/RecordCommand';
+import { IdentityConnectionSettings } from '../../../../../../packages/ui/src/work/IdentityConnectionSettings.tsx';
 import '../../../../../../packages/ui/src/work/record-command.css';
 import '../../../../../../packages/ui/src/work/recovery-panel.css';
 import { recoveryStates } from '../../../../../../packages/ui/src/work/recovery-labels.ts';
 import { expandPath } from '../../../../../../packages/contracts/src/path.ts';
 import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
 import { csrfForRequest } from '../../../../../../packages/access/src/browser-sessions.ts';
-import type { listIdentityConnections } from '../../../../../../packages/access/src/identity-connections.ts';
+import type { listIdentityConnections, listIdentityConnectionOptions } from '../../../../../../packages/access/src/identity-connections.ts';
 import type { listIdentityRecoveries } from '../../../../../../packages/access/src/identity-recovery.ts';
 import { apiEndpoint, fetchOperation } from '../../../api-client.ts';
 import { workspaceEntry } from '../../../workspace-entry.ts';
@@ -18,24 +19,35 @@ if (entry.redirect) return Astro.redirect(entry.redirect);
 if (!entry.account?.capabilities.includes('identity:admin')) return Astro.rewrite('/404');
 const { account } = entry;
 const cursor = Astro.url.searchParams.get('cursor');
+const editSettings = Astro.url.searchParams.get('view') === 'edit';
 const [response, recoveriesResponse] = await Promise.all([fetchOperation(Astro.request, 'listIdentityConnections'),
-  fetchOperation(Astro.request, 'listIdentityRecoveryCases', {}, cursor ? new URLSearchParams({ cursor }) : undefined)]);
-if (!response.ok || !recoveriesResponse.ok) return Astro.rewrite('/404');
+  editSettings ? null : fetchOperation(Astro.request, 'listIdentityRecoveryCases', {}, cursor ? new URLSearchParams({ cursor }) : undefined)]);
+if (!response.ok || recoveriesResponse?.ok === false) return Astro.rewrite('/404');
 const connections: Awaited<ReturnType<typeof listIdentityConnections>> = await response.json();
-const recoveries: Awaited<ReturnType<typeof listIdentityRecoveries>> = await recoveriesResponse.json();
+const recoveries: Awaited<ReturnType<typeof listIdentityRecoveries>> | null = recoveriesResponse ? await recoveriesResponse.json() : null;
 const path = sitePath('admin-identity');
 const csrf = csrfForRequest(Astro.request) ?? '';
 const test = Astro.url.searchParams.get('test');
 const testMessage = test === 'passed' ? 'Broker test passed. Review the evidence and verify this configuration.' : test === 'failed'
   ? 'Broker sign-in could not be verified.' : test === 'unavailable' ? 'This configuration could not be tested. Check the Keycloak broker settings.' : '';
 const broker = connections.items[0];
-const editSettings = Astro.url.searchParams.get('view') === 'edit';
+const optionsResponse = broker && editSettings
+  ? await fetchOperation(Astro.request, 'listIdentityConnectionOptions', { connectionId: broker.id }) : null;
+const options: Awaited<ReturnType<typeof listIdentityConnectionOptions>> | null =
+  optionsResponse?.ok ? await optionsResponse.json() : null;
 const warning = broker?.state === 'disabled' ? 'Platfolio sign-in disabled' : test === 'failed' || broker?.state === 'failed' ? 'Broker test sign-in failed' : '';
 ---
 <WorkspaceLayout title="Identity connections" displayName={account.displayName} capabilities={account.capabilities}>
   <a href={sitePath('administration')}>← Administration</a>
-  <h1>Identity connections</h1>
+  <h1 class="identity-heading">Identity connections</h1>
   <p>Manage the providers people use to sign in to Fractal Synapse.</p>
+  {editSettings && broker ? <section class="provider-panel" id="broker-settings">
+    <h2>Edit Platfolio connection</h2>
+    <p>Select the issuer and credential provisioned for this deployment.</p>
+    {options ? <IdentityConnectionSettings client:load options={options.items} current={{ issuer: broker.issuer, clientId: broker.clientId }}
+      expectedRevision={broker.revision} endpoint={expandPath(apiEndpoint('saveIdentityConnection'), { connectionId: broker.id })}
+      {csrf} cancel={path} /> : <p role="status">Connection settings are unavailable. <a href={path}>Back to identity connections</a></p>}
+  </section> : <>
   {warning ? <section class="identity-warning" aria-label={warning}>
     <div><h2>{warning}</h2><p>{testMessage || (broker?.state === 'disabled'
       ? 'People with a Teamseed sign-in can continue using it. Run a new broker test to verify and re-enable Platfolio.'
@@ -56,12 +68,7 @@ const warning = broker?.state === 'disabled' ? 'Platfolio sign-in disabled' : te
       {connection.checkedAt && <RecordCommand client:load endpoint={expandPath(apiEndpoint('verifyIdentityConnection'), { connectionId: connection.id })}
         csrf={csrf} next={`${path}?saved=1`} input={{ expectedRevision: connection.revision }} actions={[{ label: 'Verify connection' }]} />}
     </div>
-    <details id="broker-settings" open={editSettings}><summary>Edit connection</summary>
-      <RecordCommand client:load method="PUT" endpoint={expandPath(apiEndpoint('saveIdentityConnection'), { connectionId: connection.id })}
-        csrf={csrf} next={`${path}?saved=1`} input={{ expectedRevision: connection.revision }}
-        fields={[{ name: 'issuer', label: 'HTTPS issuer', initial: connection.issuer }, { name: 'clientId', label: 'Client ID', initial: connection.clientId },
-          { name: 'credentialRef', label: 'Credential reference' }]} actions={[{ label: 'Save settings' }]} />
-    </details>
+    <p><a href={`${path}?view=edit#broker-settings`}>Edit connection</a></p>
     {connection.state !== 'disabled' && <details class="disable-connection"><summary>Disable connection</summary>
       <p>People who use Platfolio will need another connected sign-in method.</p>
       <RecordCommand client:load endpoint={expandPath(apiEndpoint('disableIdentityConnection'), { connectionId: connection.id })}
@@ -69,22 +76,24 @@ const warning = broker?.state === 'disabled' ? 'Platfolio sign-in disabled' : te
         fields={[{ name: 'reason', label: 'Reason for disabling', kind: 'textarea' }]} actions={[{ label: 'Disable Platfolio sign-in' }]} />
     </details>}
   </section>)}
+  </>}
   <section class="provider-panel" aria-labelledby="managed-keycloak">
     <div class="provider-heading"><div><h2 id="managed-keycloak">Teamseed-managed Keycloak</h2>
-      <p>Fractal Synapse account</p></div></div>
+      <p>Fractal Synapse account</p></div><span class="provider-state" data-state="verified">Available</span></div>
     <p>Local sign-in serves employees and investors. This deployment manages the realm configuration.</p>
   </section>
-  <section class="recovery-panel" aria-label="Identity recovery cases">
+  {recoveries && <section class="recovery-panel" aria-label="Identity recovery cases">
     <h2>Identity recovery cases</h2>
     {recoveries.items.length ? <ul>{recoveries.items.map((entry) => <li>
       <a href={entry.path}>{entry.proofs.map(({ participantId }) => participantId).join(' and ')}</a>
       <p>{recoveryStates[entry.state]}</p>
     </li>)}</ul> : <p>No identity recovery cases are recorded.</p>}
     {recoveries.nextCursor && <a href={`${path}?${new URLSearchParams({ cursor: recoveries.nextCursor })}`}>Next page</a>}
-  </section>
+  </section>}
 </WorkspaceLayout>
 
 <style>
+  .identity-heading { margin: 12px 0 8px; font-size: clamp(2rem, 4.4vw, 3.6rem); letter-spacing: -.04em; }
   .provider-panel { background: var(--surface); border: 1px solid var(--divider); border-radius: 10px; padding: clamp(16px, 2.5vw, 24px); margin-block: 16px; }
   .provider-panel h2 { margin-top: 0; }
   .provider-heading, .identity-warning { display: flex; align-items: start; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
@@ -95,6 +104,8 @@ const warning = broker?.state === 'disabled' ? 'Platfolio sign-in disabled' : te
   .identity-warning, .disable-connection[open] { padding: 14px 18px; border-radius: 8px; background: var(--attention-tint); }
   .disable-connection :global(.primary-action) { background: var(--error-text); }
   .provider-panel :global(.record-command) { max-width: 540px; }
+  #broker-settings :global(.record-command) { max-width: none; }
+  #broker-settings :global(select) { min-width: 0; }
   .test-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 10px; }
   dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding-block: 16px; border-block: 1px solid var(--divider); }
   label, dt, p { color: var(--secondary); }

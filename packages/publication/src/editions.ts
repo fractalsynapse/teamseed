@@ -22,11 +22,20 @@ type PublicRelations = { parent: PublicEditionRef | null; children: PublicEditio
 type Projection = { links: { title: string; path: string }[]; ogsm?: PublicRelations };
 export type PublicBook = Edition & Projection & { publishedAt: string };
 export type ProspectiveEdition = Edition & Projection & { publishedAt: null };
-export type PublicationPreview = {
+export type PreviewSourceDetails = {
+  path: string | null; effectiveAt: string | null;
+  adoptionDecision: { id: string; path: string; decidedAt: string } | null;
+};
+export type SavedPublicationPreview = {
   id: string; source: PublicationSource; edition: ProspectiveEdition;
   digest: string; createdAt: string; expiresAt: string; canPublish: boolean; blockers: string[];
 };
+export type PublicationPreview = SavedPublicationPreview & { sourceDetails: PreviewSourceDetails; publication: PublishedRecord | null };
+export type ExpiredPublicationPreview = Pick<PublicationPreview, 'id' | 'source' | 'expiresAt' | 'sourceDetails'> &
+  Pick<ProspectiveEdition, 'title' | 'editionNumber' | 'slug' | 'editionPath'>;
 export type PublishedRecord = { id: string; source: PublicationSource; edition: PublicBook; state: 'published' | 'withdrawn' };
+export type PublicationListEntry = PublishedRecord & { publicSeriesState: 'current' | 'earlier' | 'withdrawn'; withdrawnAt: string | null };
+export type PublicationWithdrawalReceipt = PublishedRecord & { state: 'withdrawn'; withdrawnAt: string };
 export type ProjectionInput<E extends EditionMetadata = Edition> = {
   source: PublicationSource;
   edition: E;

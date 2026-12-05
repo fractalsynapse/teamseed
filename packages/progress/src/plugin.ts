@@ -20,7 +20,8 @@ export const progressPlugin = {
     register('listMeasures', ({ query }, actor) => listMeasures(pool, actor, query));
     register('getStrategyProgress', ({ query, path }, actor) => listMeasures(pool, actor, { ...query, strategyId: String(path.strategyId) }));
     register('getMeasure', ({ path }, actor) => getMeasure(pool, actor, String(path.measureId)));
-    register('createMeasure', ({ body, path }, actor, key) => createMeasure(pool, actor, String(path.strategyId), body as Parameters<typeof createMeasure>[3], key));
+    register('createMeasure', ({ body, path }, actor, key, channel) =>
+      createMeasure(pool, actor, String(path.strategyId), body as Parameters<typeof createMeasure>[3], key, new Date(), channel));
     register('listObservations', ({ path, query }, actor) => listObservations(pool, actor, String(path.measureId), query));
     register('getObservation', ({ path }, actor) => getObservation(pool, actor, String(path.measureId), String(path.observationId)));
     register('recordObservation', ({ body, path }, actor, key, channel) =>

@@ -5,12 +5,15 @@ import { sitePath } from '../../../contracts/src/site.ts';
 import WorkspaceLayout from './WorkspaceLayout.astro';
 import { ExportForm } from './ExportForm';
 import { renderBookMarkdown } from '../../../knowledge/src/reader-markdown.ts';
+import { membershipTime } from './membership-labels.ts';
 
 interface Props { form?: ComponentProps<typeof ExportForm>; snapshot?: KnowledgeExport; unavailableSnapshot?: boolean }
 const { form, snapshot, unavailableSnapshot } = Astro.props;
 const fresh = `${sitePath('knowledge')}?export=new`;
-const cutoff = snapshot ? new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(new Date(snapshot.receipt.asOf)) : '';
-const excerpt = snapshot ? renderBookMarkdown(snapshot.markdown.slice(0, 1600).split('\n---\n', 1)[0]).html : '';
+const cutoff = snapshot ? membershipTime(snapshot.receipt.asOf) : '';
+const first = snapshot?.editions[0];
+const firstPath = first && sitePath('document-version', { documentId: first.documentId, versionId: first.versionId });
+const excerpt = snapshot ? renderBookMarkdown(snapshot.markdown.slice(0, 2400).split('\n---\n', 1)[0].replace(/^[\s\S]*?\n(?=## )/, '')).html : '';
 ---
 <WorkspaceLayout title="Export knowledge">
   <a href={sitePath('knowledge')}>← Knowledge</a>
@@ -26,24 +29,29 @@ const excerpt = snapshot ? renderBookMarkdown(snapshot.markdown.slice(0, 1600).s
     <ExportForm {...form} client:load />
   </section>}
   {snapshot && <div class="export-grid">
-    <section class="export-notice" aria-label="Download status" hidden data-download-notice>
+    <section class="export-notice" aria-label="Download status" role="status" hidden data-download-notice>
       <h2>Markdown download requested</h2>
-      <p>If the file did not save, use Download Markdown again to retry this snapshot.</p>
+      <p>If the file did not save, retry the same reviewed snapshot.</p>
     </section>
     <section class="export-panel" aria-labelledby="snapshot-title">
-      <h2 id="snapshot-title">Download snapshot</h2>
-      <dl>
-        <dt>Included</dt><dd>{snapshot.receipt.documentCount} documents</dd>
-        <dt>Snapshot</dt><dd>{cutoff} UTC</dd>
-        <dt>File</dt><dd>{snapshot.receipt.filename}</dd>
+      <header><h2 id="snapshot-title">Snapshot ready</h2><span class="export-scope-label">Workspace</span></header>
+      <dl class="snapshot-summary">
+        <div><dt>Included</dt><dd>{snapshot.receipt.documentCount} approved {snapshot.receipt.documentCount === 1 ? 'document' : 'documents'}</dd></div>
+        <div><dt>As of</dt><dd><time datetime={snapshot.receipt.asOf}>{cutoff}</time></dd></div>
+        <div><dt>File</dt><dd>{snapshot.receipt.filename}</dd></div>
       </dl>
       <div class="export-actions"><a class="primary-action" href={snapshot.receipt.downloadPath} download data-export-download>Download Markdown</a>
         <a href={fresh}>Change scope</a></div>
+      <details class="snapshot-details"><summary>Snapshot details</summary>
+        <dl><dt>Pack</dt><dd>{snapshot.receipt.exportId}</dd><dt>SHA-256</dt><dd><code>{snapshot.receipt.sha256}</code></dd></dl>
+      </details>
     </section>
     <section class="export-panel" aria-labelledby="preview-title">
-      <h2 id="preview-title">Markdown preview</h2>
-      <p>Excerpt from the saved pack.</p>
-      <div class="preview" set:html={excerpt} />
+      <h2 id="preview-title">{snapshot.receipt.documentCount === 1 ? 'Included edition' : 'Markdown preview'}</h2>
+      <p>Excerpt from the saved snapshot.</p>
+      <div class="preview"><div set:html={excerpt} />
+        {firstPath && <a href={firstPath}>Read exact edition</a>}
+      </div>
     </section>
     <section class="export-panel" aria-labelledby="included-title">
       <h2 id="included-title">Included editions</h2>
@@ -56,8 +64,10 @@ const excerpt = snapshot ? renderBookMarkdown(snapshot.markdown.slice(0, 1600).s
 
 <script>
   const notice = document.querySelector<HTMLElement>('[data-download-notice]');
-  document.querySelector('[data-export-download]')?.addEventListener('click', () => {
+  const download = document.querySelector('[data-export-download]');
+  download?.addEventListener('click', () => {
     if (notice) notice.hidden = false;
+    download.textContent = 'Retry download';
   });
 </script>
 
@@ -70,6 +80,11 @@ const excerpt = snapshot ? renderBookMarkdown(snapshot.markdown.slice(0, 1600).s
   .export-panel dl { display: grid; grid-template-columns: auto 1fr; gap: 12px; overflow-wrap: anywhere; }
   .export-panel dd { margin: 0; font-weight: 650; }
   .export-panel details li { margin: 10px 0; }
+  .export-panel header { display: flex; align-items: start; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  .export-scope-label { border-radius: 4px; padding: 4px 8px; color: var(--primary); background: var(--positive-tint); font-size: .875rem; font-weight: 650; }
+  .export-panel .snapshot-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); border-block: 1px solid var(--divider); padding-block: 14px; }
+  .snapshot-details { border-top: 1px solid var(--divider); margin-top: 16px; padding-top: 12px; }
+  .snapshot-details summary { cursor: pointer; font-weight: 650; }
   .export-actions, .export-recovery { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
   .export-recovery, .export-notice { padding: 16px; border-radius: 8px; }
   .export-recovery { justify-content: space-between; background: var(--attention-tint); }

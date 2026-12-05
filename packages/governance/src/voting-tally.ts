@@ -37,18 +37,12 @@ function evaluateClass(rule: ChamberRule, sample: ChamberTallyInput, allowAbsten
 type Outcome = 'adopted' | 'rejected' | 'no_quorum';
 type EvaluatedClass = ReturnType<typeof evaluateClass>;
 
-function aggregate(rule: VotingRules['aggregation'], classes: Map<ChamberClass, EvaluatedClass>): Outcome {
-  const referenced = rule.method === 'chamber_consent' ? rule.requiredClasses : rule.classWeights.map((entry) => entry.class);
-  if (rule.method === 'chamber_consent') {
-    const results = referenced.map((chamber) => classes.get(chamber)!.tally);
-    if (!results.every(({ quorumMet }) => quorumMet)) return 'no_quorum';
-    return results.every(({ approvalMet }) => approvalMet) ? 'adopted' : 'rejected';
-  }
+function weightedApproval(rule: Extract<VotingRules['aggregation'], { method: 'weighted_class_share' }>, classes: Map<ChamberClass, EvaluatedClass>) {
   const weighted = rule.classWeights.map((entry) => ({ ...classes.get(entry.class)!, weight: weightUnits(entry.weight) }));
   const totalWeight = weighted.reduce((sum, item) => sum + item.weight, 0n);
   const quorumMet = rule.requireAllClassQuorums ? [...classes.values()].every(({ tally }) => tally.quorumMet)
     : weighted.some(({ tally, weight }) => weight > 0n && tally.quorumMet);
-  if (!quorumMet) return 'no_quorum';
+  if (!quorumMet) return null;
   // Add each weighted approval ratio as a fraction and compare before any division.
   let numerator = 0n;
   let denominator = 1n;
@@ -57,10 +51,10 @@ function aggregate(rule: VotingRules['aggregation'], classes: Map<ChamberClass, 
     numerator = numerator * result.denominator + result.weight * result.approve * denominator;
     denominator *= result.denominator;
   }
-  return passes(numerator, denominator * totalWeight, rule.approval) ? 'adopted' : 'rejected';
+  return { numerator, denominator: denominator * totalWeight };
 }
 
-export function tallyElectorate(rules: VotingRules, samples: ChamberTallyInput[]) {
+function evaluateElectorate(rules: VotingRules, samples: ChamberTallyInput[]) {
   validateVotingRules(rules);
   const inputs = new Map(samples.map((sample) => [sample.class, sample]));
   const configured = new Set(rules.chambers.map(({ class: chamber }) => chamber));
@@ -68,6 +62,31 @@ export function tallyElectorate(rules: VotingRules, samples: ChamberTallyInput[]
     || configured.size !== inputs.size || [...configured].some((chamber) => !inputs.has(chamber))) {
     throw invalid('Enter exactly one tally for each class in the policy.');
   }
-  const classes = new Map(rules.chambers.map((rule) => [rule.class, evaluateClass(rule, inputs.get(rule.class)!, rules.allowAbstention)]));
+  return new Map(rules.chambers.map((rule) => [rule.class, evaluateClass(rule, inputs.get(rule.class)!, rules.allowAbstention)]));
+}
+
+function aggregate(rule: VotingRules['aggregation'], classes: Map<ChamberClass, EvaluatedClass>): Outcome {
+  if (rule.method === 'chamber_consent') {
+    const results = rule.requiredClasses.map((chamber) => classes.get(chamber)!.tally);
+    if (!results.every(({ quorumMet }) => quorumMet)) return 'no_quorum';
+    return results.every(({ approvalMet }) => approvalMet) ? 'adopted' : 'rejected';
+  }
+  const approval = weightedApproval(rule, classes);
+  if (!approval) return 'no_quorum';
+  return passes(approval.numerator, approval.denominator, rule.approval) ? 'adopted' : 'rejected';
+}
+
+export function tallyElectorate(rules: VotingRules, samples: ChamberTallyInput[]) {
+  const classes = evaluateElectorate(rules, samples);
   return { outcome: aggregate(rules.aggregation, classes), classTallies: [...classes.values()].map(({ tally }) => tally) };
+}
+
+export function displayApproval(rules: VotingRules, samples: ChamberTallyInput[]) {
+  const asRatio = (numerator: bigint, denominator: bigint) => denominator > 0n
+    ? Number((numerator * 10_000n + denominator / 2n) / denominator) / 10_000
+    : null;
+  const classes = evaluateElectorate(rules, samples);
+  const individual = new Map([...classes].map(([chamber, row]) => [chamber, asRatio(row.approve, row.denominator)]));
+  const combined = rules.aggregation.method === 'weighted_class_share' ? weightedApproval(rules.aggregation, classes) : null;
+  return { individual, combined: combined && asRatio(combined.numerator, combined.denominator) };
 }
