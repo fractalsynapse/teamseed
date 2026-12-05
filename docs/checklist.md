@@ -6,11 +6,11 @@ Track implementation against the [phased plan](plan.md). Each task ID matches a 
 
 | Field | Current state |
 | --- | --- |
-| Next task | **P8.2** Lock the exact reporting revision after approval, then implement delegated registration, version-pinned narrative updates, and the Actions disposition. |
+| Next task | **P8.2** Implement and verify delegated measure registration, version-pinned narrative updates, and retirement of the Actions surface. |
 | Last verified implementation revision | `199d9e5` |
 | Active branch or worktree | `codex/teamseed-p4-membership-and-authority` |
 | Compose project and fixture | `teamseed-p73-acceptance` on ports 14347, 18119, and 18120, now with migration 032. The workspace browser uses the seeded supplier review measure. An isolated PostgreSQL workspace verifies historical targets, fractional timestamp cutoffs, and sponsored reporting. [Supplier onboarding fixture](../fixtures/supplier-onboarding.json) |
-| Blocker or approval in progress | P8.2 requires exact approval of `35dc118369dfb5dc8523ef17db26fbe666d21088` on `codex/teamseed-p82-progress-reporting-contract`. Read `git show 35dc118:docs/p8-progress-reporting-contract-review.md`. [Active P7.3 lock](contract-lock.json) |
+| Blocker or approval in progress | None for P8.2. The maintainer approved exact P8.2 revision `35dc118369dfb5dc8523ef17db26fbe666d21088`. [Active P8.2 lock](contract-lock.json) · [Reporting contract review](p8-progress-reporting-contract-review.md) |
 
 At the start of a session, read the latest handoff and confirm the branch, effective lock, and Compose project. Before pausing, update the next task, revision, environment, and blocker above. Link evidence in the log below. For unfinished work, include the exact next command or step and any retained containers or volumes needed to reproduce it. Keep credentials within the local secret configuration.
 

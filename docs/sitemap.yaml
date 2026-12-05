@@ -1,6 +1,6 @@
 # Design draft. Teamseed browser routes and shared contract approval.
 contract: teamseed.sitemap
-version: 0.7.0-draft
+version: 0.8.0-draft
 governance:
   state: draft
   appliesTo: [sitemap.yaml, openapi.yaml, mcp.yaml]
@@ -53,8 +53,8 @@ address:
     only through a verified proof flow.
   allowedContinuationTargets: [workspace, team, search, account, notices, invitations, invitation, membership-request,
     knowledge, document-new, document, document-version, document-revision, governance, proposals, proposal, proposal-review,
-    ballots, ballot, vote-receipt, decisions, decision, chambers, chamber, progress, measures, measure, actions,
-    action, strategy-progress, administration, admin-memberships, admin-member, admin-authority, admin-identity, admin-identity-recovery,
+    ballots, ballot, vote-receipt, decisions, decision, chambers, chamber, progress, measures, measure,
+    strategy-progress, administration, admin-memberships, admin-member, admin-authority, admin-identity, admin-identity-recovery,
     admin-policies, admin-publications, publication-preview, agent-grants, admin-audit]
 navigation:
   header: [workspace, search, notices, account]
@@ -62,7 +62,7 @@ navigation:
   anonymousAction: sign-in
   sidebar: [workspace, knowledge, governance, progress, administration]
   governance: [proposals, ballots, decisions, chambers]
-  progress: [measures, actions]
+  progress: [measures]
   account: [account, invitations, membership-request, notices, agent-grants]
   administration: [admin-memberships, admin-authority, admin-identity, admin-policies, admin-publications, admin-audit]
   continuation: {operations: [createContinuation], usage: Resume the exact authorized task through SSO}
@@ -211,7 +211,7 @@ routes:
     operations: [getSession, getWorkHome, listTeams]
     roleNotes: >-
       Show a scoped next action in a pending account. Active participants see only tasks they can act on. Link
-      directly to the relevant ballot, proposal, or action. The signed-in header's Export action opens the
+      directly to the relevant ballot, proposal, or draft. The signed-in header's Export action opens the
       Knowledge export flow with all authorized approved editions in force selected.
   team:
     label: Team
@@ -300,18 +300,20 @@ routes:
     parent: knowledge
     role: participant
     access: record_policy
-    operations: [getDocument, listDocumentVersions, listMeasures, createPublicationPreview]
+    operations: [getDocument, listDocumentVersions, listMeasures, createPublicationPreview, listProgressUpdates, getProgressUpdate]
     roleNotes: >-
       Show a goal's success criterion and the permitted parent and immediate supporting books for the current edition.
+      Goal Updates shows permission-filtered narrative reports and opens an exact update by ID. Each report links its saved goal edition.
   document-version:
     label: Document edition
     path: /work/knowledge/{documentId}/versions/{versionId}
     parent: document
     role: participant
     access: record_policy
-    operations: [getDocumentVersion, compareDocumentVersions, listMeasures, createPublicationPreview, listProposals]
+    operations: [getDocumentVersion, compareDocumentVersions, listMeasures, createPublicationPreview, listProposals,
+      listProgressUpdates, getProgressUpdate]
     roleNotes: >-
-      Show the saved goal criterion and authorized exact relationships on an exact edition. An effective strategy
+      Show the saved goal criterion, authorized exact relationships, and reports pinned to the selected edition. An effective strategy
       edition can open the Knowledge export flow with that document selected. When the selected edition is the
       candidate or governing base of a visible active discussion, a passage selection can open its proposal composer
       with that exact selection and stance. Preserve the authorized source edition and the target candidate separately.
@@ -435,7 +437,7 @@ routes:
     parent: workspace
     role: participant
     access: record_policy
-    operations: [listMeasures, listActions]
+    operations: [listMeasures, listProgressUpdates]
   measures:
     label: Measures
     path: /work/progress/measures
@@ -455,30 +457,17 @@ routes:
       Show the current target with its governing edition. Show the stored target and source edition next to each
       historical observation. Preserve the observed date when a late entry is saved. For an observation query
       parameter, fetch the cited observation directly and bring it into view even when it is outside the first page.
-  actions:
-    label: Actions
-    path: /work/progress/actions
-    parent: progress
-    role: participant
-    access: record_policy
-    operations: [listActions]
-  action:
-    label: Action
-    path: /work/progress/actions/{actionId}
-    parent: actions
-    role: participant
-    access: record_policy
-    operations: [getAction, listActionUpdates, updateAction]
   strategy-progress:
     label: Strategy progress
     path: /work/knowledge/{documentId}/progress
     parent: document
     role: participant
     access: record_policy
-    operations: [getDocument, getStrategyProgress, createMeasure, createAction]
+    operations: [getDocument, getStrategyProgress, listProgressUpdates, getProgressUpdate]
     roleNotes: >-
       The document must be a strategy. Resolve its document ID as strategyId before binding progress operations.
-      Register new measures here and set their targets through the strategy revision.
+      Show narrative reports and their exact strategy editions. Connected reporters register measures through the API or MCP.
+      Set targets through the strategy revision.
     navigation: false
   administration:
     label: Administration
@@ -572,10 +561,10 @@ workflowReview:
   proposeAndDeliberate: [document-revision, document-new, proposal, proposal-review]
   voteAndDecide: [workspace, proposal-review, ballot, vote-receipt, decision]
   publish: [decision, document-version, admin-publications, publication-preview, public-edition]
-  progress: [workspace, measures, measure, actions, action, strategy-progress]
+  progress: [workspace, progress, measures, measure, strategy-progress, document]
   manageAuthority: [account, chamber, admin-memberships, admin-member, admin-authority, admin-identity, admin-policies,
     admin-audit]
-  delegateAndResume: [agent-grants, proposal-review, document-version, action]
+  delegateAndResume: [agent-grants, proposal-review, document-version, progress]
 legacy:
   purpose: Greenfield baseline. The mockup paths are review fixtures.
   aliases: []
