@@ -12,6 +12,9 @@
   --link: #245843;
   --focus: #2959a3;
   --positive-tint: #e3f0e5;
+  --attention-text: #774509;
+  --attention-tint: #fbedd4;
+  --error-text: #8f2b37;
   --heading-font: 'Space Grotesk Variable', 'Geist Variable', system-ui, sans-serif;
   font-family: 'Geist Variable', system-ui, sans-serif;
   color: var(--text);

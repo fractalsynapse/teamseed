@@ -10,6 +10,7 @@ export type OperationInput = {
   header: Record<string, unknown>;
   body?: unknown;
   browserCookie?: string;
+  browserOrigin?: string;
 };
 
 type Handler = (input: OperationInput, principal: Principal | null) => unknown | Promise<unknown>;
@@ -45,7 +46,7 @@ export function createOperations(contracts: ApprovedContracts) {
         (input.body !== undefined && method.validateBody && !method.validateBody(input.body))) {
         throw new OperationProblem(422, 'invalid_input', 'The submitted values are invalid.');
       }
-      if (principal?.kind === 'human' && policy.effect !== 'read' &&
+      if (principal?.kind === 'human' && policy.actor !== 'browser_context' && policy.effect !== 'read' &&
         method.parameters.some((parameter) => parameter.in === 'header' && parameter.name.toLowerCase() === 'x-csrf-token')) {
         const csrf = input.header['X-CSRF-Token'];
         if (!principal.csrfToken || !validCsrf(principal.csrfToken, typeof csrf === 'string' ? csrf : null)) {

@@ -19,7 +19,7 @@ const participation: Record<string, string> = {
         <h2>{chamber.name}</h2><p>{participation[chamber.slug]}</p>
         {['customers', 'suppliers'].includes(chamber.slug) && <a class="editorial-action" href={`${sitePath('sign-in')}?provider=platfolio`}>Check membership with Platfolio</a>}
         {chamber.slug === 'employees' && <a class="editorial-action" href={sitePath('sign-in')}>Sign in with Fractal Synapse</a>}
-        {chamber.slug === 'investors' && <a class="editorial-action" href={`${sitePath('get-involved')}#investing`}>Interested in investing?</a>}
+        {chamber.slug === 'investors' && <a class="editorial-action" href={sitePath('investor-inquiries')}>Interested in investing?</a>}
       </article>)}
     </div>
   </section>

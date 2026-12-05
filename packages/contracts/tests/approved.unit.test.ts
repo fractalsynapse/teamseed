@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { compileSchema, loadContracts } from '../src/approved.ts';
+import { operationMethod } from '../src/method.ts';
 
 test('every route uses a declared operation and MCP binds only eligible operations', () => {
   const { operations, routes, tools, resources } = loadContracts();
@@ -22,4 +23,11 @@ test('standalone MCP schemas validate data without loading another document', ()
   assert.equal(exactEdition({ documentId: 'doc_supplier_onboarding', versionId: 'ver_supplier_onboarding_3' }), true);
   assert.equal(exactEdition({ documentId: 'doc_supplier_onboarding' }), false);
   assert.equal(exactEdition({ documentId: 'doc_supplier_onboarding', versionId: 'ver_supplier_onboarding_3', forged: true }), false);
+});
+
+test('the HTTP adapter applies constant response headers declared inline and by reference', () => {
+  const contracts = loadContracts();
+  assert.equal(operationMethod(contracts, 'submitPublicInquiry').responseHeaders['Cache-Control'], 'private, no-store');
+  assert.equal(operationMethod(contracts, 'downloadKnowledgeExport').responseHeaders['Cache-Control'], 'no-store');
+  assert.equal(operationMethod(contracts, 'downloadInvestorProspectus').responseHeaders['Content-Disposition'], undefined);
 });

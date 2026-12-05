@@ -28,7 +28,8 @@ async function decode(request: Request, path: Record<string, string>, method: Co
     try { body = await request.json(); }
     catch { throw new OperationProblem(400, 'invalid_request', 'The request body must be JSON.'); }
   }
-  return { path, query, header, body, browserCookie: readBrowserCookie(request.headers.get('cookie')) };
+  return { path, query, header, body, browserCookie: readBrowserCookie(request.headers.get('cookie')),
+    browserOrigin: request.headers.get('origin') ?? undefined };
 }
 
 export const apiGateway = {
@@ -38,7 +39,7 @@ export const apiGateway = {
     app.notFound((c) => c.json(unavailableRecord().toJSON(), 404));
     app.onError((error) => {
       if (error instanceof OperationProblem) {
-        const headers = error.status === 401 ? { 'WWW-Authenticate': 'Bearer' } : undefined;
+        const headers = error.status === 401 ? { 'WWW-Authenticate': 'Bearer', ...error.headers } : error.headers;
         return Response.json(error.toJSON(), { status: error.status, headers });
       }
       console.error('The Teamseed API request failed.', error);

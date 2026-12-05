@@ -8,4 +8,7 @@ operations:
   getPublicRecord:
     result: Exact or current edition for the public slug.
     errors: An unavailable public edition or mismatched version returns the generic unavailable result.
+  downloadInvestorProspectus:
+    result: The byte-identical approved mini prospectus served as a PDF attachment to any visitor.
+    source: ../../../docs/mockups/cooperative/membership/investors/mini-prospectus.pdf
 localFixture: Corporate purpose and benefit objective editions exercise the public paths before operator publication and withdrawal are enabled.

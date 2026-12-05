@@ -11,4 +11,5 @@
 .editorial-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 16px; }
 .editorial-action { display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; }
 .editorial-banner { padding: clamp(20px, 4vw, 44px); background: var(--positive-tint); border-radius: 12px; }
+.lavender { --project-border: #d4c9e7; --project-ink: #49366e; --project-surface: #ece5f6; --project-text: #262138; }
 @media (max-width: 760px) { .editorial-split { grid-template-columns: minmax(0, 1fr); } }

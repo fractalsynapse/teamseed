@@ -81,6 +81,7 @@ services:
       <<: *teamseed-environment
       HOST: 0.0.0.0
       TEAMSEED_EXPORT_DIRECTORY: /var/lib/teamseed/exports
+      TEAMSEED_MAILPIT_ORIGIN: http://mail:8025
     volumes:
       - exports:/var/lib/teamseed/exports
     ports:

@@ -11,11 +11,13 @@ import { sitePath } from '../../../../packages/contracts/src/site.ts';
   </section>
   <section class="editorial-section editorial-split">
     <div><h2 class="editorial-heading">Why we build this way</h2><p class="editorial-lede">Our public benefit objectives guide what we build and how we govern it.</p></div>
-    <a href={sitePath('purpose')} class="primary-action purpose-link">Explore our purpose</a>
+    <div class="editorial-actions">
+      <a href={sitePath('purpose')} class="primary-action">Explore our purpose</a>
+      <a href={`${sitePath('get-involved')}?topic=project#contact`} class="editorial-action">Contact us about a project</a>
+    </div>
   </section>
 </PublicLayout>
 
 <style>
   .projects { margin-top: 30px; align-items: stretch; }
-  .purpose-link { justify-self: start; }
 </style>

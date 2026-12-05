@@ -16,11 +16,15 @@ export function readBrowserCookie(cookieHeader: string | null) {
   return /^[A-Za-z0-9_-]{43}$/.test(value) ? value : undefined;
 }
 
+export function requireBrowserProof(cookie: string | undefined, csrf: string | null) {
+  if (!cookie || !validCsrf(browserCsrf(cookie), csrf)) throw new OperationProblem(403, 'not_authorized', 'The browser proof is invalid.');
+  return digest(cookie);
+}
+
 export async function issueBrowserIntent(pool: Pool, input: {
   cookie: string | undefined; csrf: string | null; destination: string; workspaceId: string; idempotencyKey: string;
 }) {
-  if (!input.cookie || !validCsrf(browserCsrf(input.cookie), input.csrf)) throw new OperationProblem(403, 'not_authorized', 'The browser return proof is invalid.');
-  const browser = digest(input.cookie);
+  const browser = requireBrowserProof(input.cookie, input.csrf);
   return commitIntent(pool, {
     workspaceId: input.workspaceId, actorId: browser, operationId: 'createContinuation', targetId: input.destination,
     idempotencyKey: input.idempotencyKey, normalizedInput: { destination: input.destination },

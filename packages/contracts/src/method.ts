@@ -3,7 +3,8 @@ import { compileSchema, type ApprovedContracts } from './approved.ts';
 
 type Parameter = { name: string; in: 'path' | 'query' | 'header'; required?: boolean; schema: AnySchema };
 type Ref = { $ref: string };
-type JsonContent = { content?: { 'application/json'?: { schema: AnySchema } }; headers?: Record<string, Ref> };
+type Header = { schema?: { const?: string } };
+type JsonContent = { content?: { 'application/json'?: { schema: AnySchema } }; headers?: Record<string, Ref | Header> };
 
 export function operationMethod(contracts: ApprovedContracts, id: string) {
   const mapped = contracts.operations.get(id);
@@ -20,10 +21,11 @@ export function operationMethod(contracts: ApprovedContracts, id: string) {
   const successful = Object.entries(raw.responses as Record<string, JsonContent>).find(([code]) => /^2\d\d$/.test(code));
   if (!successful) throw new Error(`Missing success response for ${id}.`);
   const [status, response] = successful;
-  const headerDefinitions = contracts.components.headers as Record<string, { schema?: { const?: string } }>;
+  const headerDefinitions = contracts.components.headers as Record<string, Header>;
   const responseHeaders = Object.fromEntries(Object.entries(response.headers ?? {}).flatMap(([name, header]) => {
-    const reference = /^#\/components\/headers\/([A-Za-z][A-Za-z0-9]*)$/.exec(header.$ref ?? '')?.[1];
-    const value = reference ? headerDefinitions[reference]?.schema?.const : undefined;
+    const reference = '$ref' in header ? /^#\/components\/headers\/([A-Za-z][A-Za-z0-9]*)$/.exec(header.$ref)?.[1] : undefined;
+    const definition = '$ref' in header ? (reference ? headerDefinitions[reference] : undefined) : header;
+    const value = definition?.schema?.const;
     return typeof value === 'string' ? [[name, value]] : [];
   }));
 

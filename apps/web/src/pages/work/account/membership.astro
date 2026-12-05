@@ -33,6 +33,7 @@ const labels = {
   </section>}
   <MemberRecordRows heading="Your memberships" items={account.memberships} details />
   {sync?.state === 'unlinked' && <p>Use your <a href={sitePath('account')}>sign-in methods</a> to connect a Platfolio account.</p>}
+  {!account.memberships.some(({ class: chamber }) => chamber === 'investor') && <p>Interested in investing? <a href={sitePath('investor-inquiries')}>Learn about investor membership</a></p>}
 </WorkspaceLayout>
 
 <style>

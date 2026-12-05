@@ -12,6 +12,7 @@ Astro.response.headers.set('Cache-Control', 'private, no-store');
     <h1 class="editorial-title">Recover sign-in</h1>
     <p class="editorial-lede">Open your provider and use its password recovery option. Your Teamseed account and membership records stay with your linked identity.</p>
     <div class="editorial-actions"><a class="primary-action" href={path('teamseed')}>Recover Fractal Synapse sign-in</a>
-      {(Astro.locals as WebLocals).platfolioSignIn && <a href={path('platfolio')} class="editorial-action">Recover Platfolio sign-in</a>}</div>
+      {(Astro.locals as WebLocals).platfolioSignIn && <a href={path('platfolio')} class="editorial-action">Recover Platfolio sign-in</a>}
+      <a href={`${sitePath('get-involved')}?topic=account_access#contact`} class="editorial-action">Contact us about account access</a></div>
   </section>
 </PublicLayout>
