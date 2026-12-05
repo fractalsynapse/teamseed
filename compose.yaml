@@ -14,6 +14,8 @@ x-teamseed-environment: &teamseed-environment
 services:
   postgres:
     image: postgres:18.7-bookworm@sha256:e742a2668255221388004f3a42b6150a2103f5054ab3a4a93ae9e4f01e551c35
+    mem_limit: 512m
+    memswap_limit: 512m
     environment:
       POSTGRES_PASSWORD: ${TEAMSEED_POSTGRES_ADMIN_PASSWORD:-local-postgres-admin}
       TEAMSEED_DATABASE_PASSWORD: ${TEAMSEED_DATABASE_PASSWORD:-local-teamseed-database}
@@ -29,8 +31,12 @@ services:
 
   identity:
     image: quay.io/keycloak/keycloak:26.7.2@sha256:9d1f1b2b7261ff53c66cb1092dfcdc34a5fb77e81f9e6a6e75b8b6a795de8067
+    mem_limit: 2g
+    memswap_limit: 2g
     command: [start-dev, --import-realm]
     environment:
+      JAVA_OPTS_KC_HEAP: '-XX:InitialRAMPercentage=12.5 -XX:MaxRAMPercentage=50'
+      JAVA_OPTS_APPEND: '-XX:ActiveProcessorCount=4'
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
       KC_DB_USERNAME: keycloak
@@ -64,11 +70,15 @@ services:
 
   mail:
     image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    mem_limit: 128m
+    memswap_limit: 128m
     ports:
       - '127.0.0.1:${TEAMSEED_MAIL_PORT:-18084}:8025'
 
   migrate:
     <<: *teamseed-image
+    mem_limit: 384m
+    memswap_limit: 384m
     command: [node, scripts/prepare-local.ts]
     environment: *teamseed-environment
     depends_on:
@@ -77,6 +87,8 @@ services:
 
   app:
     <<: *teamseed-image
+    mem_limit: 768m
+    memswap_limit: 768m
     environment:
       <<: *teamseed-environment
       HOST: 0.0.0.0

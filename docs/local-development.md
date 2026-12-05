@@ -16,35 +16,38 @@ The default Teamseed origin is `http://127.0.0.1:4321`. Its readiness endpoint i
 
 The `migrate` service should exit with status zero. To inspect startup or a failed migration, run `docker compose logs migrate app identity postgres`. Stop with `docker compose down` to retain the database and export volumes. Repeat startup to reopen the same realm and local records. Set credentials and addresses when creating the local project, since an installed PostgreSQL database and Keycloak realm retain their current settings.
 
+Every service has a hard memory limit and a matching memory-plus-swap limit. The caps are 2 GiB for Keycloak, 768 MiB for the app, 512 MiB for PostgreSQL, 384 MiB for migrations, and 128 MiB for Mailpit. Keycloak uses at most half its limit for the JVM heap to leave room for native memory and startup. [Compose settings](../compose.yaml) · [Docker memory and swap limits](https://docs.docker.com/reference/compose-file/services/#memswap_limit) · [Keycloak JVM memory settings](https://www.keycloak.org/server/containers#_specifying_different_memory_settings)
+
 The foundation uses sandbox credentials and an example realm. `employee-author` is the browser fixture from `config/keycloak/teamseed-realm.json`. Open the [exact supplier onboarding edition](http://127.0.0.1:4321/work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboarding_3) to sign in and return to the book. The local API and MCP fixture clients can verify the exact saved record with their separate provider audiences. [Fixture manifest](../fixtures/supplier-onboarding.json) · [Progress checklist](checklist.md)
 
 The Platfolio sign-in choice uses a second, representative Keycloak realm with supplier and customer fixtures. Check Keycloak recovery and verification messages in the [local Mailpit inbox](http://127.0.0.1:18084). Start a new Compose project to exercise changed realm fixtures with a fresh database. Existing Keycloak databases keep the settings from their first import. [Keycloak import behavior](https://www.keycloak.org/server/importExport)
 
-## Verify the foundation
+## Run a single-stack audit
 
-Run Node 24 for the test tools. Keep the development Compose project stopped if it uses the same loopback ports as this acceptance project.
+Use Node 24 and Linux `flock`, provided by util-linux. Stop any running Teamseed stack before starting an audit. The runner holds one lock across this user's Teamseed checkouts, checks for existing Teamseed Compose containers, and starts a disposable project. It removes that project's containers and volumes on exit, including on a failed test or a handled interruption. Run diagnostic commands in the foreground so the lock covers their full lifetime. [Audit runner](../scripts/audit.sh)
 
 ```sh
 npm ci
 npx playwright install chromium
 npm test
-docker compose -p teamseed-acceptance up --build --wait
-npm run test:acceptance:http
-npm run test:acceptance:browser
-docker compose -p teamseed-acceptance run --rm -e TEAMSEED_ISOLATED_ACCEPTANCE=1 app npm run test:integration
-sh tests/acceptance/compose-lifecycle.sh
-sh tests/acceptance/export-recovery.sh
+npm run audit
+npm run audit -- lifecycle
+npm run audit -- export-recovery
 ```
 
-The browser suite runs desktop and mobile Chromium profiles against the assembled stack. The HTTP suite contacts the real Hono, Keycloak, and MCP listeners. The integration tests run inside Compose against its PostgreSQL database. The lifecycle test retains the acceptance volume, then creates and removes a separate disposable project to verify a migration failure rolls back and prevents startup. Its fault scenario uses loopback ports `14321` and `18082`. The export recovery test uses its own disposable project on ports `14323` and `18083`, seeds a pack over 2 MiB, and checks saved bytes across HTTP, MCP, a restart, and artifact restoration. If acceptance uses non-default addresses, set `TEAMSEED_ACCEPTANCE_ORIGIN`, `TEAMSEED_ACCEPTANCE_ISSUER`, and `TEAMSEED_ACCEPTANCE_MAIL` to match the stack. [Implementation evidence](checklist.md#evidence-and-handoffs)
+The default audit runs live HTTP and MCP tests, desktop and mobile Playwright tests with one worker, and package integration tests. For a focused check, pass a foreground command such as `npm run audit -- npx playwright test progress.spec.ts --workers=1`. Audit defaults use loopback ports `14324` for Teamseed, `18087` for Keycloak, and `18088` for Mailpit. Override these with `TEAMSEED_AUDIT_PORT`, `TEAMSEED_AUDIT_IDENTITY_PORT`, and `TEAMSEED_AUDIT_MAIL_PORT`. The runner sets the acceptance URLs and Compose project for the command.
+
+The lifecycle audit verifies volume retention through restart, then removes its working database before running the deliberately failing migration. The export recovery audit checks a pack over 2 MiB and brings down the source stack before starting the restore. Both run under the same host lock. [Implementation evidence](checklist.md#evidence-and-handoffs)
 
 ## Verify scoped administration
 
-Use a fresh acceptance project for the full browser suite so the invitation starts with an applicant awaiting admission. Then run the two isolated authority and identity mutation checks sequentially. They temporarily change the supplier’s team access and Platfolio sign-in availability for that test project.
+Run the authority and identity mutation checks sequentially in one disposable project. They temporarily change the supplier’s team access and Platfolio sign-in availability.
 
 ```sh
-TEAMSEED_ADMIN_MUTATIONS=1 npx playwright test membership.spec.ts --grep 'authority grant' --project desktop
-TEAMSEED_IDENTITY_MUTATIONS=1 npx playwright test identity-connection.spec.ts --project desktop
+npm run audit -- sh -ec '
+  TEAMSEED_ADMIN_MUTATIONS=1 npx playwright test membership.spec.ts --grep "authority grant" --project desktop
+  TEAMSEED_IDENTITY_MUTATIONS=1 npx playwright test identity-connection.spec.ts --project desktop
+'
 ```
 
 The sandbox clients exercise the implementation fixtures. The separate sponsored API and MCP clients use distinct resource audiences and require an active Teamseed grant from an authorized sponsor. Grant records contain scope, targets, and expiry. The brief contains the endpoint and grant reference. Keycloak issues the independent access token. [Authority contract](../packages/access/specs/authority.yaml) · [Agent grants contract](../packages/access/specs/agent-grants.yaml)
@@ -59,24 +62,28 @@ The bundled Platfolio broker forwards the authentication maximum age for recover
 
 Use **Get involved** to send a contact message. The investor page opens from **Membership** and offers the approved PDF before the form. The visitor gets a receipt as soon as the inquiry and delivery record commit. The app retries delivery to the bundled Mailpit inbox. Investor follow-up and membership admission remain separate. [Inquiry package contract](../packages/inquiries/specs/intake.yaml) · [Approved investor copy](mockups/cooperative/membership/investors/copy.md)
 
-Run the delivery recovery check only against its dedicated acceptance project. Use that project's port configuration if it differs from the defaults. The check stops Mailpit, submits a message, observes its queued delivery, then starts Mailpit and checks the investor inbox for the same receipt reference. [Mailpit send API](https://mailpit.axllent.org/docs/api-v1/) · [Restarting Compose services](https://docs.docker.com/reference/cli/docker/compose/start/)
+The delivery recovery check stops Mailpit in the audit project, submits a message, observes its queued delivery, then starts Mailpit and checks the investor inbox for the same receipt reference. [Mailpit send API](https://mailpit.axllent.org/docs/api-v1/) · [Restarting Compose services](https://docs.docker.com/reference/cli/docker/compose/start/)
 
 ```sh
-TEAMSEED_INQUIRY_RECOVERY_PROJECT=teamseed-acceptance node --test --test-name-pattern 'during local mail' tests/acceptance/inquiries.test.ts
+npm run audit -- sh -ec '
+  TEAMSEED_INQUIRY_RECOVERY_PROJECT="$TEAMSEED_ACCEPTANCE_PROJECT" \
+    node --test --test-name-pattern "during local mail" tests/acceptance/inquiries.test.ts
+'
 ```
 
 ## Verify notice delivery after restart
 
 Set `TEAMSEED_NOTICE_DELIVERY=0` when recreating the app to pause in-app notice delivery. Reports and their Audit entries are still saved. Recreate the app with `TEAMSEED_NOTICE_DELIVERY=1` to publish queued notices. A participant’s topic preferences and per-notice read times persist separately. [Notice contract](../packages/workspace/specs/notices.yaml)
 
-On an isolated acceptance project with matching local port variables, run the same browser case before and after enabling delivery. Use a distinct report title for each run.
+Run the same browser case before and after enabling delivery within one audit.
 
 ```sh
-export TEAMSEED_ACCEPTANCE_NOTICE_TITLE="Queued report $(date +%s)"
-TEAMSEED_NOTICE_DELIVERY=0 docker compose -p teamseed-acceptance up --no-deps --wait app
-TEAMSEED_ACCEPTANCE_NOTICE_MODE=disabled npx playwright test notices.spec.ts --project desktop --grep 'queued report'
-TEAMSEED_NOTICE_DELIVERY=1 docker compose -p teamseed-acceptance up --no-deps --wait app
-TEAMSEED_ACCEPTANCE_NOTICE_MODE=enabled npx playwright test notices.spec.ts --project desktop --grep 'queued report'
+TEAMSEED_NOTICE_DELIVERY=0 npm run audit -- sh -ec '
+  export TEAMSEED_ACCEPTANCE_NOTICE_TITLE="Queued report $(date +%s)"
+  TEAMSEED_ACCEPTANCE_NOTICE_MODE=disabled npx playwright test notices.spec.ts --project desktop --grep "queued report"
+  TEAMSEED_NOTICE_DELIVERY=1 docker compose up --no-deps --wait app
+  TEAMSEED_ACCEPTANCE_NOTICE_MODE=enabled npx playwright test notices.spec.ts --project desktop --grep "queued report"
+'
 ```
 
 ## Back up and restore a local installation
@@ -107,4 +114,4 @@ docker compose -p teamseed-restored run --rm --no-deps -T --entrypoint tar app -
 docker compose -p teamseed-restored up --wait
 ```
 
-Open `/readyz`, sign in, then reopen a saved knowledge pack and compare its SHA-256 with the original receipt. Check an exact publication and observation link using the restored role and compare the pack and observation against their MCP resources. Stop the isolated restore with `docker compose -p teamseed-restored down` before starting the original. The dedicated `sh tests/acceptance/export-recovery.sh` exercise covers restoration and authorization on the assembled local stack. [PostgreSQL restore](https://www.postgresql.org/docs/18/app-pgrestore.html)
+Open `/readyz`, sign in, then reopen a saved knowledge pack and compare its SHA-256 with the original receipt. Check an exact publication and observation link using the restored role and compare the pack and observation against their MCP resources. Stop the isolated restore with `docker compose -p teamseed-restored down` before starting the original. Run `npm run audit -- export-recovery` to exercise restoration and authorization on a disposable stack. [PostgreSQL restore](https://www.postgresql.org/docs/18/app-pgrestore.html)
