@@ -50,6 +50,12 @@ export function createBrowserSessions(pool: Pool, now: () => Date = () => new Da
         WHERE identifier_digest = $1 AND expires_at > $2`, [digest(identifier), now()]);
       return row?.oidc_logout_hint ?? undefined;
     },
+    async updateProviderLogoutHint(request: Request, idToken: string) {
+      const identifier = cookieIdentifier(request.headers.get('cookie'));
+      if (!identifier) return;
+      await pool.query(`UPDATE browser_sessions SET oidc_logout_hint = $2 WHERE identifier_digest = $1 AND expires_at > $3`,
+        [digest(identifier), idToken, now()]);
+    },
     async end(request: Request, csrf: string | null) {
       const identifier = cookieIdentifier(request.headers.get('cookie'));
       if (!identifier || !validCsrf(csrfFor(identifier), csrf)) return false;

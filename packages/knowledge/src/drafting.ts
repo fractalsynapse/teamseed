@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import type { Principal } from '../../access/src/principal.ts';
+import { scopedCapability } from '../../access/src/authority.ts';
 import { sitePath } from '../../contracts/src/site.ts';
 import { commitIntent, type Json } from '../../runtime/src/idempotency.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
@@ -43,6 +44,7 @@ export async function createBook(pool: Pool, principal: Principal, input: NewBoo
   }, {
     async authorize() {
       if (teamId && !principal.teamIds.includes(teamId)) throw unavailableRecord();
+      if (!scopedCapability(principal, 'knowledge:draft', teamId)) throw unavailableRecord();
       if (!title || (visibility === 'team' && !teamId)) throw invalidDraft('Enter a title and choose a team for team-only access.');
     },
     async execute(transaction) {
@@ -65,10 +67,10 @@ export async function createEdition(pool: Pool, principal: Principal, documentId
     } as Json,
   }, {
     async authorize(transaction, replay) {
-      const { rowCount } = await transaction.query(`
-        SELECT 1 FROM governance_books WHERE id = $1 AND workspace_id = $2 AND (visibility = 'organization' OR team_id = ANY($3::text[])) FOR UPDATE
+      const { rows: [target] } = await transaction.query<{ team_id: string | null }>(`
+        SELECT team_id FROM governance_books WHERE id = $1 AND workspace_id = $2 AND (visibility = 'organization' OR team_id = ANY($3::text[])) FOR UPDATE
       `, [documentId, principal.workspaceId, principal.teamIds]);
-      if (!rowCount) throw unavailableRecord();
+      if (!target || !scopedCapability(principal, 'knowledge:draft', target.team_id)) throw unavailableRecord();
       if (replay && typeof replay === 'object' && !Array.isArray(replay) && typeof replay.id === 'string') {
         const current = await readBooks(transaction, principal, new Date());
         const edition = current.exact(documentId, replay.id);

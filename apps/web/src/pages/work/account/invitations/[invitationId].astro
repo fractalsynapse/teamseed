@@ -1,0 +1,52 @@
+---
+import WorkspaceLayout from '../../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
+import AccountNav from '../../../../../../../packages/ui/src/work/AccountNav.astro';
+import { RecordCommand } from '../../../../../../../packages/ui/src/work/RecordCommand';
+import '../../../../../../../packages/ui/src/work/record-command.css';
+import { membershipDate } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
+import { sitePath } from '../../../../../../../packages/contracts/src/site.ts';
+import { expandPath } from '../../../../../../../packages/contracts/src/path.ts';
+import { csrfForRequest } from '../../../../../../../packages/access/src/browser-sessions.ts';
+import type { getInvitation } from '../../../../../../../packages/access/src/membership/invitations.ts';
+import { workspaceEntry } from '../../../../workspace-entry.ts';
+import { apiEndpoint, fetchOperation } from '../../../../api-client.ts';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const entry = await workspaceEntry(Astro.request, Astro.url);
+if (entry.redirect) return Astro.redirect(entry.redirect);
+if (!entry.account) return Astro.rewrite('/404');
+const invitationId = Astro.params.invitationId!;
+const response = await fetchOperation(Astro.request, 'getInvitation', { invitationId });
+if (!response.ok) return Astro.rewrite('/404');
+const invitation: Awaited<ReturnType<typeof getInvitation>> = await response.json();
+const { account } = entry;
+---
+<WorkspaceLayout title="Review invitation" displayName={account.displayName} capabilities={account.capabilities}>
+  <h1>Review invitation</h1>
+  <AccountNav />
+  <section class="invitation" aria-labelledby="invitation-heading">
+    <h2 id="invitation-heading">Investor invitation</h2>
+    <p>{invitation.state === 'pending' ? 'Fractal Synapse invites you to continue the investor admission process.'
+      : invitation.state === 'accepted' ? 'You accepted this invitation. Open Membership to check the admission outcome.' : 'This invitation is unavailable. Ask the inviter for a new link.'}</p>
+    <dl>
+      <div><dt>Recipient</dt><dd>{account.displayName} · Verified account</dd></div>
+      <div><dt>Class</dt><dd>Investor · {invitation.organizationName ?? 'Individual'}</dd></div>
+      <div><dt>Expires</dt><dd>{membershipDate(invitation.expiresAt)}</dd></div>
+      <div><dt>Membership</dt><dd>Admission decision required</dd></div>
+    </dl>
+    {invitation.state === 'pending' && <RecordCommand client:load endpoint={expandPath(apiEndpoint('acceptInvitation'), { invitationId })}
+      csrf={csrfForRequest(Astro.request) ?? ''} input={{ expectedRevision: invitation.revision }}
+      next={`${sitePath('membership-request')}?accepted=1`} actions={[{ label: 'Accept invitation' }]} />}
+    <a href={sitePath(invitation.state === 'accepted' ? 'membership-request' : 'account')}>{invitation.state === 'accepted' ? 'View membership' : 'Back to Account'}</a>
+  </section>
+</WorkspaceLayout>
+
+<style>
+  .invitation { padding: clamp(16px, 3vw, 24px); background: var(--surface); border: 1px solid var(--divider); border-radius: 10px; }
+  h2 { margin-top: 0; }
+  p, dt { color: var(--secondary); }
+  dl { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; padding: 16px 0; border-block: 1px solid var(--divider); }
+  dt { font-size: .875rem; }
+  dd { margin: 4px 0 0; font-weight: 650; }
+  section > a { display: inline-flex; align-items: center; min-height: 44px; }
+</style>

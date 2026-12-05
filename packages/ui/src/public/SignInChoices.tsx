@@ -1,7 +1,7 @@
 import { useRef, useState, type MouseEvent } from 'react';
 
-export function SignInChoices({ signInPath, resume, intent, endpoint, csrf }: {
-  signInPath: string; resume?: string; intent?: { routeId: string; params: Record<string, string> }; endpoint: string; csrf: string;
+export function SignInChoices({ signInPath, resume, intent, endpoint, csrf, platfolio }: {
+  signInPath: string; resume?: string; intent?: { routeId: string; params: Record<string, string> }; endpoint: string; csrf: string; platfolio: boolean;
 }) {
   const key = useRef<string | null>(null);
   const [error, setError] = useState('');
@@ -9,7 +9,7 @@ export function SignInChoices({ signInPath, resume, intent, endpoint, csrf }: {
   const choices = [
     { id: 'platfolio', label: 'Platfolio', caption: 'Customers and suppliers use their existing Platfolio account.' },
     { id: 'teamseed', label: 'Fractal Synapse', caption: 'Employees and investors use their Fractal Synapse account.' },
-  ];
+  ].filter(({ id }) => id !== 'platfolio' || platfolio);
 
   async function continueTo(event: MouseEvent<HTMLAnchorElement>, provider: string) {
     if (!intent || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;

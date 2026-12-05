@@ -11,12 +11,13 @@ Astro.response.headers.set('Cache-Control', 'private, no-store');
 const entry = await workspaceEntry(Astro.request, Astro.url);
 if (entry.redirect) return Astro.redirect(entry.redirect);
 if (!entry.account) return Astro.rewrite('/404');
+if (!entry.account.capabilities.includes('workspace:read')) return Astro.redirect(sitePath('membership-request'));
 const [homeResponse, teamsResponse] = await Promise.all(['getWorkHome', 'listTeams'].map((id) => fetchOperation(Astro.request, id)));
 if (!homeResponse.ok || !teamsResponse.ok) return Astro.rewrite('/404');
 const home: Awaited<ReturnType<typeof workHome>> = await homeResponse.json();
 const teams: Awaited<ReturnType<typeof pageTeams>> = await teamsResponse.json();
 ---
-<WorkspaceLayout title="Home" displayName={entry.account.displayName}>
+<WorkspaceLayout title="Home" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
   <h1>Home</h1>
   <p>Welcome, {entry.account.displayName}.</p>
   <div class="home-grid">

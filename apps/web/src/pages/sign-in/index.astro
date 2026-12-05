@@ -5,6 +5,7 @@ import { browserCookie, browserCsrf, browserProof, readBrowserCookie } from '../
 import { identifyResume, safeResume } from '../../../../../packages/access/src/return-paths.ts';
 import { sitePath } from '../../../../../packages/contracts/src/site.ts';
 import { apiEndpoint, fetchOperation } from '../../api-client.ts';
+import type { WebLocals } from '../../server.ts';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const entry = Astro.url.searchParams.get('continue');
@@ -26,7 +27,8 @@ const recoveryPath = `${sitePath('account-recovery')}${resume ? `?${new URLSearc
     <p class="editorial-lede">Choose the account you use with Fractal Synapse.</p>
     {issue && <p role="status">{issue === 'account' ? 'This sign-in does not match a Teamseed account.' : issue === 'expired'
       ? 'This sign-in link has expired. Choose a provider to start again.' : 'That sign-in provider is unavailable. Choose another route or try again.'}</p>}
-    <SignInChoices client:load signInPath={sitePath('sign-in')} resume={resume} intent={intent} csrf={browserCsrf(proof)} endpoint={apiEndpoint('createContinuation')} />
+    <SignInChoices client:load signInPath={sitePath('sign-in')} resume={resume} intent={intent} csrf={browserCsrf(proof)} endpoint={apiEndpoint('createContinuation')}
+      platfolio={(Astro.locals as WebLocals).platfolioSignIn === true} />
     <a class="editorial-action" href={recoveryPath}>Recover sign-in</a>
   </section>
 </PublicLayout>

@@ -2,25 +2,28 @@
 import PageFrame from '../PageFrame.astro';
 import { sitePath } from '../../../contracts/src/site.ts';
 
-interface Props { title: string; displayName?: string }
-const { title, displayName } = Astro.props;
+interface Props { title: string; displayName?: string; capabilities?: string[] }
+const { title, displayName, capabilities } = Astro.props;
 const initials = displayName?.split(/\s+/).slice(0, 2).map((word) => word[0]).join('');
 const current = (id: string) => Astro.url.pathname === sitePath(id) ? 'page' : undefined;
+const can = (capability: string) => !capabilities || capabilities.includes(capability);
+const administrative = capabilities?.some((ability) => ability.endsWith(':admin'));
 ---
 <PageFrame title={title}>
   <header class="work-header">
     <a href={sitePath('workspace')} class="teamseed-brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span> Teamseed</a>
     <span class="workspace-name">Fractal Synapse</span>
-    <a class="work-search" href={sitePath('search')} aria-current={current('search')}>Search</a>
+    {can('workspace:read') && <a class="work-search" href={sitePath('search')} aria-current={current('search')}>Search</a>}
     <a class="account-link" href={sitePath('account')} aria-current={current('account')} aria-label={displayName ? `Account for ${displayName}` : 'Account'}>
       {displayName ? <><span class="member" aria-hidden="true">{initials}</span><span class="member-name">{displayName}</span></> : 'Account'}
     </a>
-    <a class="primary-action export-action" href={`${sitePath('knowledge')}?export=new`}>Export</a>
+    {can('knowledge:export') && <a class="primary-action export-action" href={`${sitePath('knowledge')}?export=new`}>Export</a>}
   </header>
   <div class="workspace">
     <nav aria-label="Workspace" class="work-nav">
       <a href={sitePath('workspace')} aria-current={current('workspace')}>Home</a>
-      <a href={sitePath('knowledge')} aria-current={current('knowledge')}>Knowledge</a>
+      {can('knowledge:read') && <a href={sitePath('knowledge')} aria-current={current('knowledge')}>Knowledge</a>}
+      {administrative && <a href={sitePath('administration')} aria-current={Astro.url.pathname.startsWith(sitePath('administration')) ? 'location' : undefined}>Administration</a>}
       <a href={sitePath('what-we-do')}>Public site</a>
     </nav>
     <main id="main"><slot /></main>
@@ -40,6 +43,7 @@ const current = (id: string) => Astro.url.pathname === sitePath(id) ? 'page' : u
   .export-action, .account-link, .work-search { font-size: .875rem; }
   .account-link { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; font-weight: 650; }
   .work-search { margin-left: auto; }
+  .workspace-name + .account-link { margin-left: auto; }
   .workspace { display: grid; grid-template-columns: 214px minmax(0, 1fr); min-height: calc(100svh - 64px); }
   .work-nav { display: grid; align-content: start; gap: 8px; padding: 24px 16px; background: var(--subtle); border-right: 1px solid var(--divider); }
   .work-nav a { padding: 12px; border-radius: 6px; text-decoration: none; font-size: .875rem; font-weight: 650; }
@@ -48,7 +52,7 @@ const current = (id: string) => Astro.url.pathname === sitePath(id) ? 'page' : u
   @media (max-width: 800px) {
     .workspace { display: block; }
     .work-header { min-height: 48px; padding-inline: 16px; }
-    .work-nav { grid-auto-flow: column; justify-content: start; gap: 12px; padding: 0 8px; border-right: 0; border-bottom: 1px solid var(--divider); }
+    .work-nav { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 0 8px; border-right: 0; border-bottom: 1px solid var(--divider); }
     .workspace-name, .member-name { display: none; }
     main { padding: 24px 16px; }
   }

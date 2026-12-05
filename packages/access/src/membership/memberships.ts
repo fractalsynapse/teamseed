@@ -1,0 +1,93 @@
+import { randomUUID } from 'node:crypto';
+import type { Pool, PoolClient } from 'pg';
+import { sitePath } from '../../../contracts/src/site.ts';
+import type { Principal } from '../principal.ts';
+import { OperationProblem, unavailableRecord } from '../../../runtime/src/problem.ts';
+import { commitIntent } from '../../../runtime/src/idempotency.ts';
+import { checkRevision, conflict, lockHolder, membershipPage, namedOrganization, requireReason, type ChamberClass, type Executor,
+  type MembershipState, type PageInput, type ReasonedRevision } from './records.ts';
+
+export type MembershipRow = {
+  id: string; participant_id: string; class: ChamberClass; state: MembershipState; source: string;
+  organization_id: string | null; organization_name: string | null; revision: number; updated_at: Date;
+};
+
+export function projectMembership(row: MembershipRow) {
+  return { id: row.id, participantId: row.participant_id, class: row.class, state: row.state,
+    organizationId: row.organization_id, organizationName: row.organization_name, revision: row.revision,
+    updatedAt: row.updated_at.toISOString(), nextPath: sitePath('membership-request') };
+}
+
+const joined = 'SELECT m.*, o.name AS organization_name FROM memberships m LEFT JOIN membership_organizations o ON o.id = m.organization_id';
+
+export async function membershipById(db: Executor, workspace: string, id: string, forUpdate = false) {
+  const { rows: [row] } = await db.query<MembershipRow>(`${joined} WHERE m.workspace_id = $1 AND m.id = $2 ${forUpdate ? 'FOR UPDATE OF m' : ''}`, [workspace, id]);
+  if (!row) throw unavailableRecord();
+  return row;
+}
+
+export async function accountMemberships(db: Executor, actor: Principal) {
+  const { rows } = await db.query<MembershipRow>(`${joined} WHERE m.workspace_id = $1 AND (
+    (m.participant_id = $2 AND (m.organization_id IS NULL OR m.source = 'investor_admission')) OR EXISTS (
+      SELECT 1 FROM membership_representations r JOIN verified_organization_roles v USING (organization_id, participant_id)
+      WHERE r.membership_id = m.id AND r.participant_id = $2 AND r.revoked_at IS NULL AND v.revoked_at IS NULL
+    )) ORDER BY m.class, m.id`, [actor.workspaceId, actor.id]);
+  return rows.map(projectMembership);
+}
+
+export async function listMemberships(db: Executor, actor: Principal, input: PageInput & { state?: MembershipState; class?: ChamberClass }) {
+  return membershipPage(db, actor, input, ['admin-memberships', input.state ?? null, input.class ?? null], async (after, limit) => {
+    const { rows } = await db.query<MembershipRow>(`${joined} WHERE m.workspace_id = $1 AND m.id COLLATE "C" > $2
+      AND ($3::text IS NULL OR m.state = $3) AND ($4::text IS NULL OR m.class = $4) ORDER BY m.id COLLATE "C" LIMIT $5`,
+    [actor.workspaceId, after, input.state ?? null, input.class ?? null, limit]);
+    return rows.map(projectMembership);
+  });
+}
+
+export async function pendingInvestor(transaction: PoolClient, workspace: string, participant: string, organization: string | null) {
+  const holder = organization ?? participant;
+  await lockHolder(transaction, workspace, 'investor-holder', holder);
+  const { rows: [existing] } = await transaction.query<MembershipRow>(`${joined} WHERE m.workspace_id = $1 AND m.class = 'investor'
+    AND (($3::text IS NULL AND m.organization_id IS NULL AND m.participant_id = $2) OR m.organization_id = $3) FOR UPDATE OF m`, [workspace, participant, organization]);
+  if (existing) {
+    if (existing.participant_id !== participant) throw conflict('This organization has a recorded investor membership.');
+    if (existing.state !== 'pending') throw conflict('The holder already has a recorded membership outcome.');
+    return projectMembership(existing);
+  }
+  const name = await namedOrganization(transaction, workspace, organization);
+  const { rows: [row] } = await transaction.query<MembershipRow>(`INSERT INTO memberships (id, workspace_id, participant_id, class, organization_id, state, source)
+    VALUES ($1,$2,$3,'investor',$4,'pending','investor_admission') RETURNING *`, [`mem_${randomUUID()}`, workspace, participant, organization]);
+  return projectMembership({ ...row, organization_name: name });
+}
+
+type DecisionInput = ReasonedRevision & { decision: 'admit' | 'decline' | 'revoke' };
+
+export async function decideMembership(pool: Pool, actor: Principal, id: string, input: DecisionInput, key: string) {
+  const reason = requireReason(input.reason);
+  return commitIntent(pool, {
+    workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'decideMembership', targetId: id, idempotencyKey: key,
+    normalizedInput: { ...input, reason },
+  }, {
+    async authorize(transaction) {
+      const row = await membershipById(transaction, actor.workspaceId, id, true);
+      if (row.source !== 'investor_admission') throw new OperationProblem(403, 'not_authorized', 'Manage this membership at its source.');
+    },
+    async execute(transaction) {
+      const row = await membershipById(transaction, actor.workspaceId, id, true);
+      checkRevision(row.revision, input.expectedRevision);
+      const required = input.decision === 'revoke' ? 'active' : 'pending';
+      if (row.state !== required) throw conflict('This decision is unavailable in the current membership state.');
+      if (input.decision === 'admit' && row.organization_id) {
+        const { rowCount } = await transaction.query(`SELECT 1 FROM verified_organization_roles WHERE organization_id = $1
+          AND participant_id = $2 AND revoked_at IS NULL FOR SHARE`, [row.organization_id, row.participant_id]);
+        if (!rowCount) throw conflict('Verify the recipient’s organization role before admitting this holder.');
+      }
+      const state = { admit: 'active', decline: 'declined', revoke: 'revoked' }[input.decision];
+      const { rows: [result] } = await transaction.query<MembershipRow>(`UPDATE memberships SET state = $2, revision = revision + 1, updated_at = now(),
+        effective_at = CASE WHEN $2 = 'active' THEN COALESCE(effective_at, now()) ELSE effective_at END WHERE id = $1 RETURNING *`, [id, state]);
+      await transaction.query(`INSERT INTO membership_decisions (membership_id, revision, actor_id, decision, reason, recorded_at)
+        VALUES ($1,$2,$3,$4,$5,$6)`, [id, result.revision, actor.id, input.decision, reason, result.updated_at]);
+      return projectMembership({ ...result, organization_name: row.organization_name });
+    },
+  });
+}

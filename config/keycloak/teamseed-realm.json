@@ -109,6 +109,18 @@
       "lastName": "Verification",
       "requiredActions": ["VERIFY_EMAIL"],
       "credentials": [{ "type": "password", "value": "local-verification-fixture", "temporary": false }]
+    },
+    {
+      "username": "governance-operator", "enabled": true, "email": "governance-operator@example.invalid", "emailVerified": true,
+      "firstName": "Alex", "lastName": "Operator", "credentials": [{ "type": "password", "value": "local-operator-fixture", "temporary": false }]
+    },
+    {
+      "username": "investor-delegate", "enabled": true, "email": "investor-delegate@example.invalid", "emailVerified": true,
+      "firstName": "Jules", "lastName": "Investor", "credentials": [{ "type": "password", "value": "local-investor-fixture", "temporary": false }]
+    },
+    {
+      "username": "investor-applicant", "enabled": true, "email": "investor-applicant@example.invalid", "emailVerified": true,
+      "firstName": "Riley", "lastName": "Applicant", "credentials": [{ "type": "password", "value": "local-applicant-fixture", "temporary": false }]
     }
   ]
 }

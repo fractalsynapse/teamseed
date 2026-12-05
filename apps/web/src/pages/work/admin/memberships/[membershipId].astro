@@ -1,0 +1,73 @@
+---
+import WorkspaceLayout from '../../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
+import MemberRecordRows from '../../../../../../../packages/ui/src/work/MemberRecordRows.astro';
+import { RecordCommand } from '../../../../../../../packages/ui/src/work/RecordCommand';
+import '../../../../../../../packages/ui/src/work/record-command.css';
+import { sitePath } from '../../../../../../../packages/contracts/src/site.ts';
+import { expandPath } from '../../../../../../../packages/contracts/src/path.ts';
+import { csrfForRequest } from '../../../../../../../packages/access/src/browser-sessions.ts';
+import type { projectMembership } from '../../../../../../../packages/access/src/membership/memberships.ts';
+import type { listRepresentations } from '../../../../../../../packages/access/src/membership/representations.ts';
+import { workspaceEntry } from '../../../../workspace-entry.ts';
+import { apiEndpoint, fetchOperation } from '../../../../api-client.ts';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const entry = await workspaceEntry(Astro.request, Astro.url);
+if (entry.redirect) return Astro.redirect(entry.redirect);
+if (!entry.account?.capabilities.includes('membership:admin')) return Astro.rewrite('/404');
+const { account } = entry;
+const membershipId = Astro.params.membershipId!;
+const path = sitePath('admin-member', { membershipId });
+const [membershipResponse, representationResponse] = await Promise.all([
+  fetchOperation(Astro.request, 'getMembership', { membershipId }),
+  fetchOperation(Astro.request, 'listRepresentations', {}, new URLSearchParams({ membershipId, ...(Astro.url.searchParams.has('cursor') ? { cursor: Astro.url.searchParams.get('cursor')! } : {}) })),
+]);
+if (!membershipResponse.ok || !representationResponse.ok) return Astro.rewrite('/404');
+const membership: ReturnType<typeof projectMembership> = await membershipResponse.json();
+const representations: Awaited<ReturnType<typeof listRepresentations>> = await representationResponse.json();
+const title = membership.organizationName ?? membership.participantId;
+const decisions = membership.state === 'pending' ? [{ label: 'Record admission', input: { decision: 'admit' } },
+  { label: 'Record decline', input: { decision: 'decline' } }] : membership.state === 'active' ? [{ label: 'Revoke membership', input: { decision: 'revoke' } }] : [];
+const csrf = csrfForRequest(Astro.request) ?? '';
+---
+<WorkspaceLayout title={title} displayName={account.displayName} capabilities={account.capabilities}>
+  <a href={sitePath('admin-memberships')}>← Memberships</a>
+  <h1>{title}</h1>
+  {Astro.url.searchParams.has('decision') && <p role="status">Membership decision recorded.</p>}
+  <MemberRecordRows heading="Membership record" items={[membership]} />
+  {membership.class === 'investor' && decisions.length > 0 && <section class="panel">
+    <h2>{membership.state === 'pending' ? 'Admission decision' : 'Membership review'}</h2>
+    <RecordCommand client:load endpoint={expandPath(apiEndpoint('decideMembership'), { membershipId })}
+      csrf={csrf} input={{ expectedRevision: membership.revision }} next={`${path}?decision=saved`}
+      fields={[{ name: 'reason', label: 'Decision reason', kind: 'textarea' }]} actions={decisions} />
+  </section>}
+  {membership.organizationId && <section class="panel">
+    <h2>People and representation</h2>
+    <p class="description">People act for the organization in this membership. Internal work permissions are managed separately.</p>
+    {representations.items.length ? <ul>{representations.items.map((record) => <li>
+      <strong>{record.participantId}</strong><span>{record.state === 'active' ? 'Active representative' : 'Revoked'}</span>
+      {record.state === 'active' && <details><summary>Revoke representation</summary>
+        <RecordCommand client:load endpoint={expandPath(apiEndpoint('revokeRepresentation'), { representationId: record.id })}
+          csrf={csrf} input={{ expectedRevision: record.revision }} next={path}
+          fields={[{ name: 'reason', label: 'Revocation reason', kind: 'textarea' }]} actions={[{ label: 'Revoke representation' }]} />
+      </details>}
+    </li>)}</ul> : <p>No representatives are recorded.</p>}
+    {representations.nextCursor && <a href={`${path}?${new URLSearchParams({ cursor: representations.nextCursor })}`}>Next page</a>}
+    {membership.state === 'active' && <details><summary>Add representative</summary>
+      <RecordCommand client:load endpoint={apiEndpoint('createRepresentation')}
+        csrf={csrf} input={{ membershipId }} next={path} fields={[{ name: 'participantId', label: 'Verified participant ID' },
+          { name: 'reason', label: 'Representation reason', kind: 'textarea' }]} actions={[{ label: 'Add representative' }]} />
+    </details>}
+  </section>}
+</WorkspaceLayout>
+
+<style>
+  .panel { margin-top: 16px; background: var(--surface); border: 1px solid var(--divider); border-radius: 10px; padding: clamp(16px, 2.5vw, 24px); }
+  .panel h2 { margin-top: 0; }
+  .panel :global(.record-command) { max-width: 540px; }
+  .panel ul { list-style: none; padding: 0; }
+  .panel li { border-block-start: 1px solid var(--divider); padding: 14px 0; }
+  .panel li span { margin-inline-start: 12px; }
+  .description, .panel li span { color: var(--secondary); }
+  summary { padding: 8px 0; cursor: pointer; color: var(--link); }
+</style>

@@ -6,6 +6,7 @@ import { inTransaction } from '../../runtime/src/postgres.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 import { localAccounts, verifiedSubject, type IdentityProof, type IdentityProvider } from './local-accounts.ts';
 import type { Principal } from './principal.ts';
+import { accountMemberships } from './membership/memberships.ts';
 
 export async function readAccount(pool: Pick<Pool, 'query'>, principal: Principal) {
   if (!Object.hasOwn(localAccounts, principal.id)) throw unavailableRecord();
@@ -16,7 +17,7 @@ export async function readAccount(pool: Pick<Pool, 'query'>, principal: Principa
   return {
     participantId: principal.id, displayName: account.displayName, capabilities: principal.capabilities,
     identities: query.rows.map((item) => ({ id: item.id, provider: item.provider, label: item.provider === 'platfolio' ? 'Platfolio' : 'Fractal Synapse', linkedAt: item.linked_at.toISOString() })),
-    memberships: [], nextPath: sitePath('workspace'),
+    memberships: await accountMemberships(pool, principal), nextPath: sitePath('workspace'),
   };
 }
 
@@ -88,10 +89,12 @@ export async function unlinkIdentity(pool: Pool, principal: Principal, identityI
     async execute(transaction) {
       const account = await readAccount(transaction, principal);
       if (!account.identities.some((identity) => identity.id === identityId)) return account;
-      if (account.identities.length < 2) throw identityConflict('Keep at least one usable sign-in method.');
+      const remaining = account.identities.filter((identity) => identity.id !== identityId);
+      const { rowCount } = await transaction.query(`SELECT 1 FROM identity_connections WHERE provider = 'platfolio' AND workspace_id = $1 AND enabled FOR SHARE`, [principal.workspaceId]);
+      if (!remaining.some(({ provider }) => provider === 'teamseed' || Boolean(rowCount))) throw identityConflict('Keep at least one usable sign-in method.');
       await transaction.query('UPDATE participant_identities SET revoked_at = now() WHERE id = $1', [identityId]);
       await transaction.query('DELETE FROM browser_sessions WHERE identity_id = $1', [identityId]);
-      return { ...account, identities: account.identities.filter((identity) => identity.id !== identityId), nextPath: accountPath };
+      return { ...account, identities: remaining, nextPath: accountPath };
     },
   });
 }

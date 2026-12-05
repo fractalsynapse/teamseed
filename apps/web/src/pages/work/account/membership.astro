@@ -1,0 +1,31 @@
+---
+import WorkspaceLayout from '../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
+import AccountNav from '../../../../../../packages/ui/src/work/AccountNav.astro';
+import MemberRecordRows from '../../../../../../packages/ui/src/work/MemberRecordRows.astro';
+import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
+import { workspaceEntry } from '../../../workspace-entry.ts';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const entry = await workspaceEntry(Astro.request, Astro.url);
+if (entry.redirect) return Astro.redirect(entry.redirect);
+if (!entry.account) return Astro.rewrite('/404');
+const { account } = entry;
+const awaiting = account.memberships.some((membership) => membership.class === 'investor' && membership.state === 'pending');
+---
+<WorkspaceLayout title="Membership" displayName={account.displayName} capabilities={account.capabilities}>
+  <h1>Membership</h1>
+  <AccountNav />
+  {awaiting && <section class="admission" aria-label="Admission status">
+    <h2>{Astro.url.searchParams.get('accepted') === '1' ? 'Invitation accepted' : 'Awaiting admission'}</h2>
+    <p>Check this page for the investor admission outcome.</p>
+  </section>}
+  <MemberRecordRows heading="Your memberships" items={account.memberships} />
+  {account.identities.some(({ provider }) => provider === 'platfolio') ? <p>Customer and supplier membership follows activity from your connected Platfolio account.</p>
+    : <p>Use your <a href={sitePath('account')}>sign-in methods</a> to connect a Platfolio account.</p>}
+</WorkspaceLayout>
+
+<style>
+  .admission { border-radius: 8px; background: var(--positive-tint); padding: 16px 20px; margin-bottom: 16px; }
+  .admission h2, .admission p { margin: 0; }
+  .admission p { margin-top: 6px; }
+</style>

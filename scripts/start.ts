@@ -17,6 +17,7 @@ import { supplierFixture } from '../packages/knowledge/src/fixtures.ts';
 import { publicSitePlugin } from '../packages/publication/src/plugin.ts';
 import { readLocalConfig, type LocalConfig } from '../packages/runtime/src/local-config.ts';
 import { workspacePlugin } from '../packages/workspace/src/plugin.ts';
+import { membershipPlugin } from '../packages/access/src/membership/plugin.ts';
 import { createMounts, requireServices, type GatewayMounts } from '../packages/runtime/src/mounts.ts';
 import { createPool } from '../packages/runtime/src/postgres.ts';
 import { createOperations, type Operations } from '../packages/runtime/src/operations.ts';
@@ -50,7 +51,7 @@ const localServices = {
     ctx.provide('teamseedMounts', mounts);
     ctx.provide('teamseedPool', pool);
     ctx.provide('teamseedOperations', createOperations(loadContracts()));
-    ctx.provide('teamseedPrincipals', createSandboxPrincipals(config, identity, createBrowserSessions(pool), workspaceId));
+    ctx.provide('teamseedPrincipals', createSandboxPrincipals(config, identity, createBrowserSessions(pool), workspaceId, pool));
     ctx.effect(() => mounts.register('/readyz', async (request) => {
       if (new URL(request.url).pathname !== '/readyz') return new Response(null, { status: 404 });
       try {
@@ -68,7 +69,7 @@ const root = new Context();
 
 try {
   await root.use(localServices, config);
-  for (const feature of [knowledgePlugin, publicSitePlugin, accountPlugin, workspacePlugin]) {
+  for (const feature of [knowledgePlugin, publicSitePlugin, accountPlugin, workspacePlugin, membershipPlugin]) {
     requireServices(root, feature.inject);
     await root.use(feature);
   }
@@ -76,7 +77,8 @@ try {
     requireServices(root, gateway.inject);
     await root.use(gateway, config);
   }
-  await root.use(webGateway);
+  requireServices(root, webGateway.inject);
+  await root.use(webGateway, config);
 
   const mounts = root.teamseedMounts;
   const render = root.teamseedWeb;

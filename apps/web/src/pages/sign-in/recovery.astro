@@ -1,6 +1,7 @@
 ---
 import PublicLayout from '../../../../../packages/ui/src/public/PublicLayout.astro';
 import { sitePath } from '../../../../../packages/contracts/src/site.ts';
+import type { WebLocals } from '../../server.ts';
 
 const resume = Astro.url.searchParams.get('continue');
 const path = (provider: string) => `${sitePath('sign-in')}?${new URLSearchParams({ provider, ...(resume ? { continue: resume } : {}) })}`;
@@ -10,6 +11,7 @@ Astro.response.headers.set('Cache-Control', 'private, no-store');
   <section class="editorial-section">
     <h1 class="editorial-title">Recover sign-in</h1>
     <p class="editorial-lede">Open your provider and use its password recovery option. Your Teamseed account and membership records stay with your linked identity.</p>
-    <div class="editorial-actions"><a class="primary-action" href={path('teamseed')}>Recover Fractal Synapse sign-in</a><a href={path('platfolio')} class="editorial-action">Recover Platfolio sign-in</a></div>
+    <div class="editorial-actions"><a class="primary-action" href={path('teamseed')}>Recover Fractal Synapse sign-in</a>
+      {(Astro.locals as WebLocals).platfolioSignIn && <a href={path('platfolio')} class="editorial-action">Recover Platfolio sign-in</a>}</div>
   </section>
 </PublicLayout>

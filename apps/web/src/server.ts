@@ -2,8 +2,13 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import type { Context } from 'cordis';
 import sirv from 'sirv';
+import { sitePath } from '../../../packages/contracts/src/site.ts';
+import { brokerAvailable } from '../../../packages/access/src/identity-connections.ts';
+import type { LocalConfig } from '../../../packages/runtime/src/local-config.ts';
 
 type NodeHandler = (request: IncomingMessage, response: ServerResponse) => void | Promise<void>;
+export type WebLocals = { platfolioSignIn?: boolean };
+type AstroHandler = (request: IncomingMessage, response: ServerResponse, next?: undefined, locals?: WebLocals) => Promise<void>;
 
 declare module 'cordis' {
   interface Context {
@@ -12,14 +17,18 @@ declare module 'cordis' {
 }
 
 export const webGateway = {
-  async apply(ctx: Context) {
+  inject: ['teamseedPool'],
+  async apply(ctx: Context, config: LocalConfig) {
     const dist = new URL('../../../dist/', import.meta.url);
-    const { handler }: { handler: NodeHandler } = await import(new URL('server/entry.mjs', dist).href);
+    const { handler }: { handler: AstroHandler } = await import(new URL('server/entry.mjs', dist).href);
     const assets = sirv(fileURLToPath(new URL('client/', dist)));
 
-    ctx.provide('teamseedWeb', (request, response) => {
+    ctx.provide('teamseedWeb', async (request, response) => {
+      const path = new URL(request.url ?? '/', config.origin).pathname;
+      const showProvider = path === sitePath('sign-in') || path === sitePath('account-recovery');
+      const locals = showProvider ? { platfolioSignIn: await brokerAvailable(ctx.teamseedPool, config).catch(() => false) } : undefined;
       assets(request, response, () => {
-        Promise.resolve(handler(request, response)).catch(() => {
+        Promise.resolve(handler(request, response, undefined, locals)).catch(() => {
           if (response.headersSent) return response.destroy();
           response.writeHead(500).end('The page is unavailable.');
         });

@@ -1,0 +1,20 @@
+title: Teamseed membership and investor admission
+baseline:
+  lock: ../../../docs/contract-lock.json
+  workflows: ../../../docs/workflows.md
+  acceptance: ../../../docs/plan.md
+interfaces:
+  memberships:
+    reads: Account reads show a personal holding or a holding with an active verified representation for the participant.
+    holder: An organization holds one membership per class and workspace. Personal holdings belong to individual participants.
+    attributes: The first recorded active instant is retained. A separate state revision records subsequent transitions.
+    changes: Record decisions for investor admission and revocation under administrative authority. Customer, supplier, and employee memberships use their approved sources.
+  invitations:
+    reads: List issued invitations as an authorized operator or the server-verified recipient. Receipt paths expose no email address.
+    issue: Issue investor invitations in the local workspace. Reuse a pending invitation for the same verified address and holder where possible.
+    acceptance: On a verified recipient's explicit action, consume the exact pending revision and create or reuse a pending investor membership in one transaction.
+    terminal: An expired or revoked invitation cannot be accepted. Admission is an independent authorized decision.
+  representation:
+    evidence: An active verified source organization role is required before creating voting representation.
+    scope: Keep the membership holder, verified person's authority to represent it, and internal work grants as distinct records.
+  contractChanges: Source activity totals, level mapping, authoritative dates exposed to clients, and duplicate-account recovery require the P4.2 approval described in the design index.

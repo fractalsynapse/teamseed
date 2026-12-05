@@ -15,6 +15,9 @@ export const localAccounts: Record<string, LocalAccount> = Object.fromEntries(([
   { username: 'employee-author', displayName: 'Morgan Author', email: 'employee-author@example.invalid', provider: 'teamseed', chamber: 'employee', teamIds: ['team_supplier_operations', 'team_operations'] },
   { username: 'supplier-delegate', displayName: 'Sam Supplier', email: 'supplier-delegate@example.invalid', provider: 'platfolio', chamber: 'supplier', teamIds: ['team_supplier_operations'] },
   { username: 'customer-delegate', displayName: 'Casey Customer', email: 'customer-delegate@example.invalid', provider: 'platfolio', chamber: 'customer', teamIds: [] },
+  { username: 'investor-delegate', displayName: 'Jules Investor', email: 'investor-delegate@example.invalid', provider: 'teamseed', chamber: 'investor', teamIds: [] },
+  { username: 'investor-applicant', displayName: 'Riley Applicant', email: 'investor-applicant@example.invalid', provider: 'teamseed', chamber: 'investor', teamIds: [] },
+  { username: 'governance-operator', displayName: 'Alex Operator', email: 'governance-operator@example.invalid', provider: 'teamseed', chamber: 'employee', teamIds: ['team_operations', 'team_supplier_operations'] },
 ] satisfies LocalAccount[]).map((account) => [account.username, account]));
 
 export type IdentityProvider = LocalAccount['provider'];

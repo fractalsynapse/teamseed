@@ -1,6 +1,8 @@
 ---
 import WorkspaceLayout from '../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
 import { AccountLinks } from '../../../../../../packages/ui/src/work/AccountLinks';
+import AccountNav from '../../../../../../packages/ui/src/work/AccountNav.astro';
+import MemberRecordRows from '../../../../../../packages/ui/src/work/MemberRecordRows.astro';
 import '../../../../../../packages/ui/src/work/account-links.css';
 import { csrfForRequest } from '../../../../../../packages/access/src/browser-sessions.ts';
 import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
@@ -21,7 +23,7 @@ const message = issue === 'expired' ? 'This link request expired. Start from you
   ? 'This sign-in could not be linked. Verify the other account or use account recovery.' : query.has('connected')
   ? 'Sign-in method connected.' : query.has('unlinked') ? 'Sign-in method removed.' : '';
 ---
-<WorkspaceLayout title="Account" displayName={account.displayName}>
+<WorkspaceLayout title="Account" displayName={account.displayName} capabilities={account.capabilities}>
   <header class="account-heading">
     <div><h1>Account</h1><p>{account.displayName} · Fractal Synapse</p></div>
     <form action={`${sitePath('sign-in')}?sign-out=1`} method="POST">
@@ -29,8 +31,12 @@ const message = issue === 'expired' ? 'This link request expired. Start from you
       <button type="submit" class="secondary-action">Sign out</button>
     </form>
   </header>
+  <AccountNav />
   {message && <div class="account-message" role="status">{message}{issue === 'link' && <> <a href={sitePath('account-recovery')}>Recover sign-in</a></>}</div>}
   <div class="account-grid">
+    <MemberRecordRows heading="Memberships" items={account.memberships}>
+      <a href={sitePath('membership-request')}>View membership</a>
+    </MemberRecordRows>
     <AccountLinks client:load methods={account.identities} linkEndpoint={apiEndpoint('beginIdentityLink')} unlinkEndpoints={unlinkEndpoints}
       csrf={csrf} editable={account.capabilities.includes('account:write')} />
   </div>
@@ -41,5 +47,9 @@ const message = issue === 'expired' ? 'This link request expired. Start from you
   .account-heading h1 { margin: 0; }
   .account-heading p { color: var(--secondary); margin: 8px 0 0; }
   .account-message { background: var(--positive-tint); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
-  .account-grid { max-width: 680px; }
+  .account-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .account-grid :global(.member-records li) { grid-template-columns: minmax(0, 1fr) auto; }
+  .account-grid :global(.member-records .badge) { grid-row: 1; grid-column: 2; }
+  .account-grid :global(.member-records .source), .account-grid :global(.member-records .time) { display: none; }
+  @media (max-width: 880px) { .account-grid { grid-template-columns: 1fr; } }
 </style>

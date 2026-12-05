@@ -1,0 +1,39 @@
+import { expect, test, type Page } from '@playwright/test';
+import { signIn } from './sign-in.ts';
+
+test('a live broker test can verify a configuration and restore it after disabling', async ({ page, browser, isMobile }) => {
+  test.skip(isMobile || process.env.TEAMSEED_IDENTITY_MUTATIONS !== '1', 'Run the broker mutation proof on the isolated Compose project after browser regression checks.');
+  await signIn(page, '/work/admin/identity', 'operator');
+  const origin = new URL(page.url()).origin;
+  async function verify(target: Page) {
+    await target.getByRole('link', { name: 'Test sign-in' }).click();
+    await expect(target).toHaveURL(/\/realms\/platfolio-local\//);
+    const password = target.getByLabel('Password', { exact: true });
+    await expect(password).toBeVisible();
+    const username = target.getByLabel('Username or email', { exact: true });
+    if (await username.isVisible()) await username.fill('supplier-delegate');
+    else await expect(target.getByRole('textbox', { name: '', exact: true })).toHaveValue('supplier-delegate');
+    await password.fill('local-platfolio-fixture');
+    await target.getByRole('button', { name: 'Sign In' }).click();
+    await expect(target.getByText('Broker test passed.', { exact: false })).toBeVisible();
+    await target.getByRole('button', { name: 'Verify connection' }).click();
+    await expect(target.getByText('verified', { exact: true })).toBeVisible();
+  }
+  await verify(page);
+  await page.getByText('Disable connection', { exact: true }).click();
+  await page.getByLabel('Reason for disabling').fill('Verify that the staged broker is withdrawn.');
+  await page.getByRole('button', { name: 'Disable Platfolio sign-in' }).click();
+  await expect(page.getByText('disabled', { exact: true })).toBeVisible();
+  const visitor = await browser.newPage({ baseURL: origin });
+  try {
+    await visitor.goto('/sign-in');
+    await expect(visitor.getByRole('link', { name: 'Continue with Platfolio', exact: true })).toHaveCount(0);
+    await expect(visitor.getByRole('link', { name: 'Continue with Fractal Synapse', exact: true })).toBeVisible();
+  } finally {
+    await visitor.close();
+    await page.getByRole('link', { name: 'Account for Alex Operator' }).click();
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await signIn(page, '/work/admin/identity', 'operator');
+    await verify(page);
+  }
+});

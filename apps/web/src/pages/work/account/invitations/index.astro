@@ -1,0 +1,31 @@
+---
+import WorkspaceLayout from '../../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
+import AccountNav from '../../../../../../../packages/ui/src/work/AccountNav.astro';
+import RecordRows from '../../../../../../../packages/ui/src/work/RecordRows.astro';
+import { membershipDate } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
+import { sitePath } from '../../../../../../../packages/contracts/src/site.ts';
+import type { listInvitations } from '../../../../../../../packages/access/src/membership/invitations.ts';
+import { workspaceEntry } from '../../../../workspace-entry.ts';
+import { fetchOperation } from '../../../../api-client.ts';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const entry = await workspaceEntry(Astro.request, Astro.url);
+if (entry.redirect) return Astro.redirect(entry.redirect);
+if (!entry.account) return Astro.rewrite('/404');
+const query = new URLSearchParams();
+const cursor = Astro.url.searchParams.get('cursor');
+if (cursor) query.set('cursor', cursor);
+const response = await fetchOperation(Astro.request, 'listInvitations', {}, query);
+if (!response.ok) return Astro.rewrite('/404');
+const page: Awaited<ReturnType<typeof listInvitations>> = await response.json();
+const { account } = entry;
+---
+<WorkspaceLayout title="Invitations" displayName={account.displayName} capabilities={account.capabilities}>
+  <h1>Invitations</h1>
+  <AccountNav />
+  <RecordRows heading="Your invitations" empty="You have no invitations." items={page.items.map((item) => ({
+    title: item.organizationName ?? 'Investor invitation', path: item.path,
+    caption: `${item.state === 'pending' ? 'Ready to accept' : item.state} · Expires ${membershipDate(item.expiresAt)}`,
+  }))} />
+  {page.nextCursor && <p><a href={`${sitePath('invitations')}?${new URLSearchParams({ cursor: page.nextCursor })}`}>Next page</a></p>}
+</WorkspaceLayout>

@@ -4,7 +4,8 @@ import { inTransaction } from '../../runtime/src/postgres.ts';
 
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
 type Intent = { state: string; verifier: string; nonce: string; destination: string; provider: 'teamseed' | 'platfolio';
-  linkParticipantId?: string; linkSessionProof?: string; afterProviderLogout?: boolean };
+  linkParticipantId?: string; linkSessionProof?: string; afterProviderLogout?: boolean;
+  connectionCheckId?: string; connectionCheckRevision?: number };
 
 export function createContinuations(pool: Pool) {
   return {
@@ -14,10 +15,11 @@ export function createContinuations(pool: Pool) {
         await transaction.query('DELETE FROM local_sign_in_continuations WHERE expires_at <= now()');
         await transaction.query(`
           INSERT INTO local_sign_in_continuations (state, browser_digest, verifier, nonce, destination, provider, link_participant_id,
-            link_session_proof, after_provider_logout, expires_at)
-          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now() + interval '10 minutes')
+            link_session_proof, after_provider_logout, connection_check_id, connection_check_revision, expires_at)
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now() + interval '10 minutes')
         `, [intent.state, digest(proof), intent.verifier, intent.nonce, intent.destination, intent.provider,
-          intent.linkParticipantId ?? null, intent.linkSessionProof ?? null, intent.afterProviderLogout ?? false]);
+          intent.linkParticipantId ?? null, intent.linkSessionProof ?? null, intent.afterProviderLogout ?? false,
+          intent.connectionCheckId ?? null, intent.connectionCheckRevision ?? null]);
       });
       return proof;
     },
@@ -25,7 +27,7 @@ export function createContinuations(pool: Pool) {
       const { rows: [intent] } = await pool.query<Omit<Intent, 'state'>>(`
         DELETE FROM local_sign_in_continuations WHERE state = $1 AND browser_digest = $2 AND expires_at > now()
         RETURNING verifier, nonce, destination, provider, link_participant_id AS "linkParticipantId", link_session_proof AS "linkSessionProof",
-          after_provider_logout AS "afterProviderLogout"
+          after_provider_logout AS "afterProviderLogout", connection_check_id AS "connectionCheckId", connection_check_revision AS "connectionCheckRevision"
       `, [state, digest(proof)]);
       return intent;
     },
