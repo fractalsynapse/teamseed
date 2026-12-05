@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Teamseed product API
-  version: 0.4.0-draft
+  version: 0.5.0-draft
   summary: Target contract for public knowledge, cooperative governance, and scoped work
   description: >-
     Design draft for joint review. Teamseed is greenfield. The contract is a proposed implementation target, pending
@@ -1112,6 +1112,11 @@ paths:
     get:
       operationId: getProposal
       summary: Read a proposal and its pinned comparison
+      description: >-
+        Without a candidateVersionId, return the active candidate. An authorized earlier candidate returns its own
+        governing base and comparison with an empty actions array. The proposal object always identifies the active
+        candidate. With a returned candidate available, include the authorized comparison against that returned wording.
+        An unrelated or hidden candidate returns 404.
       tags: [Proposals]
       security:
       - {BrowserSession: []}
@@ -1120,12 +1125,42 @@ paths:
       x-policy: {actor: human_or_scoped_agent, scope: proposal, capability: 'proposals:read', effect: read}
       parameters:
       - {name: proposalId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: candidateVersionId, in: query, schema: {$ref: '#/components/schemas/Id'}}
       responses:
         '200':
           description: Result
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ProposalDetail'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /proposals/{proposalId}/candidates:
+    get:
+      operationId: listProposalCandidates
+      summary: Read the authorized history of proposal candidates
+      description: >-
+        List exact candidates in reverse order of replacement. Opened discussion remains readable after replacement.
+        Include private candidate and attribution fields only when the caller can read that exact edition.
+      tags: [Proposals]
+      security:
+      - {BrowserSession: []}
+      - {ApiGrant: []}
+      x-phase: deliberation
+      x-policy: {actor: human_or_scoped_agent, scope: proposal, capability: 'proposals:read', effect: read}
+      parameters:
+      - {name: proposalId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {$ref: '#/components/schemas/DiscussionPageLimit'}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProposalCandidatePage'}
         '400': {$ref: '#/components/responses/Invalid'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
@@ -1139,7 +1174,8 @@ paths:
       description: >-
         Human authors may revise drafts or proposals in deliberation if authorized. Scoped agents may revise an
         authorized private draft. Preserve prior candidates and their arguments. Recheck effective base and expected
-        candidate before reassignment.
+        candidate before reassignment. An optional baseVersionId explicitly rebases onto the effective edition if it has changed.
+        The new edition must already have that parent. Retain the governing base for each previously saved candidate.
       tags: [Proposals]
       security:
       - {BrowserSession: []}
@@ -1294,6 +1330,11 @@ paths:
     get:
       operationId: listArguments
       summary: Read visible support and opposition on one candidate
+      description: >-
+        Default to the active candidate. An earlier candidate with opened discussion retains a read-only record.
+        Search title, argument wording and visible author. Limit to a stance or to an anchored proposal section.
+        Order by current revision upvotes descending, then creation time ascending, then ID ascending.
+        Apply all filters and visibility before paging. A cursor is valid only for the same filter and access scope.
       tags: [Proposals]
       security:
       - {BrowserSession: []}
@@ -1305,6 +1346,9 @@ paths:
       - {name: candidateVersionId, in: query, schema: {$ref: '#/components/schemas/Id'}}
       - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
       - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+      - {name: position, in: query, schema: {$ref: '#/components/schemas/ArgumentPosition'}}
+      - {name: q, in: query, schema: {$ref: '#/components/schemas/DiscussionQuery'}}
+      - {name: sectionId, in: query, schema: {$ref: '#/components/schemas/Id'}}
       responses:
         '200':
           description: Result
@@ -1320,6 +1364,9 @@ paths:
     post:
       operationId: postArgument
       summary: Post an attributed argument on the active candidate in deliberation
+      description: >-
+        The human participant chooses a stance. An optional passage anchor names a verified selection on the candidate
+        or its exact governing base. The title and wording are saved as the first immutable argument revision.
       tags: [Proposals]
       security:
       - {BrowserSession: []}
@@ -1340,6 +1387,242 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Argument'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /proposals/{proposalId}/arguments/{argumentId}:
+    get:
+      operationId: getArgument
+      summary: Read an exact argument revision and its authorized discussion context
+      description: >-
+        Default to the current revision. Exact older revisions use the same record visibility.
+        When restricted, ordinary participants and scoped agents receive a hidden response. A moderator may open an
+        exact restricted argument within their human moderation authority. Only the current revision on the active
+        deliberating candidate can receive new upvotes or comments.
+      tags: [Proposals]
+      security:
+      - {BrowserSession: []}
+      - {ApiGrant: []}
+      x-phase: deliberation
+      x-policy: {actor: human_or_scoped_agent, scope: proposal, capability: 'arguments:read', effect: read}
+      parameters:
+      - {name: proposalId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: argumentId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: argumentRevisionId, in: query, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ArgumentDetail'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    post:
+      operationId: reviseArgument
+      summary: Save a new immutable revision of an argument
+      description: >-
+        Require the human author, the active candidate in deliberation and the expected current argument revision.
+        Keep stance, anchors, prior wording, upvotes and comments attached to their original records.
+      tags: [Proposals]
+      security:
+      - {BrowserSession: []}
+      x-phase: deliberation
+      x-policy: {actor: human, scope: proposal, capability: 'arguments:post', effect: write}
+      parameters:
+      - {name: proposalId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: argumentId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ArgumentRevisionInput'}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Argument'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /proposals/{proposalId}/arguments/{argumentId}/revisions:
+    get:
+      operationId: listArgumentRevisions
+      summary: Read retained revisions of one argument
+      description: >-
+        Return immutable revisions newest first after applying current argument and proposal visibility.
+      tags: [Proposals]
+      security:
+      - {BrowserSession: []}
+      - {ApiGrant: []}
+      x-phase: deliberation
+      x-policy: {actor: human_or_scoped_agent, scope: proposal, capability: 'arguments:read', effect: read}
+      parameters:
+      - {name: proposalId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: argumentId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {$ref: '#/components/schemas/DiscussionPageLimit'}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ArgumentPage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /proposals/{proposalId}/arguments/{argumentId}/upvote:
+    post:
+      operationId: setArgumentUpvote
+      summary: Set the participant’s upvote for an exact revision
+      description: >-
+        Record one upvote per human participant per revision, independent of ballot capacity. The requested revision
+        must still be current on the active deliberating candidate. Revisions start with their own count.
+      tags: [Proposals]
+      security:
+      - {BrowserSession: []}
+      x-phase: deliberation
+      x-policy: {actor: human, scope: proposal, capability: 'arguments:post', effect: write}
+      parameters:
+      - {name: proposalId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: argumentId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ArgumentUpvoteInput'}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ArgumentUpvote'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /proposals/{proposalId}/arguments/{argumentId}/comments:
+    get:
+      operationId: listArgumentComments
+      summary: Read comments or the immediate replies to one comment on an exact argument revision
+      description: >-
+        Without parentId, page root comments. With parentId, page immediate visible replies to that comment.
+        Sort chronologically with ID as the stable tiebreaker. Restriction of a root hides the whole thread,
+        including counts and anchors, from ordinary participants and scoped agents.
+      tags: [Proposals]
+      security:
+      - {BrowserSession: []}
+      - {ApiGrant: []}
+      x-phase: deliberation
+      x-policy: {actor: human_or_scoped_agent, scope: proposal, capability: 'arguments:read', effect: read}
+      parameters:
+      - {name: proposalId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: argumentId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: argumentRevisionId, in: query, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: parentId, in: query, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {$ref: '#/components/schemas/DiscussionPageLimit'}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ArgumentCommentPage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    post:
+      operationId: postArgumentComment
+      summary: Post a comment or reply on a specific argument revision
+      description: >-
+        Require the current visible argument revision on the active deliberating candidate. A reply names a parent
+        on that same revision. A passage anchor is optional on a root comment and belongs to the exact argument revision.
+      tags: [Proposals]
+      security:
+      - {BrowserSession: []}
+      x-phase: deliberation
+      x-policy: {actor: human, scope: proposal, capability: 'arguments:post', effect: create}
+      parameters:
+      - {name: proposalId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: argumentId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ArgumentCommentInput'}
+      responses:
+        '201':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ArgumentComment'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /proposals/{proposalId}/arguments/{argumentId}/comments/{commentId}/moderation:
+    post:
+      operationId: moderateArgumentThread
+      summary: Restrict or restore one comment thread
+      description: >-
+        Require current human moderation authority and a reason. Name a root comment on the exact argument revision.
+        Apply the change only to that thread and record the actor, reason, visibility, timestamp and exact target in Audit.
+      tags: [Proposals]
+      security:
+      - {BrowserSession: []}
+      x-phase: deliberation
+      x-policy: {actor: human, scope: proposal, capability: 'arguments:moderate', effect: moderate}
+      parameters:
+      - {name: proposalId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: argumentId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: commentId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ThreadModerationInput'}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ArgumentThreadModeration'}
         '400': {$ref: '#/components/responses/Invalid'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
@@ -3811,6 +4094,9 @@ components:
       properties:
         proposal: {$ref: '#/components/schemas/Proposal'}
         comparison: {$ref: '#/components/schemas/VersionComparison'}
+        returnedComparison:
+          $ref: '#/components/schemas/VersionComparison'
+          description: Optional additional comparison from the last returned candidate to the active candidate.
         actions: {type: array, items: {$ref: '#/components/schemas/ShortText'}}
     ProposalInput:
       type: object
@@ -3829,6 +4115,9 @@ components:
       properties:
         expectedCandidateVersionId: {$ref: '#/components/schemas/Id'}
         candidateVersionId: {$ref: '#/components/schemas/Id'}
+        baseVersionId:
+          anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]
+          description: Omit to retain the existing base. Supply the current governing edition to explicitly rebase.
         rationale: {$ref: '#/components/schemas/Explanation'}
     ExpectedCandidateInput:
       type: object
@@ -3878,6 +4167,12 @@ components:
         authorId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
         authorClass: {anyOf: [{$ref: '#/components/schemas/ChamberClass'}, {type: 'null'}]}
         createdAt: {$ref: '#/components/schemas/Timestamp'}
+        argumentRevisionId: {$ref: '#/components/schemas/Id'}
+        revision: {$ref: '#/components/schemas/Revision'}
+        revisedAt: {$ref: '#/components/schemas/Timestamp'}
+        upvoteCount: {type: integer, minimum: 0}
+        anchor: {$ref: '#/components/schemas/PassageAnchor'}
+        path: {$ref: '#/components/schemas/SitePath'}
     ArgumentPage:
       type: object
       additionalProperties: false
@@ -3895,6 +4190,7 @@ components:
         title: {$ref: '#/components/schemas/ShortText'}
         bodyMarkdown: {$ref: '#/components/schemas/Markdown'}
         evidence: {type: array, items: {$ref: '#/components/schemas/TargetRef'}, maxItems: 25}
+        anchor: {$ref: '#/components/schemas/PassageAnchor'}
     ModerationInput:
       type: object
       additionalProperties: false
@@ -3910,6 +4206,139 @@ components:
         argumentId: {$ref: '#/components/schemas/Id'}
         visibility: {type: string, enum: [visible, restricted]}
         recordedAt: {$ref: '#/components/schemas/Timestamp'}
+    DiscussionPageLimit: {type: integer, minimum: 1, maximum: 100, default: 30}
+    DiscussionQuery: {type: string, minLength: 1, maxLength: 240}
+    ProposalCandidate:
+      type: object
+      additionalProperties: false
+      required: [documentId, versionId, number, baseVersionId, savedAt, authorId, sponsorId, discussionOpened, reviewPath]
+      properties:
+        documentId: {$ref: '#/components/schemas/Id'}
+        versionId: {$ref: '#/components/schemas/Id'}
+        number: {$ref: '#/components/schemas/Revision'}
+        baseVersionId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+        savedAt: {$ref: '#/components/schemas/Timestamp'}
+        authorId: {$ref: '#/components/schemas/Id'}
+        sponsorId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+        discussionOpened: {type: boolean}
+        reviewPath: {$ref: '#/components/schemas/SitePath'}
+        discussionPath:
+          $ref: '#/components/schemas/SitePath'
+          description: Include only if this candidate was opened for deliberation and that discussion is authorized.
+    ProposalCandidatePage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/ProposalCandidate'}}
+        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+    PassageAnchor:
+      type: object
+      additionalProperties: false
+      description: >-
+        A verified selection in one exact reader section. sectionId is the stable anchor in that immutable text.
+        Offsets count Unicode code points in the section's reader text, starting at zero, including start and
+        excluding end. The reader text joins rendered inline text in source order, with LF between blocks and
+        for explicit line breaks. The quote must match the range exactly. Keep the selection on its original
+        edition or revision even if the source later changes. If a caller cannot see that source, omit the
+        anchor and its quote from the returned record.
+      required: [sourceType, sourceId, versionId, sectionId, start, end, quote]
+      properties:
+        sourceType: {type: string, enum: [document, argument]}
+        sourceId: {$ref: '#/components/schemas/Id'}
+        versionId:
+          $ref: '#/components/schemas/Id'
+          description: The immutable document edition ID or the argument revision ID.
+        sectionId: {$ref: '#/components/schemas/Id'}
+        start: {type: integer, minimum: 0}
+        end: {type: integer, minimum: 1}
+        quote: {type: string, minLength: 1, maxLength: 2000}
+    ArgumentDetail:
+      type: object
+      additionalProperties: false
+      required: [argument, currentRevisionId, upvoted, actions]
+      properties:
+        argument: {$ref: '#/components/schemas/Argument'}
+        currentRevisionId: {$ref: '#/components/schemas/Id'}
+        upvoted:
+          type: boolean
+          description: The requesting human's own upvote on the selected revision. False for a scoped agent.
+        actions: {type: array, items: {$ref: '#/components/schemas/ShortText'}}
+        visibility: {type: string, enum: [visible, restricted]}
+    ArgumentRevisionInput:
+      type: object
+      additionalProperties: false
+      required: [expectedArgumentRevisionId, title, bodyMarkdown, evidence]
+      properties:
+        expectedArgumentRevisionId: {$ref: '#/components/schemas/Id'}
+        title: {$ref: '#/components/schemas/ShortText'}
+        bodyMarkdown: {$ref: '#/components/schemas/Markdown'}
+        evidence: {type: array, items: {$ref: '#/components/schemas/TargetRef'}, maxItems: 25}
+    ArgumentUpvoteInput:
+      type: object
+      additionalProperties: false
+      required: [argumentRevisionId, upvoted]
+      properties:
+        argumentRevisionId: {$ref: '#/components/schemas/Id'}
+        upvoted: {type: boolean}
+    ArgumentUpvote:
+      type: object
+      additionalProperties: false
+      required: [argumentId, argumentRevisionId, upvoted, upvoteCount]
+      properties:
+        argumentId: {$ref: '#/components/schemas/Id'}
+        argumentRevisionId: {$ref: '#/components/schemas/Id'}
+        upvoted: {type: boolean}
+        upvoteCount: {type: integer, minimum: 0}
+    ArgumentCommentInput:
+      type: object
+      additionalProperties: false
+      required: [argumentRevisionId, bodyMarkdown]
+      properties:
+        argumentRevisionId: {$ref: '#/components/schemas/Id'}
+        bodyMarkdown: {$ref: '#/components/schemas/Explanation'}
+        parentId: {$ref: '#/components/schemas/Id'}
+        anchor: {$ref: '#/components/schemas/PassageAnchor'}
+    ArgumentComment:
+      type: object
+      additionalProperties: false
+      required: [id, argumentRevisionId, createdAt, authorId, bodyMarkdown, parentId, replyCount]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        argumentRevisionId: {$ref: '#/components/schemas/Id'}
+        createdAt: {$ref: '#/components/schemas/Timestamp'}
+        authorId: {$ref: '#/components/schemas/Id'}
+        authorClass: {$ref: '#/components/schemas/ChamberClass'}
+        bodyMarkdown: {$ref: '#/components/schemas/Explanation'}
+        parentId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+        replyCount: {type: integer, minimum: 0}
+        anchor: {$ref: '#/components/schemas/PassageAnchor'}
+        visibility: {type: string, enum: [visible, restricted]}
+    ArgumentCommentPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/ArgumentComment'}}
+        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+    ThreadModerationInput:
+      type: object
+      additionalProperties: false
+      required: [argumentRevisionId, reason, visibility, expectedVisibility]
+      properties:
+        argumentRevisionId: {$ref: '#/components/schemas/Id'}
+        reason: {$ref: '#/components/schemas/Explanation'}
+        visibility: {type: string, enum: [visible, restricted]}
+        expectedVisibility: {type: string, enum: [visible, restricted]}
+    ArgumentThreadModeration:
+      type: object
+      additionalProperties: false
+      required: [commentId, argumentRevisionId, recordedAt, visibility]
+      properties:
+        commentId: {$ref: '#/components/schemas/Id'}
+        argumentRevisionId: {$ref: '#/components/schemas/Id'}
+        recordedAt: {$ref: '#/components/schemas/Timestamp'}
+        visibility: {type: string, enum: [visible, restricted]}
     Chamber:
       type: object
       additionalProperties: false
@@ -4467,7 +4896,7 @@ components:
       required: [kind, id]
       properties:
         kind: {type: string, enum: [document, proposal, decision, ballot, argument, publication, measure, action,
-            membership, invitation, representation, authority_grant, agent_grant, identity_connection]}
+            membership, invitation, representation, authority_grant, agent_grant, identity_connection, argument_comment]}
         id: {$ref: '#/components/schemas/Id'}
         versionId: {$ref: '#/components/schemas/Id'}
     AuditEvent:
@@ -4482,6 +4911,9 @@ components:
         onBehalfOfId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
         occurredAt: {$ref: '#/components/schemas/Timestamp'}
         result: {$ref: '#/components/schemas/ShortText'}
+        reason:
+          $ref: '#/components/schemas/Explanation'
+          description: Authorized moderation reason when the event restricted or restored an argument or thread.
     AuditPage:
       type: object
       additionalProperties: false

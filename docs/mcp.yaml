@@ -1,6 +1,6 @@
 # Design draft. Teamseed MCP catalog bound to the reviewed OpenAPI operations.
 contract: teamseed.mcp
-version: 0.4.0-draft
+version: 0.5.0-draft
 governanceRef: sitemap.yaml#/governance
 sources: [design.md, workflows.md]
 specification: {protocolVersion: '2026-07-28', tools: 'https://modelcontextprotocol.io/specification/2026-07-28/server/tools',
@@ -45,7 +45,8 @@ bindings:
   browserOnly: [getSession, createContinuation, beginIdentityLink, unlinkIdentity, listInvitations, getInvitation,
     acceptInvitation, requestMembership, getWorkHome, listTeams, getTeam, search, listNotices, markNoticeRead,
     getNoticePreferences, saveNoticePreferences, sendProposalForReview, listProposalReviewNotes, requestProposalChanges,
-    openDeliberation, postArgument, moderateArgument, listChambers, getChamber, listVotingPolicies, getVotingPolicy,
+    openDeliberation, postArgument, moderateArgument, reviseArgument, setArgumentUpvote, postArgumentComment,
+    moderateArgumentThread, listChambers, getChamber, listVotingPolicies, getVotingPolicy,
     evaluateVotingPolicy, listBallots, getBallot, openBallot, castVote, getVoteReceipt, cancelBallot, finalizeBallot,
     listPublications, createPublicationPreview, getPublicationPreview, publishEdition, withdrawEdition, createMeasure,
     createAction, listMemberships, getMembership, decideMembership, createInvitation, listManagedInvitations,
@@ -354,7 +355,8 @@ tools:
       required: [proposalId]
       properties:
         proposalId: {$ref: openapi.yaml#/components/schemas/Id}
-    argumentBindings: {proposalId: 'path:proposalId'}
+        candidateVersionId: {$ref: openapi.yaml#/components/schemas/Id}
+    argumentBindings: {proposalId: 'path:proposalId', candidateVersionId: 'query:candidateVersionId'}
     outputSchema:
       type: object
       oneOf:
@@ -387,8 +389,11 @@ tools:
         candidateVersionId: {$ref: openapi.yaml#/components/schemas/Id}
         cursor: {$ref: openapi.yaml#/components/schemas/Cursor}
         limit: {type: integer, minimum: 1, maximum: 100, default: 30}
+        position: {$ref: openapi.yaml#/components/schemas/ArgumentPosition}
+        q: {$ref: openapi.yaml#/components/schemas/DiscussionQuery}
+        sectionId: {$ref: openapi.yaml#/components/schemas/Id}
     argumentBindings: {proposalId: 'path:proposalId', candidateVersionId: 'query:candidateVersionId', cursor: 'query:cursor',
-      limit: 'query:limit'}
+      limit: 'query:limit', position: 'query:position', q: 'query:q', sectionId: 'query:sectionId'}
     outputSchema:
       type: object
       oneOf:
@@ -398,6 +403,138 @@ tools:
         properties:
           ok: {const: true}
           result: {$ref: openapi.yaml#/components/schemas/ArgumentPage}
+      - type: object
+        additionalProperties: false
+        required: [ok, problem]
+        properties:
+          ok: {const: false}
+          problem: {$ref: openapi.yaml#/components/schemas/Problem}
+    uiRoute: proposal
+  teamseed_list_proposal_candidates:
+    description: Read the authorized history of proposal candidates
+    audience: product
+    operationId: listProposalCandidates
+    phase: deliberation
+    policy: {actor: human_or_scoped_agent, scope: proposal, capability: 'proposals:read', effect: read}
+    annotations: {readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false}
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required: [proposalId]
+      properties:
+        proposalId: {$ref: openapi.yaml#/components/schemas/Id}
+        cursor: {$ref: openapi.yaml#/components/schemas/Cursor}
+        limit: {$ref: openapi.yaml#/components/schemas/DiscussionPageLimit}
+    argumentBindings: {proposalId: 'path:proposalId', cursor: 'query:cursor', limit: 'query:limit'}
+    outputSchema:
+      type: object
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [ok, result]
+        properties:
+          ok: {const: true}
+          result: {$ref: openapi.yaml#/components/schemas/ProposalCandidatePage}
+      - type: object
+        additionalProperties: false
+        required: [ok, problem]
+        properties:
+          ok: {const: false}
+          problem: {$ref: openapi.yaml#/components/schemas/Problem}
+    uiRoute: proposal-review
+  teamseed_get_argument:
+    description: Read an exact argument revision and its authorized discussion context
+    audience: product
+    operationId: getArgument
+    phase: deliberation
+    policy: {actor: human_or_scoped_agent, scope: proposal, capability: 'arguments:read', effect: read}
+    annotations: {readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false}
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required: [proposalId, argumentId]
+      properties:
+        proposalId: {$ref: openapi.yaml#/components/schemas/Id}
+        argumentId: {$ref: openapi.yaml#/components/schemas/Id}
+        argumentRevisionId: {$ref: openapi.yaml#/components/schemas/Id}
+    argumentBindings: {proposalId: 'path:proposalId', argumentId: 'path:argumentId', argumentRevisionId: 'query:argumentRevisionId'}
+    outputSchema:
+      type: object
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [ok, result]
+        properties:
+          ok: {const: true}
+          result: {$ref: openapi.yaml#/components/schemas/ArgumentDetail}
+      - type: object
+        additionalProperties: false
+        required: [ok, problem]
+        properties:
+          ok: {const: false}
+          problem: {$ref: openapi.yaml#/components/schemas/Problem}
+    uiRoute: proposal
+  teamseed_list_argument_revisions:
+    description: Read retained revisions of one argument
+    audience: product
+    operationId: listArgumentRevisions
+    phase: deliberation
+    policy: {actor: human_or_scoped_agent, scope: proposal, capability: 'arguments:read', effect: read}
+    annotations: {readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false}
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required: [proposalId, argumentId]
+      properties:
+        proposalId: {$ref: openapi.yaml#/components/schemas/Id}
+        argumentId: {$ref: openapi.yaml#/components/schemas/Id}
+        cursor: {$ref: openapi.yaml#/components/schemas/Cursor}
+        limit: {$ref: openapi.yaml#/components/schemas/DiscussionPageLimit}
+    argumentBindings: {proposalId: 'path:proposalId', argumentId: 'path:argumentId', cursor: 'query:cursor', limit: 'query:limit'}
+    outputSchema:
+      type: object
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [ok, result]
+        properties:
+          ok: {const: true}
+          result: {$ref: openapi.yaml#/components/schemas/ArgumentPage}
+      - type: object
+        additionalProperties: false
+        required: [ok, problem]
+        properties:
+          ok: {const: false}
+          problem: {$ref: openapi.yaml#/components/schemas/Problem}
+    uiRoute: proposal
+  teamseed_list_argument_comments:
+    description: Read comments or the immediate replies to one comment on an exact argument revision
+    audience: product
+    operationId: listArgumentComments
+    phase: deliberation
+    policy: {actor: human_or_scoped_agent, scope: proposal, capability: 'arguments:read', effect: read}
+    annotations: {readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false}
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required: [proposalId, argumentId, argumentRevisionId]
+      properties:
+        proposalId: {$ref: openapi.yaml#/components/schemas/Id}
+        argumentId: {$ref: openapi.yaml#/components/schemas/Id}
+        argumentRevisionId: {$ref: openapi.yaml#/components/schemas/Id}
+        parentId: {$ref: openapi.yaml#/components/schemas/Id}
+        cursor: {$ref: openapi.yaml#/components/schemas/Cursor}
+        limit: {$ref: openapi.yaml#/components/schemas/DiscussionPageLimit}
+    argumentBindings: {proposalId: 'path:proposalId', argumentId: 'path:argumentId', argumentRevisionId: 'query:argumentRevisionId', parentId: 'query:parentId', cursor: 'query:cursor', limit: 'query:limit'}
+    outputSchema:
+      type: object
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [ok, result]
+        properties:
+          ok: {const: true}
+          result: {$ref: openapi.yaml#/components/schemas/ArgumentCommentPage}
       - type: object
         additionalProperties: false
         required: [ok, problem]
@@ -643,6 +780,7 @@ tools:
         proposalId: {$ref: openapi.yaml#/components/schemas/Id}
         expectedCandidateVersionId: {$ref: openapi.yaml#/components/schemas/Id}
         candidateVersionId: {$ref: openapi.yaml#/components/schemas/Id}
+        baseVersionId: {anyOf: [{$ref: openapi.yaml#/components/schemas/Id}, {type: 'null'}]}
         rationale: {$ref: openapi.yaml#/components/schemas/Explanation}
         idempotencyKey:
           type: string
@@ -650,7 +788,8 @@ tools:
           maxLength: 128
           pattern: ^[A-Za-z0-9_-]+$
     argumentBindings: {proposalId: 'path:proposalId', expectedCandidateVersionId: 'body:expectedCandidateVersionId',
-      candidateVersionId: 'body:candidateVersionId', rationale: 'body:rationale', idempotencyKey: 'header:Idempotency-Key'}
+      candidateVersionId: 'body:candidateVersionId', baseVersionId: 'body:baseVersionId', rationale: 'body:rationale',
+      idempotencyKey: 'header:Idempotency-Key'}
     outputSchema:
       type: object
       oneOf:

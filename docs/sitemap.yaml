@@ -1,6 +1,6 @@
 # Design draft. Teamseed browser routes and shared contract approval.
 contract: teamseed.sitemap
-version: 0.4.0-draft
+version: 0.5.0-draft
 governance:
   state: draft
   appliesTo: [sitemap.yaml, openapi.yaml, mcp.yaml]
@@ -308,10 +308,12 @@ routes:
     parent: document
     role: participant
     access: record_policy
-    operations: [getDocumentVersion, compareDocumentVersions, listMeasures, createPublicationPreview]
+    operations: [getDocumentVersion, compareDocumentVersions, listMeasures, createPublicationPreview, listProposals]
     roleNotes: >-
       Show the saved goal criterion and authorized exact relationships on an exact edition. An effective strategy
-      edition can open the Knowledge export flow with that document selected.
+      edition can open the Knowledge export flow with that document selected. When the selected edition is the
+      candidate or governing base of a visible active discussion, a passage selection can open its proposal composer
+      with that exact selection and stance. Preserve the authorized source edition and the target candidate separately.
     navigation: false
   document-revision:
     label: Propose revision
@@ -345,21 +347,29 @@ routes:
     parent: proposals
     role: participant
     access: record_policy
-    operations: [getProposal, listMeasures, listArguments, postArgument, moderateArgument]
+    operations: [getProposal, listProposalCandidates, listMeasures, listArguments, postArgument, getArgument,
+      listArgumentRevisions, reviseArgument, setArgumentUpvote, listArgumentComments, postArgumentComment,
+      moderateArgument, moderateArgumentThread]
     roleNotes: >-
       Open comparisons and arguments without leaving the proposal. Show changed targets alongside the base and
-      candidate. Follow the exact pinned ballot or decision from this page.
+      candidate. Follow the exact pinned ballot or decision from this page. Show the top argument on each side below the document.
+      Keep the Arguments tab, candidate, stance, search and section filters in the URL. Open one exact argument
+      revision in a dialog with a full-screen reading option. Restore position and focus on close. Upvoting and
+      commenting appear in the reader. Earlier candidate discussions and argument revisions remain read-only.
   proposal-review:
     label: Review proposal
     path: /work/governance/proposals/{proposalId}/review
     parent: proposal
     role: participant
     access: record_policy
-    operations: [getProposal, listMeasures, listProposalReviewNotes, requestProposalChanges, openDeliberation, replaceProposalCandidate,
+    operations: [getProposal, listProposalCandidates, listMeasures, listProposalReviewNotes, requestProposalChanges, openDeliberation, replaceProposalCandidate,
       createDocumentVersion, sendProposalForReview, listVotingPolicies, getVotingPolicy, openBallot]
     roleNotes: >-
       Use this human handoff for an agent-authored draft. A review or transition identifies the candidate and
       allowed next action. Compare the base and candidate goal criterion and primary parent before deliberation or voting.
+      Show saved candidate provenance and exact history. After a return for changes, default to the comparison against
+      the returned candidate and let reviewers switch to the governing base. If the base changed, preserve draft text
+      and require the author to confirm the new base before sending the revised candidate.
     navigation: false
   ballots:
     label: Ballots
