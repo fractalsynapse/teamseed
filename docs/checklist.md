@@ -6,11 +6,11 @@ Track implementation against the [phased plan](plan.md). Each task ID matches a 
 
 | Field | Current state |
 | --- | --- |
-| Next task | **P1.1** Implement linked book reads across the browser, API, and MCP. |
-| Last verified implementation revision | `1b530a4` |
-| Active branch or worktree | `codex/teamseed-p1-linked-documents` |
+| Next task | **P2.1** Verify the export acceptance path and implement the shared snapshot operation. |
+| Last verified implementation revision | `0bed487` |
+| Active branch or worktree | `codex/teamseed-p2-knowledge-export` |
 | Compose project and fixture | `teamseed-acceptance-p0` running on default ports · [Supplier onboarding](../fixtures/supplier-onboarding.json) |
-| Blocker or approval in progress | None for P1. Later decisions are listed in the plan. |
+| Blocker or approval in progress | None for P2. Later decisions are listed in the plan. |
 
 At the start of a session, read the latest handoff and confirm the branch, effective lock, and Compose project. Before pausing, update the next task, revision, environment, and blocker above. Link evidence in the log below. For unfinished work, include the exact next command or step and any retained containers or volumes needed to reproduce it. Keep credentials within the local secret configuration.
 
@@ -29,9 +29,9 @@ A checked task means its acceptance is verified against the recorded revision an
 
 [Plan for P1](plan.md#p1--linked-books-and-exact-editions)
 
-- [ ] **P1.1** Implement immutable editions, effective reads, and the shared workspace and book reader.
-- [ ] **P1.2** Verify large paged shelves, current and exact OGSM links, goal criteria, and audience-filtered traversal.
-- [ ] **P1.3** Verify new documents, revision, full text, comparison, version history, and shared target and citation behavior across browser, API, and MCP.
+- [x] **P1.1** Implement immutable editions, effective reads, and the shared workspace and book reader.
+- [x] **P1.2** Verify large paged shelves, current and exact OGSM links, goal criteria, and audience-filtered traversal.
+- [x] **P1.3** Verify new documents, revision, full text, comparison, version history, and shared target and citation behavior across browser, API, and MCP.
 
 ## P2 · Export approved workspace knowledge
 
@@ -105,3 +105,5 @@ Add a row for each verification run or handoff needed to resume. Include the tas
 | 2026-12-04 | P0.1 · `fc7cf6b` and fixture diff | Node 24.23.0, Docker Engine 29.9.1, Compose 5.6.0 | `npm run check:contracts` passed against `709936c`. Verified 10 distinct fixture actors, distinct seeded and exercised histories, and ordered adoption and publication instants for the 15-to-10-business-day revision. Existing tracked foundation consisted of Astro/Preact config, Node package metadata, and the contract check. Cordis `54cbf0f` and DSH `9c2670d3bc` were available locally. [Compose startup](https://docs.docker.com/compose/how-tos/startup-order/) · [Keycloak realm import](https://www.keycloak.org/server/importExport) · [Astro Node](https://docs.astro.build/en/guides/integrations-guide/node/) · [MCP SDK](https://ts.sdk.modelcontextprotocol.io/v2/migration/support-2026-07-28) · [Playwright](https://playwright.dev/docs/test-cli) | Build P0.2 and exercise an isolated Compose project. |
 | 2026-12-05 | P0.2 · `1b530a4` | `teamseed-acceptance-p0`, PostgreSQL 18.7, Keycloak 26.7.2 | `docker compose config --quiet` and `up --build --wait` passed. `TEAMSEED_ACCEPTANCE_PROJECT=teamseed-acceptance-p0 sh tests/acceptance/compose-lifecycle.sh` verified fixture replay and retained database and realm state. The isolated invalid migration rolled back and prevented app startup as expected. | Continue to the document slice. |
 | 2026-12-05 | P0.3–P0.4 · `1b530a4` | Default Compose assembly, Chromium 159 desktop and mobile, MCP SDK 2.4.0 | `npm test` passed 6 package unit checks plus types, source limits, and the contract lock. `npm run test:acceptance:browser` passed 4 Playwright cases and `npm run test:acceptance:http` passed 5 live cases. `docker compose -p teamseed-acceptance-p0 run --rm -e TEAMSEED_ISOLATED_ACCEPTANCE=1 app npm run test:integration` passed 2 PostgreSQL and Keycloak integration tests. Verified MCP 2026-07-28 negotiation, unavailable-state rendering, native provider callback targeting, and credential separation. | P1 will exercise the Teamseed callback, scoped document operations, and exact resources. |
+| 2026-12-05 | P1.1 · `47a7fc8` | `teamseed-acceptance-p0`, seeded supplier onboarding editions | The new exact-read tests initially reached unavailable routes. After implementation, 6 Playwright cases and 7 live HTTP/MCP cases passed. The browser exercised Keycloak sign-in and resumed the exact book on desktop and mobile. The API and MCP tool and resource returned the same v3. Three package integration tests verified PostgreSQL history, exact OGSM pins, and credential separation. Seven package unit checks passed with type, source, and contract checks. [PostgreSQL constraints](https://www.postgresql.org/docs/18/ddl-constraints.html) · [OIDC code grant](https://github.com/panva/openid-client/blob/main/docs/functions/authorizationCodeGrant.md) | Build P1.2 shelves and visibility-bound pagination. |
+| 2026-12-05 | P1.2–P1.3 · `0bed487` | `teamseed-acceptance-p0`, seeded library with 36 additional strategies and exercised drafts | `npm test` passed 10 unit tests plus types, source limits, and contract lock. Compose passed 4 package integration tests, 9 live HTTP/MCP tests, and 12 desktop/mobile Playwright tests. Verified paging before disclosure, hidden filters, exact parent pins across a newer parent edition, return to a filtered shelf, new goal criteria, and document history. MCP and browser revisions kept the 10-business-day candidate wording aligned with its stored target while v3 remained in force. Expected pre-implementation failures covered unavailable shelf and drafting operations. | Build P2 export artifacts and receipt parity. |
