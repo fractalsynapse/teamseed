@@ -71,10 +71,12 @@ const root = new Context();
 
 try {
   await root.use(localServices, config);
-  for (const feature of [knowledgePlugin, publicSitePlugin, accountPlugin, workspacePlugin, membershipPlugin, governancePlugin]) {
+  for (const feature of [knowledgePlugin, accountPlugin, workspacePlugin, membershipPlugin, governancePlugin]) {
     requireServices(root, feature.inject);
     await root.use(feature);
   }
+  requireServices(root, publicSitePlugin.inject);
+  await root.use(publicSitePlugin, config);
   requireServices(root, inquiryPlugin.inject);
   await root.use(inquiryPlugin, config);
   for (const gateway of [apiGateway, mcpGateway, localSignInGateway]) {

@@ -198,11 +198,12 @@ Entry to [Account Membership](#membership-request) and the proposed [investor pa
 
 **Public record** · `/record` · `visitor` / `public` · [Sitemap](sitemap.yaml#L111)
 
-The product uses **Governance documents** for this library. Public export previews are variants of this page. [Export scope](#knowledge-export).
+The product uses **Governance documents** for this library. **Export knowledge** opens the public shelf selector on this page. The download uses current publications at its own cutoff. [Export scope](#knowledge-export).
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
 | [`GET /api/v1/public/records`](openapi.yaml#L162) · `listPublicRecords` | — |
+| [`GET /api/v1/public/knowledge-export`](openapi.yaml#L168) · `downloadPublicKnowledgeExport` | Public HTTP download |
 
 **Mockups**
 
@@ -1586,7 +1587,7 @@ The recruiting page and résumé handling belong to the employee workflow. Teams
 
 ## Knowledge export
 
-The signed-in header opens export on [Knowledge](#knowledge). The workspace snapshot uses authorized approved editions in force at one cutoff. Retain each pack for the lifetime of its workspace and recheck access on every read. Teamseed applies no size limit to the pack or its MCP response. The authenticated download streams the complete saved Markdown. The planned public export uses the editions publicly available at its own cutoff. [Workspace export policy](mcp.yaml#L61) · [Export workflow](workflows.md#export-current-approved-knowledge) · [Export states](mockups/README.md#export-approved-knowledge)
+The signed-in header opens export on [Knowledge](#knowledge). The workspace snapshot uses authorized approved editions in force at one cutoff. Retain each pack for the lifetime of its workspace and recheck access on every read. Teamseed applies no size limit to the pack or its MCP response. The authenticated download streams the complete saved Markdown. **Export knowledge** on the public library streams current publications from all or selected shelves at the time of download. [Workspace export policy](mcp.yaml#L61) · [Export workflow](workflows.md#export-current-approved-knowledge) · [Export states](mockups/README.md#export-approved-knowledge)
 
 ### Export and observation bindings
 
@@ -1595,6 +1596,7 @@ The signed-in header opens export on [Knowledge](#knowledge). The workspace snap
 | [Export approved knowledge](workflows.md#export-current-approved-knowledge) from [Work Home](#workspace), [Knowledge](#knowledge), or an [effective strategy edition](#document-version) | [`POST /api/v1/knowledge-exports`](openapi.yaml#L864) · `createKnowledgeExport` | [`teamseed_export_knowledge`](mcp.yaml#L468) | [Workspace export](mockups/work/knowledge/export.png) · [MCP result](mockups/mcp/knowledge-export-result.png) |
 | Reopen a snapshot on [Knowledge](#knowledge) or in the [MCP client](#mcp-client) | [`GET /api/v1/knowledge-exports/{exportId}`](openapi.yaml#L901) · `getKnowledgeExport` | [`teamseed://knowledge-exports/{exportId}`](mcp.yaml#L117) returns the full manifest and Markdown. | [Earlier snapshot](mockups/work/knowledge/earlier-snapshot.png) · [Access changed](mockups/work/knowledge/snapshot-access-changed.png) |
 | Stream that snapshot’s full Markdown from [Knowledge](#knowledge) or an authorized client | [`GET /api/v1/knowledge-exports/{exportId}/file`](openapi.yaml#L930) · `downloadKnowledgeExport` | The streamed file matches the Markdown and checksum from the export resource. | [Interrupted download](mockups/work/knowledge/download-interrupted.png) |
+| Download current publications from [Governance documents](#public-record) | [`GET /api/v1/public/knowledge-export`](openapi.yaml#L168) · `downloadPublicKnowledgeExport` | Public HTTP download | [Shelf selector](mockups/record/export-knowledge-pack.png) · [After withdrawal](mockups/record/public-export-after-withdrawal.png) |
 | [Use results to change direction](workflows.md#use-results-to-change-direction) by following a citation to [Measure detail](#measure) | [`GET /api/v1/measures/{measureId}/observations/{observationId}`](openapi.yaml#L1995) · `getObservation` | [`teamseed://measures/{measureId}/observations/{observationId}`](mcp.yaml#L126) | [Agent observation](mockups/work/progress/measures/measure_supplier_review_duration/agent-observation.png) · [Late observation](mockups/work/progress/measures/measure_supplier_review_duration/late-observation.png) |
 
 ## Contract gaps and proposed behavior

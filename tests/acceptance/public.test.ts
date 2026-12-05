@@ -28,3 +28,28 @@ test('publication remains browser-operator only and public responses disable cac
     assert.equal(response.headers.get('Cache-Control'), 'no-store');
   }
 });
+
+test('anonymous visitors can stream the complete public pack or select shelves independently', async () => {
+  const download = new URL('/api/v1/public/knowledge-export', origin);
+  const response = await fetch(download);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.equal(response.headers.get('content-disposition'), 'attachment; filename="teamseed-public-knowledge.md"');
+  assert.equal(response.headers.get('content-type'), 'text/markdown; charset=utf-8');
+  const pack = await response.text();
+  assert.match(pack, /Current public editions as of \d{4}-\d{2}-\d{2}T/);
+  const exact = new URL('/record/individual-ownership/versions/ver_individual_ownership_1', origin);
+  assert.ok(pack.includes(exact.href));
+  assert.equal((await fetch(exact)).status, 200);
+  assert.doesNotMatch(pack, /teamseed:\/\/|\/work\//);
+
+  download.searchParams.append('shelves', 'strategies');
+  download.searchParams.append('shelves', 'goals');
+  const selected = await fetch(download);
+  assert.equal(selected.status, 200);
+  assert.doesNotMatch(await selected.text(), /ver_individual_ownership_1/);
+  download.searchParams.append('shelves', 'strategies');
+  assert.equal((await fetch(download)).status, 400);
+  download.search = 'q=supplier';
+  assert.equal((await fetch(download)).status, 400);
+});

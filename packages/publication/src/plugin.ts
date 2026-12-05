@@ -7,10 +7,13 @@ import { createPublicationPreview, getPublicationPreview, listPublications, publ
 import type { OperationInput } from '../../runtime/src/operations.ts';
 import type { Principal } from '../../access/src/principal.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
+import type { LocalConfig } from '../../runtime/src/local-config.ts';
+import { downloadPublicKnowledgeExport } from './public-export.ts';
+import type { PublicShelf } from './shelves.ts';
 
 export const publicSitePlugin = {
   inject: ['teamseedOperations', 'teamseedPool'],
-  async apply(ctx: Context) {
+  async apply(ctx: Context, config: LocalConfig) {
     const operations = ctx.teamseedOperations;
     const pool = ctx.teamseedPool;
     const workspaceId = supplierFixture().workspace;
@@ -19,6 +22,8 @@ export const publicSitePlugin = {
     ctx.effect(() => operations.register('getPublicSite', () => publicSite()));
     ctx.effect(() => operations.register('downloadInvestorProspectus', downloadProspectus));
     ctx.effect(() => operations.register('listPublicRecords', ({ query }) => listPublicRecords(pool, workspaceId, query, workspace.signing_key)));
+    ctx.effect(() => operations.register('downloadPublicKnowledgeExport', ({ query }) =>
+      downloadPublicKnowledgeExport(pool, workspaceId, config.origin, query.shelves as PublicShelf[] | undefined)));
     ctx.effect(() => operations.register('getPublicRecord', ({ path, query }) => openPublicRecord(pool, workspaceId, String(path.slug), typeof query.versionId === 'string' ? query.versionId : undefined)));
     function operator(id: string, handler: (input: OperationInput, actor: Principal, key: string) => unknown) {
       ctx.effect(() => operations.register(id, (input, principal) => {

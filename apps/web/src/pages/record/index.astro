@@ -1,11 +1,12 @@
 ---
 import PublicLayout from '../../../../../packages/ui/src/public/PublicLayout.astro';
 import PublicBookShelf from '../../../../../packages/ui/src/public/PublicBookShelf.astro';
+import PublicExport from '../../../../../packages/ui/src/public/PublicExport.astro';
 import { publicTypes } from '../../../../../packages/ui/src/public/public-record-labels.ts';
 import { sitePath } from '../../../../../packages/contracts/src/site.ts';
 import type { PublicBooks } from '../../../../../packages/publication/src/public-records.ts';
-import type { DocumentType } from '../../../../../packages/knowledge/src/books.ts';
-import { fetchOperation } from '../../api-client.ts';
+import { publicShelves } from '../../../../../packages/publication/src/shelves.ts';
+import { apiEndpoint, fetchOperation } from '../../api-client.ts';
 import { publicFilterChoices } from '../../public-library.ts';
 
 Astro.response.headers.set('Cache-Control', 'no-store');
@@ -24,13 +25,6 @@ const [objectives, goals] = await Promise.all([
   publicFilterChoices(Astro.request, 'objective'),
   publicFilterChoices(Astro.request, 'goal'),
 ]);
-const shelves: { title: string; types: (DocumentType | null)[] }[] = [
-  { title: 'Bylaws', types: ['bylaw'] },
-  { title: 'Purpose and objectives', types: ['purpose', 'objective'] },
-  { title: 'Goals', types: ['goal'] },
-  { title: 'Strategies', types: ['strategy'] },
-  { title: 'Other governance records', types: ['policy', 'guide', 'report', null] },
-];
 const hadCursor = query.has('cursor');
 query.delete('cursor');
 const filters = query.toString();
@@ -41,6 +35,7 @@ if (listing.nextCursor) query.set('cursor', listing.nextCursor);
   <section class="editorial-section">
     <h1 class="editorial-title">Governance documents</h1>
     <p class="editorial-lede">Read our bylaws and follow our public benefit objectives through goals and strategies.</p>
+    <PublicExport action={apiEndpoint('downloadPublicKnowledgeExport')} />
     <form class="public-search" action={root}>
       <div class="search-book"><label for="record-search">Search documents</label>
         <input id="record-search" type="search" name="q" maxlength="200" value={query.get('q') ?? ''} placeholder="Search by title or keyword" />
@@ -59,8 +54,9 @@ if (listing.nextCursor) query.set('cursor', listing.nextCursor);
       <button class="primary-action" type="submit">Find documents</button>
     </form>
     {filters && <a class="editorial-action clear-filters" href={root}>Clear filters</a>}
-    {listing.items.length ? shelves.map(({ title, types }) =>
-      <PublicBookShelf {title} books={listing.items.filter((book) => types.includes(book.documentType))} />
+    {listing.items.length ? publicShelves.map(({ id, title, types }) =>
+      <PublicBookShelf {title} books={listing.items.filter((book) => types.some((type) => type === book.documentType)
+        || (id === 'other_documents' && book.kind === 'decision'))} />
     ) : <p role="status">{response.ok ? 'No public documents match this search.' : 'Governance documents are unavailable right now.'}</p>}
     {(hadCursor || listing.nextCursor) && <nav class="public-pages" aria-label="Governance document pages">
       {hadCursor && <a class="editorial-action" href={previous}>First page</a>}

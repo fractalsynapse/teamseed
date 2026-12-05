@@ -8,6 +8,10 @@ operations:
   getPublicRecord:
     result: Current or exact edition with readable relationships and a goal criterion when applicable.
     errors: An unavailable edition or mismatched version returns the generic unavailable result.
+  downloadPublicKnowledgeExport:
+    result: A UTF-8 Markdown attachment of whole current public books from all or selected document shelves.
+    cutoff: A read-only repeatable-read snapshot covers book selection, exact citations, related links, and text.
+    delivery: Stream each book from the snapshot. Release the database read when the stream completes or is cancelled.
   listPublications:
     result: Paged exact publication records including withdrawn editions.
   createPublicationPreview:

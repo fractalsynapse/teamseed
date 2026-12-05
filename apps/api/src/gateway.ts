@@ -41,6 +41,7 @@ export const apiGateway = {
   inject: ['teamseedMounts', 'teamseedOperations', 'teamseedPrincipals'],
   apply(ctx: Context) {
     const app = new Hono().basePath(apiPrefix);
+    app.use('/public/knowledge-export', noStoreRecords);
     app.use('/public/records', noStoreRecords);
     app.use('/public/records/*', noStoreRecords);
     app.use('/publications/*', noStoreRecords);

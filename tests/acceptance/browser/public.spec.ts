@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 
 test('a visitor can discover Platfolio and cite an exact public objective', async ({ page }) => {
   await page.goto('/');
@@ -37,4 +38,34 @@ test('a visitor copies an exact section citation using the browser-visible origi
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(exact);
   expect((await page.goto(exact))?.status()).toBe(200);
   await expect(page.locator('#public-benefit-objective')).toBeVisible();
+});
+
+test('public export preserves library filters and downloads complete books from the selected shelves', async ({ page }) => {
+  await page.goto('/record?q=no-matching-governance-document');
+  const trigger = page.getByRole('button', { name: 'Export knowledge' });
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  const selector = page.getByRole('region', { name: 'Export knowledge' });
+  await expect(selector).toBeVisible();
+  const boxes = selector.getByRole('checkbox');
+  await expect(boxes).toHaveCount(5);
+  for (const box of await boxes.all()) {
+    await expect(box).toBeChecked();
+    await box.uncheck();
+  }
+  const submit = selector.getByRole('button', { name: 'Download Markdown' });
+  await expect(submit).toBeDisabled();
+  await selector.getByRole('checkbox', { name: 'Purpose and objectives' }).check();
+  const started = page.waitForEvent('download');
+  await submit.click();
+  const download = await started;
+  expect(download.suggestedFilename()).toBe('teamseed-public-knowledge.md');
+  expect(await download.failure()).toBeNull();
+  const bytes = await readFile((await download.path())!, 'utf8');
+  expect(bytes).toContain('ver_individual_ownership_1');
+  expect(bytes).not.toContain('Supplier onboarding');
+  await expect(page).toHaveURL(/\?q=no-matching-governance-document$/);
+  await page.keyboard.press('Escape');
+  await expect(selector).toBeHidden();
+  await expect(trigger).toBeFocused();
 });

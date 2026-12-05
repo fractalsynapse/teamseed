@@ -1,0 +1,77 @@
+---
+import { publicShelves } from '../../../publication/src/shelves.ts';
+
+interface Props { action: string }
+const { action } = Astro.props;
+---
+<div class="public-export" data-public-export>
+  <button type="button" class="primary-action" aria-expanded="false" aria-controls="public-export-options" data-open-export>Export knowledge</button>
+  <section id="public-export-options" aria-labelledby="public-export-title" hidden>
+    <h2 id="public-export-title" tabindex="-1">Export knowledge</h2>
+    <p>Download one Markdown file with complete public books, publication dates, and exact edition links. Each download uses the editions publicly available when it starts.</p>
+    <form method="get" {action}>
+      <fieldset>
+        <legend>Include in this pack</legend>
+        <div class="shelf-options">
+          {publicShelves.map(({ id, exportLabel }) => (
+            <label><input type="checkbox" name="shelves" value={id} checked />{exportLabel}</label>
+          ))}
+        </div>
+      </fieldset>
+      <div class="export-actions">
+        <button type="submit" class="primary-action">Download Markdown</button>
+        <button type="button" class="cancel-export" data-cancel-export>Cancel</button>
+      </div>
+    </form>
+  </section>
+</div>
+
+<script>
+  const widget = document.querySelector<HTMLElement>('[data-public-export]');
+  if (widget) {
+    const trigger = widget.querySelector<HTMLButtonElement>('[data-open-export]')!;
+    const panel = widget.querySelector<HTMLElement>('section')!;
+    const heading = panel.querySelector('h2')!;
+    const form = panel.querySelector('form')!;
+    const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+
+    function setOpen(open: boolean) {
+      panel.hidden = !open;
+      trigger.hidden = open;
+      trigger.setAttribute('aria-expanded', String(open));
+      if (open) heading.focus();
+      else trigger.focus();
+    }
+
+    trigger.addEventListener('click', () => setOpen(true));
+    panel.querySelector('[data-cancel-export]')?.addEventListener('click', () => setOpen(false));
+    panel.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') setOpen(false);
+    });
+    form.addEventListener('change', () => {
+      submit.disabled = !form.querySelector('input:checked');
+    });
+  }
+</script>
+
+<style>
+  .public-export { margin-block: 24px 16px; }
+  .public-export > button { display: block; margin-inline-start: auto; }
+  .public-export [hidden] { display: none; }
+  section { padding: clamp(16px, 3vw, 28px); background: var(--positive-tint); border: 1px solid var(--divider); border-radius: 8px; }
+  h2 { margin: 0; font-size: clamp(1.5rem, 3vw, 2.5rem); }
+  p { color: var(--secondary); margin: 10px 0 18px; }
+  fieldset { border: 0; margin: 0; padding: 0; }
+  legend { font-weight: 650; padding: 0; }
+  .shelf-options { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+  label { display: flex; align-items: center; min-height: 44px; gap: 8px; }
+  input { margin: 0; width: 16px; height: 16px; accent-color: var(--primary); }
+  .export-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; margin-top: 12px; }
+  button { border: 0; cursor: pointer; font: inherit; font-weight: 650; }
+  button:disabled { opacity: .55; cursor: default; }
+  .cancel-export { background: transparent; color: var(--primary); text-decoration: underline; min-height: 44px; }
+  @media (max-width: 600px) {
+    .public-export > button { margin-inline-start: 0; }
+    .shelf-options { flex-direction: column; }
+  }
+</style>

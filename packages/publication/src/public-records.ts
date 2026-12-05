@@ -34,6 +34,14 @@ export async function readPublicSnapshot(db: Executor, workspace: string, includ
   ]);
 }
 
+export async function readPublishedBody(db: Executor, workspace: string, id: string) {
+  const { rows: [row] } = await db.query<{ body: string | null }>(
+    "SELECT payload #>> '{edition,bodyMarkdown}' AS body FROM publications WHERE workspace_id = $1 AND id = $2 AND withdrawn_at IS NULL",
+    [workspace, id]);
+  if (typeof row?.body !== 'string') throw new Error('Published edition text is missing.');
+  return row.body;
+}
+
 export async function openPublicRecord(db: Executor, workspace: string, slug: string, versionId?: string): Promise<PublicBook> {
   const snapshot = await readPublicSnapshot(db, workspace, slug);
   const entry = versionId ? snapshot.eligible.find((item) => item.edition.slug === slug && item.edition.versionId === versionId)
