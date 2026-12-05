@@ -1,6 +1,6 @@
 # Design draft. Teamseed MCP catalog bound to the reviewed OpenAPI operations.
 contract: teamseed.mcp
-version: 0.10.0-draft
+version: 0.11.0-draft
 governanceRef: sitemap.yaml#/governance
 sources: [design.md, workflows.md]
 specification: {protocolVersion: '2026-07-28', tools: 'https://modelcontextprotocol.io/specification/2026-07-28/server/tools',
@@ -55,6 +55,10 @@ bindings:
     beginIdentityRecoveryProof, listIdentityRecoveryCases, getIdentityRecoveryCase, recordIdentityRecoveryDisposition,
     listAuditEvents, listAgentGrants, createAgentGrant, revokeAgentGrant, submitPublicInquiry,
     listProposalDocumentOptions, listDecisionDocumentOptions, listAuthorityParticipantOptions, listRepresentativeOptions]
+  publicPresentation: >-
+    The Administration admission priority reads listMemberships through the authorized browser session.
+    Public edition numbers are part of the public HTTP publication projections. Workspace document versions
+    continue to expose their existing number. These presentation changes introduce no MCP binding.
   credentialPolicy: >-
     Accept record IDs and scoped arguments. Credentials, native callback values, and private voter choices are
     outside this tool surface.

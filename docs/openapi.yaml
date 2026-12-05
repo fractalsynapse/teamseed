@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Teamseed product API
-  version: 0.10.0-draft
+  version: 0.11.0-draft
   summary: Target contract for public knowledge, cooperative governance, and scoped work
   description: >-
     Design draft for joint review. Teamseed is greenfield. The contract is a proposed implementation target, pending
@@ -289,6 +289,8 @@ paths:
         A supplied version resolves only that published edition under the named slug. An unavailable edition returns
         404. A request without a version returns the current published edition. Apply the corresponding current or
         exact OGSM relationship projection and include the success criterion for a goal edition.
+        Return editionNumber from the exact document version selected for this projection. Do not derive it from
+        versionId, publication order, or the current edition. Decision records have no edition number.
       tags: [Public]
       security: []
       x-phase: knowledge
@@ -2790,6 +2792,12 @@ paths:
     get:
       operationId: listMemberships
       summary: List membership states and admission queue
+      description: >-
+        With order=oldest_pending, require class=investor and state=pending, and select only pending investor admission
+        records from this workspace. Return 400 when this order is used with any other class or state. Order by pendingSince
+        ascending, null last, and stable membership ID ascending
+        as the tie-breaker. Bind cursors to order and filters. The default ordering is unchanged. Include the holder
+        display name in authorized results. A pending record indicates work to review and conveys no admission outcome.
       tags: [Administration]
       security:
       - {BrowserSession: []}
@@ -2799,6 +2807,7 @@ paths:
       - {name: state, in: query, schema: {$ref: '#/components/schemas/MembershipState'}}
       - {name: class, in: query, schema: {$ref: '#/components/schemas/ChamberClass'}}
       - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: order, in: query, schema: {type: string, enum: [oldest_pending]}}
       - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
       responses:
         '200':
@@ -3748,18 +3757,29 @@ components:
       properties:
         title: {$ref: '#/components/schemas/ShortText'}
         path: {$ref: '#/components/schemas/SitePath'}
+    PublicEditionNumber:
+      description: >-
+        Immutable positive ordinal of the exact source document version. Use null for decisions and for a retained
+        historical record whose original ordinal cannot be recovered from its exact source. Withdrawals, later
+        publications, and slug changes do not renumber an edition.
+      readOnly: true
+      anyOf: [{$ref: '#/components/schemas/Revision'}, {type: 'null'}]
     PublicEdition:
       type: object
       additionalProperties: false
-      required: [kind, slug, versionId, documentType, title, summary, publishedAt, publicPath, editionPath, links,
+      required: [kind, slug, versionId, editionNumber, documentType, title, summary, publishedAt, publicPath, editionPath, links,
         bodyMarkdown]
       if: {properties: {documentType: {const: goal}}}
       then: {required: [successCriterion]}
       else: {properties: {successCriterion: false}}
+      allOf:
+      - if: {properties: {kind: {const: decision}}}
+        then: {properties: {editionNumber: {type: 'null'}}}
       properties:
         kind: {type: string, enum: [document, decision]}
         slug: {$ref: '#/components/schemas/Slug'}
         versionId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+        editionNumber: {$ref: '#/components/schemas/PublicEditionNumber'}
         documentType: {anyOf: [{$ref: '#/components/schemas/DocumentType'}, {type: 'null'}]}
         title: {$ref: '#/components/schemas/ShortText'}
         summary: {$ref: '#/components/schemas/Explanation'}
@@ -3773,11 +3793,15 @@ components:
     PublicEditionSummary:
       type: object
       additionalProperties: false
-      required: [kind, slug, versionId, documentType, title, summary, publishedAt, publicPath, editionPath]
+      required: [kind, slug, versionId, editionNumber, documentType, title, summary, publishedAt, publicPath, editionPath]
+      allOf:
+      - if: {properties: {kind: {const: decision}}}
+        then: {properties: {editionNumber: {type: 'null'}}}
       properties:
         kind: {type: string, enum: [document, decision]}
         slug: {$ref: '#/components/schemas/Slug'}
         versionId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+        editionNumber: {$ref: '#/components/schemas/PublicEditionNumber'}
         documentType: {anyOf: [{$ref: '#/components/schemas/DocumentType'}, {type: 'null'}]}
         title: {$ref: '#/components/schemas/ShortText'}
         summary: {$ref: '#/components/schemas/Explanation'}
@@ -3851,6 +3875,10 @@ components:
         pendingSince:
           description: Instant this holding entered its current admission review, if pending.
           anyOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]
+        holderDisplayName:
+          description: In the authorized administration list, the organization name or the holder's registered display name. Use the existing holder identifier when a display name is unavailable.
+          readOnly: true
+          allOf: [{$ref: '#/components/schemas/ShortText'}]
         activity: {$ref: '#/components/schemas/PlatfolioMembershipActivity'}
     MembershipSource: {type: string, enum: [platfolio, employee_system, investor_admission]}
     MembershipActivityMoney:
@@ -3898,7 +3926,12 @@ components:
       additionalProperties: false
       required: [items, nextCursor]
       properties:
-        items: {type: array, items: {$ref: '#/components/schemas/Membership'}}
+        items:
+          type: array
+          items:
+            allOf:
+            - {$ref: '#/components/schemas/Membership'}
+            - {type: object, required: [holderDisplayName]}
         nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
     SignInLink:
       type: object
@@ -5033,15 +5066,19 @@ components:
     ProspectiveEdition:
       type: object
       additionalProperties: false
-      required: [kind, slug, versionId, documentType, title, summary, publishedAt, publicPath, editionPath, links,
+      required: [kind, slug, versionId, editionNumber, documentType, title, summary, publishedAt, publicPath, editionPath, links,
         bodyMarkdown]
       if: {properties: {documentType: {const: goal}}}
       then: {required: [successCriterion]}
       else: {properties: {successCriterion: false}}
+      allOf:
+      - if: {properties: {kind: {const: decision}}}
+        then: {properties: {editionNumber: {type: 'null'}}}
       properties:
         kind: {type: string, enum: [document, decision]}
         slug: {$ref: '#/components/schemas/Slug'}
         versionId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+        editionNumber: {$ref: '#/components/schemas/PublicEditionNumber'}
         documentType: {anyOf: [{$ref: '#/components/schemas/DocumentType'}, {type: 'null'}]}
         title: {$ref: '#/components/schemas/ShortText'}
         summary: {$ref: '#/components/schemas/Explanation'}
