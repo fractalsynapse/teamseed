@@ -1,6 +1,6 @@
 # Design draft. Teamseed browser routes and shared contract approval.
 contract: teamseed.sitemap
-version: 0.8.0-draft
+version: 0.9.0-draft
 governance:
   state: draft
   appliesTo: [sitemap.yaml, openapi.yaml, mcp.yaml]
@@ -58,6 +58,10 @@ address:
     admin-policies, admin-publications, publication-preview, agent-grants, admin-audit]
 navigation:
   header: [workspace, search, notices, account]
+  unreadNotices: >-
+    Read unreadNoticeCount through the shared signed-in getSession binding. Show the exact count beside Notices
+    when positive and include it in the accessible name. Omit the badge at zero. Refresh after successful
+    markNoticeRead or saveNoticePreferences and on subsequent session reads.
   public: [home, what-we-do, purpose, cooperative, public-record, get-involved]
   anonymousAction: sign-in
   sidebar: [workspace, knowledge, governance, progress, administration]
@@ -343,7 +347,10 @@ routes:
     parent: governance
     role: participant
     access: record_policy
-    operations: [listProposals]
+    operations: [listProposals, listProposalDocumentOptions]
+    roleNotes: >-
+      Name the document filter through the independent option lookup. Pass the selected ID to listProposals.
+      Changing either filter clears the result cursor. A direct link can resolve the selected document by ID.
   proposal:
     label: Proposal
     path: /work/governance/proposals/{proposalId}
@@ -409,7 +416,10 @@ routes:
     parent: governance
     role: participant
     access: record_policy
-    operations: [listDecisions]
+    operations: [listDecisions, listDecisionDocumentOptions]
+    roleNotes: >-
+      Name the document filter through the independent option lookup. Pass the selected ID to listDecisions.
+      Changing the filter clears the result cursor. A direct link can resolve the selected document by ID.
   decision:
     label: Decision
     path: /work/governance/decisions/{decisionId}
@@ -444,8 +454,13 @@ routes:
     parent: progress
     role: participant
     access: record_policy
-    operations: [listMeasures]
-    roleNotes: Show the current target from the strategy edition in force.
+    operations: [listMeasures, listMeasureStrategyOptions]
+    roleNotes: >-
+      Show a searchable Strategy picker with All strategies as the default. Read named choices independently of
+      the measure page and resolve a selected ID directly. Selecting a strategy sets strategyId and resets the
+      measure cursor. Clearing the filter removes strategyId and the measure cursor. Show the configured reporting
+      source when present, the latest report, and the current target and comparison result in force.
+      The latest report links to the exact observation and its stored historical result.
   measure:
     label: Measure
     path: /work/progress/measures/{measureId}
@@ -454,8 +469,9 @@ routes:
     access: record_policy
     operations: [getMeasure, listObservations, recordObservation, getObservation]
     roleNotes: >-
-      Show the current target with its governing edition. Show the stored target and source edition next to each
-      historical observation. Preserve the observed date when a late entry is saved. For an observation query
+      Show the current target, comparison, latest result and governing edition together. Show the registered
+      reporting source when present. For each historical observation show the stored target, comparison, result,
+      source label and exact edition when available. Preserve the observed date when a late entry is saved. For an observation query
       parameter, fetch the cited observation directly and bring it into view even when it is outside the first page.
   strategy-progress:
     label: Strategy progress
@@ -489,14 +505,21 @@ routes:
     parent: admin-memberships
     role: operator
     access: authorized_operator
-    operations: [getMembership, decideMembership, listRepresentations, createRepresentation, revokeRepresentation]
+    operations: [getMembership, decideMembership, listRepresentations, listRepresentativeOptions, createRepresentation,
+      revokeRepresentation]
+    roleNotes: >-
+      For representation changes, search eligible verified people by name within this membership’s organization.
+      Submit the selected participant ID to createRepresentation and recheck the role before granting authority.
   admin-authority:
     label: Authority
     path: /work/admin/authority
     parent: administration
     role: operator
     access: authorized_operator
-    operations: [listAuthorityGrants, createAuthorityGrant, revokeAuthorityGrant]
+    operations: [listAuthorityGrants, listAuthorityParticipantOptions, createAuthorityGrant, revokeAuthorityGrant]
+    roleNotes: >-
+      Use the named participant lookup in filter mode to find people with grants and in grant mode to choose a
+      new recipient. Changing the filter resets the result cursor. Submit stable participant IDs.
   admin-identity:
     label: Identity connections
     path: /work/admin/identity
