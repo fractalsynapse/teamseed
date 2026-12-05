@@ -28,9 +28,9 @@ export function createSandboxPrincipals(config: LocalConfig, identity: LocalIden
     const account = Object.hasOwn(localAccounts, id) ? localAccounts[id] : undefined;
     if (!account) return null;
     const capabilities = ['account:read', 'account:write', 'knowledge:read', 'knowledge:export', 'workspace:read', 'search:read', 'agents:manage'];
-    capabilities.push('proposals:read', 'arguments:read', 'arguments:post');
+    capabilities.push('proposals:read', 'arguments:read', 'arguments:post', 'chambers:read');
     if (account.chamber === 'employee') capabilities.push('knowledge:draft', 'proposals:draft', 'proposals:submit', 'proposals:read_review');
-    if (id === 'governance-operator') capabilities.push('membership:admin', 'authority:admin', 'identity:admin', 'proposals:review', 'arguments:moderate', 'audit:read');
+    if (id === 'governance-operator') capabilities.push('membership:admin', 'authority:admin', 'identity:admin', 'proposals:review', 'arguments:moderate', 'audit:read', 'policies:evaluate');
     return { id, kind: 'human', workspaceId, teamIds: account.teamIds, capabilities };
   }
 

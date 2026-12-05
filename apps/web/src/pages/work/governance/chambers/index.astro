@@ -1,0 +1,29 @@
+---
+import ChamberShelf from '../../../../../../../packages/ui/src/work/ChamberShelf.astro';
+import ProposalLayout from '../../../../../../../packages/ui/src/work/ProposalLayout.astro';
+import '../../../../../../../packages/ui/src/work/proposals.css';
+import type { listChambers } from '../../../../../../../packages/governance/src/chambers.ts';
+import { sitePath } from '../../../../../../../packages/contracts/src/site.ts';
+import { fetchOperation } from '../../../../api-client.ts';
+import { workspaceEntry } from '../../../../workspace-entry.ts';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const entry = await workspaceEntry(Astro.request, Astro.url);
+if (entry.redirect) return Astro.redirect(entry.redirect);
+if (!entry.account) return Astro.rewrite('/404');
+const cursor = Astro.url.searchParams.get('cursor');
+const response = await fetchOperation(Astro.request, 'listChambers', {}, new URLSearchParams(cursor ? { cursor } : {}));
+if (!response.ok) return Astro.rewrite('/404');
+const records: Awaited<ReturnType<typeof listChambers>> = await response.json();
+const href = sitePath('chambers');
+---
+<ProposalLayout title="Chambers" displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="chambers">
+  <header slot="header" class="proposal-header">
+    <h1>Chambers</h1><p>Each chamber represents one class of cooperative members. Open a chamber to see the activity you can access.</p>
+  </header>
+  <ChamberShelf chambers={records.items} />
+  {(cursor || records.nextCursor) && <nav class="proposal-views" aria-label="Chamber pages">
+    {cursor && <a class="secondary-action" href={href}>First page</a>}
+    {records.nextCursor && <a class="secondary-action" href={`${href}?${new URLSearchParams({ cursor: records.nextCursor })}`}>Next page</a>}
+  </nav>}
+</ProposalLayout>

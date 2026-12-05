@@ -2,7 +2,7 @@
 import WorkspaceLayout from './WorkspaceLayout.astro';
 import { sitePath } from '../../../contracts/src/site.ts';
 
-interface Props { title: string; displayName: string; capabilities: string[]; section: 'overview' | 'proposals' }
+interface Props { title: string; displayName: string; capabilities: string[]; section: 'overview' | 'proposals' | 'chambers' }
 const { title, displayName, capabilities, section } = Astro.props;
 ---
 <WorkspaceLayout {title} {displayName} {capabilities}>
@@ -10,6 +10,7 @@ const { title, displayName, capabilities, section } = Astro.props;
   <nav class="governance-nav" aria-label="Governance">
     <a href={sitePath('governance')} aria-current={section === 'overview' ? 'page' : undefined}>Overview</a>
     <a href={sitePath('proposals')} aria-current={section === 'proposals' ? 'page' : undefined}>Proposals</a>
+    {capabilities.includes('chambers:read') && <a href={sitePath('chambers')} aria-current={section === 'chambers' ? 'page' : undefined}>Chambers</a>}
   </nav>
   <slot />
 </WorkspaceLayout>

@@ -9,6 +9,8 @@ import { getArgument, listArgumentRevisions, listArguments } from './argument-re
 import { moderateArgument, postArgument, reviseArgument, setArgumentUpvote } from './argument-writes.ts';
 import { listAuditEvents } from './argument-audit.ts';
 import { listArgumentComments, moderateArgumentThread, postArgumentComment } from './argument-comments.ts';
+import { getChamber, listChambers } from './chambers.ts';
+import { evaluateVotingPolicy } from './policy-evaluation.ts';
 
 export const governancePlugin = {
   inject: ['teamseedOperations', 'teamseedPool'],
@@ -37,6 +39,9 @@ export const governancePlugin = {
     register('postArgumentComment', ({ path, body }, actor, key) => postArgumentComment(pool, actor, String(path.proposalId), String(path.argumentId), body as Parameters<typeof postArgumentComment>[4], key));
     register('moderateArgumentThread', ({ path, body }, actor, key) => moderateArgumentThread(pool, actor, String(path.proposalId), String(path.argumentId), String(path.commentId), body as Parameters<typeof moderateArgumentThread>[5], key));
     register('listAuditEvents', ({ query }, actor) => listAuditEvents(pool, actor, query));
+    register('listChambers', ({ query }, actor) => listChambers(pool, actor, query));
+    register('getChamber', ({ path }, actor) => getChamber(pool, actor, String(path.chamberId)));
+    register('evaluateVotingPolicy', ({ body }, actor, key) => evaluateVotingPolicy(pool, actor, body as Parameters<typeof evaluateVotingPolicy>[2], key));
     for (const operation of ['sendProposalForReview', 'openDeliberation', 'requestProposalChanges'] as const) {
       register(operation, ({ path, body }, actor, key) => reviewProposal(pool, actor, String(path.proposalId), { operation, input: body } as Parameters<typeof reviewProposal>[3], key));
     }
