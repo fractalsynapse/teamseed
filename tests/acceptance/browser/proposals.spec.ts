@@ -15,7 +15,7 @@ test('a scoped agent hands the exact candidate to its sponsor and a reviewer ret
   const writeHeaders = { 'Idempotency-Key': randomUUID(), 'X-CSRF-Token': csrf };
   const grantResponse = await page.request.post(apiEndpoint('createAgentGrant'), {
     headers: writeHeaders, data: { agentId: 'sponsored-drafter', targetIds: [documentId, 'doc_improve_supplier_participation'],
-      scopes: ['knowledge:draft', 'proposals:read', 'proposals:draft'], expiresAt: new Date(Date.now() + 60_000 * 15).toISOString() },
+      scopes: ['knowledge:draft', 'proposals:read', 'proposals:draft', 'arguments:read'], expiresAt: new Date(Date.now() + 60_000 * 15).toISOString() },
   });
   expect(grantResponse.status()).toBe(201);
   const grant = await grantResponse.json();
@@ -97,6 +97,72 @@ test('a scoped agent hands the exact candidate to its sponsor and a reviewer ret
     expect((await detail.json()).proposal).toMatchObject({ candidateVersionId: replacementId, state: 'deliberation' });
     expect((await member.request.get(versionPath(replacementId))).status()).toBe(200);
     expect((await member.request.get(versionPath(saved.id))).status()).toBe(404);
+
+    const proposalId = proposal.id;
+    const headersFor = async (holder: typeof member) => ({ 'X-CSRF-Token': await holder.locator('input[name="csrf"]').inputValue(), 'Idempotency-Key': randomUUID() });
+    const postPath = expandPath(apiEndpoint('postArgument'), { proposalId });
+    const headers = await headersFor(member);
+    const input = { candidateVersionId: replacementId, position: 'oppose', title: 'Pilot the shorter timeline',
+      bodyMarkdown: 'Test the change with applicants before retiring their weekly email.', evidence: [{ type: 'document', id: documentId, versionId: baseVersionId }] };
+    const posted = await member.request.post(postPath, { headers, data: input });
+    expect(posted.status()).toBe(201);
+    const argument = await posted.json();
+    expect(argument).toMatchObject({ authorId: 'supplier-delegate', authorClass: 'supplier', candidateVersionId: replacementId });
+    expect(await (await member.request.post(postPath, { headers, data: input })).json()).toEqual(argument);
+    const notesPath = expandPath(apiEndpoint('listArguments'), { proposalId });
+    expect((await (await member.request.get(notesPath)).json()).items).toEqual([argument]);
+    const agentArguments = () => client.callTool({ name: 'teamseed_list_arguments', arguments: { proposalId, candidateVersionId: replacementId } });
+    const visible = (await agentArguments()).structuredContent as { result: { items: { id: string; evidence: unknown[] }[] } };
+    expect(visible.result.items).toMatchObject([{ id: argument.id, evidence: [] }]);
+
+    await reviewer.goto('/work/account');
+    const moderatePath = expandPath(apiEndpoint('moderateArgument'), { proposalId, argumentId: argument.id });
+    const restriction = { visibility: 'restricted', reason: 'Review the passage before it is restored.' };
+    expect((await member.request.post(moderatePath, { headers, data: restriction })).status()).toBe(403);
+    const moderationHeaders = await headersFor(reviewer);
+    const restricted = await reviewer.request.post(moderatePath, { headers: moderationHeaders, data: restriction });
+    expect(restricted.status()).toBe(200);
+    expect((await (await member.request.get(notesPath)).json()).items).toHaveLength(0);
+    expect((await agentArguments()).structuredContent).toMatchObject({ ok: true, result: { items: [] } });
+    expect((await member.request.post(postPath, { headers, data: input })).status()).toBe(404);
+    expect((await reviewer.request.post(moderatePath, { headers: moderationHeaders, data: restriction })).status()).toBe(200);
+    const audit = await (await reviewer.request.get(apiEndpoint('listAuditEvents'))).json();
+    const events = audit.items.filter(({ target }: { target: { id: string } }) => target.id === argument.id);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ actorId: 'governance-operator', event: 'argument.visibility_changed', result: 'restricted', target: { kind: 'argument', versionId: expect.any(String) } });
+    expect((await member.request.get(apiEndpoint('listAuditEvents'))).status()).toBe(403);
+    expect((await reviewer.request.post(moderatePath, { headers: await headersFor(reviewer),
+      data: { visibility: 'visible', reason: 'The passage review is complete.' } })).status()).toBe(200);
+    expect((await (await member.request.get(notesPath)).json()).items).toEqual([argument]);
+    await reviewer.goto('/work/admin/audit');
+    await reviewer.getByText('Argument visibility restored', { exact: true }).first().click();
+    await expect(reviewer.locator('details[open]').getByText(argument.id, { exact: true })).toBeVisible();
+
+    await member.goto(proposal.path);
+    await expect(member.getByRole('heading', { name: 'Review changes' })).toBeVisible();
+    await member.getByRole('link', { name: 'View arguments' }).click();
+    const against = member.getByRole('region', { name: 'Against the proposal' });
+    const read = against.getByRole('button', { name: 'Read argument' });
+    await read.click();
+    const reader = member.getByRole('dialog', { name: 'Pilot the shorter timeline' });
+    await expect(reader.getByText(input.bodyMarkdown, { exact: true })).toBeVisible();
+    await reader.getByRole('button', { name: 'Full screen' }).click();
+    await expect(reader.getByRole('button', { name: 'Exit full screen' })).toHaveAttribute('aria-pressed', 'true');
+    await reader.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(read).toBeFocused();
+    await expect(member).toHaveURL(`${proposal.path}?tab=arguments`);
+    const support = member.getByRole('region', { name: 'For the proposal' });
+    await support.getByText('Argue for', { exact: true }).click();
+    await support.getByLabel('Argument title').fill('Keep one review target');
+    await support.getByLabel('Your argument').fill('A clear target helps applicants plan their next step.');
+    await support.getByRole('button', { name: 'Post argument' }).click();
+    await expect(support.getByRole('heading', { name: 'Keep one review target' })).toBeVisible();
+    await member.setViewportSize({ width: 390, height: 844 });
+    await read.click();
+    await expect(reader.getByText(input.bodyMarkdown, { exact: true })).toBeVisible();
+    expect(await reader.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+    await member.keyboard.press('Escape');
+    await expect(read).toBeFocused();
   } finally {
     await client.close();
     await page.request.post(expandPath(apiEndpoint('revokeAgentGrant'), { grantId: grant.id }), {

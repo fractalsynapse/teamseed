@@ -1,0 +1,12 @@
+title: Teamseed candidate discussion and argument visibility
+baseline: ../../../docs/openapi.yaml
+interfaces:
+  list:
+    scope: Apply current workspace, book, candidate and grant policy before paging. A candidate must have been opened for discussion. Earlier opened candidates keep their discussion after replacement.
+    visibility: Restricted arguments are available only to authorized human moderators in the proposal scope. The same record policy applies to the agent read through MCP.
+  post:
+    authority: An active human participant posts a single attributed position on the active candidate in deliberation.
+    record: Save the argument and its first immutable revision together. Validate referenced evidence, retain authorship, and commit the idempotent result with the write.
+  moderation:
+    authority: A human moderator must be authorized on the proposal. A restriction or restoration applies to the whole argument and preserves its revisions.
+    audit: Record the exact revision, decision, actor, time and reason in the same transaction as the visibility change.

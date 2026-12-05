@@ -2,6 +2,7 @@ import type { APIContext } from 'astro';
 import { sitePath } from '../../../packages/contracts/src/site.ts';
 import type { getProposal } from '../../../packages/governance/src/proposal-records.ts';
 import type { listReviewNotes } from '../../../packages/governance/src/proposal-lists.ts';
+import type { listArguments } from '../../../packages/governance/src/argument-records.ts';
 import { fetchOperation } from './api-client.ts';
 import { workspaceEntry } from './workspace-entry.ts';
 
@@ -16,9 +17,17 @@ export async function proposalEntry({ request, url, params, response }: Pick<API
   const expected = url.searchParams.get('candidateVersionId');
   const displaced = review && Boolean(expected && expected !== detail.proposal.candidateVersionId);
   const path = review ? detail.proposal.reviewPath : detail.proposal.path;
-  const notes = review && entry.account.capabilities.includes('proposals:read_review')
-    ? await fetchOperation(request, 'listProposalReviewNotes', { proposalId }) : null;
+  const argumentsView = url.searchParams.get('tab') === 'arguments';
+  const showDiscussion = !review && ['deliberation', 'voting', 'decided'].includes(detail.proposal.state);
+  const argumentQuery = new URLSearchParams({ candidateVersionId: detail.proposal.candidateVersionId, limit: argumentsView ? '18' : '60' });
+  const cursor = argumentsView ? url.searchParams.get('cursor') : null;
+  if (cursor) argumentQuery.set('cursor', cursor);
+  const [notes, argumentResponse] = await Promise.all([
+    review && entry.account.capabilities.includes('proposals:read_review') ? fetchOperation(request, 'listProposalReviewNotes', { proposalId }) : null,
+    showDiscussion ? fetchOperation(request, 'listArguments', { proposalId }, argumentQuery) : null,
+  ]);
   const notesPage: Awaited<ReturnType<typeof listReviewNotes>> | null = notes?.ok ? await notes.json() : null;
+  const argumentPage: Awaited<ReturnType<typeof listArguments>> | undefined = argumentResponse?.ok ? await argumentResponse.json() : undefined;
   return { ...entry, detail, notes: notesPage?.items ?? [], path, review, displaced,
-    workPath: sitePath('proposals'), full: url.searchParams.get('tab') === 'full' };
+    workPath: sitePath('proposals'), full: url.searchParams.get('tab') === 'full', argumentsView, argumentPage, showDiscussion, cursor };
 }

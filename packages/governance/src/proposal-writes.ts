@@ -51,6 +51,12 @@ async function recordCandidate(transaction: PoolClient, row: ProposalRow, actor:
     actor.id, grant?.sponsorId ?? null, grant?.id ?? null]);
 }
 
+async function openCandidateDiscussion(transaction: PoolClient, row: ProposalRow) {
+  await transaction.query(`UPDATE proposal_candidates SET discussion_opened_at = COALESCE(discussion_opened_at, now())
+    WHERE proposal_id = $1 AND version_id = $2`, [row.id, row.candidate_version_id]);
+  await shareEditionForGovernance(transaction, row.document_id, row.candidate_version_id, true);
+}
+
 export async function createProposal(pool: Pool, actor: Principal, input: NewProposal, key: string) {
   const title = required(input.title, 'Enter a proposal title.');
   const rationale = required(input.rationale, 'Explain why the proposal is needed.');
@@ -110,7 +116,7 @@ export async function replaceCandidate(pool: Pool, actor: Principal, id: string,
       const { rows: [updated] } = await transaction.query<ProposalRow>(`UPDATE proposals SET candidate_version_id = $2,
         rationale = $3, revision = revision + 1 WHERE id = $1 RETURNING *`, [id, input.candidateVersionId, rationale]);
       await recordCandidate(transaction, updated, actor, grant);
-      if (updated.state === 'deliberation') await shareEditionForGovernance(transaction, book.id, updated.candidate_version_id, true);
+      if (updated.state === 'deliberation') await openCandidateDiscussion(transaction, updated);
       return projectProposal(updated);
     },
   });
@@ -138,7 +144,8 @@ export async function reviewProposal(pool: Pool, actor: Principal, id: string, c
       if (notes) await transaction.query(`INSERT INTO proposal_review_notes (id, proposal_id, candidate_version_id, author_id, notes)
         VALUES ($1,$2,$3,$4,$5)`, [`note_${randomUUID()}`, id, row.candidate_version_id, actor.id, notes]);
       const state = submit ? 'in_review' : notes ? 'draft' : 'deliberation';
-      if (!notes) await shareEditionForGovernance(transaction, book.id, row.candidate_version_id, state === 'deliberation');
+      if (state === 'deliberation') await openCandidateDiscussion(transaction, row);
+      if (submit) await shareEditionForGovernance(transaction, book.id, row.candidate_version_id, false);
       const { rows: [updated] } = await transaction.query<ProposalRow>('UPDATE proposals SET state = $2, revision = revision + 1 WHERE id = $1 RETURNING *', [id, state]);
       return projectProposal(updated);
     },

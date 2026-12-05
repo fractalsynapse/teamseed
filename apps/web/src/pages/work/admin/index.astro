@@ -13,6 +13,7 @@ const sections = [
   { title: 'Memberships', id: 'admin-memberships', capability: 'membership:admin', caption: 'Review holders, invitations, and representation.' },
   { title: 'Authority', id: 'admin-authority', capability: 'authority:admin', caption: 'Review, grant, or revoke permission to work in the cooperative.' },
   { title: 'Identity connections', id: 'admin-identity', capability: 'identity:admin', caption: 'Review and test the Platfolio sign-in connection.' },
+  { title: 'Audit', id: 'admin-audit', capability: 'audit:read', caption: 'Review recorded actions and moderation outcomes.' },
 ];
 const visible = sections.filter((section) => account.capabilities.includes(section.capability));
 if (!visible.length) return Astro.rewrite('/404');

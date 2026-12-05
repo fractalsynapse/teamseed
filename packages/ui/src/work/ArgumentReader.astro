@@ -1,0 +1,52 @@
+---
+import { renderBookMarkdown } from './markdown.ts';
+import { membershipTime } from './membership-labels.ts';
+import type { projectArgument } from '../../../governance/src/argument-records.ts';
+
+interface Props { argument: ReturnType<typeof projectArgument>; candidateNumber: number }
+const { argument, candidateNumber } = Astro.props;
+const { html } = renderBookMarkdown(argument.bodyMarkdown);
+const id = `read-${argument.id}`;
+---
+<button type="button" class="secondary-action reader-trigger" data-argument-dialog={id} aria-haspopup="dialog">Read argument</button>
+<dialog {id} class="argument-reader" aria-labelledby={`${id}-title`}>
+  <header>
+    <div><p>{argument.position === 'support' ? 'For' : 'Against'} candidate v{candidateNumber}</p>
+      <h2 id={`${id}-title`}>{argument.title}</h2>
+      <p>{argument.authorId}{argument.authorClass ? ` · ${argument.authorClass} member` : ''} · <time datetime={argument.createdAt}>{membershipTime(argument.createdAt)}</time></p>
+    </div>
+    <div class="reader-actions">
+      <button type="button" class="secondary-action" data-full-screen aria-pressed="false">Full screen</button>
+      <form method="dialog"><button class="secondary-action" autofocus>Close</button></form>
+    </div>
+  </header>
+  <article set:html={html} />
+</dialog>
+
+<script>
+  for (const trigger of document.querySelectorAll<HTMLButtonElement>('[data-argument-dialog]')) {
+    const reader = document.getElementById(trigger.dataset.argumentDialog ?? '');
+    if (!(reader instanceof HTMLDialogElement)) continue;
+    trigger.addEventListener('click', () => reader.showModal());
+    reader.addEventListener('close', () => trigger.focus({ preventScroll: true }));
+    const full = reader.querySelector<HTMLButtonElement>('[data-full-screen]');
+    full?.addEventListener('click', () => {
+      const expanded = reader.toggleAttribute('data-expanded');
+      full.setAttribute('aria-pressed', String(expanded));
+      full.textContent = expanded ? 'Exit full screen' : 'Full screen';
+    });
+  }
+</script>
+
+<style>
+  .argument-reader { max-width: min(900px, calc(100% - 32px)); width: 100%; max-height: calc(100dvh - 48px); padding: 0; border: 1px solid var(--divider); border-radius: 10px; background: var(--surface); color: var(--text); overflow: auto; }
+  .argument-reader::backdrop { background: rgb(24 42 35 / 56%); }
+  .argument-reader[data-expanded] { max-width: 100%; max-height: 100%; width: 100%; height: 100%; border: 0; border-radius: 0; }
+  header { position: sticky; top: 0; display: flex; justify-content: space-between; gap: 16px; padding: clamp(16px, 3vw, 24px); border-bottom: 1px solid var(--divider); background: var(--canvas); }
+  h2 { margin: 6px 0; font-size: clamp(1.55rem, 4vw, 2.4rem); }
+  p { margin: 0; color: var(--secondary); }
+  article { max-width: 76ch; margin: 0 auto; padding: clamp(16px, 4vw, 30px); line-height: 1.7; overflow-wrap: anywhere; }
+  .reader-actions { display: flex; align-items: flex-start; gap: 8px; flex-shrink: 0; }
+  .reader-trigger { font-weight: 650; }
+  @media (max-width: 650px) { header { flex-direction: column; } .argument-reader { max-width: 100%; max-height: 100%; } }
+</style>

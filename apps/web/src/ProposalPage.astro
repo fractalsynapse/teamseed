@@ -2,6 +2,7 @@
 import ProposalLayout from '../../../packages/ui/src/work/ProposalLayout.astro';
 import EditionBody from '../../../packages/ui/src/work/EditionBody.astro';
 import EditionChanges from '../../../packages/ui/src/work/EditionChanges.astro';
+import ArgumentDiscussion from '../../../packages/ui/src/work/ArgumentDiscussion.astro';
 import { RecordCommand } from '../../../packages/ui/src/work/RecordCommand';
 import { proposalStates } from '../../../packages/ui/src/work/proposal-labels.ts';
 import { membershipTime } from '../../../packages/ui/src/work/membership-labels.ts';
@@ -16,7 +17,7 @@ import type { proposalEntry } from './proposal-client.ts';
 type Entry = Extract<Awaited<ReturnType<typeof proposalEntry>>, { detail: object }>;
 interface Props { entry: Entry }
 const { entry } = Astro.props;
-const { account, detail, review, path, full, notes, displaced, workPath } = entry;
+const { account, detail, review, path, full, notes, displaced, workPath, argumentsView, argumentPage, showDiscussion, cursor } = entry;
 const { proposal, comparison: { baseVersion, candidateVersion }, actions } = detail;
 const title = review ? 'Review proposal' : proposal.title;
 const csrf = csrfForRequest(Astro.request) ?? '';
@@ -24,6 +25,7 @@ const endpoint = (operation: string) => expandPath(apiEndpoint(operation), { pro
 const transition = { expectedRevision: proposal.revision, candidateVersionId: proposal.candidateVersionId };
 const fullPath = `${path}${path.includes('?') ? '&' : '?'}tab=full`;
 const editPath = `${proposal.reviewPath}&tab=edit`;
+const posting = proposal.state === 'deliberation' && account.capabilities.includes('arguments:post');
 ---
 <ProposalLayout title={title} displayName={account.displayName} capabilities={account.capabilities} section="proposals">
   <header class="proposal-header" slot="header">
@@ -58,7 +60,11 @@ const editPath = `${proposal.reviewPath}&tab=edit`;
         </div><time datetime={note.createdAt}>{membershipTime(note.createdAt)}</time></li>)}</ul>
       </section>}
       {actions.includes('replaceProposalCandidate') && <p><a href={editPath}>Revise candidate</a></p>}
-      <section class="proposal-panel" aria-label={full ? 'Full candidate document' : 'Review changes'}>
+      {showDiscussion && <nav class="proposal-views" aria-label="Proposal views">
+        <a href={path} aria-current={!argumentsView ? 'page' : undefined}>Proposal overview</a>
+        <a href={`${path}?tab=arguments`} aria-current={argumentsView ? 'page' : undefined}>Arguments</a>
+      </nav>}
+      {!argumentsView && <section class="proposal-panel" aria-label={full ? 'Full candidate document' : 'Review changes'}>
         <h2>{full ? 'Proposed document' : 'Review changes'}</h2>
         <nav class="proposal-views" aria-label="Candidate view">
           <a href={path} aria-current={!full ? 'page' : undefined}>Changes only</a>
@@ -67,7 +73,10 @@ const editPath = `${proposal.reviewPath}&tab=edit`;
           <a href={candidateVersion.path}>Candidate · v{candidateVersion.number}</a>
         </nav>
         {full ? <EditionBody edition={candidateVersion} /> : <EditionChanges base={baseVersion} candidate={candidateVersion} />}
-      </section>
+      </section>}
+      {showDiscussion && <ArgumentDiscussion page={argumentPage} {path} overview={!argumentsView}
+        candidateVersionId={candidateVersion.id} candidateNumber={candidateVersion.number} {csrf} {cursor}
+        endpoint={posting ? endpoint('postArgument') : undefined} />}
       {!review && (proposal.state === 'draft' || proposal.state === 'in_review') && <a href={proposal.reviewPath}>Open proposal review</a>}
     </>}
   </div>

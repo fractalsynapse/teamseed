@@ -8,6 +8,9 @@ import { createPool } from '../../runtime/src/postgres.ts';
 import { listProposals } from '../src/proposal-lists.ts';
 import { getProposal } from '../src/proposal-records.ts';
 import { createProposal, replaceCandidate, reviewProposal } from '../src/proposal-writes.ts';
+import { listAuditEvents } from '../src/argument-audit.ts';
+import { listArguments } from '../src/argument-records.ts';
+import { moderateArgument, postArgument } from '../src/argument-writes.ts';
 
 test('proposal privacy precedes paging, a competing revision loses, and a stale base blocks review', async () => {
   if (process.env.TEAMSEED_ISOLATED_ACCEPTANCE !== '1') throw new Error('Run in the isolated Compose project.');
@@ -58,6 +61,51 @@ test('proposal privacy precedes paging, a competing revision loses, and a stale 
     await assert.rejects(reviewProposal(pool, author, proposal.id, { operation: 'sendProposalForReview',
       input: { candidateVersionId: active.candidateVersionId, expectedRevision: active.revision } }, randomUUID()), { status: 409, code: 'version_conflict' });
     assert.equal((await getProposal(pool, author, proposal.id)).proposal.state, 'draft');
+  } finally {
+    await pool.end();
+  }
+});
+
+test('moderation preserves the immutable argument and earlier candidates keep their discussion', async () => {
+  if (process.env.TEAMSEED_ISOLATED_ACCEPTANCE !== '1') throw new Error('Run in the isolated Compose project.');
+  const pool = createPool();
+  const author: Principal = { id: 'employee-author', kind: 'human', workspaceId: 'ws_fractal_synapse', teamIds: [],
+    capabilities: ['knowledge:draft', 'proposals:draft', 'proposals:submit', 'proposals:read', 'arguments:post', 'arguments:read'] };
+  const operator: Principal = { ...author, id: 'governance-operator', capabilities: ['proposals:review', 'proposals:read', 'arguments:read', 'arguments:moderate', 'audit:read'] };
+  try {
+    const title = `Supplier support ${randomUUID()}`;
+    const { id: documentId } = await createBook(pool, author, { title, type: 'guide' }, randomUUID());
+    const edition = async (bodyMarkdown: string) => (await createEdition(pool, author, documentId, {
+      title, baseVersionId: null, summary: 'Introduce the guide.', links: [], bodyMarkdown,
+    }, randomUUID()) as { id: string }).id;
+    const candidateVersionId = await edition('Contact the onboarding team.');
+    const proposal = await createProposal(pool, author, { documentId, baseVersionId: null, candidateVersionId, title, rationale: 'Explain the process.' }, randomUUID());
+    const awaiting = await reviewProposal(pool, author, proposal.id, { operation: 'sendProposalForReview',
+      input: { candidateVersionId, expectedRevision: proposal.revision } }, randomUUID());
+    await reviewProposal(pool, operator, proposal.id, { operation: 'openDeliberation',
+      input: { candidateVersionId, expectedRevision: awaiting.revision } }, randomUUID());
+    const input = { candidateVersionId, position: 'support' as const, title: 'Introduce a guide', bodyMarkdown: 'Useful for applicants.', evidence: [] };
+    const key = randomUUID();
+    const argument = await postArgument(pool, author, proposal.id, input, key);
+    const restrict = { reason: 'Review the wording.', visibility: 'restricted' as const };
+    const restriction = await moderateArgument(pool, operator, proposal.id, argument.id, restrict, randomUUID());
+    assert.equal(restriction.visibility, 'restricted');
+    await assert.rejects(postArgument(pool, author, proposal.id, input, key), { status: 404 });
+    assert.deepEqual((await listArguments(pool, author, proposal.id, { candidateVersionId })).items, []);
+    assert.deepEqual((await listArguments(pool, operator, proposal.id, { candidateVersionId })).items, [argument]);
+    const audit = await listAuditEvents(pool, operator, { limit: 100 });
+    const event = audit.items.find(({ target }) => target.id === argument.id);
+    assert.ok(event?.target.versionId);
+    const { rows: [persisted] } = await pool.query('SELECT reason FROM proposal_argument_moderation WHERE id = $1', [event.id]);
+    assert.equal(persisted.reason, restrict.reason);
+    await moderateArgument(pool, operator, proposal.id, argument.id, { reason: 'Wording checked.', visibility: 'visible' }, randomUUID());
+    assert.deepEqual(await postArgument(pool, author, proposal.id, input, key), argument);
+    const replacement = await edition('Contact the onboarding team by email.');
+    await replaceCandidate(pool, author, proposal.id, { expectedCandidateVersionId: candidateVersionId, candidateVersionId: replacement,
+      rationale: 'Specify the available channel.' }, randomUUID());
+    assert.deepEqual((await listArguments(pool, author, proposal.id, {})).items, []);
+    assert.deepEqual((await listArguments(pool, author, proposal.id, { candidateVersionId })).items, [argument]);
+    await assert.rejects(postArgument(pool, author, proposal.id, input, randomUUID()), { status: 409 });
   } finally {
     await pool.end();
   }
