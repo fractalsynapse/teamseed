@@ -49,7 +49,11 @@ for (;;) {
       {!item.readAt && <div class="notice-actions"><span>Unread</span>
         <RecordCommand client:load endpoint={expandPath(apiEndpoint('markNoticeRead'), { noticeId: item.id })} {csrf} actions={[{ label: 'Mark read' }]} />
       </div>}
-    </li>)}</ul> : <p>{unread ? 'No unread notices.' : 'No notices for your enabled topics.'}</p>}
+    </li>)}</ul> : <div class="notice-empty">
+      <h2>{unread ? 'No unread notices' : 'No notices yet'}</h2>
+      <p>New updates will appear here.</p>
+      {unread && <a href={path}>View all notices</a>}
+    </div>}
     {page && <CollectionPager {path} {filter} {cursor} nextCursor={page.nextCursor} label="Notice pages" />}
   </section>
 </WorkspaceLayout>
@@ -63,10 +67,14 @@ for (;;) {
   .notice-views a[aria-current] { border-color: var(--primary); }
   ul { margin: 0; padding: 0; list-style: none; }
   li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; padding: 12px; border-top: 1px solid var(--divider); overflow-wrap: anywhere; }
-  li.unread { background: var(--subtle); border-inline-start: 3px solid var(--primary); }
+  li.unread { background: color-mix(in srgb, var(--positive-tint) 62%, var(--surface)); border-inline-start: 3px solid var(--primary); }
   li p { margin: 0 0 6px; color: var(--secondary); font-size: .875rem; }
   li a { font-weight: 650; }
   .notice-actions span { color: var(--primary); border-radius: 4px; padding: 4px 8px; background: var(--positive-tint); font-size: .875rem; }
   .notice-actions :global(.record-command button) { border: 0; background: transparent; color: var(--link); padding: 0; min-height: 44px; text-decoration: underline; }
   .notice-actions :global(.record-command .command-actions) { margin: 0; }
+  .notice-empty { padding-block: 16px 0; border-top: 1px solid var(--divider); }
+  .notice-empty h2, .notice-empty p { margin: 0 0 8px; }
+  .notice-empty p { color: var(--secondary); }
+  .notice-empty a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; }
 </style>

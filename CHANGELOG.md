@@ -10,7 +10,9 @@
 
 - Deliver the local Teamseed workspace with governance drafting and review, cooperative ballots, publication, membership administration, and scoped API and MCP operations.
 - Add named filters, unread notice counts, strategy target comparisons, authored measurement instructions, and observation channel labels.
+- Surface the oldest pending investor admission in Administration. Show exact edition numbers in the public library, readers, citations, and publication previews.
 
 ### Changed
 
 - Make agent guidance a generic, technology-neutral starter (#1).
+- Align the public site, workspace, governance review, publication, and Keycloak recovery screens with the reviewed mockups.

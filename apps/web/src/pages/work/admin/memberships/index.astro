@@ -38,6 +38,7 @@ if (next) nextFilters.set('cursor', next);
 <WorkspaceLayout title="Memberships" displayName={account.displayName} capabilities={account.capabilities}>
   <a href={sitePath('administration')}>← Administration</a>
   <h1>Memberships</h1>
+  <p class="summary">Review membership status and the source behind each record.</p>
   <nav class="tabs" aria-label="Membership administration">
     <a href={path} aria-current={managed ? undefined : 'page'}>Membership records</a>
     <a href={`${path}?view=invitations`} aria-current={managed ? 'page' : undefined}>Investor invitations</a>
@@ -78,6 +79,7 @@ if (next) nextFilters.set('cursor', next);
 </WorkspaceLayout>
 
 <style>
+  .summary { color: var(--secondary); margin-block: 0 12px; }
   .tabs { display: flex; gap: 24px; flex-wrap: wrap; border-bottom: 1px solid var(--divider); margin-bottom: 20px; }
   .tabs a { min-height: 44px; display: grid; align-items: center; text-decoration: none; border-bottom: 3px solid transparent; }
   .tabs a[aria-current] { border-color: var(--primary); font-weight: 650; }

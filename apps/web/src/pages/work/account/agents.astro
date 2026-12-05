@@ -27,7 +27,9 @@ if (!response.ok || !teamsResponse.ok) return Astro.rewrite('/404');
 const grants: Awaited<ReturnType<typeof listAgentGrants>> = await response.json();
 const teams: Awaited<ReturnType<typeof pageTeams>> = await teamsResponse.json();
 const receipt = grants.items.find((grant) => grant.id === Astro.url.searchParams.get('grant'));
+const revoked = grants.items.find((grant) => grant.state === 'revoked' && grant.id === Astro.url.searchParams.get('revoked'));
 const target = Astro.url.searchParams.get('documentId') ?? undefined;
+const creating = Boolean(target) || Astro.url.searchParams.get('new') === '1';
 const csrf = csrfForRequest(Astro.request) ?? '';
 const scopeNames: Record<string, string> = Object.fromEntries(agentPermissions.map(({ id, label }) => [id, label]));
 const expiresAt = (instant: string) => new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/New_York' }).format(new Date(instant));
@@ -40,29 +42,36 @@ const brief = receipt ? [
 ].join('\n') : '';
 ---
 <WorkspaceLayout title="Agent grants" displayName={account.displayName} capabilities={account.capabilities}>
-  <h1>Agent grants</h1>
-  <p>Manage what agents can access and do on your behalf.</p>
+  <header class="grant-heading">
+    <div><h1>Agent grants</h1><p>Manage what agents can access and do on your behalf.</p></div>
+    {!creating && <a class="primary-action" href={`${path}?new=1`}>New grant</a>}
+  </header>
   <AccountNav agents />
-  {receipt?.state === 'active' && <section class="grant-panel">
+  {receipt?.state === 'active' && <section class="grant-panel grant-outcome">
     <h2>Grant created</h2>
     <p>{receipt.agentId} · Expires {expiresAt(receipt.expiresAt)} ET</p>
     <CopyBrief client:load brief={brief} />
   </section>}
-  <details class="grant-panel" open={Boolean(target)}><summary>New grant</summary>
+  {revoked && <section class="grant-panel grant-outcome" role="status">
+    <h2>Grant revoked</h2><p>{revoked.agentId} no longer has access through this grant.</p>
+  </section>}
+  {creating && <section class="grant-panel" aria-labelledby="new-agent-grant"><h2 id="new-agent-grant">New grant</h2>
     <AgentGrantForm client:load endpoint={apiEndpoint('createAgentGrant')} path={path} csrf={csrf} teams={teams.items}
       capabilities={account.capabilities} target={target} />
-  </details>
+    <a class="grant-cancel" href={path}>Cancel</a>
+  </section>}
   {['Active grants', 'Previous grants'].map((label, index) => {
     const items = grants.items.filter(({ state }) => (state === 'active') === (index === 0));
     return <section class="grant-panel" aria-label={label}>
       <h2>{label}</h2>
       {items.length ? <ul>{items.map((grant) => <li>
-        <strong>{grant.agentId}</strong><span class="state">{grant.state}</span>
+        <strong>{grant.agentId}</strong><span class="state" data-state={grant.state}>{grant.state}</span>
         <p>{grant.scopes.map((scope) => scopeNames[scope] ?? scope).join(' · ')}</p>
         <p>{grant.teamId ?? (grant.targetIds.join(', ') || 'Authorized workspace records')} · Expires {expiresAt(grant.expiresAt)} ET</p>
-        {grant.state === 'active' && <details><summary>Revoke</summary>
+        {grant.state === 'active' && <details class="grant-revoke"><summary>Revoke</summary>
+          <p>Revoke access for {grant.agentId}. Saved work remains available according to its record permissions.</p>
           <RecordCommand client:load endpoint={expandPath(apiEndpoint('revokeAgentGrant'), { grantId: grant.id })}
-            csrf={csrf} input={{ expectedRevision: grant.revision }} next={path}
+            csrf={csrf} input={{ expectedRevision: grant.revision }} next={`${path}?${new URLSearchParams({ revoked: grant.id })}`}
             fields={[{ name: 'reason', label: 'Revocation reason', kind: 'textarea' }]} actions={[{ label: 'Revoke grant' }]} />
         </details>}
       </li>)}</ul> : <p>{index === 0 ? 'No active grants.' : 'No previous grants.'}</p>}
@@ -72,13 +81,21 @@ const brief = receipt ? [
 </WorkspaceLayout>
 
 <style>
+  .grant-heading { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between; }
+  .grant-heading h1, .grant-heading p { margin: 0; }
+  .grant-heading h1 { margin-bottom: 8px; font-size: clamp(2.15rem, 3.65vw, 3.4rem); letter-spacing: -.04em; }
   .grant-panel { margin-bottom: 16px; background: var(--surface); border: 1px solid var(--divider); border-radius: 10px; padding: clamp(16px, 2.5vw, 24px); }
   .grant-panel h2 { margin-top: 0; }
   .grant-panel :global(.record-command) { max-width: 640px; }
+  .grant-outcome { background: var(--positive-tint); }
+  .grant-revoke[open] { padding: 10px 14px; margin-top: 12px; border-radius: 8px; background: var(--attention-tint); }
+  .grant-revoke :global(.primary-action) { background: var(--error-text); }
+  .grant-cancel { display: inline-flex; align-items: center; min-height: 44px; }
   ul { list-style: none; padding: 0; }
   li { border-block-start: 1px solid var(--divider); padding: 14px 0; }
   p { color: var(--secondary); overflow-wrap: anywhere; }
   li p { margin: 4px 0; }
   summary { padding: 8px 0; cursor: pointer; color: var(--link); font-weight: 650; }
-  .state { margin-inline-start: 12px; background: var(--positive-tint); border-radius: 4px; padding: 3px 8px; font-size: .85rem; }
+  .state { margin-inline-start: 12px; background: var(--subtle); border-radius: 4px; padding: 3px 8px; font-size: .85rem; }
+  .state[data-state='active'] { background: var(--positive-tint); color: var(--primary); }
 </style>

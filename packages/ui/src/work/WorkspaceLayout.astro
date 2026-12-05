@@ -4,12 +4,17 @@ import PageFrame from '../PageFrame.astro';
 import { sitePath } from '../../../contracts/src/site.ts';
 
 interface Props { title: string; displayName?: string; capabilities?: string[] }
-const { title, displayName, capabilities } = Astro.props;
-const { unreadNoticeCount = 0, sessionPath } = Astro.locals as { unreadNoticeCount?: number; sessionPath?: string };
+const { workspaceAccount, sessionPath } = Astro.locals as {
+  workspaceAccount?: { displayName: string; capabilities: string[]; unreadNoticeCount: number };
+  sessionPath?: string;
+};
+const { title, displayName = workspaceAccount?.displayName, capabilities = workspaceAccount?.capabilities ?? [] } = Astro.props;
+const unreadNoticeCount = workspaceAccount?.unreadNoticeCount ?? 0;
 const initials = displayName?.split(/\s+/).slice(0, 2).map((word) => word[0]).join('');
 const current = (id: string) => Astro.url.pathname === sitePath(id) ? 'page' : undefined;
-const can = (capability: string) => !capabilities || capabilities.includes(capability);
-const administrative = capabilities?.some((ability) => ability.endsWith(':admin') || ability === 'publication:manage');
+const section = (id: string) => current(id) ?? (Astro.url.pathname.startsWith(sitePath(id) + '/') ? 'location' : undefined);
+const can = (capability: string) => capabilities.includes(capability);
+const administrative = capabilities.some((ability) => ability.endsWith(':admin') || ability === 'publication:manage');
 ---
 <PageFrame title={title}>
   <header class="work-header">
@@ -32,11 +37,11 @@ const administrative = capabilities?.some((ability) => ability.endsWith(':admin'
   </header>
   <div class="workspace">
     <nav id="work-nav" aria-label="Workspace" class="work-nav">
-      <a href={sitePath('workspace')} aria-current={current('workspace')}>Home</a>
-      {can('knowledge:read') && <a href={sitePath('knowledge')} aria-current={current('knowledge')}>Knowledge</a>}
-      {capabilities?.includes('proposals:read') && <a href={sitePath('governance')} aria-current={Astro.url.pathname.startsWith(sitePath('governance')) ? 'location' : undefined}>Governance</a>}
-      {capabilities?.includes('progress:read') && <a href={sitePath('progress')} aria-current={Astro.url.pathname.startsWith(sitePath('progress')) ? 'location' : undefined}>Progress</a>}
-      {administrative && <a href={sitePath('administration')} aria-current={Astro.url.pathname.startsWith(sitePath('administration')) ? 'location' : undefined}>Administration</a>}
+      <a href={sitePath('workspace')} aria-current={current('workspace') ?? (Astro.params.teamId ? 'location' : undefined)}>Home</a>
+      {can('knowledge:read') && <a href={sitePath('knowledge')} aria-current={section('knowledge')}>Knowledge</a>}
+      {can('proposals:read') && <a href={sitePath('governance')} aria-current={section('governance')}>Governance</a>}
+      {can('progress:read') && <a href={sitePath('progress')} aria-current={section('progress')}>Progress</a>}
+      {administrative && <a href={sitePath('administration')} aria-current={section('administration')}>Administration</a>}
       <a class="public-site-link" href={sitePath('what-we-do')}>Public site</a>
     </nav>
     <main id="main"><slot /></main>

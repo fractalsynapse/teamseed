@@ -31,14 +31,18 @@ async function connectionById(db: Executor, workspace: string, id: string, lock 
   return row;
 }
 
-function isConfiguredAdapter(row: ConnectionRow, config: LocalConfig) {
+function isConfiguredAdapter(config: LocalConfig, broker: ReturnType<typeof configuredBroker>) {
   const expected = configuredBroker(config);
-  return row.issuer === expected.issuer && row.client_id === expected.clientId && row.credential_ref === expected.credentialRef;
+  return broker.issuer === expected.issuer && broker.clientId === expected.clientId && broker.credentialRef === expected.credentialRef;
+}
+
+function matchesDeployedBroker(config: LocalConfig, row: ConnectionRow) {
+  return isConfiguredAdapter(config, { issuer: row.issuer, clientId: row.client_id, credentialRef: row.credential_ref });
 }
 
 export async function brokerAvailable(db: Executor, config: LocalConfig) {
   const { rows: [row] } = await db.query<ConnectionRow>('SELECT * FROM identity_connections WHERE id = $1', [localBrokerId]);
-  return Boolean(row?.enabled && isConfiguredAdapter(row, config));
+  return Boolean(row?.enabled && matchesDeployedBroker(config, row));
 }
 
 export async function listIdentityConnections(db: Executor, actor: Principal, input: PageInput) {
@@ -53,23 +57,29 @@ type Settings = Revision & { issuer: string; clientId: string; credentialRef: st
 type Change = { operation: 'saveIdentityConnection'; settings: Settings } | { operation: 'verifyIdentityConnection'; settings: Revision }
   | { operation: 'disableIdentityConnection'; settings: ReasonedRevision };
 
-export async function changeIdentityConnection(pool: Pool, actor: Principal, id: string, change: Change, key: string) {
+export async function changeIdentityConnection(pool: Pool, actor: Principal, id: string, change: Change, key: string, config: LocalConfig) {
   return commitIntent(pool, {
     workspaceId: actor.workspaceId, actorId: actor.id, operationId: change.operation, targetId: id, idempotencyKey: key, normalizedInput: change.settings,
   }, {
-    async authorize(transaction) { await connectionById(transaction, actor.workspaceId, id, true); },
+    async authorize(transaction) {
+      await connectionById(transaction, actor.workspaceId, id, true);
+      if (change.operation !== 'saveIdentityConnection') return;
+      const issuer = new URL(change.settings.issuer);
+      if (issuer.protocol !== 'https:' || issuer.username || issuer.password || issuer.hash || issuer.search) {
+        throw new OperationProblem(422, 'invalid_input', 'Enter a canonical HTTPS issuer URL.');
+      }
+      if (!isConfiguredAdapter(config, { ...change.settings, issuer: issuer.href })) {
+        throw new OperationProblem(422, 'invalid_input', 'Use the issuer, client ID, and credential reference provisioned for this broker.');
+      }
+    },
     async execute(transaction) {
       const row = await connectionById(transaction, actor.workspaceId, id, true);
       checkRevision(row.revision, change.settings.expectedRevision);
       if (change.operation === 'saveIdentityConnection') {
         const settings = change.settings;
-        const issuer = new URL(settings.issuer);
-        if (issuer.protocol !== 'https:' || issuer.username || issuer.password || issuer.hash || issuer.search) {
-          throw new OperationProblem(422, 'invalid_input', 'Enter a canonical HTTPS issuer URL.');
-        }
         const { rows: [saved] } = await transaction.query<ConnectionRow>(`UPDATE identity_connections SET issuer = $2, client_id = $3, credential_ref = $4,
           state = 'configured', revision = revision + 1, checked_at = NULL, check_revision = NULL, check_succeeded = NULL, enabled = FALSE, changed_by = $5
-          WHERE id = $1 RETURNING *`, [id, issuer.href, settings.clientId, settings.credentialRef, actor.id]);
+          WHERE id = $1 RETURNING *`, [id, new URL(settings.issuer).href, settings.clientId, settings.credentialRef, actor.id]);
         return project(saved);
       }
       if (change.operation === 'disableIdentityConnection') {
@@ -90,7 +100,7 @@ export async function changeIdentityConnection(pool: Pool, actor: Principal, id:
 export async function beginConnectionCheck(db: Executor, actor: Principal, id: string, config: LocalConfig) {
   if (!actor.capabilities.includes('identity:admin')) throw unavailableRecord();
   const row = await connectionById(db, actor.workspaceId, id);
-  if (!isConfiguredAdapter(row, config)) throw conflict('Configure this broker in Keycloak before testing the saved settings.');
+  if (!matchesDeployedBroker(config, row)) throw conflict('Configure this broker in Keycloak before testing the saved settings.');
   return { connectionCheckId: row.id, connectionCheckRevision: row.revision };
 }
 

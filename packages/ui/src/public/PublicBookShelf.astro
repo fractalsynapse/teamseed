@@ -1,6 +1,6 @@
 ---
 import type { PublicBooks } from '../../../publication/src/public-records.ts';
-import { publicTypeLabel } from './public-record-labels.ts';
+import { publicEditionLabel, publicTypeLabel } from './public-record-labels.ts';
 
 type Card = PublicBooks['items'][number];
 interface Props { title: string; books: Card[] }
@@ -13,7 +13,10 @@ const { title, books } = Astro.props;
       <div class="book-card-head">
         <span>{publicTypeLabel(book.documentType)}</span>
         <h3><a href={book.publicPath}>{book.title}</a></h3>
-        {book.versionId && <a class="exact-edition" href={book.editionPath} aria-label={`Read exact edition of ${book.title}`}>Exact edition <span aria-hidden="true">→</span></a>}
+        {book.versionId && <a class="exact-edition" href={book.editionPath}
+          aria-label={`Read ${publicEditionLabel(book.editionNumber)?.toLowerCase() ?? 'exact edition'} of ${book.title}`}>
+          {publicEditionLabel(book.editionNumber) ?? 'Exact edition'} <span aria-hidden="true">→</span>
+        </a>}
       </div>
       {book.ogsmParent && <p class="book-parent"><span>{publicTypeLabel(book.ogsmParent.documentType)}</span>
         <a href={book.ogsmParent.path}>{book.ogsmParent.title}</a>

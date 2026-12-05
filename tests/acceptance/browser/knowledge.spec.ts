@@ -10,6 +10,9 @@ test('an employee resumes an exact book after signing in', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Onboarding commitment' })).toBeVisible();
   await expect(page.getByText(/15 business days/)).toBeVisible();
   await expect(page.getByRole('link', { name: 'Improve supplier participation' })).toHaveAttribute('href', /versions\/ver_improve_supplier_participation_1$/);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole('region', { name: 'Measure targets' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
 test('an employee filters a large shelf and follows the parent goal inside a card', async ({ page }) => {
@@ -96,8 +99,26 @@ test('the workspace Export opens and downloads an approved snapshot', async ({ p
   const file = await download;
   expect(file.suggestedFilename()).toMatch(/^fractalsynapse-knowledge-.*\.md$/);
   expect(await readFile((await file.path())!, 'utf8')).toContain('15 business days');
+  await expect(page.getByRole('heading', { name: 'Markdown download requested' })).toBeVisible();
   await page.goto(savedUrl);
   await expect(page.getByRole('link', { name: 'Download Markdown', exact: true })).toBeVisible();
+  const unavailable = await page.goto('/work/knowledge?export=pack_unavailable_fixture');
+  expect(unavailable?.status()).toBe(404);
+  await expect(page.getByRole('region', { name: 'This snapshot is unavailable' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Download Markdown', exact: true })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Create a new snapshot' }).click();
+  await expect(page.getByRole('button', { name: 'Prepare export' })).toBeVisible();
+  await page.getByRole('radio', { name: 'Selected documents' }).check();
+  const search = page.getByRole('searchbox', { name: 'Find approved documents' });
+  await search.fill('Supplier onboarding');
+  await search.press('Enter');
+  await page.getByRole('checkbox', { name: 'Supplier onboarding', exact: true }).check();
+  await search.fill('Fractal Synapse bylaws');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await expect(page.getByRole('checkbox', { name: 'Supplier onboarding', exact: true })).toHaveCount(0);
+  await expect(page.getByText('1 selected', { exact: true })).toBeVisible();
+  await page.getByRole('checkbox', { name: 'Fractal Synapse bylaws', exact: true }).check();
+  await expect(page.getByText('2 selected', { exact: true })).toBeVisible();
 });
 
 test('an employee creates a document and reviews the proposed first edition in one flow', async ({ page }) => {

@@ -28,17 +28,25 @@ const csrf = csrfForRequest(Astro.request) ?? '';
 const test = Astro.url.searchParams.get('test');
 const testMessage = test === 'passed' ? 'Broker test passed. Review the evidence and verify this configuration.' : test === 'failed'
   ? 'Broker sign-in could not be verified.' : test === 'unavailable' ? 'This configuration could not be tested. Check the Keycloak broker settings.' : '';
+const broker = connections.items[0];
+const editSettings = Astro.url.searchParams.get('view') === 'edit';
+const warning = broker?.state === 'disabled' ? 'Platfolio sign-in disabled' : test === 'failed' || broker?.state === 'failed' ? 'Broker test sign-in failed' : '';
 ---
 <WorkspaceLayout title="Identity connections" displayName={account.displayName} capabilities={account.capabilities}>
   <a href={sitePath('administration')}>← Administration</a>
   <h1>Identity connections</h1>
-  <p>Manage the Platfolio broker. Fractal Synapse sign-in is provided by the bundled Keycloak realm.</p>
-  {testMessage && <p role="status">{testMessage}</p>}
+  <p>Manage the providers people use to sign in to Fractal Synapse.</p>
+  {warning ? <section class="identity-warning" aria-label={warning}>
+    <div><h2>{warning}</h2><p>{testMessage || (broker?.state === 'disabled'
+      ? 'People with a Teamseed sign-in can continue using it. Run a new broker test to verify and re-enable Platfolio.'
+      : 'Review the deployed issuer and client settings, then run a new broker test.')}</p></div>
+    <a class="primary-action" href={`${path}?view=edit#broker-settings`}>Review connection settings</a>
+  </section> : testMessage && <p role="status">{testMessage}</p>}
   {Astro.url.searchParams.has('saved') && <p role="status">Identity connection updated.</p>}
   {connections.items.map((connection) => <section class="provider-panel">
-    <h2>Platfolio</h2>
+    <div class="provider-heading"><div><h2>Platfolio</h2><p>Upstream sign-in for customers and suppliers</p></div>
+      <span class="provider-state" data-state={connection.state}>{connection.state}</span></div>
     <dl>
-      <div><dt>Status</dt><dd>{connection.state}</dd></div>
       <div><dt>Last test</dt><dd>{connection.checkedAt ? new Date(connection.checkedAt).toLocaleString('en-US', { timeZone: 'America/New_York' }) : 'No test recorded'}</dd></div>
       <div><dt>Issuer</dt><dd>{connection.issuer}</dd></div>
       <div><dt>Client ID</dt><dd>{connection.clientId}</dd></div>
@@ -48,19 +56,24 @@ const testMessage = test === 'passed' ? 'Broker test passed. Review the evidence
       {connection.checkedAt && <RecordCommand client:load endpoint={expandPath(apiEndpoint('verifyIdentityConnection'), { connectionId: connection.id })}
         csrf={csrf} next={`${path}?saved=1`} input={{ expectedRevision: connection.revision }} actions={[{ label: 'Verify connection' }]} />}
     </div>
-    <details><summary>Edit connection</summary>
+    <details id="broker-settings" open={editSettings}><summary>Edit connection</summary>
       <RecordCommand client:load method="PUT" endpoint={expandPath(apiEndpoint('saveIdentityConnection'), { connectionId: connection.id })}
         csrf={csrf} next={`${path}?saved=1`} input={{ expectedRevision: connection.revision }}
         fields={[{ name: 'issuer', label: 'HTTPS issuer', initial: connection.issuer }, { name: 'clientId', label: 'Client ID', initial: connection.clientId },
           { name: 'credentialRef', label: 'Credential reference' }]} actions={[{ label: 'Save settings' }]} />
     </details>
-    {connection.state !== 'disabled' && <details><summary>Disable connection</summary>
+    {connection.state !== 'disabled' && <details class="disable-connection"><summary>Disable connection</summary>
       <p>People who use Platfolio will need another connected sign-in method.</p>
       <RecordCommand client:load endpoint={expandPath(apiEndpoint('disableIdentityConnection'), { connectionId: connection.id })}
         csrf={csrf} next={`${path}?saved=1`} input={{ expectedRevision: connection.revision }}
         fields={[{ name: 'reason', label: 'Reason for disabling', kind: 'textarea' }]} actions={[{ label: 'Disable Platfolio sign-in' }]} />
     </details>}
   </section>)}
+  <section class="provider-panel" aria-labelledby="managed-keycloak">
+    <div class="provider-heading"><div><h2 id="managed-keycloak">Teamseed-managed Keycloak</h2>
+      <p>Fractal Synapse account</p></div></div>
+    <p>Local sign-in serves employees and investors. This deployment manages the realm configuration.</p>
+  </section>
   <section class="recovery-panel" aria-label="Identity recovery cases">
     <h2>Identity recovery cases</h2>
     {recoveries.items.length ? <ul>{recoveries.items.map((entry) => <li>
@@ -72,8 +85,15 @@ const testMessage = test === 'passed' ? 'Broker test passed. Review the evidence
 </WorkspaceLayout>
 
 <style>
-  .provider-panel { background: var(--surface); border: 1px solid var(--divider); border-radius: 10px; padding: clamp(16px, 2.5vw, 24px); }
+  .provider-panel { background: var(--surface); border: 1px solid var(--divider); border-radius: 10px; padding: clamp(16px, 2.5vw, 24px); margin-block: 16px; }
   .provider-panel h2 { margin-top: 0; }
+  .provider-heading, .identity-warning { display: flex; align-items: start; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+  .provider-heading h2, .provider-heading p, .identity-warning h2, .identity-warning p { margin: 0; }
+  .provider-heading p, .identity-warning p { margin-top: 6px; }
+  .provider-state { border-radius: 4px; background: var(--subtle); padding: 4px 8px; font-size: .875rem; font-weight: 650; text-transform: capitalize; }
+  .provider-state[data-state='verified'] { background: var(--positive-tint); color: var(--primary); }
+  .identity-warning, .disable-connection[open] { padding: 14px 18px; border-radius: 8px; background: var(--attention-tint); }
+  .disable-connection :global(.primary-action) { background: var(--error-text); }
   .provider-panel :global(.record-command) { max-width: 540px; }
   .test-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 10px; }
   dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding-block: 16px; border-block: 1px solid var(--divider); }

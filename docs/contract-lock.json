@@ -1,11 +1,11 @@
 {
   "state": "locked",
-  "version": "0.10.0-draft",
-  "approvedRevision": "83a55ec8effabe1a16093c062c7607b185c6dad5",
-  "approval": "The Teamseed maintainer approved this exact measurement instructions and observation channel revision on December 5, 2026.",
+  "version": "0.11.0-draft",
+  "approvedRevision": "697f9a849d05492d5f83a91e9a04a4f668352c36",
+  "approval": "The Teamseed maintainer approved this exact admission priority and public edition number revision on December 5, 2026.",
   "files": {
-    "docs/sitemap.yaml": "42d79c390489739e02b90bee03ec3137fe7d45a9a2cf35cd0dda93e07bbc8f06",
-    "docs/openapi.yaml": "439915b75f7c93bb98da08dc11d8d450f4dbfd38548c6f27d246ca5054087ea8",
-    "docs/mcp.yaml": "6fef560a17c5acf67dcb70466d379c5fc53fe3e0a1a6dcb2c12fd21e61e93ede"
+    "docs/sitemap.yaml": "0ce8d7df91cf54db445e9c58efd344a2a2ee224ed6b118793f370a8e02fa9f70",
+    "docs/openapi.yaml": "1736da53ae6f591dc8f515f51a9899a12ccc6050c7b607b46a60f6130d83c31d",
+    "docs/mcp.yaml": "3009fd79630a9d8ce806f317396e9b2fefacbc61b41e37b5e1df7dcf9a8ef0db"
   }
 }

@@ -25,7 +25,12 @@ const project = projects[id];
 
 <style>
   .project-card { padding: clamp(20px, 3vw, 32px); border-radius: 12px; border: 1px solid var(--project-border); border-top: 4px solid var(--project-ink); background: var(--project-surface); color: var(--project-text); }
-  .pine { --project-border: #486b58; --project-ink: #b5dfbf; --project-surface: #19392c; --project-text: #f7f5ee; }
+  .pine {
+    --project-border: #486b58; --project-ink: #b5dfbf; --project-surface: #19392c; --project-text: #f7f5ee;
+    background-image: radial-gradient(rgb(181 223 191 / .22) 1px, transparent 1px), linear-gradient(135deg, #172e24, #28523d);
+    background-size: 20px 20px, auto;
+  }
+  .lavender { background-image: linear-gradient(145deg, #e8dff5, var(--project-surface) 70%); }
   .project-card a { color: var(--project-ink); } .project-card a.primary-action { background: var(--project-ink); color: var(--project-surface); }
   .project-card img { width: min(100%, 238px); height: auto; margin-block: 10px 14px; }
   .project-name { color: var(--project-ink); font: 700 clamp(2.5rem, 5vw, 3.6rem)/1 var(--heading-font); margin-block: 8px 22px; }

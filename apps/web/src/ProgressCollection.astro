@@ -28,9 +28,18 @@ filter.delete('cursor');
     {filtered && <a href={path}>Clear filter</a>}
   </form>}
   <section aria-labelledby="progress-measures" class="progress-panel">
-    <h2 id="progress-measures">{section === 'progress' ? 'Measures to review' : 'Strategy measures'}</h2>
-    {section === 'progress' && <a href={sitePath('measures')}>Browse measures</a>}
+    <header>
+      <h2 id="progress-measures">{section === 'progress' ? 'Measures to review' : 'Strategy measures'}</h2>
+      {section === 'progress' && <a href={sitePath('measures')}>Browse measures</a>}
+    </header>
     <MeasureRows items={page.items} />
     <CollectionPager {path} {filter} {cursor} nextCursor={page.nextCursor} label="Measures pages" />
   </section>
 </ProgressLayout>}
+
+<style>
+  header { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0 16px; }
+  header h2 { margin-bottom: 0; }
+  header a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; }
+  @media (max-width: 620px) { header { display: block; } }
+</style>

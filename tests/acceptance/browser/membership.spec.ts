@@ -174,8 +174,22 @@ test('an investor invitation needs verified acceptance before an independent adm
     await recipient.getByRole('button', { name: 'Accept invitation' }).click();
     await expect(recipient.getByText('Pending admission', { exact: true })).toBeVisible();
     expect((await recipient.request.get(apiEndpoint('listMemberships'))).status()).toBe(403);
-    await page.goto('/work/admin/memberships?class=investor&state=pending');
-    await page.getByRole('link', { name: 'investor-applicant', exact: true }).click();
+    const queueEndpoint = apiEndpoint('listMemberships');
+    expect((await page.request.get(`${queueEndpoint}?order=oldest_pending`)).status()).toBe(400);
+    const queue = await page.request.get(`${queueEndpoint}?class=investor&state=pending&order=oldest_pending&limit=1`);
+    expect(queue.status()).toBe(200);
+    const { items: [pending] } = await queue.json();
+    expect(pending.holderDisplayName).toBe('Riley Applicant');
+    await page.goto('/work/admin');
+    const priority = page.getByRole('region', { name: 'Investor admission to review' });
+    await expect(priority).toContainText('Riley Applicant · Pending admission');
+    const review = priority.getByRole('link', { name: 'Review membership' });
+    await expect(review).toHaveAttribute('href', `/work/admin/memberships/${pending.id}`);
+    const desktop = page.viewportSize();
+    await page.setViewportSize({ width: 393, height: 852 });
+    await expect(review).toBeVisible();
+    if (desktop) await page.setViewportSize(desktop);
+    await review.click();
     await page.getByLabel('Decision reason').fill('Governance reviewed this local fixture.');
     await page.getByRole('button', { name: 'Record admission' }).click();
     await expect(page.getByText('Membership decision recorded.')).toBeVisible();
@@ -189,6 +203,9 @@ test('an investor invitation needs verified acceptance before an independent adm
       data: { decision: 'admit', expectedRevision: admitted.revision - 1, reason: 'Reject the stale state.' },
     });
     expect(replay.status()).toBe(409);
+    await page.goto('/work/admin');
+    await expect(priority).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Memberships', exact: true })).toBeVisible();
   } finally {
     await recipient.close();
   }

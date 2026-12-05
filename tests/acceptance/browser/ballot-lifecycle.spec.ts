@@ -47,7 +47,7 @@ test('a supplier casts through the ballot reader, opens a private receipt, and r
     await operator.getByLabel('Voting closes', { exact: true }).fill(await browserTime(operator, 3_600_000));
     await operator.getByLabel('Effective if adopted', { exact: true }).fill(await browserTime(operator, 7_200_000));
     await operator.getByRole('button', { name: 'Open ballot', exact: true }).click();
-    await expect(operator.getByRole('heading', { name: 'Review ballot' })).toBeVisible();
+    await expect(operator.getByRole('heading', { name: 'Manage ballot' })).toBeVisible();
     const ballot = new URL(operator.url());
     const ballotId = ballot.pathname.split('/').at(-1)!;
     await signIn(supplier, ballot.pathname, 'supplier');

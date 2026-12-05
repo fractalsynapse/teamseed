@@ -1,6 +1,7 @@
 import type { Context } from 'cordis';
 import { unavailableRecord } from '../../../runtime/src/problem.ts';
 import type { OperationInput } from '../../../runtime/src/operations.ts';
+import type { LocalConfig } from '../../../runtime/src/local-config.ts';
 import type { Principal } from '../principal.ts';
 import { createAuthorityGrant, listAuthorityGrants, listAuthorityParticipantOptions, revokeAuthorityGrant } from '../authority.ts';
 import { changeIdentityConnection, listIdentityConnections } from '../identity-connections.ts';
@@ -12,7 +13,7 @@ import { requestMembership } from './requests.ts';
 
 export const membershipPlugin = {
   inject: ['teamseedOperations', 'teamseedPool'],
-  apply(ctx: Context) {
+  apply(ctx: Context, config: LocalConfig) {
     const pool = ctx.teamseedPool;
     function register(id: string, handle: (input: OperationInput, principal: Principal, now: Date, key: string) => unknown) {
       ctx.effect(() => ctx.teamseedOperations.register(id, (input, principal) => {
@@ -43,7 +44,7 @@ export const membershipPlugin = {
     register('listIdentityConnections', ({ query }, actor) => listIdentityConnections(pool, actor, query));
     const identityChanges = ['saveIdentityConnection', 'verifyIdentityConnection', 'disableIdentityConnection'] as const;
     for (const operation of identityChanges) register(operation, ({ path, body }, actor, _now, key) =>
-      changeIdentityConnection(pool, actor, String(path.connectionId), { operation, settings: body } as Parameters<typeof changeIdentityConnection>[3], key));
+      changeIdentityConnection(pool, actor, String(path.connectionId), { operation, settings: body } as Parameters<typeof changeIdentityConnection>[3], key, config));
     register('listAgentGrants', ({ query }, actor, now) => listAgentGrants(pool, actor, query, now));
     register('createAgentGrant', ({ body }, actor, now, key) => createAgentGrant(pool, actor, body as Parameters<typeof createAgentGrant>[2], key, now));
     register('revokeAgentGrant', ({ path, body }, actor, now, key) => revokeAgentGrant(pool, actor, String(path.grantId), body as Parameters<typeof revokeAgentGrant>[3], key, now));

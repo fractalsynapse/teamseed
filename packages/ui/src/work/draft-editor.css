@@ -1,6 +1,6 @@
 .draft-editor { display: grid; grid-template-columns: minmax(0, 3fr) minmax(240px, 2fr); gap: 16px; align-items: start; }
 .draft-fields, .draft-review { display: grid; gap: 14px; padding: clamp(16px, 2.2vw, 24px); border: 1px solid var(--divider); background: var(--surface); border-radius: 10px; }
-.draft-fields { min-width: 0; margin: 0; }
+.draft-fields, .draft-review { min-width: 0; margin: 0; }
 .draft-editor h2, .draft-editor p, .draft-editor ul { margin: 0; }
 .draft-editor label { display: grid; gap: 6px; font-size: .875rem; font-weight: 650; }
 .draft-editor select, .draft-editor input, .draft-editor textarea { width: 100%; min-width: 0; min-height: 44px; padding: 8px 10px; font: inherit; font-weight: 400; color: var(--text); background: var(--surface); border: 1px solid var(--control-border); border-radius: 6px; }
@@ -14,6 +14,7 @@
 .section-tools details { padding-top: 9px; }
 .section-tools summary, .draft-target summary { cursor: pointer; font-weight: 650; }
 .section-tools button { display: block; min-height: 36px; color: var(--link); background: transparent; border: 0; text-align: start; }
+.add-draft-section { justify-self: start; color: var(--link); background: transparent; border: 0; padding: 0; text-decoration: underline; }
 .draft-target { padding: 16px; background: var(--positive-tint); border-radius: 6px; }
 .draft-fields .confirm-base { display: flex; align-items: center; gap: 8px; }
 .draft-fields .confirm-base input { width: auto; min-height: 0; }

@@ -161,9 +161,11 @@ test('a sandbox decision records the tally under its pinned rule and leaves the 
     assert.match(sandbox.blockers.join(' '), /sandbox/);
     const decisionPreview = await createPublicationPreview(pool, operator, { source: { kind: 'decision', decisionId: adopted.id }, slug: 'supplier-decision' }, randomUUID(), effective);
     assert.equal(decisionPreview.canPublish, true);
+    assert.equal(decisionPreview.edition.editionNumber, null);
     assert.deepEqual(decisionPreview.edition.links, []);
     const publicDecision = await publishEdition(pool, operator, decisionPreview.id, { digest: decisionPreview.digest }, randomUUID(), effective);
     assert.equal(publicDecision.edition.versionId, null);
+    assert.equal(publicDecision.edition.editionNumber, null);
     assert.match(publicDecision.edition.bodyMarkdown, /Outcome: Adopted/);
     assert.doesNotMatch(publicDecision.edition.bodyMarkdown, /classTallies|employee-member|multi-member/);
     const document = await createPublicationPreview(pool, operator, { source: { kind: 'document', documentId: strategy.documentId, versionId: candidateVersionId },

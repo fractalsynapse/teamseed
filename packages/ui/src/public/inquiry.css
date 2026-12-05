@@ -3,7 +3,10 @@
 .inquiry-form input, .inquiry-form select, .inquiry-form textarea { width: 100%; min-height: 44px; padding: 9px 10px; border: 1px solid var(--control-border); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; font-weight: 400; }
 .inquiry-form textarea { resize: vertical; }
 .inquiry-form [aria-invalid] { border-color: var(--error-text); }
-.inquiry-form [role='alert'], .inquiry-field-error { color: var(--error-text); }
+.inquiry-field-error { color: var(--error-text); }
+.inquiry-warning { padding: 12px; border-radius: 6px; color: var(--attention-text); background: var(--attention-tint); }
+.inquiry-warning strong { display: block; margin-bottom: 4px; }
+.inquiry-sending { color: var(--secondary); }
 .inquiry-form button { justify-self: start; font: inherit; font-weight: 650; cursor: pointer; }
 .inquiry-form button.primary-action { border: 0; }
 .inquiry-contact-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }

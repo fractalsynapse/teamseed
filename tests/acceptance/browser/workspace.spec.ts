@@ -21,7 +21,13 @@ test('workspace navigation follows the compact and wide mockups while keeping Ex
   await expect(nav.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
   await nav.getByRole('link', { name: 'Knowledge', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Knowledge', exact: true })).toBeVisible();
-  if (isMobile) await expect(nav).toBeHidden();
+  await expect(header.getByRole('link', { name: /^Account for / })).toBeVisible();
+  if (isMobile) {
+    await expect(nav).toBeHidden();
+    await toggle.click();
+  }
+  await expect(nav.getByRole('link', { name: 'Governance', exact: true })).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Progress', exact: true })).toBeVisible();
 });
 
 test('Search finds an exact measure even when document editions are filtered to drafts', async ({ page }) => {
@@ -111,7 +117,7 @@ test('Search and team details apply the same visibility for a supplier', async (
   await signIn(page, '/work/search', 'supplier');
   await page.getByLabel('Search workspace').fill('supplier review handoff');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
-  await expect(page.getByText('No results match these filters.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No results match this search' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Supplier review handoff' })).toHaveCount(0);
   await page.goto('/work/teams/team_operations');
   await expect(page.getByRole('heading', { name: /Page not found/ })).toBeVisible();

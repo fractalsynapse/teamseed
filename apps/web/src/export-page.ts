@@ -15,6 +15,7 @@ export async function loadExportPage(request: Request, id: string) {
     const url = new URL(request.url);
     return { signIn: `${sitePath('sign-in')}?${new URLSearchParams({ continue: sitePath('knowledge') + url.search })}` };
   }
+  if (!create && (response.status === 403 || response.status === 404)) return { unavailableSnapshot: true };
   if (!response.ok) return { unavailable: true };
   if (!create) return { snapshot: await response.json() as KnowledgeExport };
 

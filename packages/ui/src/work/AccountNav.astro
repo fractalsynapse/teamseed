@@ -1,16 +1,11 @@
 ---
 import { sitePath } from '../../../contracts/src/site.ts';
+import './workspace-tabs.css';
 interface Props { agents?: boolean }
 const { agents } = Astro.props;
 const links = [['account', 'Overview'], ['membership-request', 'Membership'], ['notices', 'Notices'], ['invitations', 'Invitations'],
   ...(agents ? [['agent-grants', 'Agent grants']] : [])];
 ---
-<nav class="account-nav" aria-label="Account">
+<nav class="workspace-tabs" aria-label="Account">
   {links.map(([id, label]) => <a href={sitePath(id)} aria-current={Astro.url.pathname === sitePath(id) ? 'page' : undefined}>{label}</a>)}
 </nav>
-
-<style>
-  .account-nav { display: flex; gap: 20px; flex-wrap: wrap; border-bottom: 1px solid var(--divider); margin-bottom: 20px; }
-  a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; text-decoration: none; border-bottom: 3px solid transparent; }
-  a[aria-current] { border-color: var(--primary); }
-</style>

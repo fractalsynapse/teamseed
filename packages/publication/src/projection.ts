@@ -32,7 +32,7 @@ export async function renderPublicationSource(db: Executor, actor: Principal, in
     if (row.effective_at) body.push(`## Effective date\n\n${row.effective_at.toISOString()}.`);
     // The preview includes public-safe decision facts. Chamber tallies remain in the authorized decision reader.
     const projection: ProjectionInput = {
-      source, edition: { kind: 'decision', slug, versionId: null, documentType: null, title, summary,
+      source, edition: { kind: 'decision', slug, versionId: null, editionNumber: null, documentType: null, title, summary,
         bodyMarkdown: body.join('\n\n'), ...publicEditionPaths(slug, null) },
       targets: row.adopted_version_id ? [{ kind: 'document', id: row.document_id, versionId: row.adopted_version_id }] : [],
     };
@@ -55,7 +55,7 @@ export async function renderPublicationSource(db: Executor, actor: Principal, in
   const pin = authoredParent(version);
   const parent = pin ? trackable(pin)[0] : undefined;
   const projection: ProjectionInput = {
-    source, edition: { kind: 'document', slug, versionId: version.id, documentType: book.document_type, title, summary, bodyMarkdown,
+    source, edition: { kind: 'document', slug, versionId: version.id, editionNumber: version.number, documentType: book.document_type, title, summary, bodyMarkdown,
       ...publicEditionPaths(slug, version.id), ...(successCriterion ? { successCriterion } : {}) },
     targets: [...links.flatMap(({ target }) => trackable(target)),
       ...(version.decisionId ? [{ kind: 'decision' as const, id: version.decisionId }] : [])], ...(parent ? { parent } : {}),

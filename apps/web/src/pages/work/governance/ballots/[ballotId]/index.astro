@@ -29,29 +29,32 @@ const csrf = csrfForRequest(Astro.request) ?? '';
 const bind = (operation: string) => expandPath(apiEndpoint(operation), { ballotId });
 const decisionPath = ballot.decisionId ? sitePath('decision', { decisionId: ballot.decisionId }) : undefined;
 const proposalPath = sitePath('proposal', { proposalId: ballot.proposalId });
+const managing = Boolean(electorate) && (ballot.state === 'open' || ballot.state === 'scheduled');
+const title = finalizationPreview ? 'Review finalization' : managing ? 'Manage ballot' : 'Review ballot';
 ---
-<ProposalLayout title="Review ballot" displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="ballots">
+<ProposalLayout {title} displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="ballots">
   <header slot="header" class="proposal-header">
     <a href={sitePath('ballots')}>← Ballots</a>
-    <h1>Review ballot</h1>
+    <h1>{title}</h1>
     <p>{candidate.title} · Candidate v{candidate.number} · {ballot.state === 'scheduled' ? `Opens ${membershipTime(ballot.opensAt)}` : `Closes ${membershipTime(ballot.closesAt)}`}</p>
     <span class="proposal-status">{ballotLabels[ballot.state]}</span>
     {ballot.mode === 'sandbox' && <span class="proposal-status">Sandbox</span>}
   </header>
   <div class="ballot-grid">
-    <section class="proposal-panel subject" aria-label="What you’re voting on">
-      <h2>What you’re voting on</h2>
+    <section class="proposal-panel subject" aria-label={managing ? 'Pinned candidate' : 'What you’re voting on'}>
+      <h2>{managing ? 'Pinned candidate' : 'What you’re voting on'}</h2>
       <div class="candidate"><strong><a href={candidate.path}>{candidate.title} · v{candidate.number}</a></strong><p>{candidate.summary}</p></div>
       <div class="proposal-views"><a href={`${candidate.path}?tab=changes`}>Review document changes</a>
         <a href={proposalDiscussionPath(ballot.proposalId, candidate.id)}>Read arguments for and against</a></div>
     </section>
-    <section class="proposal-panel voting" aria-label="Your vote">
+    {managing && electorate && <div class="managed-electorate"><ElectorateSummary {electorate} /></div>}
+    {(!managing || detail.slots.length > 0) && <section class="proposal-panel voting" aria-label="Your vote">
       <h2>Your vote</h2>
       <BallotVote client:load {detail} endpoint={bind('castVote')} {csrf} receiptTemplate={sitePath('vote-receipt', { ballotId, receiptId: 'RECEIPT_ID' })} />
       {decisionPath && <a href={decisionPath}>Read the decision</a>}
-    </section>
+    </section>}
     <div class="policy"><VotingPolicySummary title="How votes count" rules={policy.rules} stateLabel={policy.title} exactPath={policy.path} /></div>
-    {electorate && <ElectorateSummary {electorate} />}
+    {!managing && electorate && <ElectorateSummary {electorate} />}
     {finalizationPreview && <>
       <VotingTallies title="Frozen tally" tally={finalizationPreview} />
       <section class="proposal-panel" aria-label="Review finalization">
@@ -72,6 +75,7 @@ const proposalPath = sitePath('proposal', { proposalId: ballot.proposalId });
 <style>
   .ballot-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; align-items: start; }
   .policy { grid-column: 1; }
+  .managed-electorate { grid-column: 2; grid-row: span 2; }
   h2 { margin-top: 0; }
   .candidate { padding: 14px; background: var(--positive-tint); border-radius: 8px; }
   .candidate p { margin-bottom: 0; }
@@ -79,5 +83,8 @@ const proposalPath = sitePath('proposal', { proposalId: ballot.proposalId });
   .voting :global(.capacity) { display: flex; padding: 12px; border: 1px solid var(--control-border); border-radius: 6px; margin-top: 8px; align-items: start; }
   .voting :global(.capacity input) { width: auto; min-height: 0; }
   .voting :global(.capacity span) { display: block; }
+  .voting :global(.vote-recorded) { padding: 14px; margin-top: 12px; border-radius: 8px; background: var(--positive-tint); }
+  .voting :global(.vote-recorded h3) { margin: 0 0 8px; }
+  .voting :global(.vote-recorded p) { margin: 0 0 12px; }
   @media (max-width: 850px) { .ballot-grid { display: flex; flex-direction: column; align-items: stretch; } }
 </style>

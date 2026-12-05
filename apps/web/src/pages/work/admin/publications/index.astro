@@ -1,6 +1,6 @@
 ---
 import WorkspaceLayout from '../../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
-import { PublicationSourceForm, WithdrawConfirmation } from '../../../../../../../packages/ui/src/work/PublicationControls.tsx';
+import { PublicationSourceForm, PublicationEdition } from '../../../../../../../packages/ui/src/work/PublicationControls.tsx';
 import '../../../../../../../packages/ui/src/work/publication-controls.css';
 import { sitePath } from '../../../../../../../packages/contracts/src/site.ts';
 import { expandPath } from '../../../../../../../packages/contracts/src/path.ts';
@@ -8,7 +8,7 @@ import { csrfForRequest } from '../../../../../../../packages/access/src/browser
 import type { listPublications } from '../../../../../../../packages/publication/src/publication-writes.ts';
 import { workspaceEntry } from '../../../../workspace-entry.ts';
 import { apiEndpoint, fetchOperation } from '../../../../api-client.ts';
-import { loadPublicationChoices } from '../../../../publication-client.ts';
+import { loadPublicationChoices, sourceFromSearch } from '../../../../publication-client.ts';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const entry = await workspaceEntry(Astro.request, Astro.url);
@@ -21,7 +21,8 @@ if (cursor) listing.set('cursor', cursor);
 const response = await fetchOperation(Astro.request, 'listPublications', {}, listing);
 if (!response.ok) return Astro.rewrite('/404');
 const publications: Awaited<ReturnType<typeof listPublications>> = await response.json();
-const { choices, pinned, nextCursor } = await loadPublicationChoices(Astro.request, query, publications.items);
+const choosing = query.has('source') || Boolean(sourceFromSearch(query));
+const { choices, pinned, nextCursor } = choosing ? await loadPublicationChoices(Astro.request, query, publications.items) : { choices: [] };
 const csrf = csrfForRequest(Astro.request) ?? '';
 const root = sitePath('admin-publications');
 const sourceKind = query.get('source') === 'decision' ? 'decision' : 'document';
@@ -29,42 +30,42 @@ const sourceKind = query.get('source') === 'decision' ? 'decision' : 'document';
 <WorkspaceLayout title="Publications" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
   <a href={sitePath('administration')}>← Administration</a>
   <h1>Publications</h1>
-  <section class="publication-panel" aria-labelledby="source">
+  {!choosing && <p class="publication-summary">See which editions are available on the public site.</p>}
+  {choosing ? <section class="publication-panel" aria-labelledby="source">
     <h2 id="source">Select an exact source</h2>
     {!pinned && <nav aria-label="Publication source">
-      <a href={root} aria-current={sourceKind === 'document' ? 'page' : undefined}>Documents</a>
+      <a href={`${root}?source=document`} aria-current={sourceKind === 'document' ? 'page' : undefined}>Documents</a>
       <a href={`${root}?source=decision`} aria-current={sourceKind === 'decision' ? 'page' : undefined}>Decisions</a>
     </nav>}
     {choices.length ? <PublicationSourceForm client:load {csrf} {choices} {pinned} endpoint={apiEndpoint('createPublicationPreview')}
       previewLink={sitePath('publication-preview', { previewId: 'preview-placeholder' })} />
       : <p>No eligible source is available here.</p>}
     {nextCursor && <a href={`${root}?${new URLSearchParams({ source: sourceKind, sourceCursor: nextCursor })}`}>More sources</a>}
-  </section>
-  <section class="publication-panel" aria-labelledby="editions">
-    <h2 id="editions">Published editions</h2>
+    <a href={root}>Back to publications</a>
+  </section> : <section class="publication-panel" aria-labelledby="editions">
+    <header><div><h2 id="editions">Published editions</h2><p>Each title opens the exact edition a visitor can cite.</p></div>
+      <a href={`${root}?source=document`} class="secondary-action">New preview</a></header>
     {publications.items.length ? <ul>{publications.items.map((record) => <li>
-      <h3>{record.edition.title}</h3>
-      <p>{record.state === 'withdrawn' ? 'Withdrawn' : 'Published'} · <time datetime={record.edition.publishedAt}>{record.edition.publishedAt.slice(0, 10)}</time></p>
-      {record.state === 'published' ? <a href={record.edition.editionPath}>Open public edition</a> : <code>{record.edition.editionPath}</code>}
-      {record.state === 'published' && entry.account?.capabilities.includes('publication:withdraw') &&
-        <WithdrawConfirmation client:load {csrf} endpoint={expandPath(apiEndpoint('withdrawEdition'), { publicationId: record.id })}
-          versionId={record.edition.versionId} affectedPath={record.edition.editionPath} />}
+      <PublicationEdition client:load {record} {csrf} endpoint={entry.account?.capabilities.includes('publication:withdraw')
+        ? expandPath(apiEndpoint('withdrawEdition'), { publicationId: record.id }) : undefined} />
     </li>)}</ul> : <p>No operator publications yet.</p>}
     {(cursor || publications.nextCursor) && <nav aria-label="Publication pages">
       {cursor && <a href={root}>First page</a>}
       {publications.nextCursor && <a href={`${root}?${new URLSearchParams({ cursor: publications.nextCursor })}`}>Next page</a>}
     </nav>}
-  </section>
+  </section>}
 </WorkspaceLayout>
 
 <style>
-  .publication-panel { max-width: 64rem; border: 1px solid var(--divider); border-radius: 10px; padding: clamp(16px, 3vw, 30px); background: var(--surface); margin-bottom: 20px; }
-  .publication-panel h2, .publication-panel h3 { margin-block: 0 8px; }
+  .publication-panel { border: 1px solid var(--divider); border-radius: 10px; padding: clamp(16px, 3vw, 30px); background: var(--surface); margin-bottom: 20px; }
+  .publication-panel h2, .publication-panel :global(h3) { margin-block: 0 8px; }
+  .publication-panel header { display: flex; justify-content: space-between; align-items: start; gap: 12px; flex-wrap: wrap; }
+  .publication-panel header p { margin: 0; }
   .publication-panel nav { display: flex; flex-wrap: wrap; gap: 16px; }
   .publication-panel a[aria-current] { font-weight: 700; }
   .publication-panel ul { padding: 0; list-style: none; }
   .publication-panel li { border-top: 1px solid var(--divider); padding-block: 15px; }
-  .publication-panel p { color: var(--secondary); }
-  .publication-panel code { overflow-wrap: anywhere; }
+  .publication-summary, .publication-panel :global(p) { color: var(--secondary); }
+  .publication-panel :global(code) { overflow-wrap: anywhere; }
   .publication-panel :global(summary) { margin-top: 8px; color: var(--link); cursor: pointer; width: fit-content; padding-block: 8px; }
 </style>

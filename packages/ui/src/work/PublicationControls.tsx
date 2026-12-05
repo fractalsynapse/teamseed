@@ -35,40 +35,62 @@ export function PublicationSourceForm({ csrf, endpoint, previewLink, choices, pi
   </form>;
 }
 
-export function PublishConfirmation({ csrf, endpoint, digest }: { csrf: string; endpoint: string; digest: string }) {
+export function PublishConfirmation({ csrf, endpoint, digest, fresh }: { csrf: string; endpoint: string; digest: string; fresh: string }) {
   const request = useBrowserOperation(csrf);
   const [receipt, setReceipt] = useState<PublishedRecord>();
-  if (receipt) return <section className="publication-form" aria-label="Publication confirmed">
-    <p role="status">Edition published.</p><a className="primary-action" href={receipt.edition.editionPath}>Open public edition</a>
-    <CopyCitation citation={new URL(receipt.edition.editionPath, window.location.origin).href} />
+  if (receipt) return <section className="preview-status ready" aria-label="Publication confirmed">
+    <h2 role="status">Edition published.</h2>
+    <div className="publication-actions">
+      <a className="primary-action" href={receipt.edition.editionPath}>Open public edition</a>
+      <CopyCitation citation={new URL(receipt.edition.editionPath, window.location.origin).href} />
+    </div>
   </section>;
-  return <form className="publication-form" onSubmit={(event) => {
-    event.preventDefault();
-    void request.submit<PublishedRecord>(endpoint, { digest }, setReceipt);
-  }}>
-    <button type="submit" className="primary-action" disabled={request.busy}>Publish edition</button>
-    {request.error && <p role="alert">{request.error}</p>}
-  </form>;
+  if (request.failureStatus === 409) return <section className="preview-status waiting" aria-label="Review a fresh preview">
+    <div><h2>Review a fresh preview</h2><p role="alert">{request.error}</p></div>
+    <a className="primary-action" href={fresh}>Create fresh preview</a>
+  </section>;
+  return <section className="preview-status ready" aria-label="Ready to publish">
+    <div><h2>Ready to publish</h2><p>Review the exact text, public address, and related links before publishing.</p></div>
+    <form className="publication-form" onSubmit={(event) => {
+      event.preventDefault();
+      void request.submit<PublishedRecord>(endpoint, { digest }, setReceipt);
+    }}>
+      <button type="submit" className="primary-action" disabled={request.busy}>Publish edition</button>
+      {request.error && <p role="alert">{request.error}</p>}
+    </form>
+  </section>;
 }
 
-export function WithdrawConfirmation({ csrf, endpoint, versionId, affectedPath }: {
-  csrf: string; endpoint: string; versionId: string | null; affectedPath: string;
+export function PublicationEdition({ record, csrf, endpoint }: {
+  record: PublishedRecord; csrf: string; endpoint?: string;
 }) {
   const request = useBrowserOperation(csrf);
   const [reason, setReason] = useState('');
-  const [withdrawn, setWithdrawn] = useState(false);
-  if (withdrawn) return <p role="status">Edition withdrawn.</p>;
-  return <details>
-    <summary>Withdraw edition</summary>
-    <form className="publication-form" onSubmit={(event) => {
-      event.preventDefault();
-      void request.submit<PublishedRecord>(endpoint, { versionId, reason }, () => setWithdrawn(true));
-    }}>
-      <p><strong>Exact public address</strong> <code>{affectedPath}</code></p>
-      <p>If this is the latest publication, its current address will also become unavailable.</p>
-      <label>Reason for withdrawal <textarea rows={3} required maxLength={8000} value={reason} onChange={(event) => setReason(event.target.value)} /></label>
-      <button type="submit" className="secondary-action" disabled={request.busy || !reason.trim()}>Confirm withdrawal</button>
-      {request.error && <p role="alert">{request.error}</p>}
-    </form>
-  </details>;
+  const [receipt, setReceipt] = useState<PublishedRecord>();
+  const { edition, state } = receipt ?? record;
+  const published = state === 'published';
+  const date = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(edition.publishedAt));
+  return <>
+    <div className="publication-edition">
+      <div>
+        <h3>{published ? <a href={edition.editionPath}>{edition.title}</a> : edition.title}</h3>
+        <p>Published <time dateTime={edition.publishedAt}>{date}</time></p>
+      </div>
+      <span className="publication-badge" data-state={state}>{published ? 'Published' : 'Withdrawn'}</span>
+    </div>
+    {receipt && <p role="status">Edition withdrawn.</p>}
+    {published && endpoint && <details className="withdraw-edition">
+      <summary>Withdraw edition</summary>
+      <form className="publication-form" onSubmit={(event) => {
+        event.preventDefault();
+        void request.submit<PublishedRecord>(endpoint, { versionId: edition.versionId, reason }, setReceipt);
+      }}>
+        <p><strong>Exact public address</strong> <code>{edition.editionPath}</code></p>
+        <p>If this is the latest publication, its current address will also become unavailable.</p>
+        <label>Reason for withdrawal <textarea rows={3} required maxLength={8000} value={reason} onChange={(event) => setReason(event.target.value)} /></label>
+        <button type="submit" className="withdraw-action" disabled={request.busy || !reason.trim()}>Confirm withdrawal</button>
+        {request.error && <p role="alert">{request.error}</p>}
+      </form>
+    </details>}
+  </>;
 }

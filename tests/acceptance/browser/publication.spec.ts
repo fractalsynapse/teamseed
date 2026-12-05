@@ -5,10 +5,10 @@ import { signIn } from './sign-in.ts';
 test('the operator reviews the same exact edition a visitor reads and withdraws it with a reason', async ({ page, browser, baseURL }, info) => {
   const fixture = info.project.name === 'mobile' ? {
     document: 'doc_fractal_synapse_bylaws', version: 'ver_fractal_synapse_bylaws_1',
-    title: 'Fractal Synapse bylaws', exactSection: 'Membership', slug: 'browser-cooperative-bylaws',
+    title: 'Fractal Synapse bylaws', exactSection: 'Membership', slug: 'browser-cooperative-bylaws', number: 1,
   } : {
     document: 'doc_supplier_onboarding', version: 'ver_supplier_onboarding_3',
-    title: 'Supplier onboarding', exactSection: 'Onboarding commitment', slug: 'browser-supplier-onboarding',
+    title: 'Supplier onboarding', exactSection: 'Onboarding commitment', slug: 'browser-supplier-onboarding', number: 3,
   };
   const privatePath = `/work/knowledge/${fixture.document}/versions/${fixture.version}`;
   await signIn(page, privatePath, 'operator');
@@ -19,6 +19,9 @@ test('the operator reviews the same exact edition a visitor reads and withdraws 
   await expect(page).toHaveURL(/\/work\/admin\/publications\/previews\/preview_/);
   const reviewed = page.getByRole('region', { name: 'What visitors will read' });
   await expect(reviewed.getByRole('heading', { name: fixture.title })).toBeVisible();
+  const editionLabel = `Edition ${fixture.number}`;
+  await expect(reviewed.getByText(editionLabel, { exact: true })).toBeVisible();
+  await expect(page.getByText('Exact public address', { exact: true }).locator('..').getByText(editionLabel, { exact: true })).toBeVisible();
   const text = await reviewed.getByRole('article').innerText();
   const previewPath = new URL(page.url()).pathname;
 
@@ -31,22 +34,34 @@ test('the operator reviews the same exact edition a visitor reads and withdraws 
     expect((await visitor.goto(publicPath))?.status()).toBe(404);
     await page.getByRole('button', { name: 'Publish edition', exact: true }).click();
     await expect(page.getByRole('region', { name: 'Publication confirmed' }).getByRole('status').filter({ hasText: 'Edition published.' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Ready to publish' })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Open public edition' })).toHaveAttribute('href', exactPath);
     const open = await visitor.goto(exactPath);
     expect(open?.status()).toBe(200);
     expect(open?.headers()['cache-control']).toBe('no-store');
     await expect(visitor.getByRole('heading', { level: 1, name: fixture.title })).toBeVisible();
+    await expect(visitor.getByText(editionLabel, { exact: true })).toBeVisible();
+    await expect(visitor.getByRole('region', { name: 'Cite this edition' })).toContainText(`${editionLabel}. Published`);
     await expect(visitor.getByRole('article')).toHaveText(text.replace(/\s+/g, ' ').trim());
+    await visitor.goto(publicPath);
+    await expect(visitor.getByText(editionLabel, { exact: true })).toBeVisible();
+    await visitor.goto(`/record?q=${encodeURIComponent(fixture.title)}`);
+    await expect(visitor.getByRole('link', { name: `Read edition ${fixture.number} of ${fixture.title}` })).toHaveAttribute('href', exactPath);
+    await visitor.goto(exactPath);
     if (info.project.name === 'mobile') await visitor.locator('summary').filter({ hasText: /^Contents$/ }).click();
     await visitor.getByRole('navigation', { name: 'Contents' }).getByRole('link', { name: fixture.exactSection, exact: true }).click();
     await expect(visitor).toHaveURL(new RegExp(`#${fixture.exactSection.toLowerCase().replaceAll(' ', '-')}$`));
 
     await page.getByRole('link', { name: '← Publications', exact: true }).click();
+    await expect(page.getByRole('link', { name: 'New preview' })).toBeVisible();
     const edition = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: fixture.title, exact: true }) });
+    await expect(edition.getByRole('link', { name: fixture.title, exact: true })).toHaveAttribute('href', exactPath);
     await edition.getByText('Withdraw edition', { exact: true }).click();
     await edition.getByLabel('Reason for withdrawal').fill('Testing the exact visitor withdrawal path.');
     await edition.getByRole('button', { name: 'Confirm withdrawal' }).click();
     await expect(edition.getByRole('status')).toHaveText('Edition withdrawn.');
+    await expect(edition.getByRole('link', { name: fixture.title, exact: true })).toHaveCount(0);
+    await expect(edition.getByText('Withdrawn', { exact: true })).toBeVisible();
     for (const path of [exactPath, publicPath]) expect((await visitor.goto(path))?.status()).toBe(404);
     await visitor.goto(`/record?q=${encodeURIComponent(fixture.title)}`);
     await expect(visitor.getByRole('status')).toHaveText('No public documents match this search.');
@@ -95,7 +110,7 @@ test('a visitor filters a large shelf and follows its in-card goal to the criter
     await visitor.getByRole('combobox', { name: 'Shelf', exact: true }).selectOption('strategy');
     await visitor.getByRole('combobox', { name: 'Objective', exact: true }).selectOption('browser-supplier-participation');
     await visitor.getByRole('combobox', { name: 'Goal', exact: true }).selectOption('browser-supplier-goal');
-    await visitor.getByRole('button', { name: 'Find documents' }).click();
+    await visitor.getByRole('button', { name: 'Search', exact: true }).click();
     const shelf = visitor.getByRole('region', { name: 'Strategies', exact: true });
     await expect(shelf.getByRole('article')).toHaveCount(30);
     const first = shelf.getByRole('article').first();

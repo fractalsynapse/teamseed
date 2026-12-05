@@ -16,7 +16,7 @@ const response = await fetchOperation(Astro.request, 'getPublicSite');
 const summary = response.ok ? (await response.json()).summary : corporateSummary;
 ---
 <PublicLayout title="Build on technology you can own">
-  <section class="editorial-section editorial-split">
+  <section class="editorial-section editorial-split home-hero">
     <div>
       <h1 class="editorial-title">Build on technology <strong>you can own.</strong></h1>
       <p class="editorial-lede">{summary}</p>
@@ -57,7 +57,9 @@ const summary = response.ok ? (await response.json()).summary : corporateSummary
 </PublicLayout>
 
 <style>
-  h1 strong { color: var(--primary); }
+  .home-hero { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+  .home-hero h1 { max-width: 11ch; }
+  .home-hero h1 strong { display: block; color: var(--primary); }
   .stakeholder-row { grid-template-columns: minmax(230px, 2fr) minmax(0, 3fr); }
   .section-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 20px; }
   .member-value { border-top: 3px solid var(--primary); }
@@ -65,5 +67,8 @@ const summary = response.ok ? (await response.json()).summary : corporateSummary
   .governance-flow { color: var(--surface); background: linear-gradient(130deg, #172e24, #204131); border-radius: 12px; padding: clamp(20px, 4vw, 48px); margin-bottom: 24px; }
   .governance-flow h3 { font-size: 1.5rem; }
   .feedback { padding: 16px; border: 1px solid #7ca793; border-radius: 6px; background: #254738; }
-  @media (max-width: 760px) { .stakeholder-row { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 760px) {
+    .home-hero, .stakeholder-row { grid-template-columns: minmax(0, 1fr); }
+    .home-hero { row-gap: 28px; }
+  }
 </style>
