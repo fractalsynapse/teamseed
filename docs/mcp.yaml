@@ -1,6 +1,6 @@
 # Design draft. Teamseed MCP catalog bound to the reviewed OpenAPI operations.
 contract: teamseed.mcp
-version: 0.2.0-draft
+version: 0.3.0-draft
 governanceRef: sitemap.yaml#/governance
 sources: [design.md, workflows.md]
 specification: {protocolVersion: '2026-07-28', tools: 'https://modelcontextprotocol.io/specification/2026-07-28/server/tools',
@@ -70,6 +70,8 @@ knowledgeExport:
     each complete book, its effective date, and exact edition citation. Calculate sha256 over the saved Markdown
     bytes as lowercase unprefixed hex. Keep the completed pack for the lifetime of its workspace. New editions,
     title or rendering changes, subsequent exports, and changes in access leave the saved pack intact.
+    Include eligible goal books with the success criterion saved on each exact edition. Resolve authorized OGSM
+    relationships from the included edition set at the cutoff and keep those citations fixed in the saved file.
   retry: >-
     Normalize selected document IDs as a set. An equivalent authorized replay with the same idempotency key
     recovers the saved receipt and cutoff, including after a lost reply. A different selection with the same key
@@ -138,7 +140,7 @@ resourcePolicy: >-
   named schema. Avoid reusable caches for protected resource contents.
 tools:
   teamseed_search_knowledge:
-    description: Find documents and their effective version references
+    description: Find documents and their edition references by text, document type, objective, or goal
     audience: product
     operationId: listDocuments
     phase: knowledge
@@ -147,17 +149,23 @@ tools:
     inputSchema:
       type: object
       additionalProperties: false
-      required: [query]
+      anyOf:
+      - required: [query]
+      - required: [types]
+      - required: [objectiveId]
+      - required: [goalId]
       properties:
         query: {type: string, minLength: 1, maxLength: 200}
-        types: {type: array, items: {$ref: openapi.yaml#/components/schemas/DocumentType}, minItems: 1, maxItems: 7,
+        types: {type: array, items: {$ref: openapi.yaml#/components/schemas/DocumentType}, minItems: 1, maxItems: 8,
           uniqueItems: true}
         teamId: {$ref: openapi.yaml#/components/schemas/Id}
         edition: {$ref: openapi.yaml#/components/schemas/EditionFilter}
+        objectiveId: {$ref: openapi.yaml#/components/schemas/Id}
+        goalId: {$ref: openapi.yaml#/components/schemas/Id}
         cursor: {$ref: openapi.yaml#/components/schemas/Cursor}
         limit: {type: integer, minimum: 1, maximum: 100, default: 30}
     argumentBindings: {query: 'query:q', types: 'query:types', teamId: 'query:teamId', edition: 'query:edition',
-      cursor: 'query:cursor', limit: 'query:limit'}
+      objectiveId: 'query:objectiveId', goalId: 'query:goalId', cursor: 'query:cursor', limit: 'query:limit'}
     outputSchema:
       type: object
       oneOf:
@@ -175,7 +183,7 @@ tools:
           problem: {$ref: openapi.yaml#/components/schemas/Problem}
     uiRoute: knowledge
   teamseed_get_document:
-    description: Read a document with its effective or specifically requested edition
+    description: Read a document with its effective or requested edition and authorized OGSM relationships
     audience: product
     operationId: getDocument
     phase: knowledge
@@ -238,7 +246,7 @@ tools:
           problem: {$ref: openapi.yaml#/components/schemas/Problem}
     uiRoute: document
   teamseed_get_document_version:
-    description: Read a specific immutable edition
+    description: Read a specific immutable edition, including its saved goal criterion and authorized exact links
     audience: product
     operationId: getDocumentVersion
     phase: knowledge
@@ -491,7 +499,7 @@ tools:
           problem: {$ref: openapi.yaml#/components/schemas/Problem}
     uiRoute: knowledge
   teamseed_draft_document:
-    description: Create a draft document identity
+    description: Create a draft document identity, including a goal
     audience: product
     operationId: createDocument
     phase: knowledge
@@ -530,7 +538,8 @@ tools:
           problem: {$ref: openapi.yaml#/components/schemas/Problem}
     uiRoute: document-new
   teamseed_draft_version:
-    description: Save an immutable candidate version, including proposed measure target changes for a strategy
+    description: >-
+      Save an immutable candidate version, including goal criteria, primary parent links, and strategy target changes.
     audience: product
     operationId: createDocumentVersion
     phase: knowledge
@@ -547,6 +556,7 @@ tools:
         bodyMarkdown: {$ref: openapi.yaml#/components/schemas/Markdown}
         summary: {$ref: openapi.yaml#/components/schemas/Explanation}
         links: {type: array, items: {$ref: openapi.yaml#/components/schemas/TypedLink}, maxItems: 100}
+        successCriterion: {$ref: openapi.yaml#/components/schemas/VersionInput/properties/successCriterion}
         measureTargetChanges:
           type: array
           items: {$ref: openapi.yaml#/components/schemas/MeasureTarget}
@@ -559,7 +569,7 @@ tools:
           pattern: ^[A-Za-z0-9_-]+$
     argumentBindings: {documentId: 'path:documentId', baseVersionId: 'body:baseVersionId', title: 'body:title',
       bodyMarkdown: 'body:bodyMarkdown', summary: 'body:summary', links: 'body:links',
-      measureTargetChanges: 'body:measureTargetChanges', votingRules: 'body:votingRules',
+      successCriterion: 'body:successCriterion', measureTargetChanges: 'body:measureTargetChanges', votingRules: 'body:votingRules',
       idempotencyKey: 'header:Idempotency-Key'}
     outputSchema:
       type: object

@@ -1,11 +1,11 @@
 {
   "state": "locked",
-  "version": "0.2.0-draft",
-  "approvedRevision": "f72802550d82d55f0805ce4dddd5d7c2873868cd",
-  "approval": "The Teamseed maintainer approved this exact knowledge export and observation contract revision for PR #6 and directed that it be merged into staging.",
+  "version": "0.3.0-draft",
+  "approvedRevision": "709936ce4265a5a59098e072c7565a03bf14708a",
+  "approval": "The Teamseed maintainer approved this exact OGSM goal contract revision and directed that it be merged into staging.",
   "files": {
-    "docs/sitemap.yaml": "58ea7cdf5cb69739f8cafb139cb9a07eda35b93ecee3a4a44c7442ce7987e025",
-    "docs/openapi.yaml": "dea1c0b6556b521accdf60180e269d34efdc9298ef6728e80753247fcad8ef8e",
-    "docs/mcp.yaml": "1f7c29b47358ac50b1ab59f43f8f8da4e075402bfa05e021c19ae7edc3cb1b63"
+    "docs/sitemap.yaml": "3e920e19f493fb909cf53c486cb9f14a2c58e35f9864b2eb7a1c7c8ce4724f04",
+    "docs/openapi.yaml": "75938088433f989926ad358e3da3633cc22ea9816755366a406f93b4e174bf01",
+    "docs/mcp.yaml": "022c79a903cd40353d37ba999440378648ad6c99d69ca72bb6f5d21d262171e6"
   }
 }
