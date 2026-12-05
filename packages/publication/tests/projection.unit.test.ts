@@ -17,9 +17,11 @@ test('public current links follow the present book and exact links follow saved 
   const goal1 = entry('goal', 'goal-book', 'goal-v1', 'goal');
   const goal2 = entry('goal', 'goal-book', 'goal-v2', 'goal');
   const strategy1 = entry('strategy', 'strategy-book', 'strategy-v1', 'strategy', parent);
+  strategy1.targets.push(parent);
   const strategy2 = entry('strategy', 'strategy-book', 'strategy-v2', 'strategy', { ...parent, versionId: 'goal-v2' });
   const snapshot = publicationSnapshot([strategy2, goal2, strategy1, goal1]);
   assert.equal(snapshot.project(strategy1, false).ogsm?.parent?.versionId, 'goal-v2');
+  assert.deepEqual(snapshot.project(strategy1, false).links, []);
   assert.deepEqual(snapshot.project(strategy1, true).ogsm?.parent, {
     slug: 'goal', title: 'goal-book', path: '/record/goal/versions/goal-v1', documentType: 'goal', versionId: 'goal-v1',
   });

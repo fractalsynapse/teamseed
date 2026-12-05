@@ -97,6 +97,7 @@ export function publicationSnapshot(entries: PublishedEntry[]) {
 
     const links = new Map<string, { title: string; path: string }>();
     for (const target of input.targets) {
+      if (input.parent && byEdition(target) === byEdition(input.parent)) continue;
       const entry = target.versionId || target.kind === 'decision' ? resolve(target, true) : resolve(target, false);
       if (!entry) continue;
       const { title, editionPath, publicPath } = entry.edition;

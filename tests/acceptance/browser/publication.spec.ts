@@ -37,7 +37,7 @@ test('the operator reviews the same exact edition a visitor reads and withdraws 
     expect(open?.headers()['cache-control']).toBe('no-store');
     await expect(visitor.getByRole('heading', { level: 1, name: fixture.title })).toBeVisible();
     await expect(visitor.getByRole('article')).toHaveText(text.replace(/\s+/g, ' ').trim());
-    if (info.project.name === 'mobile') await visitor.getByText('Contents', { exact: true }).click();
+    if (info.project.name === 'mobile') await visitor.locator('summary').filter({ hasText: /^Contents$/ }).click();
     await visitor.getByRole('navigation', { name: 'Contents' }).getByRole('link', { name: fixture.exactSection, exact: true }).click();
     await expect(visitor).toHaveURL(new RegExp(`#${fixture.exactSection.toLowerCase().replaceAll(' ', '-')}$`));
 
@@ -63,6 +63,11 @@ test('a visitor filters a large shelf and follows its in-card goal to the criter
   const csrf = await page.locator('input[name="csrf"]').inputValue();
   const headers = () => ({ 'Idempotency-Key': randomUUID(), 'X-CSRF-Token': csrf });
   async function fixture(documentId: string, versionId: string, slug: string) {
+    const existing = await page.request.get(`/api/v1/public/records/${slug}`);
+    if (existing.ok()) {
+      expect((await existing.json()).versionId).toBe(versionId);
+      return;
+    }
     const candidate = await page.request.post('/api/v1/publication-previews', { headers: headers(), data: { slug, source: { kind: 'document', documentId, versionId } } });
     expect(candidate.status()).toBe(201);
     const preview = await candidate.json();
@@ -98,7 +103,7 @@ test('a visitor filters a large shelf and follows its in-card goal to the criter
     await expect(visitor.getByRole('heading', { level: 1, name: 'Improve supplier participation' })).toBeVisible();
     await expect(visitor.getByText('Applicants receive a timely review and know who to contact during onboarding.')).toBeVisible();
     const relationships = visitor.getByRole('region', { name: 'Related governance documents' });
-    await expect(relationships.getByRole('link', { name: 'Supplier participation', exact: true })).toBeVisible();
+    await expect(relationships.getByRole('link', { name: 'Supplier participation', exact: true })).toHaveAttribute('href', '/record/browser-supplier-participation');
     await expect(relationships.getByRole('link', { name: 'Supplier strategy 32', exact: true })).toBeVisible();
     await visitor.goBack();
     await expect(visitor).toHaveURL(/goalSlug=browser-supplier-goal.*cursor=/);
