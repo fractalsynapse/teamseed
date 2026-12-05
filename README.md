@@ -1,8 +1,6 @@
 # Teamseed
 
-The [linked documents increment](docs/teamseed/linked-documents.md) includes the local sandbox and verification commands. The [contract lock](docs/contract-lock.json) records the approved implementation baseline.
-
-The [public design baseline](docs/teamseed/README.md#approved-public-design-baseline) records the approved Fractal Synapse public and anonymous authentication mockups.
+Use the [local development guide](docs/local-development.md) to start and verify the local Compose stack. The [implementation plan](docs/plan.md) and [checklist](docs/checklist.md) track the delivery sequence and acceptance evidence. The [contract lock](docs/contract-lock.json) records the approved implementation baseline, and the [design index](docs/design-index.md) connects workflows, contracts, and mockups.
 
 ## Scaffold guidance
 

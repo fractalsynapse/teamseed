@@ -1,13 +1,14 @@
 import { defineConfig } from "astro/config";
 import node from "@astrojs/node";
-import preact from "@astrojs/preact";
+import react from "@astrojs/react";
 
 const site = new URL(process.env.TEAMSEED_ORIGIN ?? "http://127.0.0.1:4321");
 
 export default defineConfig({
   output: "server",
-  adapter: node({ mode: "standalone" }),
-  integrations: [preact()],
+  srcDir: "./apps/web/src",
+  adapter: node({ mode: "middleware", staticHeaders: true }),
+  integrations: [react()],
   server: { host: "127.0.0.1" },
   security: {
     allowedDomains: [{

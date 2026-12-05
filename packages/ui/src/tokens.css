@@ -1,0 +1,36 @@
+:root {
+  --canvas: #f7f5ee;
+  --surface: #fffefa;
+  --text: #182a23;
+  --secondary: #4f6258;
+  --divider: #d7ddd4;
+  --primary: #245843;
+  --primary-hover: #1d4937;
+  --on-primary: #fffefa;
+  --link: #245843;
+  --focus: #2959a3;
+  --heading-font: 'Space Grotesk Variable', 'Geist Variable', system-ui, sans-serif;
+  font-family: 'Geist Variable', system-ui, sans-serif;
+  color: var(--text);
+  background: var(--canvas);
+}
+
+*, *::after, *::before { box-sizing: border-box; }
+body { margin: 0; }
+a { color: var(--link); text-underline-offset: .2em; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+h1, h2, h3 { font-family: var(--heading-font); line-height: 1.08; }
+
+.primary-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 6px;
+  background: var(--primary);
+  color: var(--on-primary);
+  text-decoration: none;
+  font-weight: 650;
+}
+
+.primary-action:hover { background: var(--primary-hover); }

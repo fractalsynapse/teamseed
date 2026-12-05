@@ -1,0 +1,16 @@
+title: Teamseed local identity adapter
+provider: Bundled Teamseed Keycloak realm
+interfaces:
+  checkDiscovery:
+    input: Configured canonical issuer and internal provider origin
+    result: Success when OIDC discovery advertises the expected issuer and browser origin
+    errors: Unreachable provider or an issuer mismatch keeps readiness unavailable.
+  sandboxGrantSubject:
+    input: Authorization header, exact resource audience, and expected sandbox client
+    result: Verified subject for the expected API or MCP client, if present
+    checks: Issuer, audience, signature, expiry, issued-at, subject, and authorized client
+    scope: Sandbox authentication only. Product operations require their own scoped grant checks.
+  createBrowserSessions:
+    input: Teamseed database pool and clock
+    result: Issue, resolve, and revoke opaque time-limited browser credentials
+    effects: Store the session identifier digest and derive a separate request-bound CSRF token.

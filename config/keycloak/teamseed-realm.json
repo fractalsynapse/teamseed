@@ -1,0 +1,69 @@
+{
+  "realm": "teamseed",
+  "displayName": "Fractal Synapse",
+  "enabled": true,
+  "registrationAllowed": false,
+  "resetPasswordAllowed": true,
+  "clients": [
+    {
+      "clientId": "teamseed-web",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["${TEAMSEED_ORIGIN}/auth/oidc/callback"],
+      "webOrigins": ["${TEAMSEED_ORIGIN}"],
+      "attributes": { "pkce.code.challenge.method": "S256" }
+    },
+    {
+      "clientId": "teamseed-sandbox-api",
+      "publicClient": false,
+      "secret": "${TEAMSEED_SANDBOX_API_SECRET}",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "Teamseed HTTP API audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "${TEAMSEED_ORIGIN}/api/v1",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "teamseed-sandbox-mcp",
+      "publicClient": false,
+      "secret": "${TEAMSEED_SANDBOX_MCP_SECRET}",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "Teamseed MCP resource audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "${TEAMSEED_ORIGIN}/mcp",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "employee-author",
+      "enabled": true,
+      "email": "employee-author@example.invalid",
+      "emailVerified": true,
+      "firstName": "Morgan",
+      "lastName": "Author",
+      "credentials": [{ "type": "password", "value": "local-employee-fixture", "temporary": false }]
+    }
+  ]
+}

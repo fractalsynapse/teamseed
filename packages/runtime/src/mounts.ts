@@ -1,0 +1,33 @@
+import type { Context } from 'cordis';
+
+type FetchHandler = (request: Request) => Response | Promise<Response>;
+
+export function requireServices(context: Context, dependencies: readonly string[]) {
+  for (const dependency of dependencies) {
+    if (context.get(dependency) === undefined) throw new Error(`Required gateway service ${dependency} is missing.`);
+  }
+}
+
+export function createMounts() {
+  const routes = new Map<string, FetchHandler>();
+
+  return {
+    register(path: string, handler: FetchHandler) {
+      if (routes.has(path)) throw new Error(`Gateway mount already registered at ${path}.`);
+      routes.set(path, handler);
+      return () => { routes.delete(path); };
+    },
+    match(pathname: string) {
+      let match = pathname;
+      for (;;) {
+        const handler = routes.get(match);
+        if (handler) return handler;
+        const boundary = match.lastIndexOf('/');
+        if (boundary <= 0) return undefined;
+        match = match.slice(0, boundary);
+      }
+    },
+  };
+}
+
+export type GatewayMounts = ReturnType<typeof createMounts>;

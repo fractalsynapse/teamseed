@@ -1,0 +1,11 @@
+title: Teamseed shared UI components
+components:
+  PublicLayout:
+    input: Page title and main content slot
+    output: Corporate header, primary navigation, content landmark, and footer
+  PrimaryNavigation:
+    input: Navigation label, current pathname, and ordered items with label and href
+    output: Named navigation landmark with current-page semantics
+  UnavailablePage:
+    entry: ../../../apps/web/src/pages/404.astro
+    output: Generic unavailable state with canonical public paths and HTTP 404

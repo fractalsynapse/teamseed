@@ -1,0 +1,36 @@
+# Run Teamseed locally
+
+The repository starts one Teamseed application, the bundled Keycloak realm, and PostgreSQL 18 through the root `compose.yaml`. The Teamseed and Keycloak databases have separate owners. The database stays on the Compose network, while the browser-facing ports bind to loopback. [Local delivery plan](plan.md#local-delivery-and-architecture)
+
+## Start and inspect the stack
+
+From the repository root, run the following commands. The local defaults work without an `.env` file. Copy `.env.example` to `.env` to set a different free port or local credentials before first startup.
+
+```sh
+docker compose config --quiet
+docker compose up --build --wait
+docker compose ps --all
+```
+
+The default Teamseed origin is `http://127.0.0.1:4321`. Its readiness endpoint is `/readyz`, the HTTP API runs under `/api/v1`, and the MCP endpoint is `/mcp`. The canonical provider issuer is `http://127.0.0.1:18081/realms/teamseed`. The app checks discovery over the Compose network and verifies that it advertises the canonical browser issuer.
+
+The `migrate` service should exit with status zero. To inspect startup or a failed migration, run `docker compose logs migrate app identity postgres`. Stop with `docker compose down` to retain the database volume. Repeat startup to reopen the same realm and local records. Set credentials and addresses when creating the local project, since an installed PostgreSQL database and Keycloak realm retain their current settings.
+
+The foundation uses sandbox credentials and an example realm. `employee-author` is the browser fixture from `config/keycloak/teamseed-realm.json`. The MCP bootstrap client can negotiate through the live provider. Record-level MCP grants and the Teamseed browser callback are accepted in later slices. [Fixture manifest](../fixtures/supplier-onboarding.json) · [Progress checklist](checklist.md)
+
+## Verify the foundation
+
+Run Node 24 for the test tools. Keep the development Compose project stopped if it uses the same loopback ports as this acceptance project.
+
+```sh
+npm ci
+npx playwright install chromium
+npm test
+docker compose -p teamseed-acceptance up --build --wait
+npm run test:acceptance:http
+npm run test:acceptance:browser
+docker compose -p teamseed-acceptance run --rm -e TEAMSEED_ISOLATED_ACCEPTANCE=1 app npm run test:integration
+sh tests/acceptance/compose-lifecycle.sh
+```
+
+The browser suite runs desktop and mobile Chromium profiles against the assembled stack. The HTTP suite contacts the real Hono, Keycloak, and MCP listeners. The integration tests run inside Compose against its PostgreSQL database. The lifecycle test retains the acceptance volume, then creates and removes a separate disposable project to verify a migration failure rolls back and prevents startup. Its fault scenario uses loopback ports `14321` and `18082`. If acceptance uses non-default addresses, set `TEAMSEED_ACCEPTANCE_ORIGIN` and `TEAMSEED_ACCEPTANCE_ISSUER` to match the stack. [Implementation evidence](checklist.md#evidence-and-handoffs)
