@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Teamseed product API
-  version: 0.3.0-draft
+  version: 0.4.0-draft
   summary: Target contract for public knowledge, cooperative governance, and scoped work
   description: >-
     Design draft for joint review. Teamseed is greenfield. The contract is a proposed implementation target, pending
@@ -209,6 +209,59 @@ paths:
         '404': {$ref: '#/components/responses/Hidden'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/Unavailable'}
+  /public/inquiries:
+    post:
+      operationId: submitPublicInquiry
+      summary: Record a public contact message or investor inquiry
+      description: >-
+        Accept anonymous same-origin submissions. Commit intake and delivery intent together and return a
+        receipt before attempting staff delivery. Equivalent retries return the saved receipt. A reused key
+        with changed values conflicts. Retries of staff delivery require no repeat submission. An inquiry
+        is independent from membership or admission.
+      tags: [Public]
+      security: []
+      x-phase: administration
+      x-policy: {actor: browser_context, scope: public, capability: 'public:read', effect: create}
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PublicInquiryInput'}
+      responses:
+        '201':
+          description: Durable receipt
+          headers:
+            Cache-Control: {required: true, schema: {type: string, const: 'private, no-store'}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PublicInquiryReceipt'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /public/investor-prospectus:
+    get:
+      operationId: downloadInvestorProspectus
+      summary: Download the published mini prospectus PDF
+      tags: [Public]
+      security: []
+      x-phase: administration
+      x-policy: {actor: public, scope: public, capability: 'public:read', effect: read}
+      responses:
+        '200':
+          description: Approved prospectus available without an account or inquiry
+          headers:
+            Content-Disposition: {required: true, schema: {type: string}}
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /me:
     get:
       operationId: getSession
@@ -266,6 +319,9 @@ paths:
     post:
       operationId: beginIdentityLink
       summary: Start proof of control for a second sign-in identity
+      description: >-
+        If verified provider evidence identifies an existing different participant, open or resume a recovery case
+        for separate review without moving an identity or merging participant records.
       tags: [Account]
       security:
       - {BrowserSession: []}
@@ -312,6 +368,42 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Account'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /account/identity-recoveries/{recoveryId}/proof:
+    post:
+      operationId: beginIdentityRecoveryProof
+      summary: Start fresh provider proof for one participant in a recovery case
+      description: >-
+        Only a participant already recorded on the case may start proof. The native callback consumes the
+        intent once and verifies a fresh signed identity for the same recorded participant and provider.
+        This operation does not transfer sign-in methods or reveal the other participant’s account details.
+      tags: [Account]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: account, capability: 'account:write', effect: handoff}
+      parameters:
+      - {name: recoveryId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LinkIdentityInput'}
+      responses:
+        '200':
+          description: Expiring first-party provider handoff
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IdentityHandoff'}
         '400': {$ref: '#/components/responses/Invalid'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
@@ -2663,6 +2755,87 @@ paths:
         '422': {$ref: '#/components/responses/Validation'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/identity-recoveries:
+    get:
+      operationId: listIdentityRecoveryCases
+      summary: List recovery cases in the authorized identity administrator’s scope
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: identity, capability: 'identity:admin', effect: read}
+      parameters:
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IdentityRecoveryPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/identity-recoveries/{recoveryId}:
+    get:
+      operationId: getIdentityRecoveryCase
+      summary: Read an authorized recovery review and its proof and impact status
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: identity, capability: 'identity:admin', effect: read}
+      parameters:
+      - {name: recoveryId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IdentityRecoveryCase'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/identity-recoveries/{recoveryId}/disposition:
+    post:
+      operationId: recordIdentityRecoveryDisposition
+      summary: Record the authorized disposition after reviewing a recovery case
+      description: >-
+        Require fresh recorded proof from both participants, review of affected record categories, and the
+        expected case revision. Record the administrator, selected disposition, reason, and time. Keep both
+        participant identities, their grants and memberships, and all private ballot and document records intact.
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: identity, capability: 'identity:admin', effect: bind}
+      parameters:
+      - {name: recoveryId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/IdentityRecoveryDispositionInput'}
+      responses:
+        '200':
+          description: Recorded disposition
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IdentityRecoveryCase'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /admin/audit:
     get:
       operationId: listAuditEvents
@@ -3023,6 +3196,26 @@ components:
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/PublicEditionSummary'}}
         nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+    PublicInquiryInput:
+      type: object
+      additionalProperties: false
+      required: [topic, name, email]
+      properties:
+        topic: {type: string, enum: [general, project, supplier, account_access, investor]}
+        name: {type: string, minLength: 1, maxLength: 120, pattern: '\S'}
+        email: {type: string, format: email, maxLength: 254}
+        message: {type: string, maxLength: 4000, pattern: '\S'}
+      allOf:
+      - if: {properties: {topic: {not: {const: investor}}}, required: [topic]}
+        then: {required: [message]}
+    PublicInquiryReceipt:
+      type: object
+      additionalProperties: false
+      required: [id, receivedAt]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        receivedAt: {$ref: '#/components/schemas/Timestamp'}
+      description: Evidence of durable intake with no contact data or staff delivery status.
     ContinuationInput:
       type: object
       additionalProperties: false
@@ -3055,6 +3248,55 @@ components:
         revision: {$ref: '#/components/schemas/Revision'}
         updatedAt: {$ref: '#/components/schemas/Timestamp'}
         nextPath: {anyOf: [{$ref: '#/components/schemas/SitePath'}, {type: 'null'}]}
+        source: {$ref: '#/components/schemas/MembershipSource'}
+        effectiveAt:
+          description: Authoritative instant at which membership took effect. Retain it after revocation.
+          anyOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]
+        pendingSince:
+          description: Instant this holding entered its current admission review, if pending.
+          anyOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]
+        activity: {$ref: '#/components/schemas/PlatfolioMembershipActivity'}
+    MembershipSource: {type: string, enum: [platfolio, employee_system, investor_admission]}
+    MembershipActivityMoney:
+      type: object
+      additionalProperties: false
+      required: [amount, currency]
+      properties:
+        amount: {type: string, pattern: '^-?(0|[1-9][0-9]*)(\.[0-9]+)?$', maxLength: 40}
+        currency: {type: string, pattern: '^[A-Z]{3}$'}
+    PlatfolioActivityStatus:
+      type: object
+      additionalProperties: false
+      required: [state, checkedAt]
+      properties:
+        state: {type: string, enum: [unlinked, syncing, current, delayed, verification_required]}
+        checkedAt: {anyOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]}
+      description: Most recent authorized Platfolio sync status. A failure retains prior verified data.
+    PlatfolioMembershipActivity:
+      type: object
+      additionalProperties: false
+      required: [sync, periodStart, asOf, netSpend, netIncome, publicContributions, level]
+      properties:
+        sync: {$ref: '#/components/schemas/PlatfolioActivityStatus'}
+        periodStart: {anyOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]}
+        asOf:
+          description: Cutoff of the last verified source snapshot, distinct from the last sync attempt.
+          anyOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]
+        netSpend: {anyOf: [{type: array, items: {$ref: '#/components/schemas/MembershipActivityMoney'}}, {type: 'null'}]}
+        netIncome: {anyOf: [{type: array, items: {$ref: '#/components/schemas/MembershipActivityMoney'}}, {type: 'null'}]}
+        publicContributions: {anyOf: [{type: integer, minimum: 0}, {type: 'null'}]}
+        level: {anyOf: [{$ref: '#/components/schemas/MembershipLevel'}, {type: 'null'}]}
+      description: Role-scoped, source-qualified totals for the holding. Null denotes unavailable or inapplicable evidence.
+    MembershipLevel:
+      type: object
+      additionalProperties: false
+      required: [id, label, policyVersionId, effectiveAt]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        label: {$ref: '#/components/schemas/ShortText'}
+        policyVersionId: {$ref: '#/components/schemas/Id'}
+        effectiveAt: {$ref: '#/components/schemas/Timestamp'}
+      description: Effective level under an identified source mapping version. It does not assign ballot weights.
     MembershipPage:
       type: object
       additionalProperties: false
@@ -3080,8 +3322,81 @@ components:
         displayName: {$ref: '#/components/schemas/ShortText'}
         identities: {type: array, items: {$ref: '#/components/schemas/SignInLink'}}
         memberships: {type: array, items: {$ref: '#/components/schemas/Membership'}}
+        platfolioActivity: {$ref: '#/components/schemas/PlatfolioActivityStatus'}
         capabilities: {type: array, items: {$ref: '#/components/schemas/Capability'}}
         nextPath: {anyOf: [{$ref: '#/components/schemas/SitePath'}, {type: 'null'}]}
+        identityRecoveries: {type: array, items: {$ref: '#/components/schemas/IdentityRecoveryStatus'}}
+    IdentityRecoveryState: {type: string, enum: [proof_required, review_ready, resolved]}
+    IdentityRecoveryChoice: {type: string, enum: [keep_separate, refer_to_source]}
+    IdentityRecoveryStatus:
+      type: object
+      additionalProperties: false
+      required: [id, state, proofRequired]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        state: {$ref: '#/components/schemas/IdentityRecoveryState'}
+        proofRequired: {type: boolean, description: Whether the current participant must renew their own proof.}
+    IdentityRecoveryProof:
+      type: object
+      additionalProperties: false
+      required: [participantId, provider, verifiedAt, expiresAt]
+      properties:
+        participantId: {$ref: '#/components/schemas/Id'}
+        provider: {$ref: '#/components/schemas/SignInProvider'}
+        verifiedAt: {anyOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]}
+        expiresAt: {anyOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]}
+    IdentityRecoveryKind:
+      type: string
+      enum: [membership_and_representation, ballot_eligibility_and_receipts, authority_and_agent_grants, document_ownership]
+    IdentityRecoveryDispositionInput:
+      type: object
+      additionalProperties: false
+      required: [expectedRevision, decision, reason, reviewedCategories]
+      properties:
+        expectedRevision: {$ref: '#/components/schemas/Revision'}
+        decision: {$ref: '#/components/schemas/IdentityRecoveryChoice'}
+        reason: {$ref: '#/components/schemas/Explanation'}
+        reviewedCategories: {type: array, items: {$ref: '#/components/schemas/IdentityRecoveryKind'}, minItems: 4, maxItems: 4, uniqueItems: true}
+    IdentityRecoveryCase:
+      type: object
+      additionalProperties: false
+      required: [id, state, revision, proofs, impacts, disposition, path]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        state: {$ref: '#/components/schemas/IdentityRecoveryState'}
+        revision: {$ref: '#/components/schemas/Revision'}
+        proofs: {type: array, items: {$ref: '#/components/schemas/IdentityRecoveryProof'}, minItems: 2, maxItems: 2}
+        impacts:
+          description: Per-category presence, including when a connected source cannot currently be checked.
+          type: array
+          minItems: 4
+          maxItems: 4
+          items:
+            type: object
+            additionalProperties: false
+            required: [kind, state]
+            properties:
+              kind: {$ref: '#/components/schemas/IdentityRecoveryKind'}
+              state: {type: string, enum: [present, none, unavailable]}
+        disposition:
+          anyOf:
+          - type: 'null'
+          - type: object
+            additionalProperties: false
+            required: [decision, actorId, recordedAt, reason]
+            properties:
+              decision: {$ref: '#/components/schemas/IdentityRecoveryChoice'}
+              actorId: {$ref: '#/components/schemas/Id'}
+              recordedAt: {$ref: '#/components/schemas/Timestamp'}
+              reason: {$ref: '#/components/schemas/Explanation'}
+        path: {$ref: '#/components/schemas/SitePath'}
+    IdentityRecoveryPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/IdentityRecoveryCase'}}
+        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
     LinkIdentityInput:
       type: object
       additionalProperties: false
@@ -3165,6 +3480,15 @@ components:
         organizationId: {$ref: '#/components/schemas/Id'}
         revision: {$ref: '#/components/schemas/Revision'}
         state: {type: string, enum: [active, revoked]}
+        verifiedRole:
+          type: object
+          additionalProperties: false
+          required: [source, verifiedAt, state]
+          properties:
+            source: {$ref: '#/components/schemas/MembershipSource'}
+            verifiedAt: {$ref: '#/components/schemas/Timestamp'}
+            state: {type: string, enum: [active, revoked]}
+          description: Verified organization role used as evidence. Representation authority is evaluated separately.
     RepresentationPage:
       type: object
       additionalProperties: false
