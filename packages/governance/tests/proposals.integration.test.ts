@@ -5,7 +5,7 @@ import type { Principal } from '../../access/src/principal.ts';
 import { readBooks } from '../../knowledge/src/books.ts';
 import { createBook, createEdition } from '../../knowledge/src/drafting.ts';
 import { createPool } from '../../runtime/src/postgres.ts';
-import { listProposals } from '../src/proposal-lists.ts';
+import { listProposalCandidates, listProposals } from '../src/proposal-lists.ts';
 import { getProposal } from '../src/proposal-records.ts';
 import { createProposal, replaceCandidate, reviewProposal } from '../src/proposal-writes.ts';
 import { listAuditEvents } from '../src/argument-audit.ts';
@@ -56,11 +56,40 @@ test('proposal privacy precedes paging, a competing revision loses, and a stale 
     assert.equal(next.nextCursor, null);
     await assert.rejects(listProposals(pool, member, { state: 'draft', limit: 1, cursor: firstPage.nextCursor }), { status: 400 });
 
+    const enteredReview = await reviewProposal(pool, author, proposal.id, { operation: 'sendProposalForReview',
+      input: { candidateVersionId: active.candidateVersionId, expectedRevision: active.revision } }, randomUUID());
+    const returned = await reviewProposal(pool, reviewer, proposal.id, { operation: 'requestProposalChanges',
+      input: { candidateVersionId: active.candidateVersionId, expectedRevision: enteredReview.revision, notes: 'Clarify the applicant follow-up.' } }, randomUUID());
     await pool.query('INSERT INTO governance_adoptions (document_id, version_id, decision_id, effective_at) VALUES ($1,$2,$3,now())',
       [documentId, version, `decision_${randomUUID()}`]);
     await assert.rejects(reviewProposal(pool, author, proposal.id, { operation: 'sendProposalForReview',
-      input: { candidateVersionId: active.candidateVersionId, expectedRevision: active.revision } }, randomUUID()), { status: 409, code: 'version_conflict' });
-    assert.equal((await getProposal(pool, author, proposal.id)).proposal.state, 'draft');
+      input: { candidateVersionId: active.candidateVersionId, expectedRevision: returned.revision } }, randomUUID()), { status: 409, code: 'version_conflict' });
+    const latest = await createEdition(pool, author, documentId, {
+      baseVersionId: version, title: 'Guide', summary: 'Use the new governing version.', links: [], bodyMarkdown: 'Offer applicants a direct contact.',
+    }, randomUUID()) as { id: string };
+    const replacement = { expectedCandidateVersionId: active.candidateVersionId, candidateVersionId: latest.id, rationale: 'Update the governing base and clarify who can help.' };
+    await assert.rejects(replaceCandidate(pool, author, proposal.id, replacement, randomUUID()), { status: 409, code: 'version_conflict' });
+    const rebase = { ...replacement, baseVersionId: version };
+    const rebaseKey = randomUUID();
+    const updated = await replaceCandidate(pool, author, proposal.id, rebase, rebaseKey);
+    assert.equal(updated.baseVersionId, version);
+    assert.equal(updated.candidateVersionId, latest.id);
+    assert.deepEqual(await replaceCandidate(pool, author, proposal.id, rebase, rebaseKey), updated);
+    const activeDetail = await getProposal(pool, author, proposal.id);
+    assert.equal(activeDetail.comparison.baseVersion?.id, version);
+    assert.equal(activeDetail.returnedComparison?.baseVersion?.id, active.candidateVersionId);
+    const historical = await getProposal(pool, author, proposal.id, active.candidateVersionId);
+    assert.equal(historical.proposal.candidateVersionId, latest.id);
+    assert.equal(historical.comparison.baseVersion, null);
+    assert.equal(historical.comparison.candidateVersion.id, active.candidateVersionId);
+    assert.deepEqual(historical.actions, []);
+    const page = await listProposalCandidates(pool, author, proposal.id, { limit: 1 });
+    assert.equal(page.items[0].versionId, latest.id);
+    assert.ok(page.nextCursor);
+    const preceding = await listProposalCandidates(pool, author, proposal.id, { limit: 1, cursor: page.nextCursor });
+    assert.equal(preceding.items[0].versionId, active.candidateVersionId);
+    assert.equal(preceding.items[0].baseVersionId, null);
+    await assert.rejects(getProposal(pool, author, proposal.id, alternatives.find((id) => id !== active.candidateVersionId)!), { status: 404 });
   } finally {
     await pool.end();
   }

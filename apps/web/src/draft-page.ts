@@ -29,15 +29,17 @@ export async function loadDraftPage(request: Request, documentId?: string, repla
   if (!parentResponse.ok) return { unavailable: true };
   const parentPage: LibraryPage = await parentResponse.json();
   const fixture = supplierFixture();
+  const governing = detail?.effectiveVersion ?? null;
 
   return { editor: {
     current: replacement ? replacement.base ?? undefined : detail?.effectiveVersion ?? undefined,
     candidate: replacement?.candidate, type: detail?.document.type, parentOptions: parentPage.items,
     measures: documentId === fixture.documents.strategy.id ? [fixture.measure] : [],
-    csrf, createPath: apiEndpoint('createDocument'), versionPath: apiEndpoint('createDocumentVersion'),
+    csrf, createPath: apiEndpoint('createDocument'), versionPath: apiEndpoint('createDocumentVersion'), documentPath: apiEndpoint('getDocument'),
     proposal: session.account?.capabilities.includes('proposals:draft') ? {
       createPath: apiEndpoint('createProposal'), replacement: replacement && {
         proposalId: replacement.proposalId, path: apiEndpoint('replaceProposalCandidate'), rationale: replacement.rationale,
+        ...(governing?.id !== replacement.base?.id ? { rebase: { governing } } : {}),
       },
     } : undefined,
   } };

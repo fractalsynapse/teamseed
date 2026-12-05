@@ -8,7 +8,7 @@ import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.t
 import { canReadProposal, canWriteProposal, isProposalAuthor, projectProposal, proposalById, type ProposalRow } from './proposal-records.ts';
 
 type NewProposal = { documentId: string; baseVersionId: string | null; candidateVersionId: string; title: string; rationale: string };
-type NewCandidate = { expectedCandidateVersionId: string; candidateVersionId: string; rationale: string };
+type NewCandidate = { expectedCandidateVersionId: string; candidateVersionId: string; baseVersionId?: string | null; rationale: string };
 type Expected = { candidateVersionId: string; expectedRevision: number };
 type Review = { operation: 'sendProposalForReview'; input: Expected } | { operation: 'openDeliberation'; input: Expected }
   | { operation: 'requestProposalChanges'; input: Expected & { notes: string } };
@@ -108,13 +108,14 @@ export async function replaceCandidate(pool: Pool, actor: Principal, id: string,
       const { snapshot, book, row } = await lockProposal(transaction, actor, id);
       if (row.state !== 'draft' && (actor.kind !== 'human' || row.state !== 'deliberation')) throw conflict('The current stage does not allow candidate replacement.');
       if (row.ballot_id || row.candidate_version_id !== input.expectedCandidateVersionId) throw conflict('Reopen the proposal and review its active candidate.');
-      verifyBase(snapshot, book, row.base_version_id);
+      const base = input.baseVersionId === undefined ? row.base_version_id : input.baseVersionId;
+      verifyBase(snapshot, book, base);
       const { edition, grant } = candidateAuthority(snapshot, actor, book, input.candidateVersionId, row.sponsor_id);
-      verifyCandidate(edition, row.base_version_id);
+      verifyCandidate(edition, base);
       const { rowCount } = await transaction.query('SELECT 1 FROM proposal_candidates WHERE proposal_id = $1 AND version_id = $2', [id, input.candidateVersionId]);
       if (rowCount) throw conflict('Choose a new saved candidate for this proposal.');
       const { rows: [updated] } = await transaction.query<ProposalRow>(`UPDATE proposals SET candidate_version_id = $2,
-        rationale = $3, revision = revision + 1 WHERE id = $1 RETURNING *`, [id, input.candidateVersionId, rationale]);
+        rationale = $3, base_version_id = $4, revision = revision + 1 WHERE id = $1 RETURNING *`, [id, input.candidateVersionId, rationale, base]);
       await recordCandidate(transaction, updated, actor, grant);
       if (updated.state === 'deliberation') await openCandidateDiscussion(transaction, updated);
       return projectProposal(updated);

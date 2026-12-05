@@ -79,8 +79,21 @@ test('a scoped agent hands the exact candidate to its sponsor and a reviewer ret
     await sponsor.goto(proposal.reviewPath);
     await expect(sponsor.getByRole('heading', { name: 'This link names a different candidate' })).toBeVisible();
     await expect(sponsor.getByRole('button', { name: 'Send for review' })).toHaveCount(0);
+    await expect(sponsor.getByRole('link', { name: /Read earlier candidate v/ })).toHaveAttribute('href', expect.stringMatching(`/${saved.id}$`));
+    const archivedReview = await client.callTool({ name: 'teamseed_get_proposal', arguments: { proposalId: proposal.id, candidateVersionId: saved.id } });
+    expect(archivedReview.structuredContent).toMatchObject({ ok: true, result: { proposal: { candidateVersionId: replacementId },
+      comparison: { candidateVersion: { id: saved.id }, baseVersion: { id: baseVersionId } }, actions: [] } });
+    const history = await client.callTool({ name: 'teamseed_list_proposal_candidates', arguments: { proposalId: proposal.id, limit: 3 } });
+    expect(history.structuredContent).toMatchObject({ ok: true, result: { items: [{ versionId: saved.id, authorId: 'sponsored-drafter', sponsorId: 'employee-author' }] } });
+    await sponsor.getByRole('link', { name: 'Candidate history' }).click();
+    await expect(sponsor.getByRole('heading', { name: 'Candidate history' })).toBeVisible();
+    await expect(sponsor.getByText('Sponsored by employee-author', { exact: false })).toBeVisible();
+    await expect(sponsor.getByRole('region', { name: 'Candidate history' }).getByRole('listitem')).toHaveCount(2);
     await sponsor.getByRole('link', { name: 'Open current candidate' }).click();
     await expect(sponsor).toHaveURL(replacementPath);
+    await expect(sponsor.getByRole('link', { name: 'Changes since returned candidate' })).toHaveAttribute('aria-current', 'page');
+    await sponsor.getByRole('link', { name: 'Compare with governing base' }).click();
+    await expect(sponsor.getByRole('link', { name: 'Compare with governing base' })).toHaveAttribute('aria-current', 'page');
     await sponsor.getByRole('button', { name: 'Send for review' }).click();
     await expect(sponsor.getByText('In review', { exact: true })).toBeVisible();
     expect((await member.request.get(versionPath(replacementId))).status()).toBe(404);

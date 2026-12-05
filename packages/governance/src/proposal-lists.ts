@@ -1,8 +1,10 @@
 import type { Principal } from '../../access/src/principal.ts';
+import { selectRecordAuthority } from '../../access/src/agent-grants.ts';
 import { membershipPage, type PageInput } from '../../access/src/membership/records.ts';
+import { proposalDiscussionPath } from '../../contracts/src/site.ts';
 import { readBooks } from '../../knowledge/src/books.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
-import { canReadProposal, canWriteProposal, isProposalAuthor, projectProposal, proposalById, selectProposals,
+import { canReadProposal, canWriteProposal, isProposalAuthor, projectProposal, readProposalContext, proposalReviewPath, selectProposals,
   type Executor, type ProposalRow, type ProposalState } from './proposal-records.ts';
 
 export async function listProposals(db: Executor, actor: Principal, input: PageInput & { state?: ProposalState; documentId?: string }, now = new Date()) {
@@ -32,11 +34,33 @@ export async function listProposals(db: Executor, actor: Principal, input: PageI
 
 type NoteRow = { id: string; candidate_version_id: string; author_id: string; notes: string; created_at: Date };
 
+type CandidateRow = { version_id: string; actor_id: string; sponsor_id: string | null; saved_at: Date; discussion_opened_at: Date | null };
+
+export async function listProposalCandidates(db: Executor, actor: Principal, id: string, input: PageInput, now = new Date()) {
+  const { snapshot, book } = await readProposalContext(db, actor, id, now);
+  const authorized = new Map(snapshot.history(book.id).map((edition) => [edition.id, edition]));
+  const discussionAuthorized = canWriteProposal(actor, book, 'arguments:read') && (!actor.grants
+    || Boolean(selectRecordAuthority(actor, 'arguments:read', book.id, book.team_id, book.visibility)));
+  const page = await membershipPage(db, actor, input, ['candidate-history', id], async (after, limit) => {
+    const { rows } = await db.query<CandidateRow>(`SELECT c.* FROM proposal_candidates c
+      LEFT JOIN proposal_candidates previous ON previous.proposal_id = $1 AND previous.version_id = $3
+      WHERE c.proposal_id = $1 AND c.version_id = ANY($2::text[]) AND (previous.version_id IS NULL OR c.revision < previous.revision)
+      ORDER BY c.revision DESC LIMIT $4`, [id, [...authorized.keys()], after, limit]);
+    return rows.map((row) => {
+      const edition = authorized.get(row.version_id)!;
+      const discussionOpened = Boolean(row.discussion_opened_at);
+      return { id: row.version_id, documentId: book.id, versionId: row.version_id, number: edition.number,
+        baseVersionId: edition.parent_version_id, savedAt: row.saved_at.toISOString(), authorId: edition.author_id ?? row.actor_id,
+        sponsorId: edition.sponsor_id ?? row.sponsor_id, discussionOpened, reviewPath: proposalReviewPath(id, row.version_id),
+        ...(discussionOpened && discussionAuthorized ? { discussionPath: proposalDiscussionPath(id, row.version_id) } : {}) };
+    });
+  });
+  return { items: page.items.map(({ id: _cursorId, ...item }) => item), nextCursor: page.nextCursor };
+}
+
 export async function listReviewNotes(db: Executor, actor: Principal, id: string, input: PageInput, now = new Date()) {
-  const row = await proposalById(db, actor.workspaceId, id);
-  const snapshot = await readBooks(db, actor, now);
-  const book = snapshot.book(row.document_id);
-  if (!canReadProposal(actor, book, row) || !(isProposalAuthor(actor, row, book) || canWriteProposal(actor, book, 'proposals:review'))) throw unavailableRecord();
+  const { row, book } = await readProposalContext(db, actor, id, now);
+  if (!(isProposalAuthor(actor, row, book) || canWriteProposal(actor, book, 'proposals:review'))) throw unavailableRecord();
   return membershipPage(db, actor, input, ['proposal-review-notes', id], async (after, limit) => {
     const { rows } = await db.query<NoteRow>(`SELECT * FROM proposal_review_notes WHERE proposal_id = $1
       AND id COLLATE "C" > $2 ORDER BY id COLLATE "C" LIMIT $3`, [id, after, limit]);

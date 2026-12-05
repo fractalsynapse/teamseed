@@ -3,6 +3,7 @@ import ProposalLayout from '../../../packages/ui/src/work/ProposalLayout.astro';
 import EditionBody from '../../../packages/ui/src/work/EditionBody.astro';
 import EditionChanges from '../../../packages/ui/src/work/EditionChanges.astro';
 import ArgumentDiscussion from '../../../packages/ui/src/work/ArgumentDiscussion.astro';
+import CandidateHistory from '../../../packages/ui/src/work/CandidateHistory.astro';
 import { RecordCommand } from '../../../packages/ui/src/work/RecordCommand';
 import { proposalStates } from '../../../packages/ui/src/work/proposal-labels.ts';
 import { membershipTime } from '../../../packages/ui/src/work/membership-labels.ts';
@@ -20,6 +21,9 @@ const { entry } = Astro.props;
 const { account, detail, review, path, full, notes, displaced, workPath, argumentsView, argumentPage, showDiscussion, cursor } = entry;
 const { earlierDiscussion, discussionCandidateId, discussionPath, currentDiscussionPath } = entry;
 const { proposal, comparison: { baseVersion, candidateVersion }, actions } = detail;
+const returnedVersion = review ? detail.returnedComparison?.baseVersion : undefined;
+const compareReturned = Boolean(returnedVersion) && !entry.governingBaseView && !full;
+const comparisonBase = compareReturned ? returnedVersion ?? null : baseVersion;
 const title = review ? 'Review proposal' : proposal.title;
 const csrf = csrfForRequest(Astro.request) ?? '';
 const endpoint = (operation: string) => expandPath(apiEndpoint(operation), { proposalId: proposal.id });
@@ -39,14 +43,20 @@ const moderation = !earlierDiscussion && account.capabilities.includes('argument
     {!earlierDiscussion && <span class="proposal-status" data-stage={proposal.state}>{proposalStates[proposal.state]}</span>}
   </header>
   <div class="proposal-detail">
-    {displaced ? <section class="proposal-panel" aria-label="Displaced review link">
+    {entry.historyView ? <CandidateHistory history={entry.history} activeId={candidateVersion.id} path={entry.historyPath} {cursor} returnPath={path} />
+      : displaced ? <section class="proposal-panel" aria-label="Displaced review link">
       <h2>This link names a different candidate</h2><p>Open the active candidate before taking action.</p>
       <a class="primary-action" href={proposal.reviewPath}>Open current candidate</a>
+      <div class="proposal-views">
+        {entry.earlierCandidate && <a href={entry.earlierCandidate.path}>Read earlier candidate v{entry.earlierCandidate.number}</a>}
+        <a href={entry.historyPath}>Candidate history</a>
+      </div>
     </section> : <>
       {!earlierDiscussion && <>
         <p><strong>Why change it?</strong> {proposal.rationale}</p>
         <p>Prepared by {candidateVersion.authorId ?? proposal.createdBy} · <time datetime={candidateVersion.createdAt}>{membershipTime(candidateVersion.createdAt)}</time></p>
       </>}
+      <p><a href={entry.historyPath}>Candidate history</a></p>
       {review && actions.includes('sendProposalForReview') && <section class="proposal-panel" aria-label="Send this candidate for review">
         <h2>Send v{candidateVersion.number} for review</h2>
         <RecordCommand client:load endpoint={endpoint('sendProposalForReview')} {csrf} input={transition} next={proposal.reviewPath} actions={[{ label: 'Send for review' }]} />
@@ -81,12 +91,13 @@ const moderation = !earlierDiscussion && account.capabilities.includes('argument
       {!argumentsView && <section class="proposal-panel" aria-label={full ? 'Full candidate document' : 'Review changes'}>
         <h2>{full ? 'Proposed document' : 'Review changes'}</h2>
         <nav class="proposal-views" aria-label="Candidate view">
-          <a href={path} aria-current={!full ? 'page' : undefined}>Changes only</a>
+          <a href={path} aria-current={!full && !entry.governingBaseView ? 'page' : undefined}>{returnedVersion ? 'Changes since returned candidate' : 'Changes only'}</a>
+          {returnedVersion && <a href={`${path}&tab=base`} aria-current={entry.governingBaseView ? 'page' : undefined}>Compare with governing base</a>}
           <a href={fullPath} aria-current={full ? 'page' : undefined}>Full document</a>
           {baseVersion && <a href={baseVersion.path}>Base · v{baseVersion.number}</a>}
           <a href={candidateVersion.path}>Candidate · v{candidateVersion.number}</a>
         </nav>
-        {full ? <EditionBody edition={candidateVersion} /> : <EditionChanges base={baseVersion} candidate={candidateVersion} />}
+        {full ? <EditionBody edition={candidateVersion} /> : <EditionChanges base={comparisonBase} candidate={candidateVersion} />}
       </section>}
       {showDiscussion && <ArgumentDiscussion page={argumentPage} listPath={discussionPath} overview={!argumentsView}
         candidateVersionId={discussionCandidateId} candidateNumber={earlierDiscussion ? undefined : candidateVersion.number} {csrf} {cursor} {moderation}

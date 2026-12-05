@@ -2,7 +2,7 @@ import { scopedCapability } from '../../access/src/authority.ts';
 import { selectRecordAuthority } from '../../access/src/agent-grants.ts';
 import type { Principal } from '../../access/src/principal.ts';
 import { sitePath } from '../../contracts/src/site.ts';
-import { readBooks, type Book } from '../../knowledge/src/books.ts';
+import { readBooks, type Book, type BookSnapshot, type Edition } from '../../knowledge/src/books.ts';
 import { projectEdition } from '../../knowledge/src/projection.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
 
@@ -14,12 +14,15 @@ export type ProposalRow = {
   revision: number; ballot_id: string | null; decision_id: string | null; previously_reviewed?: boolean;
 };
 
+export function proposalReviewPath(proposalId: string, candidateVersionId: string) {
+  return `${sitePath('proposal-review', { proposalId })}?${new URLSearchParams({ candidateVersionId })}`;
+}
+
 export function projectProposal(row: ProposalRow) {
-  const review = sitePath('proposal-review', { proposalId: row.id });
   return { id: row.id, documentId: row.document_id, baseVersionId: row.base_version_id, candidateVersionId: row.candidate_version_id,
     title: row.title, rationale: row.rationale, state: row.state, createdBy: row.created_by, revision: row.revision,
     ballotId: row.ballot_id, decisionId: row.decision_id, path: sitePath('proposal', { proposalId: row.id }),
-    reviewPath: `${review}?${new URLSearchParams({ candidateVersionId: row.candidate_version_id })}` };
+    reviewPath: proposalReviewPath(row.id, row.candidate_version_id) };
 }
 
 export function canWriteProposal(actor: Principal, book: Book, capability: string) {
@@ -48,19 +51,39 @@ export async function proposalById(db: Executor, workspace: string, id: string, 
   return row;
 }
 
-export async function getProposal(db: Executor, actor: Principal, id: string, now = new Date()) {
+export async function readProposalContext(db: Executor, actor: Principal, id: string, now = new Date()) {
   const row = await proposalById(db, actor.workspaceId, id);
   const snapshot = await readBooks(db, actor, now);
   const book = snapshot.book(row.document_id);
   if (!canReadProposal(actor, book, row)) throw unavailableRecord();
-  const candidate = snapshot.exact(book.id, row.candidate_version_id);
-  const base = row.base_version_id ? snapshot.exact(book.id, row.base_version_id) : undefined;
-  if (!candidate || (row.base_version_id && !base)) throw unavailableRecord();
+  return { row, snapshot, book };
+}
+
+function comparisonFor(snapshot: BookSnapshot, book: Book, base: Edition | undefined, candidate: Edition) {
+  return { baseVersion: base ? projectEdition(snapshot, book, base) : null, candidateVersion: projectEdition(snapshot, book, candidate) };
+}
+
+export async function getProposal(db: Executor, actor: Principal, id: string, versionId?: string, now = new Date()) {
+  const { row, snapshot, book } = await readProposalContext(db, actor, id, now);
+  const active = !versionId || versionId === row.candidate_version_id;
+  const candidate = snapshot.exact(book.id, active ? row.candidate_version_id : versionId);
+  if (!candidate) throw unavailableRecord();
+  if (!active) {
+    const { rowCount } = await db.query('SELECT 1 FROM proposal_candidates WHERE proposal_id = $1 AND version_id = $2', [id, candidate.id]);
+    if (!rowCount) throw unavailableRecord();
+  }
+  const base = candidate.parent_version_id ? snapshot.exact(book.id, candidate.parent_version_id) : undefined;
+  if (candidate.parent_version_id && !base) throw unavailableRecord();
+  const comparison = comparisonFor(snapshot, book, base, candidate);
   const actions: string[] = [];
+  const proposal = projectProposal(row);
+  if (!active) return { proposal, comparison, actions };
   const context = actor.kind === 'human' && isProposalAuthor(actor, row, book);
   if (row.state === 'draft' && context && canWriteProposal(actor, book, 'proposals:submit')) actions.push('sendProposalForReview');
   if (row.state === 'in_review' && actor.kind === 'human' && canWriteProposal(actor, book, 'proposals:review')) actions.push('requestProposalChanges', 'openDeliberation');
   if (['draft', 'deliberation'].includes(row.state) && context && canWriteProposal(actor, book, 'proposals:draft')) actions.push('replaceProposalCandidate');
-  return { proposal: projectProposal(row), comparison: { baseVersion: base ? projectEdition(snapshot, book, base) : null,
-    candidateVersion: projectEdition(snapshot, book, candidate) }, actions };
+  const { rows: [lastReturn] } = await db.query<{ candidate_version_id: string }>(`SELECT candidate_version_id
+    FROM proposal_review_notes WHERE proposal_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1`, [id]);
+  const returned = lastReturn && lastReturn.candidate_version_id !== candidate.id ? snapshot.exact(book.id, lastReturn.candidate_version_id) : undefined;
+  return { proposal, comparison, actions, ...(returned ? { returnedComparison: comparisonFor(snapshot, book, returned, candidate) } : {}) };
 }

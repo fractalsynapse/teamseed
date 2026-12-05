@@ -2,7 +2,7 @@ import type { Context } from 'cordis';
 import type { Principal } from '../../access/src/principal.ts';
 import type { OperationInput } from '../../runtime/src/operations.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
-import { listProposals, listReviewNotes } from './proposal-lists.ts';
+import { listProposalCandidates, listProposals, listReviewNotes } from './proposal-lists.ts';
 import { getProposal } from './proposal-records.ts';
 import { createProposal, replaceCandidate, reviewProposal } from './proposal-writes.ts';
 import { listArguments } from './argument-records.ts';
@@ -20,7 +20,8 @@ export const governancePlugin = {
       }));
     }
     register('listProposals', ({ query }, actor) => listProposals(pool, actor, query));
-    register('getProposal', ({ path }, actor) => getProposal(pool, actor, String(path.proposalId)));
+    register('getProposal', ({ path, query }, actor) => getProposal(pool, actor, String(path.proposalId), query.candidateVersionId as string | undefined));
+    register('listProposalCandidates', ({ path, query }, actor) => listProposalCandidates(pool, actor, String(path.proposalId), query));
     register('createProposal', ({ body }, actor, key) => createProposal(pool, actor, body as Parameters<typeof createProposal>[2], key));
     register('replaceProposalCandidate', ({ path, body }, actor, key) => replaceCandidate(pool, actor, String(path.proposalId), body as Parameters<typeof replaceCandidate>[3], key));
     register('listProposalReviewNotes', ({ path, query }, actor) => listReviewNotes(pool, actor, String(path.proposalId), query));

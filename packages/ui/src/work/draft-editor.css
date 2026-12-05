@@ -13,6 +13,8 @@
 .section-tools summary, .draft-target summary { cursor: pointer; font-weight: 650; }
 .section-tools button { display: block; min-height: 36px; color: var(--link); background: transparent; border: 0; text-align: start; }
 .draft-target { padding: 16px; background: var(--positive-tint); border-radius: 6px; }
+.draft-fields .confirm-base { display: flex; align-items: center; gap: 8px; }
+.draft-fields .confirm-base input { width: auto; min-height: 0; }
 .target-field { display: grid; justify-items: start; gap: 10px; margin-top: 12px; }
 .draft-review li { display: flex; justify-content: space-between; gap: 8px; padding: 10px 0; border-top: 1px solid var(--divider); }
 .draft-review li strong { color: var(--link); font-size: .8rem; }

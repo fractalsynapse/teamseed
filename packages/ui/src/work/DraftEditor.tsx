@@ -16,10 +16,19 @@ type Props = {
   csrf: string;
   createPath: string;
   versionPath: string;
-  proposal?: { createPath: string; replacement?: { proposalId: string; path: string; rationale: string } };
+  documentPath: string;
+  proposal?: { createPath: string; replacement?: { proposalId: string; path: string; rationale: string; rebase?: { governing: BookEdition | null } } };
 };
 
-export function DraftEditor({ current, candidate, type, parentOptions, measures, csrf, createPath, versionPath, proposal }: Props) {
+class DraftProblem extends Error {
+  readonly code?: string;
+  constructor(message: string, code?: string) {
+    super(message);
+    this.code = code;
+  }
+}
+
+export function DraftEditor({ current, candidate, type, parentOptions, measures, csrf, createPath, versionPath, documentPath, proposal }: Props) {
   const starting = candidate ?? current;
   const replacement = proposal?.replacement;
   const [title, setTitle] = useState(starting?.title ?? '');
@@ -34,10 +43,13 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [recordId, setRecordId] = useState(starting?.documentId);
+  const [rebase, setRebase] = useState(replacement?.rebase);
+  const [confirmBase, setConfirmBase] = useState(false);
   const retries = useRef(new Map<string, string>());
   const active = sections[selected];
   const savedWording = joinBookSections(sections);
-  const changes = current ? compareSections(current.bodyMarkdown, savedWording) : [];
+  const comparisonBase = rebase ? rebase.governing : current;
+  const changes = comparisonBase ? compareSections(comparisonBase.bodyMarkdown, savedWording) : [];
   const parentType = documentType === 'goal' ? 'objective' : documentType === 'strategy' ? 'goal' : undefined;
 
   function updateSection(values: Partial<BookSection>) {
@@ -78,7 +90,7 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
       method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotency, 'X-CSRF-Token': csrf }, body: json,
     });
     const result = await response.json();
-    if (!response.ok) throw new Error(result.message ?? 'The draft could not be saved.');
+    if (!response.ok) throw new DraftProblem(result.message ?? 'The draft could not be saved.', result.code);
     return result;
   }
 
@@ -90,6 +102,7 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
     try {
       if (!savedWording.trim()) throw new Error('Enter the text of the book.');
       if (prepare && !rationale.trim()) throw new Error('Explain why the change is needed.');
+      if (rebase && !confirmBase) throw new Error('Confirm the new governing base before saving.');
       let id = recordId;
       if (!id) {
         const record = await write(createPath, { title, type: documentType });
@@ -105,7 +118,7 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
           ? starting.ogsm.parent.versionId : selectedParent.effectiveVersionId ?? undefined },
       }] : related;
       const result = await write(expandPath(versionPath, { documentId: id }), {
-        title, summary, baseVersionId: current?.id ?? null, bodyMarkdown: savedWording, links,
+        title, summary, baseVersionId: comparisonBase?.id ?? null, bodyMarkdown: savedWording, links,
         ...(documentType === 'goal' ? { successCriterion: criterion } : {}),
         ...(targets.length ? { measureTargetChanges: targets } : {}),
         ...(starting?.votingRules ? { votingRules: starting.votingRules } : {}),
@@ -117,16 +130,32 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
       const next = replacement && candidate
         ? await write(expandPath(replacement.path, { proposalId: replacement.proposalId }), {
           expectedCandidateVersionId: candidate.id, candidateVersionId: result.id, rationale,
+          ...(rebase ? { baseVersionId: rebase.governing?.id ?? null } : {}),
         })
         : await write(proposal.createPath, { documentId: id, baseVersionId: current?.id ?? null, candidateVersionId: result.id, title, rationale });
       window.location.assign(next.reviewPath);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'The draft could not be saved.');
+      if (replacement && recordId && failure instanceof DraftProblem && failure.code === 'version_conflict') {
+        const latest = await fetch(expandPath(documentPath, { documentId: recordId })).catch(() => null);
+        if (latest?.ok) {
+          const detail: { effectiveVersion: BookEdition | null } | null = await latest.json().catch(() => null);
+          if (detail && detail.effectiveVersion?.id !== comparisonBase?.id) {
+            setRebase({ governing: detail.effectiveVersion });
+            setConfirmBase(false);
+          }
+        }
+      }
     } finally { setSaving(false); }
   }
 
   return <form className="draft-editor" onSubmit={save}>
     <fieldset disabled={saving} className="draft-fields">
+      {rebase && <div className="draft-target">
+        <h2>The governing base changed</h2>
+        <p>{rebase.governing ? <a href={rebase.governing.path}>Version {rebase.governing.number} is now in force.</a> : 'There is no edition in force.'} Your candidate wording is still in the editor.</p>
+        <label className="confirm-base"><input type="checkbox" required checked={confirmBase} onChange={(event) => setConfirmBase(event.target.checked)} />Use the current governing base</label>
+      </div>}
       {!starting && <label>Document type<select required value={documentType} disabled={Boolean(recordId)} onChange={(event) => { setType(event.target.value); setParent(''); }}>
         <option value="">Choose a document type</option>
         {['purpose', 'objective', 'goal', 'bylaw', 'strategy', 'policy', 'guide', 'report'].map((item) => <option key={item} value={item}>{item[0].toUpperCase() + item.slice(1)}</option>)}
@@ -162,7 +191,7 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
       {proposal && <label>Proposal rationale<textarea rows={3} maxLength={8000} value={rationale} onChange={(event) => setRationale(event.target.value)} /></label>}
     </fieldset>
     <aside className="draft-review">
-      {current && <><h2>Changes from v{current.number}</h2>
+      {comparisonBase && <><h2>Changes from v{comparisonBase.number}</h2>
         {changes.length ? <ul>{changes.map((item, index) => <li key={index}>{item.label} <strong>{item.kind}</strong></li>)}</ul> : <p>Text changes appear here as you edit.</p>}
       </>}
       {error && <p role="alert">{error}</p>}
