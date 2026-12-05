@@ -1,6 +1,6 @@
 # Design draft. Teamseed browser routes and shared contract approval.
 contract: teamseed.sitemap
-version: 0.9.0-draft
+version: 0.10.0-draft
 governance:
   state: draft
   appliesTo: [sitemap.yaml, openapi.yaml, mcp.yaml]
@@ -469,10 +469,14 @@ routes:
     access: record_policy
     operations: [getMeasure, listObservations, recordObservation, getObservation]
     roleNotes: >-
-      Show the current target, comparison, latest result and governing edition together. Show the registered
-      reporting source when present. For each historical observation show the stored target, comparison, result,
-      source label and exact edition when available. Preserve the observed date when a late entry is saved. For an observation query
-      parameter, fetch the cited observation directly and bring it into view even when it is outside the first page.
+      Show the current target, comparison, latest result and governing edition together. Show the registered reporting
+      source when present. Display the measure's registered measurementInstructions as plain text under How it’s measured,
+      including when the target is pending. If absent, show the registered unit and governing strategy reference when available.
+      For each historical observation show the stored target, comparison, result, reporting source label and exact edition
+      when available. Show recordedVia beside the reporting details as API, MCP, or Channel unavailable for null.
+      Use that same label for the exact cited observation. Preserve the observed date when a late entry is saved.
+      For an observation query parameter, fetch the cited observation directly and bring it into view even when it is
+      outside the first page.
   strategy-progress:
     label: Strategy progress
     path: /work/knowledge/{documentId}/progress
@@ -482,8 +486,8 @@ routes:
     operations: [getDocument, getStrategyProgress, listProgressUpdates, getProgressUpdate]
     roleNotes: >-
       The document must be a strategy. Resolve its document ID as strategyId before binding progress operations.
-      Show narrative reports and their exact strategy editions. Connected reporters register measures through the API or MCP.
-      Set targets through the strategy revision.
+      Show narrative reports and their exact strategy editions. Authorized integrations register measures and optional
+      measurement instructions through the API or MCP. Set targets through the strategy revision.
     navigation: false
   administration:
     label: Administration

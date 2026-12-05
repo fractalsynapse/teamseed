@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Teamseed product API
-  version: 0.9.0-draft
+  version: 0.10.0-draft
   summary: Target contract for public knowledge, cooperative governance, and scoped work
   description: >-
     Design draft for joint review. Teamseed is greenfield. The contract is a proposed implementation target, pending
@@ -133,12 +133,28 @@ x-design:
       candidate comparison and new workspace knowledge snapshots. Where an author describes the direction in
       prose, update that wording in the same candidate and show both changes to reviewers. Do not infer or rewrite
       directional prose from a number or unit. Existing exported packs retain their saved bytes.
+    measurementInstructions: >-
+      An authorized registering actor may include plain-text instructions describing how to produce a value in the
+      registered unit. Validate the supplied string against MeasurementInstructions, then normalize CRLF and CR line
+      endings to LF, trim leading and trailing whitespace, and preserve internal spacing and line breaks. Compare
+      normalized text for idempotency. Omitted input keeps the existing normalization of registration requests.
+      Save the instructions with the measure identity. Legacy measures with no saved instructions return null.
+      A changed calculation method requires a new measure identity. Existing report history stays with its original
+      measure. Set any target for the new measure through a strategy edition using the new measure ID.
     reportingSources: >-
       An authorized registering actor may supply a display label for the designated reporting system. Trim the
       label and return 422 invalid_input for whitespace-only input. Normalize it before comparing idempotent
       requests. The label is immutable with this registration and is independent of the actual reporting actor.
       Retain actorId on every observation and apply the existing report authority checks. Accept no source
       override in an observation submission. Missing measure labels and legacy observation snapshots read as null.
+    observationChannels: >-
+      The server sets recordedVia to api when it first commits recordObservation from the Teamseed HTTP API,
+      including a browser session, or to mcp when it first commits from the MCP tool binding. Use trusted gateway
+      context. Client arguments, headers, credentials, and the reporting-source label do not determine this field.
+      Save the channel with the observation in the same write. Exclude the channel from the normalized idempotency
+      input and scope. An equivalent authorized replay through either binding returns the original observation
+      with its saved channel, and a changed payload with the same key still yields idempotency_conflict.
+      Older observations without a recorded channel read as null. Leave them unclassified on reads and retries.
     observationComparisons: >-
       At recording, snapshot the historical target, its comparison, the measure unit, the strategy edition in force
       at observedAt, and the measure's registered source label. Save the historical result from that pair when
@@ -2451,7 +2467,8 @@ paths:
       operationId: listMeasures
       summary: List authorized measures
       description: >-
-        Project the strategy title and the current target, comparison and result from the same authorized read.
+        Project the strategy title, registered measurement instructions, and the current target, comparison and result
+        from the same authorized read.
         Filter by a visible strategy before paging. An authorized strategy with no measures returns an empty page.
         An unknown or hidden strategy returns the generic hidden 404.
       tags: [Progress]
@@ -2480,7 +2497,9 @@ paths:
     get:
       operationId: getMeasure
       summary: Read a measure and its target in force
-      description: The current target and comparison result are separate from the latest observation’s stored historical result.
+      description: >-
+        Read the registered measurement instructions. The current target and comparison result are separate from
+        the latest observation’s stored historical result and recording channel.
       tags: [Progress]
       security:
       - {BrowserSession: []}
@@ -2504,10 +2523,11 @@ paths:
   /strategies/{strategyId}/measures:
     post:
       operationId: createMeasure
-      summary: Register a measure, unit, and optional reporting-source label for an authorized strategy
+      summary: Register a measure with its unit, optional instructions, and optional reporting-source label
       description: >-
         Register the measure identity on an authorized strategy, including a strategy with no effective edition
-        yet. When provided, register its reporting-source label independently from the recording actor.
+        yet. Save any measurement instructions and reporting-source label with the measure registration. The reporting
+        actor is attributed on each observation.
         Set its target and comparison through a strategy edition using the returned measure ID.
         Require current progress management authority over the strategy. An agent also needs a matching active sponsored grant.
       tags: [Progress]
@@ -2546,6 +2566,7 @@ paths:
       description: >-
         Return permitted observations in descending observedAt order, then recordedAt and ID descending.
         Use each stored target and strategy edition, including when they differ from the measure’s current target.
+        Include the stored recording channel for each observation.
       tags: [Progress]
       security:
       - {BrowserSession: []}
@@ -2577,7 +2598,8 @@ paths:
         result when a comparison was specified. At a new edition’s effective timestamp, use that edition.
         Return 422 invalid_input when observedAt is in the future or the applicable history has no configured
         target. A legacy target without a comparison permits recording with a null comparison and result.
-        Apply record and edition visibility checks before returning the snapshot.
+        Apply record and edition visibility checks before returning the snapshot. New accepted writes through this
+        HTTP operation save recordedVia as api. An authorized equivalent retry keeps the channel of the original write.
       tags: [Progress]
       security:
       - {BrowserSession: []}
@@ -2613,8 +2635,8 @@ paths:
       summary: Read one observation with its stored strategy edition and target
       description: >-
         Apply the observation list's record, historical edition, and related-record visibility checks. Return the
-        original target, comparison, result, unit and saved source label regardless of the current strategy.
-        Use the same hidden response for unknown,
+        original target, comparison, result, unit, saved source label, and recording channel regardless of the
+        current strategy or how the observation is being read. Use the same hidden response for unknown,
         inaccessible, and mismatched measure and observation IDs.
       tags: [Progress]
       security:
@@ -2739,7 +2761,9 @@ paths:
     get:
       operationId: getStrategyProgress
       summary: Read a scoped page of measures for a strategy
-      description: Measure rows carry the current target and retain the original target on each included observation.
+      description: >-
+        Measure rows carry the registered measurement instructions and current target. Each included observation
+        retains its original target and recording channel.
       tags: [Progress]
       security:
       - {BrowserSession: []}
@@ -5067,11 +5091,12 @@ components:
           $ref: '#/components/schemas/Timestamp'
           description: When the value was observed. The server uses this instant to resolve its historical target.
         evidence: {type: array, items: {$ref: '#/components/schemas/TargetRef'}, maxItems: 25}
+    ObservationChannel: {type: string, enum: [api, mcp]}
     Observation:
       type: object
       additionalProperties: false
       required: [id, measureId, value, observedAt, recordedAt, actorId, evidence, strategyVersionId, targetAtObservation, unit,
-        targetComparisonAtObservation, targetResultAtObservation, reportingSourceLabelAtObservation]
+        targetComparisonAtObservation, targetResultAtObservation, reportingSourceLabelAtObservation, recordedVia]
       properties:
         id: {$ref: '#/components/schemas/Id'}
         measureId: {$ref: '#/components/schemas/Id'}
@@ -5096,6 +5121,10 @@ components:
         reportingSourceLabelAtObservation:
           anyOf: [{$ref: '#/components/schemas/ShortText'}, {type: 'null'}]
           description: Saved display label from the measure registration. It does not identify the actual reporting actor.
+        recordedVia:
+          readOnly: true
+          anyOf: [{$ref: '#/components/schemas/ObservationChannel'}, {type: 'null'}]
+          description: Gateway that first recorded this observation. Null when no channel was recorded.
     ObservationPage:
       type: object
       additionalProperties: false
@@ -5103,6 +5132,12 @@ components:
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/Observation'}}
         nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+    MeasurementInstructions:
+      type: string
+      minLength: 1
+      maxLength: 2000
+      pattern: '\S'
+      description: Plain-text instructions for producing a value in the measure’s registered unit.
     MeasureInput:
       type: object
       additionalProperties: false
@@ -5113,6 +5148,9 @@ components:
         reportingSourceLabel:
           $ref: '#/components/schemas/ShortText'
           description: Optional immutable display label for the designated reporting system.
+        measurementInstructions:
+          $ref: '#/components/schemas/MeasurementInstructions'
+          description: Optional instructions authored at registration and kept with the measure identity.
     MeasureTargetComparison: {type: string, enum: [at_most, at_least, equal_to]}
     MeasureTargetResult: {type: string, enum: [within_target, above_target, below_target, outside_target]}
     MeasureComparisonStatus:
@@ -5132,8 +5170,8 @@ components:
     Measure:
       type: object
       additionalProperties: false
-      required: [kind, id, strategyId, strategyTitle, title, unit, reportingSourceLabel, target, targetComparison,
-        comparisonStatus, strategyVersionId, latestObservation, path]
+      required: [kind, id, strategyId, strategyTitle, title, unit, reportingSourceLabel, measurementInstructions, target,
+        targetComparison, comparisonStatus, strategyVersionId, latestObservation, path]
       properties:
         kind: {const: measure}
         id: {$ref: '#/components/schemas/Id'}
@@ -5147,6 +5185,9 @@ components:
           anyOf: [{$ref: '#/components/schemas/Decimal'}, {type: 'null'}]
           description: Current target from the strategy edition in force. Null when that edition has no target or no edition is in force.
         reportingSourceLabel: {anyOf: [{$ref: '#/components/schemas/ShortText'}, {type: 'null'}]}
+        measurementInstructions:
+          anyOf: [{$ref: '#/components/schemas/MeasurementInstructions'}, {type: 'null'}]
+          description: The instructions authored at registration. Null when none were saved.
         targetComparison:
           anyOf: [{$ref: '#/components/schemas/MeasureTargetComparison'}, {type: 'null'}]
           description: Comparison from the same strategy edition as target, when available.

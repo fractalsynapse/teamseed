@@ -1,6 +1,6 @@
 # Design draft. Teamseed MCP catalog bound to the reviewed OpenAPI operations.
 contract: teamseed.mcp
-version: 0.9.0-draft
+version: 0.10.0-draft
 governanceRef: sitemap.yaml#/governance
 sources: [design.md, workflows.md]
 specification: {protocolVersion: '2026-07-28', tools: 'https://modelcontextprotocol.io/specification/2026-07-28/server/tools',
@@ -97,10 +97,11 @@ knowledgeExport:
 observationCitation: >-
   Derive the exact observation URI from the measureId and observation ID already returned by list or record
   operations. Resolve it through getObservation. Return the stored value, times, unit, evidence, strategyVersionId,
-  and targetAtObservation with the saved targetComparisonAtObservation, targetResultAtObservation and
-  reportingSourceLabelAtObservation even after the current strategy or target changes. An older record without
-  those saved fields returns null for them. Use the URI in a proposal rationale or agent handoff to cite exact
-  evidence. The current comparison on Measure is a separate projection.
+  and targetAtObservation with the saved targetComparisonAtObservation, targetResultAtObservation,
+  reportingSourceLabelAtObservation and recordedVia even after the current strategy or target changes. An older
+  record without those saved fields returns null for them. Reading the resource through MCP preserves the channel
+  of the original write. Use the URI in a proposal rationale or agent handoff to cite exact evidence.
+  The current comparison on Measure is a separate projection.
 resources:
   document_version:
     uriTemplate: teamseed://documents/{documentId}/versions/{versionId}
@@ -856,7 +857,7 @@ tools:
           problem: {$ref: openapi.yaml#/components/schemas/Problem}
     uiRoute: measures
   teamseed_get_progress:
-    description: Read strategy progress with current target comparisons and any included observations’ original results
+    description: Read registered measurement instructions and current target comparisons with each observation’s saved result and channel
     audience: product
     operationId: getStrategyProgress
     phase: progress
@@ -888,7 +889,7 @@ tools:
           problem: {$ref: openapi.yaml#/components/schemas/Problem}
     uiRoute: strategy-progress
   teamseed_get_measure:
-    description: Read a measure’s current target, comparison result, source label and latest observation with its original result
+    description: Read a measure’s registered instructions, source label, current comparison and latest observation with its saved result and channel
     audience: product
     operationId: getMeasure
     phase: progress
@@ -918,7 +919,7 @@ tools:
           problem: {$ref: openapi.yaml#/components/schemas/Problem}
     uiRoute: measure
   teamseed_list_observations:
-    description: Read permitted observations with their stored target, comparison, result, source label and edition
+    description: Read permitted observations with their stored target, comparison, result, source label, edition and recording channel
     audience: product
     operationId: listObservations
     phase: progress
@@ -950,7 +951,10 @@ tools:
           problem: {$ref: openapi.yaml#/components/schemas/Problem}
     uiRoute: measure
   teamseed_record_observation:
-    description: Record an observation and snapshot the strategy edition, target comparison and historical result
+    description: >-
+      Record an observation and snapshot the strategy edition, target comparison and historical result. The MCP
+      binding supplies recordedVia as mcp on a new committed write. An equivalent authorized replay through MCP
+      or HTTP preserves the original channel.
     audience: product
     operationId: recordObservation
     phase: progress
@@ -991,7 +995,7 @@ tools:
           problem: {$ref: openapi.yaml#/components/schemas/Problem}
     uiRoute: measure
   teamseed_create_measure:
-    description: Register a named measure, unit and optional reporting-source label on an authorized strategy
+    description: Register a named measure, unit, optional instructions and reporting-source label on an authorized strategy
     audience: product
     operationId: createMeasure
     phase: progress
@@ -1006,9 +1010,11 @@ tools:
         title: {$ref: openapi.yaml#/components/schemas/ShortText}
         unit: {$ref: openapi.yaml#/components/schemas/ShortText}
         reportingSourceLabel: {$ref: openapi.yaml#/components/schemas/MeasureInput/properties/reportingSourceLabel}
+        measurementInstructions: {$ref: openapi.yaml#/components/schemas/MeasureInput/properties/measurementInstructions}
         idempotencyKey: {type: string, minLength: 16, maxLength: 128, pattern: '^[A-Za-z0-9_-]+$'}
     argumentBindings: {strategyId: 'path:strategyId', title: 'body:title', unit: 'body:unit',
-      reportingSourceLabel: 'body:reportingSourceLabel', idempotencyKey: 'header:Idempotency-Key'}
+      reportingSourceLabel: 'body:reportingSourceLabel', measurementInstructions: 'body:measurementInstructions',
+      idempotencyKey: 'header:Idempotency-Key'}
     outputSchema:
       type: object
       oneOf:
