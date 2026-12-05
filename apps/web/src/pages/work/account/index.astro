@@ -3,7 +3,11 @@ import WorkspaceLayout from '../../../../../../packages/ui/src/work/WorkspaceLay
 import { AccountLinks } from '../../../../../../packages/ui/src/work/AccountLinks';
 import AccountNav from '../../../../../../packages/ui/src/work/AccountNav.astro';
 import MemberRecordRows from '../../../../../../packages/ui/src/work/MemberRecordRows.astro';
+import { RecordCommand } from '../../../../../../packages/ui/src/work/RecordCommand';
+import { providerLabels, recoveryStates } from '../../../../../../packages/ui/src/work/recovery-labels.ts';
 import '../../../../../../packages/ui/src/work/account-links.css';
+import '../../../../../../packages/ui/src/work/record-command.css';
+import '../../../../../../packages/ui/src/work/recovery-panel.css';
 import { csrfForRequest } from '../../../../../../packages/access/src/browser-sessions.ts';
 import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
 import { expandPath } from '../../../../../../packages/contracts/src/path.ts';
@@ -20,7 +24,8 @@ const unlinkEndpoints = Object.fromEntries(account.identities.map(({ id }) => [i
 const query = Astro.url.searchParams;
 const issue = query.get('issue');
 const message = issue === 'expired' ? 'This link request expired. Start from your sign-in methods again.' : issue === 'link'
-  ? 'This sign-in could not be linked. Verify the other account or use account recovery.' : query.has('connected')
+  ? 'This sign-in could not be linked. Verify the other account or use account recovery.' : issue === 'recovery'
+    ? 'Provider proof could not be verified. Try again using your recorded sign-in.' : query.has('connected')
   ? 'Sign-in method connected.' : query.has('unlinked') ? 'Sign-in method removed.' : '';
 ---
 <WorkspaceLayout title="Account" displayName={account.displayName} capabilities={account.capabilities}>
@@ -33,6 +38,16 @@ const message = issue === 'expired' ? 'This link request expired. Start from you
   </header>
   <AccountNav agents={account.capabilities.includes('agents:manage')} />
   {message && <div class="account-message" role="status">{message}{issue === 'link' && <> <a href={sitePath('account-recovery')}>Recover sign-in</a></>}</div>}
+  {account.identityRecoveries?.length > 0 && <section class="recovery-panel" aria-label="Identity recovery">
+    <h2>Identity recovery</h2>
+    <p>Confirm control of your sign-in so an administrator can review the two accounts.</p>
+    <ul>{account.identityRecoveries.map((recovery) => <li>
+      <strong>{recoveryStates[recovery.state]}</strong>
+      {recovery.state === 'proof_required' && !recovery.proofRequired && <p>Your proof is recorded.</p>}
+      {recovery.proofRequired && <RecordCommand client:load endpoint={expandPath(apiEndpoint('beginIdentityRecoveryProof'), { recoveryId: recovery.id })}
+        csrf={csrf} actions={account.identities.map(({ provider }) => ({ label: `Verify ${providerLabels[provider]}`, input: { provider } }))} />}
+    </li>)}</ul>
+  </section>}
   <div class="account-grid">
     <MemberRecordRows heading="Memberships" items={account.memberships}>
       <a href={sitePath('membership-request')}>View membership</a>

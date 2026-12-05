@@ -14,12 +14,33 @@ test('an admitted investor sees their organization membership in Account and Mem
   await expect(page.getByText('Active', { exact: true })).toBeVisible();
 });
 
+test('a supplier sees dated verified activity after a delayed Platfolio sync', async ({ page }) => {
+  await signIn(page, '/work/account/membership', 'supplier');
+  await expect(page.getByRole('heading', { name: 'Platfolio activity is delayed' })).toBeVisible();
+  await expect(page.getByText('6,120.00 USD', { exact: true })).toBeVisible();
+  await expect(page.getByText('Sample Level 2', { exact: true })).toBeVisible();
+  const read = await page.request.get(apiEndpoint('getSession'));
+  expect(read.status()).toBe(200);
+  const account = await read.json();
+  expect(account.platfolioActivity).toEqual({ state: 'delayed', checkedAt: '2026-12-04T16:00:00.000Z' });
+  expect(account.memberships).toEqual([expect.objectContaining({ class: 'supplier', source: 'platfolio', organizationId: 'org_fixture_supplier',
+    effectiveAt: '2026-08-12T12:00:00.000Z', pendingSince: null, activity: expect.objectContaining({
+      asOf: '2026-12-04T14:10:00.000Z', netSpend: null, netIncome: [{ amount: '6120.00', currency: 'USD' }], publicContributions: 12,
+      level: expect.objectContaining({ policyVersionId: 'fixture_membership_mapping_v1' }),
+    }) })]);
+});
+
 test('an operator inspects the organization holder and its representative separately', async ({ page }) => {
   await signIn(page, '/work/admin/memberships', 'operator');
   await page.getByRole('link', { name: 'Northline Systems', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Northline Systems', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'People and representation' })).toBeVisible();
   await expect(page.getByText('supplier-delegate', { exact: true })).toBeVisible();
+  await expect(page.getByText('Member since', { exact: true })).toBeVisible();
+  const evidence = await page.request.get(`${apiEndpoint('listRepresentations')}?membershipId=mem_fixture_supplier`);
+  expect(evidence.status()).toBe(200);
+  expect((await evidence.json()).items).toContainEqual(expect.objectContaining({ participantId: 'supplier-delegate',
+    verifiedRole: { source: 'platfolio', state: 'active', verifiedAt: '2026-08-12T12:00:00.000Z' } }));
 });
 
 test('authority review keeps the selected participant through sign-in and supports clearing the filter', async ({ page }) => {

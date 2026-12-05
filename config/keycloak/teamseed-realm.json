@@ -25,6 +25,7 @@
         "validateSignature": "true",
         "useJwksUrl": "true",
         "defaultScope": "openid profile email",
+        "passMaxAge": "true",
         "syncMode": "IMPORT",
         "pkceEnabled": "true",
         "pkceMethod": "S256"

@@ -35,10 +35,11 @@ export function createBrowserSessions(pool: Pool, now: () => Date = () => new Da
       const identifier = cookieIdentifier(cookies);
       if (!identifier) return null;
 
-      const { rows: [session] } = await pool.query<{ participant_id: string; expires_at: Date }>(`
-        SELECT participant_id, expires_at FROM browser_sessions WHERE identifier_digest = $1 AND expires_at > $2
+      const { rows: [session] } = await pool.query<{ participant_id: string; expires_at: Date; identity_id: string | null }>(`
+        SELECT participant_id, expires_at, identity_id FROM browser_sessions WHERE identifier_digest = $1 AND expires_at > $2
       `, [digest(identifier), now()]);
-      return session ? { participantId: session.participant_id, expiresAt: session.expires_at, csrfToken: csrfFor(identifier) } : null;
+      return session ? { participantId: session.participant_id, expiresAt: session.expires_at, csrfToken: csrfFor(identifier),
+        ...(session.identity_id ? { identityId: session.identity_id } : {}) } : null;
     },
     async revoke(identifier: string) {
       if (sessionIdentifier.test(identifier)) await pool.query('DELETE FROM browser_sessions WHERE identifier_digest = $1', [digest(identifier)]);

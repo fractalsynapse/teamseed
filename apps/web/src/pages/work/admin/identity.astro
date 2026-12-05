@@ -2,10 +2,13 @@
 import WorkspaceLayout from '../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
 import { RecordCommand } from '../../../../../../packages/ui/src/work/RecordCommand';
 import '../../../../../../packages/ui/src/work/record-command.css';
+import '../../../../../../packages/ui/src/work/recovery-panel.css';
+import { recoveryStates } from '../../../../../../packages/ui/src/work/recovery-labels.ts';
 import { expandPath } from '../../../../../../packages/contracts/src/path.ts';
 import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
 import { csrfForRequest } from '../../../../../../packages/access/src/browser-sessions.ts';
 import type { listIdentityConnections } from '../../../../../../packages/access/src/identity-connections.ts';
+import type { listIdentityRecoveries } from '../../../../../../packages/access/src/identity-recovery.ts';
 import { apiEndpoint, fetchOperation } from '../../../api-client.ts';
 import { workspaceEntry } from '../../../workspace-entry.ts';
 
@@ -14,9 +17,12 @@ const entry = await workspaceEntry(Astro.request, Astro.url);
 if (entry.redirect) return Astro.redirect(entry.redirect);
 if (!entry.account?.capabilities.includes('identity:admin')) return Astro.rewrite('/404');
 const { account } = entry;
-const response = await fetchOperation(Astro.request, 'listIdentityConnections');
-if (!response.ok) return Astro.rewrite('/404');
+const cursor = Astro.url.searchParams.get('cursor');
+const [response, recoveriesResponse] = await Promise.all([fetchOperation(Astro.request, 'listIdentityConnections'),
+  fetchOperation(Astro.request, 'listIdentityRecoveryCases', {}, cursor ? new URLSearchParams({ cursor }) : undefined)]);
+if (!response.ok || !recoveriesResponse.ok) return Astro.rewrite('/404');
 const connections: Awaited<ReturnType<typeof listIdentityConnections>> = await response.json();
+const recoveries: Awaited<ReturnType<typeof listIdentityRecoveries>> = await recoveriesResponse.json();
 const path = sitePath('admin-identity');
 const csrf = csrfForRequest(Astro.request) ?? '';
 const test = Astro.url.searchParams.get('test');
@@ -55,6 +61,14 @@ const testMessage = test === 'passed' ? 'Broker test passed. Review the evidence
         fields={[{ name: 'reason', label: 'Reason for disabling', kind: 'textarea' }]} actions={[{ label: 'Disable Platfolio sign-in' }]} />
     </details>}
   </section>)}
+  <section class="recovery-panel" aria-label="Identity recovery cases">
+    <h2>Identity recovery cases</h2>
+    {recoveries.items.length ? <ul>{recoveries.items.map((entry) => <li>
+      <a href={entry.path}>{entry.proofs.map(({ participantId }) => participantId).join(' and ')}</a>
+      <p>{recoveryStates[entry.state]}</p>
+    </li>)}</ul> : <p>No identity recovery cases are recorded.</p>}
+    {recoveries.nextCursor && <a href={`${path}?${new URLSearchParams({ cursor: recoveries.nextCursor })}`}>Next page</a>}
+  </section>
 </WorkspaceLayout>
 
 <style>

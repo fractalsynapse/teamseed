@@ -14,7 +14,7 @@ The HTTP intake reuses the same-origin browser proof and idempotency patterns. A
 
 ## Exact revision
 
-The local review branch `codex/teamseed-p4-contract-review` contains candidate `fc3e81da160f8b120dcb04e7c365942e08b18ce3`. It applies the three P4 patches in sequence and bumps the shared version to `0.4.0-draft`. The inquiry patch’s SHA-256 is `eb209e352a0f59f7a9359518bd903595fb50c214848f967485a70b81f504da16`. The implementation branch still uses the approved `709936c` lock.
+The maintainer approved exact revision `fc3e81da160f8b120dcb04e7c365942e08b18ce3` on December 5, 2026. It applies the three P4 patches in sequence and bumps the shared version to `0.4.0-draft`. The inquiry patch’s SHA-256 is `eb209e352a0f59f7a9359518bd903595fb50c214848f967485a70b81f504da16`. [Active lock](contract-lock.json)
 
 | Contract | Candidate SHA-256 |
 | --- | --- |
@@ -24,4 +24,4 @@ The local review branch `codex/teamseed-p4-contract-review` contains candidate `
 
 The contracts load together at this revision. Payload checks cover a name-and-email investor inquiry, a contact inquiry with a nonblank message, and a recovery disposition with all four review categories. The inquiry and recovery operations use browser authority. The prospectus download is public and has no MCP binding. Existing operation IDs, route paths, and MCP bindings remain in place. [Projection compatibility](membership-projection-contract-draft.md#review-boundary) · [Recovery review](identity-recovery-contract-draft.md#exact-revision)
 
-Maintainer approval applies to the exact commit above. Until then, the active lock remains the implementation and rollback baseline. The review commit changes only the three contract files. Projection backfill, proof storage, and inquiry delivery are implementation work after approval.
+The review commit changes only the three contract files. The implementation checklist tracks projection backfill, proof storage, and inquiry delivery. [Implementation checklist](checklist.md#p4--membership-representation-agent-access-and-inquiries)

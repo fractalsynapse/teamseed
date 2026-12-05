@@ -1,0 +1,55 @@
+import type { Executor } from './records.ts';
+
+export type Money = { amount: string; currency: string };
+type Level = { id: string; label: string; policyVersionId: string; effectiveAt: string };
+type Totals = { netSpend: Money[] | null; netIncome: Money[] | null; publicContributions: number | null };
+export type Snapshot = Totals & { periodStart: string; level: Level | null };
+type SyncState = 'unlinked' | 'syncing' | 'current' | 'delayed' | 'verification_required';
+type SyncStatus = { state: SyncState; checkedAt: string | null };
+export type Activity = Totals & { sync: SyncStatus; periodStart: string | null; asOf: string | null; level: Level | null };
+export type ActivityRow = { sync_state?: Exclude<SyncState, 'unlinked'> | null; checked_at?: Date | null;
+  as_of?: Date | null; snapshot?: Snapshot | null };
+
+type Attempt = { checkedAt: string } & (
+  { state: 'current'; asOf: string; snapshot: Snapshot } |
+  { state: 'syncing' | 'delayed' | 'verification_required' }
+);
+
+export async function recordPlatfolioActivity(db: Executor, workspaceId: string, membershipId: string, attempt: Attempt) {
+  const verified = attempt.state === 'current' ? attempt : null;
+  await db.query(`INSERT INTO platfolio_membership_activity AS recorded (membership_id, sync_state, checked_at, as_of, snapshot)
+    SELECT id, $3, $4, $5, $6 FROM memberships WHERE id = $1 AND workspace_id = $2 AND source = 'platfolio'
+    ON CONFLICT (membership_id) DO UPDATE SET sync_state = EXCLUDED.sync_state, checked_at = EXCLUDED.checked_at,
+      as_of = COALESCE(EXCLUDED.as_of, recorded.as_of), snapshot = COALESCE(EXCLUDED.snapshot, recorded.snapshot)
+    WHERE EXCLUDED.checked_at > recorded.checked_at
+      AND (EXCLUDED.as_of IS NULL OR recorded.as_of IS NULL OR EXCLUDED.as_of >= recorded.as_of)`,
+  [membershipId, workspaceId, attempt.state, attempt.checkedAt, verified?.asOf ?? null, verified ? JSON.stringify(verified.snapshot) : null]);
+}
+
+export function projectActivity(row: ActivityRow): Activity {
+  return {
+    sync: { state: row.sync_state ?? 'syncing', checkedAt: row.checked_at?.toISOString() ?? null },
+    periodStart: row.snapshot?.periodStart ?? null, asOf: row.as_of?.toISOString() ?? null,
+    netSpend: row.snapshot?.netSpend ?? null, netIncome: row.snapshot?.netIncome ?? null,
+    publicContributions: row.snapshot?.publicContributions ?? null, level: row.snapshot?.level ?? null,
+  };
+}
+
+const attentionOrder: SyncState[] = ['verification_required', 'delayed', 'syncing', 'current'];
+
+export function accountActivity(linked: boolean, activities: Activity[]): SyncStatus {
+  if (!linked) return { state: 'unlinked', checkedAt: null };
+  const checkedAt = activities.map(({ sync }) => sync.checkedAt ?? '').sort().at(-1) || null;
+  const state = attentionOrder.find((status) => activities.some(({ sync }) => sync.state === status)) ?? 'syncing';
+  return { state, checkedAt };
+}
+
+// The fixture mapper uses whole USD thresholds on decimal source strings and ignores other currencies.
+export function sampleMembershipLevel(chamber: 'customer' | 'supplier', totals: Totals, effectiveAt: string): Level | null {
+  const money = chamber === 'customer' ? totals.netSpend : totals.netIncome;
+  const usd = money?.find(({ currency }) => currency === 'USD')?.amount ?? '0';
+  const units = BigInt(usd.split('.')[0]);
+  const contributions = chamber === 'supplier' ? totals.publicContributions ?? 0 : 0;
+  const level = units >= 5_000n || contributions >= 10 ? 2 : units >= 100n || contributions >= 1 ? 1 : 0;
+  return level ? { id: `sample_level_${level}`, label: `Sample Level ${level}`, policyVersionId: 'fixture_membership_mapping_v1', effectiveAt } : null;
+}

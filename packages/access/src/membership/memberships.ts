@@ -4,21 +4,27 @@ import { sitePath } from '../../../contracts/src/site.ts';
 import type { Principal } from '../principal.ts';
 import { OperationProblem, unavailableRecord } from '../../../runtime/src/problem.ts';
 import { commitIntent } from '../../../runtime/src/idempotency.ts';
+import { projectActivity, type ActivityRow } from './activity.ts';
 import { checkRevision, conflict, lockHolder, membershipPage, namedOrganization, requireReason, type ChamberClass, type Executor,
   type MembershipState, type PageInput, type ReasonedRevision } from './records.ts';
 
 export type MembershipRow = {
-  id: string; participant_id: string; class: ChamberClass; state: MembershipState; source: string;
+  id: string; participant_id: string; class: ChamberClass; state: MembershipState; source: 'platfolio' | 'employee_system' | 'investor_admission';
   organization_id: string | null; organization_name: string | null; revision: number; updated_at: Date;
-};
+  effective_at: Date | null; pending_since: Date | null;
+} & ActivityRow;
 
 export function projectMembership(row: MembershipRow) {
   return { id: row.id, participantId: row.participant_id, class: row.class, state: row.state,
     organizationId: row.organization_id, organizationName: row.organization_name, revision: row.revision,
-    updatedAt: row.updated_at.toISOString(), nextPath: sitePath('membership-request') };
+    updatedAt: row.updated_at.toISOString(), nextPath: sitePath('membership-request'), source: row.source,
+    effectiveAt: row.effective_at?.toISOString() ?? null, pendingSince: row.state === 'pending' ? row.pending_since?.toISOString() ?? null : null,
+    ...(row.source === 'platfolio' ? { activity: projectActivity(row) } : {}) };
 }
 
-const joined = 'SELECT m.*, o.name AS organization_name FROM memberships m LEFT JOIN membership_organizations o ON o.id = m.organization_id';
+const joined = `SELECT m.*, o.name AS organization_name, a.sync_state, a.checked_at, a.as_of, a.snapshot FROM memberships m
+  LEFT JOIN membership_organizations o ON o.id = m.organization_id
+  LEFT JOIN platfolio_membership_activity a ON a.membership_id = m.id`;
 
 export async function membershipById(db: Executor, workspace: string, id: string, forUpdate = false) {
   const { rows: [row] } = await db.query<MembershipRow>(`${joined} WHERE m.workspace_id = $1 AND m.id = $2 ${forUpdate ? 'FOR UPDATE OF m' : ''}`, [workspace, id]);
@@ -55,8 +61,8 @@ export async function pendingInvestor(transaction: PoolClient, workspace: string
     return projectMembership(existing);
   }
   const name = await namedOrganization(transaction, workspace, organization);
-  const { rows: [row] } = await transaction.query<MembershipRow>(`INSERT INTO memberships (id, workspace_id, participant_id, class, organization_id, state, source)
-    VALUES ($1,$2,$3,'investor',$4,'pending','investor_admission') RETURNING *`, [`mem_${randomUUID()}`, workspace, participant, organization]);
+  const { rows: [row] } = await transaction.query<MembershipRow>(`INSERT INTO memberships (id, workspace_id, participant_id, class, organization_id, state, source, pending_since)
+    VALUES ($1,$2,$3,'investor',$4,'pending','investor_admission',now()) RETURNING *`, [`mem_${randomUUID()}`, workspace, participant, organization]);
   return projectMembership({ ...row, organization_name: name });
 }
 

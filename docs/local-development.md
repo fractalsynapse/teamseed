@@ -48,3 +48,9 @@ TEAMSEED_IDENTITY_MUTATIONS=1 npx playwright test identity-connection.spec.ts --
 ```
 
 The sandbox clients exercise the implementation fixtures. The separate sponsored API and MCP clients use distinct resource audiences and require an active Teamseed grant from an authorized sponsor. Grant records contain scope, targets, and expiry. The brief contains the endpoint and grant reference. Keycloak issues the independent access token. [Authority contract](../packages/access/specs/authority.yaml) · [Agent grants contract](../packages/access/specs/agent-grants.yaml)
+
+## Verify membership activity and recovery
+
+Use a fresh acceptance project and run the browser suite with `--workers=1` when multiple profile tests first sign in with the same brokered fixture. This avoids racing Keycloak’s initial account creation. The fixtures include a current customer snapshot, a delayed supplier attempt with older verified totals, and an employee holding from the simulated employee system. Sample levels describe these local fixtures. An authorized production activity feed and binding level mapping are separate integration inputs. [Membership package contract](../packages/access/specs/membership.yaml) · [Platfolio source evidence](membership-projection-contract-draft.md#platfolio-source-evidence)
+
+The bundled Platfolio broker forwards the authentication maximum age for recovery. For a retained Keycloak realm imported before this setting was added, enable **Pass max_age** on the broker or use a fresh acceptance project. The recovery test verifies that the browser requests fresh upstream authentication and that each account separately proves control. [Keycloak broker handling](https://github.com/keycloak/keycloak/blob/26.7.2/services/src/main/java/org/keycloak/broker/oidc/OIDCIdentityProvider.java) · [OpenID Connect authentication request](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest)

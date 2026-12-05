@@ -7,6 +7,8 @@ import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.t
 import { localAccounts, verifiedSubject, type IdentityProof, type IdentityProvider } from './local-accounts.ts';
 import type { Principal } from './principal.ts';
 import { accountMemberships } from './membership/memberships.ts';
+import { accountActivity } from './membership/activity.ts';
+import { accountRecoveries, mayProveRecovery } from './identity-recovery.ts';
 
 export async function readAccount(pool: Pick<Pool, 'query'>, principal: Principal) {
   if (!Object.hasOwn(localAccounts, principal.id)) throw unavailableRecord();
@@ -14,10 +16,13 @@ export async function readAccount(pool: Pick<Pool, 'query'>, principal: Principa
   const query = await pool.query<{ id: string; provider: IdentityProvider; linked_at: Date }>(`
     SELECT id, provider, linked_at FROM participant_identities WHERE participant_id = $1 AND revoked_at IS NULL ORDER BY provider, id
   `, [principal.id]);
+  const memberships = await accountMemberships(pool, principal);
   return {
     participantId: principal.id, displayName: account.displayName, capabilities: principal.capabilities,
     identities: query.rows.map((item) => ({ id: item.id, provider: item.provider, label: item.provider === 'platfolio' ? 'Platfolio' : 'Fractal Synapse', linkedAt: item.linked_at.toISOString() })),
-    memberships: await accountMemberships(pool, principal), nextPath: sitePath('workspace'),
+    memberships, nextPath: sitePath('workspace'),
+    platfolioActivity: accountActivity(query.rows.some(({ provider }) => provider === 'platfolio'), memberships.flatMap(({ activity }) => activity ? [activity] : [])),
+    identityRecoveries: await accountRecoveries(pool, principal),
   };
 }
 
@@ -28,14 +33,16 @@ async function lockIdentities(transaction: PoolClient, participantId: string) {
   await transaction.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`identity-links:${participantId}`]);
 }
 
-export async function beginIdentityLink(pool: Pool, principal: Principal, provider: IdentityProvider, idempotencyKey: string) {
+export async function beginIdentityLink(pool: Pool, principal: Principal, provider: IdentityProvider, idempotencyKey: string, recoveryId?: string) {
   if (!principal.csrfToken) throw unavailableRecord();
   const browserProof = principal.csrfToken;
   return commitIntent(pool, {
-    workspaceId: principal.workspaceId, actorId: principal.id, operationId: 'beginIdentityLink', targetId: provider, idempotencyKey,
+    workspaceId: principal.workspaceId, actorId: principal.id, operationId: recoveryId ? 'beginIdentityRecoveryProof' : 'beginIdentityLink',
+    targetId: recoveryId ?? provider, idempotencyKey,
     normalizedInput: { provider, browserProof },
   }, {
     async authorize(transaction) {
+      if (recoveryId) return mayProveRecovery(transaction, principal, recoveryId, provider);
       const account = await readAccount(transaction, principal);
       if (account.identities.some((identity) => identity.provider === provider)) throw identityConflict('This provider is already connected.');
     },
@@ -43,18 +50,18 @@ export async function beginIdentityLink(pool: Pool, principal: Principal, provid
       const id = `link_${randomUUID()}`;
       const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
       await transaction.query('DELETE FROM identity_link_intents WHERE expires_at <= now()');
-      await transaction.query(`INSERT INTO identity_link_intents (id, participant_id, provider, session_proof, expires_at)
-        VALUES ($1, $2, $3, $4, $5)`, [id, principal.id, provider, browserProof, expiresAt]);
+      await transaction.query(`INSERT INTO identity_link_intents (id, participant_id, provider, session_proof, expires_at, recovery_id)
+        VALUES ($1, $2, $3, $4, $5, $6)`, [id, principal.id, provider, browserProof, expiresAt, recoveryId ?? null]);
       return { expiresAt: expiresAt.toISOString(), nextPath: `${sitePath('sign-in')}?${new URLSearchParams({ provider, link: id })}` };
     },
   });
 }
 
 export async function consumeLinkIntent(pool: Pool, input: { id: string; participantId: string; provider: IdentityProvider; sessionProof: string }) {
-  const { rowCount } = await pool.query(`DELETE FROM identity_link_intents
-    WHERE id = $1 AND participant_id = $2 AND provider = $3 AND session_proof = $4 AND expires_at > now()`,
+  const { rows: [intent] } = await pool.query<{ recoveryId: string | null }>(`DELETE FROM identity_link_intents
+    WHERE id = $1 AND participant_id = $2 AND provider = $3 AND session_proof = $4 AND expires_at > now() RETURNING recovery_id AS "recoveryId"`,
   [input.id, input.participantId, input.provider, input.sessionProof]);
-  return rowCount === 1;
+  return intent;
 }
 
 export async function completeIdentityLink(pool: Pool, principalId: string, provider: IdentityProvider, issuer: string, claims: IdentityProof) {
@@ -94,7 +101,7 @@ export async function unlinkIdentity(pool: Pool, principal: Principal, identityI
       if (!remaining.some(({ provider }) => provider === 'teamseed' || Boolean(rowCount))) throw identityConflict('Keep at least one usable sign-in method.');
       await transaction.query('UPDATE participant_identities SET revoked_at = now() WHERE id = $1', [identityId]);
       await transaction.query('DELETE FROM browser_sessions WHERE identity_id = $1', [identityId]);
-      return { ...account, identities: remaining, nextPath: accountPath };
+      return { ...await readAccount(transaction, principal), nextPath: accountPath };
     },
   });
 }

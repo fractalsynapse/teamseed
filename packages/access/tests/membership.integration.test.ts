@@ -7,6 +7,7 @@ import type { Principal } from '../src/principal.ts';
 import { acceptInvitation, createInvitation, getInvitation, revokeInvitation } from '../src/membership/invitations.ts';
 import { accountMemberships, listMemberships } from '../src/membership/memberships.ts';
 import { createRepresentation, listRepresentations } from '../src/membership/representations.ts';
+import { recordPlatfolioActivity } from '../src/membership/activity.ts';
 
 const skip = process.env.TEAMSEED_ISOLATED_ACCEPTANCE !== '1';
 const operator: Principal = { id: 'governance-operator', workspaceId: supplierFixture().workspace, kind: 'human', teamIds: [], capabilities: ['membership:admin'] };
@@ -48,6 +49,32 @@ test('organization membership is reported separately from verified representatio
       membershipId: holder.id, participantId: customer.id, reason: 'An unrelated person cannot represent this organization.',
     }, randomUUID()), { status: 409 });
   } finally {
+    await pool.end();
+  }
+});
+
+test('Platfolio sync delays preserve the last verified organization snapshot and ignore stale attempts', { skip }, async () => {
+  const pool = createPool();
+  const transaction = await pool.connect();
+  try {
+    await transaction.query('BEGIN');
+    const supplier = { ...customer, id: 'supplier-delegate' };
+    const [initial] = await accountMemberships(transaction, supplier);
+    assert.equal(initial.effectiveAt, '2026-08-12T12:00:00.000Z');
+    assert.equal(initial.activity?.level?.id, 'sample_level_2');
+    await recordPlatfolioActivity(transaction, supplier.workspaceId, initial.id, { state: 'delayed', checkedAt: '2026-12-05T14:00:00.000Z' });
+    await recordPlatfolioActivity(transaction, supplier.workspaceId, initial.id, { state: 'verification_required', checkedAt: '2026-12-05T13:00:00.000Z' });
+    const [after] = await accountMemberships(transaction, supplier);
+    assert.deepEqual(after.activity, { ...initial.activity, sync: { state: 'delayed', checkedAt: '2026-12-05T14:00:00.000Z' } });
+    assert.equal(after.effectiveAt, initial.effectiveAt);
+    assert.equal((await accountMemberships(transaction, customer)).some(({ id }) => id === initial.id), false);
+    const [holding] = await accountMemberships(transaction, { ...customer, id: 'employee-author' });
+    assert.equal(holding.source, 'employee_system');
+    assert.equal(holding.effectiveAt, '2023-09-15T12:00:00.000Z');
+    assert.equal(holding.activity, undefined);
+  } finally {
+    await transaction.query('ROLLBACK');
+    transaction.release();
     await pool.end();
   }
 });

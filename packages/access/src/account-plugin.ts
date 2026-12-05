@@ -3,6 +3,7 @@ import { unavailableRecord } from '../../runtime/src/problem.ts';
 import type { IdentityProvider } from './local-accounts.ts';
 import { issueBrowserIntent } from './browser-intents.ts';
 import { beginIdentityLink, readAccount, unlinkIdentity } from './identity-management.ts';
+import { getIdentityRecovery, listIdentityRecoveries, resolveIdentityRecovery } from './identity-recovery.ts';
 import { resolveResume } from './return-paths.ts';
 
 export const accountPlugin = {
@@ -24,6 +25,24 @@ export const accountPlugin = {
     ctx.effect(() => ctx.teamseedOperations.register('beginIdentityLink', async ({ body, header }, principal) => {
       if (!principal) throw unavailableRecord();
       return beginIdentityLink(ctx.teamseedPool, principal, (body as { provider: IdentityProvider }).provider, String(header['Idempotency-Key']));
+    }));
+    ctx.effect(() => ctx.teamseedOperations.register('beginIdentityRecoveryProof', ({ body, header, path }, principal) => {
+      if (!principal) throw unavailableRecord();
+      return beginIdentityLink(ctx.teamseedPool, principal, (body as { provider: IdentityProvider }).provider,
+        String(header['Idempotency-Key']), String(path.recoveryId));
+    }));
+    ctx.effect(() => ctx.teamseedOperations.register('listIdentityRecoveryCases', ({ query }, principal) => {
+      if (!principal) throw unavailableRecord();
+      return listIdentityRecoveries(ctx.teamseedPool, principal, query);
+    }));
+    ctx.effect(() => ctx.teamseedOperations.register('getIdentityRecoveryCase', ({ path }, principal) => {
+      if (!principal) throw unavailableRecord();
+      return getIdentityRecovery(ctx.teamseedPool, principal, String(path.recoveryId));
+    }));
+    ctx.effect(() => ctx.teamseedOperations.register('recordIdentityRecoveryDisposition', ({ body, header, path }, principal) => {
+      if (!principal) throw unavailableRecord();
+      return resolveIdentityRecovery(ctx.teamseedPool, principal, String(path.recoveryId), body as Parameters<typeof resolveIdentityRecovery>[3],
+        String(header['Idempotency-Key']));
     }));
     ctx.effect(() => ctx.teamseedOperations.register('unlinkIdentity', async ({ path, header }, principal) => {
       if (!principal) throw unavailableRecord();

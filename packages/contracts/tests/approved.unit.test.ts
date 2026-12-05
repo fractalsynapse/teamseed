@@ -4,8 +4,8 @@ import { compileSchema, loadContracts } from '../src/approved.ts';
 
 test('every route uses a declared operation and MCP binds only eligible operations', () => {
   const { operations, routes, tools, resources } = loadContracts();
-  assert.equal(Object.keys(routes).length, 52);
-  assert.equal(operations.size, 91);
+  assert.equal(Object.keys(routes).length, 55);
+  assert.equal(operations.size, 97);
   assert.equal(Object.keys(tools).length, 22);
   assert.equal(Object.keys(resources).length, 4);
 });

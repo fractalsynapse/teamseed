@@ -9,13 +9,21 @@ const credentials = {
   applicant: { provider: 'Fractal Synapse', username: 'investor-applicant', password: 'local-applicant-fixture' },
 };
 
-export async function signIn(page: Page, path: string, account: keyof typeof credentials = 'employee') {
-  const credential = credentials[account];
-  await page.goto(path);
-  await page.getByRole('link', { name: `Continue with ${credential.provider}`, exact: true }).click();
-  await page.getByLabel('Username or email').fill(credential.username);
-  await page.getByLabel('Password', { exact: true }).fill(credential.password);
+export async function submitProvider(page: Page, account: keyof typeof credentials) {
+  await expect(page.getByLabel('Username or email')).toBeVisible();
+  await page.getByLabel('Username or email').fill(credentials[account].username);
+  await submitProviderPassword(page, account);
+}
+
+export async function submitProviderPassword(page: Page, account: keyof typeof credentials) {
+  await page.getByLabel('Password', { exact: true }).fill(credentials[account].password);
   await page.getByRole('button', { name: 'Sign In' }).click();
+}
+
+export async function signIn(page: Page, path: string, account: keyof typeof credentials = 'employee') {
+  await page.goto(path);
+  await page.getByRole('link', { name: `Continue with ${credentials[account].provider}`, exact: true }).click();
+  await submitProvider(page, account);
   const target = new URL(path, 'https://teamseed.example.invalid');
   await expect(page).toHaveURL((url) => `${url.pathname}${url.search}` === `${target.pathname}${target.search}`);
 }

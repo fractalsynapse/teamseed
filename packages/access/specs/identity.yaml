@@ -35,8 +35,13 @@ interfaces:
     checks: Redeem only within the issuing browser session. Bind the return to both the sign-in continuation and issuing account.
   completeIdentityLink:
     input: Original participant and newly verified issuer, subject, and provider
-    result: Active linked identity for that same participant
-    checks: Decline a subject already reserved or owned by another participant. Never merge two participant records through this flow.
+    result: An active linked identity for the same participant, or an unresolved recovery case for two existing participant records
+    checks: Use the verified issuer and subject to identify a distinct participant. Preserve existing identity ownership and access.
+  identityRecovery:
+    cases: Deduplicate an open case for the same workspace and unordered pair. Only the two participants can initiate proof. Only an authorized identity operator reads the full review.
+    proof: Consume a browser-bound, one-use provider intent. Require fresh signed authentication time, the exact previously bound issuer and subject, the recorded sign-in provider, and the issuing participant session. Both proofs expire fifteen minutes after successful verification.
+    review: Record the current case revision, all reviewed category states, reason, disposition, actor, and time after both proofs. Keep each participant and related record distinct.
+    impact: Return only record-category presence. Ballot and receipt presence remains unavailable until the ballot package owns those records.
   unlinkIdentity:
     input: Current participant, owned identity, and idempotency key
     result: Revoke the link and its sessions while keeping a usable sign-in method

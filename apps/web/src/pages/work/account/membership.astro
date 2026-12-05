@@ -2,6 +2,7 @@
 import WorkspaceLayout from '../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
 import AccountNav from '../../../../../../packages/ui/src/work/AccountNav.astro';
 import MemberRecordRows from '../../../../../../packages/ui/src/work/MemberRecordRows.astro';
+import { membershipTime } from '../../../../../../packages/ui/src/work/membership-labels.ts';
 import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
 import { workspaceEntry } from '../../../workspace-entry.ts';
 
@@ -11,6 +12,13 @@ if (entry.redirect) return Astro.redirect(entry.redirect);
 if (!entry.account) return Astro.rewrite('/404');
 const { account } = entry;
 const awaiting = account.memberships.some((membership) => membership.class === 'investor' && membership.state === 'pending');
+const sync = account.platfolioActivity;
+const labels = {
+  syncing: ['Platfolio activity is syncing', 'Check back after your first source review.'],
+  current: ['Platfolio activity', 'Verified activity determines your membership level.'],
+  delayed: ['Platfolio activity is delayed', 'Values shown are from the last successful sync.'],
+  verification_required: ['Platfolio activity needs verification', 'Check your sign-in methods and verify the record in Platfolio.'],
+};
 ---
 <WorkspaceLayout title="Membership" displayName={account.displayName} capabilities={account.capabilities}>
   <h1>Membership</h1>
@@ -19,13 +27,17 @@ const awaiting = account.memberships.some((membership) => membership.class === '
     <h2>{Astro.url.searchParams.get('accepted') === '1' ? 'Invitation accepted' : 'Awaiting admission'}</h2>
     <p>Check this page for the investor admission outcome.</p>
   </section>}
-  <MemberRecordRows heading="Your memberships" items={account.memberships} />
-  {account.identities.some(({ provider }) => provider === 'platfolio') ? <p>Customer and supplier membership follows activity from your connected Platfolio account.</p>
-    : <p>Use your <a href={sitePath('account')}>sign-in methods</a> to connect a Platfolio account.</p>}
+  {sync && sync.state !== 'unlinked' && <section class:list={['admission', { attention: sync.state === 'delayed' || sync.state === 'verification_required' }]}>
+    <h2>{labels[sync.state][0]}</h2><p>{labels[sync.state][1]}</p>
+    {sync.checkedAt && <p>Last sync attempt <time datetime={sync.checkedAt}>{membershipTime(sync.checkedAt)}</time></p>}
+  </section>}
+  <MemberRecordRows heading="Your memberships" items={account.memberships} details />
+  {sync?.state === 'unlinked' && <p>Use your <a href={sitePath('account')}>sign-in methods</a> to connect a Platfolio account.</p>}
 </WorkspaceLayout>
 
 <style>
   .admission { border-radius: 8px; background: var(--positive-tint); padding: 16px 20px; margin-bottom: 16px; }
   .admission h2, .admission p { margin: 0; }
   .admission p { margin-top: 6px; }
+  .admission.attention { background: var(--attention-tint); }
 </style>
