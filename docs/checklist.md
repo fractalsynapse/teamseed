@@ -6,10 +6,10 @@ Track implementation against the [phased plan](plan.md). Each task ID matches a 
 
 | Field | Current state |
 | --- | --- |
-| Next task | **P3.2** Verify provider selection, local Platfolio brokering, and recovery. |
-| Last verified implementation revision | `3668b17` |
+| Next task | **P3.3** Build team and search navigation, exact draft resumption, and verified identity management. |
+| Last verified implementation revision | `b36ccce` |
 | Active branch or worktree | `codex/teamseed-p3-public-site-and-access` |
-| Compose project and fixture | `teamseed-acceptance-p0` running on default ports · [Supplier onboarding](../fixtures/supplier-onboarding.json) |
+| Compose project and fixture | `teamseed-acceptance-auth` running on default ports with representative Platfolio and Teamseed realms · [Supplier onboarding](../fixtures/supplier-onboarding.json) |
 | Blocker or approval in progress | The approved Platfolio URL currently fails TLS hostname verification from this environment. Continue the public-site build with the reviewed destination and verified GitHub link. |
 
 At the start of a session, read the latest handoff and confirm the branch, effective lock, and Compose project. Before pausing, update the next task, revision, environment, and blocker above. Link evidence in the log below. For unfinished work, include the exact next command or step and any retained containers or volumes needed to reproduce it. Keep credentials within the local secret configuration.
@@ -45,7 +45,7 @@ A checked task means its acceptance is verified against the recorded revision an
 [Plan for P3](plan.md#p3--public-site-sign-in-and-workspace-navigation)
 
 - [x] **P3.1** Verify the reviewed corporate pages and public fallback, Platfolio links, benefit objectives, and public calls to action.
-- [ ] **P3.2** Verify themed native Keycloak screens, recovery, local broker login, signed-in home redirect, and authorized continuation.
+- [x] **P3.2** Verify themed native Keycloak screens, recovery, local broker login, signed-in home redirect, and authorized continuation.
 - [ ] **P3.3** Verify Work Home, team, search, account, and identity linking and unlinking with current visibility.
 
 ## P4 · Membership, representation, agent access, and inquiries
@@ -109,3 +109,4 @@ Add a row for each verification run or handoff needed to resume. Include the tas
 | 2026-12-05 | P1.2–P1.3 · `0bed487` | `teamseed-acceptance-p0`, seeded library with 36 additional strategies and exercised drafts | `npm test` passed 10 unit tests plus types, source limits, and contract lock. Compose passed 4 package integration tests, 9 live HTTP/MCP tests, and 12 desktop/mobile Playwright tests. Verified paging before disclosure, hidden filters, exact parent pins across a newer parent edition, return to a filtered shelf, new goal criteria, and document history. MCP and browser revisions kept the 10-business-day candidate wording aligned with its stored target while v3 remained in force. Expected pre-implementation failures covered unavailable shelf and drafting operations. | Build P2 export artifacts and receipt parity. |
 | 2026-12-05 | P2.1–P2.2 · `063c88b` | `teamseed-acceptance-p0` and disposable `teamseed-export-acceptance-*` | 14 Playwright cases, 11 live HTTP/MCP cases, 5 package integration tests, and 10 unit tests passed. `sh tests/acceptance/export-recovery.sh` passed 3 dedicated cases, including a complete MCP read over 2 MiB, full HTTP retry with the saved checksum, changed access and equivalent replay denial, retained volumes and pack restoration. The recovery test that the default suite skips ran in the disposable project. The v3-to-v4 transition was a fixture update. [Node file APIs](https://nodejs.org/docs/latest-v24.x/api/fs.html) · [Compose volumes](https://docs.docker.com/engine/storage/volumes/) | Verify the same history after exercised decisions and publication in P7 and again at P9. Start P3. |
 | 2026-12-05 | P3.1 · `3668b17` | `teamseed-acceptance-p0`, seeded public objective editions | 18 Playwright and 12 live HTTP/MCP cases passed. The public path reached an exact objective from the homepage without sign-in. Verified corporate navigation, the timeline, membership entry, and both Platfolio link targets. The GitHub repository was reachable. `curl` could not verify the hostname on `https://platfolio.dev/`. | Operator publication remains P7. Public inquiries remain P4. Continue the local identity workflow. |
+| 2026-12-05 | P3.2 · `b36ccce` | `teamseed-acceptance-auth`, Keycloak 26.7.2, representative local Platfolio realm, Mailpit 1.34.1 | `npm test` passed 11 unit tests plus types, source limits, and contract lock. Passed 24 Playwright cases, 13 live HTTP/MCP cases, and 6 package integration tests. Both representative Platfolio users resumed a protected page and returned to Work Home. Native Keycloak rendered the theme and credential error, delivered a password reset and required verification email, and withheld the session pending verification. The HTTP and database tests verified CSRF, browser binding, single use, and expiry. The default suite skipped the previously exercised dedicated export recovery case. [Keycloak required actions](https://www.keycloak.org/docs/26.7.2/server_admin/) | Implement workspace navigation and controlled identity linking in P3.3. Real Platfolio upstream remains outside the local proof. |
