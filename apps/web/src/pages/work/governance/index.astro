@@ -4,6 +4,7 @@ import ProposalRows from '../../../../../../packages/ui/src/work/ProposalRows.as
 import '../../../../../../packages/ui/src/work/proposals.css';
 import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
 import type { listProposals } from '../../../../../../packages/governance/src/proposal-lists.ts';
+import { chamberRegistry } from '../../../../../../packages/governance/src/chambers.ts';
 import { workspaceEntry } from '../../../workspace-entry.ts';
 import { fetchOperation } from '../../../api-client.ts';
 
@@ -14,9 +15,20 @@ if (!entry.account) return Astro.rewrite('/404');
 const response = await fetchOperation(Astro.request, 'listProposals', {}, new URLSearchParams({ state: 'deliberation', limit: '6' }));
 if (!response.ok) return Astro.rewrite('/404');
 const page: Awaited<ReturnType<typeof listProposals>> = await response.json();
+const active = new Set(entry.account.memberships.filter(({ state }) => state === 'active').map((membership) => membership.class));
+const chambers = entry.account.capabilities.includes('chambers:read') ? chamberRegistry().filter((chamber) => active.has(chamber.class)) : [];
 ---
 <ProposalLayout title="Governance" displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="overview">
   <header slot="header" class="proposal-header"><h1>Governance</h1><p>Find what’s open for participation and see what the cooperative decided.</p></header>
   <ProposalRows records={page.items} title="Open for discussion" empty="There are no proposals open for discussion." />
   <a href={sitePath('proposals')}>All proposals</a>
+  {chambers.length > 0 && <section class="proposal-panel your-chambers" aria-label="Your chambers">
+    <h2>Your chambers</h2>
+    <ul>{chambers.map((chamber) => <li><a href={chamber.path}>{chamber.name}</a></li>)}</ul>
+  </section>}
 </ProposalLayout>
+
+<style>
+  .your-chambers { margin-block-start: 20px; }
+  .your-chambers h2 { margin-block-start: 0; }
+</style>

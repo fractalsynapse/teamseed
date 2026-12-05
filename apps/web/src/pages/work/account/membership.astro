@@ -31,7 +31,7 @@ const labels = {
     <h2>{labels[sync.state][0]}</h2><p>{labels[sync.state][1]}</p>
     {sync.checkedAt && <p>Last sync attempt <time datetime={sync.checkedAt}>{membershipTime(sync.checkedAt)}</time></p>}
   </section>}
-  <MemberRecordRows heading="Your memberships" items={account.memberships} details />
+  <MemberRecordRows heading="Your memberships" items={account.memberships} details chambers={account.capabilities.includes('chambers:read')} />
   {sync?.state === 'unlinked' && <p>Use your <a href={sitePath('account')}>sign-in methods</a> to connect a Platfolio account.</p>}
   {!account.memberships.some(({ class: chamber }) => chamber === 'investor') && <p>Interested in investing? <a href={sitePath('investor-inquiries')}>Learn about investor membership</a></p>}
 </WorkspaceLayout>

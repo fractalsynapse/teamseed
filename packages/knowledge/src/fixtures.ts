@@ -8,6 +8,7 @@ export type SupplierFixture = {
   documents: {
     objective: SourceBook;
     goal: SourceBook;
+    votingPolicy: SourceBook & { rules: object };
     strategy: { id: string; title: string; governingEdition: { id: string; target: number } };
   };
   measure: { id: string; unit: string };
@@ -19,7 +20,7 @@ export function supplierFixture(): SupplierFixture {
 }
 
 export async function seedSupplierBooks(client: PoolClient, fixture: SupplierFixture) {
-  const { objective, goal, strategy } = fixture.documents;
+  const { objective, goal, strategy, votingPolicy } = fixture.documents;
   const strategyVersion = strategy.governingEdition;
   await client.query('INSERT INTO library_cursor_keys (workspace_id) VALUES ($1) ON CONFLICT (workspace_id) DO NOTHING', [fixture.workspace]);
 
@@ -77,6 +78,12 @@ export async function seedSupplierBooks(client: PoolClient, fixture: SupplierFix
   `, [fixture.measure.id, strategy.id, fixture.measure.unit]);
 
   const adoptedAt = '2026-11-01T12:00:00Z';
+  await seed(votingPolicy, { id: votingPolicy.versionId, number: 1, effectiveAt: adoptedAt }, 'policy', {
+    summary: 'Voting rules used by the local cooperative fixture.',
+    links: [],
+    bodyMarkdown: '## Scope\n\nThis policy governs voting in the local cooperative fixture.\n\n## Decision rule\n\nEach chamber contributes its weighted approval share. The policy defines participation, disclosure and effective timing.',
+    votingRules: votingPolicy.rules,
+  });
   await seed({ id: 'doc_public_benefit', title: 'Public benefit' }, { id: 'ver_public_benefit_1', number: 1, effectiveAt: adoptedAt }, 'objective', {
     summary: 'Promote computing that benefits its communities.', links: [],
     bodyMarkdown: '## Commitment\n\nChoose computing systems that serve their communities.',

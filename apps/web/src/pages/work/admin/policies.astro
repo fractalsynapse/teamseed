@@ -1,0 +1,62 @@
+---
+import WorkspaceLayout from '../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
+import VotingPolicySummary from '../../../../../../packages/ui/src/work/VotingPolicySummary.astro';
+import { VotingSandbox } from '../../../../../../packages/ui/src/work/VotingSandbox.tsx';
+import '../../../../../../packages/ui/src/work/proposals.css';
+import '../../../../../../packages/ui/src/work/record-command.css';
+import type { listVotingPolicies } from '../../../../../../packages/governance/src/voting-policy.ts';
+import { csrfForRequest } from '../../../../../../packages/access/src/browser-sessions.ts';
+import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
+import { apiEndpoint, fetchOperation } from '../../../api-client.ts';
+import { workspaceEntry } from '../../../workspace-entry.ts';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const entry = await workspaceEntry(Astro.request, Astro.url);
+if (entry.redirect) return Astro.redirect(entry.redirect);
+if (!entry.account?.capabilities.includes('policies:read')) return Astro.rewrite('/404');
+const cursor = Astro.url.searchParams.get('cursor');
+const response = await fetchOperation(Astro.request, 'listVotingPolicies', {}, new URLSearchParams({ limit: '20', ...(cursor ? { cursor } : {}) }));
+if (!response.ok) return Astro.rewrite('/404');
+const page: Awaited<ReturnType<typeof listVotingPolicies>> = await response.json();
+const current = page.items.find((edition) => edition.state === 'effective');
+const history = page.items.filter((edition) => edition.state !== 'effective');
+const csrf = csrfForRequest(Astro.request);
+const path = sitePath('admin-policies');
+---
+<WorkspaceLayout title="Voting policy" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
+  <header class="proposal-header"><a href={sitePath('administration')}>← Administration</a><h1>Voting policy</h1><p>Review the cooperative’s rules and evaluate a sample electorate.</p></header>
+  <div class="policy-grid">
+    {current && <VotingPolicySummary title={current.title} rules={current.rules} stateLabel="In force in the local cooperative" exactPath={current.path} />}
+    {current && csrf && entry.account.capabilities.includes('policies:evaluate') && <section class="proposal-panel" aria-label="Test a sample electorate">
+      <header><h2>Test a sample electorate</h2><span>Sandbox</span></header>
+      <p>Enter sample votes to see how this policy behaves.</p>
+      <VotingSandbox client:load endpoint={apiEndpoint('evaluateVotingPolicy')} rules={current.rules} {csrf} />
+    </section>}
+  </div>
+  {(history.length > 0 || cursor || page.nextCursor) && <section class="proposal-panel policy-history" aria-label="Policy history">
+    <h2>Policy history</h2>
+    {history.length > 0 && <ul>{history.map((edition) => <li>
+      <a href={edition.path}>{edition.title} · {edition.id}</a> · {edition.state === 'historical' ? 'Historical edition' : 'Draft'}
+    </li>)}</ul>}
+    {(cursor || page.nextCursor) && <nav class="proposal-views" aria-label="Policy history pages">
+      {cursor && <a href={path}>First page</a>}
+      {page.nextCursor && <a href={`${path}?${new URLSearchParams({ cursor: page.nextCursor })}`}>Next page</a>}
+    </nav>}
+  </section>}
+  {!current && !cursor && <p>There is no voting policy in force.</p>}
+</WorkspaceLayout>
+
+<style>
+  .policy-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .policy-grid section header { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .policy-grid section header span { background: var(--subtle); color: var(--secondary); border-radius: 4px; padding: 4px 8px; font-size: .825rem; font-weight: 650; }
+  h2 { margin: 0; }
+  p { color: var(--secondary); }
+  .policy-history { margin-block-start: 18px; }
+  :global(.sandbox-result) { margin: 12px 0; border-radius: 6px; padding: 12px; background: var(--positive-tint); }
+  :global(.sandbox-result h3) { margin: 0; }
+  :global(.sandbox-result ul) { list-style: none; margin-bottom: 0; padding-left: 0; }
+  :global(.sample-fields) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  @media (max-width: 1000px) { .policy-grid { grid-template-columns: 1fr; } }
+  @media (max-width: 620px) { :global(.sample-fields) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>

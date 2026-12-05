@@ -9,6 +9,29 @@
   "documents": {
     "objective": { "id": "doc_supplier_participation", "title": "Supplier participation", "versionId": "ver_supplier_participation_1" },
     "goal": { "id": "doc_improve_supplier_participation", "title": "Improve supplier participation", "versionId": "ver_improve_supplier_participation_1" },
+    "votingPolicy": {
+      "id": "doc_cooperative_voting_policy",
+      "title": "Cooperative voting policy",
+      "versionId": "ver_cooperative_voting_policy_1",
+      "rules": {
+        "chambers": [
+          { "class": "supplier", "weightBy": "eligible_member", "approval": { "basisPoints": 5000, "comparison": "at_least" }, "quorum": { "basisPoints": 5000, "comparison": "at_least" }, "quorumBy": "eligible_slots", "approvalDenominator": "decisive_cast_weight" },
+          { "class": "customer", "weightBy": "eligible_member", "approval": { "basisPoints": 5000, "comparison": "at_least" }, "quorum": { "basisPoints": 5000, "comparison": "at_least" }, "quorumBy": "eligible_slots", "approvalDenominator": "decisive_cast_weight" },
+          { "class": "employee", "weightBy": "eligible_member", "approval": { "basisPoints": 5000, "comparison": "at_least" }, "quorum": { "basisPoints": 5000, "comparison": "at_least" }, "quorumBy": "eligible_slots", "approvalDenominator": "decisive_cast_weight" },
+          { "class": "investor", "weightBy": "eligible_member", "approval": { "basisPoints": 5000, "comparison": "at_least" }, "quorum": { "basisPoints": 5000, "comparison": "at_least" }, "quorumBy": "eligible_slots", "approvalDenominator": "decisive_cast_weight" }
+        ],
+        "aggregation": {
+          "method": "weighted_class_share",
+          "classWeights": [{ "class": "supplier", "weight": "0.40" }, { "class": "customer", "weight": "0.25" }, { "class": "employee", "weight": "0.25" }, { "class": "investor", "weight": "0.10" }],
+          "approval": { "basisPoints": 6000, "comparison": "at_least" },
+          "requireAllClassQuorums": true
+        },
+        "multiClass": "one_slot_total",
+        "allowAbstention": true,
+        "tallyVisibility": "members_after_finalization",
+        "effectiveTiming": "scheduled_in_ballot"
+      }
+    },
     "strategy": {
       "id": "doc_supplier_onboarding",
       "title": "Supplier onboarding",

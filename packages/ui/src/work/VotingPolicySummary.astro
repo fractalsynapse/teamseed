@@ -1,0 +1,49 @@
+---
+import type { VotingRules } from '../../../governance/src/voting-tally.ts';
+import { classNames } from './membership-labels.ts';
+
+interface Props { title: string; stateLabel: string; rules: VotingRules; exactPath?: string }
+const { title, stateLabel, rules, exactPath } = Astro.props;
+const { aggregation, multiClass, allowAbstention, effectiveTiming, tallyVisibility } = rules;
+const disclosure = { members_after_finalization: 'Members can read aggregate tallies after finalization.',
+  operator_only: 'Only authorized operators can read aggregate tallies.',
+  publishable_after_review: 'Aggregate tallies may be published after review.' };
+const weights = aggregation.method === 'weighted_class_share' ? aggregation.classWeights : [];
+const total = weights.reduce((sum, entry) => sum + Number(entry.weight), 0);
+const percent = new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 2 });
+---
+<section class="rule-summary" aria-label={exactPath ? 'Policy in force' : 'Voting rules'}>
+  <h2>{title}</h2>
+  <p class="policy-state">{stateLabel}</p>
+  {weights.length > 0 && <ul class="shares" aria-label="Chamber shares">
+    {weights.map((entry) => <li><span>{classNames[entry.class]}</span><strong>{percent.format(Number(entry.weight) / total)}</strong></li>)}
+  </ul>}
+  <dl>
+    <div><dt>Decision rule</dt><dd>{aggregation.method === 'weighted_class_share'
+      ? `${percent.format(aggregation.approval.basisPoints / 10000)} combined approval · ${aggregation.approval.comparison === 'at_least' ? 'At least' : 'More than'}`
+      : `Consent from ${aggregation.requiredClasses.map((entry) => classNames[entry]).join(', ')}`}</dd></div>
+    <div><dt>Participation</dt><dd>{multiClass === 'one_slot_total' ? 'One capacity per ballot.' : 'One slot in each eligible chamber.'}</dd></div>
+    <div><dt>Abstentions</dt><dd>{allowAbstention ? 'Available and count toward quorum.' : 'Unavailable under this rule.'}</dd></div>
+    <div><dt>Tally visibility</dt><dd>{disclosure[tallyVisibility]}</dd></div>
+    <div><dt>Effective timing</dt><dd>{effectiveTiming === 'on_finalization' ? 'Adopted changes take effect when finalized.' : 'The ballot specifies the effective date if adopted.'}</dd></div>
+    <div><dt>Quorum by chamber</dt><dd>
+      <ul class="quorum-rules">{rules.chambers.map((rule) => <li>{classNames[rule.class]} · {rule.quorum.comparison === 'at_least' ? 'At least' : 'More than'}
+        {' '}{percent.format(rule.quorum.basisPoints / 10000)} of {rule.quorumBy === 'eligible_slots' ? 'eligible slots' : 'eligible weight'}</li>)}</ul>
+    </dd></div>
+  </dl>
+  {exactPath && <a href={exactPath}>Read exact policy edition</a>}
+</section>
+
+<style>
+  .rule-summary { background: var(--surface); border: 1px solid var(--divider); border-radius: 8px; padding: clamp(16px, 2.5vw, 24px); }
+  h2, dd { margin: 0; }
+  .policy-state { color: var(--secondary); }
+  .shares { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding: 0; list-style: none; }
+  .shares li { display: grid; gap: 5px; padding: 9px; border: 1px solid var(--divider); border-radius: 6px; font-size: .9rem; }
+  .shares span, dt { color: var(--secondary); }
+  dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; border-block: 1px solid var(--divider); padding-block: 14px; }
+  dt { font-size: .85rem; margin-bottom: 4px; }
+  dd { font-weight: 650; }
+  .quorum-rules { list-style: none; margin: 0; padding: 0; }
+  @media (max-width: 620px) { .shares { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>

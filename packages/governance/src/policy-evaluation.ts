@@ -9,7 +9,8 @@ type Input = { rules: VotingRules; chambers: ChamberTallyInput[] };
 
 export async function evaluateVotingPolicy(pool: Pool, actor: Principal, input: Input, key: string) {
   return commitIntent(pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'evaluateVotingPolicy',
-    targetId: actor.workspaceId, idempotencyKey: key, normalizedInput: input }, {
+    targetId: actor.workspaceId, idempotencyKey: key, normalizedInput: { rules: input.rules,
+      chambers: [...input.chambers].sort((left, right) => left.class.localeCompare(right.class)) } }, {
     async authorize() {
       if (actor.kind !== 'human' || !scopedCapability(actor, 'policies:evaluate', null)) throw unavailableRecord();
     },

@@ -7,6 +7,7 @@ import { signIn } from './sign-in.ts';
 test('a supplier can find their own capacity and browse all four chambers', async ({ page, isMobile }) => {
   await signIn(page, '/work/governance', 'supplier');
   await expect(page.getByRole('link', { name: 'All chambers', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Your chambers' }).getByRole('link', { name: 'Supplier chamber' })).toBeVisible();
   await page.getByRole('link', { name: 'Chambers', exact: true }).click();
   const cards = page.getByRole('list', { name: 'Cooperative chambers' }).getByRole('listitem');
   await expect(cards.getByRole('heading')).toHaveText(['Employee chamber', 'Customer chamber', 'Supplier chamber', 'Investor chamber']);
@@ -31,6 +32,9 @@ test('a supplier can find their own capacity and browse all four chambers', asyn
   const next = await (await page.request.get(`${apiEndpoint('listChambers')}?${new URLSearchParams({ limit: '1', cursor: first.nextCursor })}`)).json();
   expect(next.items.map(({ id }: { id: string }) => id)).toEqual(['chamber_customer']);
   expect((await page.request.get(expandPath(apiEndpoint('getChamber'), { chamberId: 'chamber_missing' }))).status()).toBe(404);
+  await membership.getByRole('link', { name: 'View membership' }).click();
+  await page.getByRole('link', { name: 'Open supplier chamber' }).click();
+  await expect(page.getByRole('heading', { name: 'Supplier chamber' })).toBeVisible();
 });
 
 test('an operator evaluates sample votes over live HTTP without adopting a policy or opening a ballot', async ({ page, browser, baseURL, isMobile }) => {

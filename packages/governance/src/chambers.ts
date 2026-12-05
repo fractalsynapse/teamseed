@@ -9,11 +9,16 @@ import type { Executor } from './proposal-records.ts';
 export type ChamberMembership = ReturnType<typeof projectMembership>;
 type ChamberActivity = { target: { type: string; id: string; versionId?: string }; title: string; stateLabel: string; path: string };
 const classes: ChamberClass[] = ['employee', 'customer', 'supplier', 'investor'];
+const chamberId = (chamber: ChamberClass) => `chamber_${chamber}`;
+
+export function chamberPath(chamber: ChamberClass) {
+  return sitePath('chamber', { chamberId: chamberId(chamber) });
+}
 
 export function chamberRegistry() {
   return classes.map((chamberClass) => {
-    const id = `chamber_${chamberClass}`;
-    return { id, class: chamberClass, name: `${chamberClass[0].toUpperCase()}${chamberClass.slice(1)} chamber`, path: sitePath('chamber', { chamberId: id }) };
+    return { id: chamberId(chamberClass), class: chamberClass,
+      name: `${chamberClass[0].toUpperCase()}${chamberClass.slice(1)} chamber`, path: chamberPath(chamberClass) };
   });
 }
 

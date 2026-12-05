@@ -14,3 +14,7 @@ interfaces:
     invariants: >-
       Validate matching class inputs and coherent weights. Compare quorum and approval ratios exactly under the
       supplied rule. A sample evaluation creates no ballot, receipt, decision, adoption or policy edition.
+  policyReads:
+    operations: [listVotingPolicies, getVotingPolicy]
+    projection: Return visible policy editions with structured voting rules and exact book links.
+    localEvidence: The seeded cooperative policy is an example rule for local verification.
