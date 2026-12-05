@@ -1,11 +1,11 @@
 {
   "state": "locked",
-  "version": "0.1.0-draft",
-  "approvedRevision": "bfe32c2b41d2522c5fee687d95e83af65eed2a53",
-  "approval": "The Teamseed maintainer approved all three contracts and directed that they be locked before starting linked, versioned documents.",
+  "version": "0.2.0-draft",
+  "approvedRevision": "f72802550d82d55f0805ce4dddd5d7c2873868cd",
+  "approval": "The Teamseed maintainer approved this exact knowledge export and observation contract revision for PR #6 and directed that it be merged into staging.",
   "files": {
-    "docs/sitemap.yaml": "5d8f37d5ec0b5ea8d98df88ab39359e82655eade54a270827f7b33447ee13a92",
-    "docs/openapi.yaml": "1a0e70e5671229e7da5b62127edb2483368916b2ecfd04177b017842c7473cda",
-    "docs/mcp.yaml": "e50906bf856fdfb45a46069abb957a5ef7d5e754d92d90b9e19430387f0cf6f2"
+    "docs/sitemap.yaml": "58ea7cdf5cb69739f8cafb139cb9a07eda35b93ecee3a4a44c7442ce7987e025",
+    "docs/openapi.yaml": "dea1c0b6556b521accdf60180e269d34efdc9298ef6728e80753247fcad8ef8e",
+    "docs/mcp.yaml": "1f7c29b47358ac50b1ab59f43f8f8da4e075402bfa05e021c19ae7edc3cb1b63"
   }
 }
