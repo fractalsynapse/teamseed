@@ -3,8 +3,12 @@ import BookView from '../../../../../../../../packages/ui/src/work/BookView.astr
 import ComparisonView from '../../../../../../../../packages/ui/src/work/ComparisonView.astro';
 import { listEditionDiscussions, loadEdition } from '../../../../../knowledge-client.ts';
 import { fetchOperation } from '../../../../../api-client.ts';
+import { publicationStart } from '../../../../../publication-client.ts';
+import { workspaceEntry } from '../../../../../workspace-entry.ts';
 
-const result = await loadEdition(Astro.request, Astro.params.documentId ?? '', Astro.params.versionId ?? '');
+const account = (await workspaceEntry(Astro.request, Astro.url)).account;
+const publisher = account?.capabilities.includes('publication:manage');
+const result = await loadEdition(Astro.request, Astro.params.documentId ?? '', Astro.params.versionId ?? '', publisher);
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 if (result.signIn) return Astro.redirect(result.signIn);
 if (!result.edition) return Astro.rewrite('/404');
@@ -12,7 +16,9 @@ const changes = Astro.url.searchParams.get('tab') === 'changes'
   ? await fetchOperation(Astro.request, 'compareDocumentVersions', { documentId: result.edition.documentId, versionId: result.edition.id }) : undefined;
 if (changes && !changes.ok) return Astro.rewrite('/404');
 const comparison = changes ? await changes.json() : undefined;
-const passageTargets = comparison ? undefined : await listEditionDiscussions(Astro.request, Astro.url, result.edition);
+const passageTargets = comparison ? undefined : await listEditionDiscussions(Astro.request, result.edition, account?.capabilities);
+const publicationPath = publisher && result.visibility === 'organization' && result.edition.effectiveAt
+  ? publicationStart({ kind: 'document', documentId: result.edition.documentId, versionId: result.edition.id }) : undefined;
 ---
 {comparison ? <ComparisonView base={comparison.baseVersion} candidate={comparison.candidateVersion} />
-  : <BookView edition={result.edition} documentType={result.type} current={result.current} {passageTargets} />}
+  : <BookView edition={result.edition} documentType={result.type} current={result.current} {passageTargets} {publicationPath} />}

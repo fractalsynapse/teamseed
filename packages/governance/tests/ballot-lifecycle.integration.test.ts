@@ -6,6 +6,8 @@ import { readBooks, type DocumentType, type EditionContent } from '../../knowled
 import { createBook, createEdition } from '../../knowledge/src/drafting.ts';
 import { supplierFixture } from '../../knowledge/src/fixtures.ts';
 import { createPool } from '../../runtime/src/postgres.ts';
+import { createPublicationPreview, publishEdition } from '../../publication/src/publication-writes.ts';
+import { openPublicRecord } from '../../publication/src/public-records.ts';
 import { getBallot } from '../src/ballot-detail.ts';
 import { finalizeBallot } from '../src/ballot-finalization.ts';
 import { castVote, getVoteReceipt } from '../src/ballot-participation.ts';
@@ -153,6 +155,21 @@ test('a sandbox decision records the tally under its pinned rule and leaves the 
     assert.equal(ballotPage.items[0].id, binding.id);
     assert.ok(ballotPage.nextCursor);
     assert.equal((await listBallots(pool, operator, { state: 'finalized', limit: 1, cursor: ballotPage.nextCursor }, effective)).items[0].id, ballot.id);
+
+    operator.capabilities.push('publication:manage');
+    const sandbox = await createPublicationPreview(pool, operator, { source: { kind: 'decision', decisionId: result.id }, slug: 'supplier-sandbox' }, randomUUID(), effective);
+    assert.match(sandbox.blockers.join(' '), /sandbox/);
+    const decisionPreview = await createPublicationPreview(pool, operator, { source: { kind: 'decision', decisionId: adopted.id }, slug: 'supplier-decision' }, randomUUID(), effective);
+    assert.equal(decisionPreview.canPublish, true);
+    assert.deepEqual(decisionPreview.edition.links, []);
+    const publicDecision = await publishEdition(pool, operator, decisionPreview.id, { digest: decisionPreview.digest }, randomUUID(), effective);
+    assert.equal(publicDecision.edition.versionId, null);
+    assert.match(publicDecision.edition.bodyMarkdown, /Outcome: Adopted/);
+    assert.doesNotMatch(publicDecision.edition.bodyMarkdown, /classTallies|employee-member|multi-member/);
+    const document = await createPublicationPreview(pool, operator, { source: { kind: 'document', documentId: strategy.documentId, versionId: candidateVersionId },
+      slug: 'supplier-onboarding' }, randomUUID(), effective);
+    const publicDocument = await publishEdition(pool, operator, document.id, { digest: document.digest }, randomUUID(), effective);
+    assert.equal((await openPublicRecord(pool, operator.workspaceId, 'supplier-decision')).links[0].path, publicDocument.edition.editionPath);
   } finally { await pool.end(); }
 });
 

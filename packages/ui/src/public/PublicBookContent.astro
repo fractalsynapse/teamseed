@@ -1,0 +1,64 @@
+---
+import { renderBookMarkdown } from '../../../knowledge/src/reader-markdown.ts';
+import type { ProspectiveEdition, PublicBook } from '../../../publication/src/editions.ts';
+import { publicTypeLabel } from './public-record-labels.ts';
+
+interface Props { book: PublicBook | ProspectiveEdition }
+const { book } = Astro.props;
+const { html, headings } = renderBookMarkdown(book.bodyMarkdown);
+const relatedPaths = new Set([book.ogsm?.parent?.path, ...(book.ogsm?.children ?? []).map(({ path }) => path)]);
+const extra = book.links.filter(({ path }) => !relatedPaths.has(path));
+---
+<div class="public-book">
+  <details class="book-disclosure" data-book-contents open>
+    <summary>Contents</summary>
+    <nav aria-label="Contents" class="book-contents">
+      <strong aria-hidden="true">Contents</strong>
+      {headings.map((heading) => <a href={`#${heading.id}`}>{heading.title}</a>)}
+      {book.successCriterion && <a href="#book-success-criterion">Success criterion</a>}
+    </nav>
+  </details>
+  <div>
+    <article class="book-text" set:html={html} />
+    {book.successCriterion && <section id="book-success-criterion" class="book-text book-criterion">
+      <h2>Success criterion</h2><p>{book.successCriterion}</p>
+    </section>}
+    {(book.ogsm?.parent || book.ogsm?.children.length || extra.length) && <section class="book-related" aria-label="Related governance documents">
+      <h2>Related governance documents</h2>
+      {book.ogsm?.parent && <p>{publicTypeLabel(book.ogsm.parent.documentType)} <a href={book.ogsm.parent.path}>{book.ogsm.parent.title}</a></p>}
+      {book.ogsm?.children.length ? <ul>{book.ogsm.children.map((child) => <li>
+        <a href={child.path}>{child.title}</a> <span>{publicTypeLabel(child.documentType)}</span>
+      </li>)}</ul> : null}
+      {extra.length > 0 && <ul>{extra.map((link) => <li><a href={link.path}>{link.title}</a></li>)}</ul>}
+    </section>}
+  </div>
+</div>
+
+<script>
+  const compact = window.matchMedia('(max-width: 700px)');
+  function updateContents() {
+    for (const contents of document.querySelectorAll<HTMLDetailsElement>('[data-book-contents]')) contents.open = !compact.matches;
+  }
+  updateContents();
+  compact.addEventListener('change', updateContents);
+</script>
+
+<style>
+  .public-book { display: grid; grid-template-columns: minmax(155px, 220px) minmax(0, 1fr); gap: 24px; background: var(--surface); border: 1px solid var(--divider); border-radius: 10px; padding: clamp(16px, 3vw, 36px); }
+  .book-disclosure { align-self: start; background: var(--subtle); border-radius: 8px; }
+  .book-disclosure summary { display: none; cursor: pointer; padding: 12px; font-weight: 650; }
+  .book-contents { display: grid; gap: 10px; padding: 12px; }
+  .book-text { line-height: 1.65; max-width: 72ch; overflow-wrap: anywhere; }
+  .book-text :global(h2:first-child) { margin-block-start: 0; }
+  .book-criterion, .book-related { border-top: 1px solid var(--divider); padding-top: 20px; margin-top: 24px; }
+  .book-related h2 { font-size: 1.12rem; margin-top: 0; }
+  .book-related ul { padding-inline-start: 20px; }
+  .book-related li { margin-block: 8px; }
+  .book-related span { color: var(--secondary); padding-inline-start: 4px; }
+  @media (max-width: 700px) {
+    .public-book { grid-template-columns: 1fr; }
+    .book-disclosure summary { display: list-item; }
+    .book-contents { padding-top: 0; }
+    .book-contents strong { display: none; }
+  }
+</style>

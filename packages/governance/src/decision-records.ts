@@ -51,11 +51,17 @@ export async function listDecisions(db: Executor, actor: Principal, input: PageI
   });
 }
 
-export async function getDecision(db: Executor, actor: Principal, id: string, at = new Date()) {
+export async function readAuthorizedDecision(db: Executor, actor: Principal, id: string, at = new Date()) {
   const { rows: [row] } = await db.query<DecisionRow>(`${selectDecision} WHERE d.id = $1`, [id]);
   if (!row) throw unavailableRecord();
   const snapshot = await readBooks(db, actor, at);
   const book = snapshot.book(row.document_id);
-  if (!authorized(actor, book) || !snapshot.exact(row.document_id, row.candidate_version_id)) throw unavailableRecord();
+  const candidate = snapshot.exact(row.document_id, row.candidate_version_id);
+  if (!authorized(actor, book) || !candidate) throw unavailableRecord();
+  return { book, row, candidate };
+}
+
+export async function getDecision(db: Executor, actor: Principal, id: string, at = new Date()) {
+  const { row, book } = await readAuthorizedDecision(db, actor, id, at);
   return projectDecision(db, actor, book, row);
 }

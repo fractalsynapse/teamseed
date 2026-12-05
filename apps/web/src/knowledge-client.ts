@@ -2,16 +2,15 @@ import { proposalDiscussionPath, sitePath } from '../../../packages/contracts/sr
 import type { BookEdition } from '../../../packages/knowledge/src/projection.ts';
 import type { listProposals } from '../../../packages/governance/src/proposal-lists.ts';
 import { fetchOperation } from './api-client.ts';
-import { workspaceEntry } from './workspace-entry.ts';
 
 export type Detail = {
-  document: { type: string; title: string };
+  document: { type: string; title: string; visibility: 'team' | 'organization' };
   effectiveVersion: BookEdition | null;
   selectedVersion: BookEdition | null;
   ogsm?: BookEdition['ogsm'];
 };
 
-export async function loadEdition(request: Request, documentId: string, versionId?: string) {
+export async function loadEdition(request: Request, documentId: string, versionId?: string, includeBook = false) {
   const exact = Boolean(versionId);
   const response = await fetchOperation(request, exact ? 'getDocumentVersion' : 'getDocument', {
     documentId, ...(versionId ? { versionId } : {}),
@@ -25,22 +24,21 @@ export async function loadEdition(request: Request, documentId: string, versionI
 
   if (exact) {
     const edition: BookEdition = await response.json();
-    const detail = edition.status === 'historical' ? await fetchOperation(request, 'getDocument', { documentId }) : undefined;
+    const detail = edition.status === 'historical' || includeBook ? await fetchOperation(request, 'getDocument', { documentId }) : undefined;
     const current: Detail | undefined = detail?.ok ? await detail.json() : undefined;
-    return { edition, ...(current ? { type: current.document.type, current: current.effectiveVersion } : {}) };
+    return { edition, ...(current ? { type: current.document.type, current: current.effectiveVersion, visibility: current.document.visibility } : {}) };
   }
 
   const detail: Detail = await response.json();
   if (!detail.selectedVersion) return { unavailable: true };
   return {
     type: detail.document.type, edition: { ...detail.selectedVersion, ogsm: detail.ogsm ?? detail.selectedVersion.ogsm },
-    current: detail.effectiveVersion,
+    current: detail.effectiveVersion, visibility: detail.document.visibility,
   };
 }
 
-export async function listEditionDiscussions(request: Request, url: URL, edition: BookEdition) {
-  const { account } = await workspaceEntry(request, url);
-  if (!account?.capabilities.includes('arguments:post')) return [];
+export async function listEditionDiscussions(request: Request, edition: BookEdition, capabilities?: string[]) {
+  if (!capabilities?.includes('arguments:post')) return [];
   const query = new URLSearchParams({ documentId: edition.documentId, state: 'deliberation', limit: '100' });
   const targets = [];
   for (;;) {

@@ -1,0 +1,114 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { test } from 'node:test';
+import type { Principal } from '../../access/src/principal.ts';
+import { listAuditEvents } from '../../governance/src/argument-audit.ts';
+import { readBooks, type DocumentType, type EditionContent } from '../../knowledge/src/books.ts';
+import { createPool } from '../../runtime/src/postgres.ts';
+import { createPublicationPreview, getPublicationPreview, listPublications, publishEdition, withdrawEdition } from '../src/publication-writes.ts';
+import { listPublicRecords, openPublicRecord } from '../src/public-records.ts';
+
+type Pool = ReturnType<typeof createPool>;
+const at = (minute: number) => new Date(Date.UTC(2026, 11, 5, 12, minute));
+
+async function scenario(pool: Pool) {
+  if (process.env.TEAMSEED_ISOLATED_ACCEPTANCE !== '1') throw new Error('Run in the isolated Compose project.');
+  const workspaceId = `publication_${randomUUID()}`;
+  const actor: Principal = { id: 'publication-operator', workspaceId, kind: 'human', teamIds: [],
+    capabilities: ['publication:manage', 'publication:withdraw', 'decisions:read', 'audit:read'] };
+  await pool.query("INSERT INTO local_fixture_manifests (workspace_id, manifest) VALUES ($1,'{}')", [workspaceId]);
+  await pool.query('INSERT INTO library_cursor_keys (workspace_id) VALUES ($1)', [workspaceId]);
+
+  async function book(name: string, type: DocumentType) {
+    const documentId = `${workspaceId}_${name}`;
+    await pool.query("INSERT INTO governance_books (id, workspace_id, document_type, title, visibility) VALUES ($1,$2,$3,$4,'organization')",
+      [documentId, workspaceId, type, name]);
+    return documentId;
+  }
+
+  async function version(documentId: string, number: number, content: Partial<EditionContent>, effectiveAt?: Date) {
+    const versionId = `${documentId}_${number}`;
+    await pool.query("INSERT INTO governance_editions (id, document_id, number, created_at, author_id, content) VALUES ($1,$2,$3,$4,$5,$6)",
+      [versionId, documentId, number, at(-60), actor.id, JSON.stringify({
+        title: 'Supplier onboarding', summary: 'Review complete applications', bodyMarkdown: '## Scope\n\nReview applications within 15 business days.',
+        measureTargets: [], links: [], ...content,
+      })]);
+    if (effectiveAt) await pool.query('INSERT INTO governance_adoptions VALUES ($1,$2,$3,$4)', [documentId, versionId, `decision_${versionId}`, effectiveAt]);
+    return { kind: 'document' as const, documentId, versionId };
+  }
+
+  async function publish(source: Awaited<ReturnType<typeof version>>, slug: string, when = at(0)) {
+    const preview = await createPublicationPreview(pool, actor, { source, slug }, randomUUID(), when);
+    assert.equal(preview.canPublish, true, preview.blockers.join(', '));
+    return publishEdition(pool, actor, preview.id, { digest: preview.digest }, randomUUID(), when);
+  }
+
+  return { actor, workspaceId, book, version, publish };
+}
+
+test('publication pins exact text and requires fresh review after effectiveness, changed links, or expiry', async () => {
+  const pool = createPool();
+  try {
+    const { actor, workspaceId, book, version, publish } = await scenario(pool);
+    const documentId = await book('supplier', 'strategy');
+    const objective = await version(await book('objective', 'objective'), 1, { title: 'Supplier participation' }, at(-25));
+    const goal = await version(await book('goal', 'goal'), 1, { successCriterion: 'Complete reviews on time',
+      links: [{ relation: 'serves_objective', target: { type: 'document', id: objective.documentId, versionId: objective.versionId } }] }, at(-20));
+    const links = [{ relation: 'serves_goal', target: { type: 'document', id: goal.documentId, versionId: goal.versionId } }];
+    const v3 = await version(documentId, 3, { links }, at(-10));
+    const v4 = await version(documentId, 4, { links, bodyMarkdown: '## Scope\n\nReview applications within 10 business days.' }, at(10));
+    const slug = 'supplier-onboarding';
+
+    const initial = await publish(v3, slug);
+    const pending = await createPublicationPreview(pool, actor, { source: v4, slug }, randomUUID(), at(2));
+    assert.match(pending.blockers[0], /takes effect/);
+    assert.match(pending.edition.bodyMarkdown, /10 business days/);
+    assert.equal((await openPublicRecord(pool, workspaceId, slug)).versionId, v3.versionId);
+    await assert.rejects(publishEdition(pool, actor, pending.id, { digest: pending.digest }, randomUUID(), at(10)), { status: 409 });
+    const fresh = await createPublicationPreview(pool, actor, { source: v4, slug }, randomUUID(), at(10));
+    await publish(objective, 'supplier-participation', at(10));
+    await publish(goal, 'supplier-goal', at(10));
+    await assert.rejects(publishEdition(pool, actor, fresh.id, { digest: fresh.digest }, randomUUID(), at(11)), { status: 409 });
+    const reviewed = await createPublicationPreview(pool, actor, { source: v4, slug }, randomUUID(), at(11));
+    assert.equal(reviewed.edition.ogsm?.parent?.versionId, goal.versionId);
+    assert.deepEqual(await getPublicationPreview(pool, actor, reviewed.id, at(11)), reviewed);
+    await assert.rejects(getPublicationPreview(pool, { ...actor, id: 'another-operator' }, reviewed.id, at(12)), { status: 404 });
+    await assert.rejects(getPublicationPreview(pool, actor, reviewed.id, at(41)), { status: 404 });
+    await assert.rejects(publishEdition(pool, actor, reviewed.id, { digest: reviewed.digest }, randomUUID(), at(41)), { status: 409 });
+    await assert.rejects(publishEdition(pool, actor, reviewed.id, { digest: `sha256:${'0'.repeat(64)}` }, randomUUID(), at(12)), { status: 409 });
+
+    const key = randomUUID();
+    const input = { digest: reviewed.digest };
+    const [saved, replay] = await Promise.all([publishEdition(pool, actor, reviewed.id, input, key, at(12)),
+      publishEdition(pool, actor, reviewed.id, input, key, at(12))]);
+    assert.deepEqual(saved, replay);
+    const result = await openPublicRecord(pool, workspaceId, slug, v4.versionId);
+    assert.deepEqual({ ...result, publishedAt: null }, reviewed.edition);
+    assert.equal((await openPublicRecord(pool, workspaceId, slug)).versionId, v4.versionId);
+    assert.equal((await openPublicRecord(pool, workspaceId, 'supplier-goal')).successCriterion, 'Complete reviews on time');
+    const page = await listPublicRecords(pool, workspaceId, { type: 'strategy', objectiveSlug: 'supplier-participation', goalSlug: 'supplier-goal' }, 'fixtures');
+    assert.equal(page.items[0].ogsmParent?.slug, 'supplier-goal');
+    assert.equal('successCriterion' in page.items[0], false);
+    await assert.rejects(withdrawEdition(pool, actor, saved.id, { versionId: v3.versionId, reason: 'Withdraw test edition.' }, randomUUID(), at(15)), { status: 409 });
+    const withdrawal = { versionId: v4.versionId, reason: 'Withdraw test edition.' };
+    const withdrawKey = randomUUID();
+    const withdrawn = await withdrawEdition(pool, actor, saved.id, withdrawal, withdrawKey, at(15));
+    assert.equal(withdrawn.state, 'withdrawn');
+    assert.deepEqual(await withdrawEdition(pool, actor, saved.id, withdrawal, withdrawKey, at(15)), withdrawn);
+    await assert.rejects(openPublicRecord(pool, workspaceId, slug), { status: 404 });
+    await assert.rejects(openPublicRecord(pool, workspaceId, slug, v4.versionId), { status: 404 });
+    assert.equal((await openPublicRecord(pool, workspaceId, slug, v3.versionId)).bodyMarkdown, initial.edition.bodyMarkdown);
+    assert.equal((await openPublicRecord(pool, workspaceId, 'supplier-goal')).ogsm?.children.length, 0);
+    assert.equal((await listPublicRecords(pool, workspaceId, { type: 'strategy' }, 'fixtures')).items.length, 0);
+    assert.equal((await readBooks(pool, actor, at(15))).effective(documentId)?.id, v4.versionId);
+    const first = await listPublications(pool, actor, { limit: 1 });
+    assert.equal(first.items[0].state, 'withdrawn');
+    assert.ok(first.nextCursor);
+    assert.notEqual((await listPublications(pool, actor, { limit: 1, cursor: first.nextCursor })).items[0].id, first.items[0].id);
+    const audit = await listAuditEvents(pool, actor, {});
+    assert.equal(audit.items[0].target.versionId, v4.versionId);
+    assert.equal(audit.items[0].reason, withdrawal.reason);
+  } finally {
+    await pool.end();
+  }
+});

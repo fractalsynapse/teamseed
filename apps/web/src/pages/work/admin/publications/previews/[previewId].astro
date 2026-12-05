@@ -1,0 +1,55 @@
+---
+import WorkspaceLayout from '../../../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
+import PublicBookContent from '../../../../../../../../packages/ui/src/public/PublicBookContent.astro';
+import { PublishConfirmation } from '../../../../../../../../packages/ui/src/work/PublicationControls.tsx';
+import '../../../../../../../../packages/ui/src/work/publication-controls.css';
+import { sitePath } from '../../../../../../../../packages/contracts/src/site.ts';
+import { expandPath } from '../../../../../../../../packages/contracts/src/path.ts';
+import { csrfForRequest } from '../../../../../../../../packages/access/src/browser-sessions.ts';
+import type { PublicationPreview } from '../../../../../../../../packages/publication/src/editions.ts';
+import { workspaceEntry } from '../../../../../workspace-entry.ts';
+import { apiEndpoint, fetchOperation } from '../../../../../api-client.ts';
+import { publicationStart } from '../../../../../publication-client.ts';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const entry = await workspaceEntry(Astro.request, Astro.url);
+if (entry.redirect) return Astro.redirect(entry.redirect);
+if (!entry.account?.capabilities.includes('publication:manage')) return Astro.rewrite('/404');
+const previewId = Astro.params.previewId ?? '';
+const result = await fetchOperation(Astro.request, 'getPublicationPreview', { previewId });
+const preview: PublicationPreview | undefined = result.ok ? await result.json() : undefined;
+if (!preview) Astro.response.status = result.status;
+const book = preview?.edition;
+const root = sitePath('admin-publications');
+---
+<WorkspaceLayout title="Preview public edition" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
+  <a href={root}>← Publications</a>
+  <h1>Preview public edition</h1>
+  {preview && book ? <>
+    <dl class="preview-meta">
+      <div><dt>Audience</dt><dd>Public</dd></div>
+      <div><dt>Exact public address</dt><dd><code>{book.editionPath}</code></dd></div>
+      <div><dt>Preview expires</dt><dd><time datetime={preview.expiresAt}>{preview.expiresAt.slice(11, 16)} UTC</time></dd></div>
+    </dl>
+    {!preview.canPublish && <aside class="preview-waiting">
+      <h2>Publication is waiting</h2>
+      <ul>{preview.blockers.map((blocker) => <li>{blocker}</li>)}</ul>
+    </aside>}
+    <section aria-label="What visitors will read">
+      <h2>{book.title}</h2>
+      <PublicBookContent {book} />
+    </section>
+    {preview.canPublish && <PublishConfirmation client:load csrf={csrfForRequest(Astro.request) ?? ''}
+      endpoint={expandPath(apiEndpoint('publishEdition'), { previewId })} digest={preview.digest} />}
+    <a href={publicationStart(preview.source)}>Create a fresh preview</a>
+  </> : <p>This preview is unavailable. <a href={root}>Return to Publications</a> to create a fresh preview.</p>}
+</WorkspaceLayout>
+
+<style>
+  .preview-meta { display: flex; flex-wrap: wrap; gap: 12px 24px; border-bottom: 1px solid var(--divider); padding-bottom: 16px; }
+  .preview-meta dt { color: var(--secondary); font-size: .875rem; }
+  .preview-meta dd { margin: 4px 0; overflow-wrap: anywhere; }
+  .preview-waiting { border-radius: 8px; background: var(--attention-tint); padding: 12px 18px; }
+  .preview-waiting h2 { font-size: 1.1rem; margin: 0; }
+  a:last-child { display: inline-block; min-height: 44px; margin-top: 12px; }
+</style>

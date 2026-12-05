@@ -6,8 +6,8 @@ import type { PassageTarget } from './ArgumentComposer.tsx';
 import { sitePath } from '../../../contracts/src/site.ts';
 import type { BookEdition } from '../../../knowledge/src/projection.ts';
 
-interface Props { edition: BookEdition; documentType?: string; current?: BookEdition | null; passageTargets?: PassageTarget[] }
-const { edition, documentType, current, passageTargets } = Astro.props;
+interface Props { edition: BookEdition; documentType?: string; current?: BookEdition | null; passageTargets?: PassageTarget[]; publicationPath?: string }
+const { edition, documentType, current, passageTargets, publicationPath } = Astro.props;
 const type = documentType ?? (edition.successCriterion ? 'Goal' : edition.measureTargets.length ? 'Strategy' : 'Governance book');
 const label = type[0].toUpperCase() + type.slice(1);
 const status = { in_force: 'In force', historical: 'Historical', adopted: 'Adopted', draft: 'Draft' }[edition.status] ?? edition.status;
@@ -28,6 +28,7 @@ const date = edition.effectiveAt ? new Intl.DateTimeFormat('en-US', { dateStyle:
     {(edition.parentVersionId || edition.status === 'draft') && <a href={`${edition.path}?tab=changes`}>Changes</a>}
     {edition.status === 'in_force' && <a href={sitePath('document-revision', { documentId: edition.documentId })}>Propose revision</a>}
     {edition.status === 'in_force' && <a href={`${sitePath('knowledge')}?${new URLSearchParams({ export: 'new', documentId: edition.documentId })}`}>Export this edition</a>}
+    {publicationPath && <a href={publicationPath}>Preview public edition</a>}
   </nav>
   {current && current.id !== edition.id && <aside class="current-edition"><h2>Version {current.number} is in force</h2><a href={current.path}>Read the edition in force →</a></aside>}
   <section class="book-surface" aria-label="Document text">

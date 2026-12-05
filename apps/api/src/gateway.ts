@@ -1,11 +1,16 @@
 import type { Context } from 'cordis';
-import { Hono } from 'hono';
+import { Hono, type MiddlewareHandler } from 'hono';
 import { readBrowserCookie } from '../../../packages/access/src/browser-intents.ts';
 import type { ContractMethod } from '../../../packages/contracts/src/method.ts';
 import type { OperationInput } from '../../../packages/runtime/src/operations.ts';
 import { OperationProblem, unavailableRecord } from '../../../packages/runtime/src/problem.ts';
 
 export const apiPrefix = '/api/v1';
+
+const noStoreRecords: MiddlewareHandler = async (context, next) => {
+  await next();
+  context.header('Cache-Control', 'no-store');
+};
 
 async function decode(request: Request, path: Record<string, string>, method: ContractMethod): Promise<OperationInput> {
   const parameters = new URL(request.url).searchParams;
@@ -36,6 +41,12 @@ export const apiGateway = {
   inject: ['teamseedMounts', 'teamseedOperations', 'teamseedPrincipals'],
   apply(ctx: Context) {
     const app = new Hono().basePath(apiPrefix);
+    app.use('/public/records', noStoreRecords);
+    app.use('/public/records/*', noStoreRecords);
+    app.use('/publications/*', noStoreRecords);
+    app.use('/publications', noStoreRecords);
+    app.use('/publication-previews/*', noStoreRecords);
+    app.use('/publication-previews', noStoreRecords);
     app.notFound((c) => c.json(unavailableRecord().toJSON(), 404));
     app.onError((error) => {
       if (error instanceof OperationProblem) {

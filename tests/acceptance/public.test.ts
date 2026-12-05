@@ -16,3 +16,15 @@ test('the public API exposes approved corporate paths and permits citation witho
   assert.deepEqual(await exact.json(), record);
   assert.equal((await fetch(new URL('/api/v1/public/records/individual-ownership?versionId=ver_unknown', origin))).status, 404);
 });
+
+test('publication remains browser-operator only and public responses disable caching', async () => {
+  for (const path of ['/api/v1/publications', '/api/v1/publication-previews/preview_unknown']) {
+    const response = await fetch(new URL(path, origin));
+    assert.equal(response.status, 401);
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+  }
+  for (const path of ['/api/v1/public/records', '/api/v1/public/records/individual-ownership', '/api/v1/public/records/unavailable']) {
+    const response = await fetch(new URL(path, origin));
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+  }
+});

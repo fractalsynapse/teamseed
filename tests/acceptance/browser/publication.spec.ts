@@ -1,0 +1,109 @@
+import { randomUUID } from 'node:crypto';
+import { devices, expect, test } from '@playwright/test';
+import { signIn } from './sign-in.ts';
+
+test('the operator reviews the same exact edition a visitor reads and withdraws it with a reason', async ({ page, browser, baseURL }, info) => {
+  const fixture = info.project.name === 'mobile' ? {
+    document: 'doc_fractal_synapse_bylaws', version: 'ver_fractal_synapse_bylaws_1',
+    title: 'Fractal Synapse bylaws', exactSection: 'Membership', slug: 'browser-cooperative-bylaws',
+  } : {
+    document: 'doc_supplier_onboarding', version: 'ver_supplier_onboarding_3',
+    title: 'Supplier onboarding', exactSection: 'Onboarding commitment', slug: 'browser-supplier-onboarding',
+  };
+  const privatePath = `/work/knowledge/${fixture.document}/versions/${fixture.version}`;
+  await signIn(page, privatePath, 'operator');
+  await page.getByRole('link', { name: 'Preview public edition' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Publications' })).toBeVisible();
+  await page.getByLabel('Public address').fill(fixture.slug);
+  await page.getByRole('button', { name: 'Preview public edition' }).click();
+  await expect(page).toHaveURL(/\/work\/admin\/publications\/previews\/preview_/);
+  const reviewed = page.getByRole('region', { name: 'What visitors will read' });
+  await expect(reviewed.getByRole('heading', { name: fixture.title })).toBeVisible();
+  const text = await reviewed.getByRole('article').innerText();
+  const previewPath = new URL(page.url()).pathname;
+
+  const anonymous = await browser.newContext({ ...devices[info.project.name === 'mobile' ? 'Pixel 7' : 'Desktop Chrome'], baseURL });
+  try {
+    const visitor = await anonymous.newPage();
+    const publicPath = `/record/${fixture.slug}`;
+    const exactPath = `${publicPath}/versions/${fixture.version}`;
+    expect((await anonymous.request.get(previewPath, { maxRedirects: 0 })).status()).toBe(302);
+    expect((await visitor.goto(publicPath))?.status()).toBe(404);
+    await page.getByRole('button', { name: 'Publish edition', exact: true }).click();
+    await expect(page.getByRole('region', { name: 'Publication confirmed' }).getByRole('status').filter({ hasText: 'Edition published.' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Open public edition' })).toHaveAttribute('href', exactPath);
+    const open = await visitor.goto(exactPath);
+    expect(open?.status()).toBe(200);
+    expect(open?.headers()['cache-control']).toBe('no-store');
+    await expect(visitor.getByRole('heading', { level: 1, name: fixture.title })).toBeVisible();
+    await expect(visitor.getByRole('article')).toHaveText(text.replace(/\s+/g, ' ').trim());
+    if (info.project.name === 'mobile') await visitor.getByText('Contents', { exact: true }).click();
+    await visitor.getByRole('navigation', { name: 'Contents' }).getByRole('link', { name: fixture.exactSection, exact: true }).click();
+    await expect(visitor).toHaveURL(new RegExp(`#${fixture.exactSection.toLowerCase().replaceAll(' ', '-')}$`));
+
+    await page.getByRole('link', { name: '← Publications', exact: true }).click();
+    const edition = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: fixture.title, exact: true }) });
+    await edition.getByText('Withdraw edition', { exact: true }).click();
+    await edition.getByLabel('Reason for withdrawal').fill('Testing the exact visitor withdrawal path.');
+    await edition.getByRole('button', { name: 'Confirm withdrawal' }).click();
+    await expect(edition.getByRole('status')).toHaveText('Edition withdrawn.');
+    for (const path of [exactPath, publicPath]) expect((await visitor.goto(path))?.status()).toBe(404);
+    await visitor.goto(`/record?q=${encodeURIComponent(fixture.title)}`);
+    await expect(visitor.getByRole('status')).toHaveText('No public documents match this search.');
+    await page.goto(privatePath);
+    await expect(page.getByRole('heading', { level: 1, name: fixture.title })).toBeVisible();
+  } finally {
+    await anonymous.close();
+  }
+});
+
+test('a visitor filters a large shelf and follows its in-card goal to the criterion and strategy books', async ({ page, browser, baseURL, isMobile }) => {
+  test.skip(isMobile, 'The dedicated large public fixture is published by one browser session.');
+  await signIn(page, '/work/account', 'operator');
+  const csrf = await page.locator('input[name="csrf"]').inputValue();
+  const headers = () => ({ 'Idempotency-Key': randomUUID(), 'X-CSRF-Token': csrf });
+  async function fixture(documentId: string, versionId: string, slug: string) {
+    const candidate = await page.request.post('/api/v1/publication-previews', { headers: headers(), data: { slug, source: { kind: 'document', documentId, versionId } } });
+    expect(candidate.status()).toBe(201);
+    const preview = await candidate.json();
+    expect(preview.canPublish).toBe(true);
+    const published = await page.request.post(`/api/v1/publication-previews/${preview.id}/publish`, { headers: headers(), data: { digest: preview.digest } });
+    expect(published.status()).toBe(201);
+  }
+  await fixture('doc_supplier_participation', 'ver_supplier_participation_1', 'browser-supplier-participation');
+  await fixture('doc_improve_supplier_participation', 'ver_improve_supplier_participation_1', 'browser-supplier-goal');
+  // Serialize confirmation for each edition because sibling publication can change a reviewed visitor projection.
+  for (let index = 1; index <= 32; index++) {
+    const suffix = String(index).padStart(2, '0');
+    await fixture(`doc_supplier_strategy_${suffix}`, `ver_supplier_strategy_${suffix}_1`, `browser-supplier-strategy-${suffix}`);
+  }
+
+  const anonymous = await browser.newContext({ baseURL, ...devices['Pixel 7'] });
+  try {
+    const visitor = await anonymous.newPage();
+    await visitor.goto('/record');
+    await visitor.getByRole('combobox', { name: 'Shelf', exact: true }).selectOption('strategy');
+    await visitor.getByRole('combobox', { name: 'Objective', exact: true }).selectOption('browser-supplier-participation');
+    await visitor.getByRole('combobox', { name: 'Goal', exact: true }).selectOption('browser-supplier-goal');
+    await visitor.getByRole('button', { name: 'Find documents' }).click();
+    const shelf = visitor.getByRole('region', { name: 'Strategies', exact: true });
+    await expect(shelf.getByRole('article')).toHaveCount(30);
+    const first = shelf.getByRole('article').first();
+    await expect(first.getByRole('link', { name: 'Improve supplier participation' })).toBeVisible();
+    await expect(first.getByText('Applicants receive a timely review', { exact: false })).toHaveCount(0);
+    await visitor.getByRole('link', { name: 'Next page' }).click();
+    await expect(shelf.getByRole('article')).toHaveCount(2);
+    await expect(shelf.getByRole('heading', { name: 'Supplier strategy 32' })).toBeVisible();
+    await shelf.getByRole('article').first().getByRole('link', { name: 'Improve supplier participation' }).click();
+    await expect(visitor.getByRole('heading', { level: 1, name: 'Improve supplier participation' })).toBeVisible();
+    await expect(visitor.getByText('Applicants receive a timely review and know who to contact during onboarding.')).toBeVisible();
+    const relationships = visitor.getByRole('region', { name: 'Related governance documents' });
+    await expect(relationships.getByRole('link', { name: 'Supplier participation', exact: true })).toBeVisible();
+    await expect(relationships.getByRole('link', { name: 'Supplier strategy 32', exact: true })).toBeVisible();
+    await visitor.goBack();
+    await expect(visitor).toHaveURL(/goalSlug=browser-supplier-goal.*cursor=/);
+    await expect(shelf.getByRole('article')).toHaveCount(2);
+  } finally {
+    await anonymous.close();
+  }
+});

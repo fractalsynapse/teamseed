@@ -10,6 +10,7 @@ import type { getDecision } from '../../../../../../../packages/governance/src/d
 import type { getBallot } from '../../../../../../../packages/governance/src/ballot-detail.ts';
 import { workspaceEntry } from '../../../../workspace-entry.ts';
 import { fetchOperation } from '../../../../api-client.ts';
+import { publicationStart } from '../../../../publication-client.ts';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const entry = await workspaceEntry(Astro.request, Astro.url);
@@ -29,6 +30,8 @@ const candidatePath = sitePath('document-version', { documentId: decision.docume
     <span class="proposal-status">{outcomeLabels[decision.outcome]}</span>
     {decision.mode === 'sandbox' && <span class="proposal-status">Sandbox</span>}
     <CopyCitation client:load citation={decision.citationUri} />
+    {decision.mode === 'binding' && entry.account.capabilities.includes('publication:manage') &&
+      <a class="secondary-action" href={publicationStart({ kind: 'decision', decisionId: decision.id })}>Preview public decision</a>}
   </header>
   <div class="proposal-detail">
     <section class="proposal-panel" aria-label="Recorded outcome">

@@ -7,7 +7,7 @@ const { title, displayName, capabilities } = Astro.props;
 const initials = displayName?.split(/\s+/).slice(0, 2).map((word) => word[0]).join('');
 const current = (id: string) => Astro.url.pathname === sitePath(id) ? 'page' : undefined;
 const can = (capability: string) => !capabilities || capabilities.includes(capability);
-const administrative = capabilities?.some((ability) => ability.endsWith(':admin'));
+const administrative = capabilities?.some((ability) => ability.endsWith(':admin') || ability === 'publication:manage');
 ---
 <PageFrame title={title}>
   <header class="work-header">

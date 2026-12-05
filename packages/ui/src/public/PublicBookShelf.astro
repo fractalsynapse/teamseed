@@ -1,0 +1,44 @@
+---
+import type { PublicBooks } from '../../../publication/src/public-records.ts';
+import { publicTypeLabel } from './public-record-labels.ts';
+
+type Card = PublicBooks['items'][number];
+interface Props { title: string; books: Card[] }
+const { title, books } = Astro.props;
+---
+{books.length > 0 && <section class="book-shelf" aria-label={title}>
+  <h2>{title}</h2>
+  <div class="book-grid">
+    {books.map((book) => <article class:list={['book-card', book.documentType ?? 'decision']}>
+      <div class="book-card-head">
+        <span>{publicTypeLabel(book.documentType)}</span>
+        <h3><a href={book.publicPath}>{book.title}</a></h3>
+        {book.versionId && <a class="exact-edition" href={book.editionPath} aria-label={`Read exact edition of ${book.title}`}>Exact edition <span aria-hidden="true">→</span></a>}
+      </div>
+      {book.ogsmParent && <p class="book-parent"><span>{publicTypeLabel(book.ogsmParent.documentType)}</span>
+        <a href={book.ogsmParent.path}>{book.ogsmParent.title}</a>
+      </p>}
+    </article>)}
+  </div>
+</section>}
+
+<style>
+  .book-shelf { margin-block-start: 26px; border-top: 1px solid var(--divider); padding-top: 24px; }
+  .book-shelf h2 { margin: 0 0 16px; font-size: clamp(1.7rem, 4vw, 2.7rem); letter-spacing: -.035em; }
+  .book-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); }
+  .book-card { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--divider); border-inline-start: 5px solid var(--primary); border-radius: 8px; overflow: hidden; }
+  .book-card-head { flex: 1; background: var(--subtle); padding: 14px 16px; }
+  .strategy .book-card-head { background: var(--attention-tint); }
+  .strategy { border-inline-start-color: var(--attention-text); }
+  .bylaw .book-card-head { background: var(--primary); color: var(--on-primary); }
+  .bylaw .book-card-head :is(span, a) { color: inherit; }
+  .objective .book-card-head { background: var(--positive-tint); }
+  .goal .book-card-head { background: color-mix(in srgb, var(--focus) 12%, var(--canvas)); }
+  .goal { border-inline-start-color: var(--focus); }
+  .book-card-head h3 { margin: 6px 0 8px; font-size: 1.23rem; line-height: 1.15; }
+  .book-card-head h3 a { color: var(--text); text-decoration: none; }
+  .book-card-head h3 a:hover, .book-card-head h3 a:focus-visible { text-decoration: underline; }
+  .book-card span { color: var(--secondary); font-size: .85rem; font-weight: 650; }
+  .exact-edition { display: inline-block; margin-top: 6px; font-size: .85rem; font-weight: 650; }
+  .book-parent { display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 12px 16px; border-top: 1px solid var(--divider); font-size: .875rem; }
+</style>

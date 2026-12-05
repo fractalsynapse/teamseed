@@ -1,17 +1,20 @@
 import { useState } from 'react';
 
-export function CopyCitation({ citation }: { citation: string }) {
-  return <CopyText text={citation} label="Copy citation" confirmation="Citation copied." className="copy-citation" />;
+export function CopyCitation({ citation, includeSection = false }: { citation: string; includeSection?: boolean }) {
+  return <CopyText text={citation} label="Copy citation" confirmation="Citation copied." className="copy-citation" includeSection={includeSection} />;
 }
 
-export function CopyText({ text, label, confirmation, className }: { text: string; label: string; confirmation: string; className?: string }) {
+export function CopyText({ text, label, confirmation, className, includeSection }: {
+  text: string; label: string; confirmation: string; className?: string; includeSection?: boolean;
+}) {
   const [status, setStatus] = useState('');
   return <div className={className}>
     <button type="button" onClick={async () => {
+      const value = includeSection ? text + window.location.hash : text;
       try {
-        await navigator.clipboard.writeText(text);
+        await navigator.clipboard.writeText(value);
         setStatus(confirmation);
-      } catch { setStatus(text); }
+      } catch { setStatus(value); }
     }}>{label}</button>
     <span role="status">{status}</span>
   </div>;

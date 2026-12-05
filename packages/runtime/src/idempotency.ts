@@ -19,6 +19,10 @@ function canonicalize(value: Json): Json {
   return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonicalize(value[key])]));
 }
 
+export function digestJson(value: Json) {
+  return createHash('sha256').update(JSON.stringify(canonicalize(value))).digest('hex');
+}
+
 export class IdempotencyConflict extends OperationProblem {
   override name = 'IdempotencyConflict';
   constructor(message: string) { super(409, 'idempotency_conflict', message); }
@@ -29,7 +33,7 @@ export async function commitIntent<Result extends Json>(pool: Pool, intent: Inte
   execute: (transaction: PoolClient) => Promise<Result>;
 }): Promise<Result> {
   const key = [intent.workspaceId, intent.actorId, intent.operationId, intent.targetId, intent.idempotencyKey];
-  const digest = createHash('sha256').update(JSON.stringify(canonicalize(intent.normalizedInput))).digest('hex');
+  const digest = digestJson(intent.normalizedInput);
 
   return inTransaction(pool, async (transaction) => {
     await transaction.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [JSON.stringify(key)]);

@@ -3,16 +3,33 @@ import { supplierFixture } from '../../knowledge/src/fixtures.ts';
 import { publicSite } from './corporate.ts';
 import { listPublicRecords, openPublicRecord } from './public-records.ts';
 import { downloadProspectus } from './prospectus.ts';
+import { createPublicationPreview, getPublicationPreview, listPublications, publishEdition, withdrawEdition } from './publication-writes.ts';
+import type { OperationInput } from '../../runtime/src/operations.ts';
+import type { Principal } from '../../access/src/principal.ts';
+import { unavailableRecord } from '../../runtime/src/problem.ts';
 
 export const publicSitePlugin = {
   inject: ['teamseedOperations', 'teamseedPool'],
   async apply(ctx: Context) {
     const operations = ctx.teamseedOperations;
-    const { rows: [workspace] } = await ctx.teamseedPool.query<{ signing_key: string }>('SELECT signing_key FROM library_cursor_keys WHERE workspace_id=$1', [supplierFixture().workspace]);
+    const pool = ctx.teamseedPool;
+    const workspaceId = supplierFixture().workspace;
+    const { rows: [workspace] } = await pool.query<{ signing_key: string }>('SELECT signing_key FROM library_cursor_keys WHERE workspace_id=$1', [workspaceId]);
     if (!workspace) throw new Error('Public library pagination is unavailable.');
     ctx.effect(() => operations.register('getPublicSite', () => publicSite()));
     ctx.effect(() => operations.register('downloadInvestorProspectus', downloadProspectus));
-    ctx.effect(() => operations.register('listPublicRecords', ({ query }) => listPublicRecords(query, workspace.signing_key)));
-    ctx.effect(() => operations.register('getPublicRecord', ({ path, query }) => openPublicRecord(String(path.slug), typeof query.versionId === 'string' ? query.versionId : undefined)));
+    ctx.effect(() => operations.register('listPublicRecords', ({ query }) => listPublicRecords(pool, workspaceId, query, workspace.signing_key)));
+    ctx.effect(() => operations.register('getPublicRecord', ({ path, query }) => openPublicRecord(pool, workspaceId, String(path.slug), typeof query.versionId === 'string' ? query.versionId : undefined)));
+    function operator(id: string, handler: (input: OperationInput, actor: Principal, key: string) => unknown) {
+      ctx.effect(() => operations.register(id, (input, principal) => {
+        if (!principal) throw unavailableRecord();
+        return handler(input, principal, String(input.header['Idempotency-Key'] ?? ''));
+      }));
+    }
+    operator('listPublications', ({ query }, actor) => listPublications(pool, actor, query));
+    operator('createPublicationPreview', ({ body }, actor, key) => createPublicationPreview(pool, actor, body as Parameters<typeof createPublicationPreview>[2], key));
+    operator('getPublicationPreview', ({ path }, actor) => getPublicationPreview(pool, actor, String(path.previewId)));
+    operator('publishEdition', ({ path, body }, actor, key) => publishEdition(pool, actor, String(path.previewId), body as Parameters<typeof publishEdition>[3], key));
+    operator('withdrawEdition', ({ path, body }, actor, key) => withdrawEdition(pool, actor, String(path.publicationId), body as Parameters<typeof withdrawEdition>[3], key));
   },
 };
