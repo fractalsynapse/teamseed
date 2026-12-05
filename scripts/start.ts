@@ -7,6 +7,7 @@ import { apiGateway, apiPrefix } from '../apps/api/src/gateway.ts';
 import { discoveryPath, mcpGateway, mcpPath } from '../apps/mcp/src/gateway.ts';
 import { webGateway } from '../apps/web/src/server.ts';
 import { localSignInGateway } from '../apps/web/src/local-sign-in.ts';
+import { accountPlugin } from '../packages/access/src/account-plugin.ts';
 import { createBrowserSessions } from '../packages/access/src/browser-sessions.ts';
 import { createLocalIdentity } from '../packages/access/src/local-identity.ts';
 import { createSandboxPrincipals, type SandboxPrincipals } from '../packages/access/src/principal.ts';
@@ -66,7 +67,7 @@ const root = new Context();
 
 try {
   await root.use(localServices, config);
-  for (const feature of [knowledgePlugin, publicSitePlugin]) {
+  for (const feature of [knowledgePlugin, publicSitePlugin, accountPlugin]) {
     requireServices(root, feature.inject);
     await root.use(feature);
   }
@@ -84,12 +85,12 @@ try {
   if (!render) throw new Error('Required Teamseed web gateway is missing.');
 
   const dispatch = getRequestListener((request) => {
-    return mounts.match(new URL(request.url).pathname)?.(request) ?? new Response(null, { status: 404 });
+    return mounts.match(new URL(request.url))?.(request) ?? new Response(null, { status: 404 });
   }, { overrideGlobalObjects: false });
 
   const server = createServer((req, res) => {
-    const pathname = new URL(req.url ?? '/', config.origin).pathname;
-    if (mounts.match(pathname)) void dispatch(req, res);
+    const location = new URL(req.url ?? '/', config.origin);
+    if (mounts.match(location)) void dispatch(req, res);
     else void render(req, res);
   });
   server.listen(config.port, config.host);

@@ -14,3 +14,18 @@ interfaces:
     input: Teamseed database pool and clock
     result: Issue, resolve, and revoke opaque time-limited browser credentials
     effects: Store the session identifier digest and derive a separate request-bound CSRF token.
+  issueBrowserIntent:
+    input: Browser proof cookie, matching CSRF proof, approved route, and idempotency key
+    result: Expiring opaque reference to the approved route
+    checks: Resolve the locked sitemap route and its exact parameter set before writing the browser-bound intent.
+  consumeBrowserIntent:
+    input: Opaque reference and the issuing browser proof cookie
+    result: Destination when a live matching intent was consumed atomically
+  createContinuations:
+    input: OIDC state, PKCE verifier, nonce, sign-in provider, and approved return path
+    result: Expiring, one-time authorization code continuation bound to an independent browser proof
+    checks: The request must present its original browser proof and OAuth state before the code is exchanged.
+  linkLocalSubject:
+    input: Provider, verified Teamseed issuer, and signed ID token claims
+    result: Local fixture participant with the persisted issuer and subject binding
+    checks: Require a verified email from the expected provider during fixture provisioning. A persisted identity cannot transfer to another participant.

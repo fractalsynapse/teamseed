@@ -1,0 +1,23 @@
+:root {
+  --pf-v5-global--primary-color--100: #245843;
+  --pf-v5-global--primary-color--200: #1d4937;
+  --pf-v5-global--link--Color: #245843;
+  --pf-v5-global--link--Color--hover: #1d4937;
+  --pf-v5-global--BackgroundColor--100: #fffefa;
+}
+
+.login-pf body, body {
+  color: #182a23;
+  background: #f7f5ee;
+}
+
+.pf-v5-c-login__main, .card-pf {
+  border: 1px solid #d7ddd4;
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+#kc-header-wrapper { color: #245843; text-shadow: none; font-weight: 700; }
+.pf-v5-c-button.pf-m-primary { background: #245843; border-radius: 6px; }
+.pf-v5-c-button.pf-m-primary:hover { background: #1d4937; }
+input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid #2959a3; outline-offset: 3px; }

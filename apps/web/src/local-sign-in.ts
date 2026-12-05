@@ -4,24 +4,15 @@ import { getCookie, setCookie } from 'hono/cookie';
 import * as oidc from 'openid-client';
 import { createContinuations } from '../../../packages/access/src/continuations.ts';
 import { createBrowserSessions, sessionCookie } from '../../../packages/access/src/browser-sessions.ts';
-import { employeeFixtureId } from '../../../packages/access/src/principal.ts';
+import { linkLocalSubject } from '../../../packages/access/src/local-accounts.ts';
+import { consumeBrowserIntent, readBrowserCookie } from '../../../packages/access/src/browser-intents.ts';
+import { safeResume } from '../../../packages/access/src/return-paths.ts';
 import { sitePath } from '../../../packages/contracts/src/site.ts';
 import type { LocalConfig } from '../../../packages/runtime/src/local-config.ts';
 
 const proofCookie = 'teamseed_oidc_proof';
 const signInPath = sitePath('sign-in');
 const returnPath = sitePath('identity-return');
-const knowledgePath = sitePath('knowledge');
-const safeDestination = /^\/work\/knowledge(?:\/[A-Za-z0-9_-]+(?:\/revise|\/versions\/[A-Za-z0-9_-]+)?)?$/;
-const continuationFilters = new Set(['export', 'documentId', 'q', 'types', 'teamId', 'edition', 'objectiveId', 'goalId', 'cursor', 'tab']);
-
-function safeResume(entry: string | undefined, origin: URL) {
-  if (!entry?.startsWith('/') || entry.length > 1024) return knowledgePath;
-  const target = new URL(entry, origin);
-  if (target.origin !== origin.origin || !safeDestination.test(target.pathname) || target.hash) return knowledgePath;
-  if (Array.from(target.searchParams.keys()).some((key) => !continuationFilters.has(key))) return knowledgePath;
-  return target.pathname + target.search;
-}
 
 export const localSignInGateway = {
   inject: ['teamseedMounts', 'teamseedPool'],
@@ -43,15 +34,22 @@ export const localSignInGateway = {
     const cookies = { path: '/', secure: config.origin.protocol === 'https:', httpOnly: true, sameSite: 'Lax' as const };
 
     app.get(signInPath, async (c) => {
-      const destination = safeResume(c.req.query('continue'), config.origin);
+      const provider = c.req.query('provider');
+      if (provider !== 'teamseed' && provider !== 'platfolio') return c.redirect(`${signInPath}?issue=provider`);
+      const intentId = c.req.query('intent');
+      const stored = intentId ? await consumeBrowserIntent(ctx.teamseedPool, intentId, readBrowserCookie(c.req.header('cookie') ?? null)) : undefined;
+      if (intentId && !stored) return c.redirect(`${signInPath}?issue=expired`);
+      const destination = safeResume(stored ?? c.req.query('continue'), config.origin);
       const state = oidc.randomState();
       const verifier = oidc.randomPKCECodeVerifier();
       const nonce = oidc.randomNonce();
-      const proof = await continuations.issue({ state, verifier, nonce, destination });
+      const proof = await continuations.issue({ state, verifier, nonce, destination, provider });
       setCookie(c, proofCookie, proof, { ...cookies, maxAge: 600 });
       return c.redirect(oidc.buildAuthorizationUrl(oidcConfig, {
         redirect_uri: callback.href, scope: 'openid profile email', state, nonce,
         code_challenge: await oidc.calculatePKCECodeChallenge(verifier), code_challenge_method: 'S256',
+        ...(provider === 'platfolio' ? { kc_idp_hint: 'platfolio' } : {}),
+        ...(c.req.query('recover') === '1' && provider === 'teamseed' ? { kc_action: 'UPDATE_PASSWORD' } : {}),
       }).href);
     });
 
@@ -69,11 +67,9 @@ export const localSignInGateway = {
           pkceCodeVerifier: intent.verifier, expectedState: state, expectedNonce: intent.nonce, idTokenExpected: true,
         });
         const claims = tokens.claims();
-        // This local fixture account is mapped by the bundled realm. Other users have no seeded participation.
-        if (claims?.preferred_username !== employeeFixtureId || claims.email_verified !== true) {
-          return c.text('There is no local Teamseed account for this sign-in.', 403);
-        }
-        const session = await sessions.issue(employeeFixtureId, new Date(Date.now() + 8 * 60 * 60 * 1000));
+        const participant = claims ? await linkLocalSubject(ctx.teamseedPool, intent.provider, config.issuer.href, claims) : null;
+        if (!participant) return c.redirect(`${signInPath}?issue=account`, 303);
+        const session = await sessions.issue(participant, new Date(Date.now() + 8 * 60 * 60 * 1000));
         setCookie(c, sessionCookie, session.identifier, { ...cookies, expires: session.expiresAt });
         return c.redirect(intent.destination, 303);
       } catch {
@@ -81,6 +77,7 @@ export const localSignInGateway = {
       }
     });
 
-    for (const path of [signInPath, returnPath]) ctx.effect(() => ctx.teamseedMounts.register(path, app.fetch, true));
+    ctx.effect(() => ctx.teamseedMounts.register(signInPath, app.fetch, { exact: true, matches: (url) => url.searchParams.has('provider') }));
+    ctx.effect(() => ctx.teamseedMounts.register(returnPath, app.fetch, { exact: true }));
   },
 };

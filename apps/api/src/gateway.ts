@@ -1,5 +1,6 @@
 import type { Context } from 'cordis';
 import { Hono } from 'hono';
+import { readBrowserCookie } from '../../../packages/access/src/browser-intents.ts';
 import type { ContractMethod } from '../../../packages/contracts/src/method.ts';
 import type { OperationInput } from '../../../packages/runtime/src/operations.ts';
 import { OperationProblem, unavailableRecord } from '../../../packages/runtime/src/problem.ts';
@@ -27,7 +28,7 @@ async function decode(request: Request, path: Record<string, string>, method: Co
     try { body = await request.json(); }
     catch { throw new OperationProblem(400, 'invalid_request', 'The request body must be JSON.'); }
   }
-  return { path, query, header, body };
+  return { path, query, header, body, browserCookie: readBrowserCookie(request.headers.get('cookie')) };
 }
 
 export const apiGateway = {

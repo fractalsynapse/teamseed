@@ -11,7 +11,7 @@ stack() {
 }
 
 fault_stack() {
-  TEAMSEED_PORT=14321 TEAMSEED_IDENTITY_PORT=18082 docker compose \
+  TEAMSEED_PORT=14321 TEAMSEED_IDENTITY_PORT=18082 TEAMSEED_MAIL_PORT=18086 docker compose \
     -p "$fault_project" -f compose.yaml -f "$scratch/failure.yaml" "$@"
 }
 

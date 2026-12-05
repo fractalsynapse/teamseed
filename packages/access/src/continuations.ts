@@ -3,7 +3,7 @@ import type { Pool } from 'pg';
 import { inTransaction } from '../../runtime/src/postgres.ts';
 
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
-type Intent = { state: string; verifier: string; nonce: string; destination: string };
+type Intent = { state: string; verifier: string; nonce: string; destination: string; provider: 'teamseed' | 'platfolio' };
 
 export function createContinuations(pool: Pool) {
   return {
@@ -12,16 +12,16 @@ export function createContinuations(pool: Pool) {
       await inTransaction(pool, async (transaction) => {
         await transaction.query('DELETE FROM local_sign_in_continuations WHERE expires_at <= now()');
         await transaction.query(`
-          INSERT INTO local_sign_in_continuations (state, browser_digest, verifier, nonce, destination, expires_at)
-          VALUES ($1, $2, $3, $4, $5, now() + interval '10 minutes')
-        `, [intent.state, digest(proof), intent.verifier, intent.nonce, intent.destination]);
+          INSERT INTO local_sign_in_continuations (state, browser_digest, verifier, nonce, destination, provider, expires_at)
+          VALUES ($1, $2, $3, $4, $5, $6, now() + interval '10 minutes')
+        `, [intent.state, digest(proof), intent.verifier, intent.nonce, intent.destination, intent.provider]);
       });
       return proof;
     },
     async consume(state: string, proof: string) {
       const { rows: [intent] } = await pool.query<Omit<Intent, 'state'>>(`
         DELETE FROM local_sign_in_continuations WHERE state = $1 AND browser_digest = $2 AND expires_at > now()
-        RETURNING verifier, nonce, destination
+        RETURNING verifier, nonce, destination, provider
       `, [state, digest(proof)]);
       return intent;
     },

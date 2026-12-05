@@ -9,6 +9,7 @@ export type OperationInput = {
   query: Record<string, unknown>;
   header: Record<string, unknown>;
   body?: unknown;
+  browserCookie?: string;
 };
 
 type Handler = (input: OperationInput, principal: Principal | null) => unknown | Promise<unknown>;

@@ -4,6 +4,33 @@
   "enabled": true,
   "registrationAllowed": false,
   "resetPasswordAllowed": true,
+  "loginTheme": "teamseed",
+  "smtpServer": { "host": "mail", "port": "1025", "from": "identity@example.invalid", "fromDisplayName": "Fractal Synapse" },
+  "identityProviders": [
+    {
+      "alias": "platfolio",
+      "displayName": "Platfolio",
+      "providerId": "oidc",
+      "enabled": true,
+      "trustEmail": true,
+      "firstBrokerLoginFlowAlias": "first broker login",
+      "config": {
+        "clientId": "teamseed-broker",
+        "clientSecret": "${TEAMSEED_LOCAL_BROKER_SECRET}",
+        "authorizationUrl": "${TEAMSEED_KEYCLOAK_ORIGIN}/realms/platfolio-local/protocol/openid-connect/auth",
+        "tokenUrl": "http://127.0.0.1:8080/realms/platfolio-local/protocol/openid-connect/token",
+        "userInfoUrl": "http://127.0.0.1:8080/realms/platfolio-local/protocol/openid-connect/userinfo",
+        "jwksUrl": "http://127.0.0.1:8080/realms/platfolio-local/protocol/openid-connect/certs",
+        "issuer": "${TEAMSEED_KEYCLOAK_ORIGIN}/realms/platfolio-local",
+        "validateSignature": "true",
+        "useJwksUrl": "true",
+        "defaultScope": "openid profile email",
+        "syncMode": "IMPORT",
+        "pkceEnabled": "true",
+        "pkceMethod": "S256"
+      }
+    }
+  ],
   "clients": [
     {
       "clientId": "teamseed-web",
@@ -64,6 +91,16 @@
       "firstName": "Morgan",
       "lastName": "Author",
       "credentials": [{ "type": "password", "value": "local-employee-fixture", "temporary": false }]
+    },
+    {
+      "username": "verify-fixture",
+      "enabled": true,
+      "email": "verify-fixture@example.invalid",
+      "emailVerified": false,
+      "firstName": "Robin",
+      "lastName": "Verification",
+      "requiredActions": ["VERIFY_EMAIL"],
+      "credentials": [{ "type": "password", "value": "local-verification-fixture", "temporary": false }]
     }
   ]
 }

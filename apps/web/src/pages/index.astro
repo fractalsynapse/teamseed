@@ -8,6 +8,10 @@ import { sitePath } from '../../../../packages/contracts/src/site.ts';
 import { chambers, corporateSummary, decisionSteps, governanceSteps } from '../../../../packages/publication/src/corporate.ts';
 import { fetchOperation } from '../api-client.ts';
 
+if (Astro.request.headers.get('cookie')) {
+  const session = await fetchOperation(Astro.request, 'getSession');
+  if (session.ok) return Astro.redirect(sitePath('workspace'));
+}
 const response = await fetchOperation(Astro.request, 'getPublicSite');
 const summary = response.ok ? (await response.json()).summary : corporateSummary;
 ---

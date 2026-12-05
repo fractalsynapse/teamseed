@@ -42,10 +42,14 @@ services:
       TEAMSEED_ORIGIN: http://127.0.0.1:${TEAMSEED_PORT:-4321}
       TEAMSEED_SANDBOX_MCP_SECRET: ${TEAMSEED_SANDBOX_MCP_SECRET:-local-sandbox-mcp-fixture}
       TEAMSEED_SANDBOX_API_SECRET: ${TEAMSEED_SANDBOX_API_SECRET:-local-sandbox-api-fixture}
+      TEAMSEED_KEYCLOAK_ORIGIN: http://127.0.0.1:${TEAMSEED_IDENTITY_PORT:-18081}
+      TEAMSEED_LOCAL_BROKER_SECRET: ${TEAMSEED_LOCAL_BROKER_SECRET:-local-platfolio-broker-fixture}
     ports:
       - '127.0.0.1:${TEAMSEED_IDENTITY_PORT:-18081}:8080'
     volumes:
       - ./config/keycloak/teamseed-realm.json:/opt/keycloak/data/import/teamseed-realm.json:ro
+      - ./config/keycloak/platfolio-local-realm.json:/opt/keycloak/data/import/platfolio-local-realm.json:ro
+      - ./config/keycloak/themes/teamseed:/opt/keycloak/themes/teamseed:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -54,6 +58,11 @@ services:
       interval: 2s
       timeout: 3s
       retries: 60
+
+  mail:
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    ports:
+      - '127.0.0.1:${TEAMSEED_MAIL_PORT:-18084}:8025'
 
   migrate:
     <<: *teamseed-image

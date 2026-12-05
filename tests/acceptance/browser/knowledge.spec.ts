@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 
 async function openAsEmployee(page: Page, path: string) {
   await page.goto(path);
+  await page.getByRole('link', { name: 'Continue with Fractal Synapse' }).click();
   await page.getByLabel('Username or email').fill('employee-author');
   await page.getByLabel('Password', { exact: true }).fill('local-employee-fixture');
   await page.getByRole('button', { name: 'Sign In' }).click();

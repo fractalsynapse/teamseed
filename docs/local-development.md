@@ -1,6 +1,6 @@
 # Run Teamseed locally
 
-The repository starts one Teamseed application, the bundled Keycloak realm, and PostgreSQL 18 through the root `compose.yaml`. The Teamseed and Keycloak databases have separate owners. The database stays on the Compose network, while the browser-facing ports bind to loopback. [Local delivery plan](plan.md#local-delivery-and-architecture)
+The repository starts one Teamseed application, Keycloak, PostgreSQL 18, and a Mailpit inbox through the root `compose.yaml`. The Teamseed and Keycloak databases have separate owners. The database stays on the Compose network, while the browser-facing ports bind to loopback. [Local delivery plan](plan.md#local-delivery-and-architecture)
 
 ## Start and inspect the stack
 
@@ -18,6 +18,8 @@ The `migrate` service should exit with status zero. To inspect startup or a fail
 
 The foundation uses sandbox credentials and an example realm. `employee-author` is the browser fixture from `config/keycloak/teamseed-realm.json`. Open the [exact supplier onboarding edition](http://127.0.0.1:4321/work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboarding_3) to sign in and return to the book. The local API and MCP fixture clients can verify the exact saved record with their separate provider audiences. [Fixture manifest](../fixtures/supplier-onboarding.json) · [Progress checklist](checklist.md)
 
+The Platfolio sign-in choice uses a second, representative Keycloak realm with supplier and customer fixtures. Check Keycloak recovery and verification messages in the [local Mailpit inbox](http://127.0.0.1:18084). Start a new Compose project to exercise changed realm fixtures with a fresh database. Existing Keycloak databases keep the settings from their first import. [Keycloak import behavior](https://www.keycloak.org/server/importExport)
+
 ## Verify the foundation
 
 Run Node 24 for the test tools. Keep the development Compose project stopped if it uses the same loopback ports as this acceptance project.
@@ -34,4 +36,4 @@ sh tests/acceptance/compose-lifecycle.sh
 sh tests/acceptance/export-recovery.sh
 ```
 
-The browser suite runs desktop and mobile Chromium profiles against the assembled stack. The HTTP suite contacts the real Hono, Keycloak, and MCP listeners. The integration tests run inside Compose against its PostgreSQL database. The lifecycle test retains the acceptance volume, then creates and removes a separate disposable project to verify a migration failure rolls back and prevents startup. Its fault scenario uses loopback ports `14321` and `18082`. The export recovery test uses its own disposable project on ports `14323` and `18083`, seeds a pack over 2 MiB, and checks saved bytes across HTTP, MCP, a restart, and artifact restoration. If acceptance uses non-default addresses, set `TEAMSEED_ACCEPTANCE_ORIGIN` and `TEAMSEED_ACCEPTANCE_ISSUER` to match the stack. [Implementation evidence](checklist.md#evidence-and-handoffs)
+The browser suite runs desktop and mobile Chromium profiles against the assembled stack. The HTTP suite contacts the real Hono, Keycloak, and MCP listeners. The integration tests run inside Compose against its PostgreSQL database. The lifecycle test retains the acceptance volume, then creates and removes a separate disposable project to verify a migration failure rolls back and prevents startup. Its fault scenario uses loopback ports `14321` and `18082`. The export recovery test uses its own disposable project on ports `14323` and `18083`, seeds a pack over 2 MiB, and checks saved bytes across HTTP, MCP, a restart, and artifact restoration. If acceptance uses non-default addresses, set `TEAMSEED_ACCEPTANCE_ORIGIN`, `TEAMSEED_ACCEPTANCE_ISSUER`, and `TEAMSEED_ACCEPTANCE_MAIL` to match the stack. [Implementation evidence](checklist.md#evidence-and-handoffs)
