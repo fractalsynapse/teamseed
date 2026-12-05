@@ -1,0 +1,43 @@
+---
+import PublicLayout from '../../../../../packages/ui/src/public/PublicLayout.astro';
+import Stakeholders from '../../../../../packages/ui/src/public/Stakeholders.astro';
+import FlowSteps from '../../../../../packages/ui/src/public/FlowSteps.astro';
+import { sitePath } from '../../../../../packages/contracts/src/site.ts';
+import { decisionSteps } from '../../../../../packages/publication/src/corporate.ts';
+---
+<PublicLayout title="Cooperative">
+  <section class="editorial-section editorial-split">
+    <div>
+      <h1 class="editorial-title">Cooperative</h1>
+      <p class="editorial-lede">Fractal Synapse brings employees, customers, suppliers, and investors into the governance of the organization that builds the software.</p>
+      <a class="primary-action" href={sitePath('membership')}>Explore membership</a>
+    </div>
+    <Stakeholders />
+  </section>
+  <section class="editorial-section story">
+    <h2 class="editorial-heading">Our story</h2>
+    <p class="editorial-lede">Technology works better when the people closest to the work can help shape it. Fractal Synapse started with a commitment to open systems and individual ownership. Platfolio brings that commitment to deployment and infrastructure. The cooperative brings it to how we decide what to build and how we work together.</p>
+    <ol class="timeline">
+      <li><time datetime="2023">2023</time><strong>Fractal Synapse is founded</strong><p>We start with a purpose of giving people and communities a greater stake in their technology.</p></li>
+      <li><strong>Platfolio takes shape</strong><p>Our first project focuses on managing software on infrastructure a team controls.</p></li>
+      <li><strong>Member governance becomes part of the portal</strong><p>We make the documents, evidence, and voting process available to the people who participate in the cooperative.</p></li>
+    </ol>
+  </section>
+  <section class="editorial-section">
+    <div class="editorial-banner">
+      <h2 class="editorial-heading">How members make decisions</h2>
+      <p>Members can propose changes, weigh arguments, and vote through their eligible chamber. One cooperative voting policy determines how the different chambers contribute to the decision.</p>
+      <FlowSteps steps={decisionSteps} />
+      <a class="editorial-action" href={sitePath('public-record')}>Read governance documents</a>
+    </div>
+  </section>
+</PublicLayout>
+
+<style>
+  .story { max-width: 82ch; }
+  .timeline { border-inline-start: 1px solid var(--control-border); display: grid; gap: 24px; padding: 0 0 0 22px; margin-block: 32px 12px; list-style: none; }
+  .timeline li { position: relative; }
+  .timeline li::before { content: ''; position: absolute; left: -27px; top: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); }
+  .timeline time { display: block; color: var(--primary); font-weight: 650; }
+  .timeline p { color: var(--secondary); line-height: 1.55; margin: 6px 0 0; }
+</style>

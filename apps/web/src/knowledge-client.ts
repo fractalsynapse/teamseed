@@ -1,9 +1,6 @@
-import { loadContracts } from '../../../packages/contracts/src/approved.ts';
-import { expandPath } from '../../../packages/contracts/src/path.ts';
 import { sitePath } from '../../../packages/contracts/src/site.ts';
 import type { BookEdition } from '../../../packages/knowledge/src/projection.ts';
-
-const contracts = loadContracts();
+import { fetchOperation } from './api-client.ts';
 
 export type Detail = {
   document: { type: string; title: string };
@@ -12,23 +9,9 @@ export type Detail = {
   ogsm?: BookEdition['ogsm'];
 };
 
-export function knowledgeEndpoint(id: string) {
-  const method = contracts.operations.get(id);
-  if (!method) throw new Error(`Unknown Knowledge operation ${id}.`);
-  return `/api/v1${method.path}`;
-}
-
-export async function fetchKnowledge(request: Request, id: string, parameters: Record<string, string>, query?: URLSearchParams) {
-  const path = expandPath(knowledgeEndpoint(id), parameters);
-  const internalOrigin = `http://127.0.0.1:${process.env.PORT ?? '4321'}`;
-  const url = new URL(path, internalOrigin);
-  if (query) url.search = query.toString();
-  return fetch(url, { headers: { Cookie: request.headers.get('cookie') ?? '' }, signal: request.signal });
-}
-
 export async function loadEdition(request: Request, documentId: string, versionId?: string) {
   const exact = Boolean(versionId);
-  const response = await fetchKnowledge(request, exact ? 'getDocumentVersion' : 'getDocument', {
+  const response = await fetchOperation(request, exact ? 'getDocumentVersion' : 'getDocument', {
     documentId, ...(versionId ? { versionId } : {}),
   });
 
@@ -40,7 +23,7 @@ export async function loadEdition(request: Request, documentId: string, versionI
 
   if (exact) {
     const edition: BookEdition = await response.json();
-    const detail = edition.status === 'historical' ? await fetchKnowledge(request, 'getDocument', { documentId }) : undefined;
+    const detail = edition.status === 'historical' ? await fetchOperation(request, 'getDocument', { documentId }) : undefined;
     const current: Detail | undefined = detail?.ok ? await detail.json() : undefined;
     return { edition, ...(current ? { type: current.document.type, current: current.effectiveVersion } : {}) };
   }

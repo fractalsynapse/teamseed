@@ -1,6 +1,6 @@
 import { sitePath } from '../../../packages/contracts/src/site.ts';
 import type { LibraryPage } from '../../../packages/knowledge/src/library.ts';
-import { fetchKnowledge } from './knowledge-client.ts';
+import { fetchOperation } from './api-client.ts';
 
 export const shelves = [
   { label: 'Bylaws', types: ['bylaw'] },
@@ -24,7 +24,7 @@ export async function loadLibraryPage(request: Request) {
   for (const [key, val] of new URL(request.url).searchParams) {
     if (allowedFilters.has(key) && val.trim()) filters.append(key, val.trim());
   }
-  const list = (params: URLSearchParams) => fetchKnowledge(request, 'listDocuments', {}, params);
+  const list = (params: URLSearchParams) => fetchOperation(request, 'listDocuments', {}, params);
   async function loadPage(params: URLSearchParams) {
     const response = await list(params);
     if (!response.ok) throw new Error(`The library read returned ${response.status}.`);

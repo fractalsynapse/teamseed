@@ -1,0 +1,36 @@
+---
+import PublicLayout from './PublicLayout.astro';
+import { CopyCitation } from '../work/CopyCitation';
+import { renderBookMarkdown } from '../work/markdown.ts';
+import { sitePath } from '../../../contracts/src/site.ts';
+import type { PublicBook } from '../../../publication/src/public-records.ts';
+
+interface Props { book: PublicBook; exact?: boolean }
+const { book, exact } = Astro.props;
+const { html, headings } = renderBookMarkdown(book.bodyMarkdown);
+const published = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(book.publishedAt));
+---
+<PublicLayout title={book.title}>
+  <section class="editorial-section public-reader">
+    <a class="editorial-action" href={sitePath('public-record')}>← Governance documents</a>
+    <header><h1 class="editorial-title">{book.title}</h1><p class="editorial-lede">Published {published}</p></header>
+    <div class="editorial-actions reader-actions">
+      {exact ? <a href={book.publicPath} class="editorial-action">Read current edition</a> : <a href={book.editionPath} class="editorial-action">Read exact edition</a>}
+      <CopyCitation client:load citation={new URL(book.editionPath, Astro.url.origin).href} />
+    </div>
+    <div class="editorial-card public-reader-grid">
+      <nav aria-label="Contents" class="reader-contents"><strong>Contents</strong>{headings.map((heading) => <a href={`#${heading.id}`}>{heading.title}</a>)}</nav>
+      <article class="reader-content" set:html={html} />
+    </div>
+  </section>
+</PublicLayout>
+
+<style>
+  header { margin-top: 16px; }
+  .reader-actions { margin: 12px 0; }
+  .reader-actions :global(button) { min-height: 44px; background: none; border: 0; color: var(--link); font: inherit; font-weight: 650; text-decoration: underline; cursor: pointer; }
+  .public-reader-grid { display: grid; grid-template-columns: minmax(155px, 240px) minmax(0, 1fr); gap: 24px; }
+  .reader-contents { display: grid; gap: 10px; align-content: start; background: var(--subtle); border-radius: 8px; padding: 12px; }
+  .reader-content { line-height: 1.6; max-width: 72ch; overflow-wrap: anywhere; }
+  @media (max-width: 700px) { .public-reader-grid { grid-template-columns: 1fr; } }
+</style>

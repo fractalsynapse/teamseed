@@ -1,0 +1,21 @@
+---
+import PublicLayout from '../../../../packages/ui/src/public/PublicLayout.astro';
+import ProjectCard from '../../../../packages/ui/src/public/ProjectCard.astro';
+import { sitePath } from '../../../../packages/contracts/src/site.ts';
+---
+<PublicLayout title="What we do">
+  <section class="editorial-section">
+    <h1 class="editorial-title">What we do</h1>
+    <p class="editorial-lede">We build software that gives people more control over the systems they run and the organizations they take part in.</p>
+    <div class="editorial-split projects"><ProjectCard id="platfolio" /><ProjectCard id="teamseed" /></div>
+  </section>
+  <section class="editorial-section editorial-split">
+    <div><h2 class="editorial-heading">Why we build this way</h2><p class="editorial-lede">Our public benefit objectives guide what we build and how we govern it.</p></div>
+    <a href={sitePath('purpose')} class="primary-action purpose-link">Explore our purpose</a>
+  </section>
+</PublicLayout>
+
+<style>
+  .projects { margin-top: 30px; align-items: stretch; }
+  .purpose-link { justify-self: start; }
+</style>

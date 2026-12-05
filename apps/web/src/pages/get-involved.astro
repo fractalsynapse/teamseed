@@ -1,0 +1,27 @@
+---
+import PublicLayout from '../../../../packages/ui/src/public/PublicLayout.astro';
+import { sitePath } from '../../../../packages/contracts/src/site.ts';
+import { projects } from '../../../../packages/publication/src/corporate.ts';
+---
+<PublicLayout title="Get involved">
+  <section class="editorial-section">
+    <h1 class="editorial-title">Get involved</h1>
+    <p class="editorial-lede">Use our software, check your membership, or follow the decisions that shape Fractal Synapse.</p>
+    <div class="editorial-grid">
+      <article class="editorial-card"><h2>Use our software</h2><p>Explore Platfolio, our open platform for running software on infrastructure you control.</p>
+        <div class="editorial-actions"><a class="primary-action" href={projects.platfolio.site}>Visit Platfolio</a><a class="editorial-action" href={projects.platfolio.source}>GitHub</a></div>
+      </article>
+      <article class="editorial-card"><h2>Check your membership</h2><p>Customers and suppliers can use their existing Platfolio sign-in to check membership based on verified activity.</p>
+        <a class="editorial-action" href={`${sitePath('sign-in')}?provider=platfolio`}>Continue with Platfolio</a>
+      </article>
+      <article class="editorial-card" id="investing"><h2>Explore investor membership</h2><p>Investor members participate through an invitation and review. Learn how the cooperative is structured and how members vote.</p>
+        <a class="editorial-action" href={`${sitePath('membership')}#investors`}>Investor membership</a>
+      </article>
+    </div>
+  </section>
+  <section class="editorial-section">
+    <h2 class="editorial-heading">See what guides our work</h2>
+    <p class="editorial-lede">The governance library brings our public benefit objectives and published decisions together.</p>
+    <a class="primary-action" href={sitePath('public-record')}>Browse governance documents</a>
+  </section>
+</PublicLayout>

@@ -1,0 +1,18 @@
+---
+interface Props { steps: { label: string; text: string }[] }
+const { steps } = Astro.props;
+---
+<ol class="flow-steps">{steps.map((step) => <li><strong>{step.label}</strong><p>{step.text}</p></li>)}</ol>
+
+<style>
+  .flow-steps { display: flex; gap: 0; padding: 0; margin: 24px 0 16px; list-style: none; }
+  li { flex: 1; padding: 18px 14px 0 0; position: relative; border-top: 1px solid currentColor; }
+  li::before { content: ''; position: absolute; top: -4px; left: 0; width: 7px; height: 7px; transform: rotate(45deg); background: currentColor; }
+  strong { font-family: var(--heading-font); font-size: 1.2rem; }
+  p { margin: 6px 0 0; line-height: 1.5; font-size: .9rem; }
+  @media (max-width: 760px) {
+    .flow-steps { display: block; margin-left: 4px; }
+    li { border-top: 0; border-left: 1px solid currentColor; padding: 0 0 20px 18px; }
+    li::before { left: -4px; top: 7px; }
+  }
+</style>

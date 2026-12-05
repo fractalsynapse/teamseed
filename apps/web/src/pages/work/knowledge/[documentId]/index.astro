@@ -1,7 +1,8 @@
 ---
 import BookView from '../../../../../../../packages/ui/src/work/BookView.astro';
 import HistoryView from '../../../../../../../packages/ui/src/work/HistoryView.astro';
-import { fetchKnowledge, loadEdition } from '../../../../knowledge-client.ts';
+import { loadEdition } from '../../../../knowledge-client.ts';
+import { fetchOperation } from '../../../../api-client.ts';
 
 const result = await loadEdition(Astro.request, Astro.params.documentId ?? '');
 Astro.response.headers.set('Cache-Control', 'private, no-store');
@@ -11,7 +12,7 @@ const history = Astro.url.searchParams.get('tab') === 'versions';
 const params = new URLSearchParams();
 const cursor = Astro.url.searchParams.get('cursor');
 if (cursor) params.set('cursor', cursor);
-const versions = history ? await fetchKnowledge(Astro.request, 'listDocumentVersions', { documentId: result.edition.documentId }, params) : undefined;
+const versions = history ? await fetchOperation(Astro.request, 'listDocumentVersions', { documentId: result.edition.documentId }, params) : undefined;
 if (versions && !versions.ok) return Astro.rewrite('/404');
 ---
 {versions ? <HistoryView edition={result.edition} page={await versions.json()} /> : <BookView edition={result.edition} documentType={result.type} current={result.current} />}

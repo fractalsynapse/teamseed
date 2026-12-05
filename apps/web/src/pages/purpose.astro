@@ -1,0 +1,21 @@
+---
+import PublicLayout from '../../../../packages/ui/src/public/PublicLayout.astro';
+import BenefitCards from '../../../../packages/ui/src/public/BenefitCards.astro';
+import { sitePath } from '../../../../packages/contracts/src/site.ts';
+---
+<PublicLayout title="Purpose">
+  <section class="editorial-section">
+    <h1 class="editorial-title">Purpose</h1>
+    <p class="editorial-lede">We want people and communities to have more control over the technology they depend on. Our public benefit objectives guide the software we build and the way our cooperative makes decisions.</p>
+    <a class="editorial-action" href={sitePath('public-edition', { slug: 'purpose' })}>Read our purpose statement</a>
+  </section>
+  <section class="editorial-section">
+    <h2 class="editorial-heading">Our public benefit objectives</h2>
+    <BenefitCards />
+  </section>
+  <section class="editorial-section">
+    <h2 class="editorial-heading">From purpose to decisions</h2>
+    <p class="editorial-lede">Objectives guide the cooperative’s goals. Members consider strategies for reaching those goals, review the evidence, and vote on revisions under the bylaws.</p>
+    <a class="primary-action" href={sitePath('public-record')}>Browse governance documents</a>
+  </section>
+</PublicLayout>

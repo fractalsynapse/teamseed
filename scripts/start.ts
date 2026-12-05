@@ -13,6 +13,7 @@ import { createSandboxPrincipals, type SandboxPrincipals } from '../packages/acc
 import { loadContracts } from '../packages/contracts/src/approved.ts';
 import { knowledgePlugin } from '../packages/knowledge/src/plugin.ts';
 import { supplierFixture } from '../packages/knowledge/src/fixtures.ts';
+import { publicSitePlugin } from '../packages/publication/src/plugin.ts';
 import { readLocalConfig, type LocalConfig } from '../packages/runtime/src/local-config.ts';
 import { createMounts, requireServices, type GatewayMounts } from '../packages/runtime/src/mounts.ts';
 import { createPool } from '../packages/runtime/src/postgres.ts';
@@ -65,8 +66,10 @@ const root = new Context();
 
 try {
   await root.use(localServices, config);
-  requireServices(root, knowledgePlugin.inject);
-  await root.use(knowledgePlugin);
+  for (const feature of [knowledgePlugin, publicSitePlugin]) {
+    requireServices(root, feature.inject);
+    await root.use(feature);
+  }
   for (const gateway of [apiGateway, mcpGateway, localSignInGateway]) {
     requireServices(root, gateway.inject);
     await root.use(gateway, config);
