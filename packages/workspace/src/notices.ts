@@ -65,22 +65,49 @@ const noticeSelect = `SELECT e.*, r.read_at FROM work_events e LEFT JOIN notice_
 const noticeScope = `e.workspace_id = $1 AND e.delivered_at IS NOT NULL AND e.notice_topic = ANY($3::text[])
   AND (e.recipient_id IS NULL OR e.recipient_id = $2)`;
 
-export async function listNotices(db: Executor, actor: Principal, input: PageInput) {
-  const [{ enabledTopics }, books] = await Promise.all([getNoticePreferences(db, actor), readBooks(db, actor, new Date())]);
-  return membershipPage(db, actor, input, ['notices', enabledTopics], async (after, limit) => {
+async function noticeReader(db: Executor, actor: Principal) {
+  const { enabledTopics } = await getNoticePreferences(db, actor);
+  const books = await readBooks(db, actor, new Date());
+  async function read(after: string, limit: number, unreadOnly: boolean) {
     const items: ReturnType<typeof project>[] = [];
     while (items.length < limit) {
       const { rows }: { rows: NoticeRow[] } = await db.query<NoticeRow>(`${noticeSelect}
         LEFT JOIN work_events previous ON previous.id = $4 AND previous.workspace_id = $1
-        WHERE ${noticeScope} AND (previous.id IS NULL OR (e.occurred_at, e.id COLLATE "C") < (previous.occurred_at, previous.id COLLATE "C"))
-        ORDER BY e.occurred_at DESC, e.id COLLATE "C" DESC LIMIT $5`, [actor.workspaceId, actor.id, enabledTopics, after, limit]);
-      const allowed = await Promise.all(rows.map((row) => permittedNotice(db, actor, row, books)));
-      items.push(...rows.filter((_, index) => allowed[index]).map(project));
+        WHERE ${noticeScope} AND (NOT $6::boolean OR r.read_at IS NULL) AND (previous.id IS NULL OR (e.occurred_at, e.id COLLATE "C") < (previous.occurred_at, previous.id COLLATE "C"))
+        ORDER BY e.occurred_at DESC, e.id COLLATE "C" DESC LIMIT $5`, [actor.workspaceId, actor.id, enabledTopics, after, limit, unreadOnly]);
+      for (const row of rows) {
+        if (await permittedNotice(db, actor, row, books)) items.push(project(row));
+        if (items.length === limit) break;
+      }
       if (rows.length < limit) break;
       after = rows[rows.length - 1].id;
     }
     return items;
-  });
+  }
+  return { enabledTopics, read };
+}
+
+export async function listNotices(db: Executor, actor: Principal, input: PageInput) {
+  const { enabledTopics, read } = await noticeReader(db, actor);
+  return membershipPage(db, actor, input, ['notices', enabledTopics], (after, limit) => read(after, limit, false));
+}
+
+export async function unreadNoticeCount(db: Executor, actor: Principal) {
+  try {
+    const { read } = await noticeReader(db, actor);
+    const batchSize = 100;
+    let after = '';
+    let count = 0;
+    for (;;) {
+      const batch = await read(after, batchSize, true);
+      count += batch.length;
+      if (batch.length < batchSize) return count;
+      after = batch[batch.length - 1].id;
+    }
+  } catch (error) {
+    console.error('Could not read the unread notice count.', error);
+    throw new OperationProblem(503, 'unavailable', 'The unread notice count is unavailable.');
+  }
 }
 
 export function markNoticeRead(pool: Pool, actor: Principal, id: string, key: string) {

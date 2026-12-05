@@ -11,10 +11,25 @@ test('a member follows progress into the current measure and its strategy editio
   await page.getByRole('main').getByRole('link', { name: 'Measures', exact: true }).click();
   await page.getByRole('link', { name: 'Application review time' }).click();
   await expect(page.getByRole('heading', { name: 'Application review time', exact: true })).toBeVisible();
-  await expect(page.getByText('15 business days', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('≤ 15 business days', { exact: true }).first()).toBeVisible();
   await page.getByRole('link', { name: 'Strategy progress' }).click();
   await expect(page.getByRole('heading', { name: 'Commitments in force' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Application review time' })).toBeVisible();
+});
+
+test('the strategy Measures view shows its current target beside the latest report and clears the filter', async ({ page }) => {
+  await signIn(page, '/work/knowledge/doc_supplier_onboarding/progress');
+  await page.getByRole('link', { name: 'Browse in Measures', exact: true }).click();
+  await expect(page).toHaveURL(/\/work\/progress\/measures\?strategyId=doc_supplier_onboarding$/);
+  await expect(page.getByRole('heading', { name: 'Strategy measures' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Strategy: Supplier onboarding', exact: true })).toBeVisible();
+  const measure = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: 'Application review time', exact: true }) });
+  await expect(measure).toContainText('Latest reported');
+  await expect(measure).toContainText('Current target');
+  await expect(measure).toContainText('15 business days');
+  await page.getByRole('link', { name: 'Clear filter' }).click();
+  await expect(page).toHaveURL(/\/work\/progress\/measures$/);
+  await expect(page.getByRole('link', { name: 'Clear filter' })).toHaveCount(0);
 });
 
 test('an exact observation opens in context and can be cited in a new proposal', async ({ page }, testInfo) => {
@@ -26,6 +41,7 @@ test('an exact observation opens in context and can be cited in a new proposal',
   const evidence = page.getByRole('article', { name: 'Cited observation' });
   await expect(evidence).toBeFocused();
   await expect(evidence.getByText('15 business days', { exact: false })).toBeVisible();
+  await expect(evidence.getByText('Channel unavailable', { exact: true })).toBeVisible();
   await evidence.getByRole('link', { name: 'Use in revision' }).click();
   await expect(page.getByRole('textbox', { name: 'Proposal rationale' })).toHaveValue(new RegExp(citation));
   await page.getByRole('button', { name: 'Review proposal' }).click();
@@ -33,6 +49,39 @@ test('an exact observation opens in context and can be cited in a new proposal',
   await expect(link).toBeVisible();
   await link.click();
   await expect(page.getByRole('article', { name: 'Cited observation' })).toBeFocused();
+});
+
+test('observation history and exact citations show the original API and MCP channels', async ({ page, request }) => {
+  const measureId = 'measure_supplier_review_duration';
+  const report = { value: '12', observedAt: '2026-12-01T15:00:00Z', evidence: [] };
+  const apiWrite = await request.post(`/api/v1/measures/${measureId}/observations`, {
+    headers: { Authorization: `Bearer ${await sandboxToken('api')}`, 'Idempotency-Key': randomUUID() }, data: report,
+  });
+  expect(apiWrite.status()).toBe(201);
+  const apiObservation: { id: string } = await apiWrite.json();
+
+  const { client, transport } = sandboxMcpClient(await sandboxToken('mcp'));
+  let mcpObservation: { id: string };
+  try {
+    await client.connect(transport);
+    const write = await client.callTool({ name: 'teamseed_record_observation', arguments: {
+      measureId, ...report, idempotencyKey: randomUUID(),
+    } });
+    expect(write.isError).not.toBe(true);
+    mcpObservation = (write.structuredContent as { result: { id: string } }).result;
+  } finally {
+    await client.close();
+  }
+
+  const path = `/work/progress/measures/${measureId}`;
+  await signIn(page, `${path}?observationId=${mcpObservation.id}`);
+  const cited = page.getByRole('article', { name: 'Cited observation' });
+  await expect(cited.getByText('MCP', { exact: true })).toBeVisible();
+  const history = page.getByRole('region', { name: 'Observation history' });
+  await expect(history.getByText('API', { exact: true }).first()).toBeVisible();
+  await expect(history.getByText('MCP', { exact: true }).first()).toBeVisible();
+  await page.goto(`${path}?observationId=${apiObservation.id}`);
+  await expect(cited.getByText('API', { exact: true })).toBeVisible();
 });
 
 test('a connected system registers a measure and a strategy author sets its first target in a draft', async ({ page }, testInfo) => {
@@ -51,17 +100,22 @@ test('a connected system registers a measure and a strategy author sets its firs
   expect(granted.status()).toBe(201);
   const grant = await granted.json();
   const title = `Application confirmation time ${randomUUID().slice(0, 8)}`;
+  const instructions = 'Count hours until confirmation.\nPreserve <strong>source timestamps</strong>.';
   const key = randomUUID();
   const { client, transport } = sandboxMcpClient(await sponsoredToken('mcp'));
   try {
     await client.connect(transport);
-    const command = await client.callTool({ name: 'teamseed_create_measure', arguments: { strategyId, title, unit: 'hours', idempotencyKey: key } });
+    const command = await client.callTool({ name: 'teamseed_create_measure', arguments: {
+      strategyId, title, unit: 'hours', idempotencyKey: key, measurementInstructions: '  ' + instructions.replaceAll('\n', '\r\n') + '  ',
+    } });
     expect(command.isError).not.toBe(true);
     const receipt = await page.request.post(`/api/v1/strategies/${strategyId}/measures`, {
-      headers: { Authorization: `Bearer ${await sponsoredToken('api')}`, 'Idempotency-Key': key }, data: { title, unit: 'hours' },
+      headers: { Authorization: `Bearer ${await sponsoredToken('api')}`, 'Idempotency-Key': key }, data: { title, unit: 'hours', measurementInstructions: instructions },
     });
     expect(receipt.status()).toBe(201);
-    expect(command.structuredContent).toEqual({ ok: true, result: await receipt.json() });
+    const registration = await receipt.json();
+    expect(registration.measurementInstructions).toBe(instructions);
+    expect(command.structuredContent).toEqual({ ok: true, result: registration });
     const report = await client.callTool({ name: 'teamseed_record_progress_update', arguments: {
       documentId: strategyId, versionId: 'ver_supplier_onboarding_3', title: 'Onboarding review results',
       note: 'The connected reporter verified the review cycle.', evidence: [], idempotencyKey: randomUUID(),
@@ -83,9 +137,16 @@ test('a connected system registers a measure and a strategy author sets its firs
   await expect(page.getByText('Register a measure', { exact: true })).toHaveCount(0);
   const row = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: title }) });
   await expect(row).toContainText('Target pending');
+  await row.getByRole('link', { name: title }).click();
+  await expect(page.getByRole('heading', { name: 'Measure registered' })).toBeVisible();
+  const method = page.getByRole('region', { name: 'How it’s measured' });
+  expect(await method.locator('p').textContent()).toBe(instructions);
+  await expect(method.locator('strong')).toHaveCount(0);
   await page.goto(`${strategy}/revise`);
   await page.getByText(`Set draft target for ${title}`, { exact: true }).click();
   await page.getByRole('textbox', { name: 'Proposed target in hours' }).fill('2');
+  await page.locator('details[open]').filter({ hasText: `Set draft target for ${title}` })
+    .getByLabel('Target comparison', { exact: true }).selectOption('at_most');
   await page.getByRole('button', { name: 'Apply to draft' }).click();
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page).toHaveURL(/\/versions\/ver_/);
@@ -93,7 +154,7 @@ test('a connected system registers a measure and a strategy author sets its firs
   const saved = await page.request.get(`/api/v1/documents/doc_supplier_onboarding/versions/${versionId}`);
   expect(saved.ok()).toBe(true);
   const draft = await saved.json();
-  expect(draft.measureTargets).toContainEqual(expect.objectContaining({ target: '2' }));
+  expect(draft.measureTargets).toContainEqual(expect.objectContaining({ target: '2', comparison: 'at_most' }));
 });
 
 test('a reader follows a reported goal update to its exact edition and evidence', async ({ page }, testInfo) => {
@@ -122,4 +183,21 @@ test('a reader follows a reported goal update to its exact edition and evidence'
   await expect(page).toHaveURL((url) => url.searchParams.get('updateId') === id);
   await expect(page.getByRole('article', { name: 'Cited update' })).toBeFocused();
   expect((await page.goto('/work/progress/actions'))?.status()).toBe(404);
+});
+
+test('the Measures picker searches beyond the current results and displays a strategy with no measures', async ({ page }) => {
+  await signIn(page, '/work/progress/measures');
+  await expect(page.getByText('Supplier onboarding · Operations reporting', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Within target', { exact: true }).first()).toBeVisible();
+  const picker = page.getByRole('button', { name: 'Strategy: All strategies', exact: true });
+  await picker.click();
+  const field = page.getByRole('searchbox', { name: 'Search strategy options' });
+  await expect(field).toBeFocused();
+  await field.fill('Supplier strategy 36');
+  await page.getByRole('button', { name: 'Supplier strategy 36', exact: true }).click();
+  await expect(page).toHaveURL(/strategyId=doc_supplier_strategy_36$/);
+  await expect(page.getByRole('button', { name: 'Strategy: Supplier strategy 36' })).toBeVisible();
+  await expect(page.getByText('No measures in this view.')).toBeVisible();
+  await page.getByRole('link', { name: 'Clear filter' }).click();
+  await expect(picker).toBeVisible();
 });

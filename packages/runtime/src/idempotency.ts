@@ -11,7 +11,7 @@ type Intent = {
   operationId: string;
   targetId: string;
   idempotencyKey: string;
-  normalizedInput: Json;
+  normalizedInput: Json | ((transaction: PoolClient) => Promise<Json>);
 };
 
 function canonicalize(value: Json): Json {
@@ -32,15 +32,17 @@ export class IdempotencyConflict extends OperationProblem {
 export async function commitIntent<Result extends Json>(pool: Pool, intent: Intent, actions: {
   authorize: (transaction: PoolClient, replay?: Result) => Promise<void>;
   execute: (transaction: PoolClient) => Promise<Result>;
+  replay?: (transaction: PoolClient, result: Result) => Promise<Result>;
   workEvent?: (result: Result) => WorkEvent | undefined;
 }): Promise<Result> {
   const key = [intent.workspaceId, intent.actorId, intent.operationId, intent.targetId, intent.idempotencyKey];
-  const digest = digestJson(intent.normalizedInput);
 
   return inTransaction(pool, async (transaction) => {
     await transaction.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [JSON.stringify(key)]);
     // Authorize the current request before disclosure of replay or conflict state.
     await actions.authorize(transaction);
+    const digest = digestJson(typeof intent.normalizedInput === 'function'
+      ? await intent.normalizedInput(transaction) : intent.normalizedInput);
     const { rows: [existing] } = await transaction.query<{ request_digest: string; result: Result }>(`
       SELECT request_digest, result FROM idempotent_writes
       WHERE (workspace_id, actor_id, operation_id, target_id, idempotency_key) = ($1, $2, $3, $4, $5)
@@ -49,7 +51,7 @@ export async function commitIntent<Result extends Json>(pool: Pool, intent: Inte
     if (existing) {
       if (existing.request_digest !== digest) throw new IdempotencyConflict('The key belongs to a different request.');
       await actions.authorize(transaction, existing.result);
-      return existing.result;
+      return actions.replay ? actions.replay(transaction, existing.result) : existing.result;
     }
 
     const result = await actions.execute(transaction);

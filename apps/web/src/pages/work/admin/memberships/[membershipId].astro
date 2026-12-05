@@ -1,4 +1,5 @@
 ---
+import { participantName } from '../../../../../../../packages/access/src/local-accounts.ts';
 import WorkspaceLayout from '../../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
 import MemberRecordRows from '../../../../../../../packages/ui/src/work/MemberRecordRows.astro';
 import MembershipActivity from '../../../../../../../packages/ui/src/work/MembershipActivity.astro';
@@ -52,7 +53,7 @@ const csrf = csrfForRequest(Astro.request) ?? '';
     <h2>People and representation</h2>
     <p class="description">People act for the organization in this membership. Internal work permissions are managed separately.</p>
     {representations.items.length ? <ul>{representations.items.map((record) => <li>
-      <strong>{record.participantId}</strong><span>{record.state === 'active' ? 'Active representative' : 'Revoked'}</span>
+      <strong>{participantName(record.participantId) ?? record.participantId}</strong><span>{record.state === 'active' ? 'Active representative' : 'Revoked'}</span>
       {record.verifiedRole && <p class="description">{sourceNames[record.verifiedRole.source]} role {record.verifiedRole.state === 'revoked' ? 'revoked' : 'verified'} ·
         <time datetime={record.verifiedRole.verifiedAt}>{membershipDate(record.verifiedRole.verifiedAt)}</time></p>}
       {record.state === 'active' && <details><summary>Revoke representation</summary>
@@ -62,10 +63,11 @@ const csrf = csrfForRequest(Astro.request) ?? '';
       </details>}
     </li>)}</ul> : <p>No representatives are recorded.</p>}
     {representations.nextCursor && <a href={`${path}?${new URLSearchParams({ cursor: representations.nextCursor })}`}>Next page</a>}
-    {membership.state === 'active' && <details><summary>Add representative</summary>
+    {membership.state === 'active' && membership.organizationId && <details><summary>Authorize a representative</summary>
       <RecordCommand client:load endpoint={apiEndpoint('createRepresentation')}
-        csrf={csrf} input={{ membershipId }} next={path} fields={[{ name: 'participantId', label: 'Verified participant ID' },
-          { name: 'reason', label: 'Representation reason', kind: 'textarea' }]} actions={[{ label: 'Add representative' }]} />
+        csrf={csrf} input={{ membershipId }} next={path} fields={[{ name: 'participantId', label: 'Verified participant', kind: 'lookup',
+          endpoint: expandPath(apiEndpoint('listRepresentativeOptions'), { membershipId }) },
+          { name: 'reason', label: 'Representation reason', kind: 'textarea' }]} actions={[{ label: 'Authorize representative' }]} />
     </details>}
   </section>}
 </WorkspaceLayout>

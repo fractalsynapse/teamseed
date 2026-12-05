@@ -21,8 +21,10 @@ const detail: Awaited<ReturnType<typeof getBallot>> | undefined = ballot?.ok ? a
 ---
 <ProposalLayout title="Vote receipt" displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="ballots">
   <header slot="header" class="proposal-header">
-    <a href={sitePath('ballot', { ballotId })}>← Review ballot</a><h1>Vote receipt</h1>
+    <a href={sitePath('ballot', { ballotId })}>← Ballot</a><h1>Vote receipt</h1>
+    {detail && <p>{detail.candidate.title} · Candidate v{detail.candidate.number}</p>}
   </header>
   <section class="proposal-panel" aria-label="Private receipt"><ReceiptFacts {receipt} candidate={detail?.candidate}
+    mode={detail?.ballot.mode} candidatePath={detail?.candidate.path}
     capacity={detail?.slots.find(({ id }) => id === receipt.participationId)} /></section>
 </ProposalLayout>

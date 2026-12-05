@@ -2,6 +2,8 @@
 import ProposalLayout from '../../../../../../packages/ui/src/work/ProposalLayout.astro';
 import ProposalRows from '../../../../../../packages/ui/src/work/ProposalRows.astro';
 import RecordRows from '../../../../../../packages/ui/src/work/RecordRows.astro';
+import ParticipationPriority from '../../../../../../packages/ui/src/work/ParticipationPriority.astro';
+import { membershipTime } from '../../../../../../packages/ui/src/work/membership-labels.ts';
 import { outcomeLabels } from '../../../../../../packages/ui/src/work/voting-labels.ts';
 import '../../../../../../packages/ui/src/work/proposals.css';
 import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
@@ -34,7 +36,7 @@ const [ballotItems, decisionItems] = await Promise.all([
     const receipt = record?.slots.find((slot) => slot.receiptId)?.receiptId;
     const eligible = record?.slots.some((slot) => slot.state === 'eligible');
     return { title: record?.candidate.title ?? 'Review ballot', path: !eligible && receipt ? sitePath('vote-receipt', { ballotId: id, receiptId: receipt }) : path,
-      caption: eligible ? 'Eligible to vote' : receipt ? 'Open your vote receipt' : 'View ballot', order: eligible ? 0 : receipt ? 1 : 2 };
+      caption: eligible ? 'Eligible to vote' : receipt ? 'Open your vote receipt' : 'View ballot', order: eligible ? 0 : receipt ? 1 : 2, record };
   })),
   Promise.all((decisions?.items ?? []).map(async (decision) => {
     const result = await fetchOperation(Astro.request, 'getDocumentVersion', { documentId: decision.documentId, versionId: decision.candidateVersionId });
@@ -44,22 +46,38 @@ const [ballotItems, decisionItems] = await Promise.all([
   })),
 ]);
 ballotItems.sort((a, b) => a.order - b.order);
+const priority = ballotItems[0]?.order < 2 ? ballotItems[0] : undefined;
+const otherBallots = priority ? ballotItems.slice(1) : ballotItems;
 const active = new Set(entry.account.memberships.filter(({ state }) => state === 'active').map((membership) => membership.class));
 const chambers = entry.account.capabilities.includes('chambers:read') ? chamberRegistry().filter((chamber) => active.has(chamber.class)) : [];
 ---
 <ProposalLayout title="Governance" displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="overview">
   <header slot="header" class="proposal-header"><h1>Governance</h1><p>Find what’s open for participation and see what the cooperative decided.</p></header>
-  {ballotItems.length > 0 && <RecordRows heading="Open ballots" items={ballotItems} action={{ label: 'All ballots', href: sitePath('ballots') }} />}
-  <ProposalRows records={page.items} title="Open for discussion" empty="There are no proposals open for discussion." />
-  <a href={sitePath('proposals')}>All proposals</a>
-  {decisionItems.length > 0 && <RecordRows heading="Recent decisions" items={decisionItems} action={{ label: 'All decisions', href: sitePath('decisions') }} />}
-  {chambers.length > 0 && <section class="proposal-panel your-chambers" aria-label="Your chambers">
-    <h2>Your chambers</h2>
-    <ul>{chambers.map((chamber) => <li><a href={chamber.path}>{chamber.name}</a></li>)}</ul>
-  </section>}
+  <div class="governance-overview">
+    <div>
+      {priority?.record && <ParticipationPriority title={priority.title} path={priority.path}
+        state={priority.order === 0 ? 'Voting open' : 'Vote received'} action={priority.order === 0 ? 'Review ballot' : 'Open your vote receipt'}>
+        <p>Candidate v{priority.record.candidate.number} · Closes <time datetime={priority.record.ballot.closesAt}>{membershipTime(priority.record.ballot.closesAt)}</time></p>
+      </ParticipationPriority>}
+      {otherBallots.length > 0 && <div class="other-ballots"><RecordRows heading="Open ballots" items={otherBallots} action={{ label: 'All ballots', href: sitePath('ballots') }} /></div>}
+      <ProposalRows records={page.items} title="Open for discussion" empty="There are no proposals open for discussion."
+        action={{ label: 'All proposals', href: sitePath('proposals') }} />
+    </div>
+    {(decisionItems.length > 0 || chambers.length > 0) && <div>
+      {decisionItems.length > 0 && <RecordRows heading="Recent decisions" items={decisionItems} action={{ label: 'All decisions', href: sitePath('decisions') }} />}
+      {chambers.length > 0 && <section class="proposal-panel your-chambers" aria-label="Your chambers">
+        <h2>Your chambers</h2>
+        <ul>{chambers.map((chamber) => <li><a href={chamber.path}>{chamber.name}</a></li>)}</ul>
+      </section>}
+    </div>}
+  </div>
 </ProposalLayout>
 
 <style>
-  .your-chambers { margin-block-start: 20px; }
+  .governance-overview { display: grid; gap: 16px; }
+  .other-ballots { margin-top: 16px; }
   .your-chambers h2 { margin-block-start: 0; }
+  @media (min-width: 1040px) {
+    .governance-overview:has(> :nth-child(2)) { grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr); }
+  }
 </style>

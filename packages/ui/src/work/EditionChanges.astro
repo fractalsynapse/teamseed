@@ -1,4 +1,5 @@
 ---
+import { targetText } from '../../../contracts/src/measure-target.ts';
 import { diffWordsWithSpace } from 'diff';
 import { compareSections } from './book-sections.ts';
 import type { BookEdition } from '../../../knowledge/src/projection.ts';
@@ -11,8 +12,9 @@ const criterionChanged = (base?.successCriterion ?? null) !== (candidate.success
 const parentBefore = base?.ogsm?.parent;
 const parentAfter = candidate.ogsm?.parent;
 const parentChanged = parentBefore?.versionId !== parentAfter?.versionId || parentBefore?.documentId !== parentAfter?.documentId;
-const priorTargets = new Map(base?.measureTargets.map(({ measureId, target }) => [measureId, target]) ?? []);
-const targets = candidate.measureTargets.filter(({ measureId, target }) => priorTargets.get(measureId) !== target);
+const priorTargets = new Map(base?.measureTargets.map((target) => [target.measureId, target]) ?? []);
+const targets = candidate.measureTargets.filter(({ measureId, target, comparison }) =>
+  priorTargets.get(measureId)?.target !== target || priorTargets.get(measureId)?.comparison !== comparison);
 const changedPolicy = candidate.votingRules && JSON.stringify(base?.votingRules) !== JSON.stringify(candidate.votingRules);
 ---
 <p class="summary">{changes.length ? `${changes.length} affected ${changes.length === 1 ? 'section' : 'sections'}` : 'No changes to the document text.'}</p>
@@ -21,7 +23,10 @@ const changedPolicy = candidate.votingRules && JSON.stringify(base?.votingRules)
   {parentChanged && <div><dt>Linked parent</dt><dd>
     {parentBefore ? <a href={parentBefore.path}>{parentBefore.title}</a> : 'None'} → {parentAfter ? <a href={parentAfter.path}>{parentAfter.title}</a> : 'None'}
   </dd></div>}
-  {targets.map(({ measureId, target }) => <div><dt>Measure target</dt><dd>{priorTargets.get(measureId) ?? 'None'} → {target}</dd></div>)}
+  {targets.map(({ measureId, target, comparison }) => {
+    const before = priorTargets.get(measureId);
+    return <div><dt>Measure target</dt><dd>{before ? targetText(before.target, before.comparison) : 'None'} → {targetText(target, comparison)}</dd></div>;
+  })}
 </dl>}
 {changedPolicy && <div class="change-columns paired" aria-label="Voting rule changes">
   {base?.votingRules && <VotingPolicySummary title={`Base policy · v${base.number}`} stateLabel="Governing base" rules={base.votingRules} />}

@@ -58,6 +58,7 @@ test('two existing participants verify provider control and an operator records 
     }
     await operator.getByLabel('Reason for disposition').fill('Both verified accounts will remain separate.');
     await operator.getByRole('button', { name: 'Keep accounts separate' }).click();
+    await expect(operator.getByRole('heading', { name: 'Disposition recorded' })).toBeVisible();
     await expect(operator.getByText('Keep accounts separate', { exact: true })).toBeVisible();
     await page.reload();
     await expect(page.getByText('Administrator review is complete.').first()).toBeVisible();

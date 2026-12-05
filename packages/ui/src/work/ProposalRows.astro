@@ -2,13 +2,18 @@
 import type { projectProposal } from '../../../governance/src/proposal-records.ts';
 import { proposalStates } from './proposal-labels.ts';
 
-interface Props { records: ReturnType<typeof projectProposal>[]; title: string; empty: string }
-const { records, title, empty } = Astro.props;
+interface Props { records: ReturnType<typeof projectProposal>[]; title: string; empty: string; action?: { label: string; href: string } }
+const { records, title, empty, action } = Astro.props;
 ---
 <section class="proposal-panel" aria-label={title}>
-  <h2>{title}</h2>
+  <header><h2>{title}</h2>{action && <a href={action.href}>{action.label}</a>}</header>
   {records.length ? <ul class="proposal-list">{records.map((proposal) => <li>
     <a href={proposal.state === 'draft' || proposal.state === 'in_review' ? proposal.reviewPath : proposal.path}>{proposal.title}</a>
     <span class="proposal-status" data-stage={proposal.state}>{proposalStates[proposal.state]}</span>
   </li>)}</ul> : <p>{empty}</p>}
 </section>
+
+<style>
+  header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; }
+  header a { font-weight: 650; }
+</style>

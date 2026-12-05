@@ -1,4 +1,6 @@
 ---
+import { NamedPicker } from '../../../../../../../packages/ui/src/work/NamedPicker.tsx';
+import { selectedOption } from '../../../../named-picker.ts';
 import ProposalLayout from '../../../../../../../packages/ui/src/work/ProposalLayout.astro';
 import GovernanceRows from '../../../../../../../packages/ui/src/work/GovernanceRows.astro';
 import CollectionPager from '../../../../../../../packages/ui/src/work/CollectionPager.astro';
@@ -10,7 +12,7 @@ import { sitePath } from '../../../../../../../packages/contracts/src/site.ts';
 import type { listDecisions } from '../../../../../../../packages/governance/src/decision-records.ts';
 import type { BookEdition } from '../../../../../../../packages/knowledge/src/projection.ts';
 import { workspaceEntry } from '../../../../workspace-entry.ts';
-import { fetchOperation } from '../../../../api-client.ts';
+import { apiEndpoint, fetchOperation } from '../../../../api-client.ts';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const entry = await workspaceEntry(Astro.request, Astro.url);
@@ -31,12 +33,14 @@ const items = await Promise.all(page.items.map(async (decision) => {
     caption: [edition && `Candidate v${edition.number}`, `Decided ${membershipTime(decision.decidedAt)}`,
       decision.effectiveAt && `Effective ${membershipTime(decision.effectiveAt)}`, decision.mode === 'sandbox' && 'Sandbox'].filter(Boolean).join(' · ') };
 }));
+const selected = await selectedOption(Astro.request, 'listDecisionDocumentOptions', 'documentId', query.get('documentId'));
 ---
 <ProposalLayout title="Decisions" displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="decisions">
   <header slot="header" class="proposal-header"><h1>Decisions</h1><p>Find recorded outcomes and when adopted editions take effect.</p></header>
   <form action={path} class="record-command collection-filter" aria-label="Filter decisions">
-    <label>Document ID<input name="documentId" value={documentId ?? ''} pattern="[A-Za-z0-9_\-]+" maxlength="128" /></label>
-    <button class="secondary-action" type="submit">Filter</button>{documentId && <a href={path}>Clear filters</a>}
+    <NamedPicker client:load name="documentId" label="Document" placeholder="All documents"
+      selected={selected} endpoint={apiEndpoint('listDecisionDocumentOptions')} allowClear submitFilter />
+    {documentId && <a href={path}>Clear filter</a>}
   </form>
   <GovernanceRows title="Recorded decisions" {items} empty="No decisions match this page." />
   <CollectionPager {path} {filter} {cursor} nextCursor={page.nextCursor} label="Decision pages" />

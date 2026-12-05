@@ -1,5 +1,6 @@
 import type { AnySchema } from 'ajv';
 import { compileSchema, type ApprovedContracts } from './approved.ts';
+import { schemaType } from './schema.ts';
 
 type Parameter = { name: string; in: 'path' | 'query' | 'header'; required?: boolean; schema: AnySchema };
 type Ref = { $ref: string };
@@ -32,6 +33,8 @@ export function operationMethod(contracts: ApprovedContracts, id: string) {
   const request = raw.requestBody as (JsonContent & { required?: boolean }) | undefined;
   const body = request?.content?.['application/json']?.schema;
   const result = response.content?.['application/json']?.schema;
+  const queryTypes = new Map(parameters.filter(({ in: location }) => location === 'query')
+    .map(({ name, schema }) => [name, schemaType(contracts.components, schema)]));
   const parameterChecks = (['path', 'query', 'header'] as const).map((location) => {
     const fields = parameters.filter((parameter) => parameter.in === location);
     return { location, validate: compileSchema(contracts.bundle({
@@ -41,7 +44,7 @@ export function operationMethod(contracts: ApprovedContracts, id: string) {
   });
 
   return {
-    ...mapped, parameters, parameterChecks, status: Number(status), responseHeaders,
+    ...mapped, parameters, parameterChecks, queryTypes, status: Number(status), responseHeaders,
     requiredBody: request?.required ?? false,
     validateBody: body === undefined ? undefined : compileSchema(contracts.bundle(body)),
     validateResult: result === undefined ? undefined : compileSchema(contracts.bundle(result)),

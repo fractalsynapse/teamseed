@@ -6,7 +6,7 @@ import { supplierFixture } from '../../knowledge/src/fixtures.ts';
 import type { Principal } from '../src/principal.ts';
 import { acceptInvitation, createInvitation, getInvitation, revokeInvitation } from '../src/membership/invitations.ts';
 import { accountMemberships, listMemberships } from '../src/membership/memberships.ts';
-import { createRepresentation, listRepresentations } from '../src/membership/representations.ts';
+import { createRepresentation, listRepresentativeOptions, listRepresentations } from '../src/membership/representations.ts';
 import { recordPlatfolioActivity } from '../src/membership/activity.ts';
 
 const skip = process.env.TEAMSEED_ISOLATED_ACCEPTANCE !== '1';
@@ -44,11 +44,39 @@ test('organization membership is reported separately from verified representatio
     assert.equal(holder.organizationId, 'org_fixture_supplier');
     const { items: [person] } = await listRepresentations(pool, operator, { membershipId: holder.id });
     assert.equal(person.participantId, 'supplier-delegate');
+    assert.deepEqual((await listRepresentativeOptions(pool, operator, holder.id, {})).items, []);
+    await assert.rejects(listRepresentativeOptions(pool, operator, holder.id, { participantId: person.participantId }), { status: 404 });
     assert.equal((await accountMemberships(pool, customer)).some((item) => item.id === holder.id), false);
     await assert.rejects(createRepresentation(pool, operator, {
       membershipId: holder.id, participantId: customer.id, reason: 'An unrelated person cannot represent this organization.',
     }, randomUUID()), { status: 409 });
   } finally {
+    await pool.end();
+  }
+});
+
+test('representative options require a visible person and verification from the membership source', { skip }, async () => {
+  const pool = createPool();
+  const transaction = await pool.connect();
+  const id = 'employee-author';
+  try {
+    await transaction.query('BEGIN');
+    const membership = 'mem_fixture_supplier';
+    const organization = 'org_fixture_supplier';
+    await transaction.query(`INSERT INTO verified_organization_roles (organization_id, participant_id, evidence_ref, verified_at, verified_source)
+      VALUES ($1,$2,'proof_fixture',now(),'investor_admission')`, [organization, id]);
+    await assert.rejects(listRepresentativeOptions(transaction, operator, membership, { participantId: id }), { status: 404 });
+    await transaction.query(`UPDATE verified_organization_roles SET verified_source = 'platfolio'
+      WHERE organization_id = $1 AND participant_id = $2`, [organization, id]);
+    assert.deepEqual(await listRepresentativeOptions(transaction, operator, membership, { q: ' morgan ' }),
+      { items: [{ id, displayName: 'Morgan Author' }], nextCursor: null });
+    await transaction.query(`UPDATE verified_organization_roles SET verified_source = NULL
+      WHERE organization_id = $1 AND participant_id = $2`, [organization, id]);
+    await assert.rejects(listRepresentativeOptions(transaction, operator, membership, { participantId: id }), { status: 503 });
+    await assert.rejects(listRepresentativeOptions(transaction, operator, membership, { participantId: 'unknown-person' }), { status: 404 });
+  } finally {
+    await transaction.query('ROLLBACK');
+    transaction.release();
     await pool.end();
   }
 });

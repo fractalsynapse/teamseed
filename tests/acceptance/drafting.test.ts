@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
+import type { MeasureTarget } from '../../packages/contracts/src/measure-target.ts';
 import { origin, sandboxMcpClient, sandboxToken } from './live-clients.ts';
 
 test('a scoped MCP target change saves wording and the structured target in one immutable candidate', async () => {
@@ -21,15 +22,18 @@ test('a scoped MCP target change saves wording and the structured target in one 
       summary: 'Change the review target and record follow-up.',
     };
     const first = await client.callTool({ name: 'teamseed_draft_version', arguments: args });
-    const created = first.structuredContent as { ok: boolean; result: { id: string; status: string; bodyMarkdown: string; measureTargets: unknown[] } };
+    const created = first.structuredContent as { ok: boolean; result: { id: string; status: string; bodyMarkdown: string; measureTargets: MeasureTarget[] } };
     assert.equal(created.ok, true);
     const candidate = created.result;
     assert.equal(candidate.status, 'draft');
-    assert.deepEqual(candidate.measureTargets, [{ measureId, target: '10' }]);
+    assert.deepEqual(candidate.measureTargets.find((target) => target.measureId === measureId),
+      { measureId, target: '10', comparison: 'at_most' });
     assert.match(candidate.bodyMarkdown, /10 business days/);
     assert.match(candidate.bodyMarkdown, /## Follow-up/);
     assert.doesNotMatch(candidate.bodyMarkdown, /15 business days/);
-    const repeated = await client.callTool({ name: 'teamseed_draft_version', arguments: args });
+    const repeated = await client.callTool({ name: 'teamseed_draft_version', arguments: {
+      ...args, measureTargetChanges: [{ measureId, target: '10', comparison: 'at_most' }],
+    } });
     assert.deepEqual(repeated.structuredContent, first.structuredContent);
 
     const comparison = await fetch(new URL(`${documentUrl}/versions/${candidate.id}/comparison`), { headers });

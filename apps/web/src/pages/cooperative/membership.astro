@@ -12,11 +12,16 @@ const participation: Record<string, string> = {
 ---
 <PublicLayout title="Membership">
   <section class="editorial-section">
+    <a class="editorial-action" href={sitePath('cooperative')}>← Cooperative</a>
     <h1 class="editorial-title">Membership</h1>
     <p class="editorial-lede">Membership gives eligible participants a voice in how Fractal Synapse is governed. Your membership class determines the capacity in which you participate.</p>
+    <h2 class="editorial-heading">How you participate</h2>
     <div class="editorial-grid">
       {chambers.map((chamber) => <article class="editorial-card" id={chamber.slug}>
-        <h2>{chamber.name}</h2><p>{participation[chamber.slug]}</p>
+        <h3>{chamber.name}</h3>
+        <strong>{chamber.value}</strong>
+        <p>{chamber.summary}</p>
+        <p>{participation[chamber.slug]}</p>
         {['customers', 'suppliers'].includes(chamber.slug) && <a class="editorial-action" href={`${sitePath('sign-in')}?provider=platfolio`}>Check membership with Platfolio</a>}
         {chamber.slug === 'employees' && <a class="editorial-action" href={sitePath('sign-in')}>Sign in with Fractal Synapse</a>}
         {chamber.slug === 'investors' && <a class="editorial-action" href={sitePath('investor-inquiries')}>Interested in investing?</a>}

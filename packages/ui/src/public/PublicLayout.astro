@@ -1,7 +1,7 @@
 ---
 import { PrimaryNavigation } from './PrimaryNavigation';
 import { publicPageLinks, sitePath } from '../../../contracts/src/site.ts';
-import wordmark from '../../../../docs/mockups/assets/fractalsynapse-wordmark.png';
+import CorporateWordmark from './CorporateWordmark.astro';
 import PageFrame from '../PageFrame.astro';
 import './editorial.css';
 
@@ -10,13 +10,13 @@ const currentPath = Astro.url.pathname;
 ---
 <PageFrame title={title}>
     <header class="public-header frame">
-      <a href={sitePath('home')} class="public-brand"><img src={wordmark.src} alt="Fractal Synapse" width="264" height="32" /></a>
+      <CorporateWordmark />
       <PrimaryNavigation items={publicPageLinks} currentPath={currentPath} label="Primary" client:load />
       <a href={sitePath('sign-in')} class="sign-in">Sign in</a>
     </header>
     <main id="main" class="frame"><slot /></main>
     <footer class="public-footer frame">
-      <a href={sitePath('home')} class="public-brand"><img src={wordmark.src} alt="Fractal Synapse" width="180" height="22" /></a>
+      <CorporateWordmark compact />
       <PrimaryNavigation items={publicPageLinks} currentPath={currentPath} label="Footer" />
     </footer>
 </PageFrame>
@@ -26,8 +26,6 @@ const currentPath = Astro.url.pathname;
   .public-header, .public-footer { display: flex; justify-content: space-between; align-items: center; gap: 24px; }
   .public-header { min-height: 80px; border-bottom: 1px solid var(--divider); }
   .public-footer { padding-block: 32px; border-top: 1px solid var(--divider); }
-  .public-brand { display: inline-flex; align-items: center; min-height: 44px; }
-  .public-brand img { max-width: 100%; height: auto; filter: brightness(.72) contrast(4) saturate(2); mix-blend-mode: multiply; }
   .public-navigation { display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: .875rem; }
   .public-header .public-navigation a { color: var(--text); text-decoration: none; font-weight: 600; }
   .public-header .public-navigation a:hover, .public-navigation a[aria-current='page'] { text-decoration: underline; }
@@ -36,7 +34,6 @@ const currentPath = Astro.url.pathname;
     .public-header { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding-block: 10px 18px; }
     .public-header .public-navigation { grid-column: 1 / -1; grid-row: 2; }
     .public-header .sign-in { grid-column: 2; grid-row: 1; }
-    .public-header .public-brand img { width: min(100%, 224px); }
     .public-navigation { gap: 4px 10px; font-size: .75rem; }
     .public-navigation a { display: inline-flex; align-items: center; min-height: 32px; }
     .public-footer { display: grid; justify-content: start; gap: 8px; padding-block: 24px; }

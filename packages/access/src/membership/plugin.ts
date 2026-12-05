@@ -2,12 +2,12 @@ import type { Context } from 'cordis';
 import { unavailableRecord } from '../../../runtime/src/problem.ts';
 import type { OperationInput } from '../../../runtime/src/operations.ts';
 import type { Principal } from '../principal.ts';
-import { createAuthorityGrant, listAuthorityGrants, revokeAuthorityGrant } from '../authority.ts';
+import { createAuthorityGrant, listAuthorityGrants, listAuthorityParticipantOptions, revokeAuthorityGrant } from '../authority.ts';
 import { changeIdentityConnection, listIdentityConnections } from '../identity-connections.ts';
 import { createAgentGrant, listAgentGrants, revokeAgentGrant } from '../agent-grants.ts';
 import { acceptInvitation, createInvitation, getInvitation, listInvitations, revokeInvitation } from './invitations.ts';
 import { decideMembership, listMemberships, membershipById, projectMembership } from './memberships.ts';
-import { createRepresentation, listRepresentations, revokeRepresentation } from './representations.ts';
+import { createRepresentation, listRepresentations, listRepresentativeOptions, revokeRepresentation } from './representations.ts';
 import { requestMembership } from './requests.ts';
 
 export const membershipPlugin = {
@@ -31,9 +31,12 @@ export const membershipPlugin = {
     register('listMemberships', ({ query }, actor) => listMemberships(pool, actor, query));
     register('getMembership', async ({ path }, actor) => projectMembership(await membershipById(pool, actor.workspaceId, String(path.membershipId))));
     register('decideMembership', ({ path, body }, actor, _now, key) => decideMembership(pool, actor, String(path.membershipId), body as Parameters<typeof decideMembership>[3], key));
+    register('listRepresentativeOptions', ({ query, path }, actor) => listRepresentativeOptions(pool, actor, String(path.membershipId), query));
     register('listRepresentations', ({ query }, actor) => listRepresentations(pool, actor, query));
     register('createRepresentation', ({ body }, actor, _now, key) => createRepresentation(pool, actor, body as Parameters<typeof createRepresentation>[2], key));
     register('revokeRepresentation', ({ path, body }, actor, _now, key) => revokeRepresentation(pool, actor, String(path.representationId), body as Parameters<typeof revokeRepresentation>[3], key));
+    register('listAuthorityParticipantOptions', ({ query }, actor) => listAuthorityParticipantOptions(pool, actor,
+      query as Parameters<typeof listAuthorityParticipantOptions>[2]));
     register('listAuthorityGrants', ({ query }, actor) => listAuthorityGrants(pool, actor, query));
     register('createAuthorityGrant', ({ body }, actor, _now, key) => createAuthorityGrant(pool, actor, body as Parameters<typeof createAuthorityGrant>[2], key));
     register('revokeAuthorityGrant', ({ path, body }, actor, _now, key) => revokeAuthorityGrant(pool, actor, String(path.grantId), body as Parameters<typeof revokeAuthorityGrant>[3], key));

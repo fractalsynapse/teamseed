@@ -1,4 +1,6 @@
 ---
+import MeasureStatus from '../../../../../../../packages/ui/src/work/MeasureStatus.astro';
+import { measureValue, targetText } from '../../../../../../../packages/contracts/src/measure-target.ts';
 import ProgressLayout from '../../../../../../../packages/ui/src/work/ProgressLayout.astro';
 import ObservationCard from '../../../../../../../packages/ui/src/work/ObservationCard.astro';
 import MeasureChart from '../../../../../../../packages/ui/src/work/MeasureChart.astro';
@@ -27,25 +29,43 @@ const [response, observations, cited] = await Promise.all([
 if (!response.ok || !observations.ok || (observationId && !cited)) return Astro.rewrite('/404');
 const measure: Measure = await response.json();
 const page: ProgressPage<Observation> = await observations.json();
-const strategy = await fetchOperation(Astro.request, 'getDocument', { documentId: measure.strategyId });
-const strategyTitle: string | undefined = strategy.ok ? (await strategy.json()).document.title : undefined;
 const canDraft = entry.account.capabilities.includes('proposals:draft') && measure.strategyVersionId !== null;
 const strategyId = measure.strategyId;
+const strategyPath = sitePath('strategy-progress', { documentId: strategyId });
+const exactStrategy = measure.strategyVersionId ? sitePath('document-version', { documentId: strategyId, versionId: measure.strategyVersionId }) : null;
+const pending = measure.target === null && measure.latestObservation === null;
+const history = [...new Set(page.items.map((observation) => observation.strategyVersionId))];
+const editions = Object.fromEntries(await Promise.all(history.map(async (versionId) => {
+  const response = await fetchOperation(Astro.request, 'getDocumentVersion', { documentId: strategyId, versionId });
+  return [versionId, response.ok ? (await response.json()).effectiveAt as string | null : null] as const;
+})));
 ---
 <ProgressLayout title={measure.title} section="measures" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
   <a slot="before" href={sitePath('measures')}>← Measures</a>
-  <p slot="summary" class="subtle">{strategyTitle && `${strategyTitle} · `}{measure.unit} · <a href={sitePath('strategy-progress', { documentId: strategyId })}>Strategy progress</a></p>
+  <p slot="summary" class="subtle">{measure.strategyTitle && `${measure.strategyTitle} · `}{measure.unit} · <a href={strategyPath}>Strategy progress</a></p>
   {cited && <ObservationCard observation={cited} {strategyId} {canDraft} cited />}
   <section class="progress-panel" aria-labelledby="current-performance">
-    <h2 id="current-performance">Current performance</h2>
+    <header class="measure-heading">
+      <h2 id="current-performance">{pending ? 'Measure registered' : 'Current performance'}</h2>
+      <MeasureStatus status={measure.comparisonStatus} />
+    </header>
     <dl class="progress-facts">
-      <div><dt>Current target</dt><dd>{measure.target !== null ? `${measure.target} ${measure.unit}` : 'Target pending'}</dd></div>
-      <div><dt>Latest observation</dt><dd>{measure.latestObservation ? `${measure.latestObservation.value} ${measure.latestObservation.unit}` : 'First report pending'}</dd></div>
-      {measure.strategyVersionId && <div><dt>Strategy in force</dt><dd><a href={sitePath('document-version', { documentId: strategyId, versionId: measure.strategyVersionId })}>Read exact strategy</a></dd></div>}
+      {pending ? <>
+        <div><dt>Strategy</dt><dd><a href={exactStrategy ?? strategyPath}>{measure.strategyTitle}</a></dd></div>
+        <div><dt>Unit</dt><dd>{measure.unit === '%' ? 'Percent' : measure.unit}</dd></div>
+      </> : <>
+        <div><dt>Latest observation</dt><dd>{measure.latestObservation ? measureValue(measure.latestObservation.value, measure.latestObservation.unit) : 'First report pending'}</dd></div>
+        <div><dt>Current target</dt><dd><strong>{measure.target !== null ? targetText(measure.target, measure.targetComparison, measure.unit) : 'Target pending'}</strong>
+          {exactStrategy && <><span aria-hidden="true"> · </span><a href={exactStrategy}>Read exact strategy</a></>}</dd></div>
+      </>}
+      {measure.reportingSourceLabel && <div><dt>{pending ? 'Definition source' : 'Reporting source'}</dt><dd>{measure.reportingSourceLabel}</dd></div>}
+      {pending && <div><dt>Observations</dt><dd>First report pending</dd></div>}
       {measure.latestObservation && <div><dt>Latest received</dt><dd>{membershipTime(measure.latestObservation.recordedAt)}</dd></div>}
     </dl>
+    {pending && <p class="measure-note">A target comes from an approved strategy edition.</p>}
   </section>
-  <MeasureChart observations={page.items} />
+  {!pending && <>
+  <MeasureChart observations={page.items} {editions} />
   <section class="progress-panel" aria-labelledby="observation-history">
     <h2 id="observation-history">Observation history</h2>
     <p>Each entry keeps the target and strategy edition from the observed date.</p>
@@ -53,4 +73,20 @@ const strategyId = measure.strategyId;
       <li><ObservationCard {observation} {strategyId} {canDraft} /></li>)}</ul> : <p>No observations have been reported.</p>}
     <CollectionPager path={measure.path} filter={new URLSearchParams(observationId ? { observationId } : {})} {cursor} nextCursor={page.nextCursor} label="Observation pages" />
   </section>
+  </>}
+  <section class="progress-panel" aria-labelledby="measurement-method">
+    <h2 id="measurement-method">How it’s measured</h2>
+    {measure.measurementInstructions
+      ? <p class="measurement-instructions">{measure.measurementInstructions}</p>
+      : <p>Reported in {measure.unit === '%' ? 'percent' : measure.unit}.
+          {exactStrategy && <> See the <a href={exactStrategy}>governing strategy</a> for the commitment.</>}
+        </p>}
+  </section>
 </ProgressLayout>
+
+<style>
+  .measure-heading { display: flex; align-items: start; justify-content: space-between; gap: 12px; padding-bottom: 8px; margin-bottom: 12px; border-bottom: 1px solid var(--divider); }
+  .measure-heading h2 { margin: 0; }
+  .measurement-instructions { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .measure-note { color: var(--secondary); border-top: 1px solid var(--divider); margin: 16px 0 0; padding-top: 12px; }
+</style>

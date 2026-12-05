@@ -8,14 +8,20 @@ type Detail = Awaited<ReturnType<typeof getBallot>>;
 type Receipt = Awaited<ReturnType<typeof getVoteReceipt>>;
 type Capacity = Detail['slots'][number];
 
-export function ReceiptFacts({ receipt, link, capacity, candidate }: {
+export function ReceiptFacts({ receipt, link, capacity, candidate, mode, candidatePath }: {
   receipt: Receipt; link?: boolean; capacity?: Capacity; candidate?: { title: string; number: number };
+  mode?: Detail['ballot']['mode']; candidatePath?: string;
 }) {
   return <div className="vote-receipt">
-    <p><strong>Vote received</strong> · <time dateTime={receipt.receivedAt}>{membershipTime(receipt.receivedAt)}</time></p>
-    {candidate ? <p>{candidate.title} · Candidate v{candidate.number}</p> : <p>Candidate reference <code>{receipt.candidateVersionId}</code></p>}
-    {capacity && <p>{classNames[capacity.class]} chamber{capacity.representedName && ` · ${capacity.representedName}`}</p>}
-    <p>Receipt reference <code>{receipt.id}</code></p>
+    <h2>Vote received</h2>
+    <p>{mode === 'sandbox' ? 'Your vote was recorded for this sandbox ballot.' : 'Your vote was recorded.'}</p>
+    <dl>
+      <div><dt>Candidate</dt><dd>{candidate && candidatePath ? <a href={candidatePath}>{candidate.title} · v{candidate.number}</a>
+        : candidate ? `${candidate.title} · v${candidate.number}` : <code>{receipt.candidateVersionId}</code>}</dd></div>
+      {capacity && <div><dt>Capacity</dt><dd>{classNames[capacity.class]} chamber{capacity.representedName && ` · ${capacity.representedName}`}</dd></div>}
+      <div><dt>Received</dt><dd><time dateTime={receipt.receivedAt}>{membershipTime(receipt.receivedAt)}</time></dd></div>
+      <div><dt>Receipt reference</dt><dd><code>{receipt.id}</code></dd></div>
+    </dl>
     {link && <a href={receipt.path}>Open vote receipt</a>}
   </div>;
 }
@@ -44,7 +50,7 @@ export function BallotVote({ detail, endpoint, csrf, receiptTemplate }: { detail
   }
 
   return <>
-    {saved.map((entry) => <div role="status" key={entry.id}><ReceiptFacts receipt={entry} link candidate={detail.candidate}
+    {saved.map((entry) => <div role="status" key={entry.id}><ReceiptFacts receipt={entry} link candidate={detail.candidate} mode={detail.ballot.mode}
       capacity={detail.slots.find(({ id }) => id === entry.participationId)} /></div>)}
     {accepted.length > 0 && <ul>{accepted.map((slot) => <li key={slot.id}>
       <a href={receiptTemplate.replace('RECEIPT_ID', slot.receiptId!)}>Open {classNames[slot.class].toLowerCase()} vote receipt</a>

@@ -1,14 +1,15 @@
 import { useRef, useState, type MouseEvent } from 'react';
 
-export function SignInChoices({ signInPath, resume, intent, endpoint, csrf, platfolio }: {
-  signInPath: string; resume?: string; intent?: { routeId: string; params: Record<string, string> }; endpoint: string; csrf: string; platfolio: boolean;
+export function SignInChoices({ signInPath, resume, intent, endpoint, csrf, platfolio, showCaptions }: {
+  signInPath: string; resume?: string; intent?: { routeId: string; params: Record<string, string> }; endpoint: string;
+  csrf: string; platfolio: boolean; showCaptions: boolean;
 }) {
   const key = useRef<string | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const choices = [
-    { id: 'platfolio', label: 'Platfolio', caption: 'Customers and suppliers use their existing Platfolio account.' },
-    { id: 'teamseed', label: 'Fractal Synapse', caption: 'Employees and investors use their Fractal Synapse account.' },
+    { id: 'platfolio', label: 'Continue with Platfolio', caption: 'For customers and suppliers with a Platfolio account.' },
+    { id: 'teamseed', label: 'Use your Teamseed account', caption: 'For employees and investors with an account set up by Fractal Synapse.' },
   ].filter(({ id }) => id !== 'platfolio' || platfolio);
 
   async function continueTo(event: MouseEvent<HTMLAnchorElement>, provider: string) {
@@ -33,11 +34,11 @@ export function SignInChoices({ signInPath, resume, intent, endpoint, csrf, plat
   }
 
   return <>
-    <div className="editorial-grid">{choices.map(({ id, label, caption }) => <article className="editorial-card" key={id}>
-      <h2>{label}</h2><p>{caption}</p>
-      <a className="primary-action" href={`${signInPath}?${new URLSearchParams({ provider: id, ...(resume ? { continue: resume } : {}) })}`}
-        onClick={(event) => void continueTo(event, id)} aria-disabled={busy}>Continue with {label}</a>
-    </article>)}</div>
+    <div className="auth-options">{choices.map(({ id, label, caption }, index) => <div className="auth-option" key={id}>
+      <a className={index === 0 ? 'primary-action' : 'secondary-action'} href={`${signInPath}?${new URLSearchParams({ provider: id, ...(resume ? { continue: resume } : {}) })}`}
+        onClick={(event) => void continueTo(event, id)} aria-disabled={busy} aria-describedby={showCaptions ? `sign-in-option-${id}` : undefined}>{label}<span aria-hidden="true">→</span></a>
+      {showCaptions && <p id={`sign-in-option-${id}`}>{caption}</p>}
+    </div>)}</div>
     {error && <p role="alert">{error}</p>}
   </>;
 }

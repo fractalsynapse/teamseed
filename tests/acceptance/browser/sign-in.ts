@@ -22,7 +22,8 @@ export async function submitProviderPassword(page: Page, account: keyof typeof c
 
 export async function signIn(page: Page, path: string, account: keyof typeof credentials = 'employee') {
   await page.goto(path);
-  await page.getByRole('link', { name: `Continue with ${credentials[account].provider}`, exact: true }).click();
+  const choice = credentials[account].provider === 'Platfolio' ? 'Continue with Platfolio' : 'Use your Teamseed account';
+  await page.getByRole('link', { name: choice, exact: true }).click();
   await submitProvider(page, account);
   const target = new URL(path, 'https://teamseed.example.invalid');
   await expect(page).toHaveURL((url) => `${url.pathname}${url.search}` === `${target.pathname}${target.search}`);

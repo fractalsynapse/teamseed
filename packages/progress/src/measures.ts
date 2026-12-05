@@ -2,25 +2,37 @@ import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import type { Principal } from '../../access/src/principal.ts';
 import { requireActiveGrant, selectRecordAuthority, type GrantAuthority } from '../../access/src/agent-grants.ts';
-import { scopedCapability } from '../../access/src/authority.ts';
+import { documentChoice, namedChoices, type ChoiceQuery } from '../../access/src/named-choices.ts';
 import { invalid, membershipPage, type Executor, type PageInput } from '../../access/src/membership/records.ts';
 import { sitePath } from '../../contracts/src/site.ts';
-import type { BookSnapshot } from '../../knowledge/src/books.ts';
+import { bookTitle, type BookSnapshot } from '../../knowledge/src/books.ts';
+import { compareTarget, type ComparisonStatus, type TargetComparison } from '../../contracts/src/measure-target.ts';
 import { commitIntent } from '../../runtime/src/idempotency.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
 import { observationOrder, projectObservation, type Observation, type ObservationRow } from './observations.ts';
-import { admittedVersions, progressBooks, progressStrategy, readMeasure, type MeasureRow } from './records.ts';
+import { admittedVersions, hasProgressAccess, progressBooks, progressStrategy, readMeasure, type MeasureRow } from './records.ts';
 
-type MeasureInput = { title: string; unit: string };
-export type Measure = MeasureInput & {
-  kind: 'measure'; id: string; strategyId: string; target: string | null;
+type MeasureInput = { title: string; unit: string; reportingSourceLabel?: string; measurementInstructions?: string };
+export type Measure = {
+  title: string; unit: string; reportingSourceLabel: string | null; measurementInstructions: string | null;
+  kind: 'measure'; id: string; strategyId: string; strategyTitle: string; target: string | null;
+  targetComparison: TargetComparison | null; comparisonStatus: ComparisonStatus;
   strategyVersionId: string | null; latestObservation: Observation | null; path: string;
 };
 
 function projectMeasure(measure: MeasureRow, books: BookSnapshot, latestObservation: Observation | null = null): Measure {
   const edition = books.effective(measure.document_id);
+  const target = edition?.content.measureTargets.find(({ measureId }) => measureId === measure.id);
+  function comparisonStatus(): ComparisonStatus {
+    if (!target) return 'awaiting_target';
+    if (!latestObservation) return 'awaiting_observation';
+    if (!target.comparison || latestObservation.unit !== measure.unit) return 'comparison_unavailable';
+    return compareTarget(latestObservation.value, target.target, target.comparison);
+  }
   return { kind: 'measure', id: measure.id, strategyId: measure.document_id, title: measure.title, unit: measure.unit,
-    target: edition?.content.measureTargets.find(({ measureId }) => measureId === measure.id)?.target ?? null,
+    strategyTitle: bookTitle(books, books.book(measure.document_id)), reportingSourceLabel: measure.reporting_source_label,
+    measurementInstructions: measure.measurement_instructions,
+    target: target?.target ?? null, targetComparison: target?.comparison ?? null, comparisonStatus: comparisonStatus(),
     strategyVersionId: edition?.id ?? null, latestObservation, path: sitePath('measure', { measureId: measure.id }) };
 }
 
@@ -40,12 +52,23 @@ export async function getMeasure(db: Executor, actor: Principal, measureId: stri
   return projected;
 }
 
+function visibleStrategies(books: BookSnapshot, actor: Principal) {
+  return [...books.books.values()].filter((book) => book.document_type === 'strategy' && hasProgressAccess(actor, book, 'progress:read'));
+}
+
+export async function listMeasureStrategyOptions(db: Executor, actor: Principal, input: ChoiceQuery & { strategyId?: string }, at = new Date()) {
+  return namedChoices(db, actor, input, ['measure-strategies'], input.strategyId, async () => {
+    const books = await progressBooks(db, actor, 'progress:read', at);
+    const strategies = input.strategyId ? [progressStrategy(books, actor, input.strategyId, 'progress:read')] : visibleStrategies(books, actor);
+    return strategies.map((strategy) => documentChoice(strategy.id, bookTitle(books, strategy)));
+  });
+}
+
 export async function listMeasures(db: Executor, actor: Principal, input: PageInput & { strategyId?: string }, at = new Date()) {
   const books = await progressBooks(db, actor, 'progress:read', at);
   const visible = input.strategyId
     ? [progressStrategy(books, actor, input.strategyId, 'progress:read').id]
-    : [...books.books.values()].filter((book) => book.document_type === 'strategy'
-      && scopedCapability(actor, 'progress:read', book.team_id)).map(({ id }) => id);
+    : visibleStrategies(books, actor).map(({ id }) => id);
   return membershipPage(db, actor, input, ['measures', input.strategyId ?? null, visible], async (after, limit) => {
     const { rows } = await db.query<MeasureRow>(`SELECT * FROM strategy_measures
       WHERE document_id = ANY($1::text[]) AND id COLLATE "C" > $2 ORDER BY id COLLATE "C" LIMIT $3`, [visible, after, limit]);
@@ -56,11 +79,18 @@ export async function listMeasures(db: Executor, actor: Principal, input: PageIn
 export function createMeasure(pool: Pool, actor: Principal, strategyId: string, input: MeasureInput, key: string, at = new Date()) {
   const title = input.title.trim();
   const unit = input.unit.trim();
+  const reportingSourceLabel = input.reportingSourceLabel?.trim();
+  const measurementInstructions = input.measurementInstructions?.replace(/\r\n?/g, '\n').trim();
   if (!title || !unit) throw invalid('Enter a measure name and unit.');
+  if (reportingSourceLabel === '') throw invalid('Enter a reporting source label or leave it out.');
+  if (measurementInstructions === '') throw invalid('Enter measurement instructions or leave them out.');
   let grant: GrantAuthority | undefined;
   return commitIntent<Measure>(pool, {
     workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'createMeasure', targetId: strategyId,
-    normalizedInput: { title, unit }, idempotencyKey: key,
+    normalizedInput: {
+      title, unit, ...(reportingSourceLabel && { reportingSourceLabel }), ...(measurementInstructions && { measurementInstructions }),
+    },
+    idempotencyKey: key,
   }, {
     async authorize(transaction, replay) {
       const book = progressStrategy(await progressBooks(transaction, actor, 'progress:manage', at), actor, strategyId, 'progress:manage');
@@ -71,10 +101,22 @@ export function createMeasure(pool: Pool, actor: Principal, strategyId: string, 
       if (actor.kind === 'agent' && !grant) throw unavailableRecord();
       await requireActiveGrant(transaction, actor, grant);
     },
+    async replay(transaction, result) {
+      // Older receipts lack these projections. Preserve their point-in-time target and observation values.
+      const receipt = { ...result, measurementInstructions: result.measurementInstructions ?? null };
+      if (result.strategyTitle !== undefined) return receipt;
+      const books = await progressBooks(transaction, actor, 'progress:manage', at);
+      const book = books.book(strategyId);
+      const original = result.strategyVersionId ? books.exact(strategyId, result.strategyVersionId) : null;
+      return { ...receipt, strategyTitle: original?.content.title ?? book.title, reportingSourceLabel: null,
+        targetComparison: null, comparisonStatus: result.target === null ? 'awaiting_target' : 'awaiting_observation' };
+    },
     async execute(transaction) {
       const { rows: [measure] } = await transaction.query<MeasureRow>(`INSERT INTO strategy_measures
-        (id, document_id, title, unit, actor_id, sponsor_id, grant_id) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
-      [`measure_${randomUUID()}`, strategyId, title, unit, actor.id, grant?.sponsorId ?? null, grant?.id ?? null]);
+        (id, document_id, title, unit, actor_id, sponsor_id, grant_id, reporting_source_label, measurement_instructions)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+      [`measure_${randomUUID()}`, strategyId, title, unit, actor.id, grant?.sponsorId ?? null, grant?.id ?? null,
+        reportingSourceLabel ?? null, measurementInstructions ?? null]);
       return projectMeasure(measure, await progressBooks(transaction, actor, 'progress:manage', at));
     },
     workEvent: (measure) => ({ event: 'measure.registered', documentId: strategyId, sponsorId: grant?.sponsorId,

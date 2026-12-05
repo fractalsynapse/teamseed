@@ -5,18 +5,25 @@ import { invalid, membershipPage, type Executor, type PageInput } from '../../ac
 import type { Principal } from '../../access/src/principal.ts';
 import { filterEvidence, type Evidence } from '../../governance/src/argument-records.ts';
 import { commitIntent } from '../../runtime/src/idempotency.ts';
+import type { OperationChannel } from '../../runtime/src/operations.ts';
 import { appendWorkEvent } from '../../runtime/src/work-events.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
 import { admittedVersions, readMeasure } from './records.ts';
+
+import { compareTarget, type TargetComparison, type TargetResult } from '../../contracts/src/measure-target.ts';
 
 type ObservationInput = { value: string; observedAt: string; evidence: Evidence[] };
 export type Observation = ObservationInput & {
   id: string; measureId: string; recordedAt: string; actorId: string;
   strategyVersionId: string; targetAtObservation: string; unit: string;
+  reportingSourceLabelAtObservation: string | null; targetComparisonAtObservation: TargetComparison | null;
+  targetResultAtObservation: TargetResult | null; recordedVia: OperationChannel | null;
 };
 export type ObservationRow = {
   id: string; measure_id: string; value: string; observed_at_utc: string; recorded_at: Date; actor_id: string;
   evidence: Evidence[]; strategy_version_id: string; target_at_observation: string; unit: string;
+  reporting_source_label_at_observation: string | null; target_comparison_at_observation: TargetComparison | null;
+  target_result_at_observation: TargetResult | null; recorded_via: OperationChannel | null;
 };
 
 // At equal PostgreSQL timestamps, compare the complete UTC fraction before breaking ties by receipt time.
@@ -25,7 +32,10 @@ export const observationOrder = 'o.observed_at DESC, o.observed_at_utc COLLATE "
 export async function projectObservation(db: Executor, actor: Principal, row: ObservationRow): Promise<Observation> {
   return { id: row.id, measureId: row.measure_id, value: row.value, observedAt: `${row.observed_at_utc}Z`,
     recordedAt: row.recorded_at.toISOString(), actorId: row.actor_id, evidence: await filterEvidence(db, actor, row.evidence),
-    strategyVersionId: row.strategy_version_id, targetAtObservation: row.target_at_observation, unit: row.unit };
+    strategyVersionId: row.strategy_version_id, targetAtObservation: row.target_at_observation, unit: row.unit,
+    reportingSourceLabelAtObservation: row.reporting_source_label_at_observation,
+    targetComparisonAtObservation: row.target_comparison_at_observation, targetResultAtObservation: row.target_result_at_observation,
+    recordedVia: row.recorded_via };
 }
 
 export async function getObservation(db: Executor, actor: Principal, measureId: string, id: string, at = new Date()) {
@@ -50,7 +60,8 @@ export async function listObservations(db: Executor, actor: Principal, measureId
   });
 }
 
-export function recordObservation(pool: Pool, actor: Principal, measureId: string, input: ObservationInput, key: string, at = new Date()) {
+export function recordObservation(pool: Pool, actor: Principal, measureId: string, input: ObservationInput, key: string,
+  at = new Date(), recordedVia: OperationChannel | null = null) {
   // Parse only the millisecond prefix with Date. Keep the remaining digits as text.
   const precise = /^(.+?\.\d{3})(\d+)Z$/.exec(input.observedAt);
   const observedAt = new Date(precise ? `${precise[1]}Z` : input.observedAt);
@@ -76,6 +87,11 @@ export function recordObservation(pool: Pool, actor: Principal, measureId: strin
       const visible = await filterEvidence(transaction, actor, input.evidence);
       if (visible.length !== input.evidence.length) throw unavailableRecord();
     },
+    async replay(transaction, result) {
+      const { rows: [row] } = await transaction.query<ObservationRow>('SELECT * FROM strategy_observations WHERE measure_id = $1 AND id = $2', [measureId, result.id]);
+      if (!row) throw unavailableRecord();
+      return projectObservation(transaction, actor, row);
+    },
     async execute(transaction) {
       // Serialize the historical edition lookup with the strategy's adoption transaction.
       await transaction.query(`SELECT b.id FROM governance_books b JOIN strategy_measures m ON m.document_id = b.id
@@ -83,13 +99,16 @@ export function recordObservation(pool: Pool, actor: Principal, measureId: strin
       const { measure, books, book } = await readMeasure(transaction, actor, measureId, 'progress:update', observedAt, cutoff);
       const grant = selectRecordAuthority(actor, 'progress:update', book.id, book.team_id, book.visibility);
       const edition = books.effective(book.id);
-      const target = edition?.content.measureTargets.find(({ measureId: id }) => id === measureId)?.target;
+      const target = edition?.content.measureTargets.find(({ measureId: id }) => id === measureId);
       if (!edition || target === undefined) throw invalid('The strategy edition in force on the observed date has no target for this measure.');
       const { rows: [row] } = await transaction.query<ObservationRow>(`INSERT INTO strategy_observations
-        (id, measure_id, document_id, strategy_version_id, value, target_at_observation, unit, observed_at, observed_at_utc, recorded_at, actor_id, sponsor_id, grant_id, evidence)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
-      [`obs_${randomUUID()}`, measureId, book.id, edition.id, input.value, target, measure.unit, cutoff, observedUtc, at, actor.id,
-        grant?.sponsorId ?? null, grant?.id ?? null, JSON.stringify(input.evidence)]);
+        (id, measure_id, document_id, strategy_version_id, value, target_at_observation, unit, observed_at, observed_at_utc, recorded_at,
+          actor_id, sponsor_id, grant_id, evidence, reporting_source_label_at_observation, target_comparison_at_observation,
+          target_result_at_observation, recorded_via)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) RETURNING *`,
+      [`obs_${randomUUID()}`, measureId, book.id, edition.id, input.value, target.target, measure.unit, cutoff, observedUtc, at, actor.id,
+        grant?.sponsorId ?? null, grant?.id ?? null, JSON.stringify(input.evidence), measure.reporting_source_label, target.comparison ?? null,
+        target.comparison ? compareTarget(input.value, target.target, target.comparison) : null, recordedVia]);
       await appendWorkEvent(transaction, actor.workspaceId, actor.id, { event: 'observation.recorded', documentId: book.id,
         sponsorId: grant?.sponsorId, target: { kind: 'observation', id: row.id, versionId: edition.id }, result: 'recorded' });
       return projectObservation(transaction, actor, row);

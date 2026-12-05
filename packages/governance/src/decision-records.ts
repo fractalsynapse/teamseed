@@ -4,7 +4,8 @@ import { accountMemberships } from '../../access/src/membership/memberships.ts';
 import { membershipPage, type PageInput } from '../../access/src/membership/records.ts';
 import { sitePath } from '../../contracts/src/site.ts';
 import type { VotingRules } from '../../contracts/src/voting-rules.ts';
-import { readBooks, type Book } from '../../knowledge/src/books.ts';
+import { documentChoice, namedChoices, type ChoiceQuery } from '../../access/src/named-choices.ts';
+import { bookTitle, readBooks, type Book } from '../../knowledge/src/books.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
 import { canWriteProposal, type Executor } from './proposal-records.ts';
 import type { tallyElectorate } from './voting-tally.ts';
@@ -48,6 +49,21 @@ export async function listDecisions(db: Executor, actor: Principal, input: PageI
       AND (previous.id IS NULL OR (d.decided_at, d.id COLLATE "C") < (previous.decided_at, previous.id COLLATE "C"))
       ORDER BY d.decided_at DESC, d.id COLLATE "C" DESC LIMIT $4`, [ids, after, input.documentId ?? null, limit]);
     return Promise.all(rows.map((row) => projectDecision(db, actor, snapshot.book(row.document_id), row)));
+  });
+}
+
+export function listDecisionDocumentOptions(db: Executor, actor: Principal, input: ChoiceQuery & { documentId?: string }, at = new Date()) {
+  return namedChoices(db, actor, input, ['decision-documents'], input.documentId, async () => {
+    const snapshot = await readBooks(db, actor, at);
+    if (input.documentId) {
+      const book = snapshot.book(input.documentId);
+      if (!authorized(actor, book)) throw unavailableRecord();
+      return [documentChoice(book.id, bookTitle(snapshot, book))];
+    }
+    const ids = [...snapshot.books.values()].filter((book) => authorized(actor, book)).map(({ id }) => id);
+    const { rows } = await db.query<{ document_id: string }>(`SELECT DISTINCT b.document_id
+      FROM governance_decisions d JOIN ballots b ON b.id = d.ballot_id WHERE b.document_id = ANY($1::text[])`, [ids]);
+    return rows.map(({ document_id: id }) => documentChoice(id, bookTitle(snapshot, snapshot.book(id))));
   });
 }
 

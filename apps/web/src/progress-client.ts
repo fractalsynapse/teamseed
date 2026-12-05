@@ -1,4 +1,5 @@
 import { fetchOperation } from './api-client.ts';
+import { selectedOption } from './named-picker.ts';
 import { workspaceEntry } from './workspace-entry.ts';
 import type { Measure } from '../../../packages/progress/src/measures.ts';
 import type { Observation } from '../../../packages/progress/src/observations.ts';
@@ -14,12 +15,12 @@ export async function loadMeasureCollection(request: Request, url: URL) {
     const value = url.searchParams.get(key);
     if (value) query.set(key, value);
   }
-  const response = await fetchOperation(request, 'listMeasures', {}, query);
+  const [response, selection] = await Promise.all([
+    fetchOperation(request, 'listMeasures', {}, query),
+    selectedOption(request, 'listMeasureStrategyOptions', 'strategyId', query.get('strategyId')),
+  ]);
   const page: ProgressPage<Measure> | undefined = response.ok ? await response.json() : undefined;
-  const strategyId = query.get('strategyId');
-  const strategy = strategyId ? await fetchOperation(request, 'getDocument', { documentId: strategyId }) : undefined;
-  const title: string | undefined = strategy?.ok ? (await strategy.json()).document.title : undefined;
-  return { entry, page, query, title };
+  return { entry, page, query, selection };
 }
 
 export async function loadExactObservation(request: Request, measureId: string, observationId: string) {

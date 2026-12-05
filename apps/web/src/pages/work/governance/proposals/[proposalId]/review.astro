@@ -24,7 +24,7 @@ const draft = replace ? await loadDraftPage(Astro.request, proposal.documentId, 
   proposalId: proposal.id, candidate: comparison.candidateVersion, base: comparison.baseVersion, rationale: proposal.rationale,
 }) : undefined;
 ---
-{draft?.editor?.proposal?.replacement ? <DraftPage title="Revise candidate" editor={draft.editor} back={{ path: proposal.reviewPath,
+{draft?.editor?.proposal?.replacement ? <DraftPage title="Revise candidate" editor={draft.editor} account={draft.account} back={{ path: proposal.reviewPath,
   label: `Review candidate v${comparison.candidateVersion.number}` }} />
   : preparing ? <ProposalLayout title="Prepare ballot" displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="proposals">
     <div class="proposal-detail"><BallotPreparation detail={entry.detail} {preview} {failure}

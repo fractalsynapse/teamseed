@@ -2,7 +2,7 @@ import type { Context } from 'cordis';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
 import type { IdentityProvider } from './local-accounts.ts';
 import { issueBrowserIntent } from './browser-intents.ts';
-import { beginIdentityLink, readAccount, unlinkIdentity } from './identity-management.ts';
+import { beginIdentityLink, unlinkIdentity } from './identity-management.ts';
 import { getIdentityRecovery, listIdentityRecoveries, resolveIdentityRecovery } from './identity-recovery.ts';
 import { resolveResume } from './return-paths.ts';
 
@@ -17,10 +17,6 @@ export const accountPlugin = {
         cookie: browserCookie, csrf: typeof header['X-CSRF-Token'] === 'string' ? header['X-CSRF-Token'] : null,
         destination, workspaceId: 'local_browser_return', idempotencyKey: String(header['Idempotency-Key']),
       });
-    }));
-    ctx.effect(() => ctx.teamseedOperations.register('getSession', async (_input, principal) => {
-      if (!principal) throw unavailableRecord();
-      return readAccount(ctx.teamseedPool, principal);
     }));
     ctx.effect(() => ctx.teamseedOperations.register('beginIdentityLink', async ({ body, header }, principal) => {
       if (!principal) throw unavailableRecord();

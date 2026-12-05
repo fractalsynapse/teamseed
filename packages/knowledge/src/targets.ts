@@ -9,21 +9,31 @@ function valuePattern(value: string, unit: string) {
   return new RegExp(`(?<![\\p{Letter}\\p{Number}.-])${literal}(?![\\p{Letter}\\p{Number}])`, 'gu');
 }
 
+export function inheritComparison(entry: MeasureTarget, base?: MeasureTarget): MeasureTarget {
+  return !entry.comparison && base?.comparison ? { ...entry, comparison: base.comparison } : entry;
+}
+
 export function applyEditionTargets(base: { measureTargets: MeasureTarget[]; bodyMarkdown: string } | undefined,
   bodyMarkdown: string, changes: MeasureTarget[], definitions: Definition[]) {
-  const targets = new Map(base?.measureTargets.map(({ measureId, target }) => [measureId, target]) ?? []);
+  const targets = new Map(base?.measureTargets.map((entry) => [entry.measureId, entry]) ?? []);
   const known = new Map(definitions.map((item) => [item.id, item.unit]));
   const seen = new Set<string>();
 
-  for (const { measureId, target } of changes) {
+  for (const change of changes) {
+    const { measureId, target } = change;
     if (!known.has(measureId) || seen.has(measureId)) throw invalidDraft('Each target must identify a different measure on this strategy.');
     seen.add(measureId);
-    targets.set(measureId, target);
+    const baseTarget = targets.get(measureId);
+    const revised = inheritComparison(change, baseTarget);
+    if (!revised.comparison && baseTarget?.target !== target) {
+      throw invalidDraft('Choose how this result should be compared with its target.');
+    }
+    targets.set(measureId, revised);
   }
   for (const { measureId, target: previous } of base?.measureTargets ?? []) {
     const unit = known.get(measureId);
     if (!unit || !base?.bodyMarkdown.match(valuePattern(previous, unit))?.length) continue;
-    const next = targets.get(measureId) ?? previous;
+    const next = targets.get(measureId)?.target ?? previous;
     const priorReferences = bodyMarkdown.match(valuePattern(previous, unit))?.length ?? 0;
     if (next === previous && priorReferences > 0) continue;
 
@@ -36,5 +46,5 @@ export function applyEditionTargets(base: { measureTargets: MeasureTarget[]; bod
     throw invalidDraft('Keep one clear statement of the strategy target in the wording, or change the target with the wording.');
   }
 
-  return { bodyMarkdown, measureTargets: Array.from(targets, ([measureId, target]) => ({ measureId, target })) };
+  return { bodyMarkdown, measureTargets: Array.from(targets.values()) };
 }

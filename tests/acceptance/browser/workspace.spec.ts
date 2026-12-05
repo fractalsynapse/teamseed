@@ -4,6 +4,26 @@ import { apiEndpoint } from '../../../apps/web/src/api-client.ts';
 import { expandPath } from '../../../packages/contracts/src/path.ts';
 import { signIn } from './sign-in.ts';
 
+test('workspace navigation follows the compact and wide mockups while keeping Export available', async ({ page, isMobile }) => {
+  await signIn(page, '/work');
+  const nav = page.getByRole('navigation', { name: 'Workspace', exact: true });
+  const header = page.getByRole('banner');
+  await expect(header.getByRole('link', { name: 'Export', exact: true })).toBeVisible();
+  const toggle = header.getByRole('button', { name: 'Menu' });
+  if (isMobile) {
+    await expect(nav).toBeHidden();
+    await toggle.focus();
+    await toggle.press('Enter');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  } else {
+    await expect(toggle).toBeHidden();
+  }
+  await expect(nav.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
+  await nav.getByRole('link', { name: 'Knowledge', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Knowledge', exact: true })).toBeVisible();
+  if (isMobile) await expect(nav).toBeHidden();
+});
+
 test('Search finds an exact measure even when document editions are filtered to drafts', async ({ page }) => {
   await signIn(page, '/work/search?q=Application+review+time&kind=measure&edition=draft');
   await expect(page.getByRole('heading', { name: 'Measures', exact: true })).toBeVisible();

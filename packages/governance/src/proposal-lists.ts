@@ -2,7 +2,8 @@ import type { Principal } from '../../access/src/principal.ts';
 import { selectRecordAuthority } from '../../access/src/agent-grants.ts';
 import { membershipPage, type PageInput } from '../../access/src/membership/records.ts';
 import { proposalDiscussionPath } from '../../contracts/src/site.ts';
-import { readBooks, type BookSnapshot } from '../../knowledge/src/books.ts';
+import { documentChoice, namedChoices, type ChoiceQuery } from '../../access/src/named-choices.ts';
+import { bookTitle, readBooks, type BookSnapshot } from '../../knowledge/src/books.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
 import { canReadProposal, canWriteProposal, isProposalAuthor, projectProposal, readProposalContext, proposalReviewPath, selectProposals,
   type Executor, type ProposalRow, type ProposalState } from './proposal-records.ts';
@@ -29,6 +30,20 @@ export async function listProposals(db: Executor, actor: Principal, input: PageI
       after = rows.at(-1)!.id;
     }
     return visible.slice(0, limit);
+  });
+}
+
+export function listProposalDocumentOptions(db: Executor, actor: Principal, input: ChoiceQuery & { documentId?: string }, now = new Date()) {
+  return namedChoices(db, actor, input, ['proposal-documents'], input.documentId, async () => {
+    const snapshot = await readBooks(db, actor, now);
+    if (input.documentId) {
+      const book = snapshot.book(input.documentId);
+      return [documentChoice(book.id, bookTitle(snapshot, book))];
+    }
+    const { rows } = await db.query<ProposalRow>(`${selectProposals} WHERE p.workspace_id = $1 AND p.document_id = ANY($2::text[])`,
+      [actor.workspaceId, [...snapshot.books.keys()]]);
+    const ids = new Set(rows.filter((row) => canReadProposal(actor, snapshot.book(row.document_id), row)).map(({ document_id }) => document_id));
+    return [...ids].map((id) => documentChoice(id, bookTitle(snapshot, snapshot.book(id))));
   });
 }
 

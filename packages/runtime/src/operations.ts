@@ -13,7 +13,9 @@ export type OperationInput = {
   browserOrigin?: string;
 };
 
-type Handler = (input: OperationInput, principal: Principal | null) => unknown | Promise<unknown>;
+export type OperationChannel = 'api' | 'mcp';
+
+type Handler = (input: OperationInput, principal: Principal | null, channel: OperationChannel) => unknown | Promise<unknown>;
 
 export function createOperations(contracts: ApprovedContracts) {
   const handlers = new Map<string, { method: ReturnType<typeof operationMethod>; handle: Handler }>();
@@ -27,7 +29,7 @@ export function createOperations(contracts: ApprovedContracts) {
     entries() { return handlers.entries(); },
     has(id: string) { return handlers.has(id); },
     contracts,
-    async invoke(id: string, input: OperationInput, principal: Principal | null) {
+    async invoke(id: string, { readBody, ...input }: OperationInput & { readBody?: () => Promise<unknown> }, principal: Principal | null, channel: OperationChannel) {
       const entry = handlers.get(id);
       if (!entry) throw new OperationProblem(503, 'unavailable', 'This capability is unavailable.');
       const { method, handle } = entry;
@@ -42,10 +44,6 @@ export function createOperations(contracts: ApprovedContracts) {
       for (const { location, validate } of method.parameterChecks) {
         if (!validate(input[location])) throw new OperationProblem(400, 'invalid_request', `Invalid ${location} parameters.`);
       }
-      if ((method.requiredBody && input.body === undefined) ||
-        (input.body !== undefined && method.validateBody && !method.validateBody(input.body))) {
-        throw new OperationProblem(422, 'invalid_input', 'The submitted values are invalid.');
-      }
       if (principal?.kind === 'human' && policy.actor !== 'browser_context' && policy.effect !== 'read' &&
         method.parameters.some((parameter) => parameter.in === 'header' && parameter.name.toLowerCase() === 'x-csrf-token')) {
         const csrf = input.header['X-CSRF-Token'];
@@ -53,8 +51,13 @@ export function createOperations(contracts: ApprovedContracts) {
           throw new OperationProblem(403, 'not_authorized', 'The browser proof is invalid.');
         }
       }
+      const body = readBody ? await readBody() : input.body;
+      if ((method.requiredBody && body === undefined) ||
+        (body !== undefined && method.validateBody && !method.validateBody(body))) {
+        throw new OperationProblem(422, 'invalid_input', 'The submitted values are invalid.');
+      }
       const scoped = principal?.grants ? { ...principal, operationCapability: policy.capability } : principal;
-      const result = await handle(input, scoped);
+      const result = await handle({ ...input, body }, scoped, channel);
       if (method.validateResult && !method.validateResult(result)) {
         console.error('An operation returned a result outside its approved contract.', id, method.validateResult.errors);
         throw new OperationProblem(503, 'unavailable', 'This capability is unavailable.');

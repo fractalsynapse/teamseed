@@ -30,8 +30,11 @@ export async function seedMemberships(db: PoolClient, workspaceId: string) {
     if (organization) {
       await db.query(`INSERT INTO membership_organizations (id, workspace_id, name) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
         [organization.id, workspaceId, organization.name]);
-      await db.query(`INSERT INTO verified_organization_roles (organization_id, participant_id, evidence_ref, verified_at)
-        VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`, [organization.id, fixture.participant, `fixture_role_${fixture.class}`, fixture.since]);
+      await db.query(`INSERT INTO verified_organization_roles (organization_id, participant_id, evidence_ref, verified_at, verified_source)
+        VALUES ($1, $2, $3, $4, $5) ON CONFLICT (organization_id, participant_id) DO UPDATE
+        SET verified_source = EXCLUDED.verified_source WHERE verified_organization_roles.verified_source IS NULL
+          AND verified_organization_roles.evidence_ref = EXCLUDED.evidence_ref`,
+      [organization.id, fixture.participant, `fixture_role_${fixture.class}`, fixture.since, fixture.source]);
     }
     await db.query(`INSERT INTO memberships (id, workspace_id, participant_id, class, organization_id, state, source, effective_at, updated_at)
       VALUES ($1,$2,$3,$4,$5,'active',$6,$7,$7) ON CONFLICT DO NOTHING`,

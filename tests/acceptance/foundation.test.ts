@@ -37,6 +37,24 @@ test('every protected contract operation is mounted and denies anonymous access'
   }
 });
 
+test('HTTP validates the declared JSON representation and numeric query parameters', async () => {
+  const endpoint = new URL('/api/v1/measures/measure_supplier_review_duration/observations', origin);
+  const request = (headers: Record<string, string>, body: string) => fetch(endpoint, { method: 'POST', headers, body });
+  const malformedAnonymous = await request({ 'Content-Type': 'application/json' }, '{');
+  assert.equal(malformedAnonymous.status, 401);
+
+  const auth = { Authorization: `Bearer ${await sandboxToken('api')}`, 'Idempotency-Key': 'http-representation-audit' };
+  const malformed = await request({ ...auth, 'Content-Type': 'application/json' }, '{');
+  assert.equal(malformed.status, 400);
+  const body = JSON.stringify({ value: '12', observedAt: '2026-11-28T13:00:00Z', evidence: [] });
+  assert.equal((await request({ ...auth, 'Content-Type': 'text/plain' }, body)).status, 400);
+
+  const invalidLimit = await fetch(new URL('/api/v1/public/records?limit=0x10', origin));
+  assert.equal(invalidLimit.status, 400);
+  assert.equal((await invalidLimit.json()).code, 'invalid_request');
+  assert.equal((await fetch(new URL('/api/v1/public/records?limit=16', origin))).status, 200);
+});
+
 test('the live MCP endpoint requires authorization and advertises its audience', async () => {
   const rejected = await fetch(endpoint, { method: 'POST' });
   assert.equal(rejected.status, 401);

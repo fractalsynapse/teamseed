@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import { commitIntent } from '../../../runtime/src/idempotency.ts';
-import { unavailableRecord } from '../../../runtime/src/problem.ts';
+import { OperationProblem, unavailableRecord } from '../../../runtime/src/problem.ts';
+import { participantName } from '../local-accounts.ts';
+import { namedChoice, namedChoices, type ChoiceQuery } from '../named-choices.ts';
 import type { Principal } from '../principal.ts';
 import { membershipById, type MembershipRow } from './memberships.ts';
 import { checkRevision, conflict, lockHolder, membershipPage, requireReason, type Executor, type PageInput, type ReasonedRevision } from './records.ts';
@@ -27,6 +29,31 @@ export async function listRepresentations(db: Executor, actor: Principal, input:
   });
 }
 
+async function requireVerifiedSource(db: Executor, member: MembershipRow, participantId?: string) {
+  const { rowCount } = await db.query(`SELECT 1 FROM verified_organization_roles WHERE organization_id = $1
+    AND ($2::text IS NULL OR participant_id = $2) AND revoked_at IS NULL AND verified_source IS NULL LIMIT 1`,
+  [member.organization_id, participantId ?? null]);
+  if (rowCount) throw new OperationProblem(503, 'unavailable', 'The current organization role source is unavailable.');
+}
+
+export function listRepresentativeOptions(db: Executor, actor: Principal, membershipId: string,
+  input: ChoiceQuery & { participantId?: string }) {
+  return namedChoices(db, actor, input, ['representatives', membershipId], input.participantId, async () => {
+    const member = await membershipById(db, actor.workspaceId, membershipId);
+    if (!member.organization_id || member.state !== 'active') return [];
+    if (input.participantId && !participantName(input.participantId)) return [];
+    await requireVerifiedSource(db, member, input.participantId);
+    const { rows } = await db.query<{ participant_id: string }>(`SELECT v.participant_id FROM verified_organization_roles v
+      WHERE v.organization_id = $1 AND v.verified_source = $3 AND v.revoked_at IS NULL AND NOT EXISTS (
+        SELECT 1 FROM membership_representations r WHERE r.membership_id = $2 AND r.participant_id = v.participant_id AND r.revoked_at IS NULL
+      )`, [member.organization_id, membershipId, member.source]);
+    return rows.flatMap(({ participant_id: id }) => {
+      const displayName = participantName(id);
+      return displayName ? [namedChoice(id, displayName, { id, displayName })] : [];
+    });
+  });
+}
+
 type RepresentationInput = { membershipId: string; participantId: string; reason: string };
 
 export async function createRepresentation(pool: Pool, actor: Principal, input: RepresentationInput, key: string) {
@@ -37,9 +64,12 @@ export async function createRepresentation(pool: Pool, actor: Principal, input: 
   }, {
     async authorize(transaction) {
       const member = await membershipById(transaction, actor.workspaceId, input.membershipId, true);
+      if (!participantName(input.participantId)) throw unavailableRecord();
       if (!member.organization_id || member.state !== 'active') throw conflict('Only active organization memberships can have a representative.');
+      await requireVerifiedSource(transaction, member, input.participantId);
       const { rowCount } = await transaction.query(`SELECT 1 FROM verified_organization_roles WHERE organization_id = $1
-        AND participant_id = $2 AND revoked_at IS NULL FOR SHARE`, [member.organization_id, input.participantId]);
+        AND participant_id = $2 AND verified_source = $3 AND revoked_at IS NULL FOR SHARE`,
+        [member.organization_id, input.participantId, member.source]);
       if (!rowCount) throw conflict('The person’s role in this organization must be verified first.');
     },
     async execute(transaction) {

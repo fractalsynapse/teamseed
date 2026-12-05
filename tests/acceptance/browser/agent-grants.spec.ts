@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { apiEndpoint } from '../../../apps/web/src/api-client.ts';
 import { expandPath } from '../../../packages/contracts/src/path.ts';
-import { loadContracts } from '../../../packages/contracts/src/approved.ts';
+import { compileSchema, loadContracts } from '../../../packages/contracts/src/approved.ts';
 import { endpoint, sandboxMcpClient, sponsoredToken } from '../live-clients.ts';
 import { signIn } from './sign-in.ts';
 
@@ -11,7 +11,7 @@ test('the fully scoped local agent discovers every approved tool and resource te
   await signIn(page, '/work/account', 'operator');
   const csrf = await page.locator('input[name="csrf"]').inputValue();
   const headers = () => ({ 'Idempotency-Key': randomUUID(), 'X-CSRF-Token': csrf });
-  const { tools, resources, operations } = loadContracts();
+  const { tools, resources, operations, bundle } = loadContracts();
   const scopes = [...new Set([...Object.values(tools).map((tool) => tool.policy.capability),
     ...Object.values(resources).map((resource) => operations.get(resource.operationId)!.operation['x-policy'].capability)])];
   const created = await page.request.post(apiEndpoint('createAgentGrant'), { headers: headers(),
@@ -21,9 +21,25 @@ test('the fully scoped local agent discovers every approved tool and resource te
   const { client, transport } = sandboxMcpClient(await sponsoredToken('mcp'));
   try {
     await client.connect(transport);
-    expect((await client.listTools()).tools.map(({ name }) => name).sort()).toEqual(Object.keys(tools).sort());
-    expect((await client.listResourceTemplates()).resourceTemplates.map(({ uriTemplate }) => uriTemplate).sort())
+    const advertised = (await client.listTools()).tools;
+    expect(advertised.map(({ name }) => name).sort()).toEqual(Object.keys(tools).sort());
+    for (const tool of advertised) {
+      const contract = tools[tool.name];
+      expect(tool.annotations, tool.name).toEqual(contract.annotations);
+      expect(tool.description, tool.name).toBe(contract.description);
+      expect(tool.inputSchema, tool.name).toEqual(bundle(contract.inputSchema));
+      expect(tool.outputSchema, tool.name).toEqual(bundle(contract.outputSchema));
+    }
+    const templates = (await client.listResourceTemplates()).resourceTemplates;
+    expect(templates.map(({ uriTemplate }) => uriTemplate).sort())
       .toEqual(Object.values(resources).map(({ uriTemplate }) => uriTemplate).sort());
+    for (const resource of Object.values(resources)) {
+      expect(templates.find(({ uriTemplate }) => uriTemplate === resource.uriTemplate)).toMatchObject({ name: resource.name, mimeType: resource.mimeType });
+    }
+    const unavailable = await client.callTool({ name: 'teamseed_get_document', arguments: { documentId: 'doc_unknown' } });
+    expect(unavailable.isError).toBe(true);
+    expect(compileSchema(bundle(tools.teamseed_get_document.outputSchema))(unavailable.structuredContent)).toBe(true);
+    expect(unavailable.structuredContent).toMatchObject({ ok: false, problem: { code: 'not_found' } });
   } finally {
     await client.close();
     const revoked = await page.request.post(expandPath(apiEndpoint('revokeAgentGrant'), { grantId: grant.id }), {

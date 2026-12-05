@@ -108,6 +108,9 @@ test('publication pins exact text and requires fresh review after effectiveness,
     const withdrawn = await withdrawEdition(pool, actor, saved.id, withdrawal, withdrawKey, at(15));
     assert.equal(withdrawn.state, 'withdrawn');
     assert.deepEqual(await withdrawEdition(pool, actor, saved.id, withdrawal, withdrawKey, at(15)), withdrawn);
+    const duplicate = await createPublicationPreview(pool, actor, { source: v4, slug }, randomUUID(), at(16));
+    assert.equal(duplicate.canPublish, false);
+    assert.match(duplicate.blockers.join(' '), /already has a publication record/);
     await assert.rejects(openPublicRecord(pool, workspaceId, slug), { status: 404 });
     await assert.rejects(openPublicRecord(pool, workspaceId, slug, v4.versionId), { status: 404 });
     assert.equal((await openPublicRecord(pool, workspaceId, slug, v3.versionId)).bodyMarkdown, initial.edition.bodyMarkdown);

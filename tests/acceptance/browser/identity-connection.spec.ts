@@ -28,7 +28,11 @@ test('a live broker test can verify a configuration and restore it after disabli
   try {
     await visitor.goto('/sign-in');
     await expect(visitor.getByRole('link', { name: 'Continue with Platfolio', exact: true })).toHaveCount(0);
-    await expect(visitor.getByRole('link', { name: 'Continue with Fractal Synapse', exact: true })).toBeVisible();
+    await expect(visitor.getByRole('link', { name: 'Use your Teamseed account', exact: true })).toBeVisible();
+    await visitor.goto('/sign-in?provider=platfolio');
+    await expect(visitor.getByRole('heading', { name: 'Platfolio sign-in is unavailable' })).toBeVisible();
+    await visitor.getByRole('link', { name: 'Get help with account access' }).click();
+    await expect(visitor.getByRole('heading', { name: 'Recover access to a linked account' })).toBeVisible();
   } finally {
     await visitor.close();
     await page.getByRole('link', { name: 'Account for Alex Operator' }).click();

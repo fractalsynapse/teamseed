@@ -6,7 +6,7 @@ import { listAuditEvents } from '../../governance/src/argument-audit.ts';
 import { recordProgressUpdate } from '../../progress/src/updates.ts';
 import { createPool, inTransaction } from '../../runtime/src/postgres.ts';
 import { projectPendingNotices } from '../../runtime/src/work-events.ts';
-import { getNoticePreferences, listNotices, markNoticeRead, saveNoticePreferences } from '../src/notices.ts';
+import { getNoticePreferences, listNotices, markNoticeRead, saveNoticePreferences, unreadNoticeCount } from '../src/notices.ts';
 
 test('queued notices survive failure, project once, and remain scoped on reads and retries', async () => {
   if (process.env.TEAMSEED_ISOLATED_ACCEPTANCE !== '1') throw new Error('Run in the isolated Compose project.');
@@ -42,12 +42,15 @@ test('queued notices survive failure, project once, and remain scoped on reads a
     assert.equal(inbox.length, 1);
     assert.equal(inbox[0].path, update.path);
     assert.equal(inbox[0].readAt, null);
+    assert.equal(await unreadNoticeCount(pool, actor), 1);
+    assert.equal(await unreadNoticeCount(pool, other), 0);
     assert.deepEqual((await listNotices(pool, other, {})).items, []);
     await assert.rejects(markNoticeRead(pool, other, inbox[0].id, randomUUID()), { status: 404 });
 
     const readKey = randomUUID();
     const read = await markNoticeRead(pool, actor, inbox[0].id, readKey);
     assert.ok(read.readAt);
+    assert.equal(await unreadNoticeCount(pool, actor), 0);
     assert.deepEqual(await markNoticeRead(pool, actor, inbox[0].id, readKey), read);
     assert.deepEqual(await markNoticeRead(pool, actor, inbox[0].id, randomUUID()), read);
     const original = await getNoticePreferences(pool, actor);

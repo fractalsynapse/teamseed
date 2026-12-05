@@ -3,6 +3,7 @@ schemas:
   notice: ../../../docs/openapi.yaml#/components/schemas/Notice
   preferences: ../../../docs/openapi.yaml#/components/schemas/NoticePreferences
 operations:
+  getSession: Count unread delivered notices over the same visibility and topic rules before paging.
   listNotices: Return delivered notices enabled by this participant's preferences and their current record access.
   markNoticeRead: Persist the participant's first read time, with idempotent retries and current record access checks.
   getNoticePreferences: Default to all contracted topics for an account without saved preferences.

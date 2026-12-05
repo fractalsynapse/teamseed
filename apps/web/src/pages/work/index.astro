@@ -1,6 +1,7 @@
 ---
 import WorkspaceLayout from '../../../../../packages/ui/src/work/WorkspaceLayout.astro';
 import RecordRows from '../../../../../packages/ui/src/work/RecordRows.astro';
+import ParticipationPriority from '../../../../../packages/ui/src/work/ParticipationPriority.astro';
 import { sitePath } from '../../../../../packages/contracts/src/site.ts';
 import { fetchOperation } from '../../api-client.ts';
 import { workspaceEntry } from '../../workspace-entry.ts';
@@ -19,23 +20,32 @@ const home: Awaited<ReturnType<typeof workHome>> = await homeResponse.json();
 const teams: Awaited<ReturnType<typeof pageTeams>> = await teamsResponse.json();
 const reviews = home.tasks.filter(({ kind }) => kind === 'proposal_review');
 const ballots = home.tasks.filter(({ kind }) => kind === 'ballot');
+const nextBallot = ballots[0];
 const drafts = home.tasks.filter(({ kind }) => kind === 'draft');
 ---
 <WorkspaceLayout title="Home" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
   <h1>Home</h1>
-  <p>Welcome, {entry.account.displayName}.</p>
-  {ballots.length > 0 && <RecordRows heading="Ballots" items={ballots.map((task) => ({
-    ...task, caption: task.dueAt ? `Closes ${membershipTime(task.dueAt)}` : 'Open your vote receipt',
-  }))} />}
-  {reviews.length > 0 && <RecordRows heading="Ready for review" empty="No proposals to review." items={reviews} />}
+  <p class="home-identity">{entry.account.displayName} · Fractal Synapse</p>
   <div class="home-grid">
-    <RecordRows heading="Your drafts" empty="No drafts to resume." items={drafts.map((task) => ({ ...task, caption: 'Your draft' }))}
-      action={drafts[0] ? { label: 'Resume latest draft', href: drafts[0].path } : { label: 'Open Knowledge', href: sitePath('knowledge') }} />
+    <div class="home-priorities">
+      {nextBallot && <ParticipationPriority state={nextBallot.dueAt ? 'Voting open' : 'Vote received'} title={nextBallot.title}
+        path={nextBallot.path} action={nextBallot.dueAt ? 'Review ballot' : 'Open your vote receipt'}>
+        {nextBallot.dueAt && <p>Closes <time datetime={nextBallot.dueAt}>{membershipTime(nextBallot.dueAt)}</time></p>}
+      </ParticipationPriority>}
+      {ballots.length > 1 && <RecordRows heading="Other ballots" items={ballots.slice(1).map((task) => ({
+        ...task, caption: task.dueAt ? `Closes ${membershipTime(task.dueAt)}` : 'Open your vote receipt',
+      }))} />}
+      {reviews.length > 0 && <RecordRows heading="Ready for review" items={reviews} />}
+      <RecordRows heading="Your drafts" empty="No drafts to resume." items={drafts.map((task) => ({ ...task, caption: 'Your draft' }))}
+        action={drafts[0] ? { label: 'Resume latest draft', href: drafts[0].path } : { label: 'Open Knowledge', href: sitePath('knowledge') }} />
+    </div>
     <RecordRows heading="Your teams" empty="You have no assigned teams." items={teams.items.map((team) => ({ title: team.name, path: team.path, caption: team.description }))} />
   </div>
 </WorkspaceLayout>
 
 <style>
   .home-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); align-items: start; gap: 16px; }
+  .home-identity { margin-block: 0 20px; color: var(--secondary); }
+  .home-priorities { display: grid; gap: 16px; min-width: 0; }
   @media (max-width: 920px) { .home-grid { grid-template-columns: 1fr; } }
 </style>

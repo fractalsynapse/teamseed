@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import type { Principal } from '../../access/src/principal.ts';
 import { createPool } from '../../runtime/src/postgres.ts';
-import { createMeasure, getMeasure, listMeasures } from '../src/measures.ts';
+import { createMeasure, getMeasure, listMeasureStrategyOptions, listMeasures } from '../src/measures.ts';
 import { getObservation, listObservations, recordObservation } from '../src/observations.ts';
 
 test('a late observation pins the historical measure target and remains accessible by its scoped exact citation', async () => {
@@ -21,20 +21,33 @@ test('a late observation pins the historical measure target and remains accessib
     await pool.query('INSERT INTO library_cursor_keys (workspace_id) VALUES ($1)', [workspaceId]);
     await pool.query("INSERT INTO governance_books (id, workspace_id, document_type, title, visibility, team_id) VALUES ($1,$2,'strategy','Onboarding','team','test-team')",
       [documentId, workspaceId]);
-    const registration = { title: ' Application review time ', unit: 'business days' };
+    const registration = { title: ' Application review time ', unit: 'business days', reportingSourceLabel: ' Operations reporting ',
+      measurementInstructions: ' Count business days from receipt.\r\nUse the reporting calendar. ' };
     const createKey = randomUUID();
     const measure = await createMeasure(pool, actor, documentId, registration, createKey, later);
     assert.equal(measure.title, 'Application review time');
     assert.equal(measure.strategyVersionId, null);
+    assert.equal(measure.reportingSourceLabel, 'Operations reporting');
+    assert.equal(measure.measurementInstructions, 'Count business days from receipt.\nUse the reporting calendar.');
+    assert.deepEqual(await createMeasure(pool, actor, documentId,
+      { ...registration, measurementInstructions: measure.measurementInstructions }, createKey, later), measure);
+    assert.equal(measure.comparisonStatus, 'awaiting_target');
     assert.equal(measure.target, null);
     assert.deepEqual(await createMeasure(pool, actor, documentId, registration, createKey, later), measure);
-    const second = await createMeasure(pool, actor, documentId, { title: 'No target', unit: 'reviews' }, randomUUID(), later);
+    const legacyRegistration = { title: 'No target', unit: 'reviews' };
+    const legacyKey = randomUUID();
+    const second = await createMeasure(pool, actor, documentId, legacyRegistration, legacyKey, later);
+    assert.equal(second.measurementInstructions, null);
+    // A receipt stored by 0.9 has no instructions property.
+    await pool.query(`UPDATE idempotent_writes SET result = result - 'measurementInstructions'
+      WHERE workspace_id = $1 AND operation_id = 'createMeasure' AND idempotency_key = $2`, [workspaceId, legacyKey]);
+    assert.deepEqual(await createMeasure(pool, actor, documentId, legacyRegistration, legacyKey, later), second);
     async function adopt(number: number, effectiveAt: Date | string, target: string) {
       const versionId = `ver_${workspaceId}_${number}`;
       await pool.query("INSERT INTO governance_editions (id, document_id, number, created_at, author_id, content) VALUES ($1,$2,$3,$4,$5,$6)",
         [versionId, documentId, number, effectiveAt, actor.id, JSON.stringify({
           title: 'Onboarding', summary: 'Supplier onboarding', bodyMarkdown: 'Approved strategy.',
-          measureTargets: [{ measureId: measure.id, target }], links: [],
+          measureTargets: [{ measureId: measure.id, target, comparison: 'at_most' }], links: [],
         })]);
       await pool.query('INSERT INTO governance_adoptions VALUES ($1,$2,$3,$4)', [documentId, versionId, `decision_${versionId}`, effectiveAt]);
       return versionId;
@@ -46,13 +59,18 @@ test('a late observation pins the historical measure target and remains accessib
     assert.equal((await getMeasure(pool, actor, measure.id, change)).target, '10');
     const key = randomUUID();
     const lateInput = { value: '13.25', observedAt: before.toISOString(), evidence: [{ type: 'document', id: documentId, versionId: v3 }] };
-    const late = await recordObservation(pool, actor, measure.id, lateInput, key, later);
+    const late = await recordObservation(pool, actor, measure.id, lateInput, key, later, 'api');
+    assert.equal(late.recordedVia, 'api');
     assert.equal(late.targetAtObservation, '15');
+    assert.equal(late.targetComparisonAtObservation, 'at_most');
+    assert.equal(late.targetResultAtObservation, 'within_target');
+    assert.equal(late.reportingSourceLabelAtObservation, 'Operations reporting');
+    assert.equal((await getMeasure(pool, actor, measure.id, later)).comparisonStatus, 'above_target');
     assert.equal(late.strategyVersionId, v3);
     assert.equal(late.observedAt, before.toISOString());
     assert.equal(late.recordedAt, later.toISOString());
     assert.equal(late.value, '13.25');
-    assert.deepEqual(await recordObservation(pool, actor, measure.id, lateInput, key, later), late);
+    assert.deepEqual(await recordObservation(pool, actor, measure.id, lateInput, key, later, 'mcp'), late);
     await assert.rejects(recordObservation(pool, actor, measure.id, { ...lateInput, value: '9' }, key, later), { status: 409 });
     await assert.rejects(recordObservation(pool, actor, second.id, lateInput, randomUUID(), later), { status: 422 });
     await assert.rejects(async () => recordObservation(pool, actor, measure.id, { ...lateInput, observedAt: '2026-12-26T12:00:00Z' },
@@ -60,6 +78,8 @@ test('a late observation pins the historical measure target and remains accessib
     const atChange = await recordObservation(pool, actor, measure.id, { value: '11', observedAt: change.toISOString(), evidence: [] }, randomUUID(), later);
     assert.equal(atChange.targetAtObservation, '10');
     assert.equal(atChange.strategyVersionId, v4);
+    assert.equal(atChange.targetResultAtObservation, 'above_target');
+    assert.equal(atChange.recordedVia, null);
     const current = await getMeasure(pool, actor, measure.id, later);
     assert.equal(current.target, '10');
     assert.deepEqual(current.latestObservation, atChange);
@@ -73,6 +93,9 @@ test('a late observation pins the historical measure target and remains accessib
     const outsider = { ...actor, id: 'unrelated-participant', teamIds: [] };
     await assert.rejects(getObservation(pool, outsider, measure.id, late.id, later), { status: 404 });
     assert.deepEqual((await listMeasures(pool, outsider, {}, later)).items, []);
+    assert.deepEqual((await listMeasureStrategyOptions(pool, actor, { q: ' ONBOARDING ' }, later)).items, [{ id: documentId, title: 'Onboarding' }]);
+    assert.deepEqual((await listMeasureStrategyOptions(pool, outsider, {}, later)).items, []);
+    await assert.rejects(listMeasureStrategyOptions(pool, outsider, { strategyId: documentId }, later), { status: 404 });
     const redacted = await getObservation(pool, { ...actor, capabilities: ['progress:read'] }, measure.id, late.id, later);
     assert.deepEqual(redacted.evidence, []);
 

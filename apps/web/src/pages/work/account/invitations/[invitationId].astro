@@ -20,29 +20,33 @@ const response = await fetchOperation(Astro.request, 'getInvitation', { invitati
 if (!response.ok) return Astro.rewrite('/404');
 const invitation: Awaited<ReturnType<typeof getInvitation>> = await response.json();
 const { account } = entry;
+const unreachable = invitation.state === 'expired' || invitation.state === 'revoked';
+const title = invitation.state === 'expired' ? 'Invitation expired' : invitation.state === 'revoked' ? 'Invitation revoked' : 'Review invitation';
 ---
-<WorkspaceLayout title="Review invitation" displayName={account.displayName} capabilities={account.capabilities}>
-  <h1>Review invitation</h1>
+<WorkspaceLayout {title} displayName={account.displayName} capabilities={account.capabilities}>
+  <h1>{title}</h1>
   <AccountNav agents={account.capabilities.includes('agents:manage')} />
-  <section class="invitation" aria-labelledby="invitation-heading">
-    <h2 id="invitation-heading">Investor invitation</h2>
+  <section class:list={['invitation', { unreachable }]} aria-labelledby="invitation-heading">
+    <h2 id="invitation-heading">{invitation.state === 'expired' ? 'This investor invitation expired'
+      : invitation.state === 'revoked' ? 'This investor invitation was revoked' : 'Investor invitation'}</h2>
     <p>{invitation.state === 'pending' ? 'Fractal Synapse invites you to continue the investor admission process.'
-      : invitation.state === 'accepted' ? 'You accepted this invitation. Open Membership to check the admission outcome.' : 'This invitation is unavailable. Ask the inviter for a new link.'}</p>
-    <dl>
+      : invitation.state === 'accepted' ? 'You accepted this invitation. Open Membership to check the admission outcome.' : 'Ask the person who invited you for a fresh link.'}</p>
+    {!unreachable && <dl>
       <div><dt>Recipient</dt><dd>{account.displayName} · Verified account</dd></div>
       <div><dt>Class</dt><dd>Investor · {invitation.organizationName ?? 'Individual'}</dd></div>
       <div><dt>Expires</dt><dd>{membershipDate(invitation.expiresAt)}</dd></div>
       <div><dt>Membership</dt><dd>Admission decision required</dd></div>
-    </dl>
+    </dl>}
     {invitation.state === 'pending' && <RecordCommand client:load endpoint={expandPath(apiEndpoint('acceptInvitation'), { invitationId })}
       csrf={csrfForRequest(Astro.request) ?? ''} input={{ expectedRevision: invitation.revision }}
       next={`${sitePath('membership-request')}?accepted=1`} actions={[{ label: 'Accept invitation' }]} />}
-    <a href={sitePath(invitation.state === 'accepted' ? 'membership-request' : 'account')}>{invitation.state === 'accepted' ? 'View membership' : 'Back to Account'}</a>
+    <a class="secondary-action" href={sitePath(invitation.state === 'accepted' ? 'membership-request' : 'account')}>{invitation.state === 'accepted' ? 'View membership' : 'Back to Account'}</a>
   </section>
 </WorkspaceLayout>
 
 <style>
   .invitation { padding: clamp(16px, 3vw, 24px); background: var(--surface); border: 1px solid var(--divider); border-radius: 10px; }
+  .invitation.unreachable { background: var(--attention-tint); border-color: transparent; }
   h2 { margin-top: 0; }
   p, dt { color: var(--secondary); }
   dl { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; padding: 16px 0; border-block: 1px solid var(--divider); }

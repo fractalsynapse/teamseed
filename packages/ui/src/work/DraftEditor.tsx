@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { expandPath } from '../../../contracts/src/path.ts';
 import type { BookEdition } from '../../../knowledge/src/projection.ts';
-import type { MeasureTarget } from '../../../knowledge/src/books.ts';
+import { comparisonLabels, type MeasureTarget, type TargetComparison } from '../../../contracts/src/measure-target.ts';
 import { applyEditionTargets } from '../../../knowledge/src/targets.ts';
 import { bookSections, compareSections, joinBookSections, type BookSection } from './book-sections.ts';
 import { DraftVotingSandbox, VotingRuleFields } from './VotingRuleFields.tsx';
@@ -159,11 +159,13 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
         <p>{rebase.governing ? <a href={rebase.governing.path}>Version {rebase.governing.number} is now in force.</a> : 'There is no edition in force.'} Your candidate wording is still in the editor.</p>
         <label className="confirm-base"><input type="checkbox" required checked={confirmBase} onChange={(event) => setConfirmBase(event.target.checked)} />Use the current governing base</label>
       </div>}
-      {!starting && <label>Document type<select required value={documentType} disabled={Boolean(recordId)} onChange={(event) => { setType(event.target.value); setParent(''); }}>
-        <option value="">Choose a document type</option>
-        {['purpose', 'objective', 'goal', 'bylaw', 'strategy', 'policy', 'guide', 'report'].map((item) => <option key={item} value={item}>{item[0].toUpperCase() + item.slice(1)}</option>)}
-      </select></label>}
-      <label>Title<input required maxLength={240} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
+      <div className="draft-identity">
+        <label>Title<input required maxLength={240} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
+        {!starting && <label>Document type<select required value={documentType} disabled={Boolean(recordId)} onChange={(event) => { setType(event.target.value); setParent(''); }}>
+          <option value="">Choose a document type</option>
+          {['purpose', 'objective', 'goal', 'bylaw', 'strategy', 'policy', 'guide', 'report'].map((item) => <option key={item} value={item}>{item[0].toUpperCase() + item.slice(1)}</option>)}
+        </select></label>}
+      </div>
       {parentType && <label>{parentType === 'goal' ? 'Goal' : 'Objective'}<select required value={parent} onChange={(event) => setParent(event.target.value)}>
         <option value="">Choose a {parentType}</option>
         {parentOptions.filter((option) => option.type === parentType).map((option) => <option key={option.id} value={option.id}>{option.title}</option>)}
@@ -188,7 +190,7 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
       <label>Section heading<input value={active.heading} onChange={(event) => updateSection({ heading: event.target.value })} /></label>
       <label>Section text<textarea rows={7} value={active.body} onChange={(event) => updateSection({ body: event.target.value })} /></label>
       {targets.map((target) => <details className="draft-target" key={target.measureId}>
-        <summary>Change draft target</summary>
+        <summary>Change draft target for {measures.find((item) => item.id === target.measureId)?.title ?? target.measureId}</summary>
         <TargetField target={target} unit={measures.find((item) => item.id === target.measureId)?.unit} apply={updateTarget} />
       </details>)}
       {measures.filter(({ id }) => !targets.some(({ measureId }) => measureId === id)).map((measure) =>
@@ -212,8 +214,13 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
 
 function TargetField({ target, unit, apply }: { target: MeasureTarget; unit?: string; apply: (target: MeasureTarget) => void }) {
   const [proposed, setProposed] = useState(target.target);
+  const [comparison, setComparison] = useState<TargetComparison | ''>(target.comparison ?? '');
   return <div className="target-field">
     <label>Proposed target{unit && ` in ${unit}`}<input inputMode="decimal" value={proposed} onChange={(event) => setProposed(event.target.value)} /></label>
-    <button type="button" className="primary-action" disabled={!/^-?(0|[1-9]\d{0,17})(\.\d{1,9})?$/.test(proposed)} onClick={() => apply({ ...target, target: proposed })}>Apply to draft</button>
+    <label>Target comparison<select aria-label="Target comparison" value={comparison} onChange={(event) => setComparison(event.target.value as TargetComparison | '')}>
+      <option value="" disabled>Choose comparison</option>
+      {Object.entries(comparisonLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+    </select></label>
+    <button type="button" className="primary-action" disabled={(!comparison && proposed !== target.target) || !/^-?(0|[1-9]\d{0,17})(\.\d{1,9})?$/.test(proposed)} onClick={() => apply({ ...target, target: proposed, ...(comparison && { comparison }) })}>Apply to draft</button>
   </div>;
 }

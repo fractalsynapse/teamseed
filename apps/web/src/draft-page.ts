@@ -55,7 +55,7 @@ export async function loadDraftPage(request: Request, documentId?: string, repla
     }
   }
 
-  return { editor: {
+  return { account: session.account, editor: {
     current: replacement ? replacement.base ?? undefined : detail?.effectiveVersion ?? undefined,
     candidate: replacement?.candidate, type: detail?.document.type, parentOptions: parentPage.items,
     measures,

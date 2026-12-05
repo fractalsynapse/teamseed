@@ -9,3 +9,6 @@
 .proposal-views [aria-current] { border-radius: 5px; background: var(--positive-tint); font-weight: 650; }
 .proposal-list { list-style: none; padding: 0; margin-bottom: 0; }
 .proposal-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; border-top: 1px solid var(--divider); padding: 12px 0; align-items: center; }
+.vote-receipt dt { margin-bottom: 4px; font-size: .875rem; font-weight: 650; }
+.vote-receipt dd { margin: 0; overflow-wrap: anywhere; }
+.vote-receipt dl { display: grid; gap: 16px; border-top: 1px solid var(--divider); padding-top: 16px; }

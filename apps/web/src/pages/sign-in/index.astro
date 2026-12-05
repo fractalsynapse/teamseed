@@ -1,5 +1,5 @@
 ---
-import PublicLayout from '../../../../../packages/ui/src/public/PublicLayout.astro';
+import AuthLayout from '../../../../../packages/ui/src/public/AuthLayout.astro';
 import { SignInChoices } from '../../../../../packages/ui/src/public/SignInChoices';
 import { browserCookie, browserCsrf, browserProof, readBrowserCookie } from '../../../../../packages/access/src/browser-intents.ts';
 import { identifyResume, safeResume } from '../../../../../packages/access/src/return-paths.ts';
@@ -19,21 +19,18 @@ const proof = existing ?? browserProof();
 if (!existing) Astro.cookies.set(browserCookie, proof, { httpOnly: true, sameSite: 'lax', path: '/', secure: Astro.url.protocol === 'https:', maxAge: 600 });
 const intent = resume && !resume.includes('?') ? identifyResume(resume) : undefined;
 const issue = Astro.url.searchParams.get('issue');
-const recoveryPath = `${sitePath('account-recovery')}${resume ? `?${new URLSearchParams({ continue: resume })}` : ''}`;
+const platfolio = (Astro.locals as WebLocals).platfolioSignIn === true;
+const brokerUnavailable = issue === 'provider' && !platfolio;
+const recovery = new URLSearchParams(resume ? { continue: resume } : {});
+if (brokerUnavailable) recovery.set('linked', '1');
+const recoveryPath = `${sitePath('account-recovery')}${recovery.size ? `?${recovery}` : ''}`;
 ---
-<PublicLayout title="Sign in">
-  <section class="editorial-section sign-in-entry">
-    <h1 class="editorial-title">Sign in</h1>
-    <p class="editorial-lede">Choose the account you use with Fractal Synapse.</p>
-    {issue && <p role="status">{issue === 'account' ? 'This sign-in does not match a Teamseed account.' : issue === 'expired'
-      ? 'This sign-in link has expired. Choose a provider to start again.' : 'That sign-in provider is unavailable. Choose another route or try again.'}</p>}
+<AuthLayout title="Sign in">
+    {issue && !brokerUnavailable && <p class="auth-warning" role="status">{issue === 'account' ? 'This sign-in does not match a Teamseed account.' : issue === 'expired'
+      ? 'Your sign-in link expired. To resume your task, reopen the page you were trying to access.' : 'That sign-in provider is unavailable. Choose another route or try again.'}</p>}
+    <h1>{brokerUnavailable ? 'Platfolio sign-in is unavailable' : 'Sign in to Teamseed'}</h1>
+    <p>{brokerUnavailable ? 'If you usually sign in with Platfolio, return when it’s available or use account recovery.' : 'Access the cooperative’s documents, proposals, and decisions.'}</p>
     <SignInChoices client:load signInPath={sitePath('sign-in')} resume={resume} intent={intent} csrf={browserCsrf(proof)} endpoint={apiEndpoint('createContinuation')}
-      platfolio={(Astro.locals as WebLocals).platfolioSignIn === true} />
-    <a class="editorial-action" href={recoveryPath}>Recover sign-in</a>
-  </section>
-</PublicLayout>
-
-<style>
-  .sign-in-entry { max-width: 930px; margin: 0 auto; }
-  .sign-in-entry > a { margin-top: 12px; }
-</style>
+      {platfolio} showCaptions={!brokerUnavailable} />
+    <div class="auth-support"><a class="editorial-action" href={recoveryPath}>{brokerUnavailable ? 'Get help with account access' : 'Trouble signing in?'}</a></div>
+</AuthLayout>

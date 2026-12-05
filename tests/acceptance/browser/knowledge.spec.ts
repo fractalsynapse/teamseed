@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
 import { signIn as openAsEmployee } from './sign-in.ts';
 
 test('an employee resumes an exact book after signing in', async ({ page }) => {
@@ -32,9 +33,10 @@ test('section editing keeps a revised target in step with the wording and compar
   const strategy = '/work/knowledge/doc_supplier_onboarding';
   await openAsEmployee(page, `${strategy}/revise`);
   await page.getByRole('combobox', { name: /Section to edit/ }).selectOption('1');
-  await page.getByText('Change draft target', { exact: true }).click();
-  await page.getByLabel('Proposed target in business days').fill('10');
-  await page.getByRole('button', { name: 'Apply to draft' }).click();
+  await page.getByText('Change draft target for Application review time', { exact: true }).click();
+  const target = page.locator('details[open]').filter({ hasText: 'Change draft target for Application review time' });
+  await target.getByLabel('Proposed target in business days').fill('10');
+  await target.getByRole('button', { name: 'Apply to draft' }).click();
   await expect(page.getByLabel('Section text')).toHaveValue(/10 business days/);
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page).toHaveURL(/\/versions\/ver_/);
@@ -58,7 +60,7 @@ test('section editing keeps a revised target in step with the wording and compar
   await expect(page.getByText(/15 business days/)).toBeVisible();
 });
 
-test('a new goal saves its criterion and exact objective with the first draft', async ({ page }) => {
+test('a new goal saves its criterion and exact objective with the first draft', async ({ page, isMobile }) => {
   await openAsEmployee(page, '/work/knowledge/new');
   const title = `Acceptance goal ${Date.now()}`;
   await page.getByRole('combobox', { name: /Document type/ }).selectOption('goal');
@@ -73,6 +75,7 @@ test('a new goal saves its criterion and exact objective with the first draft', 
   await expect(page.getByRole('heading', { name: 'Success criterion' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Supplier participation', exact: true })).toHaveAttribute('href', /versions\/ver_supplier_participation_1$/);
   const exact = new URL(page.url()).pathname;
+  if (isMobile) await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('navigation', { name: 'Workspace' }).getByRole('link', { name: 'Home', exact: true }).click();
   const draft = page.getByRole('region', { name: 'Your drafts' }).getByRole('link', { name: title, exact: true });
   await expect(draft).toHaveAttribute('href', exact);
@@ -95,4 +98,21 @@ test('the workspace Export opens and downloads an approved snapshot', async ({ p
   expect(await readFile((await file.path())!, 'utf8')).toContain('15 business days');
   await page.goto(savedUrl);
   await expect(page.getByRole('link', { name: 'Download Markdown', exact: true })).toBeVisible();
+});
+
+test('an employee creates a document and reviews the proposed first edition in one flow', async ({ page }) => {
+  await openAsEmployee(page, '/work/knowledge/new');
+  const title = `Supplier support ${randomUUID().slice(0, 8)}`;
+  await page.getByLabel('Document type').selectOption('guide');
+  await page.getByLabel('Title').fill(title);
+  await page.getByLabel('Section heading').fill('Assistance with applications');
+  await page.getByLabel('Section text').fill('Contact the review team for help submitting records.');
+  await page.getByLabel('Revision summary').fill('How suppliers get support.');
+  await page.getByLabel('Proposal rationale').fill('Give suppliers a clear point of contact.');
+  await page.getByRole('button', { name: 'Review proposal' }).click();
+  await expect(page.getByRole('heading', { name: 'Review proposal' })).toBeVisible();
+  await expect(page.getByText(title, { exact: false })).toBeVisible();
+  await expect(page.getByText('Give suppliers a clear point of contact.', { exact: false })).toBeVisible();
+  await page.getByRole('button', { name: 'Send for review' }).click();
+  await expect(page.getByText('In review', { exact: true })).toBeVisible();
 });

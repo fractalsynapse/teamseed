@@ -42,3 +42,7 @@ export async function linkLocalSubject(pool: Pool, provider: IdentityProvider, i
     return link ?? null;
   });
 }
+
+export function participantName(id: string) {
+  return Object.hasOwn(localAccounts, id) ? localAccounts[id].displayName : undefined;
+}

@@ -35,7 +35,7 @@ test('an operator inspects the organization holder and its representative separa
   await page.getByRole('link', { name: 'Northline Systems', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Northline Systems', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'People and representation' })).toBeVisible();
-  await expect(page.getByText('supplier-delegate', { exact: true })).toBeVisible();
+  await expect(page.getByText('Sam Supplier', { exact: true })).toBeVisible();
   await expect(page.getByText('Member since', { exact: true })).toBeVisible();
   const evidence = await page.request.get(`${apiEndpoint('listRepresentations')}?membershipId=mem_fixture_supplier`);
   expect(evidence.status()).toBe(200);
@@ -43,19 +43,14 @@ test('an operator inspects the organization holder and its representative separa
     verifiedRole: { source: 'platfolio', state: 'active', verifiedAt: '2026-08-12T12:00:00.000Z' } }));
 });
 
-test('authority review keeps the selected participant through sign-in and supports clearing the filter', async ({ page }) => {
-  await signIn(page, '/work/admin/authority?participantId=supplier-delegate', 'operator');
+test('authority review keeps a direct participant filter through sign-in and supports clearing it', async ({ page }) => {
+  await signIn(page, '/work/admin/authority?participantId=no-matching-participant', 'operator');
   const filter = page.getByRole('search', { name: 'Filter authority grants' });
-  await expect(filter.getByLabel('Participant ID')).toHaveValue('supplier-delegate');
-  const read = page.waitForResponse((response) => response.request().isNavigationRequest()
-    && new URL(response.url()).searchParams.get('participantId') === 'no-matching-participant');
-  await filter.getByLabel('Participant ID').fill('no-matching-participant');
-  await filter.getByRole('button', { name: 'Filter' }).click();
-  expect((await read).status()).toBe(200);
+  await expect(filter.getByRole('button', { name: 'Participant: Unavailable participant' })).toBeVisible();
   await expect(page.getByText('No grants match this participant.')).toBeVisible();
   await filter.getByRole('link', { name: 'Clear filter' }).click();
   await expect(page).toHaveURL(/\/work\/admin\/authority$/);
-  await expect(filter.getByLabel('Participant ID')).toHaveValue('');
+  await expect(filter.getByRole('button', { name: 'Participant: All participants' })).toBeVisible();
 });
 
 test('the invitation receipt can be shared and the operator can revoke it using the locked revision input', async ({ page }) => {
@@ -104,10 +99,12 @@ test('an authority grant opens only the named team and revocation removes that a
     await signIn(supplier, '/work', 'supplier');
     const teamPath = expandPath(apiEndpoint('getTeam'), { teamId: 'team_operations' });
     expect((await supplier.request.get(teamPath)).status()).toBe(404);
-    const addGrant = page.getByText('Add authority grant', { exact: true });
+    const addGrant = page.getByText('Add grant', { exact: true });
     await addGrant.click();
     const editor = page.locator('details').filter({ has: addGrant });
-    await editor.getByLabel('Participant ID').fill('supplier-delegate');
+    await editor.getByRole('button', { name: 'Participant: Choose a person' }).click();
+    await editor.getByRole('searchbox', { name: 'Search participant options' }).fill('Sam Supplier');
+    await editor.getByRole('button', { name: 'Sam Supplier', exact: true }).click();
     await editor.getByRole('combobox', { name: 'Scope', exact: true }).selectOption('team_operations');
     await editor.getByLabel('Read knowledge', { exact: true }).check();
     await editor.getByLabel('Draft documents', { exact: true }).check();
@@ -116,11 +113,11 @@ test('an authority grant opens only the named team and revocation removes that a
     await expect(page.getByText('Authority change recorded.')).toBeVisible();
     expect((await supplier.request.get(teamPath)).status()).toBe(200);
     const filter = page.getByRole('search', { name: 'Filter authority grants' });
-    await filter.getByLabel('Participant ID').fill('supplier-delegate');
-    await filter.getByRole('button', { name: 'Filter' }).click();
+    await filter.getByRole('button', { name: 'Participant: All participants' }).click();
+    await filter.getByRole('button', { name: 'Sam Supplier', exact: true }).click();
     await expect(page).toHaveURL(/\?participantId=supplier-delegate$/);
     const selected = page.getByRole('listitem').filter({ hasText: 'Operations · active' });
-    await expect(selected.getByText('supplier-delegate', { exact: true })).toBeVisible();
+    await expect(selected.getByText('Sam Supplier', { exact: true })).toBeVisible();
     await supplier.goto('/work/account');
     const csrf = await supplier.locator('input[name="csrf"]').inputValue();
     const outOfScope = await supplier.request.post(apiEndpoint('createDocument'), {

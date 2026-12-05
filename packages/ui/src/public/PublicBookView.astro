@@ -1,29 +1,45 @@
 ---
 import PublicLayout from './PublicLayout.astro';
 import PublicBookContent from './PublicBookContent.astro';
+import { publicTypeLabel } from './public-record-labels.ts';
 import { CopyCitation } from '../work/CopyCitation';
 import { sitePath } from '../../../contracts/src/site.ts';
 import type { PublicBook } from '../../../publication/src/editions.ts';
 
-interface Props { book: PublicBook; exact?: boolean; currentAvailable?: boolean }
-const { book, exact, currentAvailable } = Astro.props;
+interface Props { book: PublicBook; exact?: boolean; currentVersionId?: string | null }
+const { book, exact, currentVersionId } = Astro.props;
 const published = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(book.publishedAt));
+const earlier = exact && currentVersionId !== book.versionId;
 ---
 <PublicLayout title={book.title}>
   <section class="editorial-section public-reader">
     <a class="editorial-action" href={sitePath('public-record')}>← Governance documents</a>
-    <header><h1 class="editorial-title">{book.title}</h1><p class="editorial-lede">Published <time datetime={book.publishedAt}>{published}</time></p></header>
-    <div class="editorial-actions reader-actions">
-      {exact && currentAvailable && <a href={book.publicPath} class="editorial-action">Read current edition</a>}
-      {!exact && book.versionId && <a href={book.editionPath} class="editorial-action">Read exact edition</a>}
-      <CopyCitation client:load citation={book.editionPath} includeSection />
-    </div>
-    <PublicBookContent {book} />
+    <PublicBookContent {book}>
+    <header slot="header" class="edition-heading">
+      <p class="edition-type">{publicTypeLabel(book.documentType)}</p>
+      <h1 class="editorial-title">{book.title}</h1>
+      <p class="editorial-lede">{book.summary}</p>
+      <div class="edition-metadata">
+        {book.versionId && <strong class:list={['edition-status', { earlier }]}>{earlier ? 'Earlier published edition' : 'Current published edition'}</strong>}
+        <span>Published <time datetime={book.publishedAt}>{published}</time></span>
+      </div>
+      <div class="editorial-actions reader-actions">
+        <CopyCitation client:load citation={book.editionPath} includeSection />
+        {exact && currentVersionId && <a href={book.publicPath} class="editorial-action">Read current edition</a>}
+        {!exact && book.versionId && <a href={book.editionPath} class="editorial-action">Read exact edition</a>}
+      </div>
+    </header>
+    </PublicBookContent>
   </section>
 </PublicLayout>
 
 <style>
-  header { margin-top: 16px; }
-  .reader-actions { margin: 12px 0; }
-  .reader-actions :global(button) { min-height: 44px; background: none; border: 0; color: var(--link); font: inherit; font-weight: 650; text-decoration: underline; cursor: pointer; }
+  .edition-heading { display: grid; justify-items: start; gap: 12px; padding: clamp(20px, 4vw, 44px); border-radius: 10px; background: var(--positive-tint); }
+  .edition-heading h1 { font-size: clamp(2rem, 5vw, 4.4rem); }
+  .edition-heading h1, .edition-heading p { margin: 0; }
+  .edition-type { color: var(--primary); font-size: .875rem; font-weight: 650; }
+  .edition-metadata { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; color: var(--secondary); font-size: .875rem; }
+  .edition-status { padding: 6px 8px; border-radius: 4px; background: var(--surface); color: var(--primary); }
+  .edition-status.earlier { background: var(--attention-tint); color: var(--attention-text); }
+  .reader-actions :global(button) { min-height: 44px; padding-inline: 16px; border: 0; border-radius: 6px; background: var(--primary); color: var(--on-primary); font: inherit; font-weight: 650; cursor: pointer; }
 </style>

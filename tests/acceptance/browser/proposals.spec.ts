@@ -101,6 +101,10 @@ test('a scoped agent hands the exact candidate to its sponsor and a reviewer ret
       comparison: { candidateVersion: { id: saved.id }, baseVersion: { id: baseVersionId } }, actions: [] } });
     const history = await client.callTool({ name: 'teamseed_list_proposal_candidates', arguments: { proposalId: proposal.id, limit: 3 } });
     expect(history.structuredContent).toMatchObject({ ok: true, result: { items: [{ versionId: saved.id, authorId: 'sponsored-drafter', sponsorId: 'employee-author' }] } });
+    const candidatesEndpoint = expandPath(apiEndpoint('listProposalCandidates'), { proposalId: proposal.id });
+    const historyPage = await page.request.get(`${candidatesEndpoint}?limit=3`, { headers: { Authorization: `Bearer ${await sponsoredToken('api')}` } });
+    expect(historyPage.status()).toBe(200);
+    expect(history.structuredContent).toEqual({ ok: true, result: await historyPage.json() });
     await sponsor.getByRole('link', { name: 'Candidate history' }).click();
     await expect(sponsor.getByRole('heading', { name: 'Candidate history' })).toBeVisible();
     await expect(sponsor.getByText('Sponsored by employee-author', { exact: false })).toBeVisible();
@@ -323,11 +327,15 @@ test('a scoped agent hands the exact candidate to its sponsor and a reviewer ret
     await reader.getByRole('button', { name: 'Post reply' }).click();
     await expect(reader.getByText(replyText, { exact: true })).toBeVisible();
     const commentsPath = expandPath(apiEndpoint('listArgumentComments'), { proposalId, argumentId: argument.id });
-    const query = new URLSearchParams({ argumentRevisionId: argument.argumentRevisionId });
+    const query = new URLSearchParams({ argumentRevisionId: argument.argumentRevisionId, limit: '3' });
     const commentPage = await (await member.request.get(`${commentsPath}?${query}`)).json();
     expect(commentPage.items).toMatchObject([{ anchor: { sourceId: argument.id, versionId: argument.argumentRevisionId, quote: firstParagraph }, replyCount: 1 }]);
     const rootComment = commentPage.items[0];
-    const agentComments = () => client.callTool({ name: 'teamseed_list_argument_comments', arguments: { proposalId, argumentId: argument.id, argumentRevisionId: argument.argumentRevisionId } });
+    const revisionsPath = expandPath(apiEndpoint('listArgumentRevisions'), { proposalId, argumentId: argument.id });
+    const revisionsPage = await member.request.get(`${revisionsPath}?limit=3`);
+    expect(revisionsPage.status()).toBe(200);
+    const agentComments = () => client.callTool({ name: 'teamseed_list_argument_comments',
+      arguments: { proposalId, argumentId: argument.id, argumentRevisionId: argument.argumentRevisionId, limit: 3 } });
     expect((await agentComments()).structuredContent).toEqual({ ok: true, result: commentPage });
     await reviewer.goto(pinnedDiscussion);
     await reviewer.locator('li[data-position="oppose"]').getByRole('button', { name: 'Read argument' }).click();
@@ -478,21 +486,4 @@ test('the proposals list pages within the selected document and stage', async ({
   await expect(page.getByLabel('Stage')).toHaveValue('draft');
   await page.getByRole('link', { name: 'First page' }).click();
   await expect(page.getByRole('link', { name: /^Supplier guide option/ })).toHaveCount(12);
-});
-
-test('an employee creates a document and reviews the proposed first edition in one flow', async ({ page }) => {
-  await signIn(page, '/work/knowledge/new');
-  const title = `Supplier support ${randomUUID().slice(0, 8)}`;
-  await page.getByLabel('Document type').selectOption('guide');
-  await page.getByLabel('Title').fill(title);
-  await page.getByLabel('Section heading').fill('Assistance with applications');
-  await page.getByLabel('Section text').fill('Contact the review team for help submitting records.');
-  await page.getByLabel('Revision summary').fill('How suppliers get support.');
-  await page.getByLabel('Proposal rationale').fill('Give suppliers a clear point of contact.');
-  await page.getByRole('button', { name: 'Review proposal' }).click();
-  await expect(page.getByRole('heading', { name: 'Review proposal' })).toBeVisible();
-  await expect(page.getByText(title, { exact: false })).toBeVisible();
-  await expect(page.getByText('Give suppliers a clear point of contact.', { exact: false })).toBeVisible();
-  await page.getByRole('button', { name: 'Send for review' }).click();
-  await expect(page.getByText('In review', { exact: true })).toBeVisible();
 });

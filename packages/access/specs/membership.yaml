@@ -15,6 +15,7 @@ interfaces:
     acceptance: On a verified recipient's explicit action, consume the exact pending revision and create or reuse a pending investor membership in one transaction.
     terminal: An expired or revoked invitation cannot be accepted. Admission is an independent authorized decision.
   representation:
+    options: Search named humans with current membership-source role verification and no existing active representation.
     evidence: An active verified source organization role is required before creating voting representation.
     scope: Keep the membership holder, verified person's authority to represent it, and internal work grants as distinct records.
     reads: Include the verified organization role source, proof time, and state independently of the representation state.

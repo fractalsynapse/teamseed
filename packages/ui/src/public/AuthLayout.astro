@@ -1,0 +1,36 @@
+---
+import PageFrame from '../PageFrame.astro';
+import CorporateWordmark from './CorporateWordmark.astro';
+import { sitePath } from '../../../contracts/src/site.ts';
+import './editorial.css';
+
+interface Props { title: string; back?: { href: string; label: string } }
+const { title, back = { href: sitePath('home'), label: 'Public site' } } = Astro.props;
+---
+<PageFrame title={title}>
+  <header class="auth-header">
+    <CorporateWordmark />
+    <a href={back.href} class="editorial-action">{back.label}</a>
+  </header>
+  <main id="main" class="auth-panel">
+    <slot />
+  </main>
+</PageFrame>
+
+<style>
+  .auth-header { width: min(calc(100% - 32px), 1280px); margin-inline: auto; min-height: 76px; display: flex; justify-content: space-between; align-items: center; gap: 16px; border-bottom: 1px solid var(--divider); }
+  .auth-header a { font-size: .875rem; }
+  .auth-header .editorial-action { flex-shrink: 0; }
+  .auth-panel { margin: clamp(30px, 6vw, 68px) auto; width: min(calc(100% - 32px), 550px); padding: clamp(20px, 4vw, 38px); border: 1px solid var(--divider); border-radius: 10px; background: var(--surface); }
+  .auth-panel > :global(h1) { font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -.045em; margin: 0 0 12px; }
+  .auth-panel > :global(p) { color: var(--secondary); line-height: 1.5; }
+  .auth-panel > :global(.auth-warning) { padding: 12px 14px; margin-block: 0 16px; border-radius: 6px; background: var(--attention-tint); color: var(--attention-text); }
+  .auth-panel :global(.auth-options) { display: grid; gap: 16px; margin-block: 22px; }
+  .auth-panel :global(.auth-option a) { width: 100%; justify-content: space-between; gap: 12px; font-size: .9375rem; }
+  .auth-panel :global(.auth-option p) { margin: 6px 0 0; font-size: .875rem; color: var(--secondary); line-height: 1.5; }
+  .auth-panel :global(.auth-support) { display: block; border-top: 1px solid var(--divider); padding-top: 4px; }
+  .auth-panel > :global(.primary-action + .auth-support) { margin-top: 16px; }
+  @media (max-width: 600px) {
+    .auth-header { min-height: 58px; }
+  }
+</style>

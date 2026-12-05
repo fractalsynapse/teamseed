@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import type { NoticePreferences as Preferences } from '../../../workspace/src/notices.ts';
 import { useBrowserOperation } from './useBrowserOperation.ts';
-import { noticeOptions } from './notice-labels.ts';
+import { noticeOptions, noticeRefreshEvent } from './notice-labels.ts';
 
 export function NoticePreferences({ endpoint, csrf, initial }: { endpoint: string; csrf: string; initial: Preferences }) {
   const [enabled, setEnabled] = useState(initial.enabledTopics);
@@ -14,6 +14,7 @@ export function NoticePreferences({ endpoint, csrf, initial }: { endpoint: strin
     void submit<Preferences>(endpoint, { enabledTopics: enabled }, (result) => {
       setEnabled(result.enabledTopics);
       setSaved(true);
+      window.dispatchEvent(new Event(noticeRefreshEvent));
     }, 'PUT');
   }
 

@@ -3,7 +3,8 @@ import type { Pool } from 'pg';
 import { commitIntent } from '../../runtime/src/idempotency.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 import { checkRevision, conflict, membershipPage, requireReason, type Executor, type PageInput, type ReasonedRevision } from './membership/records.ts';
-import { localAccounts } from './local-accounts.ts';
+import { namedChoices, namedChoice, type ChoiceQuery } from './named-choices.ts';
+import { localAccounts, participantName } from './local-accounts.ts';
 import type { Principal } from './principal.ts';
 
 const teamCapabilities = new Set(['knowledge:read', 'knowledge:draft', 'workspace:read', 'search:read']);
@@ -42,6 +43,19 @@ export async function listAuthorityGrants(db: Executor, actor: Principal, input:
   });
 }
 
+export function listAuthorityParticipantOptions(db: Executor, actor: Principal,
+  input: ChoiceQuery & { participantId?: string; purpose: 'filter' | 'grant' }) {
+  return namedChoices(db, actor, input, ['authority-participants', input.purpose], input.participantId, async () => {
+    const humanIds = input.purpose === 'grant' ? Object.keys(localAccounts) :
+      (await db.query<{ participant_id: string }>('SELECT DISTINCT participant_id FROM authority_grants WHERE workspace_id = $1',
+        [actor.workspaceId])).rows.map(({ participant_id }) => participant_id);
+    return humanIds.flatMap((id) => {
+      const displayName = participantName(id);
+      return displayName ? [namedChoice(id, displayName, { id, displayName })] : [];
+    });
+  });
+}
+
 type GrantInput = { participantId: string; teamId?: string; capabilities: string[]; reason: string };
 
 export async function createAuthorityGrant(pool: Pool, actor: Principal, input: GrantInput, key: string) {
@@ -54,7 +68,7 @@ export async function createAuthorityGrant(pool: Pool, actor: Principal, input: 
     normalizedInput: { ...input, teamId, capabilities, reason },
   }, {
     async authorize() {
-      if (!Object.hasOwn(localAccounts, input.participantId) || (teamId && !actor.teamIds.includes(teamId))) throw unavailableRecord();
+      if (!participantName(input.participantId) || (teamId && !actor.teamIds.includes(teamId))) throw unavailableRecord();
       if (capabilities.some((capability) => !allowed.has(capability) || !scopedCapability(actor, capability, teamId))) {
         throw new OperationProblem(403, 'not_authorized', 'This operator cannot delegate the selected capabilities in this scope.');
       }

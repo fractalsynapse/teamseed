@@ -6,3 +6,5 @@ export const noticeOptions: [NoticeTopic, string][] = [
 ];
 
 export const noticeLabels = Object.fromEntries(noticeOptions);
+
+export const noticeRefreshEvent = 'teamseed:notices-changed';

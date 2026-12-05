@@ -11,18 +11,23 @@ import { workspaceEntry } from '../../workspace-entry.ts';
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const entry = await workspaceEntry(Astro.request, Astro.url);
 if (entry.redirect) return Astro.redirect(entry.redirect);
-if (!entry.account) return Astro.rewrite('/404');
+if (!entry.account?.capabilities.includes('workspace:read')) return Astro.rewrite('/404');
 const filters = new URLSearchParams();
 for (const name of ['q', 'kind', 'teamId', 'edition', 'cursor']) {
   const value = Astro.url.searchParams.get(name)?.trim();
   if (value) filters.set(name, value);
 }
-const response = await fetchOperation(Astro.request, 'search', {}, filters);
-if (!response.ok && response.status !== 400 && response.status !== 404) return Astro.rewrite('/404');
-if (!response.ok) Astro.response.status = response.status;
-const teamsResponse = await fetchOperation(Astro.request, 'listTeams');
+const started = filters.size > 0;
+const [response, teamsResponse] = await Promise.all([
+  started ? fetchOperation(Astro.request, 'search', {}, filters) : undefined,
+  fetchOperation(Astro.request, 'listTeams'),
+]);
+if (response && !response.ok) {
+  if (response.status !== 400 && response.status !== 404) return Astro.rewrite('/404');
+  Astro.response.status = response.status;
+}
 if (!teamsResponse.ok) return Astro.rewrite('/404');
-const results: Awaited<ReturnType<typeof searchWorkspace>> | null = response.ok ? await response.json() : null;
+const results: Awaited<ReturnType<typeof searchWorkspace>> | null = response?.ok ? await response.json() : null;
 const teams: Awaited<ReturnType<typeof pageTeams>> = await teamsResponse.json();
 const path = sitePath('search');
 const first = new URLSearchParams(filters);
@@ -36,7 +41,7 @@ const groups = Object.entries(recordKinds).map(([kind, heading]) => ({ heading,
   <h1>Search</h1>
   <form action={path}>
     <label for="query">Search workspace</label>
-    <div class="query"><input id="query" name="q" value={filters.get('q') ?? ''} maxlength="200" /><button type="submit" class="primary-action">Search</button></div>
+    <div class="query"><input id="query" name="q" value={filters.get('q') ?? ''} placeholder="Search by keyword" maxlength="200" /><button type="submit" class="primary-action">Search</button></div>
     <div class="filters">
       <label>Scope <select name="teamId"><option value="">All visible scopes</option>{teams.items.map((team) => <option value={team.id} selected={filters.get('teamId') === team.id}>{team.name}</option>)}</select></label>
       <label>Record type <select name="kind"><option value="">All record types</option>{Object.entries(recordKinds).map(([value, label]) =>
@@ -44,10 +49,10 @@ const groups = Object.entries(recordKinds).map(([kind, heading]) => ({ heading,
       <label>Document editions <select name="edition">{Object.entries({ effective: 'In force', draft: 'Drafts', historical: 'Earlier editions', any: 'All editions' }).map(([value, label]) => <option value={value} selected={(filters.get('edition') ?? 'effective') === value}>{label}</option>)}</select></label>
     </div>
   </form>
-  {results ? <div class="results">{groups.length ? groups.map(({ heading, items }) => <RecordRows {heading} {items} />)
+  {started && (results ? <div class="results">{groups.length ? groups.map(({ heading, items }) => <RecordRows {heading} {items} />)
     : <RecordRows heading="Search results" items={[]} empty="No results match these filters." />}</div>
-    : <section class="message" role="status"><h2>Search unavailable</h2><p>Check the search filters or start a new search.</p><a href={path}>Clear search filters</a></section>}
-  {results && <CollectionPager {path} filter={first} cursor={filters.get('cursor')} nextCursor={results.nextCursor} label="Search pages" />}
+    : <section class="message" role="status"><h2>Search unavailable</h2><p>Check the search filters or start a new search.</p><a href={path}>Clear search filters</a></section>)}
+  {started && results && <CollectionPager {path} filter={first} cursor={filters.get('cursor')} nextCursor={results.nextCursor} label="Search pages" />}
 </WorkspaceLayout>
 
 <style>

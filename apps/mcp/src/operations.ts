@@ -39,9 +39,10 @@ export function createMcpOperations(operations: Operations) {
     const server = new McpServer({ name: 'teamseed', version: '0.1.0' });
     for (const { name, definition, schemas } of registeredTools) {
       if (!principal.capabilities.includes(definition.policy.capability)) continue;
-      server.registerTool(name, { description: definition.description, ...schemas }, async (args) => {
+      const { description, annotations } = definition;
+      server.registerTool(name, { description, annotations, ...schemas }, async (args) => {
         try {
-          const { result } = await operations.invoke(definition.operationId, bindArguments(definition.argumentBindings, args as Record<string, unknown>), principal);
+          const { result } = await operations.invoke(definition.operationId, bindArguments(definition.argumentBindings, args as Record<string, unknown>), principal, 'mcp');
           const output = { ok: true, result };
           return { content: [{ type: 'text', text: JSON.stringify(output) }], structuredContent: output };
         } catch (error) {
@@ -57,7 +58,7 @@ export function createMcpOperations(operations: Operations) {
       if (!policy || !operations.has(resource.operationId) || !principal.capabilities.includes(policy.capability)) continue;
       server.registerResource(resource.name, new ResourceTemplate(resource.uriTemplate, { list: undefined }), { mimeType: resource.mimeType }, async (uri, args) => {
         try {
-          const { result } = await operations.invoke(resource.operationId, bindArguments(resource.argumentBindings, args), principal);
+          const { result } = await operations.invoke(resource.operationId, bindArguments(resource.argumentBindings, args), principal, 'mcp');
           return { contents: [{ uri: uri.href, mimeType: resource.mimeType, text: JSON.stringify(result) }] };
         } catch (error) {
           if (!(error instanceof OperationProblem)) console.error('The MCP resource read failed.', error);

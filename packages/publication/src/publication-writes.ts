@@ -34,12 +34,20 @@ async function transactionTime(db: Executor, at?: Date) {
 async function review(db: Executor, actor: Principal, input: PublicationCandidate, now: Date) {
   const { projection, blockers } = await renderPublicationSource(db, actor, input, now);
   const source = sourceTarget(input.source);
-  const { rows } = await db.query<{ slug: string; source_kind: string; source_id: string }>(`SELECT slug, source_kind, source_id FROM publication_series
-    WHERE workspace_id = $1 AND (slug = $2 OR (source_kind, source_id) = ($3, $4))`, [actor.workspaceId, input.slug, source.kind, source.id]);
+  const { rows } = await db.query<{ slug: string; source_kind: string; source_id: string; edition_recorded: boolean }>(`
+    SELECT s.slug, s.source_kind, s.source_id, EXISTS (
+      SELECT 1 FROM publications p WHERE p.workspace_id = s.workspace_id AND p.slug = s.slug
+        AND p.version_id IS NOT DISTINCT FROM $5
+    ) AS edition_recorded
+    FROM publication_series s
+    WHERE s.workspace_id = $1 AND (s.slug = $2 OR (s.source_kind, s.source_id) = ($3, $4))
+  `, [actor.workspaceId, input.slug, source.kind, source.id, source.versionId ?? null]);
   if (reservedPublicSlugs.has(input.slug) || rows.some((row) => row.slug === input.slug && (row.source_kind !== source.kind || row.source_id !== source.id))) {
     blockers.push('This public address is already assigned. Choose another address.');
   } else if (rows.some((row) => row.slug !== input.slug)) {
     blockers.push('This record already has a public address. Use its existing address for the next edition.');
+  } else if (rows.some((row) => row.edition_recorded)) {
+    blockers.push('This exact edition already has a publication record.');
   }
   const snapshot = await readPublicSnapshot(db, actor.workspaceId);
   const edition = { ...snapshot.project(projection, true), publishedAt: null };
@@ -125,9 +133,6 @@ export function publishEdition(pool: Pool, actor: Principal, previewId: string, 
       }
       const { projection, digest, blockers } = await review(db, actor, { source, slug }, now);
       if (blockers.length || digest !== preview.digest) throw conflict('The public projection changed. Review a fresh preview before publishing.');
-      const { rows: [taken] } = await db.query<PublicationRow>(`SELECT * FROM publications WHERE workspace_id = $1 AND slug = $2
-        AND version_id IS NOT DISTINCT FROM $3`, [actor.workspaceId, slug, versionId]);
-      if (taken) throw conflict('This exact edition already has a publication record.');
       await db.query(`INSERT INTO publication_series (workspace_id, slug, source_kind, source_id) VALUES ($1,$2,$3,$4)
         ON CONFLICT (workspace_id, slug) DO NOTHING`, [actor.workspaceId, slug, target.kind, target.id]);
       const { rows: [saved] } = await db.query<PublicationRow>(`INSERT INTO publications

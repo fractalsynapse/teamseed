@@ -4,6 +4,30 @@ import addFormats from 'ajv-formats';
 const validator = new Ajv2020({ strictTypes: false });
 addFormats.default(validator);
 
+function resolveSchemaReference(components: Record<string, unknown>, reference: string) {
+  const pointer = /^(?:openapi\.yaml)?#\/components\/((?:schemas|parameters)\/.+)$/.exec(reference)?.[1];
+  if (!pointer) throw new Error(`Unknown contract schema ${reference}.`);
+  const segments = pointer.split('/').map((segment) => segment.replaceAll('~1', '/').replaceAll('~0', '~'));
+  const definition = segments.reduce<unknown>((current, segment) => {
+    if (!current || typeof current !== 'object' || !Object.hasOwn(current, segment)) {
+      throw new Error(`Unknown contract schema ${reference}.`);
+    }
+    return (current as Record<string, unknown>)[segment];
+  }, components);
+  return { pointer, definition };
+}
+
+export function schemaType(components: Record<string, unknown>, schema: AnySchema) {
+  let current: unknown = schema;
+  const seen = new Set<string>();
+  while (current && typeof current === 'object') {
+    if ('type' in current && typeof current.type === 'string') return current.type;
+    if (!('$ref' in current) || typeof current.$ref !== 'string' || seen.has(current.$ref)) return undefined;
+    seen.add(current.$ref);
+    current = resolveSchemaReference(components, current.$ref).definition;
+  }
+}
+
 export function schemaBundler(components: Record<string, unknown>) {
   return (schema: AnySchema): AnySchema => {
     if (typeof schema === 'boolean') return schema;
@@ -15,15 +39,7 @@ export function schemaBundler(components: Record<string, unknown>) {
 
       return Object.fromEntries(Object.entries(value).map(([key, item]) => {
         if (key !== '$ref') return [key, rewrite(item)];
-        const pointer = /^(?:openapi\.yaml)?#\/components\/((?:schemas|parameters)\/.+)$/.exec(String(item))?.[1];
-        if (!pointer) throw new Error(`Unknown contract schema ${item}.`);
-        const segments = pointer.split('/').map((segment) => segment.replaceAll('~1', '/').replaceAll('~0', '~'));
-        const definition = segments.reduce<unknown>((current, segment) => {
-          if (!current || typeof current !== 'object' || !Object.hasOwn(current, segment)) {
-            throw new Error(`Unknown contract schema ${item}.`);
-          }
-          return (current as Record<string, unknown>)[segment];
-        }, components);
+        const { pointer, definition } = resolveSchemaReference(components, String(item));
         // Reserve the name before walking the component so recursive schemas retain their references.
         if (!Object.hasOwn(definitions, pointer)) {
           definitions[pointer] = true;

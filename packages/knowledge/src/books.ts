@@ -6,7 +6,8 @@ import { scopedCapability } from '../../access/src/authority.ts';
 import type { VotingRules } from '../../contracts/src/voting-rules.ts';
 
 export type DocumentType = 'purpose' | 'objective' | 'goal' | 'bylaw' | 'strategy' | 'policy' | 'guide' | 'report';
-export type MeasureTarget = { measureId: string; target: string };
+export type { MeasureTarget } from '../../contracts/src/measure-target.ts';
+import type { MeasureTarget } from '../../contracts/src/measure-target.ts';
 export type DocumentLink = {
   relation: string;
   target: { type: string; id: string; versionId?: string };
@@ -99,6 +100,8 @@ export async function readBooks(pool: Pick<Pool, 'query'>, principal: Principal,
 
   return { at, books, book, history, exact, effective, effectiveHistory };
 }
+
+export const bookTitle = (snapshot: BookSnapshot, book: Book) => snapshot.effective(book.id)?.content.title ?? book.title;
 
 export type BookSnapshot = Awaited<ReturnType<typeof readBooks>>;
 

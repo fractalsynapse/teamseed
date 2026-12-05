@@ -9,7 +9,7 @@ import { commitIntent, type Json } from '../../runtime/src/idempotency.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 import { readBooks, type Book, type BookSnapshot, type DocumentType, type EditionContent, type MeasureTarget } from './books.ts';
 import { projectEdition } from './projection.ts';
-import { applyEditionTargets, invalidDraft } from './targets.ts';
+import { applyEditionTargets, inheritComparison, invalidDraft } from './targets.ts';
 import { designatedPolicyId } from './cooperative-policy.ts';
 
 type NewBook = { title: string; type: DocumentType; teamId?: string; visibility?: Book['visibility'] };
@@ -67,9 +67,15 @@ export async function createEdition(pool: Pool, principal: Principal, documentId
   const title = input.title.trim();
   return commitIntent(pool, {
     workspaceId: principal.workspaceId, actorId: principal.id, operationId: 'createDocumentVersion', targetId: documentId,
-    idempotencyKey, normalizedInput: {
-      ...input, title, measureTargetChanges: [...(input.measureTargetChanges ?? [])].sort((a, b) => a.measureId.localeCompare(b.measureId)),
-    } as Json,
+    idempotencyKey, async normalizedInput(transaction) {
+      const changes = input.measureTargetChanges ?? [];
+      const { rows: [base] } = changes.length && input.baseVersionId
+        ? await transaction.query<{ content: EditionContent }>('SELECT content FROM governance_editions WHERE id = $1 AND document_id = $2',
+          [input.baseVersionId, documentId]) : { rows: [] };
+      const previous = new Map(base?.content.measureTargets.map((target) => [target.measureId, target]));
+      return { ...input, title, measureTargetChanges: changes.map((change) => inheritComparison(change, previous.get(change.measureId)))
+        .sort((a, b) => a.measureId.localeCompare(b.measureId)) } as Json;
+    },
   }, {
     async authorize(transaction, replay) {
       const { rows: [target] } = await transaction.query<{ team_id: string | null; visibility: Book['visibility'] }>(`

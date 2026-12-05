@@ -7,7 +7,7 @@ import { brokerAvailable } from '../../../packages/access/src/identity-connectio
 import type { LocalConfig } from '../../../packages/runtime/src/local-config.ts';
 
 type NodeHandler = (request: IncomingMessage, response: ServerResponse) => void | Promise<void>;
-export type WebLocals = { platfolioSignIn?: boolean };
+export type WebLocals = { platfolioSignIn?: boolean; teamseedPasswordReset?: string };
 type AstroHandler = (request: IncomingMessage, response: ServerResponse, next?: undefined, locals?: WebLocals) => Promise<void>;
 
 declare module 'cordis' {
@@ -22,11 +22,16 @@ export const webGateway = {
     const dist = new URL('../../../dist/', import.meta.url);
     const { handler }: { handler: AstroHandler } = await import(new URL('server/entry.mjs', dist).href);
     const assets = sirv(fileURLToPath(new URL('client/', dist)));
+    const passwordReset = new URL(`${config.issuer.pathname}/login-actions/reset-credentials`, config.issuer);
+    passwordReset.searchParams.set('client_id', 'teamseed-web');
 
     ctx.provide('teamseedWeb', async (request, response) => {
       const path = new URL(request.url ?? '/', config.origin).pathname;
       const showProvider = path === sitePath('sign-in') || path === sitePath('account-recovery');
-      const locals = showProvider ? { platfolioSignIn: await brokerAvailable(ctx.teamseedPool, config).catch(() => false) } : undefined;
+      const locals = showProvider ? {
+        platfolioSignIn: await brokerAvailable(ctx.teamseedPool, config).catch(() => false),
+        teamseedPasswordReset: passwordReset.href,
+      } : undefined;
       assets(request, response, () => {
         Promise.resolve(handler(request, response, undefined, locals)).catch(() => {
           if (response.headersSent) return response.destroy();

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type { Principal } from '../../access/src/principal.ts';
+import { targetText } from '../../contracts/src/measure-target.ts';
 import { sitePath } from '../../contracts/src/site.ts';
 import { commitIntent } from '../../runtime/src/idempotency.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
@@ -46,7 +47,11 @@ function selectEditions(snapshot: BookSnapshot, requested: string[] | undefined)
   return editions;
 }
 
-function* markdown(snapshot: BookSnapshot, entries: { entry: EditionEntry; edition: Edition }[]) {
+type MeasureDefinition = { id: string; title: string; unit: string };
+const singleLine = (value: string) => value.replace(/[\r\n]+/g, ' ');
+
+function* markdown(snapshot: BookSnapshot, entries: { entry: EditionEntry; edition: Edition }[],
+  definitions: Map<string, MeasureDefinition>) {
   const included = new Map(entries.map(({ entry }) => [entry.documentId, entry]));
   const children = new Map<string, EditionEntry[]>();
   for (const { entry, edition } of entries) {
@@ -60,6 +65,14 @@ function* markdown(snapshot: BookSnapshot, entries: { entry: EditionEntry; editi
   for (const { entry, edition } of entries) {
     yield `## ${entry.title.replace(/[\r\n]+/g, ' ')}\n\nEdition ${edition.number} · Effective ${entry.effectiveAt}\n\nCitation: ${entry.citationUri}\n\n`;
     if (edition.content.successCriterion) yield `### Success criterion\n\n${edition.content.successCriterion}\n\n`;
+    if (edition.content.measureTargets.length) {
+      yield '### Measure targets\n\n';
+      for (const target of edition.content.measureTargets) {
+        const measure = definitions.get(target.measureId);
+        yield `- ${singleLine(measure?.title ?? target.measureId)} · ${targetText(target.target, target.comparison, measure && singleLine(measure.unit))}\n`;
+      }
+      yield '\n';
+    }
     const pin = authoredParent(edition);
     const parent = pin ? included.get(pin.id) : undefined;
     if (parent) yield `Supports: ${parent.citationUri}\n\n`;
@@ -91,7 +104,11 @@ export function createExports(pool: Pool, artifacts: ArtifactStore, locations: (
           const editions = eligible.map(({ entry }) => entry);
           const exportId = `pack_${randomUUID()}`;
           const asOf = cutoff.toISOString();
-          const sha256 = await artifacts.write(exportId, markdown(snapshot, eligible));
+          const ids = eligible.flatMap(({ edition }) => edition.content.measureTargets.map(({ measureId }) => measureId));
+          const { rows: definitions } = await transaction.query<MeasureDefinition>(
+            'SELECT id, title, unit FROM strategy_measures WHERE id = ANY($1::text[]) AND document_id = ANY($2::text[])',
+            [ids, editions.map(({ documentId }) => documentId)]);
+          const sha256 = await artifacts.write(exportId, markdown(snapshot, eligible, new Map(definitions.map((measure) => [measure.id, measure]))));
           const receipt = {
             exportId, asOf, documentCount: editions.length, filename: `fractalsynapse-knowledge-${asOf.slice(0, 10)}.md`, sha256,
             previewPath: `${sitePath('knowledge')}?${new URLSearchParams({ export: exportId })}`, ...locations(exportId),

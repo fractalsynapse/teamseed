@@ -2,7 +2,7 @@ import type { Context } from 'cordis';
 import type { Principal } from '../../access/src/principal.ts';
 import type { OperationInput } from '../../runtime/src/operations.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
-import { listProposalCandidates, listProposals, listReviewNotes } from './proposal-lists.ts';
+import { listProposalCandidates, listProposalDocumentOptions, listProposals, listReviewNotes } from './proposal-lists.ts';
 import { getProposal } from './proposal-records.ts';
 import { createProposal, replaceCandidate, reviewProposal } from './proposal-writes.ts';
 import { getArgument, listArgumentRevisions, listArguments } from './argument-records.ts';
@@ -15,7 +15,7 @@ import { getVotingPolicy, listVotingPolicies } from './voting-policy.ts';
 import { previewBallot } from './ballot-preparation.ts';
 import { listBallots } from './ballot-records.ts';
 import { cancelBallot, openBallot } from './ballot-writes.ts';
-import { getDecision, listDecisions } from './decision-records.ts';
+import { getDecision, listDecisionDocumentOptions, listDecisions } from './decision-records.ts';
 import { getBallot } from './ballot-detail.ts';
 import { castVote, getVoteReceipt } from './ballot-participation.ts';
 import { finalizeBallot } from './ballot-finalization.ts';
@@ -30,6 +30,7 @@ export const governancePlugin = {
         return handle(input, principal, String(input.header['Idempotency-Key'] ?? ''));
       }));
     }
+    register('listProposalDocumentOptions', ({ query }, actor) => listProposalDocumentOptions(pool, actor, query));
     register('listProposals', ({ query }, actor) => listProposals(pool, actor, query));
     register('getProposal', ({ path, query }, actor) => getProposal(pool, actor, String(path.proposalId), query.candidateVersionId as string | undefined));
     register('listProposalCandidates', ({ path, query }, actor) => listProposalCandidates(pool, actor, String(path.proposalId), query));
@@ -60,6 +61,7 @@ export const governancePlugin = {
     register('getBallot', ({ path }, actor) => getBallot(pool, actor, String(path.ballotId)));
     register('castVote', ({ path, body }, actor, key) => castVote(pool, actor, String(path.ballotId), body as Parameters<typeof castVote>[3], key));
     register('getVoteReceipt', ({ path }, actor) => getVoteReceipt(pool, actor, String(path.ballotId), String(path.receiptId)));
+    register('listDecisionDocumentOptions', ({ query }, actor) => listDecisionDocumentOptions(pool, actor, query));
     register('listDecisions', ({ query }, actor) => listDecisions(pool, actor, query));
     register('getDecision', ({ path }, actor) => getDecision(pool, actor, String(path.decisionId)));
     for (const operation of ['sendProposalForReview', 'openDeliberation', 'requestProposalChanges'] as const) {

@@ -1,21 +1,42 @@
 ---
 import PublicLayout from '../../../../packages/ui/src/public/PublicLayout.astro';
-import BenefitCards from '../../../../packages/ui/src/public/BenefitCards.astro';
+import FlowSteps from '../../../../packages/ui/src/public/FlowSteps.astro';
 import { sitePath } from '../../../../packages/contracts/src/site.ts';
+import { governanceSteps, objectives } from '../../../../packages/publication/src/corporate.ts';
 ---
 <PublicLayout title="Purpose">
   <section class="editorial-section">
     <h1 class="editorial-title">Purpose</h1>
-    <p class="editorial-lede">We want people and communities to have more control over the technology they depend on. Our public benefit objectives guide the software we build and the way our cooperative makes decisions.</p>
-    <a class="editorial-action" href={sitePath('public-edition', { slug: 'purpose' })}>Read our purpose statement</a>
-  </section>
-  <section class="editorial-section">
+    <div class="purpose-banner editorial-split">
+      <h2 class="editorial-heading">Technology should serve the people who depend on it.</h2>
+      <p>Fractal Synapse builds and maintains open software as a cooperative and Public Benefit Corporation. These objectives guide what we build, how we operate, and what we measure.</p>
+    </div>
     <h2 class="editorial-heading">Our public benefit objectives</h2>
-    <BenefitCards />
+    <ul class="objective-list">
+      {objectives.map(({ title, summary, slug }) => <li>
+        <div><h3>{title}</h3><p>{summary}</p></div>
+        <a class="editorial-action" href={sitePath('public-edition', { slug })} aria-label={`Read objective on ${title.toLowerCase()}`}>Read objective <span aria-hidden="true"> →</span></a>
+      </li>)}
+    </ul>
+    <a class="editorial-action" href={sitePath('public-edition', { slug: 'purpose' })}>Read our purpose statement</a>
   </section>
   <section class="editorial-section">
     <h2 class="editorial-heading">From purpose to decisions</h2>
     <p class="editorial-lede">Objectives guide the cooperative’s goals. Members consider strategies for reaching those goals, review the evidence, and vote on revisions under the bylaws.</p>
+    <FlowSteps steps={governanceSteps} />
     <a class="primary-action" href={sitePath('public-record')}>Browse governance documents</a>
   </section>
 </PublicLayout>
+
+<style>
+  .purpose-banner { padding: clamp(20px, 4vw, 44px); margin-block: 36px; border-radius: 12px; color: var(--surface); align-items: end; background: radial-gradient(#466956 1px, transparent 1px) 0 0 / 18px 18px, linear-gradient(130deg, #172f25, #2c5a45); }
+  .purpose-banner :is(h2, p) { margin: 0; }
+  .purpose-banner p { line-height: 1.6; max-width: 50ch; }
+  .objective-list { margin: 0; padding: 0; list-style: none; border-bottom: 1px solid var(--divider); }
+  .objective-list li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-block: 18px; border-top: 1px solid var(--divider); }
+  .objective-list h3 { margin: 0; font-size: clamp(1.25rem, 3vw, 2rem); }
+  .objective-list p { margin: 6px 0 0; max-width: 65ch; color: var(--secondary); line-height: 1.5; }
+  .objective-list a { white-space: nowrap; }
+  .objective-list a span { margin-inline-start: .4em; }
+  @media (max-width: 760px) { .objective-list li { display: block; } }
+</style>

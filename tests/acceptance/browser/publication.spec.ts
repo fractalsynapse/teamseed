@@ -52,6 +52,11 @@ test('the operator reviews the same exact edition a visitor reads and withdraws 
     await expect(visitor.getByRole('status')).toHaveText('No public documents match this search.');
     await page.goto(privatePath);
     await expect(page.getByRole('heading', { level: 1, name: fixture.title })).toBeVisible();
+    await page.getByRole('link', { name: 'Preview public edition' }).click();
+    await page.getByLabel('Public address').fill(fixture.slug);
+    await page.getByRole('button', { name: 'Preview public edition' }).click();
+    await expect(page.getByRole('region', { name: 'Publication is waiting' })).toContainText('This exact edition already has a publication record.');
+    await expect(page.getByRole('button', { name: 'Publish edition', exact: true })).toHaveCount(0);
   } finally {
     await anonymous.close();
   }

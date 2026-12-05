@@ -8,6 +8,8 @@
 .draft-editor button { min-height: 44px; cursor: pointer; font: inherit; }
 .draft-editor .primary-action { justify-self: start; border: 0; }
 .draft-editor button:disabled { cursor: default; opacity: .65; }
+.draft-identity { display: grid; gap: 14px; }
+.draft-identity:has(> :nth-child(2)) { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
 .section-tools { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px; }
 .section-tools details { padding-top: 9px; }
 .section-tools summary, .draft-target summary { cursor: pointer; font-weight: 650; }
@@ -19,3 +21,4 @@
 .draft-review li { display: flex; justify-content: space-between; gap: 8px; padding: 10px 0; border-top: 1px solid var(--divider); }
 .draft-review li strong { color: var(--link); font-size: .8rem; }
 @media (max-width: 850px) { .draft-editor { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) { .draft-identity:has(> :nth-child(2)) { grid-template-columns: 1fr; } }

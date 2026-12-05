@@ -4,7 +4,10 @@ import { readBooks, type Book, type BookSnapshot } from '../../knowledge/src/boo
 import { unavailableRecord } from '../../runtime/src/problem.ts';
 import type { Executor } from '../../access/src/membership/records.ts';
 
-export type MeasureRow = { id: string; document_id: string; title: string; unit: string };
+export type MeasureRow = {
+  id: string; document_id: string; title: string; unit: string;
+  reporting_source_label: string | null; measurement_instructions: string | null;
+};
 export type ProgressCapability = 'progress:read' | 'progress:manage' | 'progress:update';
 
 export function hasProgressAccess(actor: Principal, book: Book, capability: ProgressCapability) {

@@ -12,14 +12,25 @@ const noStoreRecords: MiddlewareHandler = async (context, next) => {
   context.header('Cache-Control', 'no-store');
 };
 
-async function decode(request: Request, path: Record<string, string>, method: ContractMethod): Promise<OperationInput> {
+async function readJson(request: Request): Promise<unknown> {
+  const mediaType = request.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+  if (mediaType !== 'application/json') {
+    throw new OperationProblem(400, 'invalid_request', 'The request content type must be application/json.');
+  }
+  try { return await request.json(); }
+  catch { throw new OperationProblem(400, 'invalid_request', 'The request body must be JSON.'); }
+}
+
+const decimal = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/;
+
+function decode(request: Request, path: Record<string, string>, method: ContractMethod): OperationInput & { readBody?: () => Promise<unknown> } {
   const parameters = new URL(request.url).searchParams;
   const query = Object.fromEntries(Array.from(new Set(parameters.keys()), (name) => {
     const values = parameters.getAll(name);
-    const schema = method.parameters.find((entry) => entry.in === 'query' && entry.name === name)?.schema;
-    const kind = typeof schema === 'object' && schema !== null ? schema.type : undefined;
+    const kind = method.queryTypes.get(name);
     const input = values.length > 1 || kind === 'array' ? values : values[0];
-    return [name, typeof input === 'string' && ['integer', 'number'].includes(String(kind)) && input !== '' ? Number(input) : input];
+    const numeric = (kind === 'integer' || kind === 'number') && typeof input === 'string' && decimal.test(input);
+    return [name, numeric ? Number(input) : input];
   }));
   const header: Record<string, string> = {};
   for (const parameter of method.parameters) {
@@ -28,12 +39,8 @@ async function decode(request: Request, path: Record<string, string>, method: Co
     if (value !== null) header[parameter.name] = value;
   }
 
-  let body: unknown;
-  if (request.body && method.validateBody) {
-    try { body = await request.json(); }
-    catch { throw new OperationProblem(400, 'invalid_request', 'The request body must be JSON.'); }
-  }
-  return { path, query, header, body, browserCookie: readBrowserCookie(request.headers.get('cookie')),
+  return { path, query, header, readBody: request.body && method.validateBody ? () => readJson(request) : undefined,
+    browserCookie: readBrowserCookie(request.headers.get('cookie')),
     browserOrigin: request.headers.get('origin') ?? undefined };
 }
 
@@ -61,8 +68,8 @@ export const apiGateway = {
     for (const [id, { method }] of ctx.teamseedOperations.entries()) {
       app.on(method.method, method.path.replace(/\{([^}]+)\}/g, ':$1'), async (c) => {
         const principal = await ctx.teamseedPrincipals.api(c.req.raw);
-        const input = await decode(c.req.raw, c.req.param(), method);
-        const { result, status } = await ctx.teamseedOperations.invoke(id, input, principal);
+        const input = decode(c.req.raw, c.req.param(), method);
+        const { result, status } = await ctx.teamseedOperations.invoke(id, input, principal, 'api');
         if (result instanceof Response) {
           for (const [name, value] of Object.entries(method.responseHeaders)) result.headers.set(name, value);
           return result;

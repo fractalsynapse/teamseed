@@ -8,7 +8,7 @@ Design reference for architecture, implementation, and acceptance testing. The [
 
 The workflow map links to page entries. Each contracted page entry identifies its sitemap route, HTTP operations, MCP bindings, and tracked mockups. HTTP addresses include the `/api/v1` prefix. An arrow in the MCP column points to the tool or resource’s declared `uiRoute` when that differs from the current page. **Browser only** comes from the MCP catalog. A dash indicates an absent binding or image for that column. Concrete IDs and slugs in mockup paths are fixtures. Proposed, native, and external surfaces have their own labels.
 
-Coverage includes 36 named workflows, 52 contracted routes, 91 HTTP operations, 22 MCP tools, [4 MCP resource templates](#mcp-resource-templates), and 573 screen PNGs. See [Shared design assets](#shared-design-assets) for wordmarks and the investor material.
+Coverage includes 36 named workflows, 53 contracted routes, 110 HTTP operations, 27 MCP tools, [five MCP resource templates](#mcp-resource-templates), and 573 screen PNGs. See [Shared design assets](#shared-design-assets) for wordmarks and investor material.
 
 [HTTP authorization and compatibility](openapi.yaml#L25) · [MCP authority and human handoffs](mcp.yaml#L38) · [Route continuations](sitemap.yaml#L50)
 
@@ -352,7 +352,7 @@ The page starts continuation and chooses the identity provider. [Teamseed Keyclo
 | OpenAPI operation | MCP binding |
 | --- | --- |
 | [`POST /api/v1/account/continuations`](openapi.yaml#L342) · `createContinuation` | Browser only |
-| [`GET /api/v1/me`](openapi.yaml#L321) · `getSession` | Browser only |
+| [`GET /api/v1/me`](openapi.yaml#L348) · `getSession` | Browser only |
 
 **Mockups**
 
@@ -557,7 +557,7 @@ Home has pending membership, agent-draft, open-ballot, and receipt variants. The
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
-| [`GET /api/v1/me`](openapi.yaml#L321) · `getSession` | Browser only |
+| [`GET /api/v1/me`](openapi.yaml#L348) · `getSession` | Browser only |
 | [`GET /api/v1/work`](openapi.yaml#L587) · `getWorkHome` | Browser only |
 | [`GET /api/v1/teams`](openapi.yaml#L608) · `listTeams` | Browser only |
 
@@ -618,7 +618,7 @@ Account owns sign-in links and notice preferences. Provider proof follows [Sign 
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
-| [`GET /api/v1/me`](openapi.yaml#L321) · `getSession` | Browser only |
+| [`GET /api/v1/me`](openapi.yaml#L348) · `getSession` | Browser only |
 | [`POST /api/v1/account/identity-links`](openapi.yaml#L374) · `beginIdentityLink` | Browser only |
 | [`POST /api/v1/account/identity-links/{identityId}/unlink`](openapi.yaml#L408) · `unlinkIdentity` | Browser only |
 | [`POST /api/v1/account/identity-recoveries/{recoveryId}/proof`](openapi.yaml#L435) · `beginIdentityRecoveryProof` | Browser only |
@@ -701,7 +701,7 @@ The product labels this page **Membership**. It shows current roles and capaciti
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
-| [`GET /api/v1/me`](openapi.yaml#L321) · `getSession` | Browser only |
+| [`GET /api/v1/me`](openapi.yaml#L348) · `getSession` | Browser only |
 | [`POST /api/v1/account/membership-requests`](openapi.yaml#L553) · `requestMembership` | Browser only |
 
 **Mockups**
@@ -819,7 +819,7 @@ The route covers the edition in force, version history, visible relationships, a
 | --- | --- |
 | [`GET /api/v1/documents/{documentId}`](openapi.yaml#L858) · `getDocument` | [`teamseed_get_document`](mcp.yaml#L197) |
 | [`GET /api/v1/documents/{documentId}/versions`](openapi.yaml#L888) · `listDocumentVersions` | [`teamseed_list_document_versions`](mcp.yaml#L228) |
-| [`GET /api/v1/measures`](openapi.yaml#L2308) · `listMeasures` | — |
+| [`GET /api/v1/measures`](openapi.yaml#L2467) · `listMeasures` | — |
 | [`POST /api/v1/publication-previews`](openapi.yaml#L2181) · `createPublicationPreview` | Browser only |
 | [`GET /api/v1/progress/updates`](openapi.yaml#L2492) · `listProgressUpdates` | [`teamseed_list_progress_updates`](mcp.yaml#L987) → [Progress](#progress) |
 | [`GET /api/v1/documents/{documentId}/progress-updates/{updateId}`](openapi.yaml#L2562) · `getProgressUpdate` | [`teamseed://documents/{documentId}/progress-updates/{updateId}`](mcp.yaml#L139) → [Progress](#progress) |
@@ -851,7 +851,7 @@ Exact citations, version comparisons, and approved public preview entry use this
 | --- | --- |
 | [`GET /api/v1/documents/{documentId}/versions/{versionId}`](openapi.yaml#L955) · `getDocumentVersion` | [`teamseed_get_document_version`](mcp.yaml#L260) · [`teamseed://documents/{documentId}/versions/{versionId}`](mcp.yaml#L103) |
 | [`GET /api/v1/documents/{documentId}/versions/{versionId}/comparison`](openapi.yaml#L981) · `compareDocumentVersions` | [`teamseed_compare_versions`](mcp.yaml#L291) |
-| [`GET /api/v1/measures`](openapi.yaml#L2308) · `listMeasures` | — |
+| [`GET /api/v1/measures`](openapi.yaml#L2467) · `listMeasures` | — |
 | [`POST /api/v1/publication-previews`](openapi.yaml#L2181) · `createPublicationPreview` | Browser only |
 | [`GET /api/v1/proposals`](openapi.yaml#L1109) · `listProposals` | [`teamseed_list_proposals`](mcp.yaml#L323) → [Proposals](#proposals) |
 | [`GET /api/v1/progress/updates`](openapi.yaml#L2492) · `listProgressUpdates` | [`teamseed_list_progress_updates`](mcp.yaml#L987) → [Progress](#progress) |
@@ -894,7 +894,7 @@ The strategy and cooperative voting-policy editors use the same route pattern. A
 | --- | --- |
 | [`GET /api/v1/documents/{documentId}`](openapi.yaml#L858) · `getDocument` | [`teamseed_get_document`](mcp.yaml#L197) → [Official document](#document) |
 | [`GET /api/v1/documents`](openapi.yaml#L788) · `listDocuments` | [`teamseed_search_knowledge`](mcp.yaml#L154) → [Knowledge](#knowledge) |
-| [`GET /api/v1/measures`](openapi.yaml#L2308) · `listMeasures` | — |
+| [`GET /api/v1/measures`](openapi.yaml#L2467) · `listMeasures` | — |
 | [`POST /api/v1/documents/{documentId}/versions`](openapi.yaml#L913) · `createDocumentVersion` | [`teamseed_draft_version`](mcp.yaml#L688) |
 | [`POST /api/v1/proposals`](openapi.yaml#L1135) · `createProposal` | [`teamseed_draft_proposal`](mcp.yaml#L738) → [Review proposal](#proposal-review) |
 | [`POST /api/v1/proposals/{proposalId}/review`](openapi.yaml#L1264) · `sendProposalForReview` | Browser only |
@@ -950,6 +950,7 @@ The mockups prioritize eligible ballots, then proposals and decisions. Each indi
 | OpenAPI operation | MCP binding |
 | --- | --- |
 | [`GET /api/v1/proposals`](openapi.yaml#L1109) · `listProposals` | [`teamseed_list_proposals`](mcp.yaml#L323) |
+| [`GET /api/v1/proposals/document-options`](openapi.yaml#L1209) · `listProposalDocumentOptions` | Browser only |
 
 **Mockups**
 
@@ -969,7 +970,7 @@ Comparison, full text, arguments, earlier discussion, and moderation are views o
 | --- | --- |
 | [`GET /api/v1/proposals/{proposalId}`](openapi.yaml#L1167) · `getProposal` | [`teamseed_get_proposal`](mcp.yaml#L355) |
 | [`GET /api/v1/proposals/{proposalId}/candidates`](openapi.yaml#L1197) · `listProposalCandidates` | [`teamseed_list_proposal_candidates`](mcp.yaml#L423) → [Review proposal](#proposal-review) |
-| [`GET /api/v1/measures`](openapi.yaml#L2308) · `listMeasures` | — |
+| [`GET /api/v1/measures`](openapi.yaml#L2467) · `listMeasures` | — |
 | [`GET /api/v1/proposals/{proposalId}/arguments`](openapi.yaml#L1385) · `listArguments` | [`teamseed_list_arguments`](mcp.yaml#L386) |
 | [`POST /api/v1/proposals/{proposalId}/arguments`](openapi.yaml#L1419) · `postArgument` | Browser only |
 | [`GET /api/v1/proposals/{proposalId}/arguments/{argumentId}`](openapi.yaml#L1454) · `getArgument` | [`teamseed_get_argument`](mcp.yaml#L455) |
@@ -1032,7 +1033,7 @@ This page receives the exact agent or human candidate, supports reviewer notes a
 | --- | --- |
 | [`GET /api/v1/proposals/{proposalId}`](openapi.yaml#L1167) · `getProposal` | [`teamseed_get_proposal`](mcp.yaml#L355) → [Proposal](#proposal) |
 | [`GET /api/v1/proposals/{proposalId}/candidates`](openapi.yaml#L1197) · `listProposalCandidates` | [`teamseed_list_proposal_candidates`](mcp.yaml#L423) |
-| [`GET /api/v1/measures`](openapi.yaml#L2308) · `listMeasures` | — |
+| [`GET /api/v1/measures`](openapi.yaml#L2467) · `listMeasures` | — |
 | [`GET /api/v1/proposals/{proposalId}/review-notes`](openapi.yaml#L1296) · `listProposalReviewNotes` | Browser only |
 | [`POST /api/v1/proposals/{proposalId}/review/changes`](openapi.yaml#L1321) · `requestProposalChanges` | Browser only |
 | [`POST /api/v1/proposals/{proposalId}/deliberation`](openapi.yaml#L1353) · `openDeliberation` | Browser only |
@@ -1148,6 +1149,7 @@ Fixture `/work/governance/ballots/ballot_supplier_onboarding_v4/receipts/rcpt_su
 | OpenAPI operation | MCP binding |
 | --- | --- |
 | [`GET /api/v1/decisions`](openapi.yaml#L2107) · `listDecisions` | [`teamseed_list_decisions`](mcp.yaml#L555) |
+| [`GET /api/v1/decisions/document-options`](openapi.yaml#L2209) · `listDecisionDocumentOptions` | Browser only |
 
 **Mockups**
 
@@ -1240,7 +1242,7 @@ The overview displays recent strategy and goal updates and measures to review. [
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
-| [`GET /api/v1/measures`](openapi.yaml#L2308) · `listMeasures` | — |
+| [`GET /api/v1/measures`](openapi.yaml#L2467) · `listMeasures` | — |
 | [`GET /api/v1/progress/updates`](openapi.yaml#L2492) · `listProgressUpdates` | [`teamseed_list_progress_updates`](mcp.yaml#L987) |
 
 **Mockups**
@@ -1251,11 +1253,12 @@ The overview displays recent strategy and goal updates and measures to review. [
 
 #### measures
 
-**Measures** · `/work/progress/measures` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L441)
+**Measures** · `/work/progress/measures` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L451)
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
-| [`GET /api/v1/measures`](openapi.yaml#L2308) · `listMeasures` | — |
+| [`GET /api/v1/measures`](openapi.yaml#L2467) · `listMeasures` | — |
+| [`GET /api/v1/progress/strategy-options`](openapi.yaml#L2433) · `listMeasureStrategyOptions` | [`teamseed_list_measure_strategies`](mcp.yaml#L821) |
 
 **Mockups**
 
@@ -1266,16 +1269,16 @@ The overview displays recent strategy and goal updates and measures to review. [
 
 #### measure
 
-**Measure** · `/work/progress/measures/{measureId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L449)
+**Measure** · `/work/progress/measures/{measureId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L464)
 
-Compare the current official target with immutable observation evidence. Backend reporting writes through the authorized API or MCP binding. An [exact-observation read](#export-and-observation-bindings) opens cited evidence on this page using `observationId`, including when the observation is outside the current page. **Use in revision** carries the exact citation to the proposal rationale.
+Compare the current official target with immutable observation evidence. **How it’s measured** shows the registered instructions. Observation history and exact citations show the original reporting channel. Backend reporting writes through the authorized API or MCP binding. An [exact-observation read](#export-and-observation-bindings) opens cited evidence on this page using `observationId`, including when the observation is outside the current page. **Use in revision** carries the exact citation to the proposal rationale.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
-| [`GET /api/v1/measures/{measureId}`](openapi.yaml#L2335) · `getMeasure` | [`teamseed_get_measure`](mcp.yaml#L851) |
-| [`GET /api/v1/measures/{measureId}/observations`](openapi.yaml#L2397) · `listObservations` | [`teamseed_list_observations`](mcp.yaml#L881) |
-| [`POST /api/v1/measures/{measureId}/observations`](openapi.yaml#L2425) · `recordObservation` | [`teamseed_record_observation`](mcp.yaml#L913) |
-| [`GET /api/v1/measures/{measureId}/observations/{observationId}`](openapi.yaml#L2463) · `getObservation` | [`teamseed://measures/{measureId}/observations/{observationId}`](mcp.yaml#L130) |
+| [`GET /api/v1/measures/{measureId}`](openapi.yaml#L2498) · `getMeasure` | [`teamseed_get_measure`](mcp.yaml#L891) |
+| [`GET /api/v1/measures/{measureId}/observations`](openapi.yaml#L2564) · `listObservations` | [`teamseed_list_observations`](mcp.yaml#L921) |
+| [`POST /api/v1/measures/{measureId}/observations`](openapi.yaml#L2593) · `recordObservation` | [`teamseed_record_observation`](mcp.yaml#L953) |
+| [`GET /api/v1/measures/{measureId}/observations/{observationId}`](openapi.yaml#L2634) · `getObservation` | [`teamseed://measures/{measureId}/observations/{observationId}`](mcp.yaml#L133) |
 
 **Mockups**
 
@@ -1295,14 +1298,14 @@ Fixture `/work/progress/measures/measure_supplier_review_duration`
 
 #### strategy-progress
 
-**Strategy progress** · `/work/knowledge/{documentId}/progress` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L460)
+**Strategy progress** · `/work/knowledge/{documentId}/progress` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L480)
 
 Use the strategy document ID as the API strategy ID. Readers see commitments in force, measures, and reports with their exact editions. [Reporting scope](#progress-reporting-and-actions).
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
 | [`GET /api/v1/documents/{documentId}`](openapi.yaml#L858) · `getDocument` | [`teamseed_get_document`](mcp.yaml#L197) → [Official document](#document) |
-| [`GET /api/v1/strategies/{strategyId}/progress`](openapi.yaml#L2590) · `getStrategyProgress` | [`teamseed_get_progress`](mcp.yaml#L819) |
+| [`GET /api/v1/strategies/{strategyId}/progress`](openapi.yaml#L2762) · `getStrategyProgress` | [`teamseed_get_progress`](mcp.yaml#L859) |
 | [`GET /api/v1/progress/updates`](openapi.yaml#L2492) · `listProgressUpdates` | [`teamseed_list_progress_updates`](mcp.yaml#L987) → [Progress](#progress) |
 | [`GET /api/v1/documents/{documentId}/progress-updates/{updateId}`](openapi.yaml#L2562) · `getProgressUpdate` | [`teamseed://documents/{documentId}/progress-updates/{updateId}`](mcp.yaml#L139) → [Progress](#progress) |
 
@@ -1324,7 +1327,7 @@ Fixture `/work/knowledge/doc_supplier_onboarding/progress`
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
-| [`GET /api/v1/me`](openapi.yaml#L321) · `getSession` | Browser only |
+| [`GET /api/v1/me`](openapi.yaml#L348) · `getSession` | Browser only |
 
 **Mockups**
 
@@ -1370,6 +1373,7 @@ This route contains source, membership status and date, authorized admission out
 | [`GET /api/v1/admin/representations`](openapi.yaml#L2784) · `listRepresentations` | Browser only |
 | [`POST /api/v1/admin/representations`](openapi.yaml#L2808) · `createRepresentation` | Browser only |
 | [`POST /api/v1/admin/representations/{representationId}/revoke`](openapi.yaml#L2839) · `revokeRepresentation` | Browser only |
+| [`GET /api/v1/admin/memberships/{membershipId}/representative-options`](openapi.yaml#L2934) · `listRepresentativeOptions` | Browser only |
 
 **Mockups**
 
@@ -1423,6 +1427,7 @@ Manage scoped permissions for people and teams. Organization representation is r
 | [`GET /api/v1/admin/authority-grants`](openapi.yaml#L2871) · `listAuthorityGrants` | Browser only |
 | [`POST /api/v1/admin/authority-grants`](openapi.yaml#L2895) · `createAuthorityGrant` | Browser only |
 | [`POST /api/v1/admin/authority-grants/{grantId}/revoke`](openapi.yaml#L2929) · `revokeAuthorityGrant` | Browser only |
+| [`GET /api/v1/admin/authority-grants/participant-options`](openapi.yaml#L3121) · `listAuthorityParticipantOptions` | Browser only |
 
 **Mockups**
 
@@ -1627,7 +1632,7 @@ The signed-in header opens export on [Knowledge](#knowledge). The workspace snap
 | Reopen a snapshot on [Knowledge](#knowledge) or in the [MCP client](#mcp-client) | [`GET /api/v1/knowledge-exports/{exportId}`](openapi.yaml#L901) · `getKnowledgeExport` | [`teamseed://knowledge-exports/{exportId}`](mcp.yaml#L117) returns the full manifest and Markdown. | [Earlier snapshot](mockups/work/knowledge/earlier-snapshot.png) · [Access changed](mockups/work/knowledge/snapshot-access-changed.png) |
 | Stream that snapshot’s full Markdown from [Knowledge](#knowledge) or an authorized client | [`GET /api/v1/knowledge-exports/{exportId}/file`](openapi.yaml#L930) · `downloadKnowledgeExport` | The streamed file matches the Markdown and checksum from the export resource. | [Interrupted download](mockups/work/knowledge/download-interrupted.png) |
 | Download current publications from [Governance documents](#public-record) | [`GET /api/v1/public/knowledge-export`](openapi.yaml#L168) · `downloadPublicKnowledgeExport` | Public HTTP download | [Shelf selector](mockups/record/export-knowledge-pack.png) · [After withdrawal](mockups/record/public-export-after-withdrawal.png) |
-| [Use results to change direction](workflows.md#use-results-to-change-direction) by following a citation to [Measure detail](#measure) | [`GET /api/v1/measures/{measureId}/observations/{observationId}`](openapi.yaml#L2459) · `getObservation` | [`teamseed://measures/{measureId}/observations/{observationId}`](mcp.yaml#L129) | [Agent observation](mockups/work/progress/measures/measure_supplier_review_duration/agent-observation.png) · [Late observation](mockups/work/progress/measures/measure_supplier_review_duration/late-observation.png) |
+| [Use results to change direction](workflows.md#use-results-to-change-direction) by following a citation to [Measure detail](#measure) | [`GET /api/v1/measures/{measureId}/observations/{observationId}`](openapi.yaml#L2634) · `getObservation` | [`teamseed://measures/{measureId}/observations/{observationId}`](mcp.yaml#L133) | [Agent observation](mockups/work/progress/measures/measure_supplier_review_duration/agent-observation.png) · [Late observation](mockups/work/progress/measures/measure_supplier_review_duration/late-observation.png) |
 
 ### Progress reporting and Actions
 
@@ -1635,7 +1640,7 @@ The P8.2 contract authorizes connected reporters, adds version-pinned narrative 
 
 | Workflow | HTTP operation | MCP binding | Page or result |
 | --- | --- | --- | --- |
-| Register a measure with progress management authority | [`POST /api/v1/strategies/{strategyId}/measures`](openapi.yaml#L2358) · `createMeasure` | [`teamseed_create_measure`](mcp.yaml#L954) | [Strategy progress](#strategy-progress) lists the new measure. Set the target in [Propose revision](#document-revision). |
+| Register a measure with progress management authority | [`POST /api/v1/strategies/{strategyId}/measures`](openapi.yaml#L2525) · `createMeasure` | [`teamseed_create_measure`](mcp.yaml#L997) | [Strategy progress](#strategy-progress) lists the new measure, with any authored instructions visible on its [measure page](#measure). Set the target in [Propose revision](#document-revision). |
 | Report evidence against a goal or strategy edition | [`POST /api/v1/documents/{documentId}/progress-updates`](openapi.yaml#L2521) · `recordProgressUpdate` | [`teamseed_record_progress_update`](mcp.yaml#L1019) | The response carries an exact citation and the [goal reader](#document) or [strategy report](#strategy-progress) link. |
 | Review reports | [`GET /api/v1/progress/updates`](openapi.yaml#L2490) · `listProgressUpdates` | [`teamseed_list_progress_updates`](mcp.yaml#L987) | [Progress](#progress), [Strategy progress](#strategy-progress), [Goal Updates](#document), or [exact edition](#document-version). |
 | Reopen an exact report | [`GET /api/v1/documents/{documentId}/progress-updates/{updateId}`](openapi.yaml#L2560) · `getProgressUpdate` | [`teamseed://documents/{documentId}/progress-updates/{updateId}`](mcp.yaml#L138) | Open the saved report through its browser link and follow the cited edition and evidence. |
@@ -1655,6 +1660,20 @@ The locked [proposal](#proposal) supports ranked arguments, revision history, pa
 ### Identity and membership projections
 
 The locked contract includes account identity links, admission, representation, provider handoffs, and the [duplicate-account review](#admin-identity-recovery). Local fixtures exercise [membership](#membership-request) effective dates, activity, and sync state. Production Platfolio activity and employee [recruiting and provisioning](#employee-recruiting) depend on their respective source systems. The [invitation list](#invitations) uses the shared account list layout and has no standalone mockup.
+
+### Measures strategy picker and status
+
+The [Measures picker](#measures) lists all strategies the participant may use as a filter, including ones without measures. The selected strategy resolves by exact ID. Selecting or clearing it starts at the first measure page. [Approved UI parity scope](ui-parity-contract-draft.md) · [Contract lock](contract-lock.json)
+
+The strategy edition owns the target and comparison. The measure shows the latest observation against the target in force. The exact observation keeps its original target, comparison, result, and saved reporting-source label. The current contract provides the measure’s unit and source label and the observation’s authenticated actor and evidence. The approved [measurement instructions and observation channel contract](measure-instructions-and-observation-channel-draft.md) supplies the method text and first-write channel for the measure reader. [Measure detail](#measure) · [Strategy target workflow](workflows.md#use-results-to-change-direction)
+
+### Workspace notice count
+
+The workspace header reads the participant’s total unread count through `getSession`. The [notices list](#notices) shows the individual read states. Marking a notice read or saving preferences refreshes the header. [Session operation](openapi.yaml#L348)
+
+### Document and participant pickers
+
+[Proposals](#proposals) and [Decisions](#decisions) resolve their document filters by title across pages. [Authority](#admin-authority) looks up people under separate filter and grant purposes. [Membership detail](#admin-member) lists people with current role proof from the organization’s designated source. The write rechecks eligibility after selection. [Named lookup contract](openapi.yaml#L117)
 
 ### Cooperative voting policy
 

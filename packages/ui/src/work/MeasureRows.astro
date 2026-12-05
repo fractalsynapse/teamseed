@@ -1,4 +1,6 @@
 ---
+import MeasureStatus from './MeasureStatus.astro';
+import { measureValue, targetText } from '../../../contracts/src/measure-target.ts';
 import type { Measure } from '../../../progress/src/measures.ts';
 import { observationPath } from '../../../contracts/src/observation-links.ts';
 import { membershipDate } from './membership-labels.ts';
@@ -7,12 +9,27 @@ const { items } = Astro.props;
 ---
 {items.length ? <ul class="progress-rows">
   {items.map((measure) => <li class="progress-row">
-    <a href={measure.path}><strong>{measure.title}</strong></a>
+    <div class="measure-name">
+      <a href={measure.path}><strong>{measure.title}</strong></a>
+      <p>{measure.strategyTitle}{measure.reportingSourceLabel && ` · ${measure.reportingSourceLabel}`}</p>
+    </div>
     <dl class="progress-facts">
-      <div><dt>Current target</dt><dd>{measure.target === null ? 'Target pending' : `${measure.target} ${measure.unit}`}</dd></div>
-      <div><dt>Latest observation</dt><dd>{measure.latestObservation
-        ? <a href={observationPath(measure.id, measure.latestObservation.id)}>{measure.latestObservation.value} {measure.unit} · {membershipDate(measure.latestObservation.observedAt)}</a>
+      <div><dt>Latest reported</dt><dd>{measure.latestObservation
+        ? <a href={observationPath(measure.id, measure.latestObservation.id)}>{measureValue(measure.latestObservation.value, measure.latestObservation.unit)} · {membershipDate(measure.latestObservation.observedAt)}</a>
         : 'First report pending'}</dd></div>
+      <div><dt>Current target</dt><dd>{measure.target === null ? 'Target pending' : targetText(measure.target, measure.targetComparison, measure.unit)}</dd></div>
     </dl>
+    <div class="measure-result"><MeasureStatus status={measure.comparisonStatus} /></div>
   </li>)}
 </ul> : <p>No measures in this view.</p>}
+
+<style>
+  .progress-row { grid-template-columns: minmax(0, 1.6fr) minmax(0, 2fr) minmax(6rem, auto); }
+  .measure-name p { color: var(--secondary); margin: 4px 0 0; font-size: .875rem; }
+  .measure-result { text-align: end; }
+  @media (max-width: 720px) {
+    .progress-row { grid-template-columns: 1fr; gap: 8px; }
+    .measure-result { text-align: start; }
+    .progress-facts { grid-template-columns: 1fr 1fr; }
+  }
+</style>

@@ -1,10 +1,12 @@
 import type { Context } from 'cordis';
 import type { Pool } from 'pg';
+import { readAccount } from '../../access/src/identity-management.ts';
 import type { Principal } from '../../access/src/principal.ts';
 import { sitePath } from '../../contracts/src/site.ts';
 import { readBooks } from '../../knowledge/src/books.ts';
 import { supplierFixture } from '../../knowledge/src/fixtures.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
+import { inTransaction } from '../../runtime/src/postgres.ts';
 import { pollTask } from '../../runtime/src/poll-task.ts';
 import type { OperationInput } from '../../runtime/src/operations.ts';
 import { projectPendingNotices } from '../../runtime/src/work-events.ts';
@@ -12,7 +14,7 @@ import { listProposals, listSponsoredDrafts } from '../../governance/src/proposa
 import { ballotPriorities } from '../../governance/src/ballot-priorities.ts';
 import { getTeam, pageTeams } from './teams.ts';
 import { searchWorkspace, type SearchQuery } from './search.ts';
-import { getNoticePreferences, listNotices, markNoticeRead, saveNoticePreferences, type NoticePreferences } from './notices.ts';
+import { getNoticePreferences, listNotices, markNoticeRead, saveNoticePreferences, unreadNoticeCount, type NoticePreferences } from './notices.ts';
 
 export async function workHome(pool: Pool, principal: Principal) {
   const [snapshot, review, ballots] = await Promise.all([
@@ -35,6 +37,14 @@ export async function workHome(pool: Pool, principal: Principal) {
   return { tasks, resumePath: tasks[0]?.path ?? null };
 }
 
+export async function workspaceSession(pool: Pool, principal: Principal) {
+  return inTransaction(pool, async (transaction) => {
+    await transaction.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    const account = await readAccount(transaction, principal);
+    return { ...account, unreadNoticeCount: await unreadNoticeCount(transaction, principal) };
+  });
+}
+
 export const workspacePlugin = {
   inject: ['teamseedOperations', 'teamseedPool'],
   apply(ctx: Context) {
@@ -45,6 +55,7 @@ export const workspacePlugin = {
         return handle(input, principal, String(input.header['Idempotency-Key'] ?? ''));
       }));
     }
+    register('getSession', (_input, principal) => workspaceSession(pool, principal));
     register('getWorkHome', (_input, principal) => workHome(pool, principal));
     register('listTeams', ({ query }, principal) => pageTeams(pool, principal, query));
     register('getTeam', ({ path }, principal) => getTeam(principal, String(path.teamId)));

@@ -1,4 +1,6 @@
 ---
+import MeasureStatus from './MeasureStatus.astro';
+import { targetText } from '../../../contracts/src/measure-target.ts';
 import type { Observation } from '../../../progress/src/observations.ts';
 import { observationCitation, observationPath } from '../../../contracts/src/observation-links.ts';
 import { sitePath } from '../../../contracts/src/site.ts';
@@ -8,6 +10,7 @@ import EvidenceLinks from './EvidenceLinks.astro';
 
 interface Props { observation: Observation; strategyId: string; cited?: boolean; canDraft?: boolean }
 const { observation, strategyId, cited, canDraft } = Astro.props;
+const channel = observation.recordedVia ? observation.recordedVia.toUpperCase() : 'Channel unavailable';
 const exact = sitePath('document-version', { documentId: strategyId, versionId: observation.strategyVersionId });
 const draft = `${sitePath('document-revision', { documentId: strategyId })}?${new URLSearchParams({ measureId: observation.measureId, observationId: observation.id })}`;
 ---
@@ -17,8 +20,12 @@ const draft = `${sitePath('document-revision', { documentId: strategyId })}?${ne
   <dl class="progress-facts">
     <div><dt>Observed</dt><dd><time datetime={observation.observedAt}>{membershipTime(observation.observedAt)}</time></dd></div>
     <div><dt>Reported value</dt><dd>{observation.value} {observation.unit}</dd></div>
-    <div><dt>Target at observation</dt><dd>{observation.targetAtObservation} {observation.unit} · <a href={exact}>Exact strategy edition</a></dd></div>
-    <div><dt>Reported</dt><dd><time datetime={observation.recordedAt}>{membershipTime(observation.recordedAt)}</time></dd></div>
+    {observation.targetResultAtObservation && <div><dt>Result at observation</dt><dd><MeasureStatus status={observation.targetResultAtObservation} /></dd></div>}
+    {observation.reportingSourceLabelAtObservation && <div><dt>Reporting source</dt><dd>{observation.reportingSourceLabelAtObservation}</dd></div>}
+    <div><dt>Target at observation</dt><dd>{targetText(observation.targetAtObservation, observation.targetComparisonAtObservation, observation.unit)} · <a href={exact}>Exact strategy edition</a></dd></div>
+    <div><dt>Reported</dt><dd><time datetime={observation.recordedAt}>{membershipTime(observation.recordedAt)}</time>
+      <span aria-hidden="true"> · </span><span>{channel}</span>
+    </dd></div>
   </dl>
   <details class="progress-disclosure" open={cited}>
     <summary>Source details</summary>
