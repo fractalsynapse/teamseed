@@ -1,6 +1,6 @@
 # Design draft. Teamseed MCP catalog bound to the reviewed OpenAPI operations.
 contract: teamseed.mcp
-version: 0.8.0-draft
+version: 0.9.0-draft
 governanceRef: sitemap.yaml#/governance
 sources: [design.md, workflows.md]
 specification: {protocolVersion: '2026-07-28', tools: 'https://modelcontextprotocol.io/specification/2026-07-28/server/tools',
@@ -53,7 +53,8 @@ bindings:
     revokeInvitation, listRepresentations, createRepresentation, revokeRepresentation, listAuthorityGrants, createAuthorityGrant,
     revokeAuthorityGrant, listIdentityConnections, saveIdentityConnection, verifyIdentityConnection, disableIdentityConnection,
     beginIdentityRecoveryProof, listIdentityRecoveryCases, getIdentityRecoveryCase, recordIdentityRecoveryDisposition,
-    listAuditEvents, listAgentGrants, createAgentGrant, revokeAgentGrant, submitPublicInquiry]
+    listAuditEvents, listAgentGrants, createAgentGrant, revokeAgentGrant, submitPublicInquiry,
+    listProposalDocumentOptions, listDecisionDocumentOptions, listAuthorityParticipantOptions, listRepresentativeOptions]
   credentialPolicy: >-
     Accept record IDs and scoped arguments. Credentials, native callback values, and private voter choices are
     outside this tool surface.
@@ -96,8 +97,10 @@ knowledgeExport:
 observationCitation: >-
   Derive the exact observation URI from the measureId and observation ID already returned by list or record
   operations. Resolve it through getObservation. Return the stored value, times, unit, evidence, strategyVersionId,
-  and targetAtObservation even after the current strategy or target changes. Use the URI in a proposal rationale
-  or agent handoff to cite the exact evidence.
+  and targetAtObservation with the saved targetComparisonAtObservation, targetResultAtObservation and
+  reportingSourceLabelAtObservation even after the current strategy or target changes. An older record without
+  those saved fields returns null for them. Use the URI in a proposal rationale or agent handoff to cite exact
+  evidence. The current comparison on Measure is a separate projection.
 resources:
   document_version:
     uriTemplate: teamseed://documents/{documentId}/versions/{versionId}
@@ -687,7 +690,8 @@ tools:
     uiRoute: document-new
   teamseed_draft_version:
     description: >-
-      Save an immutable candidate version, including goal criteria, primary parent links, and strategy target changes.
+      Save an immutable candidate version, including goal criteria, primary parent links, and strategy target
+      amounts and comparison changes. Target comparison inheritance follows createDocumentVersion.
     audience: product
     operationId: createDocumentVersion
     phase: knowledge
@@ -705,10 +709,7 @@ tools:
         summary: {$ref: openapi.yaml#/components/schemas/Explanation}
         links: {type: array, items: {$ref: openapi.yaml#/components/schemas/TypedLink}, maxItems: 100}
         successCriterion: {$ref: openapi.yaml#/components/schemas/VersionInput/properties/successCriterion}
-        measureTargetChanges:
-          type: array
-          items: {$ref: openapi.yaml#/components/schemas/MeasureTarget}
-          description: Added or revised targets for this strategy only. Omitted entries retain the targets from the base edition.
+        measureTargetChanges: {$ref: openapi.yaml#/components/schemas/VersionInput/properties/measureTargetChanges}
         votingRules: {$ref: openapi.yaml#/components/schemas/VotingRules}
         idempotencyKey:
           type: string
@@ -816,8 +817,46 @@ tools:
           ok: {const: false}
           problem: {$ref: openapi.yaml#/components/schemas/Problem}
     uiRoute: proposal-review
+  teamseed_list_measure_strategies:
+    description: Discover authorized named strategies for measure reads, independent of measure pagination
+    audience: product
+    operationId: listMeasureStrategyOptions
+    phase: progress
+    policy: {actor: human_or_scoped_agent, scope: progress, capability: 'progress:read', effect: read}
+    annotations: {readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false}
+    inputSchema:
+      type: object
+      additionalProperties: false
+      not:
+        required: [strategyId]
+        anyOf:
+        - required: [q]
+        - required: [cursor]
+        - required: [limit]
+      properties:
+        strategyId: {$ref: openapi.yaml#/components/schemas/Id}
+        q: {$ref: openapi.yaml#/components/parameters/ChoiceQuery/schema}
+        cursor: {$ref: openapi.yaml#/components/parameters/ChoiceCursor/schema}
+        limit: {$ref: openapi.yaml#/components/parameters/ChoiceLimit/schema}
+    argumentBindings: {strategyId: 'query:strategyId', q: 'query:q', cursor: 'query:cursor', limit: 'query:limit'}
+    outputSchema:
+      type: object
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [ok, result]
+        properties:
+          ok: {const: true}
+          result: {$ref: openapi.yaml#/components/schemas/DocumentOptionPage}
+      - type: object
+        additionalProperties: false
+        required: [ok, problem]
+        properties:
+          ok: {const: false}
+          problem: {$ref: openapi.yaml#/components/schemas/Problem}
+    uiRoute: measures
   teamseed_get_progress:
-    description: Read strategy progress with current measure targets and any included observations’ original targets
+    description: Read strategy progress with current target comparisons and any included observations’ original results
     audience: product
     operationId: getStrategyProgress
     phase: progress
@@ -849,7 +888,7 @@ tools:
           problem: {$ref: openapi.yaml#/components/schemas/Problem}
     uiRoute: strategy-progress
   teamseed_get_measure:
-    description: Read a measure’s target in force and its latest observation with that observation’s original target
+    description: Read a measure’s current target, comparison result, source label and latest observation with its original result
     audience: product
     operationId: getMeasure
     phase: progress
@@ -879,7 +918,7 @@ tools:
           problem: {$ref: openapi.yaml#/components/schemas/Problem}
     uiRoute: measure
   teamseed_list_observations:
-    description: Read permitted observations with the original target and strategy edition for each observation
+    description: Read permitted observations with their stored target, comparison, result, source label and edition
     audience: product
     operationId: listObservations
     phase: progress
@@ -911,7 +950,7 @@ tools:
           problem: {$ref: openapi.yaml#/components/schemas/Problem}
     uiRoute: measure
   teamseed_record_observation:
-    description: Record an observation and snapshot the strategy edition and target in force at observedAt
+    description: Record an observation and snapshot the strategy edition, target comparison and historical result
     audience: product
     operationId: recordObservation
     phase: progress
@@ -952,7 +991,7 @@ tools:
           problem: {$ref: openapi.yaml#/components/schemas/Problem}
     uiRoute: measure
   teamseed_create_measure:
-    description: Register a named measure and its unit on an authorized strategy
+    description: Register a named measure, unit and optional reporting-source label on an authorized strategy
     audience: product
     operationId: createMeasure
     phase: progress
@@ -966,8 +1005,10 @@ tools:
         strategyId: {$ref: openapi.yaml#/components/schemas/Id}
         title: {$ref: openapi.yaml#/components/schemas/ShortText}
         unit: {$ref: openapi.yaml#/components/schemas/ShortText}
+        reportingSourceLabel: {$ref: openapi.yaml#/components/schemas/MeasureInput/properties/reportingSourceLabel}
         idempotencyKey: {type: string, minLength: 16, maxLength: 128, pattern: '^[A-Za-z0-9_-]+$'}
-    argumentBindings: {strategyId: 'path:strategyId', title: 'body:title', unit: 'body:unit', idempotencyKey: 'header:Idempotency-Key'}
+    argumentBindings: {strategyId: 'path:strategyId', title: 'body:title', unit: 'body:unit',
+      reportingSourceLabel: 'body:reportingSourceLabel', idempotencyKey: 'header:Idempotency-Key'}
     outputSchema:
       type: object
       oneOf:
