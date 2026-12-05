@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Teamseed product API
-  version: 0.7.0-draft
+  version: 0.8.0-draft
   summary: Target contract for public knowledge, cooperative governance, and scoped work
   description: >-
     Design draft for joint review. Teamseed is greenfield. The contract is a proposed implementation target, pending
@@ -2362,11 +2362,13 @@ paths:
       description: >-
         Register the measure identity on an authorized strategy, including a strategy with no effective edition
         yet. Set its target through a strategy edition using the returned measure ID.
+        Require current progress management authority over the strategy. An agent also needs a matching active sponsored grant.
       tags: [Progress]
       security:
       - {BrowserSession: []}
+      - {ApiGrant: []}
       x-phase: progress
-      x-policy: {actor: human, scope: strategy, capability: 'progress:manage', effect: create}
+      x-policy: {actor: human_or_scoped_agent, scope: strategy, capability: 'progress:manage', effect: create}
       parameters:
       - {name: strategyId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
       - {$ref: '#/components/parameters/IdempotencyKey'}
@@ -2485,10 +2487,14 @@ paths:
         '404': {$ref: '#/components/responses/Hidden'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/Unavailable'}
-  /actions:
+  /progress/updates:
     get:
-      operationId: listActions
-      summary: List authorized actions
+      operationId: listProgressUpdates
+      summary: List authorized goal and strategy progress updates
+      description: >-
+        Return newest recorded updates first, ordered by recordedAt and update ID descending. Apply authority for
+        the record, its exact edition, and related evidence. A supplied versionId requires documentId and filters to
+        that exact visible edition. Explicit hidden or mismatched filters return the generic unavailable result.
       tags: [Progress]
       security:
       - {BrowserSession: []}
@@ -2496,70 +2502,53 @@ paths:
       x-phase: progress
       x-policy: {actor: human_or_scoped_agent, scope: progress, capability: 'progress:read', effect: read}
       parameters:
-      - {name: strategyId, in: query, schema: {$ref: '#/components/schemas/Id'}}
-      - {name: assignedToMe, in: query, schema: {type: boolean}}
+      - {name: documentId, in: query, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: versionId, in: query, schema: {$ref: '#/components/schemas/Id'}}
       - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
       - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
       responses:
         '200':
-          description: Result
+          description: Authorized progress updates
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/ActionPage'}
+              schema: {$ref: '#/components/schemas/ProgressUpdatePage'}
         '400': {$ref: '#/components/responses/Invalid'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/Hidden'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/Unavailable'}
-  /actions/{actionId}:
-    get:
-      operationId: getAction
-      summary: Read the action and its governing strategy link
+  /documents/{documentId}/progress-updates:
+    post:
+      operationId: recordProgressUpdate
+      summary: Record a narrative update against an exact goal or strategy edition
+      description: >-
+        Require progress update authority over the document and its exact named edition, and current permission to
+        cite each submitted evidence record. The edition must have taken effect by the server recording time.
+        Preserve the edition, reporting actor, and authorizing sponsor when an active agent grant applies.
+        A later adoption leaves the saved update and citations intact. Enforce idempotent replay under current
+        authority. Progress updates leave governing documents and public publications intact.
       tags: [Progress]
       security:
       - {BrowserSession: []}
       - {ApiGrant: []}
       x-phase: progress
-      x-policy: {actor: human_or_scoped_agent, scope: action, capability: 'progress:read', effect: read}
+      x-policy: {actor: human_or_scoped_agent, scope: progress, capability: 'progress:update', effect: create}
       parameters:
-      - {name: actionId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
-      responses:
-        '200':
-          description: Result
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/Action'}
-        '400': {$ref: '#/components/responses/Invalid'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/Hidden'}
-        '429': {$ref: '#/components/responses/Throttled'}
-        '503': {$ref: '#/components/responses/Unavailable'}
-  /strategies/{strategyId}/actions:
-    post:
-      operationId: createAction
-      summary: Assign an action under the effective strategy
-      tags: [Progress]
-      security:
-      - {BrowserSession: []}
-      x-phase: progress
-      x-policy: {actor: human, scope: strategy, capability: 'progress:manage', effect: create}
-      parameters:
-      - {name: strategyId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: documentId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
       - {$ref: '#/components/parameters/IdempotencyKey'}
       - {$ref: '#/components/parameters/CsrfToken'}
       requestBody:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/ActionInput'}
+            schema: {$ref: '#/components/schemas/ProgressUpdateInput'}
       responses:
         '201':
-          description: Result
+          description: Recorded update and its exact edition and evidence
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/Action'}
+              schema: {$ref: '#/components/schemas/ProgressUpdate'}
         '400': {$ref: '#/components/responses/Invalid'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
@@ -2568,71 +2557,38 @@ paths:
         '422': {$ref: '#/components/responses/Validation'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/Unavailable'}
-  /actions/{actionId}/updates:
+  /documents/{documentId}/progress-updates/{updateId}:
     get:
-      operationId: listActionUpdates
-      summary: Read authorized progress history for the action
-      tags: [Progress]
-      security:
-      - {BrowserSession: []}
-      - {ApiGrant: []}
-      x-phase: progress
-      x-policy: {actor: human_or_scoped_agent, scope: action, capability: 'progress:read', effect: read}
-      parameters:
-      - {name: actionId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
-      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
-      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
-      responses:
-        '200':
-          description: Result
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/ActionUpdatePage'}
-        '400': {$ref: '#/components/responses/Invalid'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/Hidden'}
-        '429': {$ref: '#/components/responses/Throttled'}
-        '503': {$ref: '#/components/responses/Unavailable'}
-    post:
-      operationId: updateAction
-      summary: Record attributed progress on an authorized action
+      operationId: getProgressUpdate
+      summary: Read one authorized progress update and its exact references
       description: >-
-        Check expected revision and acting scope. Keep the original strategy citation. Where governing direction
-        changed, return the allowed successor link for review before recording incompatible work.
+        The update must belong to the named document. Recheck the exact edition and related evidence at read time.
+        Hidden and mismatched identities have the same unavailable response.
       tags: [Progress]
       security:
       - {BrowserSession: []}
       - {ApiGrant: []}
       x-phase: progress
-      x-policy: {actor: human_or_scoped_agent, scope: action, capability: 'progress:update', effect: write}
+      x-policy: {actor: human_or_scoped_agent, scope: progress, capability: 'progress:read', effect: read}
       parameters:
-      - {name: actionId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
-      - {$ref: '#/components/parameters/IdempotencyKey'}
-      - {$ref: '#/components/parameters/CsrfToken'}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/ActionUpdateInput'}
+      - {name: documentId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: updateId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
       responses:
         '200':
-          description: Result
+          description: Exact progress update
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/ActionUpdate'}
+              schema: {$ref: '#/components/schemas/ProgressUpdate'}
         '400': {$ref: '#/components/responses/Invalid'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/Hidden'}
-        '409': {$ref: '#/components/responses/Conflict'}
-        '422': {$ref: '#/components/responses/Validation'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/Unavailable'}
   /strategies/{strategyId}/progress:
     get:
       operationId: getStrategyProgress
-      summary: Read a scoped page of measures and actions for a strategy
+      summary: Read a scoped page of measures for a strategy
       description: Measure rows carry the current target and retain the original target on each included observation.
       tags: [Progress]
       security:
@@ -3408,19 +3364,18 @@ components:
     Digest: {type: string, pattern: '^sha256:[0-9a-f]{64}$'}
     Revision: {type: integer, minimum: 1}
     DocumentType: {type: string, enum: [purpose, objective, goal, bylaw, strategy, policy, guide, report]}
-    RecordKind: {type: string, enum: [document, proposal, decision, measure, action]}
+    RecordKind: {type: string, enum: [document, proposal, decision, measure]}
     ChamberClass: {type: string, enum: [employee, customer, supplier, investor]}
     ProposalState: {type: string, enum: [draft, in_review, deliberation, voting, decided]}
     BallotState: {type: string, enum: [scheduled, open, closed, finalized, cancelled]}
     VoteChoice: {type: string, enum: [approve, reject, abstain]}
     ArgumentPosition: {type: string, enum: [support, oppose]}
     MembershipState: {type: string, enum: [pending, active, declined, revoked]}
-    ActionState: {type: string, enum: [open, in_progress, blocked, completed, cancelled]}
     SignInProvider: {type: string, enum: [teamseed, platfolio]}
     Capability: {type: string, maxLength: 96, pattern: '^[a-z][a-z_]*:[a-z][a-z_]*$'}
     DeliveryPhase: {type: string, enum: [knowledge, deliberation, governance, progress, administration]}
     GrantScope: {type: string, enum: ['knowledge:read', 'knowledge:draft', 'knowledge:export', 'proposals:read', 'proposals:draft',
-        'arguments:read', 'decisions:read', 'progress:read', 'progress:update']}
+        'arguments:read', 'decisions:read', 'progress:read', 'progress:update', 'progress:manage']}
     EditionFilter: {type: string, enum: [effective, draft, historical, any]}
     Problem:
       type: object
@@ -3909,7 +3864,7 @@ components:
       additionalProperties: false
       required: [kind, title, path, targetId, versionId, dueAt]
       properties:
-        kind: {type: string, enum: [ballot, proposal_review, draft, action, membership]}
+        kind: {type: string, enum: [ballot, proposal_review, draft, membership]}
         title: {$ref: '#/components/schemas/ShortText'}
         path: {$ref: '#/components/schemas/SitePath'}
         targetId: {$ref: '#/components/schemas/Id'}
@@ -3954,7 +3909,7 @@ components:
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/SearchHit'}}
         nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
-    NoticeTopic: {type: string, enum: [proposal, ballot, decision, publication, action, membership]}
+    NoticeTopic: {type: string, enum: [proposal, ballot, decision, publication, progress_update, membership]}
     Notice:
       type: object
       additionalProperties: false
@@ -4901,73 +4856,47 @@ components:
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/Measure'}}
         nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
-    ActionInput:
+    ProgressUpdateInput:
       type: object
       additionalProperties: false
-      required: [title, ownerId, dueAt, strategyVersionId, expectedEvidence]
+      required: [versionId, title, note, evidence]
       properties:
+        versionId: {$ref: '#/components/schemas/Id'}
         title: {$ref: '#/components/schemas/ShortText'}
-        ownerId: {$ref: '#/components/schemas/Id'}
-        dueAt: {anyOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]}
-        strategyVersionId: {$ref: '#/components/schemas/Id'}
-        expectedEvidence: {$ref: '#/components/schemas/Explanation'}
-    Action:
-      type: object
-      additionalProperties: false
-      required: [kind, id, strategyId, title, ownerId, dueAt, strategyVersionId, expectedEvidence, state, revision,
-        path]
-      properties:
-        kind: {const: action}
-        id: {$ref: '#/components/schemas/Id'}
-        strategyId: {$ref: '#/components/schemas/Id'}
-        title: {$ref: '#/components/schemas/ShortText'}
-        ownerId: {$ref: '#/components/schemas/Id'}
-        dueAt: {anyOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]}
-        strategyVersionId: {$ref: '#/components/schemas/Id'}
-        expectedEvidence: {$ref: '#/components/schemas/Explanation'}
-        state: {$ref: '#/components/schemas/ActionState'}
-        revision: {$ref: '#/components/schemas/Revision'}
-        path: {$ref: '#/components/schemas/SitePath'}
-    ActionPage:
-      type: object
-      additionalProperties: false
-      required: [items, nextCursor]
-      properties:
-        items: {type: array, items: {$ref: '#/components/schemas/Action'}}
-        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
-    ActionUpdateInput:
-      type: object
-      additionalProperties: false
-      required: [expectedRevision, state, note, evidence]
-      properties:
-        expectedRevision: {$ref: '#/components/schemas/Revision'}
-        state: {$ref: '#/components/schemas/ActionState'}
         note: {$ref: '#/components/schemas/Explanation'}
         evidence: {type: array, items: {$ref: '#/components/schemas/TargetRef'}, maxItems: 25}
-    ActionUpdate:
+    ProgressUpdate:
       type: object
       additionalProperties: false
-      required: [id, action, note, evidence, actorId, recordedAt]
+      required: [id, documentId, documentType, versionId, title, note, evidence, actorId, sponsorId, recordedAt, path, citationUri]
       properties:
         id: {$ref: '#/components/schemas/Id'}
-        action: {$ref: '#/components/schemas/Action'}
+        documentId: {$ref: '#/components/schemas/Id'}
+        documentType: {type: string, enum: [goal, strategy]}
+        versionId: {$ref: '#/components/schemas/Id'}
+        title: {$ref: '#/components/schemas/ShortText'}
         note: {$ref: '#/components/schemas/Explanation'}
         evidence: {type: array, items: {$ref: '#/components/schemas/TargetRef'}}
         actorId: {$ref: '#/components/schemas/Id'}
+        sponsorId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
         recordedAt: {$ref: '#/components/schemas/Timestamp'}
-    ActionUpdatePage:
+        path:
+          $ref: '#/components/schemas/SitePath'
+          description: Opens the exact update in Strategy progress or the goal reader's Updates view.
+        citationUri: {$ref: '#/components/schemas/ResourceUri'}
+    ProgressUpdatePage:
       type: object
       additionalProperties: false
       required: [items, nextCursor]
       properties:
-        items: {type: array, items: {$ref: '#/components/schemas/ActionUpdate'}}
+        items: {type: array, items: {$ref: '#/components/schemas/ProgressUpdate'}}
         nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
     StrategyProgressPage:
       type: object
       additionalProperties: false
       required: [items, nextCursor]
       properties:
-        items: {type: array, items: {oneOf: [{$ref: '#/components/schemas/Measure'}, {$ref: '#/components/schemas/Action'}]}}
+        items: {type: array, items: {$ref: '#/components/schemas/Measure'}}
         nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
     AgentGrantInput:
       type: object
@@ -5033,7 +4962,7 @@ components:
       additionalProperties: false
       required: [kind, id]
       properties:
-        kind: {type: string, enum: [document, proposal, decision, ballot, argument, publication, measure, action,
+        kind: {type: string, enum: [document, proposal, decision, ballot, argument, publication, measure, observation, progress_update,
             membership, invitation, representation, authority_grant, agent_grant, identity_connection, argument_comment]}
         id: {$ref: '#/components/schemas/Id'}
         versionId: {$ref: '#/components/schemas/Id'}
