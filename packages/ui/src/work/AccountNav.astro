@@ -1,6 +1,9 @@
 ---
 import { sitePath } from '../../../contracts/src/site.ts';
-const links = [['account', 'Overview'], ['membership-request', 'Membership'], ['invitations', 'Invitations']];
+interface Props { agents?: boolean }
+const { agents } = Astro.props;
+const links = [['account', 'Overview'], ['membership-request', 'Membership'], ['invitations', 'Invitations'],
+  ...(agents ? [['agent-grants', 'Agent grants']] : [])];
 ---
 <nav class="account-nav" aria-label="Account">
   {links.map(([id, label]) => <a href={sitePath(id)} aria-current={Astro.url.pathname === sitePath(id) ? 'page' : undefined}>{label}</a>)}

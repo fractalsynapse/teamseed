@@ -37,3 +37,14 @@ sh tests/acceptance/export-recovery.sh
 ```
 
 The browser suite runs desktop and mobile Chromium profiles against the assembled stack. The HTTP suite contacts the real Hono, Keycloak, and MCP listeners. The integration tests run inside Compose against its PostgreSQL database. The lifecycle test retains the acceptance volume, then creates and removes a separate disposable project to verify a migration failure rolls back and prevents startup. Its fault scenario uses loopback ports `14321` and `18082`. The export recovery test uses its own disposable project on ports `14323` and `18083`, seeds a pack over 2 MiB, and checks saved bytes across HTTP, MCP, a restart, and artifact restoration. If acceptance uses non-default addresses, set `TEAMSEED_ACCEPTANCE_ORIGIN`, `TEAMSEED_ACCEPTANCE_ISSUER`, and `TEAMSEED_ACCEPTANCE_MAIL` to match the stack. [Implementation evidence](checklist.md#evidence-and-handoffs)
+
+## Verify scoped administration
+
+Use a fresh acceptance project for the full browser suite so the invitation starts with an applicant awaiting admission. Then run the two isolated authority and identity mutation checks sequentially. They temporarily change the supplier’s team access and Platfolio sign-in availability for that test project.
+
+```sh
+TEAMSEED_ADMIN_MUTATIONS=1 npx playwright test membership.spec.ts --grep 'authority grant' --project desktop
+TEAMSEED_IDENTITY_MUTATIONS=1 npx playwright test identity-connection.spec.ts --project desktop
+```
+
+The sandbox clients exercise the implementation fixtures. The separate sponsored API and MCP clients use distinct resource audiences and require an active Teamseed grant from an authorized sponsor. Grant records contain scope, targets, and expiry. The brief contains the endpoint and grant reference. Keycloak issues the independent access token. [Authority contract](../packages/access/specs/authority.yaml) · [Agent grants contract](../packages/access/specs/agent-grants.yaml)

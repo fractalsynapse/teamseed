@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import type { Principal } from '../../access/src/principal.ts';
 import { scopedCapability } from '../../access/src/authority.ts';
+import { requireActiveGrant, selectRecordAuthority } from '../../access/src/agent-grants.ts';
 import { sitePath } from '../../contracts/src/site.ts';
 import { commitIntent, type Json } from '../../runtime/src/idempotency.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
@@ -38,21 +39,23 @@ export async function createBook(pool: Pool, principal: Principal, input: NewBoo
   const title = input.title.trim();
   const teamId = input.teamId ?? null;
   const visibility = input.visibility ?? 'organization';
+  const grant = selectRecordAuthority(principal, 'knowledge:draft', '', teamId, visibility);
   return commitIntent(pool, {
     workspaceId: principal.workspaceId, actorId: principal.id, operationId: 'createDocument', targetId: teamId ?? principal.workspaceId,
     idempotencyKey, normalizedInput: { ...input, teamId, visibility, title },
   }, {
-    async authorize() {
+    async authorize(transaction) {
       if (teamId && !principal.teamIds.includes(teamId)) throw unavailableRecord();
       if (!scopedCapability(principal, 'knowledge:draft', teamId)) throw unavailableRecord();
+      await requireActiveGrant(transaction, principal, grant);
       if (!title || (visibility === 'team' && !teamId)) throw invalidDraft('Enter a title and choose a team for team-only access.');
     },
     async execute(transaction) {
       const id = `doc_${randomUUID()}`;
       await transaction.query(`
-        INSERT INTO governance_books (id, workspace_id, document_type, title, team_id, visibility)
-        VALUES ($1, $2, $3, $4, $5, $6)
-      `, [id, principal.workspaceId, input.type, title, teamId, visibility]);
+        INSERT INTO governance_books (id, workspace_id, document_type, title, team_id, visibility, grant_id, sponsor_id)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      `, [id, principal.workspaceId, input.type, title, teamId, visibility, grant?.id ?? null, grant?.sponsorId ?? null]);
       return { id, type: input.type, title, teamId, visibility, effectiveVersionId: null, path: sitePath('document', { documentId: id }) };
     },
   });
@@ -67,10 +70,11 @@ export async function createEdition(pool: Pool, principal: Principal, documentId
     } as Json,
   }, {
     async authorize(transaction, replay) {
-      const { rows: [target] } = await transaction.query<{ team_id: string | null }>(`
-        SELECT team_id FROM governance_books WHERE id = $1 AND workspace_id = $2 AND (visibility = 'organization' OR team_id = ANY($3::text[])) FOR UPDATE
+      const { rows: [target] } = await transaction.query<{ team_id: string | null; visibility: Book['visibility'] }>(`
+        SELECT team_id, visibility FROM governance_books WHERE id = $1 AND workspace_id = $2 AND (visibility = 'organization' OR team_id = ANY($3::text[])) FOR UPDATE
       `, [documentId, principal.workspaceId, principal.teamIds]);
       if (!target || !scopedCapability(principal, 'knowledge:draft', target.team_id)) throw unavailableRecord();
+      await requireActiveGrant(transaction, principal, selectRecordAuthority(principal, 'knowledge:draft', documentId, target.team_id, target.visibility));
       if (replay && typeof replay === 'object' && !Array.isArray(replay) && typeof replay.id === 'string') {
         const current = await readBooks(transaction, principal, new Date());
         const edition = current.exact(documentId, replay.id);
@@ -103,10 +107,11 @@ export async function createEdition(pool: Pool, principal: Principal, documentId
       };
       const number = (snapshot.history(documentId)[0]?.number ?? 0) + 1;
       const id = `ver_${randomUUID()}`;
+      const grant = selectRecordAuthority(principal, 'knowledge:draft', documentId, book.team_id, book.visibility);
       const { rows: [entry] } = await transaction.query(`
-        INSERT INTO governance_editions (id, document_id, number, parent_version_id, author_id, created_at, content)
-        VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *
-      `, [id, documentId, number, input.baseVersionId, principal.id, now, content]);
+        INSERT INTO governance_editions (id, document_id, number, parent_version_id, author_id, created_at, content, grant_id, sponsor_id)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *
+      `, [id, documentId, number, input.baseVersionId, principal.id, now, content, grant?.id ?? null, grant?.sponsorId ?? null]);
       return projectEdition(snapshot, book, { ...entry, effectiveAt: null, decisionId: null }) as Json;
     },
   });

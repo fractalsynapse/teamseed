@@ -1,0 +1,83 @@
+---
+import WorkspaceLayout from '../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
+import AccountNav from '../../../../../../packages/ui/src/work/AccountNav.astro';
+import { AgentGrantForm } from '../../../../../../packages/ui/src/work/AgentGrantForm';
+import { CopyBrief } from '../../../../../../packages/ui/src/work/CopyBrief';
+import { RecordCommand } from '../../../../../../packages/ui/src/work/RecordCommand';
+import '../../../../../../packages/ui/src/work/record-command.css';
+import { expandPath } from '../../../../../../packages/contracts/src/path.ts';
+import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
+import { csrfForRequest } from '../../../../../../packages/access/src/browser-sessions.ts';
+import type { listAgentGrants } from '../../../../../../packages/access/src/agent-grants.ts';
+import type { pageTeams } from '../../../../../../packages/workspace/src/teams.ts';
+import { workspaceEntry } from '../../../workspace-entry.ts';
+import { apiEndpoint, fetchOperation } from '../../../api-client.ts';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const entry = await workspaceEntry(Astro.request, Astro.url);
+if (entry.redirect) return Astro.redirect(entry.redirect);
+if (!entry.account?.capabilities.includes('agents:manage')) return Astro.rewrite('/404');
+const { account } = entry;
+const path = sitePath('agent-grants');
+const cursor = Astro.url.searchParams.get('cursor');
+const [response, teamsResponse] = await Promise.all([fetchOperation(Astro.request, 'listAgentGrants', {}, cursor ? new URLSearchParams({ cursor }) : undefined),
+  fetchOperation(Astro.request, 'listTeams')]);
+if (!response.ok || !teamsResponse.ok) return Astro.rewrite('/404');
+const grants: Awaited<ReturnType<typeof listAgentGrants>> = await response.json();
+const teams: Awaited<ReturnType<typeof pageTeams>> = await teamsResponse.json();
+const receipt = grants.items.find((grant) => grant.id === Astro.url.searchParams.get('grant'));
+const target = Astro.url.searchParams.get('documentId') ?? undefined;
+const csrf = csrfForRequest(Astro.request) ?? '';
+const scopeNames: Record<string, string> = { 'knowledge:read': 'Read documents', 'knowledge:draft': 'Draft revisions', 'knowledge:export': 'Export knowledge' };
+const expiresAt = (instant: string) => new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/New_York' }).format(new Date(instant));
+const brief = receipt ? [
+  `Connect to ${new URL('/mcp', Astro.url.origin)} as ${receipt.agentId}.`,
+  `Grant ${receipt.id} expires at ${receipt.expiresAt}.`,
+  `Permissions: ${receipt.scopes.map((scope) => scopeNames[scope] ?? scope).join(', ')}.`,
+  `Scope: ${receipt.teamId ?? (receipt.targetIds.join(', ') || 'authorized workspace records')}.`,
+  'Return exact citations and links to any draft for the sponsor to review.',
+].join('\n') : '';
+---
+<WorkspaceLayout title="Agent grants" displayName={account.displayName} capabilities={account.capabilities}>
+  <h1>Agent grants</h1>
+  <p>Manage what agents can access and do on your behalf.</p>
+  <AccountNav agents />
+  {receipt?.state === 'active' && <section class="grant-panel">
+    <h2>Grant created</h2>
+    <p>{receipt.agentId} · Expires {expiresAt(receipt.expiresAt)} ET</p>
+    <CopyBrief client:load brief={brief} />
+  </section>}
+  <details class="grant-panel" open={Boolean(target)}><summary>New grant</summary>
+    <AgentGrantForm client:load endpoint={apiEndpoint('createAgentGrant')} path={path} csrf={csrf} teams={teams.items}
+      draft={account.capabilities.includes('knowledge:draft')} exportKnowledge={account.capabilities.includes('knowledge:export')} target={target} />
+  </details>
+  {['Active grants', 'Previous grants'].map((label, index) => {
+    const items = grants.items.filter(({ state }) => (state === 'active') === (index === 0));
+    return <section class="grant-panel" aria-label={label}>
+      <h2>{label}</h2>
+      {items.length ? <ul>{items.map((grant) => <li>
+        <strong>{grant.agentId}</strong><span class="state">{grant.state}</span>
+        <p>{grant.scopes.map((scope) => scopeNames[scope] ?? scope).join(' · ')}</p>
+        <p>{grant.teamId ?? (grant.targetIds.join(', ') || 'Authorized workspace records')} · Expires {expiresAt(grant.expiresAt)} ET</p>
+        {grant.state === 'active' && <details><summary>Revoke</summary>
+          <RecordCommand client:load endpoint={expandPath(apiEndpoint('revokeAgentGrant'), { grantId: grant.id })}
+            csrf={csrf} input={{ expectedRevision: grant.revision }} next={path}
+            fields={[{ name: 'reason', label: 'Revocation reason', kind: 'textarea' }]} actions={[{ label: 'Revoke grant' }]} />
+        </details>}
+      </li>)}</ul> : <p>{index === 0 ? 'No active grants.' : 'No previous grants.'}</p>}
+    </section>;
+  })}
+  {grants.nextCursor && <p><a href={`${path}?${new URLSearchParams({ cursor: grants.nextCursor })}`}>Next page</a></p>}
+</WorkspaceLayout>
+
+<style>
+  .grant-panel { margin-bottom: 16px; background: var(--surface); border: 1px solid var(--divider); border-radius: 10px; padding: clamp(16px, 2.5vw, 24px); }
+  .grant-panel h2 { margin-top: 0; }
+  .grant-panel :global(.record-command) { max-width: 640px; }
+  ul { list-style: none; padding: 0; }
+  li { border-block-start: 1px solid var(--divider); padding: 14px 0; }
+  p { color: var(--secondary); overflow-wrap: anywhere; }
+  li p { margin: 4px 0; }
+  summary { padding: 8px 0; cursor: pointer; color: var(--link); font-weight: 650; }
+  .state { margin-inline-start: 12px; background: var(--positive-tint); border-radius: 4px; padding: 3px 8px; font-size: .85rem; }
+</style>

@@ -1,6 +1,7 @@
 import type { Pool } from 'pg';
 import type { Principal } from '../../access/src/principal.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
+import { selectRecordAuthority } from '../../access/src/agent-grants.ts';
 
 export type DocumentType = 'purpose' | 'objective' | 'goal' | 'bylaw' | 'strategy' | 'policy' | 'guide' | 'report';
 export type MeasureTarget = { measureId: string; target: string };
@@ -53,6 +54,7 @@ export async function readBooks(pool: Pick<Pool, 'query'>, principal: Principal,
   const books = new Map<string, Book>();
   const editions = new Map<string, Edition[]>();
   for (const row of rows) {
+    if (principal.grants && !selectRecordAuthority(principal, principal.operationCapability ?? 'knowledge:read', row.book.id, row.book.team_id, row.book.visibility)) continue;
     books.set(row.book.id, row.book);
     if (!row.edition) continue;
     const history = editions.get(row.book.id) ?? [];

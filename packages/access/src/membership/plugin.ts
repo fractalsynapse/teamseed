@@ -4,6 +4,7 @@ import type { OperationInput } from '../../../runtime/src/operations.ts';
 import type { Principal } from '../principal.ts';
 import { createAuthorityGrant, listAuthorityGrants, revokeAuthorityGrant } from '../authority.ts';
 import { changeIdentityConnection, listIdentityConnections } from '../identity-connections.ts';
+import { createAgentGrant, listAgentGrants, revokeAgentGrant } from '../agent-grants.ts';
 import { acceptInvitation, createInvitation, getInvitation, listInvitations, revokeInvitation } from './invitations.ts';
 import { decideMembership, listMemberships, membershipById, projectMembership } from './memberships.ts';
 import { createRepresentation, listRepresentations, revokeRepresentation } from './representations.ts';
@@ -40,5 +41,8 @@ export const membershipPlugin = {
     const identityChanges = ['saveIdentityConnection', 'verifyIdentityConnection', 'disableIdentityConnection'] as const;
     for (const operation of identityChanges) register(operation, ({ path, body }, actor, _now, key) =>
       changeIdentityConnection(pool, actor, String(path.connectionId), { operation, settings: body } as Parameters<typeof changeIdentityConnection>[3], key));
+    register('listAgentGrants', ({ query }, actor, now) => listAgentGrants(pool, actor, query, now));
+    register('createAgentGrant', ({ body }, actor, now, key) => createAgentGrant(pool, actor, body as Parameters<typeof createAgentGrant>[2], key, now));
+    register('revokeAgentGrant', ({ path, body }, actor, now, key) => revokeAgentGrant(pool, actor, String(path.grantId), body as Parameters<typeof revokeAgentGrant>[3], key, now));
   },
 };

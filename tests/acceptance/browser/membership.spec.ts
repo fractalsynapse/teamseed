@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { apiEndpoint } from '../../../apps/web/src/api-client.ts';
 import { expandPath } from '../../../packages/contracts/src/path.ts';
 import { randomUUID } from 'node:crypto';
+import { endpoint, sandboxMcpClient, sponsoredToken } from '../live-clients.ts';
 import { signIn } from './sign-in.ts';
 
 test('an admitted investor sees their organization membership in Account and Membership', async ({ page }) => {
@@ -46,11 +47,34 @@ test('an authority grant opens only the named team and revocation removes that a
       data: { title: 'Outside the team', type: 'guide' },
     });
     expect(outOfScope.status()).toBe(404);
+    const created = await supplier.request.post(apiEndpoint('createAgentGrant'), {
+      headers: { 'Idempotency-Key': randomUUID(), 'X-CSRF-Token': csrf },
+      data: { agentId: 'sponsored-drafter', teamId: 'team_operations', targetIds: ['doc_supplier_review_handoff'],
+        scopes: ['knowledge:read'], expiresAt: new Date(Date.now() + 30 * 60_000).toISOString() },
+    });
+    expect(created.status()).toBe(201);
+    const grant = await created.json();
+    const token = await sponsoredToken('mcp');
+    const { client, transport } = sandboxMcpClient(token);
+    try {
+      await client.connect(transport);
+      const read = await client.callTool({ name: 'teamseed_get_document_version', arguments: {
+        documentId: 'doc_supplier_review_handoff', versionId: 'ver_supplier_review_handoff_1',
+      } });
+      expect(read.structuredContent).toMatchObject({ ok: true, result: { id: 'ver_supplier_review_handoff_1' } });
+    } finally {
+      await client.close();
+    }
     await page.getByText('Revoke authority grant', { exact: true }).first().click();
     await page.getByLabel('Revocation reason').first().fill('The scoped work is complete.');
     await page.getByRole('button', { name: 'Revoke grant' }).first().click();
     await expect(page.getByText('Operations · revoked')).toBeVisible();
     expect((await supplier.request.get(teamPath)).status()).toBe(404);
+    expect((await fetch(endpoint, { method: 'POST', headers: { Authorization: `Bearer ${token}` } })).status).toBe(401);
+    const revokedGrant = await supplier.request.post(expandPath(apiEndpoint('revokeAgentGrant'), { grantId: grant.id }), {
+      headers: { 'Idempotency-Key': randomUUID(), 'X-CSRF-Token': csrf }, data: { expectedRevision: grant.revision, reason: 'Complete fixture cleanup.' },
+    });
+    expect(revokedGrant.status()).toBe(200);
   } finally {
     await supplier.close();
   }

@@ -52,7 +52,8 @@ export function createOperations(contracts: ApprovedContracts) {
           throw new OperationProblem(403, 'not_authorized', 'The browser proof is invalid.');
         }
       }
-      const result = await handle(input, principal);
+      const scoped = principal?.grants ? { ...principal, operationCapability: policy.capability } : principal;
+      const result = await handle(input, scoped);
       if (method.validateResult && !method.validateResult(result)) {
         console.error('An operation returned a result outside its approved contract.', id, method.validateResult.errors);
         throw new OperationProblem(503, 'unavailable', 'This capability is unavailable.');

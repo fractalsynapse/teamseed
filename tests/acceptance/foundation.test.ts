@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { endpoint, issuer, origin, sandboxMcpClient, sandboxToken } from './live-clients.ts';
+import { clientCredentialsToken, endpoint, issuer, origin, sandboxMcpClient, sandboxToken } from './live-clients.ts';
 
 test('Compose reports ready after migrations, fixtures and OIDC discovery', async () => {
   const health = await fetch(new URL('/readyz', origin));
@@ -52,4 +52,12 @@ test('MCP rejects a real API-audience token, browser cookies alone, and untruste
     assert.equal((await fetch(endpoint, { method: 'POST', headers })).status, 401);
   }
   assert.equal((await fetch(endpoint, { method: 'POST', headers: { Origin: 'https://unknown.example.invalid' } })).status, 403);
+});
+
+test('the live MCP gateway rejects a matching audience and client ID signed by the upstream realm', async () => {
+  const upstream = new URL('/realms/platfolio-local', issuer);
+  const token = await clientCredentialsToken(upstream, 'teamseed-sponsored-mcp',
+    process.env.TEAMSEED_ACCEPTANCE_FOREIGN_ISSUER_SECRET ?? 'local-foreign-issuer-fixture');
+  const response = await fetch(endpoint, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+  assert.equal(response.status, 401);
 });

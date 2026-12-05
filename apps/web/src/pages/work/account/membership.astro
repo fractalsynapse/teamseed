@@ -14,7 +14,7 @@ const awaiting = account.memberships.some((membership) => membership.class === '
 ---
 <WorkspaceLayout title="Membership" displayName={account.displayName} capabilities={account.capabilities}>
   <h1>Membership</h1>
-  <AccountNav />
+  <AccountNav agents={account.capabilities.includes('agents:manage')} />
   {awaiting && <section class="admission" aria-label="Admission status">
     <h2>{Astro.url.searchParams.get('accepted') === '1' ? 'Invitation accepted' : 'Awaiting admission'}</h2>
     <p>Check this page for the investor admission outcome.</p>

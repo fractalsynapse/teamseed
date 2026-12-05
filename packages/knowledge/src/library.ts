@@ -61,7 +61,7 @@ async function pageResults<T extends PagePosition>(pool: Pool, principal: Princi
   const limit = query.limit ?? 30;
   const scope = JSON.stringify([
     principal.id, principal.kind, principal.workspaceId, [...principal.teamIds].sort(), query.q ?? null, [...(query.types ?? [])].sort(),
-    query.edition ?? 'effective', query.teamId ?? null, query.objectiveId ?? null, query.goalId ?? null, limit, scopeName,
+    query.edition ?? 'effective', query.teamId ?? null, query.objectiveId ?? null, query.goalId ?? null, limit, scopeName, principal.grants ?? null,
   ]);
   const cursor = listCursor(workspace.signing_key, scope);
   const after = query.cursor ? cursor.decode(query.cursor) : undefined;

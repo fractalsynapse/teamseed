@@ -88,6 +88,28 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "teamseed-sponsored-mcp",
+      "publicClient": false,
+      "secret": "${TEAMSEED_SPONSORED_MCP_SECRET}",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "attributes": { "access.token.lifespan": "180" },
+      "protocolMappers": [{ "name": "Teamseed sponsored MCP audience", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper",
+        "config": { "included.custom.audience": "${TEAMSEED_ORIGIN}/mcp", "access.token.claim": "true", "id.token.claim": "false" } }]
+    },
+    {
+      "clientId": "teamseed-sponsored-api",
+      "publicClient": false,
+      "secret": "${TEAMSEED_SPONSORED_API_SECRET}",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "attributes": { "access.token.lifespan": "180" },
+      "protocolMappers": [{ "name": "Teamseed sponsored HTTP API audience", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper",
+        "config": { "included.custom.audience": "${TEAMSEED_ORIGIN}/api/v1", "access.token.claim": "true", "id.token.claim": "false" } }]
     }
   ],
   "users": [

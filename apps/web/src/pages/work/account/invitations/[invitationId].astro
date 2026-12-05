@@ -23,7 +23,7 @@ const { account } = entry;
 ---
 <WorkspaceLayout title="Review invitation" displayName={account.displayName} capabilities={account.capabilities}>
   <h1>Review invitation</h1>
-  <AccountNav />
+  <AccountNav agents={account.capabilities.includes('agents:manage')} />
   <section class="invitation" aria-labelledby="invitation-heading">
     <h2 id="invitation-heading">Investor invitation</h2>
     <p>{invitation.state === 'pending' ? 'Fractal Synapse invites you to continue the investor admission process.'

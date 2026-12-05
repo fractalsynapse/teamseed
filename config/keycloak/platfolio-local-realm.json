@@ -13,6 +13,16 @@
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
       "redirectUris": ["${TEAMSEED_KEYCLOAK_ORIGIN}/realms/teamseed/broker/platfolio/endpoint"]
+    },
+    {
+      "clientId": "teamseed-sponsored-mcp",
+      "publicClient": false,
+      "secret": "${TEAMSEED_FOREIGN_ISSUER_SECRET}",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [{ "name": "Foreign issuer acceptance audience", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper",
+        "config": { "included.custom.audience": "${TEAMSEED_ORIGIN}/mcp", "access.token.claim": "true", "id.token.claim": "false" } }]
     }
   ],
   "users": [
