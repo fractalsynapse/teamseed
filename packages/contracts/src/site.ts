@@ -1,4 +1,5 @@
 import { readApprovedFile } from './files.ts';
+import { expandPath } from './path.ts';
 import type { SiteRoute } from './approved.ts';
 
 const { routes: routeTable } = readApprovedFile<{ routes: Record<string, SiteRoute> }>('sitemap.yaml');
@@ -6,11 +7,7 @@ const { routes: routeTable } = readApprovedFile<{ routes: Record<string, SiteRou
 export function sitePath(id: string, parameters: Record<string, string> = {}) {
   const route = routeTable[id];
   if (!route) throw new Error(`Unknown sitemap route ${id}.`);
-  return route.path.replace(/\{([^}]+)\}/g, (_, name: string) => {
-    const value = parameters[name];
-    if (!value || value === '.' || value === '..') throw new Error(`Missing or invalid parameter ${name} for ${id}.`);
-    return encodeURIComponent(value);
-  });
+  return expandPath(route.path, parameters);
 }
 
 export const publicPageLinks = ['what-we-do', 'purpose', 'cooperative', 'public-record'].map((id) => ({

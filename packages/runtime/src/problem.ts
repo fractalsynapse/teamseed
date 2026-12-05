@@ -2,16 +2,18 @@ type ProblemCode = 'invalid_request' | 'invalid_input' | 'unauthenticated' | 'no
   'version_conflict' | 'transition_conflict' | 'idempotency_conflict' | 'rate_limited' | 'unavailable';
 
 export class OperationProblem extends Error {
-  constructor(readonlyStatus: number, problemCode: ProblemCode, message: string) {
+  constructor(status: number, code: ProblemCode, message: string, details?: { currentVersionId: string }) {
     super(message);
-    this.status = readonlyStatus;
-    this.code = problemCode;
+    this.status = status;
+    this.code = code;
+    this.details = details;
   }
 
   readonly status: number;
   readonly code: ProblemCode;
+  readonly details?: { currentVersionId: string };
 
-  toJSON() { return { code: this.code, message: this.message }; }
+  toJSON() { return { code: this.code, message: this.message, ...(this.details ? { details: this.details } : {}) }; }
 }
 
 export function unavailableRecord() {

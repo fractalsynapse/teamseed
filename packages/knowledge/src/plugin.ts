@@ -1,6 +1,9 @@
 import type { Context } from 'cordis';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
 import { readBooks } from './books.ts';
+import { pageBooks } from './library.ts';
+import { createBook, createEdition } from './drafting.ts';
+import { compareEditions, readHistory } from './history.ts';
 import { projectBook, projectEdition, projectRelationships } from './projection.ts';
 
 export const knowledgePlugin = {
@@ -8,6 +11,26 @@ export const knowledgePlugin = {
   apply(ctx: Context) {
     const operations = ctx.teamseedOperations;
     const pool = ctx.teamseedPool;
+    ctx.effect(() => operations.register('listDocuments', async ({ query }, principal) => {
+      if (!principal) throw unavailableRecord();
+      return pageBooks(pool, principal, query, new Date());
+    }));
+    ctx.effect(() => operations.register('createDocument', async ({ body, header }, principal) => {
+      if (!principal) throw unavailableRecord();
+      return createBook(pool, principal, body as Parameters<typeof createBook>[2], String(header['Idempotency-Key']));
+    }));
+    ctx.effect(() => operations.register('createDocumentVersion', async ({ path, body, header }, principal) => {
+      if (!principal) throw unavailableRecord();
+      return createEdition(pool, principal, String(path.documentId), body as Parameters<typeof createEdition>[3], String(header['Idempotency-Key']));
+    }));
+    ctx.effect(() => operations.register('listDocumentVersions', async ({ path, query }, principal) => {
+      if (!principal) throw unavailableRecord();
+      return readHistory(pool, principal, String(path.documentId), Number(query.limit ?? 30), typeof query.cursor === 'string' ? query.cursor : undefined);
+    }));
+    ctx.effect(() => operations.register('compareDocumentVersions', async ({ path, query }, principal) => {
+      if (!principal) throw unavailableRecord();
+      return compareEditions(pool, principal, String(path.documentId), String(path.versionId), typeof query.baseVersionId === 'string' ? query.baseVersionId : undefined);
+    }));
     ctx.effect(() => operations.register('getDocumentVersion', async ({ path }, principal) => {
       if (!principal) throw unavailableRecord();
       const snapshot = await readBooks(pool, principal, new Date());

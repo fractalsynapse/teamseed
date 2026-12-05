@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { inTransaction } from './postgres.ts';
+import { OperationProblem } from './problem.ts';
 
-type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
+export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 type Intent = {
   workspaceId: string;
   actorId: string;
@@ -18,9 +19,9 @@ function canonicalize(value: Json): Json {
   return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonicalize(value[key])]));
 }
 
-export class IdempotencyConflict extends Error {
+export class IdempotencyConflict extends OperationProblem {
   override name = 'IdempotencyConflict';
-  readonly code = 'idempotency_conflict';
+  constructor(message: string) { super(409, 'idempotency_conflict', message); }
 }
 
 export async function commitIntent<Result extends Json>(pool: Pool, intent: Intent, actions: {

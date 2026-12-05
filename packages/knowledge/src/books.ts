@@ -40,7 +40,7 @@ export type Edition = {
 
 type BookRow = { book: Book; edition: Omit<Edition, 'effectiveAt' | 'decisionId'> | null; effective_at: Date | null; decision_id: string | null };
 
-export async function readBooks(pool: Pool, principal: Principal, at: Date) {
+export async function readBooks(pool: Pick<Pool, 'query'>, principal: Principal, at: Date) {
   const { rows } = await pool.query<BookRow>(`
     SELECT to_jsonb(b) AS book, to_jsonb(e) AS edition, a.effective_at, a.decision_id
     FROM governance_books b

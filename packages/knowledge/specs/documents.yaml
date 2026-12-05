@@ -16,3 +16,17 @@ entries:
     operationId: getDocumentVersion
     result: The requested visible edition, its saved parent, and qualifying visible children.
     errors: An unknown or inaccessible book or edition produces the same unavailable result.
+  LibraryPage:
+    operationId: listDocuments
+    result: A title-ordered page of authorized cards with the relevant parent inside each card.
+    checks: Apply filters to the matching edition before paging. Bind nextCursor to the actor, visibility, and filters.
+  DraftIdentity:
+    operationId: createDocument
+    result: Stable document identity with no effective edition.
+  DraftVersion:
+    operationId: createDocumentVersion
+    result: Immutable candidate from the approved base, committed with its idempotency receipt.
+    checks: Validate parent scope and edition pins. Resolve structured strategy targets and their linked wording together.
+  VersionHistory:
+    bindings: [listDocumentVersions, compareDocumentVersions]
+    result: Authorized exact editions ordered newest first, or the selected comparison pair.

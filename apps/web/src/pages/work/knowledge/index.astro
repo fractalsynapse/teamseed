@@ -1,0 +1,74 @@
+---
+import WorkspaceLayout from '../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
+import BookCard from '../../../../../../packages/ui/src/work/BookCard.astro';
+import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
+import { loadLibraryPage } from '../../../library-page.ts';
+
+const page = await loadLibraryPage(Astro.request);
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+if (page.signIn) return Astro.redirect(page.signIn);
+if (page.unavailable) return Astro.rewrite('/404');
+const { filters, groups = [], objectives = [], goals = [], error } = page;
+const types = ['bylaw', 'purpose', 'objective', 'goal', 'strategy', 'guide', 'policy', 'report'];
+const editions = [['effective', 'In force'], ['draft', 'Draft'], ['historical', 'Historical'], ['any', 'All visible editions']];
+---
+<WorkspaceLayout title="Knowledge">
+  <header class="shelf-header">
+    <div><h1>Knowledge</h1><p>Find the official documents and working guides you can access.</p></div>
+    <a class="primary-action" href={sitePath('document-new')}>New document</a>
+  </header>
+
+  <form class="filters" action={sitePath('knowledge')}>
+    <label class="filter-search">Find a document <input name="q" type="search" value={filters?.get('q') ?? ''} placeholder="Search documents" maxlength="200" /></label>
+    <button class="primary-action" type="submit">Find documents</button>
+    <div class="filter-fields">
+      <div><label for="document-type">Document type</label><select id="document-type" name="types"><option value="">All document types</option>
+        {types.map((type) => <option value={type} selected={filters?.get('types') === type}>{type === 'bylaw' ? 'Bylaws' : type[0].toUpperCase() + type.slice(1)}</option>)}
+      </select></div>
+      <div><label for="document-edition">Document editions</label><select id="document-edition" name="edition">
+        {editions.map(([value, label]) => <option value={value} selected={(filters?.get('edition') ?? 'effective') === value}>{label}</option>)}
+      </select></div>
+      <div><label for="document-objective">Objective</label><select id="document-objective" name="objectiveId"><option value="">All visible objectives</option>
+        {objectives.map((item) => <option value={item.id} selected={filters?.get('objectiveId') === item.id}>{item.title}</option>)}
+      </select></div>
+      <div><label for="document-goal">Goal</label><select id="document-goal" name="goalId"><option value="">All visible goals</option>
+        {goals.map((item) => <option value={item.id} selected={filters?.get('goalId') === item.id}>{item.title}</option>)}
+      </select></div>
+    </div>
+  </form>
+
+  {error && <p role="status">{error} <a href={sitePath('knowledge')}>Reset filters</a></p>}
+  {groups.filter((group) => group.page.items.length > 0).map((group) => <section class="group" aria-label={group.label}>
+    <div class="group-heading"><h2>{group.label}</h2>{group.link && group.page.nextCursor && <a href={group.link}>View all {group.label.toLowerCase()} →</a>}</div>
+    <div class="book-grid">{group.page.items.map((item) => <BookCard item={item} />)}</div>
+  </section>)}
+  {!error && !groups.some((group) => group.page.items.length) && <p role="status">No documents match these filters. <a href={sitePath('knowledge')}>Reset filters</a></p>}
+  {(page.firstPage || page.nextPage) && <nav class="page-links" aria-label="Document pages">
+    {page.firstPage && <a href={page.firstPage}>First page</a>}
+    {page.nextPage && <a href={page.nextPage}>Next page</a>}
+  </nav>}
+</WorkspaceLayout>
+
+<style>
+  h1 { margin: 0; font-size: clamp(2.4rem, 4.5vw, 3.75rem); letter-spacing: -.04em; }
+  .shelf-header p { color: var(--secondary); margin-block: 8px 24px; }
+  .shelf-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .shelf-header a { margin-bottom: 14px; font-size: .875rem; }
+  .filters { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 10px; max-width: 920px; }
+  .filters label { display: grid; gap: 6px; min-width: 0; font-size: .875rem; font-weight: 650; }
+  .filters input, .filters select { min-height: 44px; width: 100%; min-width: 0; padding: 0 10px; background: var(--surface); color: var(--text); border: 1px solid var(--control-border); border-radius: 6px; font: inherit; font-weight: 400; }
+  .filters button { border: 0; font: inherit; font-weight: 650; cursor: pointer; }
+  .filter-fields { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .filter-fields > div { display: grid; align-content: end; gap: 6px; min-width: 0; }
+  .group, .page-links { margin-top: 28px; }
+  .group-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+  .group-heading h2 { margin: 0; font-size: 1.65rem; }
+  .group-heading a, .page-links a { font-size: .875rem; font-weight: 650; }
+  .book-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 255px), 1fr)); gap: 12px; }
+  .page-links { display: flex; gap: 24px; }
+  @media (max-width: 680px) {
+    .filters { grid-template-columns: 1fr; }
+    .filter-fields { grid-row: 2; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .filters button { justify-self: start; }
+  }
+</style>

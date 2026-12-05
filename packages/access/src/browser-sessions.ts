@@ -7,6 +7,18 @@ const sessionIdentifier = /^[A-Za-z0-9_-]{43}$/;
 const digest = (identifier: string) => createHash('sha256').update(identifier).digest('hex');
 const csrfFor = (identifier: string) => createHash('sha256').update(`teamseed-csrf\0${identifier}`).digest('base64url');
 
+function cookieIdentifier(cookies: string | null) {
+  const matches = cookies?.split(';').map((cookie) => cookie.trim()).filter((cookie) => cookie.startsWith(`${sessionCookie}=`));
+  if (matches?.length !== 1) return undefined;
+  const value = matches[0].slice(sessionCookie.length + 1);
+  return sessionIdentifier.test(value) ? value : undefined;
+}
+
+export function csrfForRequest(request: Request) {
+  const identifier = cookieIdentifier(request.headers.get('cookie'));
+  return identifier ? csrfFor(identifier) : undefined;
+}
+
 export function createBrowserSessions(pool: Pool, now: () => Date = () => new Date()) {
   return {
     async issue(participantId: string, expiresAt: Date) {
@@ -17,10 +29,8 @@ export function createBrowserSessions(pool: Pool, now: () => Date = () => new Da
       return { identifier, csrfToken: csrfFor(identifier), expiresAt };
     },
     async resolve(cookies: string | null) {
-      const matches = cookies?.split(';').map((cookie) => cookie.trim()).filter((cookie) => cookie.startsWith(`${sessionCookie}=`));
-      if (matches?.length !== 1) return null;
-      const identifier = matches[0].slice(sessionCookie.length + 1);
-      if (!sessionIdentifier.test(identifier)) return null;
+      const identifier = cookieIdentifier(cookies);
+      if (!identifier) return null;
 
       const { rows: [session] } = await pool.query<{ participant_id: string; expires_at: Date }>(`
         SELECT participant_id, expires_at FROM browser_sessions WHERE identifier_digest = $1 AND expires_at > $2

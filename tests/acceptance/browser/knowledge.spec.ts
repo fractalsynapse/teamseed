@@ -1,14 +1,74 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-test('an employee resumes an exact book after signing in', async ({ page }) => {
-  const exact = '/work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboarding_3';
-  await page.goto(exact);
+async function openAsEmployee(page: Page, path: string) {
+  await page.goto(path);
   await page.getByLabel('Username or email').fill('employee-author');
   await page.getByLabel('Password', { exact: true }).fill('local-employee-fixture');
   await page.getByRole('button', { name: 'Sign In' }).click();
-  await expect(page).toHaveURL(new RegExp(`${exact}$`));
+  await expect(page).toHaveURL(new RegExp(`${path}$`));
+}
+
+test('an employee resumes an exact book after signing in', async ({ page }) => {
+  const exact = '/work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboarding_3';
+  await openAsEmployee(page, exact);
   await expect(page.getByRole('heading', { level: 1, name: 'Supplier onboarding' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Onboarding commitment' })).toBeVisible();
   await expect(page.getByText(/15 business days/)).toBeVisible();
   await expect(page.getByRole('link', { name: 'Improve supplier participation' })).toHaveAttribute('href', /versions\/ver_improve_supplier_participation_1$/);
+});
+
+test('an employee filters a large shelf and follows the parent goal inside a card', async ({ page }) => {
+  await openAsEmployee(page, '/work/knowledge');
+  await expect(page.getByRole('heading', { name: 'Knowledge', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Goals', exact: true })).toBeVisible();
+  await page.getByLabel('Document type').selectOption('strategy');
+  await page.getByLabel('Goal', { exact: true }).selectOption('doc_improve_supplier_participation');
+  await page.getByRole('button', { name: 'Find documents' }).click();
+  const card = page.getByRole('article').filter({ has: page.getByRole('link', { name: 'Supplier onboarding', exact: true }) });
+  await expect(card.getByRole('link', { name: 'Improve supplier participation', exact: true })).toBeVisible();
+  await expect(page.getByText('Success criterion', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Next page' })).toBeVisible();
+  await card.getByRole('link', { name: 'Improve supplier participation', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Success criterion' })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByLabel('Goal', { exact: true })).toHaveValue('doc_improve_supplier_participation');
+});
+
+test('section editing keeps a revised target in step with the wording and comparison', async ({ page }) => {
+  const strategy = '/work/knowledge/doc_supplier_onboarding';
+  await openAsEmployee(page, `${strategy}/revise`);
+  await page.getByRole('combobox', { name: /Section to edit/ }).selectOption('1');
+  await page.getByText('Change draft target', { exact: true }).click();
+  await page.getByLabel('Proposed target in business days').fill('10');
+  await page.getByRole('button', { name: 'Apply to draft' }).click();
+  await expect(page.getByLabel('Section text')).toHaveValue(/10 business days/);
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page).toHaveURL(/\/versions\/ver_/);
+  await expect(page.getByText(/Strategy · Version \d+ · Draft/)).toBeVisible();
+  await page.getByRole('link', { name: 'Changes', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Onboarding commitment' })).toBeVisible();
+  await expect(page.locator('ins').filter({ hasText: '10' })).toBeVisible();
+  await expect(page.locator('del').filter({ hasText: '15' })).toBeVisible();
+  await page.getByRole('link', { name: 'Full document', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Record handling' })).toBeVisible();
+  await page.getByRole('link', { name: 'Versions', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Version history' })).toBeVisible();
+  await page.getByRole('link', { name: 'Version 3', exact: true }).click();
+  await expect(page.getByText(/15 business days/)).toBeVisible();
+});
+
+test('a new goal saves its criterion and exact objective with the first draft', async ({ page }) => {
+  await openAsEmployee(page, '/work/knowledge/new');
+  const title = `Acceptance goal ${Date.now()}`;
+  await page.getByRole('combobox', { name: /Document type/ }).selectOption('goal');
+  await page.getByLabel('Title', { exact: true }).fill(title);
+  await page.getByRole('combobox', { name: /Objective/ }).selectOption('doc_supplier_participation');
+  await page.getByLabel('Success criterion').fill('Applicants receive a named point of contact.');
+  await page.getByLabel('Section heading').fill('Commitment');
+  await page.getByLabel('Section text').fill('Publish an account of assistance for qualified suppliers.');
+  await page.getByLabel('Revision summary').fill('Create the goal and its criterion.');
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Success criterion' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Supplier participation', exact: true })).toHaveAttribute('href', /versions\/ver_supplier_participation_1$/);
 });

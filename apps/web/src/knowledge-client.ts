@@ -1,22 +1,27 @@
 import { loadContracts } from '../../../packages/contracts/src/approved.ts';
+import { expandPath } from '../../../packages/contracts/src/path.ts';
 import { sitePath } from '../../../packages/contracts/src/site.ts';
 import type { BookEdition } from '../../../packages/knowledge/src/projection.ts';
 
 const contracts = loadContracts();
 
-type Detail = {
+export type Detail = {
   document: { type: string; title: string };
   effectiveVersion: BookEdition | null;
   selectedVersion: BookEdition | null;
   ogsm?: BookEdition['ogsm'];
 };
 
-export async function fetchKnowledge(request: Request, id: string, parameters: Record<string, string>, query?: URLSearchParams) {
+export function knowledgeEndpoint(id: string) {
   const method = contracts.operations.get(id);
   if (!method) throw new Error(`Unknown Knowledge operation ${id}.`);
-  const path = method.path.replace(/\{([^}]+)\}/g, (_, name: string) => encodeURIComponent(parameters[name] ?? ''));
+  return `/api/v1${method.path}`;
+}
+
+export async function fetchKnowledge(request: Request, id: string, parameters: Record<string, string>, query?: URLSearchParams) {
+  const path = expandPath(knowledgeEndpoint(id), parameters);
   const internalOrigin = `http://127.0.0.1:${process.env.PORT ?? '4321'}`;
-  const url = new URL(`/api/v1${path}`, internalOrigin);
+  const url = new URL(path, internalOrigin);
   if (query) url.search = query.toString();
   return fetch(url, { headers: { Cookie: request.headers.get('cookie') ?? '' }, signal: request.signal });
 }

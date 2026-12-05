@@ -12,6 +12,7 @@ import { createLocalIdentity } from '../packages/access/src/local-identity.ts';
 import { createSandboxPrincipals, type SandboxPrincipals } from '../packages/access/src/principal.ts';
 import { loadContracts } from '../packages/contracts/src/approved.ts';
 import { knowledgePlugin } from '../packages/knowledge/src/plugin.ts';
+import { supplierFixture } from '../packages/knowledge/src/fixtures.ts';
 import { readLocalConfig, type LocalConfig } from '../packages/runtime/src/local-config.ts';
 import { createMounts, requireServices, type GatewayMounts } from '../packages/runtime/src/mounts.ts';
 import { createPool } from '../packages/runtime/src/postgres.ts';
@@ -31,18 +32,18 @@ const localServices = {
     const identity = createLocalIdentity(config);
     const mounts = createMounts();
     const pool = createPool();
+    const workspaceId = supplierFixture().workspace;
     ctx.effect(() => () => pool.end());
 
     async function checkDependencies() {
       const [, result] = await Promise.all([
         identity.checkDiscovery(),
-        pool.query<{ workspace_id: string }>('SELECT workspace_id FROM local_fixture_manifests ORDER BY workspace_id LIMIT 1'),
+        pool.query('SELECT 1 FROM local_fixture_manifests WHERE workspace_id = $1', [workspaceId]),
       ]);
       if (!result.rows[0]) throw new Error('The local fixture manifest is missing.');
-      return result.rows[0].workspace_id;
     }
 
-    const workspaceId = await checkDependencies();
+    await checkDependencies();
     ctx.provide('teamseedMounts', mounts);
     ctx.provide('teamseedPool', pool);
     ctx.provide('teamseedOperations', createOperations(loadContracts()));

@@ -13,16 +13,20 @@ function bookLink(book: Book, edition: Edition, exact: boolean) {
   };
 }
 
-function authoredParent(edition: Edition) {
-  return edition.content.links.find((link) => link.target.type === 'document' &&
-    (link.relation === 'serves_objective' || link.relation === 'serves_goal'))?.target;
+export function authoredParent(edition: Edition) {
+  const links = edition.content.links.filter((link) => link.target.type === 'document');
+  return (links.find((link) => link.relation === 'serves_goal') ?? links.find((link) => link.relation === 'serves_objective'))?.target;
+}
+
+function projectParent(snapshot: BookSnapshot, edition: Edition, exact: boolean) {
+  const pin = authoredParent(edition);
+  const parentBook = pin ? snapshot.books.get(pin.id) : undefined;
+  const parentVersion = pin && (exact && pin.versionId ? snapshot.exact(pin.id, pin.versionId) : !exact ? snapshot.effective(pin.id) : undefined);
+  return parentVersion && parentBook ? bookLink(parentBook, parentVersion, exact) : null;
 }
 
 export function projectRelationships(snapshot: BookSnapshot, edition: Edition, mode: 'current' | 'exact') {
   const exact = mode === 'exact';
-  const pin = authoredParent(edition);
-  const parentBook = pin ? snapshot.books.get(pin.id) : undefined;
-  const parentVersion = pin && (exact && pin.versionId ? snapshot.exact(pin.id, pin.versionId) : !exact ? snapshot.effective(pin.id) : undefined);
   const children = [];
   for (const child of snapshot.books.values()) {
     const childEdition = exact
@@ -35,13 +39,13 @@ export function projectRelationships(snapshot: BookSnapshot, edition: Edition, m
     if (childEdition && authoredParent(childEdition)?.id === edition.document_id) children.push(bookLink(child, childEdition, exact));
   }
   children.sort((left, right) => left.title.localeCompare(right.title) || left.documentId.localeCompare(right.documentId));
-  return { parent: parentVersion && parentBook ? bookLink(parentBook, parentVersion, exact) : null, children };
+  return { parent: projectParent(snapshot, edition, exact), children };
 }
 
 export function projectBook(snapshot: BookSnapshot, book: Book, selected?: Edition, mode: 'current' | 'exact' = 'current') {
   const effective = snapshot.effective(book.id);
   const selectedEdition = selected ?? effective;
-  const parent = selectedEdition ? projectRelationships(snapshot, selectedEdition, mode).parent : null;
+  const parent = selectedEdition ? projectParent(snapshot, selectedEdition, mode === 'exact') : null;
   return {
     id: book.id, type: book.document_type, title: selectedEdition?.content.title ?? book.title,
     teamId: book.team_id, visibility: book.visibility, effectiveVersionId: effective?.id ?? null, path: pathFor(book),

@@ -1,0 +1,163 @@
+import { useRef, useState, type FormEvent } from 'react';
+import { expandPath } from '../../../contracts/src/path.ts';
+import type { BookEdition } from '../../../knowledge/src/projection.ts';
+import type { MeasureTarget } from '../../../knowledge/src/books.ts';
+import { applyEditionTargets } from '../../../knowledge/src/targets.ts';
+import { bookSections, compareSections, joinBookSections, type BookSection } from './book-sections.ts';
+
+type ParentOption = { id: string; title: string; effectiveVersionId: string | null; type: string };
+type MeasureOption = { id: string; unit: string };
+type Props = {
+  current?: BookEdition;
+  type?: string;
+  parentOptions: ParentOption[];
+  measures: MeasureOption[];
+  csrf: string;
+  createPath: string;
+  versionPath: string;
+};
+
+export function DraftEditor({ current, type, parentOptions, measures, csrf, createPath, versionPath }: Props) {
+  const [title, setTitle] = useState(current?.title ?? '');
+  const [documentType, setType] = useState(type ?? '');
+  const [summary, setSummary] = useState(current?.summary ?? '');
+  const [criterion, setCriterion] = useState(current?.successCriterion ?? '');
+  const [parent, setParent] = useState(current?.ogsm?.parent?.documentId ?? '');
+  const [sections, setSections] = useState<BookSection[]>(() => bookSections(current?.bodyMarkdown ?? ''));
+  const [selected, setSelected] = useState(0);
+  const [targets, setTargets] = useState(current?.measureTargets ?? []);
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [recordId, setRecordId] = useState(current?.documentId);
+  const retries = useRef(new Map<string, string>());
+  const active = sections[selected];
+  const savedWording = joinBookSections(sections);
+  const changes = current ? compareSections(current.bodyMarkdown, savedWording) : [];
+  const parentType = documentType === 'goal' ? 'objective' : documentType === 'strategy' ? 'goal' : undefined;
+
+  function updateSection(values: Partial<BookSection>) {
+    setSections((items) => items.map((section, index) => index === selected ? { ...section, ...values } : section));
+  }
+
+  function addSection() {
+    setSelected(sections.length);
+    setSections((items) => [...items, { heading: '', level: 2, body: '' }]);
+  }
+
+  function moveSection(offset: number) {
+    const destination = selected + offset;
+    if (destination < 0 || destination >= sections.length) return;
+    const next = [...sections];
+    [next[selected], next[destination]] = [next[destination], next[selected]];
+    setSections(next);
+    setSelected(destination);
+  }
+
+  function updateTarget(change: MeasureTarget) {
+    setError('');
+    try {
+      const next = applyEditionTargets({ measureTargets: targets, bodyMarkdown: savedWording }, savedWording, [change], measures);
+      setTargets(next.measureTargets);
+      setSections(bookSections(next.bodyMarkdown));
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'The target could not be applied.');
+    }
+  }
+
+  async function write(path: string, body: object) {
+    const json = JSON.stringify(body);
+    const key = `${path}\n${json}`;
+    const idempotency = retries.current.get(key) ?? crypto.randomUUID();
+    retries.current.set(key, idempotency);
+    const response = await fetch(path, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotency, 'X-CSRF-Token': csrf }, body: json,
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.message ?? 'The draft could not be saved.');
+    return result;
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError('');
+    setSaving(true);
+    try {
+      if (!savedWording.trim()) throw new Error('Enter the text of the book.');
+      let id = recordId;
+      if (!id) {
+        const record = await write(createPath, { title, type: documentType });
+        id = String(record.id);
+        setRecordId(id);
+      }
+
+      const related = current?.links.filter((link) => link.relation !== 'serves_goal' && link.relation !== 'serves_objective') ?? [];
+      const selectedParent = parentOptions.find((option) => option.id === parent && option.type === parentType);
+      const links = selectedParent ? [...related, {
+        relation: parentType === 'objective' ? 'serves_objective' : 'serves_goal',
+        target: { type: 'document', id: selectedParent.id, versionId: current?.ogsm?.parent?.documentId === selectedParent.id
+          ? current.ogsm.parent.versionId : selectedParent.effectiveVersionId ?? undefined },
+      }] : related;
+      const result = await write(expandPath(versionPath, { documentId: id }), {
+        title, summary, baseVersionId: current?.id ?? null, bodyMarkdown: savedWording, links,
+        ...(documentType === 'goal' ? { successCriterion: criterion } : {}),
+        ...(targets.length ? { measureTargetChanges: targets } : {}),
+        ...(current?.votingRules ? { votingRules: current.votingRules } : {}),
+      });
+      window.location.assign(result.path);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'The draft could not be saved.');
+    } finally { setSaving(false); }
+  }
+
+  return <form className="draft-editor" onSubmit={save}>
+    <fieldset disabled={saving} className="draft-fields">
+      {!current && <label>Document type<select required value={documentType} disabled={Boolean(recordId)} onChange={(event) => { setType(event.target.value); setParent(''); }}>
+        <option value="">Choose a document type</option>
+        {['purpose', 'objective', 'goal', 'bylaw', 'strategy', 'policy', 'guide', 'report'].map((item) => <option key={item} value={item}>{item[0].toUpperCase() + item.slice(1)}</option>)}
+      </select></label>}
+      <label>Title<input required maxLength={240} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
+      {parentType && <label>{parentType === 'goal' ? 'Goal' : 'Objective'}<select required value={parent} onChange={(event) => setParent(event.target.value)}>
+        <option value="">Choose a {parentType}</option>
+        {parentOptions.filter((option) => option.type === parentType).map((option) => <option key={option.id} value={option.id}>{option.title}</option>)}
+      </select></label>}
+      {documentType === 'goal' && <label>Success criterion<textarea required maxLength={8000} value={criterion} onChange={(event) => setCriterion(event.target.value)} /></label>}
+      <h2>Document text</h2>
+      <div className="section-tools">
+        <label>Section to edit<select value={selected} onChange={(event) => setSelected(Number(event.target.value))}>
+          {sections.map((section, index) => <option key={index} value={index}>{index + 1}. {section.heading || (index === 0 ? 'Introduction' : 'Untitled section')}</option>)}
+        </select></label>
+        <details><summary>Section actions</summary>
+          <button type="button" onClick={addSection}>Add section</button>
+          <button type="button" disabled={selected === 0} onClick={() => moveSection(-1)}>Move earlier</button>
+          <button type="button" disabled={selected === sections.length - 1} onClick={() => moveSection(1)}>Move later</button>
+          <button type="button" disabled={sections.length === 1} onClick={() => {
+            setSections(sections.filter((_, index) => index !== selected));
+            setSelected(Math.max(0, selected - 1));
+          }}>Remove section</button>
+        </details>
+      </div>
+      <label>Section heading<input value={active.heading} onChange={(event) => updateSection({ heading: event.target.value })} /></label>
+      <label>Section text<textarea rows={7} value={active.body} onChange={(event) => updateSection({ body: event.target.value })} /></label>
+      {targets.map((target) => <details className="draft-target" key={target.measureId}>
+        <summary>Change draft target</summary>
+        <TargetField target={target} unit={measures.find((item) => item.id === target.measureId)?.unit} apply={updateTarget} />
+      </details>)}
+      <label>Revision summary<textarea required rows={3} maxLength={8000} value={summary} onChange={(event) => setSummary(event.target.value)} /></label>
+    </fieldset>
+    <aside className="draft-review">
+      {current && <><h2>Changes from v{current.number}</h2>
+        {changes.length ? <ul>{changes.map((item, index) => <li key={index}>{item.label} <strong>{item.kind}</strong></li>)}</ul> : <p>Text changes appear here as you edit.</p>}
+      </>}
+      {error && <p role="alert">{error}</p>}
+      <button className="primary-action" disabled={saving} type="submit">{saving ? 'Saving…' : 'Save draft'}</button>
+    </aside>
+  </form>;
+}
+
+function TargetField({ target, unit, apply }: { target: MeasureTarget; unit?: string; apply: (target: MeasureTarget) => void }) {
+  const [proposed, setProposed] = useState(target.target);
+  return <div className="target-field">
+    <label>Proposed target{unit && ` in ${unit}`}<input inputMode="decimal" value={proposed} onChange={(event) => setProposed(event.target.value)} /></label>
+    <button type="button" className="primary-action" disabled={!/^-?(0|[1-9]\d{0,17})(\.\d{1,9})?$/.test(proposed)} onClick={() => apply({ ...target, target: proposed })}>Apply to draft</button>
+  </div>;
+}

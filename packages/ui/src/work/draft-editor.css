@@ -1,0 +1,19 @@
+.draft-editor { display: grid; grid-template-columns: minmax(0, 3fr) minmax(240px, 2fr); gap: 16px; align-items: start; }
+.draft-fields, .draft-review { display: grid; gap: 14px; padding: clamp(16px, 2.2vw, 24px); border: 1px solid var(--divider); background: var(--surface); border-radius: 10px; }
+.draft-fields { min-width: 0; margin: 0; }
+.draft-editor h2, .draft-editor p, .draft-editor ul { margin: 0; }
+.draft-editor label { display: grid; gap: 6px; font-size: .875rem; font-weight: 650; }
+.draft-editor select, .draft-editor input, .draft-editor textarea { width: 100%; min-width: 0; min-height: 44px; padding: 8px 10px; font: inherit; font-weight: 400; color: var(--text); background: var(--surface); border: 1px solid var(--control-border); border-radius: 6px; }
+.draft-editor textarea { resize: vertical; line-height: 1.55; }
+.draft-editor button { min-height: 44px; cursor: pointer; font: inherit; }
+.draft-editor .primary-action { justify-self: start; border: 0; }
+.draft-editor button:disabled { cursor: default; opacity: .65; }
+.section-tools { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px; }
+.section-tools details { padding-top: 9px; }
+.section-tools summary, .draft-target summary { cursor: pointer; font-weight: 650; }
+.section-tools button { display: block; min-height: 36px; color: var(--link); background: transparent; border: 0; text-align: start; }
+.draft-target { padding: 16px; background: var(--positive-tint); border-radius: 6px; }
+.target-field { display: grid; justify-items: start; gap: 10px; margin-top: 12px; }
+.draft-review li { display: flex; justify-content: space-between; gap: 8px; padding: 10px 0; border-top: 1px solid var(--divider); }
+.draft-review li strong { color: var(--link); font-size: .8rem; }
+@media (max-width: 850px) { .draft-editor { grid-template-columns: minmax(0, 1fr); } }

@@ -1,0 +1,10 @@
+---
+import DraftPage from '../../../../../../../packages/ui/src/work/DraftPage.astro';
+import { loadDraftPage } from '../../../../draft-page.ts';
+
+const result = await loadDraftPage(Astro.request, Astro.params.documentId);
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+if (result.signIn) return Astro.redirect(result.signIn);
+if (!result.editor?.current) return Astro.rewrite('/404');
+---
+<DraftPage title="Propose revision" editor={result.editor} />

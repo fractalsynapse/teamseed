@@ -1,5 +1,6 @@
 {
   "workspace": "ws_fractal_synapse",
+  "extraStrategies": 36,
   "clock": {
     "beforeEffectiveness": "2027-01-15T11:59:59Z",
     "effectiveAt": "2027-01-15T12:00:00Z",

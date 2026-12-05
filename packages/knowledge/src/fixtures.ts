@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { readFileSync } from 'node:fs';
 import type { DocumentType, EditionContent } from './books.ts';
 
 type SourceBook = { id: string; title: string; versionId: string };
@@ -9,20 +10,26 @@ export type SupplierFixture = {
     goal: SourceBook;
     strategy: { id: string; title: string; governingEdition: { id: string; target: number } };
   };
-  measure: { id: string };
+  measure: { id: string; unit: string };
+  extraStrategies: number;
 };
+
+export function supplierFixture(): SupplierFixture {
+  return JSON.parse(readFileSync(new URL('../../../fixtures/supplier-onboarding.json', import.meta.url), 'utf8'));
+}
 
 export async function seedSupplierBooks(client: PoolClient, fixture: SupplierFixture) {
   const { objective, goal, strategy } = fixture.documents;
   const strategyVersion = strategy.governingEdition;
+  await client.query('INSERT INTO library_cursor_keys (workspace_id) VALUES ($1) ON CONFLICT (workspace_id) DO NOTHING', [fixture.workspace]);
 
-  async function seed(book: { id: string; title: string }, version: { id: string; number: number; effectiveAt: string; parentVersionId?: string },
+  async function seed(book: { id: string; title: string; teamId?: string }, version: { id: string; number: number; effectiveAt: string; parentVersionId?: string },
     type: DocumentType, data: Omit<EditionContent, 'title' | 'measureTargets'> & { measureTargets?: EditionContent['measureTargets'] }) {
     const content: EditionContent = { title: book.title, measureTargets: [], ...data };
     await client.query(`
-      INSERT INTO governance_books (id, workspace_id, document_type, title, visibility)
-      VALUES ($1, $2, $3, $4, 'organization') ON CONFLICT (id) DO NOTHING
-    `, [book.id, fixture.workspace, type, book.title]);
+      INSERT INTO governance_books (id, workspace_id, document_type, title, team_id, visibility)
+      VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (id) DO NOTHING
+    `, [book.id, fixture.workspace, type, book.title, book.teamId ?? null, book.teamId ? 'team' : 'organization']);
     await client.query(`
       INSERT INTO governance_editions (id, document_id, number, parent_version_id, author_id, created_at, content)
       VALUES ($1, $2, $3, $4, 'employee-author', $5, $6) ON CONFLICT (id) DO NOTHING
@@ -64,4 +71,33 @@ export async function seedSupplierBooks(client: PoolClient, fixture: SupplierFix
       '## Record handling\n\nKeep application materials with the review record and restrict access to authorized participants.',
     ].join('\n\n'),
   });
+  await client.query(`
+    INSERT INTO strategy_measures (id, document_id, title, unit) VALUES ($1, $2, 'Application review time', $3)
+    ON CONFLICT (id) DO NOTHING
+  `, [fixture.measure.id, strategy.id, fixture.measure.unit]);
+
+  const adoptedAt = '2026-11-01T12:00:00Z';
+  await seed({ id: 'doc_public_benefit', title: 'Public benefit' }, { id: 'ver_public_benefit_1', number: 1, effectiveAt: adoptedAt }, 'objective', {
+    summary: 'Promote computing that benefits its communities.', links: [],
+    bodyMarkdown: '## Commitment\n\nChoose computing systems that serve their communities.',
+  });
+  await seed({ id: 'doc_restricted_objective', title: 'Restricted fixture objective', teamId: 'team_restricted' },
+    { id: 'ver_restricted_objective_1', number: 1, effectiveAt: adoptedAt }, 'objective', {
+      summary: 'An out-of-scope record for visibility acceptance.', links: [], bodyMarkdown: '## Restricted\n\nThis fixture belongs to another team.',
+    });
+  await seed({ id: 'doc_fractal_synapse_bylaws', title: 'Fractal Synapse bylaws' },
+    { id: 'ver_fractal_synapse_bylaws_1', number: 1, effectiveAt: adoptedAt }, 'bylaw', {
+      summary: 'Example membership and governance articles for the local sandbox.', links: [],
+      bodyMarkdown: '## Membership\n\nMembership is held in one of the cooperative’s defined classes.\n\n## Governance\n\nMembers make decisions under the cooperative’s voting policy.',
+    });
+
+  for (let index = 1; index <= fixture.extraStrategies; index++) {
+    const suffix = String(index).padStart(2, '0');
+    await seed({ id: `doc_supplier_strategy_${suffix}`, title: `Supplier strategy ${suffix}` },
+      { id: `ver_supplier_strategy_${suffix}_1`, number: 1, effectiveAt: adoptedAt }, 'strategy', {
+        summary: 'Additional supplier planning fixture for large-shelf acceptance.',
+        bodyMarkdown: '## Scope\n\nThis demonstration strategy supports supplier participation.',
+        links: [{ relation: 'serves_goal', target: { type: 'document', id: goal.id, versionId: goal.versionId } }],
+      });
+  }
 }
