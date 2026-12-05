@@ -16,6 +16,9 @@ const routeFilters: Record<string, readonly string[]> = {
   ballots: ['state'],
   proposal: ['candidateVersionId', 'position', 'sectionId', 'argumentId', 'argumentRevisionId'],
   'proposal-review': ['candidateVersionId'],
+  measure: ['observationId'],
+  measures: ['strategyId'],
+  'document-revision': ['measureId', 'observationId'],
 };
 
 export function identifyResume(path: string) {

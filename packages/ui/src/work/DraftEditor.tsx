@@ -7,7 +7,7 @@ import { bookSections, compareSections, joinBookSections, type BookSection } fro
 import { DraftVotingSandbox, VotingRuleFields } from './VotingRuleFields.tsx';
 
 type ParentOption = { id: string; title: string; effectiveVersionId: string | null; type: string };
-type MeasureOption = { id: string; unit: string };
+type MeasureOption = { id: string; title: string; unit: string };
 type Props = {
   current?: BookEdition;
   candidate?: BookEdition;
@@ -19,7 +19,7 @@ type Props = {
   versionPath: string;
   documentPath: string;
   policySandbox?: string;
-  proposal?: { createPath: string; replacement?: { proposalId: string; path: string; rationale: string; rebase?: { governing: BookEdition | null } } };
+  proposal?: { createPath: string; initialRationale?: string; replacement?: { proposalId: string; path: string; rationale: string; rebase?: { governing: BookEdition | null } } };
 };
 
 class DraftProblem extends Error {
@@ -42,7 +42,7 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
   const [sections, setSections] = useState<BookSection[]>(() => bookSections(starting?.bodyMarkdown ?? ''));
   const [selected, setSelected] = useState(0);
   const [targets, setTargets] = useState(starting?.measureTargets ?? []);
-  const [rationale, setRationale] = useState(replacement?.rationale ?? '');
+  const [rationale, setRationale] = useState(replacement?.rationale ?? proposal?.initialRationale ?? '');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [recordId, setRecordId] = useState(starting?.documentId);
@@ -191,6 +191,11 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
         <summary>Change draft target</summary>
         <TargetField target={target} unit={measures.find((item) => item.id === target.measureId)?.unit} apply={updateTarget} />
       </details>)}
+      {measures.filter(({ id }) => !targets.some(({ measureId }) => measureId === id)).map((measure) =>
+        <details className="draft-target" key={measure.id}>
+          <summary>Set draft target for {measure.title}</summary>
+          <TargetField target={{ measureId: measure.id, target: '' }} unit={measure.unit} apply={updateTarget} />
+        </details>)}
       <label>Revision summary<textarea required rows={3} maxLength={8000} value={summary} onChange={(event) => setSummary(event.target.value)} /></label>
       {proposal && <label>Proposal rationale<textarea rows={3} maxLength={8000} value={rationale} onChange={(event) => setRationale(event.target.value)} /></label>}
     </fieldset>

@@ -15,6 +15,7 @@ import { loadContracts } from '../packages/contracts/src/approved.ts';
 import { knowledgePlugin } from '../packages/knowledge/src/plugin.ts';
 import { supplierFixture } from '../packages/knowledge/src/fixtures.ts';
 import { publicSitePlugin } from '../packages/publication/src/plugin.ts';
+import { progressPlugin } from '../packages/progress/src/plugin.ts';
 import { inquiryPlugin } from '../packages/inquiries/src/plugin.ts';
 import { governancePlugin } from '../packages/governance/src/plugin.ts';
 import { readLocalConfig, type LocalConfig } from '../packages/runtime/src/local-config.ts';
@@ -71,7 +72,7 @@ const root = new Context();
 
 try {
   await root.use(localServices, config);
-  for (const feature of [knowledgePlugin, accountPlugin, workspacePlugin, membershipPlugin, governancePlugin]) {
+  for (const feature of [knowledgePlugin, accountPlugin, workspacePlugin, membershipPlugin, governancePlugin, progressPlugin]) {
     requireServices(root, feature.inject);
     await root.use(feature);
   }

@@ -1,5 +1,6 @@
 import type { Principal } from '../../access/src/principal.ts';
 import { selectRecordAuthority } from '../../access/src/agent-grants.ts';
+import { scopedCapability } from '../../access/src/authority.ts';
 import { localAccounts } from '../../access/src/local-accounts.ts';
 import { accountMemberships } from '../../access/src/membership/memberships.ts';
 import { membershipPage, scopedPageCursor, type ChamberClass, type PageInput } from '../../access/src/membership/records.ts';
@@ -8,6 +9,7 @@ import { readBooks, type BookSnapshot, type DocumentLink } from '../../knowledge
 import type { PassageAnchor } from '../../knowledge/src/reader-markdown.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 import { canWriteProposal, getProposal, proposalById, type Executor } from './proposal-records.ts';
+import { getDecision } from './decision-records.ts';
 
 export type Visibility = 'visible' | 'restricted';
 export type Evidence = DocumentLink['target'];
@@ -48,15 +50,21 @@ export async function activeArgumentMember(db: Executor, actor: Principal) {
   return classes.length ? { authorClass: classes.length === 1 ? classes[0] : null } : undefined;
 }
 
-async function visibleEvidence(db: Executor, actor: Principal, record: Evidence, snapshot: BookSnapshot) {
-  if (record.type === 'document') return snapshot.books.has(record.id) && (!record.versionId || Boolean(snapshot.exact(record.id, record.versionId)));
+async function visibleEvidence(db: Executor, actor: Principal, record: Evidence, snapshot: BookSnapshot, progress?: BookSnapshot) {
+  if (record.type === 'document') {
+    const book = snapshot.books.get(record.id);
+    return Boolean(book && scopedCapability(actor, 'knowledge:read', book.team_id)
+      && (!record.versionId || snapshot.exact(record.id, record.versionId)));
+  }
   if (record.type === 'measure' && !record.versionId) {
     const { rows: [result] } = await db.query<{ document_id: string }>('SELECT document_id FROM strategy_measures WHERE id = $1', [record.id]);
-    return Boolean(result && snapshot.books.has(result.document_id));
+    const strategy = result ? progress?.books.get(result.document_id) : undefined;
+    return Boolean(strategy && scopedCapability(actor, 'progress:read', strategy.team_id));
   }
-  if (record.type !== 'proposal' || record.versionId) return false;
+  if (!['proposal', 'decision'].includes(record.type) || record.versionId) return false;
   try {
-    await getProposal(db, { ...actor, operationCapability: 'proposals:read' }, record.id);
+    if (record.type === 'proposal') await getProposal(db, { ...actor, operationCapability: 'proposals:read' }, record.id);
+    else await getDecision(db, { ...actor, operationCapability: 'decisions:read' }, record.id);
     return true;
   } catch (error) {
     if (error instanceof OperationProblem && error.status === 404) return false;
@@ -66,8 +74,12 @@ async function visibleEvidence(db: Executor, actor: Principal, record: Evidence,
 
 export async function filterEvidence(db: Executor, actor: Principal, evidence: Evidence[], books?: BookSnapshot) {
   if (!evidence.length) return evidence;
-  const snapshot = books ?? await readBooks(db, { ...actor, operationCapability: 'knowledge:read' }, new Date());
-  const visible = await Promise.all(evidence.map((record) => visibleEvidence(db, actor, record, snapshot)));
+  const at = new Date();
+  const [snapshot, progress] = await Promise.all([
+    books ?? readBooks(db, { ...actor, operationCapability: 'knowledge:read' }, at),
+    evidence.some(({ type }) => type === 'measure') ? readBooks(db, { ...actor, operationCapability: 'progress:read' }, at) : undefined,
+  ]);
+  const visible = await Promise.all(evidence.map((record) => visibleEvidence(db, actor, record, snapshot, progress)));
   return evidence.filter((_, index) => visible[index]);
 }
 

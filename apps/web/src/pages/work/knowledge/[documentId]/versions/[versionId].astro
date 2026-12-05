@@ -21,4 +21,5 @@ const publicationPath = publisher && result.visibility === 'organization' && res
   ? publicationStart({ kind: 'document', documentId: result.edition.documentId, versionId: result.edition.id }) : undefined;
 ---
 {comparison ? <ComparisonView base={comparison.baseVersion} candidate={comparison.candidateVersion} />
-  : <BookView edition={result.edition} documentType={result.type} current={result.current} {passageTargets} {publicationPath} />}
+  : <BookView edition={result.edition} documentType={result.type} current={result.current} {passageTargets} {publicationPath}
+    displayName={account?.displayName} capabilities={account?.capabilities} />}

@@ -1,0 +1,25 @@
+---
+import ProgressLayout from '../../../packages/ui/src/work/ProgressLayout.astro';
+import MeasureRows from '../../../packages/ui/src/work/MeasureRows.astro';
+import CollectionPager from '../../../packages/ui/src/work/CollectionPager.astro';
+import { sitePath } from '../../../packages/contracts/src/site.ts';
+import type { loadMeasureCollection } from './progress-client.ts';
+
+interface Props { result: Awaited<ReturnType<typeof loadMeasureCollection>>; section: 'progress' | 'measures' }
+const { result, section } = Astro.props;
+const { entry, page, query, title: strategy } = result;
+const title = section === 'progress' ? 'Progress' : 'Measures';
+const path = sitePath(section);
+const filter = new URLSearchParams(query);
+const cursor = filter.get('cursor');
+filter.delete('cursor');
+---
+{entry.account && page && <ProgressLayout {title} {section} displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
+  <p slot="summary" class="subtle">{strategy ? `Measures for ${strategy}` : 'Follow current strategy targets and reported observations.'}</p>
+  <section aria-labelledby="progress-measures" class="progress-panel">
+    <h2 id="progress-measures">{section === 'progress' ? 'Strategy measures' : 'Current measures'}</h2>
+    {strategy && <div class="progress-actions"><a href={path}>All strategies</a></div>}
+    <MeasureRows items={page.items} />
+    <CollectionPager {path} {filter} {cursor} nextCursor={page.nextCursor} label="Measures pages" />
+  </section>
+</ProgressLayout>}

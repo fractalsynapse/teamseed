@@ -1,11 +1,13 @@
 import { csrfForRequest } from '../../../packages/access/src/browser-sessions.ts';
 import { sitePath } from '../../../packages/contracts/src/site.ts';
-import { supplierFixture } from '../../../packages/knowledge/src/fixtures.ts';
 import type { LibraryPage } from '../../../packages/knowledge/src/library.ts';
 import type { Detail } from './knowledge-client.ts';
 import { fetchOperation, apiEndpoint } from './api-client.ts';
 import type { BookEdition } from '../../../packages/knowledge/src/projection.ts';
 import { workspaceEntry } from './workspace-entry.ts';
+import type { Measure } from '../../../packages/progress/src/measures.ts';
+import { loadExactObservation, type ProgressPage } from './progress-client.ts';
+import { observationCitation } from '../../../packages/contracts/src/observation-links.ts';
 
 type Replacement = { proposalId: string; candidate: BookEdition; rationale: string; base: BookEdition | null };
 
@@ -15,7 +17,7 @@ export async function loadDraftPage(request: Request, documentId?: string, repla
     : await fetchOperation(request, 'listDocuments', {}, new URLSearchParams({ limit: '1' }));
   const csrf = csrfForRequest(request);
   if (response.status === 401 || !csrf) {
-    const resume = documentId ? sitePath('document-revision', { documentId }) : sitePath('document-new');
+    const resume = documentId ? sitePath('document-revision', { documentId }) + new URL(request.url).search : sitePath('document-new');
     return { signIn: `${sitePath('sign-in')}?${new URLSearchParams({ continue: resume })}` };
   }
   if (!response.ok) return { unavailable: true };
@@ -28,17 +30,39 @@ export async function loadDraftPage(request: Request, documentId?: string, repla
   ]);
   if (!parentResponse.ok) return { unavailable: true };
   const parentPage: LibraryPage = await parentResponse.json();
-  const fixture = supplierFixture();
   const governing = detail?.effectiveVersion ?? null;
+  const measures: Measure[] = [];
+  let initialRationale: string | undefined;
+  if (documentId && detail?.document.type === 'strategy') {
+    const query = new URLSearchParams({ strategyId: documentId, limit: '100' });
+    for (;;) {
+      const measuresResponse = await fetchOperation(request, 'listMeasures', {}, query);
+      if (measuresResponse.status === 403) break;
+      if (!measuresResponse.ok) return { unavailable: true };
+      const page: ProgressPage<Measure> = await measuresResponse.json();
+      measures.push(...page.items);
+      if (!page.nextCursor) break;
+      query.set('cursor', page.nextCursor);
+    }
+    const search = new URL(request.url).searchParams;
+    const selectedMeasure = search.get('measureId');
+    const selectedObservation = search.get('observationId');
+    if (!replacement && selectedMeasure && selectedObservation) {
+      const measure = measures.find(({ id }) => id === selectedMeasure);
+      const observation = measure ? await loadExactObservation(request, selectedMeasure, selectedObservation) : undefined;
+      if (!measure || !observation) return { unavailable: true };
+      initialRationale = `Evidence from ${measure.title}: ${observationCitation(measure.id, observation.id)}`;
+    }
+  }
 
   return { editor: {
     current: replacement ? replacement.base ?? undefined : detail?.effectiveVersion ?? undefined,
     candidate: replacement?.candidate, type: detail?.document.type, parentOptions: parentPage.items,
-    measures: documentId === fixture.documents.strategy.id ? [fixture.measure] : [],
+    measures,
     csrf, createPath: apiEndpoint('createDocument'), versionPath: apiEndpoint('createDocumentVersion'), documentPath: apiEndpoint('getDocument'),
     policySandbox: session.account?.capabilities.includes('policies:evaluate') ? apiEndpoint('evaluateVotingPolicy') : undefined,
     proposal: session.account?.capabilities.includes('proposals:draft') ? {
-      createPath: apiEndpoint('createProposal'), replacement: replacement && {
+      createPath: apiEndpoint('createProposal'), initialRationale, replacement: replacement && {
         proposalId: replacement.proposalId, path: apiEndpoint('replaceProposalCandidate'), rationale: replacement.rationale,
         ...(governing?.id !== replacement.base?.id ? { rebase: { governing } } : {}),
       },

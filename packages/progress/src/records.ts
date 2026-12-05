@@ -1,0 +1,31 @@
+import type { Principal } from '../../access/src/principal.ts';
+import { scopedCapability } from '../../access/src/authority.ts';
+import { readBooks, type BookSnapshot } from '../../knowledge/src/books.ts';
+import { unavailableRecord } from '../../runtime/src/problem.ts';
+import type { Executor } from '../../access/src/membership/records.ts';
+
+export type MeasureRow = { id: string; document_id: string; title: string; unit: string };
+export type ProgressCapability = 'progress:read' | 'progress:manage' | 'progress:update';
+
+export function progressBooks(db: Executor, actor: Principal, capability: ProgressCapability, at = new Date()) {
+  return readBooks(db, { ...actor, operationCapability: capability }, at);
+}
+
+export function progressStrategy(books: BookSnapshot, actor: Principal, id: string, capability: ProgressCapability) {
+  const book = books.book(id);
+  if (book.document_type !== 'strategy' || !scopedCapability(actor, capability, book.team_id)) throw unavailableRecord();
+  return book;
+}
+
+export async function readMeasure(db: Executor, actor: Principal, id: string, capability: ProgressCapability, at = new Date()) {
+  const { rows: [measure] } = await db.query<MeasureRow>(`SELECT m.* FROM strategy_measures m
+    JOIN governance_books b ON b.id = m.document_id WHERE m.id = $1 AND b.workspace_id = $2`, [id, actor.workspaceId]);
+  if (!measure) throw unavailableRecord();
+  const books = await progressBooks(db, actor, capability, at);
+  const book = progressStrategy(books, actor, measure.document_id, capability);
+  return { measure, book, books };
+}
+
+export function admittedVersions(books: BookSnapshot, documentId: string) {
+  return books.history(documentId).filter((edition) => edition.effectiveAt && edition.effectiveAt <= books.at).map(({ id }) => id);
+}

@@ -1,0 +1,56 @@
+---
+import ProgressLayout from '../../../../../../../packages/ui/src/work/ProgressLayout.astro';
+import ObservationCard from '../../../../../../../packages/ui/src/work/ObservationCard.astro';
+import MeasureChart from '../../../../../../../packages/ui/src/work/MeasureChart.astro';
+import CollectionPager from '../../../../../../../packages/ui/src/work/CollectionPager.astro';
+import { sitePath } from '../../../../../../../packages/contracts/src/site.ts';
+import { membershipTime } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
+import type { Measure } from '../../../../../../../packages/progress/src/measures.ts';
+import type { Observation } from '../../../../../../../packages/progress/src/observations.ts';
+import { workspaceEntry } from '../../../../workspace-entry.ts';
+import { fetchOperation } from '../../../../api-client.ts';
+import { loadExactObservation, type ProgressPage } from '../../../../progress-client.ts';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const entry = await workspaceEntry(Astro.request, Astro.url);
+if (entry.redirect) return Astro.redirect(entry.redirect);
+if (!entry.account?.capabilities.includes('progress:read')) return Astro.rewrite('/404');
+const measureId = Astro.params.measureId ?? '';
+const observationId = Astro.url.searchParams.get('observationId');
+const cursor = Astro.url.searchParams.get('cursor');
+const query = new URLSearchParams(cursor ? { cursor } : {});
+const [response, observations, cited] = await Promise.all([
+  fetchOperation(Astro.request, 'getMeasure', { measureId }),
+  fetchOperation(Astro.request, 'listObservations', { measureId }, query),
+  observationId ? loadExactObservation(Astro.request, measureId, observationId) : undefined,
+]);
+if (!response.ok || !observations.ok || (observationId && !cited)) return Astro.rewrite('/404');
+const measure: Measure = await response.json();
+const page: ProgressPage<Observation> = await observations.json();
+const strategy = await fetchOperation(Astro.request, 'getDocument', { documentId: measure.strategyId });
+const strategyTitle: string | undefined = strategy.ok ? (await strategy.json()).document.title : undefined;
+const canDraft = entry.account.capabilities.includes('proposals:draft') && measure.strategyVersionId !== null;
+const strategyId = measure.strategyId;
+---
+<ProgressLayout title={measure.title} section="measures" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
+  <a slot="before" href={sitePath('measures')}>← Measures</a>
+  <p slot="summary" class="subtle">{strategyTitle && `${strategyTitle} · `}{measure.unit} · <a href={sitePath('strategy-progress', { documentId: strategyId })}>Strategy progress</a></p>
+  {cited && <ObservationCard observation={cited} {strategyId} {canDraft} cited />}
+  <section class="progress-panel" aria-labelledby="current-performance">
+    <h2 id="current-performance">Current performance</h2>
+    <dl class="progress-facts">
+      <div><dt>Current target</dt><dd>{measure.target !== null ? `${measure.target} ${measure.unit}` : 'Target pending'}</dd></div>
+      <div><dt>Latest observation</dt><dd>{measure.latestObservation ? `${measure.latestObservation.value} ${measure.latestObservation.unit}` : 'First report pending'}</dd></div>
+      {measure.strategyVersionId && <div><dt>Strategy in force</dt><dd><a href={sitePath('document-version', { documentId: strategyId, versionId: measure.strategyVersionId })}>Read exact strategy</a></dd></div>}
+      {measure.latestObservation && <div><dt>Latest received</dt><dd>{membershipTime(measure.latestObservation.recordedAt)}</dd></div>}
+    </dl>
+  </section>
+  <MeasureChart observations={page.items} />
+  <section class="progress-panel" aria-labelledby="observation-history">
+    <h2 id="observation-history">Observation history</h2>
+    <p>Each entry keeps the target and strategy edition from the observed date.</p>
+    {page.items.length ? <ul class="progress-rows">{page.items.map((observation) =>
+      <li><ObservationCard {observation} {strategyId} {canDraft} /></li>)}</ul> : <p>No observations have been reported.</p>}
+    <CollectionPager path={measure.path} filter={new URLSearchParams(observationId ? { observationId } : {})} {cursor} nextCursor={page.nextCursor} label="Observation pages" />
+  </section>
+</ProgressLayout>

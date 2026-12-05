@@ -1,0 +1,8 @@
+title: Teamseed strategy measures and observations
+source: ../../../docs/openapi.yaml
+operations:
+  listMeasures: Paged visible measures across the workspace or for an exact strategy identity.
+  getMeasure: Current strategy target and latest visible observation with its original target.
+  getStrategyProgress: Paged visible measures for the named strategy. Actions remain deferred.
+  createMeasure: Human manager registers a stable measure and unit. The strategy edition owns the target.
+observations: observations.yaml

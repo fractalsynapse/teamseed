@@ -20,4 +20,5 @@ const account = versions ? undefined : (await workspaceEntry(Astro.request, Astr
 const publicationPath = account?.capabilities.includes('publication:manage') && result.visibility === 'organization' && result.edition.effectiveAt
   ? publicationStart({ kind: 'document', documentId: result.edition.documentId, versionId: result.edition.id }) : undefined;
 ---
-{versions ? <HistoryView edition={result.edition} page={await versions.json()} /> : <BookView edition={result.edition} documentType={result.type} current={result.current} {publicationPath} />}
+{versions ? <HistoryView edition={result.edition} page={await versions.json()} /> : <BookView edition={result.edition} documentType={result.type}
+  current={result.current} {publicationPath} displayName={account?.displayName} capabilities={account?.capabilities} />}

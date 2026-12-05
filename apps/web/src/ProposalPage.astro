@@ -13,6 +13,7 @@ import '../../../packages/ui/src/work/proposals.css';
 import '../../../packages/ui/src/work/record-command.css';
 import { expandPath } from '../../../packages/contracts/src/path.ts';
 import { sitePath } from '../../../packages/contracts/src/site.ts';
+import { splitObservationCitations } from '../../../packages/contracts/src/observation-links.ts';
 import { csrfForRequest } from '../../../packages/access/src/browser-sessions.ts';
 import { apiEndpoint } from './api-client.ts';
 import type { proposalEntry } from './proposal-client.ts';
@@ -72,7 +73,8 @@ const handoffEditions = argumentsView && composition ? [readSource(candidateVers
       </div>
     </section> : <>
       {!earlierDiscussion && <>
-        <p><strong>Why change it?</strong> {proposal.rationale}</p>
+        <p><strong>Why change it?</strong> {splitObservationCitations(proposal.rationale)
+          .map(({ text, path: citation }) => citation ? <a href={citation}>{text}</a> : text)}</p>
         <p>Prepared by {candidateVersion.authorId ?? proposal.createdBy} · <time datetime={candidateVersion.createdAt}>{membershipTime(candidateVersion.createdAt)}</time></p>
       </>}
       <p><a href={entry.historyPath}>Candidate history</a></p>

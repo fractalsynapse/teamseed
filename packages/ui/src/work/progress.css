@@ -1,0 +1,19 @@
+.progress-page h1 { font-size: clamp(2rem, 5vw, 3.5rem); margin: 0.4em 0 0.2em; }
+.progress-page .subtle { color: var(--secondary); }
+.progress-tabs { display: flex; flex-wrap: wrap; gap: 8px 22px; border-bottom: 1px solid var(--divider); margin: 20px 0; }
+.progress-tabs a { padding: 12px 0; min-height: 44px; }
+.progress-tabs a[aria-current] { border-bottom: 3px solid var(--primary); font-weight: 700; }
+.progress-panel { background: var(--surface); border: 1px solid var(--divider); border-radius: 10px; padding: clamp(14px, 3vw, 24px); margin: 16px 0; }
+.progress-panel h2 { margin: 0 0 12px; }
+.progress-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 0; }
+.progress-facts dt { font-size: .83rem; font-weight: 650; color: var(--secondary); }
+.progress-facts dd { margin: 5px 0 0; overflow-wrap: anywhere; }
+.progress-rows { list-style: none; padding: 0; margin: 12px 0 0; }
+.progress-rows > li { border-top: 1px solid var(--divider); padding: 14px 0; }
+.progress-row { display: grid; grid-template-columns: 1.1fr 2fr; align-items: start; gap: 12px; }
+.progress-row p { margin: 4px 0; }
+.progress-actions { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; margin-top: 14px; }
+.progress-cited { background: var(--positive-tint); scroll-margin: 18px; }
+.progress-disclosure { margin-top: 14px; }
+.progress-page button.copy-citation, .progress-page .copy-citation button { background: none; padding: 0; border: 0; color: var(--link); font: inherit; text-decoration: underline; cursor: pointer; min-height: 44px; }
+@media (max-width: 620px) { .progress-row { grid-template-columns: 1fr; } }

@@ -6,14 +6,17 @@ import type { PassageTarget } from './ArgumentComposer.tsx';
 import { sitePath } from '../../../contracts/src/site.ts';
 import type { BookEdition } from '../../../knowledge/src/projection.ts';
 
-interface Props { edition: BookEdition; documentType?: string; current?: BookEdition | null; passageTargets?: PassageTarget[]; publicationPath?: string }
-const { edition, documentType, current, passageTargets, publicationPath } = Astro.props;
+interface Props {
+  edition: BookEdition; documentType?: string; current?: BookEdition | null; passageTargets?: PassageTarget[];
+  publicationPath?: string; displayName?: string; capabilities?: string[];
+}
+const { edition, documentType, current, passageTargets, publicationPath, displayName, capabilities } = Astro.props;
 const type = documentType ?? (edition.successCriterion ? 'Goal' : edition.measureTargets.length ? 'Strategy' : 'Governance book');
 const label = type[0].toUpperCase() + type.slice(1);
 const status = { in_force: 'In force', historical: 'Historical', adopted: 'Adopted', draft: 'Draft' }[edition.status] ?? edition.status;
 const date = edition.effectiveAt ? new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(edition.effectiveAt)) : null;
 ---
-<WorkspaceLayout title={edition.title}>
+<WorkspaceLayout title={edition.title} {displayName} {capabilities}>
   <a class="back" href={sitePath('knowledge')}>← Knowledge</a>
   <header class="book-header">
     <div>
@@ -25,6 +28,8 @@ const date = edition.effectiveAt ? new Intl.DateTimeFormat('en-US', { dateStyle:
   <nav class="book-actions" aria-label="Edition view">
     <span aria-current="page">Full document</span>
     <a href={`${sitePath('document', { documentId: edition.documentId })}?tab=versions`}>Versions</a>
+    {type.toLowerCase() === 'strategy' && capabilities?.includes('progress:read') &&
+      <a href={sitePath('strategy-progress', { documentId: edition.documentId })}>Progress</a>}
     {(edition.parentVersionId || edition.status === 'draft') && <a href={`${edition.path}?tab=changes`}>Changes</a>}
     {edition.status === 'in_force' && <a href={sitePath('document-revision', { documentId: edition.documentId })}>Propose revision</a>}
     {edition.status === 'in_force' && <a href={`${sitePath('knowledge')}?${new URLSearchParams({ export: 'new', documentId: edition.documentId })}`}>Export this edition</a>}

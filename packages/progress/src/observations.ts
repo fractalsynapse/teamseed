@@ -1,0 +1,84 @@
+import { randomUUID } from 'node:crypto';
+import type { Pool } from 'pg';
+import { requireActiveGrant, selectRecordAuthority } from '../../access/src/agent-grants.ts';
+import { invalid, membershipPage, type Executor, type PageInput } from '../../access/src/membership/records.ts';
+import type { Principal } from '../../access/src/principal.ts';
+import { filterEvidence, type Evidence } from '../../governance/src/argument-records.ts';
+import { commitIntent } from '../../runtime/src/idempotency.ts';
+import { unavailableRecord } from '../../runtime/src/problem.ts';
+import { admittedVersions, readMeasure } from './records.ts';
+
+type ObservationInput = { value: string; observedAt: string; evidence: Evidence[] };
+export type Observation = ObservationInput & {
+  id: string; measureId: string; recordedAt: string; actorId: string;
+  strategyVersionId: string; targetAtObservation: string; unit: string;
+};
+export type ObservationRow = {
+  id: string; measure_id: string; value: string; observed_at: Date; recorded_at: Date; actor_id: string;
+  evidence: Evidence[]; strategy_version_id: string; target_at_observation: string; unit: string;
+};
+
+export async function projectObservation(db: Executor, actor: Principal, row: ObservationRow): Promise<Observation> {
+  return { id: row.id, measureId: row.measure_id, value: row.value, observedAt: row.observed_at.toISOString(),
+    recordedAt: row.recorded_at.toISOString(), actorId: row.actor_id, evidence: await filterEvidence(db, actor, row.evidence),
+    strategyVersionId: row.strategy_version_id, targetAtObservation: row.target_at_observation, unit: row.unit };
+}
+
+export async function getObservation(db: Executor, actor: Principal, measureId: string, id: string, at = new Date()) {
+  const { measure, books } = await readMeasure(db, actor, measureId, 'progress:read', at);
+  const { rows: [row] } = await db.query<ObservationRow>(`SELECT * FROM strategy_observations
+    WHERE measure_id = $1 AND id = $2 AND strategy_version_id = ANY($3::text[])`, [measureId, id, admittedVersions(books, measure.document_id)]);
+  if (!row) throw unavailableRecord();
+  return projectObservation(db, actor, row);
+}
+
+export async function listObservations(db: Executor, actor: Principal, measureId: string, page: PageInput, at = new Date()) {
+  const { measure, books } = await readMeasure(db, actor, measureId, 'progress:read', at);
+  const versions = admittedVersions(books, measure.document_id);
+  return membershipPage(db, actor, page, ['measure-observations', measureId], async (after, limit) => {
+    const { rows } = await db.query<ObservationRow>(`SELECT o.* FROM strategy_observations o
+      LEFT JOIN strategy_observations previous ON previous.measure_id = $1 AND previous.id = $2
+      WHERE o.measure_id = $1 AND o.strategy_version_id = ANY($3::text[])
+      AND (previous.id IS NULL OR (o.observed_at, o.recorded_at, o.id COLLATE "C")
+        < (previous.observed_at, previous.recorded_at, previous.id COLLATE "C"))
+      ORDER BY o.observed_at DESC, o.recorded_at DESC, o.id COLLATE "C" DESC LIMIT $4`, [measureId, after, versions, limit]);
+    return Promise.all(rows.map((row) => projectObservation(db, actor, row)));
+  });
+}
+
+export function recordObservation(pool: Pool, actor: Principal, measureId: string, input: ObservationInput, key: string, at = new Date()) {
+  const observedAt = new Date(input.observedAt);
+  if (!Number.isFinite(observedAt.valueOf()) || observedAt > at) throw invalid('The observed date must be at or before the reporting time.');
+  return commitIntent<Observation>(pool, {
+    workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'recordObservation', targetId: measureId,
+    normalizedInput: { ...input, observedAt: observedAt.toISOString() }, idempotencyKey: key,
+  }, {
+    async authorize(transaction, replay) {
+      const { book, books } = await readMeasure(transaction, actor, measureId, 'progress:update', observedAt);
+      const recordedSponsor = replay && actor.grants
+        ? (await transaction.query<{ sponsor_id: string | null }>('SELECT sponsor_id FROM strategy_observations WHERE id = $1 AND measure_id = $2',
+          [replay.id, measureId])).rows[0]?.sponsor_id ?? null : undefined;
+      const grant = selectRecordAuthority(actor, 'progress:update', book.id, book.team_id, book.visibility, recordedSponsor);
+      await requireActiveGrant(transaction, actor, grant);
+      if (replay && !books.exact(book.id, replay.strategyVersionId)) throw unavailableRecord();
+      const visible = await filterEvidence(transaction, actor, input.evidence);
+      if (visible.length !== input.evidence.length) throw unavailableRecord();
+    },
+    async execute(transaction) {
+      // Serialize the historical edition lookup with the strategy's adoption transaction.
+      await transaction.query(`SELECT b.id FROM governance_books b JOIN strategy_measures m ON m.document_id = b.id
+        WHERE m.id = $1 AND b.workspace_id = $2 FOR SHARE OF b`, [measureId, actor.workspaceId]);
+      const { measure, books, book } = await readMeasure(transaction, actor, measureId, 'progress:update', observedAt);
+      const grant = selectRecordAuthority(actor, 'progress:update', book.id, book.team_id, book.visibility);
+      const edition = books.effective(book.id);
+      const target = edition?.content.measureTargets.find(({ measureId: id }) => id === measureId)?.target;
+      if (!edition || target === undefined) throw invalid('The strategy edition in force on the observed date has no target for this measure.');
+      const { rows: [row] } = await transaction.query<ObservationRow>(`INSERT INTO strategy_observations
+        (id, measure_id, document_id, strategy_version_id, value, target_at_observation, unit, observed_at, recorded_at, actor_id, sponsor_id, grant_id, evidence)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
+      [`obs_${randomUUID()}`, measureId, book.id, edition.id, input.value, target, measure.unit, observedAt, at, actor.id,
+        grant?.sponsorId ?? null, grant?.id ?? null, JSON.stringify(input.evidence)]);
+      return projectObservation(transaction, actor, row);
+    },
+  });
+}

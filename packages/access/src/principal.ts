@@ -28,9 +28,9 @@ export function createSandboxPrincipals(config: LocalConfig, identity: LocalIden
     const account = Object.hasOwn(localAccounts, id) ? localAccounts[id] : undefined;
     if (!account) return null;
     const capabilities = ['account:read', 'account:write', 'knowledge:read', 'knowledge:export', 'workspace:read', 'search:read', 'agents:manage'];
-    capabilities.push('proposals:read', 'arguments:read', 'arguments:post', 'chambers:read', 'ballots:read', 'ballots:cast', 'decisions:read');
-    if (account.chamber === 'employee') capabilities.push('knowledge:draft', 'proposals:draft', 'proposals:submit', 'proposals:read_review');
-    if (id === 'governance-operator') capabilities.push('membership:admin', 'authority:admin', 'identity:admin', 'proposals:review', 'arguments:moderate', 'audit:read', 'policies:read', 'policies:evaluate', 'ballots:manage', 'ballots:finalize', 'publication:manage', 'publication:withdraw');
+    capabilities.push('proposals:read', 'arguments:read', 'arguments:post', 'chambers:read', 'ballots:read', 'ballots:cast', 'decisions:read', 'progress:read');
+    if (account.chamber === 'employee') capabilities.push('knowledge:draft', 'proposals:draft', 'proposals:submit', 'proposals:read_review', 'progress:update');
+    if (id === 'governance-operator') capabilities.push('membership:admin', 'authority:admin', 'identity:admin', 'proposals:review', 'arguments:moderate', 'audit:read', 'policies:read', 'policies:evaluate', 'ballots:manage', 'ballots:finalize', 'publication:manage', 'publication:withdraw', 'progress:manage');
     return { id, kind: 'human', workspaceId, teamIds: account.teamIds, capabilities };
   }
 

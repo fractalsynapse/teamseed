@@ -1,0 +1,10 @@
+title: Teamseed immutable observations
+sources: [../../../docs/openapi.yaml, ../../../docs/mcp.yaml]
+operations:
+  listObservations: Descending observed time, recorded time, and ID.
+  getObservation: Exact stored strategy edition, target, unit, and permitted evidence for a measure.
+  recordObservation: Select the edition in force at the observed time and preserve its target and unit with the report.
+access:
+  read: Check current strategy visibility and the edition behind each observation.
+  write: Apply progress update scope, current strategy authority, exact evidence visibility, and idempotency.
+  attribution: Preserve reporting actor and the authorizing sponsor and grant when present.
