@@ -25,3 +25,16 @@ test('project, cooperative, membership, and participation paths serve different 
   await page.getByRole('link', { name: 'Get involved' }).click();
   await expect(page.getByRole('main').getByRole('article').first().getByRole('heading')).toHaveText('Use our software');
 });
+
+test('a visitor copies an exact section citation using the browser-visible origin', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/record/individual-ownership#public-benefit-objective');
+  const copy = page.getByRole('button', { name: 'Copy citation' });
+  await expect(page.locator('astro-island').filter({ has: copy })).not.toHaveAttribute('ssr', '');
+  await copy.click();
+  await expect(page.getByText('Citation copied.')).toBeVisible();
+  const exact = new URL('/record/individual-ownership/versions/ver_individual_ownership_1#public-benefit-objective', page.url()).href;
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(exact);
+  expect((await page.goto(exact))?.status()).toBe(200);
+  await expect(page.locator('#public-benefit-objective')).toBeVisible();
+});

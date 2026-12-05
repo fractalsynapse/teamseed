@@ -10,7 +10,7 @@ export function CopyText({ text, label, confirmation, className, includeSection 
   const [status, setStatus] = useState('');
   return <div className={className}>
     <button type="button" onClick={async () => {
-      const value = includeSection ? text + window.location.hash : text;
+      const value = includeSection ? new URL(text + window.location.hash, window.location.origin).href : text;
       try {
         await navigator.clipboard.writeText(value);
         setStatus(confirmation);

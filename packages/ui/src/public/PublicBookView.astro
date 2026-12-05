@@ -16,7 +16,7 @@ const published = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZo
     <div class="editorial-actions reader-actions">
       {exact && currentAvailable && <a href={book.publicPath} class="editorial-action">Read current edition</a>}
       {!exact && book.versionId && <a href={book.editionPath} class="editorial-action">Read exact edition</a>}
-      <CopyCitation client:load citation={new URL(book.editionPath, Astro.url.origin).href} includeSection />
+      <CopyCitation client:load citation={book.editionPath} includeSection />
     </div>
     <PublicBookContent {book} />
   </section>
