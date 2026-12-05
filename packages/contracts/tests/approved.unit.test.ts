@@ -6,7 +6,7 @@ import { operationMethod } from '../src/method.ts';
 test('every route uses a declared operation and MCP binds only eligible operations', () => {
   const { operations, routes, tools, resources } = loadContracts();
   assert.equal(Object.keys(routes).length, 55);
-  assert.equal(operations.size, 106);
+  assert.equal(operations.size, 107);
   assert.equal(Object.keys(tools).length, 26);
   assert.equal(Object.keys(resources).length, 4);
 });
@@ -29,5 +29,8 @@ test('the HTTP adapter applies constant response headers declared inline and by 
   const contracts = loadContracts();
   assert.equal(operationMethod(contracts, 'submitPublicInquiry').responseHeaders['Cache-Control'], 'private, no-store');
   assert.equal(operationMethod(contracts, 'downloadKnowledgeExport').responseHeaders['Cache-Control'], 'no-store');
+  const publicExport = operationMethod(contracts, 'downloadPublicKnowledgeExport');
+  assert.equal(publicExport.responseHeaders['Cache-Control'], 'no-store');
+  assert.equal(publicExport.responseHeaders['Content-Disposition'], 'attachment; filename="teamseed-public-knowledge.md"');
   assert.equal(operationMethod(contracts, 'downloadInvestorProspectus').responseHeaders['Content-Disposition'], undefined);
 });

@@ -1,11 +1,11 @@
 {
   "state": "locked",
-  "version": "0.6.0-draft",
-  "approvedRevision": "350c75cd13155f97cb068262dfdbb0e2fd5c0fd4",
-  "approval": "The Teamseed maintainer approved this exact P6 cooperative voting policy and ballot preview contract revision on December 5, 2026.",
+  "version": "0.7.0-draft",
+  "approvedRevision": "b412a53ae16dc117a84649de63bbd89555ab161f",
+  "approval": "The Teamseed maintainer approved this exact P7.3 public export contract revision on December 5, 2026.",
   "files": {
-    "docs/sitemap.yaml": "a2ac3f729f1d5d267f29f4ebbecc14d0dbe111d95b84330d704139f177524be2",
-    "docs/openapi.yaml": "81481fdf41759460e1994488bd239f29f0c4d2ad485da1a45406dff1c70282a3",
-    "docs/mcp.yaml": "6c3904ee02df2a88b50b16e0cfa39dec842c1fc1a60ec4cd85825d377a560488"
+    "docs/sitemap.yaml": "3b0bb9604a379cc79b89eb530732794307c98b3c29ad4dd0b2c2bc0591ed3699",
+    "docs/openapi.yaml": "4264dece8df39cba7fe7230d64b24382443a42781d491ceb37df4303c30cb11d",
+    "docs/mcp.yaml": "e70ff5af34a83ad317b07e2549de88c1e2a1c38badad719b1a07606add23aea0"
   }
 }

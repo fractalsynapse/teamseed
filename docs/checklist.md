@@ -6,11 +6,11 @@ Track implementation against the [phased plan](plan.md). Each task ID matches a 
 
 | Field | Current state |
 | --- | --- |
-| Next task | **P7.3** After the exact public export contract is approved, lock it and build and verify the anonymous Markdown download across adoption, publication, and withdrawal. |
+| Next task | **P7.3** Build and verify the anonymous Markdown download across adoption, publication, and withdrawal. |
 | Last verified implementation revision | `2a0ca78` |
 | Active branch or worktree | `codex/teamseed-p4-membership-and-authority` |
 | Compose project and fixture | `teamseed-p7-review` on ports 14345, 18117, and 18118. The browser published local exact books and a 32-strategy shelf. PostgreSQL integration exercised a binding decision and the supplier onboarding v3 and v4 withdrawal timeline. [Supplier onboarding fixture](../fixtures/supplier-onboarding.json) |
-| Blocker or approval in progress | P7.3 requires exact approval of `b412a53ae16dc117a84649de63bbd89555ab161f` on `codex/teamseed-p7-public-export-contract`. Read the draft with `git show b412a53:docs/p7-public-export-contract-review.md`. P6 remains the effective lock at `350c75cd13155f97cb068262dfdbb0e2fd5c0fd4`. [Active lock](contract-lock.json) |
+| Blocker or approval in progress | P7.3 is approved and locked at `b412a53ae16dc117a84649de63bbd89555ab161f`. [Active lock](contract-lock.json) · [Approval review](p7-public-export-contract-review.md) |
 
 At the start of a session, read the latest handoff and confirm the branch, effective lock, and Compose project. Before pausing, update the next task, revision, environment, and blocker above. Link evidence in the log below. For unfinished work, include the exact next command or step and any retained containers or volumes needed to reproduce it. Keep credentials within the local secret configuration.
 
