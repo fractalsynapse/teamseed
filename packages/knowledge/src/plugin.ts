@@ -1,16 +1,41 @@
 import type { Context } from 'cordis';
+import { mkdir } from 'node:fs/promises';
+import { expandPath } from '../../contracts/src/path.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
 import { readBooks } from './books.ts';
 import { pageBooks } from './library.ts';
 import { createBook, createEdition } from './drafting.ts';
 import { compareEditions, readHistory } from './history.ts';
+import { localArtifacts } from './artifacts.ts';
+import { createExports } from './exports.ts';
 import { projectBook, projectEdition, projectRelationships } from './projection.ts';
 
 export const knowledgePlugin = {
   inject: ['teamseedOperations', 'teamseedPool'],
-  apply(ctx: Context) {
+  async apply(ctx: Context) {
     const operations = ctx.teamseedOperations;
     const pool = ctx.teamseedPool;
+    const directory = process.env.TEAMSEED_EXPORT_DIRECTORY ?? '.teamseed/exports';
+    await mkdir(directory, { recursive: true });
+    const download = operations.contracts.operations.get('downloadKnowledgeExport');
+    const template = operations.contracts.resources.knowledge_export.uriTemplate;
+    if (!download) throw new Error('The approved knowledge export download is missing.');
+    const exports = createExports(pool, localArtifacts(directory), (exportId) => ({
+      downloadPath: `/api/v1${expandPath(download.path, { exportId })}`,
+      resourceUri: expandPath(template, { exportId }),
+    }));
+    ctx.effect(() => operations.register('createKnowledgeExport', async ({ body, header }, principal) => {
+      if (!principal) throw unavailableRecord();
+      return exports.create(principal, (body as { documentIds?: string[] }).documentIds, String(header['Idempotency-Key']));
+    }));
+    ctx.effect(() => operations.register('getKnowledgeExport', async ({ path }, principal) => {
+      if (!principal) throw unavailableRecord();
+      return exports.read(principal, String(path.exportId));
+    }));
+    ctx.effect(() => operations.register('downloadKnowledgeExport', async ({ path }, principal) => {
+      if (!principal) throw unavailableRecord();
+      return exports.download(principal, String(path.exportId));
+    }));
     ctx.effect(() => operations.register('listDocuments', async ({ query }, principal) => {
       if (!principal) throw unavailableRecord();
       return pageBooks(pool, principal, query, new Date());

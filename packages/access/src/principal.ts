@@ -16,7 +16,7 @@ export const employeeFixtureId = 'employee-author';
 export function createSandboxPrincipals(config: LocalConfig, identity: LocalIdentity, sessions: ReturnType<typeof createBrowserSessions>, workspaceId: string) {
   const employee: Principal = {
     id: employeeFixtureId, kind: 'human', workspaceId, teamIds: ['team_supplier_operations'],
-    capabilities: ['account:read', 'knowledge:read', 'knowledge:draft'],
+    capabilities: ['account:read', 'knowledge:read', 'knowledge:draft', 'knowledge:export'],
   };
 
   async function grantFor(request: Request, gateway: 'api' | 'mcp'): Promise<Principal | null> {

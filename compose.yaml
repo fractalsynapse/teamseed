@@ -68,6 +68,9 @@ services:
     environment:
       <<: *teamseed-environment
       HOST: 0.0.0.0
+      TEAMSEED_EXPORT_DIRECTORY: /var/lib/teamseed/exports
+    volumes:
+      - exports:/var/lib/teamseed/exports
     ports:
       - '127.0.0.1:${TEAMSEED_PORT:-4321}:4321'
     depends_on:
@@ -83,3 +86,4 @@ services:
 
 volumes:
   postgres:
+  exports:

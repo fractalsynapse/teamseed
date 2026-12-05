@@ -27,6 +27,7 @@ const date = edition.effectiveAt ? new Intl.DateTimeFormat('en-US', { dateStyle:
     <a href={`${sitePath('document', { documentId: edition.documentId })}?tab=versions`}>Versions</a>
     {(edition.parentVersionId || edition.status === 'draft') && <a href={`${edition.path}?tab=changes`}>Changes</a>}
     {edition.status === 'in_force' && <a href={sitePath('document-revision', { documentId: edition.documentId })}>Propose revision</a>}
+    {edition.status === 'in_force' && <a href={`${sitePath('knowledge')}?${new URLSearchParams({ export: 'new', documentId: edition.documentId })}`}>Export this edition</a>}
   </nav>
   {current && current.id !== edition.id && <aside class="current-edition"><h2>Version {current.number} is in force</h2><a href={current.path}>Read the edition in force →</a></aside>}
   <section class="book-surface" aria-label="Document text">

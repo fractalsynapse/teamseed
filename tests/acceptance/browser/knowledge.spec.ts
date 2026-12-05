@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 
 async function openAsEmployee(page: Page, path: string) {
   await page.goto(path);
@@ -71,4 +72,21 @@ test('a new goal saves its criterion and exact objective with the first draft', 
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Success criterion' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Supplier participation', exact: true })).toHaveAttribute('href', /versions\/ver_supplier_participation_1$/);
+});
+
+test('the workspace Export opens and downloads an approved snapshot', async ({ page }) => {
+  await openAsEmployee(page, '/work/knowledge');
+  await page.getByRole('link', { name: 'Export', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Export knowledge' })).toBeVisible();
+  await page.getByRole('button', { name: 'Prepare export' }).click();
+  await expect(page).toHaveURL(/\?export=pack_/);
+  const savedUrl = page.url();
+  await expect(page.getByRole('heading', { name: 'Included editions' })).toBeVisible();
+  const download = page.waitForEvent('download');
+  await page.getByRole('link', { name: 'Download Markdown', exact: true }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^fractalsynapse-knowledge-.*\.md$/);
+  expect(await readFile((await file.path())!, 'utf8')).toContain('15 business days');
+  await page.goto(savedUrl);
+  await expect(page.getByRole('link', { name: 'Download Markdown', exact: true })).toBeVisible();
 });

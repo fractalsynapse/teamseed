@@ -31,6 +31,7 @@ npm run test:acceptance:http
 npm run test:acceptance:browser
 docker compose -p teamseed-acceptance run --rm -e TEAMSEED_ISOLATED_ACCEPTANCE=1 app npm run test:integration
 sh tests/acceptance/compose-lifecycle.sh
+sh tests/acceptance/export-recovery.sh
 ```
 
-The browser suite runs desktop and mobile Chromium profiles against the assembled stack. The HTTP suite contacts the real Hono, Keycloak, and MCP listeners. The integration tests run inside Compose against its PostgreSQL database. The lifecycle test retains the acceptance volume, then creates and removes a separate disposable project to verify a migration failure rolls back and prevents startup. Its fault scenario uses loopback ports `14321` and `18082`. If acceptance uses non-default addresses, set `TEAMSEED_ACCEPTANCE_ORIGIN` and `TEAMSEED_ACCEPTANCE_ISSUER` to match the stack. [Implementation evidence](checklist.md#evidence-and-handoffs)
+The browser suite runs desktop and mobile Chromium profiles against the assembled stack. The HTTP suite contacts the real Hono, Keycloak, and MCP listeners. The integration tests run inside Compose against its PostgreSQL database. The lifecycle test retains the acceptance volume, then creates and removes a separate disposable project to verify a migration failure rolls back and prevents startup. Its fault scenario uses loopback ports `14321` and `18082`. The export recovery test uses its own disposable project on ports `14323` and `18083`, seeds a pack over 2 MiB, and checks saved bytes across HTTP, MCP, a restart, and artifact restoration. If acceptance uses non-default addresses, set `TEAMSEED_ACCEPTANCE_ORIGIN` and `TEAMSEED_ACCEPTANCE_ISSUER` to match the stack. [Implementation evidence](checklist.md#evidence-and-handoffs)

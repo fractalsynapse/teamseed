@@ -10,5 +10,6 @@ FROM node:24.23.0-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=build --chown=node:node /app /app
+RUN install -d -o node -g node /var/lib/teamseed/exports
 USER node
 CMD ["node", "scripts/start.ts"]

@@ -10,6 +10,7 @@ const { title } = Astro.props;
     <a href={sitePath('knowledge')} class="teamseed-brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span> Teamseed</a>
     <span class="workspace-name">Fractal Synapse</span>
     <span class="member" title="Morgan Author">MA</span>
+    <a class="primary-action export-action" href={`${sitePath('knowledge')}?export=new`}>Export</a>
   </header>
   <div class="workspace">
     <nav aria-label="Workspace" class="work-nav">
@@ -30,6 +31,7 @@ const { title } = Astro.props;
   .mark i:nth-child(4) { transform: rotate(180deg); }
   .workspace-name { color: var(--secondary); border-left: 1px solid var(--divider); padding-left: 16px; font-size: .875rem; }
   .member { border-radius: 50%; background: var(--subtle); color: var(--primary); padding: 8px; margin-left: auto; font-weight: 650; }
+  .export-action { font-size: .875rem; }
   .workspace { display: grid; grid-template-columns: 214px minmax(0, 1fr); min-height: calc(100svh - 64px); }
   .work-nav { display: grid; align-content: start; gap: 8px; padding: 24px 16px; background: var(--subtle); border-right: 1px solid var(--divider); }
   .work-nav a { padding: 12px; border-radius: 6px; text-decoration: none; font-size: .875rem; font-weight: 650; }

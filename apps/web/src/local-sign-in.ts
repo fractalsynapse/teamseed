@@ -13,6 +13,15 @@ const signInPath = sitePath('sign-in');
 const returnPath = sitePath('identity-return');
 const knowledgePath = sitePath('knowledge');
 const safeDestination = /^\/work\/knowledge(?:\/[A-Za-z0-9_-]+(?:\/revise|\/versions\/[A-Za-z0-9_-]+)?)?$/;
+const continuationFilters = new Set(['export', 'documentId', 'q', 'types', 'teamId', 'edition', 'objectiveId', 'goalId', 'cursor', 'tab']);
+
+function safeResume(entry: string | undefined, origin: URL) {
+  if (!entry?.startsWith('/') || entry.length > 1024) return knowledgePath;
+  const target = new URL(entry, origin);
+  if (target.origin !== origin.origin || !safeDestination.test(target.pathname) || target.hash) return knowledgePath;
+  if (Array.from(target.searchParams.keys()).some((key) => !continuationFilters.has(key))) return knowledgePath;
+  return target.pathname + target.search;
+}
 
 export const localSignInGateway = {
   inject: ['teamseedMounts', 'teamseedPool'],
@@ -34,8 +43,7 @@ export const localSignInGateway = {
     const cookies = { path: '/', secure: config.origin.protocol === 'https:', httpOnly: true, sameSite: 'Lax' as const };
 
     app.get(signInPath, async (c) => {
-      const entry = c.req.query('continue');
-      const destination = entry && safeDestination.test(entry) ? entry : knowledgePath;
+      const destination = safeResume(c.req.query('continue'), config.origin);
       const state = oidc.randomState();
       const verifier = oidc.randomPKCECodeVerifier();
       const nonce = oidc.randomNonce();

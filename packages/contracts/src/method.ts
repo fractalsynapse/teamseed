@@ -3,7 +3,7 @@ import { compileSchema, type ApprovedContracts } from './approved.ts';
 
 type Parameter = { name: string; in: 'path' | 'query' | 'header'; required?: boolean; schema: AnySchema };
 type Ref = { $ref: string };
-type JsonContent = { content?: { 'application/json'?: { schema: AnySchema } } };
+type JsonContent = { content?: { 'application/json'?: { schema: AnySchema } }; headers?: Record<string, Ref> };
 
 export function operationMethod(contracts: ApprovedContracts, id: string) {
   const mapped = contracts.operations.get(id);
@@ -20,6 +20,12 @@ export function operationMethod(contracts: ApprovedContracts, id: string) {
   const successful = Object.entries(raw.responses as Record<string, JsonContent>).find(([code]) => /^2\d\d$/.test(code));
   if (!successful) throw new Error(`Missing success response for ${id}.`);
   const [status, response] = successful;
+  const headerDefinitions = contracts.components.headers as Record<string, { schema?: { const?: string } }>;
+  const responseHeaders = Object.fromEntries(Object.entries(response.headers ?? {}).flatMap(([name, header]) => {
+    const reference = /^#\/components\/headers\/([A-Za-z][A-Za-z0-9]*)$/.exec(header.$ref ?? '')?.[1];
+    const value = reference ? headerDefinitions[reference]?.schema?.const : undefined;
+    return typeof value === 'string' ? [[name, value]] : [];
+  }));
 
   const request = raw.requestBody as (JsonContent & { required?: boolean }) | undefined;
   const body = request?.content?.['application/json']?.schema;
@@ -33,7 +39,7 @@ export function operationMethod(contracts: ApprovedContracts, id: string) {
   });
 
   return {
-    ...mapped, parameters, parameterChecks, status: Number(status),
+    ...mapped, parameters, parameterChecks, status: Number(status), responseHeaders,
     requiredBody: request?.required ?? false,
     validateBody: body === undefined ? undefined : compileSchema(contracts.bundle(body)),
     validateResult: result === undefined ? undefined : compileSchema(contracts.bundle(result)),

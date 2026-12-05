@@ -49,8 +49,12 @@ export const apiGateway = {
         const principal = await ctx.teamseedPrincipals.api(c.req.raw);
         const input = await decode(c.req.raw, c.req.param(), method);
         const { result, status } = await ctx.teamseedOperations.invoke(id, input, principal);
-        if (result instanceof Response) return result;
-        return status === 204 ? new Response(null, { status }) : Response.json(result, { status });
+        if (result instanceof Response) {
+          for (const [name, value] of Object.entries(method.responseHeaders)) result.headers.set(name, value);
+          return result;
+        }
+        const init = { status, headers: method.responseHeaders };
+        return status === 204 ? new Response(null, init) : Response.json(result, init);
       });
     }
     ctx.effect(() => ctx.teamseedMounts.register(apiPrefix, app.fetch));
