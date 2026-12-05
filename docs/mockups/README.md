@@ -75,7 +75,7 @@ Only an authorized publisher can withdraw a named public edition. In this exampl
 
 ### Export approved knowledge
 
-The signed-in **Export** button still opens [all approved documents](work/knowledge/export.png) by default. Readers can narrow scope and verify the exact editions included. The public **Export knowledge** uses current public editions. The proposed export contract covers the file and the equivalent browser, API, and MCP workflows. [Proposed export contract](../teamseed/interface-contract.md#proposed-knowledge-export-contract)
+The signed-in **Export** button still opens [all approved documents](work/knowledge/export.png) by default. Readers can narrow scope and verify the exact editions included. The public **Export knowledge** uses current public editions. The proposed export contract covers the file and the equivalent browser, API, and MCP workflows. [Workspace export contract](../mcp.yaml#L61)
 
 | View | Mockups | What to review |
 | --- | --- | --- |
@@ -188,7 +188,7 @@ Avery opens v4 from the agent’s link or Home. The reviewer notice follows Aver
 
 ### Recover or verify a result
 
-Expired or revoked grants end the agent’s access under the grant. A human can review the saved result with their own record access. The export result uses the previously proposed knowledge export contract. [Proposed export contract](../teamseed/interface-contract.md#proposed-knowledge-export-contract)
+Expired or revoked grants end the agent’s access under the grant. A human can review the saved result with their own record access. The export result uses the previously proposed knowledge export contract. [Workspace export contract](../mcp.yaml#L61)
 
 | View | Mockups | What to review |
 | --- | --- | --- |
@@ -321,7 +321,7 @@ The existing goal reader shows its success criterion and links to its reports. O
 | A single strategy | [Strategy reader](work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboarding_4/index.png) · [Desktop export](work/knowledge/export-supplier-onboarding.png) · [Mobile export](work/knowledge/export-supplier-onboarding-mobile.png) | **Export this strategy** opens the same preview scoped to the approved v4. The file carries the effective date, versioned target, and exact citation. |
 | Public explanation | [Homepage](index.png) · [Cooperative](cooperative/index.png) · [What we do](what-we-do/index.png) | Explain how approved strategies become shared knowledge and how results inform future decisions. |
 
-The proposed API and MCP command use the same cutoff, scope rules, and artifact as the header. [Proposed export contract](../teamseed/interface-contract.md#proposed-knowledge-export-contract)
+The proposed API and MCP command use the same cutoff, scope rules, and artifact as the header. [Workspace export contract](../mcp.yaml#L61)
 
 ## Round 12 · Workspace
 

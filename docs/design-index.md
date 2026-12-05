@@ -1,0 +1,1660 @@
+# Teamseed design index
+
+Design reference for architecture, implementation, and acceptance testing. The [contract lock](contract-lock.json) identifies the approved contract revision. The coverage below follows the contract files in this checkout, including any candidate changes under review.
+
+[Product design](design.md) · [Service design](workflows.md) · [Sitemap](sitemap.yaml) · [OpenAPI](openapi.yaml) · [MCP catalog](mcp.yaml) · [Mockup guide](mockups/README.md)
+
+[Workflow map](#workflow-map) · [Page catalog](#page-catalog) · [Contract gaps](#contract-gaps-and-proposed-behavior) · [Export and observation bindings](#export-and-observation-bindings) · [Acceptance walkthroughs](#acceptance-walkthroughs) · [Shared assets](#shared-design-assets)
+
+The workflow map links to page entries. Each contracted page entry identifies its sitemap route, HTTP operations, MCP bindings, and tracked mockups. HTTP addresses include the `/api/v1` prefix. An arrow in the MCP column points to the tool or resource’s declared `uiRoute` when that differs from the current page. **Browser only** comes from the MCP catalog. A dash indicates an absent binding or image for that column. Concrete IDs and slugs in mockup paths are fixtures. Proposed, native, and external surfaces have their own labels.
+
+Coverage includes 36 named workflows, 52 contracted routes, 91 HTTP operations, 22 MCP tools, [4 MCP resource templates](#mcp-resource-templates), and 573 screen PNGs. See [Shared design assets](#shared-design-assets) for wordmarks and the investor material.
+
+[HTTP authorization and compatibility](openapi.yaml#L25) · [MCP authority and human handoffs](mcp.yaml#L38) · [Route continuations](sitemap.yaml#L50)
+
+## Workflow map
+
+The service guide supplies [shared journey rules](workflows.md#shared-rules-for-every-journey), [interaction targets](workflows.md#interaction-targets), and the [decisions still under review](workflows.md#decisions-from-the-workflow-review). The sitemap review lists highlight contract checkpoints. Each table below also includes supporting pages used by the service workflow.
+
+### Discovery and access
+
+[Service design section](workflows.md#1-discover-teamseed-and-get-access) · [Sitemap review group](sitemap.yaml#L506)
+
+| Service workflow | Pages and handoffs | Evidence to verify |
+| --- | --- | --- |
+| [Understand Fractal Synapse and choose a path](workflows.md#understand-fractal-synapse-and-choose-a-path) | [Public Home](#home) · [What we do](#what-we-do) · [Purpose](#purpose) · [Cooperative](#cooperative) · [Public Membership](#membership) · [Governance documents](#public-record) · [Current public reader](#public-edition) · [Exact public reader](#public-version) · [Get involved](#get-involved) | A visitor can move from the company, a project, or a public benefit objective to the relevant participation path. |
+| [Browse and share governance documents](workflows.md#browse-and-share-governance-documents) | [Governance documents](#public-record) · [Current public reader](#public-edition) · [Exact public reader](#public-version) · [Unavailable page](#public-fallback) | The library opens the current publication. A citation opens the exact public edition or the generic fallback. |
+| [Contact Fractal Synapse](workflows.md#contact-fractal-synapse) | [Get involved](#get-involved) · [Recover sign-in](#account-recovery) | Supplier and recovery entries preselect the topic. Validation preserves entered text and receipt follows accepted intake. [Public inquiry scope](#public-inquiries-and-investor-entry). |
+| [Reuse a signed-in session or continue with Platfolio](workflows.md#reuse-a-signed-in-session-or-continue-with-platfolio) | [Sign in](#sign-in) · [Platfolio login](#provider-platfolio-login) · [Teamseed login](#provider-teamseed-login) · [First broker login](#provider-first-broker-login) · [Identity return](#identity-return) · [Work Home](#workspace) · [Account](#account) · [Account Membership](#membership-request) · [Ballot detail](#ballot) · [Unavailable page](#public-fallback) | Resume the authorized target after federation. Verify control of an existing account and recheck access on return. |
+| [Start an investor conversation](workflows.md#start-an-investor-conversation) | [Public Membership](#membership) · [Investor page](#investor-inquiries) · [Review invitation](#invitation) · [Account Membership](#membership-request) | The prospectus is directly downloadable. An inquiry needs only name and reply email. Invitation and admission are separate follow-up steps. [Public inquiry scope](#public-inquiries-and-investor-entry). |
+| [Check a Platfolio membership](workflows.md#check-a-platfolio-membership) | [Public Membership](#membership) · [Sign in](#sign-in) · [Account](#account) · [Account Membership](#membership-request) · [Chamber detail](#chamber) · [Ballot detail](#ballot) · [Membership record](#admin-member) | First sync, delayed sync, and verified activity are distinct. The membership holder, representative, and ballot capacity are visible in scope. [Identity and membership scope](#identity-and-membership-projections). |
+| [Recruit and provision employees](workflows.md#recruit-and-provision-employees) | [Employee system](#employee-recruiting) · [Sign in](#sign-in) · [Teamseed login](#provider-teamseed-login) · [Password setup](#provider-required-action) · [Identity return](#identity-return) · [Work Home](#workspace) · [Account](#account) · [Account Membership](#membership-request) · [Membership record](#admin-member) | The employee system provisions the account and membership. The portal displays the resulting workspace and chamber access. |
+| [Check your account or chamber](workflows.md#check-your-account-or-chamber) | [Account](#account) · [Account Membership](#membership-request) · [Notices](#notices) · [Governance](#governance) · [Chambers](#chambers) · [Chamber detail](#chamber) · [Proposal](#proposal) · [Ballot detail](#ballot) · [Decision detail](#decision) | Each role shows its capacity and reaches the applicable chamber, source record, or exact ballot. |
+
+### Knowledge and citations
+
+[Service design section](workflows.md#2-find-read-and-cite-official-knowledge) · [Sitemap review group](sitemap.yaml#L507)
+
+| Service workflow | Pages and handoffs | Evidence to verify |
+| --- | --- | --- |
+| [Resume governance or open a team](workflows.md#resume-governance-or-open-a-team) | [Work Home](#workspace) · [Team](#team) · [Search](#search) · [Knowledge](#knowledge) · [Account Membership](#membership-request) · [Ballot detail](#ballot) · [Vote receipt](#vote-receipt) · [Propose revision](#document-revision) · [Proposal review](#proposal-review) | Home resumes the exact obligation or draft. Team scope follows the person into Search and Knowledge. |
+| [Browse Knowledge or search across the workspace](workflows.md#browse-knowledge-or-search-across-the-workspace) | [Knowledge](#knowledge) · [Search](#search) · [Team](#team) · [Official document](#document) · [Exact document edition](#document-version) · [Proposal](#proposal) · [Ballot detail](#ballot) · [Decision detail](#decision) · [Measure detail](#measure) | Check shelf pagination, edition and goal filtering, access-filtered results, and restoration of scope and query. |
+| [Open the governing version](workflows.md#open-the-governing-version) | [Knowledge](#knowledge) · [Search](#search) · [Official document](#document) · [Exact document edition](#document-version) | A document route resolves the edition in force. A version route preserves the cited identity and offers the current edition when applicable. |
+| [Follow related records and copy a citation](workflows.md#follow-related-records-and-copy-a-citation) | [Official document](#document) · [Exact document edition](#document-version) · [Measure detail](#measure) · [Decision detail](#decision) | Related records respect visibility. A copied citation carries an exact edition or record address. |
+| [Compare editions and return to a task](workflows.md#compare-editions-and-return-to-a-task) | [Official document](#document) · [Exact document edition](#document-version) · [Proposal](#proposal) · [Proposal review](#proposal-review) · [Ballot detail](#ballot) | History opens the correct pair. The full reading view and diff preserve the candidate and return context. |
+
+### Proposal and deliberation
+
+[Service design section](workflows.md#3-propose-and-deliberate) · [Sitemap review group](sitemap.yaml#L508)
+
+| Service workflow | Pages and handoffs | Evidence to verify |
+| --- | --- | --- |
+| [Draft a new document or revise one in force](workflows.md#draft-a-new-document-or-revise-one-in-force) | [Knowledge](#knowledge) · [New document](#document-new) · [Official document](#document) · [Propose revision](#document-revision) · [Exact document edition](#document-version) · [Measure detail](#measure) · [Proposal review](#proposal-review) | Save and resume a private draft. In the supplier fixture, the linked target and wording match the exact submitted candidate. |
+| [Review a proposal and open deliberation](workflows.md#review-a-proposal-and-open-deliberation) | [Work Home](#workspace) · [Proposals](#proposals) · [Proposal review](#proposal-review) · [Exact document edition](#document-version) · [Propose revision](#document-revision) · [Proposal](#proposal) | Review the exact candidate, compare a resubmission to the previous candidate and effective base, or return a note bound to that candidate. |
+| [Make a case for or against](workflows.md#make-a-case-for-or-against) | [Chamber detail](#chamber) · [Proposals](#proposals) · [Proposal](#proposal) · [Official document](#document) · [Exact document edition](#document-version) · [Ballot detail](#ballot) | Read both sides, keep evidence anchored to its source, and restore search and focus after closing the reader. [Discussion scope](#discussion-and-moderation). |
+| [Revise a candidate or hand it back for review](workflows.md#revise-a-candidate-or-hand-it-back-for-review) | [Propose revision](#document-revision) · [Proposal review](#proposal-review) · [Proposal](#proposal) · [Exact document edition](#document-version) · [Ballot detail](#ballot) | Earlier discussion stays with its candidate. Recover saved text when the base changes and preserve the candidate pinned to a scheduled ballot. |
+| [Moderate an argument during deliberation](workflows.md#moderate-an-argument-during-deliberation) | [Proposal](#proposal) · [Audit](#admin-audit) | Record actor, reason, and exact argument on restrict or restore. Reevaluate member-visible ranking. [Comment moderation scope](#discussion-and-moderation). |
+
+### Ballots and decisions
+
+[Service design section](workflows.md#4-vote-and-record-a-decision) · [Sitemap review group](sitemap.yaml#L509)
+
+| Service workflow | Pages and handoffs | Evidence to verify |
+| --- | --- | --- |
+| [Find open governance work and recent decisions](workflows.md#find-open-governance-work-and-recent-decisions) | [Work Home](#workspace) · [Governance](#governance) · [Proposals](#proposals) · [Proposal](#proposal) · [Ballots](#ballots) · [Ballot detail](#ballot) · [Vote receipt](#vote-receipt) · [Decisions](#decisions) · [Decision detail](#decision) · [Chambers](#chambers) · [Chamber detail](#chamber) | Open active work directly. Keep list filters and page position on return, and show receipts only to the authorized voter. |
+| [Prepare and open a ballot](workflows.md#prepare-and-open-a-ballot) | [Proposals](#proposals) · [Proposal](#proposal) · [Proposal review](#proposal-review) · [Voting policy](#admin-policies) · [Exact document edition](#document-version) · [Ballots](#ballots) · [Ballot detail](#ballot) | Scheduling pins the source candidate and policy. The electorate and weights freeze at opening. |
+| [Review and cast a vote](workflows.md#review-and-cast-a-vote) | [Work Home](#workspace) · [Notices](#notices) · [Chamber detail](#chamber) · [Proposal](#proposal) · [Ballot detail](#ballot) · [Vote receipt](#vote-receipt) | Verify the capacity, chamber share, and exact candidate. An equivalent retry returns one private receipt without exposing the choice. |
+| [Finalize and understand the outcome](workflows.md#finalize-and-understand-the-outcome) | [Ballots](#ballots) · [Ballot detail](#ballot) · [Vote receipt](#vote-receipt) · [Decisions](#decisions) · [Decision detail](#decision) · [Official document](#document) · [Exact document edition](#document-version) · [Proposal](#proposal) · [Notices](#notices) | Check adoption, rejection, quorum failure, and cancellation against the frozen ballot. A cancellation retains receipts and returns the candidate to deliberation. |
+
+### Publication and distribution
+
+[Service design section](workflows.md#5-publish-and-distribute-the-record) · [Sitemap review group](sitemap.yaml#L510)
+
+| Service workflow | Pages and handoffs | Evidence to verify |
+| --- | --- | --- |
+| [Preview and publish an authorized edition](workflows.md#preview-and-publish-an-authorized-edition) | [Decision detail](#decision) · [Official document](#document) · [Exact document edition](#document-version) · [Publications](#admin-publications) · [Preview public edition](#publication-preview) · [Current public reader](#public-edition) · [Exact public reader](#public-version) | The visitor view matches the reviewed projection. Future-effective and stale previews block publication until their requirements are met. |
+| [Share or correct what the public can see](workflows.md#share-or-correct-what-the-public-can-see) | [Governance documents](#public-record) · [Current public reader](#public-edition) · [Exact public reader](#public-version) · [Publications](#admin-publications) · [Preview public edition](#publication-preview) · [Unavailable page](#public-fallback) · [Propose revision](#document-revision) · [Proposal review](#proposal-review) · [Decision detail](#decision) | Withdrawal affects the named publication, discovery, and new public exports. Correcting official wording follows the revision and decision path. |
+| [Export current approved knowledge](workflows.md#export-current-approved-knowledge) | [Work Home](#workspace) · [Knowledge](#knowledge) · [Official document](#document) · [Exact document edition](#document-version) · [Governance documents](#public-record) · [MCP client walkthroughs](#mcp-client) | Verify the scope, cutoff, and exact edition manifest. Workspace and public exports resolve different authorized edition sets. [Export scope](#knowledge-export). |
+
+### Measures and progress
+
+[Service design section](workflows.md#6-use-measures-as-governance-evidence) · [Sitemap review group](sitemap.yaml#L511)
+
+| Service workflow | Pages and handoffs | Evidence to verify |
+| --- | --- | --- |
+| [Report measures and updates from connected systems](workflows.md#report-measures-and-updates-from-connected-systems) | [Strategy progress](#strategy-progress) · [Measure detail](#measure) · [Progress](#progress) · [Official document](#document) · [Exact document edition](#document-version) · [MCP client walkthroughs](#mcp-client) | A late observation stores the target and strategy edition at the observation time. Strategy and goal updates retain source and edition. [Reporting scope](#progress-reporting-and-actions). |
+| [Review reported progress](workflows.md#review-reported-progress) | [Progress](#progress) · [Measures](#measures) · [Measure detail](#measure) · [Strategy progress](#strategy-progress) · [Official document](#document) · [Exact document edition](#document-version) | The current target resolves from the strategy in force. Earlier observations and reports retain their historical citations. [Reporting scope](#progress-reporting-and-actions). |
+| [Use results to change direction](workflows.md#use-results-to-change-direction) | [Measure detail](#measure) · [Strategy progress](#strategy-progress) · [Official document](#document) · [Exact document edition](#document-version) · [Propose revision](#document-revision) · [Proposal review](#proposal-review) · [Decision detail](#decision) | Use a [cited observation](#export-and-observation-bindings) as evidence in a revision. The approved target takes effect with the adopted strategy. |
+
+### Membership and authority
+
+[Service design section](workflows.md#7-manage-membership-and-authority) · [Sitemap review group](sitemap.yaml#L512)
+
+| Service workflow | Pages and handoffs | Evidence to verify |
+| --- | --- | --- |
+| [Find administrative work](workflows.md#find-administrative-work) | [Administration](#administration) · [Admin Memberships](#admin-memberships) · [Membership record](#admin-member) · [Authority](#admin-authority) · [Identity connections](#admin-identity) · [Voting policy](#admin-policies) · [Publications](#admin-publications) · [Audit](#admin-audit) | The authorized queue links to the exact work. Membership origin determines whether the operator acts in Teamseed or the source system. |
+| [Review membership and representation](workflows.md#review-membership-and-representation) | [Admin Memberships](#admin-memberships) · [Membership record](#admin-member) · [Authority](#admin-authority) · [Account Membership](#membership-request) · [Chamber detail](#chamber) · [Ballot detail](#ballot) · [Vote receipt](#vote-receipt) | Verify holder, class, effective date, and representation. Check the person and scope of any work-authority grant. Open ballots retain their frozen snapshot and private receipts. |
+| [Link, recover, or revoke access](workflows.md#link-recover-or-revoke-access) | [Account](#account) · [Sign in](#sign-in) · [Recover sign-in](#account-recovery) · [First broker login](#provider-first-broker-login) · [Teamseed Keycloak credential failure](#provider-invalid-credentials) · [Teamseed Keycloak password reset](#provider-reset-credentials) · [Teamseed Keycloak expired action link](#provider-expired-token) · [Password setup](#provider-required-action) · [Identity return](#identity-return) · [Get involved](#get-involved) · [Identity connections](#admin-identity) · [Membership record](#admin-member) · [Authority](#admin-authority) · [Ballot detail](#ballot) · [Audit](#admin-audit) | Verify account control and a usable fallback before unlinking. Trace separately scoped access decisions and retain permitted history. [Identity recovery scope](#identity-and-membership-projections). |
+| [Invite an investor and record the membership outcome](workflows.md#invite-an-investor-and-record-the-membership-outcome) | [Investor page](#investor-inquiries) · [Admin Memberships](#admin-memberships) · [Sign in](#sign-in) · [Password setup](#provider-required-action) · [Invitation list](#invitations) · [Review invitation](#invitation) · [Account Membership](#membership-request) · [Decision detail](#decision) · [Membership record](#admin-member) · [Chamber detail](#chamber) | Only the verified recipient can accept. Pending, expired, revoked, admitted, and declined records follow their own transitions. |
+| [Configure an identity connection or amend the voting policy](workflows.md#configure-an-identity-connection-or-amend-the-voting-policy) | [Identity connections](#admin-identity) · [Sign in](#sign-in) · [Platfolio login](#provider-platfolio-login) · [Identity return](#identity-return) · [Voting policy](#admin-policies) · [Exact document edition](#document-version) · [Propose revision](#document-revision) · [Proposal review](#proposal-review) · [Proposal](#proposal) · [Ballot detail](#ballot) · [Decision detail](#decision) | Verify the broker through a test sign-in. Amend the cooperative-wide policy through governance while existing ballots keep their pinned policy. |
+| [Trace an action to its source](workflows.md#trace-an-action-to-its-source) | [Audit](#admin-audit) · [Proposal review](#proposal-review) · [Exact document edition](#document-version) · [Ballot detail](#ballot) · [Decision detail](#decision) · [Measure detail](#measure) · [Membership record](#admin-member) · [Authority](#admin-authority) · [Identity connections](#admin-identity) · [Preview public edition](#publication-preview) · [Agent grants](#agent-grants) | An authorized reader can identify actor, sponsor when applicable, outcome, time, and the exact source while sensitive choices and credentials stay private. |
+
+### Return to work and agent delegation
+
+[Service design section](workflows.md#8-repeat-and-automate-work-safely) · [Sitemap review group](sitemap.yaml#L514)
+
+| Service workflow | Pages and handoffs | Evidence to verify |
+| --- | --- | --- |
+| [Return to familiar work](workflows.md#return-to-familiar-work) | [Work Home](#workspace) · [Notices](#notices) · [Account](#account) · [Propose revision](#document-revision) · [Proposal review](#proposal-review) · [Ballot detail](#ballot) · [Vote receipt](#vote-receipt) · [Preview public edition](#publication-preview) | Return to the first incomplete step or the verified result after an interrupted operation. |
+| [Give an agent a scoped task](workflows.md#give-an-agent-a-scoped-task) | [Agent grants](#agent-grants) · [MCP client walkthroughs](#mcp-client) · [Knowledge](#knowledge) · [Official document](#document) · [Exact document edition](#document-version) · [Propose revision](#document-revision) · [Proposal review](#proposal-review) · [Work Home](#workspace) · [Notices](#notices) · [Measure detail](#measure) · [Decision detail](#decision) · [Audit](#admin-audit) | Grant only the required scope. Confirm the implicated edition, draft, or observation, and hand formal transitions to an authorized human. Revocation applies to subsequent access and retry. |
+
+## Page catalog
+
+[Public site and sign-in](#public-site-and-sign-in) · [Provider-hosted sign-in and recovery](#provider-hosted-sign-in-and-recovery) · [Workspace and account](#workspace-and-account) · [Knowledge and authoring](#knowledge-and-authoring) · [Governance pages](#governance-pages) · [Progress pages](#progress-pages) · [Administration pages](#administration-pages) · [Connected and external surfaces](#connected-and-external-surfaces)
+
+### Public site and sign-in
+
+[Public Home](#home) · [What we do](#what-we-do) · [Purpose](#purpose) · [Cooperative](#cooperative) · [Public Membership](#membership) · [Governance documents](#public-record) · [Current public reader](#public-edition) · [Exact public reader](#public-version) · [Get involved](#get-involved) · [Sign in](#sign-in) · [Identity return](#identity-return) · [Recover sign-in](#account-recovery) · [Investor page](#investor-inquiries) · [Unavailable page](#public-fallback)
+
+#### home
+
+**Fractal Synapse** · `/` · `visitor` / `public` · [Sitemap](sitemap.yaml#L72)
+
+Signed-out visitors see the corporate front door. An active session continues to [Work Home](#workspace) under the approved mockup mechanics. The [Sign in](#sign-in) and [Work Home](#workspace) bindings include session resolution.
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/public/site`](openapi.yaml#L111) · `getPublicSite` | — |
+| [`GET /api/v1/public/records`](openapi.yaml#L129) · `listPublicRecords` | — |
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/index.png) | [Mobile](mockups/mobile.png) |
+
+#### what-we-do
+
+**What we do** · `/what-we-do` · `visitor` / `public` · [Sitemap](sitemap.yaml#L79)
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/public/site`](openapi.yaml#L111) · `getPublicSite` | — |
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/what-we-do/index.png) | [Mobile](mockups/what-we-do/mobile.png) |
+
+#### purpose
+
+**Purpose** · `/purpose` · `visitor` / `public` · [Sitemap](sitemap.yaml#L86)
+
+Objective detail pages use the [current public reader](#public-edition). Their slugs identify publications within the same route pattern.
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/public/records`](openapi.yaml#L129) · `listPublicRecords` | — |
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/purpose/index.png) | [Mobile](mockups/purpose/mobile.png) |
+
+#### cooperative
+
+**Cooperative** · `/cooperative` · `visitor` / `public` · [Sitemap](sitemap.yaml#L95)
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/public/site`](openapi.yaml#L111) · `getPublicSite` | — |
+| [`GET /api/v1/public/records`](openapi.yaml#L129) · `listPublicRecords` | — |
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/cooperative/index.png) | [Mobile](mockups/cooperative/mobile.png) |
+
+#### membership
+
+**Membership** · `/cooperative/membership` · `visitor` / `public` · [Sitemap](sitemap.yaml#L103)
+
+Entry to [Account Membership](#membership-request) and the proposed [investor page](#investor-inquiries).
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/public/site`](openapi.yaml#L111) · `getPublicSite` | — |
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/cooperative/membership/index.png) | [Mobile](mockups/cooperative/membership/mobile.png) |
+
+#### public-record
+
+**Public record** · `/record` · `visitor` / `public` · [Sitemap](sitemap.yaml#L111)
+
+The product uses **Governance documents** for this library. Public export previews are variants of this page. [Export scope](#knowledge-export).
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/public/records`](openapi.yaml#L129) · `listPublicRecords` | — |
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/record/index.png) | [Mobile](mockups/record/mobile.png) |
+| Export knowledge pack | [Desktop](mockups/record/export-knowledge-pack.png) | [Mobile](mockups/record/export-knowledge-pack-mobile.png) |
+| Filtered strategies | [Desktop](mockups/record/filtered-strategies.png) | [Mobile](mockups/record/filtered-strategies-mobile.png) |
+| Public export after withdrawal | [Desktop](mockups/record/public-export-after-withdrawal.png) | [Mobile](mockups/record/public-export-after-withdrawal-mobile.png) |
+| Public export before v4 | [Desktop](mockups/record/public-export-before-v4.png) | [Mobile](mockups/record/public-export-before-v4-mobile.png) |
+
+#### public-edition
+
+**Published record** · `/record/{slug}` · `visitor` / `public` · [Sitemap](sitemap.yaml#L119)
+
+The slug resolves the current published document or decision. The fixture includes purpose, objectives, bylaws, a goal, strategies, and an adoption decision. [Exact reader](#public-version) · [Unavailable page](#public-fallback).
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/public/records/{slug}`](openapi.yaml#L153) · `getPublicRecord` | — |
+
+**Mockups**
+
+Fixture `/record/accessible-ai`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/record/accessible-ai/index.png) | — |
+
+Fixture `/record/bylaws`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/record/bylaws/index.png) | [Mobile](mockups/record/bylaws/mobile.png) |
+
+Fixture `/record/environment-and-communities`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/record/environment-and-communities/index.png) | — |
+
+Fixture `/record/guided-self-hosted-deployment`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/record/guided-self-hosted-deployment/index.png) | [Mobile](mockups/record/guided-self-hosted-deployment/mobile.png) |
+
+Fixture `/record/individual-ownership`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/record/individual-ownership/index.png) | [Mobile](mockups/record/individual-ownership/mobile.png) |
+| Published | [Desktop](mockups/record/individual-ownership/published.png) | [Mobile](mockups/record/individual-ownership/published-mobile.png) |
+
+Fixture `/record/pilot-self-hosted-deployments`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/record/pilot-self-hosted-deployments/index.png) | [Mobile](mockups/record/pilot-self-hosted-deployments/mobile.png) |
+
+Fixture `/record/purpose`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/record/purpose/index.png) | [Mobile](mockups/record/purpose/mobile.png) |
+
+Fixture `/record/supplier-onboarding`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Before v4 publication | [Desktop](mockups/record/supplier-onboarding/before-v4-publication.png) | [Mobile](mockups/record/supplier-onboarding/before-v4-publication-mobile.png) |
+| Current edition v4 | [Desktop](mockups/record/supplier-onboarding/current-edition-v4.png) | [Mobile](mockups/record/supplier-onboarding/current-edition-v4-mobile.png) |
+
+Fixture `/record/supplier-onboarding-v4-decision`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Decision after withdrawal | [Desktop](mockups/record/supplier-onboarding-v4-decision/decision-after-withdrawal.png) | [Mobile](mockups/record/supplier-onboarding-v4-decision/decision-after-withdrawal-mobile.png) |
+| Published decision | [Desktop](mockups/record/supplier-onboarding-v4-decision/published-decision.png) | [Mobile](mockups/record/supplier-onboarding-v4-decision/published-decision-mobile.png) |
+
+#### public-version
+
+**Published edition** · `/record/{slug}/versions/{versionId}` · `visitor` / `public` · [Sitemap](sitemap.yaml#L126)
+
+The path version becomes the API `versionId` query. A published edition’s address remains exact across later releases. Withdrawal may send the reader to the [unavailable page](#public-fallback).
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/public/records/{slug}`](openapi.yaml#L153) · `getPublicRecord` | — |
+
+**Mockups**
+
+Fixture `/record/individual-ownership/versions/ver_individual_ownership_1`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/record/individual-ownership/versions/ver_individual_ownership_1/index.png) | [Mobile](mockups/record/individual-ownership/versions/ver_individual_ownership_1/mobile.png) |
+
+Fixture `/record/supplier-onboarding/versions/ver_supplier_onboarding_3`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Earlier edition v3 | [Desktop](mockups/record/supplier-onboarding/versions/ver_supplier_onboarding_3/earlier-edition-v3.png) | [Mobile](mockups/record/supplier-onboarding/versions/ver_supplier_onboarding_3/earlier-edition-v3-mobile.png) |
+| Earlier link after withdrawal | [Desktop](mockups/record/supplier-onboarding/versions/ver_supplier_onboarding_3/earlier-link-after-withdrawal.png) | [Mobile](mockups/record/supplier-onboarding/versions/ver_supplier_onboarding_3/earlier-link-after-withdrawal-mobile.png) |
+
+Fixture `/record/supplier-onboarding/versions/ver_supplier_onboarding_4`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/record/supplier-onboarding/versions/ver_supplier_onboarding_4/index.png) | [Mobile](mockups/record/supplier-onboarding/versions/ver_supplier_onboarding_4/mobile.png) |
+| Withdrawn link | [Desktop](mockups/record/supplier-onboarding/versions/ver_supplier_onboarding_4/withdrawn-link.png) | [Mobile](mockups/record/supplier-onboarding/versions/ver_supplier_onboarding_4/withdrawn-link-mobile.png) |
+
+#### get-involved
+
+**Get involved** · `/get-involved` · `visitor` / `public` · [Sitemap](sitemap.yaml#L136)
+
+Contact, supplier, and account-access forms are variants of this page. The locked operations cover public content and authorized continuation. [Public inquiry submission scope](#public-inquiries-and-investor-entry).
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/public/site`](openapi.yaml#L111) · `getPublicSite` | — |
+| [`POST /api/v1/account/continuations`](openapi.yaml#L198) · `createContinuation` | Browser only |
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/get-involved/index.png) | [Mobile](mockups/get-involved/mobile.png) |
+| Account access inquiry | [Desktop](mockups/get-involved/account-access-inquiry.png) | [Mobile](mockups/get-involved/account-access-inquiry-mobile.png) |
+| Message check email | [Desktop](mockups/get-involved/message-check-email.png) | [Mobile](mockups/get-involved/message-check-email-mobile.png) |
+| Message needed | [Desktop](mockups/get-involved/message-needed.png) | [Mobile](mockups/get-involved/message-needed-mobile.png) |
+| Message rate limited | [Desktop](mockups/get-involved/message-rate-limited.png) | [Mobile](mockups/get-involved/message-rate-limited-mobile.png) |
+| Message received | [Desktop](mockups/get-involved/message-received.png) | [Mobile](mockups/get-involved/message-received-mobile.png) |
+| Message retry | [Desktop](mockups/get-involved/message-retry.png) | [Mobile](mockups/get-involved/message-retry-mobile.png) |
+| Message sending | [Desktop](mockups/get-involved/message-sending.png) | [Mobile](mockups/get-involved/message-sending-mobile.png) |
+| Project inquiry | [Desktop](mockups/get-involved/project-inquiry.png) | [Mobile](mockups/get-involved/project-inquiry-mobile.png) |
+| Supplier inquiry | [Desktop](mockups/get-involved/supplier-inquiry.png) | [Mobile](mockups/get-involved/supplier-inquiry-mobile.png) |
+
+#### sign-in
+
+**Sign in** · `/sign-in` · `visitor` / `authentication_entry` · [Sitemap](sitemap.yaml#L146)
+
+The page starts continuation and chooses the identity provider. [Teamseed Keycloak](#provider-teamseed-login) · [Platfolio Keycloak](#provider-platfolio-login) · [Identity return](#identity-return).
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`POST /api/v1/account/continuations`](openapi.yaml#L198) · `createContinuation` | Browser only |
+| [`GET /api/v1/me`](openapi.yaml#L177) · `getSession` | Browser only |
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/sign-in/index.png) | [Mobile](mockups/sign-in/mobile.png) |
+| Expired | [Desktop](mockups/sign-in/expired.png) | — |
+| Platfolio unavailable | [Desktop](mockups/sign-in/platfolio-unavailable.png) | [Mobile](mockups/sign-in/platfolio-unavailable-mobile.png) |
+
+#### identity-return
+
+**Identity return** · `/auth/oidc/callback` · `visitor` / `verified_handoff` · [Sitemap](sitemap.yaml#L156)
+
+Native OIDC callback. Verify the identity response and one-use browser-bound intent, recheck access, then redirect to the authorized route. [Native identity surface](openapi.yaml#L90) · [Unavailable page](#public-fallback).
+
+**OpenAPI and MCP bindings** · Native identity callback.
+
+**Mockups** · Native redirect and verified handoff. See [Sign in](#sign-in) and the provider states above.
+
+#### account-recovery
+
+**Recover sign-in** · `/sign-in/recovery` · `visitor` / `authentication_entry` · [Sitemap](sitemap.yaml#L167)
+
+Provider selection and the linked-account support handoff are Teamseed views. Credential resets and required actions belong to [the provider](#provider-hosted-sign-in-and-recovery). [Public inquiry scope](#public-inquiries-and-investor-entry).
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`POST /api/v1/account/continuations`](openapi.yaml#L198) · `createContinuation` | Browser only |
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/sign-in/recovery/index.png) | — |
+| Linked accounts | [Desktop](mockups/sign-in/recovery/linked-accounts.png) | [Mobile](mockups/sign-in/recovery/linked-accounts-mobile.png) |
+
+#### investor-inquiries
+
+**Investing in Fractal Synapse** · `/cooperative/membership/investors` · Proposed public destination
+
+Reach this page from [Public Membership](#membership) or the investor link in [Account Membership](#membership-request). [Investor copy](mockups/cooperative/membership/investors/copy.md) · [Mini prospectus PDF](mockups/cooperative/membership/investors/mini-prospectus.pdf) · [Inquiry contract scope](#public-inquiries-and-investor-entry).
+
+**Backend status** · [Proposed investor intake](#public-inquiries-and-investor-entry).
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/cooperative/membership/investors/index.png) | [Mobile](mockups/cooperative/membership/investors/mobile.png) |
+| Inquiry check email | [Desktop](mockups/cooperative/membership/investors/inquiry-check-email.png) | [Mobile](mockups/cooperative/membership/investors/inquiry-check-email-mobile.png) |
+| Inquiry rate limited | [Desktop](mockups/cooperative/membership/investors/inquiry-rate-limited.png) | [Mobile](mockups/cooperative/membership/investors/inquiry-rate-limited-mobile.png) |
+| Inquiry ready | [Desktop](mockups/cooperative/membership/investors/inquiry-ready.png) | [Mobile](mockups/cooperative/membership/investors/inquiry-ready-mobile.png) |
+| Inquiry received | [Desktop](mockups/cooperative/membership/investors/inquiry-received.png) | [Mobile](mockups/cooperative/membership/investors/inquiry-received-mobile.png) |
+| Inquiry retry | [Desktop](mockups/cooperative/membership/investors/inquiry-retry.png) | [Mobile](mockups/cooperative/membership/investors/inquiry-retry-mobile.png) |
+| Inquiry sending | [Desktop](mockups/cooperative/membership/investors/inquiry-sending.png) | [Mobile](mockups/cooperative/membership/investors/inquiry-sending-mobile.png) |
+
+#### public-fallback
+
+**Page not found or unavailable** · `/404` · Sitemap fallback behavior
+
+Use the same generic fallback for unknown or hidden records and unavailable exact public links. [Sitemap fallback](sitemap.yaml#L518) · [OpenAPI read-scope rule](openapi.yaml#L27).
+
+**Related HTTP read** · [`GET /api/v1/public/records/{slug}`](openapi.yaml#L153) · `getPublicRecord`. [Protected records use the same visibility rule](openapi.yaml#L27).
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/404/index.png) | [Mobile](mockups/404/mobile.png) |
+
+### Provider-hosted sign-in and recovery
+
+[Teamseed login](#provider-teamseed-login) · [Teamseed Keycloak credential failure](#provider-invalid-credentials) · [Platfolio login](#provider-platfolio-login) · [Teamseed Keycloak password reset](#provider-reset-credentials) · [Password setup](#provider-required-action) · [Teamseed Keycloak expired action link](#provider-expired-token) · [First broker login](#provider-first-broker-login)
+
+#### provider-teamseed-login
+
+**Teamseed Keycloak login** · `/realms/teamseed/protocol/openid-connect/auth` · Provider-owned fixture
+
+Enters from [Sign in](#sign-in) or verified broker proof and returns through [Identity return](#identity-return).
+
+**Backend boundary** · [Native identity surface](openapi.yaml#L90).
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/realms/teamseed/protocol/openid-connect/auth/index.png) | [Mobile](mockups/realms/teamseed/protocol/openid-connect/auth/mobile.png) |
+
+#### provider-invalid-credentials
+
+**Teamseed Keycloak credential failure** · `/realms/teamseed/login-actions/authenticate` · Provider-owned fixture
+
+The identity provider handles failed credentials and the transition into its own [recovery flow](#provider-reset-credentials).
+
+**Backend boundary** · [Native identity surface](openapi.yaml#L90).
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Invalid credentials | [Desktop](mockups/realms/teamseed/login-actions/authenticate/invalid-credentials.png) | — |
+
+#### provider-platfolio-login
+
+**Platfolio Keycloak login** · `/realms/platfolio/protocol/openid-connect/auth` · Provider-owned fixture
+
+The upstream provider owns credentials and recovery. Teamseed resumes the bound intent via [Identity return](#identity-return).
+
+**Backend boundary** · [Native identity surface](openapi.yaml#L90).
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/realms/platfolio/protocol/openid-connect/auth/index.png) | — |
+
+#### provider-reset-credentials
+
+**Teamseed Keycloak password reset** · `/realms/teamseed/login-actions/reset-credentials` · Provider-owned fixture
+
+A known Teamseed provider can handle reset directly. Teamseed’s [recovery entry](#account-recovery) offers provider choice when needed.
+
+**Backend boundary** · [Native identity surface](openapi.yaml#L90).
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/realms/teamseed/login-actions/reset-credentials/index.png) | — |
+| Check email | [Desktop](mockups/realms/teamseed/login-actions/reset-credentials/check-email.png) | — |
+
+#### provider-required-action
+
+**Teamseed Keycloak password setup** · `/realms/teamseed/login-actions/required-action` · Provider-owned fixture
+
+First-time or recovered passwords are a provider step. Return to Teamseed through [Identity return](#identity-return).
+
+**Backend boundary** · [Native identity surface](openapi.yaml#L90).
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| First password | [Desktop](mockups/realms/teamseed/login-actions/required-action/first-password.png) | — |
+| Update password | [Desktop](mockups/realms/teamseed/login-actions/required-action/update-password.png) | — |
+
+#### provider-expired-token
+
+**Teamseed Keycloak expired action link** · `/realms/teamseed/login-actions/action-token` · Provider-owned fixture
+
+An expired reset link routes the visitor to the provider’s [fresh reset request](#provider-reset-credentials).
+
+**Backend boundary** · [Native identity surface](openapi.yaml#L90).
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Expired | [Desktop](mockups/realms/teamseed/login-actions/action-token/expired.png) | — |
+
+#### provider-first-broker-login
+
+**Teamseed Keycloak first broker login** · `/realms/teamseed/login-actions/first-broker-login` · Provider-owned fixture
+
+Conditional profile completion or proof of an existing account. Supports [Account](#account), [Sign in](#sign-in), and [Identity return](#identity-return).
+
+**Backend boundary** · [Native identity surface](openapi.yaml#L90).
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Link account | [Desktop](mockups/realms/teamseed/login-actions/first-broker-login/link-account.png) | — |
+| Review profile | [Desktop](mockups/realms/teamseed/login-actions/first-broker-login/review-profile.png) | — |
+
+### Workspace and account
+
+[Work Home](#workspace) · [Team](#team) · [Search](#search) · [Account](#account) · [Notices](#notices) · [Invitation list](#invitations) · [Review invitation](#invitation) · [Account Membership](#membership-request) · [Agent grants](#agent-grants)
+
+#### workspace
+
+**Home** · `/work` · `participant` / `signed_in` · [Sitemap](sitemap.yaml#L177)
+
+Home has pending membership, agent-draft, open-ballot, and receipt variants. The signed-in header serves [Search](#search), [Notices](#notices), [Account](#account), and [workspace export](#knowledge-export).
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/me`](openapi.yaml#L177) · `getSession` | Browser only |
+| [`GET /api/v1/work`](openapi.yaml#L404) · `getWorkHome` | Browser only |
+| [`GET /api/v1/teams`](openapi.yaml#L425) · `listTeams` | Browser only |
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/index.png) | [Mobile](mockups/work/mobile.png) |
+| Agent draft ready | [Desktop](mockups/work/agent-draft-ready.png) | [Mobile](mockups/work/agent-draft-ready-mobile.png) |
+| Membership pending | [Desktop](mockups/work/membership-pending.png) | [Mobile](mockups/work/membership-pending-mobile.png) |
+| Vote received | [Desktop](mockups/work/vote-received.png) | [Mobile](mockups/work/vote-received-mobile.png) |
+
+#### team
+
+**Team** · `/work/teams/{teamId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L188)
+
+Carry the record scope to shared Knowledge and Search. The Operations team path is a fixture.
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/teams/{teamId}`](openapi.yaml#L449) · `getTeam` | Browser only |
+| [`GET /api/v1/documents`](openapi.yaml#L605) · `listDocuments` | [`teamseed_search_knowledge`](mcp.yaml#L140) → [Knowledge](#knowledge) |
+| [`GET /api/v1/search`](openapi.yaml#L472) · `search` | Browser only |
+
+**Mockups**
+
+Fixture `/work/teams/team_operations`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/teams/team_operations/index.png) | [Mobile](mockups/work/teams/team_operations/mobile.png) |
+
+#### search
+
+**Search** · `/work/search` · `participant` / `signed_in` · [Sitemap](sitemap.yaml#L198)
+
+Workspace Search is browser-only in the MCP catalog. The MCP knowledge query uses `listDocuments`, which is listed on [Knowledge](#knowledge).
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/search`](openapi.yaml#L472) · `search` | Browser only |
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/search/index.png) | [Mobile](mockups/work/search/mobile.png) |
+| Earlier editions | [Desktop](mockups/work/search/earlier-editions.png) | [Mobile](mockups/work/search/earlier-editions-mobile.png) |
+| No results | [Desktop](mockups/work/search/no-results.png) | [Mobile](mockups/work/search/no-results-mobile.png) |
+| Operations | [Desktop](mockups/work/search/operations.png) | [Mobile](mockups/work/search/operations-mobile.png) |
+| Supplier onboarding | [Desktop](mockups/work/search/supplier-onboarding.png) | [Mobile](mockups/work/search/supplier-onboarding-mobile.png) |
+
+#### account
+
+**Account** · `/work/account` · `participant` / `signed_in` · [Sitemap](sitemap.yaml#L208)
+
+Account owns sign-in links and notice preferences. Provider proof follows [Sign in](#sign-in) and [Identity return](#identity-return). [Duplicate recovery scope](#identity-and-membership-projections).
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/me`](openapi.yaml#L177) · `getSession` | Browser only |
+| [`POST /api/v1/account/identity-links`](openapi.yaml#L230) · `beginIdentityLink` | Browser only |
+| [`POST /api/v1/account/identity-links/{identityId}/unlink`](openapi.yaml#L261) · `unlinkIdentity` | Browser only |
+| [`GET /api/v1/account/notice-preferences`](openapi.yaml#L554) · `getNoticePreferences` | Browser only |
+| [`PUT /api/v1/account/notice-preferences`](openapi.yaml#L574) · `saveNoticePreferences` | Browser only |
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/account/index.png) | [Mobile](mockups/work/account/mobile.png) |
+| Investor active | [Desktop](mockups/work/account/investor-active.png) | — |
+| Last sign in protected | [Desktop](mockups/work/account/last-sign-in-protected.png) | [Mobile](mockups/work/account/last-sign-in-protected-mobile.png) |
+| Link conflict | [Desktop](mockups/work/account/link-conflict.png) | — |
+| Link Platfolio | [Desktop](mockups/work/account/link-platfolio.png) | — |
+| Link Platfolio proof | [Desktop](mockups/work/account/link-platfolio-proof.png) | [Mobile](mockups/work/account/link-platfolio-proof-mobile.png) |
+| Platfolio link complete | [Desktop](mockups/work/account/platfolio-link-complete.png) | [Mobile](mockups/work/account/platfolio-link-complete-mobile.png) |
+| Platfolio link conflict | [Desktop](mockups/work/account/platfolio-link-conflict.png) | [Mobile](mockups/work/account/platfolio-link-conflict-mobile.png) |
+| Platfolio unlinked | [Desktop](mockups/work/account/platfolio-unlinked.png) | [Mobile](mockups/work/account/platfolio-unlinked-mobile.png) |
+| Preferences saved | [Desktop](mockups/work/account/preferences-saved.png) | — |
+| Unlink Platfolio | [Desktop](mockups/work/account/unlink-platfolio.png) | — |
+| Unlink Platfolio review | [Desktop](mockups/work/account/unlink-platfolio-review.png) | [Mobile](mockups/work/account/unlink-platfolio-review-mobile.png) |
+
+#### notices
+
+**Notices** · `/work/account/notices` · `participant` / `signed_in` · [Sitemap](sitemap.yaml#L215)
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/account/notices`](openapi.yaml#L503) · `listNotices` | Browser only |
+| [`POST /api/v1/account/notices/{noticeId}/read`](openapi.yaml#L527) · `markNoticeRead` | Browser only |
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/account/notices/index.png) | [Mobile](mockups/work/account/notices/mobile.png) |
+| Agent proposal review notice | [Desktop](mockups/work/account/notices/agent-proposal-review-notice.png) | [Mobile](mockups/work/account/notices/agent-proposal-review-notice-mobile.png) |
+| No unread | [Desktop](mockups/work/account/notices/no-unread.png) | — |
+
+#### invitations
+
+**Invitations** · `/work/account/invitations` · `participant` / `signed_in` · [Sitemap](sitemap.yaml#L222)
+
+The locked list is an entry to individual [invitation review](#invitation). The tracked invitation mockups show that detail and the resultant membership state.
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/account/invitations`](openapi.yaml#L288) · `listInvitations` | Browser only |
+
+**Mockups** · Dedicated list mockup gap. Individual investor invitations are under [Review invitation](#invitation), and staff manage them under [Admin Memberships](#admin-memberships).
+
+#### invitation
+
+**Review invitation** · `/work/account/invitations/{invitationId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L229)
+
+The verified recipient uses the exact invitation, with a separate [Account Membership](#membership-request) state after acceptance.
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/account/invitations/{invitationId}`](openapi.yaml#L312) · `getInvitation` | Browser only |
+| [`POST /api/v1/account/invitations/{invitationId}/accept`](openapi.yaml#L335) · `acceptInvitation` | Browser only |
+
+**Mockups**
+
+Fixture `/work/account/invitations/inv_maya_investor`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Expired investor invitation | [Desktop](mockups/work/account/invitations/inv_maya_investor/expired-investor-invitation.png) | [Mobile](mockups/work/account/invitations/inv_maya_investor/expired-investor-invitation-mobile.png) |
+| Verified investor invitation | [Desktop](mockups/work/account/invitations/inv_maya_investor/verified-investor-invitation.png) | [Mobile](mockups/work/account/invitations/inv_maya_investor/verified-investor-invitation-mobile.png) |
+
+#### membership-request
+
+**Membership request** · `/work/account/membership` · `participant` / `signed_in` · [Sitemap](sitemap.yaml#L237)
+
+The product labels this page **Membership**. It shows current roles and capacities, including Platfolio activity and investor status. [Source-managed membership scope](#identity-and-membership-projections).
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/me`](openapi.yaml#L177) · `getSession` | Browser only |
+| [`POST /api/v1/account/membership-requests`](openapi.yaml#L370) · `requestMembership` | Browser only |
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/account/membership/index.png) | [Mobile](mockups/work/account/membership/mobile.png) |
+| Activity checked | [Desktop](mockups/work/account/membership/activity-checked.png) | [Mobile](mockups/work/account/membership/activity-checked-mobile.png) |
+| Activity sync delayed | [Desktop](mockups/work/account/membership/activity-sync-delayed.png) | [Mobile](mockups/work/account/membership/activity-sync-delayed-mobile.png) |
+| First activity sync | [Desktop](mockups/work/account/membership/first-activity-sync.png) | [Mobile](mockups/work/account/membership/first-activity-sync-mobile.png) |
+| Investor active | [Desktop](mockups/work/account/membership/investor-active.png) | [Mobile](mockups/work/account/membership/investor-active-mobile.png) |
+| Investor admission active | [Desktop](mockups/work/account/membership/investor-admission-active.png) | [Mobile](mockups/work/account/membership/investor-admission-active-mobile.png) |
+| Investor admission pending | [Desktop](mockups/work/account/membership/investor-admission-pending.png) | [Mobile](mockups/work/account/membership/investor-admission-pending-mobile.png) |
+| Investor admission revoked | [Desktop](mockups/work/account/membership/investor-admission-revoked.png) | [Mobile](mockups/work/account/membership/investor-admission-revoked-mobile.png) |
+| Organization capacities | [Desktop](mockups/work/account/membership/organization-capacities.png) | [Mobile](mockups/work/account/membership/organization-capacities-mobile.png) |
+| Platfolio not linked | [Desktop](mockups/work/account/membership/platfolio-not-linked.png) | — |
+| Platfolio syncing | [Desktop](mockups/work/account/membership/platfolio-syncing.png) | — |
+| Representation changed | [Desktop](mockups/work/account/membership/representation-changed.png) | [Mobile](mockups/work/account/membership/representation-changed-mobile.png) |
+
+#### agent-grants
+
+**Agent grants** · `/work/account/agents` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L491)
+
+A human sponsor creates and revokes scoped access here. Latest tool results appear in [the connected client](#mcp-client), and a saved candidate opens in [proposal review](#proposal-review).
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/agent-grants`](openapi.yaml#L2645) · `listAgentGrants` | Browser only |
+| [`POST /api/v1/agent-grants`](openapi.yaml#L2668) · `createAgentGrant` | Browser only |
+| [`POST /api/v1/agent-grants/{grantId}/revoke`](openapi.yaml#L2702) · `revokeAgentGrant` | Browser only |
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/account/agents/index.png) | [Mobile](mockups/work/account/agents/mobile.png) |
+| Draft grant | [Desktop](mockups/work/account/agents/draft-grant.png) | [Mobile](mockups/work/account/agents/draft-grant-mobile.png) |
+| Grant created | [Desktop](mockups/work/account/agents/grant-created.png) | — |
+| Handoff grant active | [Desktop](mockups/work/account/agents/handoff-grant-active.png) | [Mobile](mockups/work/account/agents/handoff-grant-active-mobile.png) |
+| Handoff grant history | [Desktop](mockups/work/account/agents/handoff-grant-history.png) | [Mobile](mockups/work/account/agents/handoff-grant-history-mobile.png) |
+| Handoff revoke | [Desktop](mockups/work/account/agents/handoff-revoke.png) | [Mobile](mockups/work/account/agents/handoff-revoke-mobile.png) |
+| New grant | [Desktop](mockups/work/account/agents/new-grant.png) | [Mobile](mockups/work/account/agents/new-grant-mobile.png) |
+| Revoke grant | [Desktop](mockups/work/account/agents/revoke-grant.png) | — |
+| Team scope | [Desktop](mockups/work/account/agents/team-scope.png) | — |
+
+### Knowledge and authoring
+
+[Knowledge](#knowledge) · [New document](#document-new) · [Official document](#document) · [Exact document edition](#document-version) · [Propose revision](#document-revision)
+
+#### knowledge
+
+**Knowledge** · `/work/knowledge` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L244)
+
+The catalog, shelf filters, and draft views share this route. The [export bindings](#export-and-observation-bindings) also let readers reopen a saved preview and download its file here.
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/documents`](openapi.yaml#L605) · `listDocuments` | [`teamseed_search_knowledge`](mcp.yaml#L140) |
+| [`POST /api/v1/knowledge-exports`](openapi.yaml#L819) · `createKnowledgeExport` | [`teamseed_export_knowledge`](mcp.yaml#L460) |
+| [`GET /api/v1/knowledge-exports/{exportId}`](openapi.yaml#L856) · `getKnowledgeExport` | [`teamseed://knowledge-exports/{exportId}`](mcp.yaml#L115) |
+| [`GET /api/v1/knowledge-exports/{exportId}/file`](openapi.yaml#L885) · `downloadKnowledgeExport` | Authenticated download of the saved Markdown. |
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/knowledge/index.png) | [Mobile](mockups/work/knowledge/mobile.png) |
+| Agent export snapshot | [Desktop](mockups/work/knowledge/agent-export-snapshot.png) | [Mobile](mockups/work/knowledge/agent-export-snapshot-mobile.png) |
+| Choose documents | [Desktop](mockups/work/knowledge/choose-documents.png) | [Mobile](mockups/work/knowledge/choose-documents-mobile.png) |
+| Download interrupted | [Desktop](mockups/work/knowledge/download-interrupted.png) | [Mobile](mockups/work/knowledge/download-interrupted-mobile.png) |
+| Download started | [Desktop](mockups/work/knowledge/download-started.png) | [Mobile](mockups/work/knowledge/download-started-mobile.png) |
+| Drafts | [Desktop](mockups/work/knowledge/drafts.png) | [Mobile](mockups/work/knowledge/drafts-mobile.png) |
+| Earlier snapshot | [Desktop](mockups/work/knowledge/earlier-snapshot.png) | [Mobile](mockups/work/knowledge/earlier-snapshot-mobile.png) |
+| Export | [Desktop](mockups/work/knowledge/export.png) | [Mobile](mockups/work/knowledge/export-mobile.png) |
+| Export supplier onboarding | [Desktop](mockups/work/knowledge/export-supplier-onboarding.png) | [Mobile](mockups/work/knowledge/export-supplier-onboarding-mobile.png) |
+| Large library | [Desktop](mockups/work/knowledge/large-library.png) | [Mobile](mockups/work/knowledge/large-library-mobile.png) |
+| Operations | [Desktop](mockups/work/knowledge/operations.png) | [Mobile](mockups/work/knowledge/operations-mobile.png) |
+| Selected documents preview | [Desktop](mockups/work/knowledge/selected-documents-preview.png) | [Mobile](mockups/work/knowledge/selected-documents-preview-mobile.png) |
+| Snapshot access changed | [Desktop](mockups/work/knowledge/snapshot-access-changed.png) | [Mobile](mockups/work/knowledge/snapshot-access-changed-mobile.png) |
+| Snapshot after public withdrawal | [Desktop](mockups/work/knowledge/snapshot-after-public-withdrawal.png) | [Mobile](mockups/work/knowledge/snapshot-after-public-withdrawal-mobile.png) |
+| Snapshot before effective | [Desktop](mockups/work/knowledge/snapshot-before-effective.png) | [Mobile](mockups/work/knowledge/snapshot-before-effective-mobile.png) |
+| Snapshot before publication | [Desktop](mockups/work/knowledge/snapshot-before-publication.png) | [Mobile](mockups/work/knowledge/snapshot-before-publication-mobile.png) |
+| Strategies | [Desktop](mockups/work/knowledge/strategies.png) | [Mobile](mockups/work/knowledge/strategies-mobile.png) |
+| Strategies by goal | [Desktop](mockups/work/knowledge/strategies-by-goal.png) | [Mobile](mockups/work/knowledge/strategies-by-goal-mobile.png) |
+| Strategies page 2 | [Desktop](mockups/work/knowledge/strategies-page-2.png) | [Mobile](mockups/work/knowledge/strategies-page-2-mobile.png) |
+
+#### document-new
+
+**New document** · `/work/knowledge/new` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L256)
+
+New document identity, saved version, proposal creation, and human submission belong to this authoring route.
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`POST /api/v1/documents`](openapi.yaml#L637) · `createDocument` | [`teamseed_draft_document`](mcp.yaml#L493) |
+| [`POST /api/v1/documents/{documentId}/versions`](openapi.yaml#L726) · `createDocumentVersion` | [`teamseed_draft_version`](mcp.yaml#L532) → [Propose revision](#document-revision) |
+| [`POST /api/v1/proposals`](openapi.yaml#L944) · `createProposal` | [`teamseed_draft_proposal`](mcp.yaml#L580) → [Proposal review](#proposal-review) |
+| [`POST /api/v1/proposals/{proposalId}/review`](openapi.yaml#L1037) · `sendProposalForReview` | Browser only |
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/knowledge/new/index.png) | [Mobile](mockups/work/knowledge/new/mobile.png) |
+| Supplier application checklist | [Desktop](mockups/work/knowledge/new/supplier-application-checklist.png) | [Mobile](mockups/work/knowledge/new/supplier-application-checklist-mobile.png) |
+
+#### document
+
+**Official document** · `/work/knowledge/{documentId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L264)
+
+The route covers the edition in force, version history, visible relationships, and the goal’s proposed Updates view. [Reporting scope](#progress-reporting-and-actions).
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/documents/{documentId}`](openapi.yaml#L672) · `getDocument` | [`teamseed_get_document`](mcp.yaml#L177) |
+| [`GET /api/v1/documents/{documentId}/versions`](openapi.yaml#L701) · `listDocumentVersions` | [`teamseed_list_document_versions`](mcp.yaml#L208) |
+| [`GET /api/v1/measures`](openapi.yaml#L1795) · `listMeasures` | — |
+| [`POST /api/v1/publication-previews`](openapi.yaml#L1668) · `createPublicationPreview` | Browser only |
+
+**Mockups**
+
+Fixture `/work/knowledge/doc_improve_supplier_participation`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/knowledge/doc_improve_supplier_participation/index.png) | [Mobile](mockups/work/knowledge/doc_improve_supplier_participation/mobile.png) |
+| Updates | [Desktop](mockups/work/knowledge/doc_improve_supplier_participation/updates.png) | [Mobile](mockups/work/knowledge/doc_improve_supplier_participation/updates-mobile.png) |
+
+Fixture `/work/knowledge/doc_supplier_onboarding`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/knowledge/doc_supplier_onboarding/index.png) | [Mobile](mockups/work/knowledge/doc_supplier_onboarding/mobile.png) |
+| Versions | [Desktop](mockups/work/knowledge/doc_supplier_onboarding/versions.png) | [Mobile](mockups/work/knowledge/doc_supplier_onboarding/versions-mobile.png) |
+| Versions after adoption | [Desktop](mockups/work/knowledge/doc_supplier_onboarding/versions-after-adoption.png) | [Mobile](mockups/work/knowledge/doc_supplier_onboarding/versions-after-adoption-mobile.png) |
+
+#### document-version
+
+**Document edition** · `/work/knowledge/{documentId}/versions/{versionId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L271)
+
+Exact citations, version comparisons, and approved public preview entry use this route. The effective-strategy export shortcut opens the [workspace export preview](#knowledge-export) with that document selected.
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/documents/{documentId}/versions/{versionId}`](openapi.yaml#L765) · `getDocumentVersion` | [`teamseed_get_document_version`](mcp.yaml#L240) · [`teamseed://documents/{documentId}/versions/{versionId}`](mcp.yaml#L97) |
+| [`GET /api/v1/documents/{documentId}/versions/{versionId}/comparison`](openapi.yaml#L790) · `compareDocumentVersions` | [`teamseed_compare_versions`](mcp.yaml#L271) |
+| [`GET /api/v1/measures`](openapi.yaml#L1795) · `listMeasures` | — |
+| [`POST /api/v1/publication-previews`](openapi.yaml#L1668) · `createPublicationPreview` | Browser only |
+
+**Mockups**
+
+Fixture `/work/knowledge/doc_cooperative_voting_policy/versions/ver_cooperative_voting_policy_1`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/knowledge/doc_cooperative_voting_policy/versions/ver_cooperative_voting_policy_1/index.png) | [Mobile](mockups/work/knowledge/doc_cooperative_voting_policy/versions/ver_cooperative_voting_policy_1/mobile.png) |
+
+Fixture `/work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboarding_3`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboarding_3/index.png) | [Mobile](mockups/work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboarding_3/mobile.png) |
+
+Fixture `/work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboarding_4`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboarding_4/index.png) | [Mobile](mockups/work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboarding_4/mobile.png) |
+| Comparison | [Desktop](mockups/work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboarding_4/comparison.png) | [Mobile](mockups/work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboarding_4/comparison-mobile.png) |
+
+Fixture `/work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboarding_5`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Candidate reader | [Desktop](mockups/work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboarding_5/candidate-reader.png) | [Mobile](mockups/work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboarding_5/candidate-reader-mobile.png) |
+
+#### document-revision
+
+**Propose revision** · `/work/knowledge/{documentId}/revise` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L280)
+
+The strategy and cooperative voting-policy editors use the same route pattern. A revision saves candidate content, including structured strategy target changes, before handoff.
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/documents/{documentId}`](openapi.yaml#L672) · `getDocument` | [`teamseed_get_document`](mcp.yaml#L177) → [Official document](#document) |
+| [`GET /api/v1/measures`](openapi.yaml#L1795) · `listMeasures` | — |
+| [`POST /api/v1/documents/{documentId}/versions`](openapi.yaml#L726) · `createDocumentVersion` | [`teamseed_draft_version`](mcp.yaml#L532) |
+| [`POST /api/v1/proposals`](openapi.yaml#L944) · `createProposal` | [`teamseed_draft_proposal`](mcp.yaml#L580) → [Proposal review](#proposal-review) |
+| [`POST /api/v1/proposals/{proposalId}/review`](openapi.yaml#L1037) · `sendProposalForReview` | Browser only |
+
+**Mockups**
+
+Fixture `/work/knowledge/doc_cooperative_voting_policy/revise`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/knowledge/doc_cooperative_voting_policy/revise/index.png) | [Mobile](mockups/work/knowledge/doc_cooperative_voting_policy/revise/mobile.png) |
+| Chamber consent | [Desktop](mockups/work/knowledge/doc_cooperative_voting_policy/revise/chamber-consent.png) | [Mobile](mockups/work/knowledge/doc_cooperative_voting_policy/revise/chamber-consent-mobile.png) |
+| Sample test | [Desktop](mockups/work/knowledge/doc_cooperative_voting_policy/revise/sample-test.png) | [Mobile](mockups/work/knowledge/doc_cooperative_voting_policy/revise/sample-test-mobile.png) |
+
+Fixture `/work/knowledge/doc_supplier_onboarding/revise`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/knowledge/doc_supplier_onboarding/revise/index.png) | [Mobile](mockups/work/knowledge/doc_supplier_onboarding/revise/mobile.png) |
+| Comparison | [Desktop](mockups/work/knowledge/doc_supplier_onboarding/revise/comparison.png) | [Mobile](mockups/work/knowledge/doc_supplier_onboarding/revise/comparison-mobile.png) |
+| Edit target | [Desktop](mockups/work/knowledge/doc_supplier_onboarding/revise/edit-target.png) | [Mobile](mockups/work/knowledge/doc_supplier_onboarding/revise/edit-target-mobile.png) |
+| In review | [Desktop](mockups/work/knowledge/doc_supplier_onboarding/revise/in-review.png) | [Mobile](mockups/work/knowledge/doc_supplier_onboarding/revise/in-review-mobile.png) |
+| Stale base | [Desktop](mockups/work/knowledge/doc_supplier_onboarding/revise/stale-base.png) | [Mobile](mockups/work/knowledge/doc_supplier_onboarding/revise/stale-base-mobile.png) |
+
+### Governance pages
+
+[Governance](#governance) · [Proposals](#proposals) · [Proposal](#proposal) · [Proposal review](#proposal-review) · [Ballots](#ballots) · [Ballot detail](#ballot) · [Vote receipt](#vote-receipt) · [Decisions](#decisions) · [Decision detail](#decision) · [Chambers](#chambers) · [Chamber detail](#chamber)
+
+#### governance
+
+**Governance** · `/work/governance` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L291)
+
+The mockups prioritize eligible ballots, then proposals and decisions. Each individual list and detail has its own route below.
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/proposals`](openapi.yaml#L918) · `listProposals` | [`teamseed_list_proposals`](mcp.yaml#L303) → [Proposals](#proposals) |
+| [`GET /api/v1/ballots`](openapi.yaml#L1377) · `listBallots` | Browser only |
+| [`GET /api/v1/decisions`](openapi.yaml#L1594) · `listDecisions` | [`teamseed_list_decisions`](mcp.yaml#L399) → [Decisions](#decisions) |
+| [`GET /api/v1/chambers`](openapi.yaml#L1249) · `listChambers` | Browser only |
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/governance/index.png) | [Mobile](mockups/work/governance/mobile.png) |
+| Vote received | [Desktop](mockups/work/governance/vote-received.png) | [Mobile](mockups/work/governance/vote-received-mobile.png) |
+
+#### proposals
+
+**Proposals** · `/work/governance/proposals` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L298)
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/proposals`](openapi.yaml#L918) · `listProposals` | [`teamseed_list_proposals`](mcp.yaml#L303) |
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/governance/proposals/index.png) | [Mobile](mockups/work/governance/proposals/mobile.png) |
+| In review | [Desktop](mockups/work/governance/proposals/in-review.png) | [Mobile](mockups/work/governance/proposals/in-review-mobile.png) |
+| Page 2 | [Desktop](mockups/work/governance/proposals/page-2.png) | [Mobile](mockups/work/governance/proposals/page-2-mobile.png) |
+
+#### proposal
+
+**Proposal** · `/work/governance/proposals/{proposalId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L305)
+
+Comparison, full text, arguments, earlier discussion, and moderation are views of one proposal route. [Discussion scope](#discussion-and-moderation).
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/proposals/{proposalId}`](openapi.yaml#L976) · `getProposal` | [`teamseed_get_proposal`](mcp.yaml#L335) |
+| [`GET /api/v1/measures`](openapi.yaml#L1795) · `listMeasures` | — |
+| [`GET /api/v1/proposals/{proposalId}/arguments`](openapi.yaml#L1158) · `listArguments` | [`teamseed_list_arguments`](mcp.yaml#L365) |
+| [`POST /api/v1/proposals/{proposalId}/arguments`](openapi.yaml#L1184) · `postArgument` | Browser only |
+| [`POST /api/v1/proposals/{proposalId}/arguments/{argumentId}/moderation`](openapi.yaml#L1216) · `moderateArgument` | Browser only |
+
+**Mockups**
+
+Fixture `/work/governance/proposals/pr_supplier_onboarding_v4`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/index.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/mobile.png) |
+| Argue against | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/argue-against.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/argue-against-mobile.png) |
+| Argue for | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/argue-for.png) | — |
+| Argument from passage | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/argument-from-passage.png) | — |
+| Argument fullscreen | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/argument-fullscreen.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/argument-fullscreen-mobile.png) |
+| Argument highlight | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/argument-highlight.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/argument-highlight-mobile.png) |
+| Argument original | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/argument-original.png) | — |
+| Argument reader | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/argument-reader.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/argument-reader-mobile.png) |
+| Argument reply | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/argument-reply.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/argument-reply-mobile.png) |
+| Argument restored | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/argument-restored.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/argument-restored-mobile.png) |
+| Argument restricted | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/argument-restricted.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/argument-restricted-mobile.png) |
+| Argument revise | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/argument-revise.png) | — |
+| Argument revised | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/argument-revised.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/argument-revised-mobile.png) |
+| Argument thread reply | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/argument-thread-reply.png) | — |
+| Argument upvoted | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/argument-upvoted.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/argument-upvoted-mobile.png) |
+| Arguments against | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/arguments-against.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/arguments-against-mobile.png) |
+| Arguments both | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/arguments-both.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/arguments-both-mobile.png) |
+| Arguments for | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/arguments-for.png) | — |
+| Arguments search | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/arguments-search.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/arguments-search-mobile.png) |
+| Arguments v5 | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/arguments-v5.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/arguments-v5-mobile.png) |
+| Candidate v5 | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/candidate-v5.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/candidate-v5-mobile.png) |
+| Candidate v5 delta | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/candidate-v5-delta.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/candidate-v5-delta-mobile.png) |
+| Comment moderation entry | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/comment-moderation-entry.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/comment-moderation-entry-mobile.png) |
+| Comment thread restricted | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/comment-thread-restricted.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/comment-thread-restricted-mobile.png) |
+| Earlier argument reader v4 | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/earlier-argument-reader-v4.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/earlier-argument-reader-v4-mobile.png) |
+| Earlier arguments v4 | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/earlier-arguments-v4.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/earlier-arguments-v4-mobile.png) |
+| Full document | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/full-document.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/full-document-mobile.png) |
+| Member arguments after restriction | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/member-arguments-after-restriction.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/member-arguments-after-restriction-mobile.png) |
+| Moderation entry | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/moderation-entry.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/moderation-entry-mobile.png) |
+| Overview deliberation | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/overview-deliberation.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/overview-deliberation-mobile.png) |
+| Proposal passage | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/proposal-passage.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/proposal-passage-mobile.png) |
+| Restore argument | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/restore-argument.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/restore-argument-mobile.png) |
+| Restrict argument | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/restrict-argument.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/restrict-argument-mobile.png) |
+| Restrict comment thread | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/restrict-comment-thread.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/restrict-comment-thread-mobile.png) |
+
+#### proposal-review
+
+**Review proposal** · `/work/governance/proposals/{proposalId}/review` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L315)
+
+This page receives the exact agent or human candidate, supports reviewer notes and replacement, and prepares a ballot. `teamseed_draft_proposal` names this as its handoff route. The sitemap binds its HTTP operation `createProposal` to [New document](#document-new) and [Propose revision](#document-revision).
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/proposals/{proposalId}`](openapi.yaml#L976) · `getProposal` | [`teamseed_get_proposal`](mcp.yaml#L335) → [Proposal](#proposal) |
+| [`GET /api/v1/measures`](openapi.yaml#L1795) · `listMeasures` | — |
+| [`GET /api/v1/proposals/{proposalId}/review-notes`](openapi.yaml#L1069) · `listProposalReviewNotes` | Browser only |
+| [`POST /api/v1/proposals/{proposalId}/review/changes`](openapi.yaml#L1094) · `requestProposalChanges` | Browser only |
+| [`POST /api/v1/proposals/{proposalId}/deliberation`](openapi.yaml#L1126) · `openDeliberation` | Browser only |
+| [`POST /api/v1/proposals/{proposalId}/candidate`](openapi.yaml#L1000) · `replaceProposalCandidate` | [`teamseed_revise_draft_proposal`](mcp.yaml#L620) |
+| [`POST /api/v1/documents/{documentId}/versions`](openapi.yaml#L726) · `createDocumentVersion` | [`teamseed_draft_version`](mcp.yaml#L532) → [Propose revision](#document-revision) |
+| [`POST /api/v1/proposals/{proposalId}/review`](openapi.yaml#L1037) · `sendProposalForReview` | Browser only |
+| [`GET /api/v1/voting-policies`](openapi.yaml#L1296) · `listVotingPolicies` | Browser only |
+| [`GET /api/v1/voting-policies/{policyVersionId}`](openapi.yaml#L1320) · `getVotingPolicy` | Browser only |
+| [`POST /api/v1/proposals/{proposalId}/ballot`](openapi.yaml#L1425) · `openBallot` | Browser only |
+
+**MCP handoff** · [`teamseed_draft_proposal`](mcp.yaml#L580) uses [`POST /api/v1/proposals`](openapi.yaml#L944) · `createProposal` and returns here.
+
+**Mockups**
+
+Fixture `/work/governance/proposals/pr_supplier_onboarding_v4/review`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/index.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/mobile.png) |
+| Agent draft review | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/agent-draft-review.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/agent-draft-review-mobile.png) |
+| Agent draft submitted | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/agent-draft-submitted.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/agent-draft-submitted-mobile.png) |
+| Agent link earlier candidate | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/agent-link-earlier-candidate.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/agent-link-earlier-candidate-mobile.png) |
+| Agent link unavailable | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/agent-link-unavailable.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/agent-link-unavailable-mobile.png) |
+| Ballot pinned | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/ballot-pinned.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/ballot-pinned-mobile.png) |
+| Changes requested | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/changes-requested.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/changes-requested-mobile.png) |
+| Deliberation | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/deliberation.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/deliberation-mobile.png) |
+| Edit candidate | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/edit-candidate.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/edit-candidate-mobile.png) |
+| Edit during deliberation | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/edit-during-deliberation.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/edit-during-deliberation-mobile.png) |
+| Full document | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/full-document.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/full-document-mobile.png) |
+| Open now | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/open-now.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/open-now-mobile.png) |
+| Prepare ballot | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/prepare-ballot.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/prepare-ballot-mobile.png) |
+| Replace candidate | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/replace-candidate.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/replace-candidate-mobile.png) |
+| Request changes | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/request-changes.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/request-changes-mobile.png) |
+| Resubmitted | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/resubmitted.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/resubmitted-mobile.png) |
+| Resubmitted against current | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/resubmitted-against-current.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/resubmitted-against-current-mobile.png) |
+
+#### ballots
+
+**Ballots** · `/work/governance/ballots` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L327)
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/ballots`](openapi.yaml#L1377) · `listBallots` | Browser only |
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/governance/ballots/index.png) | [Mobile](mockups/work/governance/ballots/mobile.png) |
+| No results | [Desktop](mockups/work/governance/ballots/no-results.png) | [Mobile](mockups/work/governance/ballots/no-results-mobile.png) |
+| Page 2 | [Desktop](mockups/work/governance/ballots/page-2.png) | [Mobile](mockups/work/governance/ballots/page-2-mobile.png) |
+| Vote received | [Desktop](mockups/work/governance/ballots/vote-received.png) | [Mobile](mockups/work/governance/ballots/vote-received-mobile.png) |
+
+#### ballot
+
+**Review ballot** · `/work/governance/ballots/{ballotId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L334)
+
+Member, operator, state, finalization, cancellation, and representation cases use this route. Vote receipts have a separate exact route. [Cooperative policy selection](#cooperative-voting-policy).
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/ballots/{ballotId}`](openapi.yaml#L1402) · `getBallot` | Browser only |
+| [`POST /api/v1/ballots/{ballotId}/cast`](openapi.yaml#L1462) · `castVote` | Browser only |
+| [`POST /api/v1/ballots/{ballotId}/cancel`](openapi.yaml#L1522) · `cancelBallot` | Browser only |
+| [`POST /api/v1/ballots/{ballotId}/finalize`](openapi.yaml#L1557) · `finalizeBallot` | Browser only |
+
+**Mockups**
+
+Fixture `/work/governance/ballots/ballot_supplier_onboarding_v4`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/index.png) | [Mobile](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/mobile.png) |
+| Cancel review | [Desktop](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/cancel-review.png) | [Mobile](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/cancel-review-mobile.png) |
+| Cancelled | [Desktop](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/cancelled.png) | [Mobile](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/cancelled-mobile.png) |
+| Choice selected | [Desktop](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/choice-selected.png) | — |
+| Choose chamber | [Desktop](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/choose-chamber.png) | [Mobile](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/choose-chamber-mobile.png) |
+| Closed | [Desktop](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/closed.png) | [Mobile](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/closed-mobile.png) |
+| Finalize | [Desktop](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/finalize.png) | [Mobile](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/finalize-mobile.png) |
+| Finalized | [Desktop](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/finalized.png) | [Mobile](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/finalized-mobile.png) |
+| Finalized no quorum | [Desktop](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/finalized-no-quorum.png) | [Mobile](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/finalized-no-quorum-mobile.png) |
+| Finalized rejected | [Desktop](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/finalized-rejected.png) | [Mobile](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/finalized-rejected-mobile.png) |
+| Ineligible | [Desktop](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/ineligible.png) | [Mobile](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/ineligible-mobile.png) |
+| New representative ballot | [Desktop](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/new-representative-ballot.png) | [Mobile](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/new-representative-ballot-mobile.png) |
+| Open member | [Desktop](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/open-member.png) | [Mobile](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/open-member-mobile.png) |
+| Open operator | [Desktop](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/open-operator.png) | [Mobile](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/open-operator-mobile.png) |
+| Scheduled | [Desktop](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/scheduled.png) | [Mobile](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/scheduled-mobile.png) |
+| Scheduled operator | [Desktop](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/scheduled-operator.png) | [Mobile](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/scheduled-operator-mobile.png) |
+| Vote received | [Desktop](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/vote-received.png) | [Mobile](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/vote-received-mobile.png) |
+
+#### vote-receipt
+
+**Vote receipt** · `/work/governance/ballots/{ballotId}/receipts/{receiptId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L344)
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/ballots/{ballotId}/receipts/{receiptId}`](openapi.yaml#L1498) · `getVoteReceipt` | Browser only |
+
+**Mockups**
+
+Fixture `/work/governance/ballots/ballot_supplier_onboarding_v4/receipts/rcpt_supplier_v4_avery`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/receipts/rcpt_supplier_v4_avery/index.png) | [Mobile](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/receipts/rcpt_supplier_v4_avery/mobile.png) |
+| Binding vote | [Desktop](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/receipts/rcpt_supplier_v4_avery/binding-vote.png) | [Mobile](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/receipts/rcpt_supplier_v4_avery/binding-vote-mobile.png) |
+
+#### decisions
+
+**Decisions** · `/work/governance/decisions` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L352)
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/decisions`](openapi.yaml#L1594) · `listDecisions` | [`teamseed_list_decisions`](mcp.yaml#L399) |
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/governance/decisions/index.png) | [Mobile](mockups/work/governance/decisions/mobile.png) |
+| Page 2 | [Desktop](mockups/work/governance/decisions/page-2.png) | [Mobile](mockups/work/governance/decisions/page-2-mobile.png) |
+| Supplier onboarding | [Desktop](mockups/work/governance/decisions/supplier-onboarding.png) | [Mobile](mockups/work/governance/decisions/supplier-onboarding-mobile.png) |
+
+#### decision
+
+**Decision** · `/work/governance/decisions/{decisionId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L359)
+
+Outcome and effective date belong to the decision. A publisher can start a separate public projection here. Public visitors use the [published record](#public-edition).
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/decisions/{decisionId}`](openapi.yaml#L1620) · `getDecision` | [`teamseed_get_decision`](mcp.yaml#L430) · [`teamseed://decisions/{decisionId}`](mcp.yaml#L106) |
+| [`POST /api/v1/publication-previews`](openapi.yaml#L1668) · `createPublicationPreview` | Browser only |
+
+**Mockups**
+
+Fixture `/work/governance/decisions/dec_supplier_onboarding_v4`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/governance/decisions/dec_supplier_onboarding_v4/index.png) | [Mobile](mockups/work/governance/decisions/dec_supplier_onboarding_v4/mobile.png) |
+| No quorum | [Desktop](mockups/work/governance/decisions/dec_supplier_onboarding_v4/no-quorum.png) | [Mobile](mockups/work/governance/decisions/dec_supplier_onboarding_v4/no-quorum-mobile.png) |
+| Rejected | [Desktop](mockups/work/governance/decisions/dec_supplier_onboarding_v4/rejected.png) | [Mobile](mockups/work/governance/decisions/dec_supplier_onboarding_v4/rejected-mobile.png) |
+
+#### chambers
+
+**Chambers** · `/work/governance/chambers` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L366)
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/chambers`](openapi.yaml#L1249) · `listChambers` | Browser only |
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/governance/chambers/index.png) | [Mobile](mockups/work/governance/chambers/mobile.png) |
+
+#### chamber
+
+**Chamber** · `/work/governance/chambers/{chamberId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L373)
+
+Customer, Supplier, Employee, and Investor use the same route pattern. The membership or representative determines the person’s capacity.
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/chambers/{chamberId}`](openapi.yaml#L1273) · `getChamber` | Browser only |
+
+**Mockups**
+
+Fixture `/work/governance/chambers/chamber_customer`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/governance/chambers/chamber_customer/index.png) | [Mobile](mockups/work/governance/chambers/chamber_customer/mobile.png) |
+
+Fixture `/work/governance/chambers/chamber_employee`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/governance/chambers/chamber_employee/index.png) | [Mobile](mockups/work/governance/chambers/chamber_employee/mobile.png) |
+
+Fixture `/work/governance/chambers/chamber_investor`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/governance/chambers/chamber_investor/index.png) | [Mobile](mockups/work/governance/chambers/chamber_investor/mobile.png) |
+
+Fixture `/work/governance/chambers/chamber_supplier`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/governance/chambers/chamber_supplier/index.png) | [Mobile](mockups/work/governance/chambers/chamber_supplier/mobile.png) |
+
+### Progress pages
+
+[Progress](#progress) · [Measures](#measures) · [Measure detail](#measure) · [Strategy progress](#strategy-progress) · [Actions](#actions) · [Action](#action)
+
+#### progress
+
+**Progress** · `/work/progress` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L380)
+
+The locked overview includes an Actions read. The reviewed mockup displays measures and strategy or goal updates. [Reporting and Actions scope](#progress-reporting-and-actions).
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/measures`](openapi.yaml#L1795) · `listMeasures` | — |
+| [`GET /api/v1/actions`](openapi.yaml#L1977) · `listActions` | — |
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/progress/index.png) | [Mobile](mockups/work/progress/mobile.png) |
+
+#### measures
+
+**Measures** · `/work/progress/measures` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L387)
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/measures`](openapi.yaml#L1795) · `listMeasures` | — |
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/progress/measures/index.png) | [Mobile](mockups/work/progress/measures/mobile.png) |
+| Supplier onboarding | [Desktop](mockups/work/progress/measures/supplier-onboarding.png) | [Mobile](mockups/work/progress/measures/supplier-onboarding-mobile.png) |
+
+#### measure
+
+**Measure** · `/work/progress/measures/{measureId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L395)
+
+Compare the current official target with immutable observation evidence. Backend reporting writes through the authorized API or MCP binding. An [exact-observation read](#export-and-observation-bindings) opens cited evidence directly on this page.
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/measures/{measureId}`](openapi.yaml#L1822) · `getMeasure` | [`teamseed_get_measure`](mcp.yaml#L691) |
+| [`GET /api/v1/measures/{measureId}/observations`](openapi.yaml#L1882) · `listObservations` | [`teamseed_list_observations`](mcp.yaml#L721) |
+| [`POST /api/v1/measures/{measureId}/observations`](openapi.yaml#L1910) · `recordObservation` | [`teamseed_record_observation`](mcp.yaml#L815) |
+| [`GET /api/v1/measures/{measureId}/observations/{observationId}`](openapi.yaml#L1948) · `getObservation` | [`teamseed://measures/{measureId}/observations/{observationId}`](mcp.yaml#L124) |
+
+**Mockups**
+
+Fixture `/work/progress/measures/measure_supplier_feedback_response`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/progress/measures/measure_supplier_feedback_response/index.png) | [Mobile](mockups/work/progress/measures/measure_supplier_feedback_response/mobile.png) |
+
+Fixture `/work/progress/measures/measure_supplier_review_duration`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/progress/measures/measure_supplier_review_duration/index.png) | [Mobile](mockups/work/progress/measures/measure_supplier_review_duration/mobile.png) |
+| Agent observation | [Desktop](mockups/work/progress/measures/measure_supplier_review_duration/agent-observation.png) | [Mobile](mockups/work/progress/measures/measure_supplier_review_duration/agent-observation-mobile.png) |
+| Late observation | [Desktop](mockups/work/progress/measures/measure_supplier_review_duration/late-observation.png) | [Mobile](mockups/work/progress/measures/measure_supplier_review_duration/late-observation-mobile.png) |
+
+#### strategy-progress
+
+**Strategy progress** · `/work/knowledge/{documentId}/progress` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L420)
+
+Use the strategy document ID as the API strategy ID. The contract includes create-measure and create-action operations. The reviewed view focuses on strategy and measure reporting. [Reporting and Actions scope](#progress-reporting-and-actions).
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/documents/{documentId}`](openapi.yaml#L672) · `getDocument` | [`teamseed_get_document`](mcp.yaml#L177) → [Official document](#document) |
+| [`GET /api/v1/strategies/{strategyId}/progress`](openapi.yaml#L2121) · `getStrategyProgress` | [`teamseed_get_progress`](mcp.yaml#L659) |
+| [`POST /api/v1/strategies/{strategyId}/measures`](openapi.yaml#L1847) · `createMeasure` | Browser only |
+| [`POST /api/v1/strategies/{strategyId}/actions`](openapi.yaml#L2028) · `createAction` | Browser only |
+
+**Mockups**
+
+Fixture `/work/knowledge/doc_supplier_onboarding/progress`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/knowledge/doc_supplier_onboarding/progress/index.png) | [Mobile](mockups/work/knowledge/doc_supplier_onboarding/progress/mobile.png) |
+
+#### actions
+
+**Actions** · `/work/progress/actions` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L406)
+
+Contract route retained in the catalog pending formal removal. The reviewed design tracks tasks in project issue trackers. [Actions scope](#progress-reporting-and-actions).
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/actions`](openapi.yaml#L1977) · `listActions` | — |
+
+**Mockups** · Contract-only route pending the proposed scope update.
+
+#### action
+
+**Action** · `/work/progress/actions/{actionId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L413)
+
+Contract route and MCP tool bindings retained in the catalog pending formal removal. The reviewed design uses project issue trackers for tasks. [Actions scope](#progress-reporting-and-actions).
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/actions/{actionId}`](openapi.yaml#L2004) · `getAction` | [`teamseed_get_action`](mcp.yaml#L753) |
+| [`GET /api/v1/actions/{actionId}/updates`](openapi.yaml#L2060) · `listActionUpdates` | [`teamseed_list_action_updates`](mcp.yaml#L783) |
+| [`POST /api/v1/actions/{actionId}/updates`](openapi.yaml#L2085) · `updateAction` | [`teamseed_update_action`](mcp.yaml#L856) |
+
+**Mockups** · Contract-only route pending the proposed scope update.
+
+### Administration pages
+
+[Administration](#administration) · [Admin Memberships](#admin-memberships) · [Membership record](#admin-member) · [Authority](#admin-authority) · [Identity connections](#admin-identity) · [Voting policy](#admin-policies) · [Publications](#admin-publications) · [Preview public edition](#publication-preview) · [Audit](#admin-audit)
+
+#### administration
+
+**Administration** · `/work/admin` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L431)
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/me`](openapi.yaml#L177) · `getSession` | Browser only |
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/admin/index.png) | [Mobile](mockups/work/admin/mobile.png) |
+
+#### admin-memberships
+
+**Memberships** · `/work/admin/memberships` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L438)
+
+Memberships and managed investor invitations appear here. A review or representation change for one membership opens the [membership record](#admin-member).
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/admin/memberships`](openapi.yaml#L2148) · `listMemberships` | Browser only |
+| [`POST /api/v1/admin/invitations`](openapi.yaml#L2229) · `createInvitation` | Browser only |
+| [`GET /api/v1/admin/invitations`](openapi.yaml#L2259) · `listManagedInvitations` | Browser only |
+| [`POST /api/v1/admin/invitations/{invitationId}/revoke`](openapi.yaml#L2283) · `revokeInvitation` | Browser only |
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/admin/memberships/index.png) | [Mobile](mockups/work/admin/memberships/mobile.png) |
+| Investor invitation created | [Desktop](mockups/work/admin/memberships/investor-invitation-created.png) | [Mobile](mockups/work/admin/memberships/investor-invitation-created-mobile.png) |
+| Investor invitation revoked | [Desktop](mockups/work/admin/memberships/investor-invitation-revoked.png) | [Mobile](mockups/work/admin/memberships/investor-invitation-revoked-mobile.png) |
+| Investor invitations entry | [Desktop](mockups/work/admin/memberships/investor-invitations-entry.png) | [Mobile](mockups/work/admin/memberships/investor-invitations-entry-mobile.png) |
+| Managed investor invitations | [Desktop](mockups/work/admin/memberships/managed-investor-invitations.png) | [Mobile](mockups/work/admin/memberships/managed-investor-invitations-mobile.png) |
+| New investor invitation | [Desktop](mockups/work/admin/memberships/new-investor-invitation.png) | [Mobile](mockups/work/admin/memberships/new-investor-invitation-mobile.png) |
+| Revoke investor invitation | [Desktop](mockups/work/admin/memberships/revoke-investor-invitation.png) | [Mobile](mockups/work/admin/memberships/revoke-investor-invitation-mobile.png) |
+
+#### admin-member
+
+**Membership review** · `/work/admin/memberships/{membershipId}` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L445)
+
+This route contains source, membership status and date, authorized admission outcomes, and person-by-person representation. Operator grants use [Authority](#admin-authority).
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/admin/memberships/{membershipId}`](openapi.yaml#L2174) · `getMembership` | Browser only |
+| [`POST /api/v1/admin/memberships/{membershipId}/decision`](openapi.yaml#L2197) · `decideMembership` | Browser only |
+| [`GET /api/v1/admin/representations`](openapi.yaml#L2315) · `listRepresentations` | Browser only |
+| [`POST /api/v1/admin/representations`](openapi.yaml#L2339) · `createRepresentation` | Browser only |
+| [`POST /api/v1/admin/representations/{representationId}/revoke`](openapi.yaml#L2370) · `revokeRepresentation` | Browser only |
+
+**Mockups**
+
+Fixture `/work/admin/memberships/mem_avery_employee`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/admin/memberships/mem_avery_employee/index.png) | [Mobile](mockups/work/admin/memberships/mem_avery_employee/mobile.png) |
+
+Fixture `/work/admin/memberships/mem_juniper_investor`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/admin/memberships/mem_juniper_investor/index.png) | [Mobile](mockups/work/admin/memberships/mem_juniper_investor/mobile.png) |
+
+Fixture `/work/admin/memberships/mem_maya_investor`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/admin/memberships/mem_maya_investor/index.png) | [Mobile](mockups/work/admin/memberships/mem_maya_investor/mobile.png) |
+| Admission recorded | [Desktop](mockups/work/admin/memberships/mem_maya_investor/admission-recorded.png) | [Mobile](mockups/work/admin/memberships/mem_maya_investor/admission-recorded-mobile.png) |
+| Investor decline recorded | [Desktop](mockups/work/admin/memberships/mem_maya_investor/investor-decline-recorded.png) | [Mobile](mockups/work/admin/memberships/mem_maya_investor/investor-decline-recorded-mobile.png) |
+| Investor decline review | [Desktop](mockups/work/admin/memberships/mem_maya_investor/investor-decline-review.png) | [Mobile](mockups/work/admin/memberships/mem_maya_investor/investor-decline-review-mobile.png) |
+| Investor revocation review | [Desktop](mockups/work/admin/memberships/mem_maya_investor/investor-revocation-review.png) | [Mobile](mockups/work/admin/memberships/mem_maya_investor/investor-revocation-review-mobile.png) |
+
+Fixture `/work/admin/memberships/mem_northline_customer`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/admin/memberships/mem_northline_customer/index.png) | [Mobile](mockups/work/admin/memberships/mem_northline_customer/mobile.png) |
+
+Fixture `/work/admin/memberships/mem_northline_supplier`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/admin/memberships/mem_northline_supplier/index.png) | [Mobile](mockups/work/admin/memberships/mem_northline_supplier/mobile.png) |
+| Add representative | [Desktop](mockups/work/admin/memberships/mem_northline_supplier/add-representative.png) | [Mobile](mockups/work/admin/memberships/mem_northline_supplier/add-representative-mobile.png) |
+| Representation updated | [Desktop](mockups/work/admin/memberships/mem_northline_supplier/representation-updated.png) | [Mobile](mockups/work/admin/memberships/mem_northline_supplier/representation-updated-mobile.png) |
+| Review representation impact | [Desktop](mockups/work/admin/memberships/mem_northline_supplier/review-representation-impact.png) | [Mobile](mockups/work/admin/memberships/mem_northline_supplier/review-representation-impact-mobile.png) |
+| Revoke representative | [Desktop](mockups/work/admin/memberships/mem_northline_supplier/revoke-representative.png) | [Mobile](mockups/work/admin/memberships/mem_northline_supplier/revoke-representative-mobile.png) |
+| Source sync exception | [Desktop](mockups/work/admin/memberships/mem_northline_supplier/source-sync-exception.png) | [Mobile](mockups/work/admin/memberships/mem_northline_supplier/source-sync-exception-mobile.png) |
+
+#### admin-authority
+
+**Authority** · `/work/admin/authority` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L452)
+
+Manage scoped permissions for people and teams. Organization representation is reviewed separately on the [membership record](#admin-member).
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/admin/authority-grants`](openapi.yaml#L2402) · `listAuthorityGrants` | Browser only |
+| [`POST /api/v1/admin/authority-grants`](openapi.yaml#L2426) · `createAuthorityGrant` | Browser only |
+| [`POST /api/v1/admin/authority-grants/{grantId}/revoke`](openapi.yaml#L2460) · `revokeAuthorityGrant` | Browser only |
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/admin/authority/index.png) | [Mobile](mockups/work/admin/authority/mobile.png) |
+| Add grant | [Desktop](mockups/work/admin/authority/add-grant.png) | [Mobile](mockups/work/admin/authority/add-grant-mobile.png) |
+| Revoke grant | [Desktop](mockups/work/admin/authority/revoke-grant.png) | [Mobile](mockups/work/admin/authority/revoke-grant-mobile.png) |
+
+#### admin-identity
+
+**Identity connections** · `/work/admin/identity` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L459)
+
+This route configures, tests, and disables provider connections. The duplicate-account verification screen is a proposal. [Identity recovery scope](#identity-and-membership-projections).
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/admin/identity-connections`](openapi.yaml#L2492) · `listIdentityConnections` | Browser only |
+| [`PUT /api/v1/admin/identity-connections/{connectionId}`](openapi.yaml#L2516) · `saveIdentityConnection` | Browser only |
+| [`POST /api/v1/admin/identity-connections/{connectionId}/verify`](openapi.yaml#L2551) · `verifyIdentityConnection` | Browser only |
+| [`POST /api/v1/admin/identity-connections/{connectionId}/disable`](openapi.yaml#L2586) · `disableIdentityConnection` | Browser only |
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/admin/identity/index.png) | [Mobile](mockups/work/admin/identity/mobile.png) |
+| Broker disabled | [Desktop](mockups/work/admin/identity/broker-disabled.png) | [Mobile](mockups/work/admin/identity/broker-disabled-mobile.png) |
+| Broker test failed | [Desktop](mockups/work/admin/identity/broker-test-failed.png) | [Mobile](mockups/work/admin/identity/broker-test-failed-mobile.png) |
+| Disable connection | [Desktop](mockups/work/admin/identity/disable-connection.png) | [Mobile](mockups/work/admin/identity/disable-connection-mobile.png) |
+| Edit connection | [Desktop](mockups/work/admin/identity/edit-connection.png) | [Mobile](mockups/work/admin/identity/edit-connection-mobile.png) |
+| Identity recovery review | [Desktop](mockups/work/admin/identity/identity-recovery-review.png) | [Mobile](mockups/work/admin/identity/identity-recovery-review-mobile.png) |
+| Test sign in | [Desktop](mockups/work/admin/identity/test-sign-in.png) | [Mobile](mockups/work/admin/identity/test-sign-in-mobile.png) |
+
+#### admin-policies
+
+**Voting policies** · `/work/admin/policies` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L466)
+
+The product presents one cooperative-wide voting policy and its editions. Start an amendment in the [policy editor](#document-revision), or evaluate a sample ballot. [Policy selection scope](#cooperative-voting-policy).
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/voting-policies`](openapi.yaml#L1296) · `listVotingPolicies` | Browser only |
+| [`GET /api/v1/voting-policies/{policyVersionId}`](openapi.yaml#L1320) · `getVotingPolicy` | Browser only |
+| [`POST /api/v1/voting-policy-evaluations`](openapi.yaml#L1343) · `evaluateVotingPolicy` | Browser only |
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/admin/policies/index.png) | [Mobile](mockups/work/admin/policies/mobile.png) |
+| Sample outcome | [Desktop](mockups/work/admin/policies/sample-outcome.png) | [Mobile](mockups/work/admin/policies/sample-outcome-mobile.png) |
+
+#### admin-publications
+
+**Publications** · `/work/admin/publications` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L476)
+
+Select the exact source, create the private publication preview, and withdraw a named public edition. Visitors use [public readers](#public-edition).
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/publications`](openapi.yaml#L1644) · `listPublications` | Browser only |
+| [`POST /api/v1/publication-previews`](openapi.yaml#L1668) · `createPublicationPreview` | Browser only |
+| [`POST /api/v1/publications/{publicationId}/withdraw`](openapi.yaml#L1760) · `withdrawEdition` | Browser only |
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/admin/publications/index.png) | [Mobile](mockups/work/admin/publications/mobile.png) |
+| Edition management | [Desktop](mockups/work/admin/publications/edition-management.png) | [Mobile](mockups/work/admin/publications/edition-management-mobile.png) |
+| Edition withdrawn | [Desktop](mockups/work/admin/publications/edition-withdrawn.png) | [Mobile](mockups/work/admin/publications/edition-withdrawn-mobile.png) |
+| Publication queue | [Desktop](mockups/work/admin/publications/publication-queue.png) | [Mobile](mockups/work/admin/publications/publication-queue-mobile.png) |
+| Select decision | [Desktop](mockups/work/admin/publications/select-decision.png) | [Mobile](mockups/work/admin/publications/select-decision-mobile.png) |
+| Select document | [Desktop](mockups/work/admin/publications/select-document.png) | [Mobile](mockups/work/admin/publications/select-document-mobile.png) |
+| Withdraw edition | [Desktop](mockups/work/admin/publications/withdraw-edition.png) | [Mobile](mockups/work/admin/publications/withdraw-edition-mobile.png) |
+
+#### publication-preview
+
+**Preview public edition** · `/work/admin/publications/previews/{previewId}` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L483)
+
+Current, blocked, expired, renewed, and published are states of this route. A document and its adoption decision can each have a distinct publication.
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/publication-previews/{previewId}`](openapi.yaml#L1702) · `getPublicationPreview` | Browser only |
+| [`POST /api/v1/publication-previews/{previewId}/publish`](openapi.yaml#L1725) · `publishEdition` | Browser only |
+
+**Mockups**
+
+Fixture `/work/admin/publications/previews/preview_supplier_onboarding_v4`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/admin/publications/previews/preview_supplier_onboarding_v4/index.png) | [Mobile](mockups/work/admin/publications/previews/preview_supplier_onboarding_v4/mobile.png) |
+| Preview changed | [Desktop](mockups/work/admin/publications/previews/preview_supplier_onboarding_v4/preview-changed.png) | [Mobile](mockups/work/admin/publications/previews/preview_supplier_onboarding_v4/preview-changed-mobile.png) |
+| Preview expired | [Desktop](mockups/work/admin/publications/previews/preview_supplier_onboarding_v4/preview-expired.png) | [Mobile](mockups/work/admin/publications/previews/preview_supplier_onboarding_v4/preview-expired-mobile.png) |
+| Published | [Desktop](mockups/work/admin/publications/previews/preview_supplier_onboarding_v4/published.png) | [Mobile](mockups/work/admin/publications/previews/preview_supplier_onboarding_v4/published-mobile.png) |
+| Waiting | [Desktop](mockups/work/admin/publications/previews/preview_supplier_onboarding_v4/waiting.png) | [Mobile](mockups/work/admin/publications/previews/preview_supplier_onboarding_v4/waiting-mobile.png) |
+
+Fixture `/work/admin/publications/previews/preview_supplier_onboarding_v4_decision`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Decision preview | [Desktop](mockups/work/admin/publications/previews/preview_supplier_onboarding_v4_decision/decision-preview.png) | [Mobile](mockups/work/admin/publications/previews/preview_supplier_onboarding_v4_decision/decision-preview-mobile.png) |
+
+Fixture `/work/admin/publications/previews/preview_supplier_onboarding_v4_renewed`
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Preview renewed | [Desktop](mockups/work/admin/publications/previews/preview_supplier_onboarding_v4_renewed/preview-renewed.png) | [Mobile](mockups/work/admin/publications/previews/preview_supplier_onboarding_v4_renewed/preview-renewed-mobile.png) |
+| Preview updated projection | [Desktop](mockups/work/admin/publications/previews/preview_supplier_onboarding_v4_renewed/preview-updated-projection.png) | [Mobile](mockups/work/admin/publications/previews/preview_supplier_onboarding_v4_renewed/preview-updated-projection-mobile.png) |
+
+#### admin-audit
+
+**Audit** · `/work/admin/audit` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L498)
+
+Audit views show exact records, outcomes, actor and sponsor, and recorded moderation events within the viewer’s authority.
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/admin/audit`](openapi.yaml#L2621) · `listAuditEvents` | Browser only |
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Default | [Desktop](mockups/work/admin/audit/index.png) | [Mobile](mockups/work/admin/audit/mobile.png) |
+| Agent handoff events | [Desktop](mockups/work/admin/audit/agent-handoff-events.png) | [Mobile](mockups/work/admin/audit/agent-handoff-events-mobile.png) |
+| Argument visibility event | [Desktop](mockups/work/admin/audit/argument-visibility-event.png) | [Mobile](mockups/work/admin/audit/argument-visibility-event-mobile.png) |
+| Event details | [Desktop](mockups/work/admin/audit/event-details.png) | [Mobile](mockups/work/admin/audit/event-details-mobile.png) |
+
+### Connected and external surfaces
+
+[MCP client walkthroughs](#mcp-client) · [Employee system](#employee-recruiting)
+
+#### mcp-client
+
+**MCP client and HTTP walkthroughs** · `/mcp` · Native transport and external client studies
+
+`POST /mcp` is the protocol transport. The mockups show an external client and example HTTP or MCP responses. Follow [grants](#agent-grants), [exact editions](#document-version), [proposal review](#proposal-review), and [measure reporting](#measure) for operation-level bindings. [Export result](#knowledge-export).
+
+**Protocol** · [MCP transport and authorization](mcp.yaml#L10) · [MCP tool catalog](mcp.yaml#L139).
+
+##### MCP resource templates
+
+Each template addresses individual records by ID. Teamseed checks access on every resource read. [Resource access policy](mcp.yaml#L133).
+
+| Resource URI template | Resolves to | Page |
+| --- | --- | --- |
+| `teamseed://documents/{documentId}/versions/{versionId}` | The exact edition of a document. [Resource binding](mcp.yaml#L97) | [Document edition](#document-version) |
+| `teamseed://decisions/{decisionId}` | A recorded governance decision. [Resource binding](mcp.yaml#L106) | [Decision detail](#decision) |
+| `teamseed://knowledge-exports/{exportId}` | The complete saved knowledge pack and its edition manifest. [Resource binding](mcp.yaml#L115) | [Knowledge](#knowledge) |
+| `teamseed://measures/{measureId}/observations/{observationId}` | The exact observation with its recorded strategy edition and target. [Resource binding](mcp.yaml#L124) | [Measure detail](#measure) |
+
+The tool catalog also gives authorized agents access to [proposals and arguments](#proposal) and [measure reporting](#measure). Follow the [export and observation bindings](#export-and-observation-bindings) for the corresponding HTTP operations.
+
+**Mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Draft access denied | [Desktop](mockups/mcp/draft-access-denied.png) | [Mobile](mockups/mcp/draft-access-denied-mobile.png) |
+| Draft handoff | [Desktop](mockups/mcp/draft-handoff.png) | [Mobile](mockups/mcp/draft-handoff-mobile.png) |
+| Draft status unknown | [Desktop](mockups/mcp/draft-status-unknown.png) | [Mobile](mockups/mcp/draft-status-unknown-mobile.png) |
+| Knowledge export result | [Desktop](mockups/mcp/knowledge-export-result.png) | [Mobile](mockups/mcp/knowledge-export-result-mobile.png) |
+
+#### employee-recruiting
+
+**Employee recruitment and provisioning** · External service boundary
+
+The recruiting page and résumé handling belong to the employee workflow. Teamseed uses the provisioned account and shows [employee membership](#membership-request).
+
+**Mockups** · External workflow. The portal handoff is represented by [Teamseed login](#provider-teamseed-login) and [Account Membership](#membership-request).
+
+## Knowledge export
+
+The signed-in header opens export on [Knowledge](#knowledge). The workspace snapshot uses authorized approved editions in force at one cutoff. Retain each pack for the lifetime of its workspace and recheck access on every read. Teamseed applies no size limit to the pack or its MCP response. The authenticated download streams the complete saved Markdown. The planned public export uses the editions publicly available at its own cutoff. [Workspace export policy](mcp.yaml#L61) · [Export workflow](workflows.md#export-current-approved-knowledge) · [Export states](mockups/README.md#export-approved-knowledge)
+
+### Export and observation bindings
+
+| Workflow and page | HTTP operation | MCP binding | Review mockups |
+| --- | --- | --- | --- |
+| [Export approved knowledge](workflows.md#export-current-approved-knowledge) from [Work Home](#workspace), [Knowledge](#knowledge), or an [effective strategy edition](#document-version) | [`POST /api/v1/knowledge-exports`](openapi.yaml#L819) · `createKnowledgeExport` | [`teamseed_export_knowledge`](mcp.yaml#L460) | [Workspace export](mockups/work/knowledge/export.png) · [MCP result](mockups/mcp/knowledge-export-result.png) |
+| Reopen a snapshot on [Knowledge](#knowledge) or in the [MCP client](#mcp-client) | [`GET /api/v1/knowledge-exports/{exportId}`](openapi.yaml#L856) · `getKnowledgeExport` | [`teamseed://knowledge-exports/{exportId}`](mcp.yaml#L115) returns the full manifest and Markdown. | [Earlier snapshot](mockups/work/knowledge/earlier-snapshot.png) · [Access changed](mockups/work/knowledge/snapshot-access-changed.png) |
+| Stream that snapshot’s full Markdown from [Knowledge](#knowledge) or an authorized client | [`GET /api/v1/knowledge-exports/{exportId}/file`](openapi.yaml#L885) · `downloadKnowledgeExport` | The streamed file matches the Markdown and checksum from the export resource. | [Interrupted download](mockups/work/knowledge/download-interrupted.png) |
+| [Use results to change direction](workflows.md#use-results-to-change-direction) by following a citation to [Measure detail](#measure) | [`GET /api/v1/measures/{measureId}/observations/{observationId}`](openapi.yaml#L1948) · `getObservation` | [`teamseed://measures/{measureId}/observations/{observationId}`](mcp.yaml#L124) | [Agent observation](mockups/work/progress/measures/measure_supplier_review_duration/agent-observation.png) · [Late observation](mockups/work/progress/measures/measure_supplier_review_duration/late-observation.png) |
+
+## Contract gaps and proposed behavior
+
+These entries put the reviewed experience alongside the locked contract. Treat them as decisions for contract and architecture review.
+
+### Public inquiries and investor entry
+
+The sitemap declares [Get involved](#get-involved) for public reads and continuation. The general contact submission, delivery, and retry behavior are proposed. The [investor page](#investor-inquiries), prospectus route, and investor intake are also proposed. The approved landing-page copy and PDF are tracked assets. Use [the inquiry states](mockups/README.md#round-20--public-inquiries) to review durable receipt, routing, and retry behavior. The later [invitation and admission](#admin-memberships) path uses distinct locked operations.
+
+### Discussion and moderation
+
+The locked [proposal](#proposal) supports listing, posting, and moderating argument visibility. Upvotes, comments and replies, argument revisions, passage anchors, and thread-level moderation are proposed behavior in that view. Audit has a locked read operation. [Discussion workflow](workflows.md#make-a-case-for-or-against) · [Comment moderation studies](mockups/README.md#proposed-comment-moderation)
+
+### Progress reporting and Actions
+
+The locked [strategy progress](#strategy-progress) route binds `createMeasure` as a browser-only operation and the [measure](#measure) route binds scoped observation recording over HTTP and MCP. The service guide calls for connected systems to register measures and post version-pinned strategy and goal updates. Review write authority, the narrative update operations, and their browser projections. Preserve the binding from observed time to the historical target. [Report evidence](workflows.md#report-measures-and-updates-from-connected-systems) · [Progress states](mockups/README.md#round-14--progress-and-reporting)
+
+The current design assigns operational tasks to external project trackers. The locked [Actions list](#actions), [Action detail](#action), and corresponding progress HTTP and MCP operations are cataloged for a future scope revision.
+
+### Identity and membership projections
+
+The locked contract includes account identity links, admission and representation operations, and native provider handoffs. The reviewed [membership](#membership-request) views also need authoritative effective dates, an activity feed, and a source for level and sync status. Review the integration boundary and response fields together. The proposed [duplicate-account review](mockups/work/admin/identity/identity-recovery-review.png) illustrates evidence and affected access to verify. The employee system owns [recruiting and provisioning](#employee-recruiting). The [invitation list](#invitations) is the remaining locked interactive page with a dedicated mockup gap in these in-scope flows.
+
+### Cooperative voting policy
+
+The design uses one policy for the cooperative and versions its amendments. [Ballot preparation](#proposal-review) presents the version in force, and the [ballot](#ballot) keeps its pinned version. The locked API lists and reads policy versions and checks that the supplied policy is allowed. Treat the organization-wide selection rule as part of the implementation review. [Voting policy editor and ballot states](mockups/README.md#round-15--voting-policy-and-ballot-lifecycle)
+
+### Source cleanup
+
+Some surviving guides still reference the retired `docs/teamseed/` material. This index follows the current repository layout. The [workflow review decisions](workflows.md#decisions-from-the-workflow-review) and [contract lock](contract-lock.json) provide the current review context.
+
+## Acceptance walkthroughs
+
+Use the [service guide review rubric](workflows.md#walkthroughs-for-review) and the [sitemap acceptance checkpoints](sitemap.yaml#L520). Vary the role, starting link, and viewport. Verify the version, authority, and completion evidence on each page in the path.
+
+| Review scenario | Page path | Key invariant |
+| --- | --- | --- |
+| Visitor seeks a way to participate | [Public Home](#home) · [Purpose](#purpose) · [Current public reader](#public-edition) · [Get involved](#get-involved) | A visitor reaches the objective and next action without signing in to read. |
+| Supplier arrives from Platfolio and wants to vote | [Sign in](#sign-in) · [Platfolio login](#provider-platfolio-login) · [Identity return](#identity-return) · [Ballot detail](#ballot) · [Proposal](#proposal) · [Vote receipt](#vote-receipt) | The target survives sign-in and the receipt matches the ballot candidate. |
+| Customer wants to check membership level | [Public Membership](#membership) · [Sign in](#sign-in) · [Account](#account) · [Account Membership](#membership-request) | The linked account displays the activity source, or gives a route to verify the link. |
+| Prospective investor wants to learn more | [Public Membership](#membership) · [Investor page](#investor-inquiries) | The prospectus is available before inquiry. Name and reply email suffice. |
+| Employee revises a strategy after a recent observation | [Measure detail](#measure) · [Official document](#document) · [Exact document edition](#document-version) · [Propose revision](#document-revision) · [Proposal review](#proposal-review) | Recover from a changed base while preserving text, source, and review identity. |
+| Investor or representative checks their ballot capacity | [Account Membership](#membership-request) · [Chambers](#chambers) · [Chamber detail](#chamber) · [Ballot detail](#ballot) · [Vote receipt](#vote-receipt) | Respect multiple capacities and closed-ballot state under the pinned voting rule. |
+| Governance operator and publisher adopt a change | [Ballot detail](#ballot) · [Decision detail](#decision) · [Exact document edition](#document-version) · [Preview public edition](#publication-preview) · [Exact public reader](#public-version) | Verify the sandbox tally separately. In the binding example, adoption, effective time, and public release each have their own transition. |
+| Reader or agent exports approved knowledge | [Work Home](#workspace) · [Knowledge](#knowledge) · [Exact document edition](#document-version) · [Governance documents](#public-record) · [MCP client walkthroughs](#mcp-client) | Split internal and public projections by the same cutoff. Browser, HTTP, and MCP use the same artifact for a given authorized snapshot. |
+| Reopen supplier onboarding before and after v4 takes effect | [Knowledge](#knowledge) · [Exact document edition](#document-version) · [Governance documents](#public-record) | The earlier pack still contains v3 and its 15-business-day target. A new pack at or after the effective instant contains v4 and its 10-business-day target. Public export follows publication timing. |
+| Retry a timed-out or interrupted large export | [Knowledge](#knowledge) · [MCP client walkthroughs](#mcp-client) | An equivalent creation retry recovers the same receipt and cutoff. Reusing the key with a different selection conflicts. Every eligible book appears in the manifest, full MCP resource, and streamed file. The download retry matches the saved checksum. |
+| Reopen a historical pack after later exports or a change in access | [Knowledge](#knowledge) · [Agent grants](#agent-grants) · [MCP client walkthroughs](#mcp-client) | The pack URI keeps its exact contents for the workspace lifetime. Revocation or loss of access to any included edition withholds the pack on read or replay. A fresh export reflects current scope. |
+| Reopen cited evidence after the strategy changes | [Measure detail](#measure) · [Exact document edition](#document-version) · [Proposal review](#proposal-review) | A late observation made under v3 still shows target 15. An observation at v4’s effective instant shows target 10. The exact read can open a result beyond the first page. A mismatched measure ID is unavailable. |
+| Reporting integration posts evidence | [MCP client walkthroughs](#mcp-client) · [Strategy progress](#strategy-progress) · [Measure detail](#measure) · [Progress](#progress) · [Official document](#document) | Preserve attribution, edition, and target at the observation time. |
+| Administrator revokes a grant or membership | [Agent grants](#agent-grants) · [Membership record](#admin-member) · [Authority](#admin-authority) · [Ballot detail](#ballot) · [Audit](#admin-audit) | Recheck current authority without losing permitted history. |
+| Agent reads and drafts using MCP | [Agent grants](#agent-grants) · [MCP client walkthroughs](#mcp-client) · [Exact document edition](#document-version) · [Proposal review](#proposal-review) · [Audit](#admin-audit) | An authorized draft links to the exact human review. Out-of-scope reads stay unavailable. |
+
+## Shared design assets
+
+| Asset | Used by |
+| --- | --- |
+| [Fractal Synapse wordmark](mockups/assets/fractalsynapse-wordmark.png) | [Public site and sign-in](#public-site-and-sign-in) |
+| [Platfolio wordmark](mockups/assets/platfolio-wordmark.png) | [What we do](#what-we-do) |
+| [Teamseed color palette](color-palette.png) | [Visual language](design.md#visual-language) |
+| [Investor copy](mockups/cooperative/membership/investors/copy.md) · [Mini prospectus PDF](mockups/cooperative/membership/investors/mini-prospectus.pdf) | [Investor page](#investor-inquiries) |
+| [Original mockup index](mockups/README.md) | Review rounds, approved baseline, and scenario notes |

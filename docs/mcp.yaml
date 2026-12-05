@@ -1,6 +1,6 @@
 # Design draft. Teamseed MCP catalog bound to the reviewed OpenAPI operations.
 contract: teamseed.mcp
-version: 0.1.0-draft
+version: 0.2.0-draft
 governanceRef: sitemap.yaml#/governance
 sources: [design.md, workflows.md]
 specification: {protocolVersion: '2026-07-28', tools: 'https://modelcontextprotocol.io/specification/2026-07-28/server/tools',
@@ -58,6 +58,41 @@ bindings:
   parity: >-
     Use the same domain policy and version checks for REST, web, and MCP. Adding another tool or widening its
     scope requires the shared approval process.
+knowledgeExport:
+  selection: >-
+    Omit documentIds to select every approved edition in force that the caller may export in the current workspace
+    and grant. A nonempty set selects those complete documents. Use one server-selected asOf cutoff. An adoption
+    effective at the cutoff applies. Return the generic unavailable result for any explicitly requested hidden or
+    unknown document. Return invalid_input for an empty eligible set or an explicitly requested visible document
+    without an exportable edition in force.
+  snapshot: >-
+    Save the receipt, ordered manifest of exact editions, and complete UTF-8 Markdown bytes atomically. Include
+    each complete book, its effective date, and exact edition citation. Calculate sha256 over the saved Markdown
+    bytes as lowercase unprefixed hex. Keep the completed pack for the lifetime of its workspace. New editions,
+    title or rendering changes, subsequent exports, and changes in access leave the saved pack intact.
+  retry: >-
+    Normalize selected document IDs as a set. An equivalent authorized replay with the same idempotency key
+    recovers the saved receipt and cutoff, including after a lost reply. A different selection with the same key
+    yields idempotency_conflict. A new key creates a fresh snapshot. A failed creation exposes no partial pack.
+  authorization: >-
+    Require knowledge:export and current permission to read each included edition. Scoped agents also require
+    knowledge:read and the intersection of the grant's scope and targets, sponsor authority, and record policy.
+    Recheck authority on creation, replay, preview, download, and resource read. A recipient needs current access
+    to the workspace and every included edition. If any edition becomes inaccessible, the whole saved pack is
+    unavailable to that caller. A fresh export can use the reduced scope.
+  delivery: >-
+    The tool returns a receipt whose resourceUri opens the full ordered manifest and Markdown. Teamseed imposes
+    no size limit on the complete pack or the MCP response. The authenticated download operation streams the same
+    saved Markdown bytes without buffering the entire file. A download retry uses the same export ID and digest.
+  audience: >-
+    The workspace export tool uses authenticated workspace scope. The public library uses current public editions
+    at its own cutoff. Withdrawal affects public export eligibility. An authorized workspace edition in force
+    remains eligible under workspace access rules.
+observationCitation: >-
+  Derive the exact observation URI from the measureId and observation ID already returned by list or record
+  operations. Resolve it through getObservation. Return the stored value, times, unit, evidence, strategyVersionId,
+  and targetAtObservation even after the current strategy or target changes. Use the URI in a proposal rationale
+  or agent handoff to cite the exact evidence.
 resources:
   document_version:
     uriTemplate: teamseed://documents/{documentId}/versions/{versionId}
@@ -77,10 +112,30 @@ resources:
     schema:
       $ref: openapi.yaml#/components/schemas/Decision
     uiRoute: decision
+  knowledge_export:
+    uriTemplate: teamseed://knowledge-exports/{exportId}
+    name: Teamseed knowledge export
+    mimeType: application/json
+    operationId: getKnowledgeExport
+    argumentBindings: {exportId: 'path:exportId'}
+    schema:
+      $ref: openapi.yaml#/components/schemas/KnowledgeExportSnapshot
+    uiRoute: knowledge
+  observation:
+    uriTemplate: teamseed://measures/{measureId}/observations/{observationId}
+    name: Teamseed measure observation
+    mimeType: application/json
+    operationId: getObservation
+    argumentBindings: {measureId: 'path:measureId', observationId: 'path:observationId'}
+    schema:
+      $ref: openapi.yaml#/components/schemas/Observation
+    uiRoute: measure
 resourcePolicy: >-
   Resolve custom resource URIs only in the active authorized Teamseed deployment for this MCP connection. Check
   object access for every read. Return generic unavailable for hidden or unknown IDs with JSON-RPC error code
-  -32602. Avoid reusable caches for protected resource contents.
+  -32602. Advertise templates via resources/templates/list under the bound operation's enabled phase and effective
+  scopes. A successful resources/read returns one application/json text content item at the requested URI using the
+  named schema. Avoid reusable caches for protected resource contents.
 tools:
   teamseed_search_knowledge:
     description: Find documents and their effective version references
@@ -402,6 +457,39 @@ tools:
           ok: {const: false}
           problem: {$ref: openapi.yaml#/components/schemas/Problem}
     uiRoute: decision
+  teamseed_export_knowledge:
+    description: Save a snapshot of authorized approved editions in force and return its receipt
+    audience: product
+    operationId: createKnowledgeExport
+    phase: knowledge
+    policy: {actor: human_or_scoped_agent, scope: knowledge, capability: 'knowledge:export', effect: create}
+    annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false}
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required: [idempotencyKey]
+      properties:
+        documentIds:
+          $ref: openapi.yaml#/components/schemas/KnowledgeExportInput/properties/documentIds
+        idempotencyKey:
+          $ref: openapi.yaml#/components/parameters/IdempotencyKey/schema
+    argumentBindings: {documentIds: 'body:documentIds', idempotencyKey: 'header:Idempotency-Key'}
+    outputSchema:
+      type: object
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [ok, result]
+        properties:
+          ok: {const: true}
+          result: {$ref: openapi.yaml#/components/schemas/KnowledgeExportReceipt}
+      - type: object
+        additionalProperties: false
+        required: [ok, problem]
+        properties:
+          ok: {const: false}
+          problem: {$ref: openapi.yaml#/components/schemas/Problem}
+    uiRoute: knowledge
   teamseed_draft_document:
     description: Create a draft document identity
     audience: product

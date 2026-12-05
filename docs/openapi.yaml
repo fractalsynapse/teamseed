@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Teamseed product API
-  version: 0.1.0-draft
+  version: 0.2.0-draft
   summary: Target contract for public knowledge, cooperative governance, and scoped work
   description: >-
     Design draft for joint review. Teamseed is greenfield. The contract is a proposed implementation target, pending
@@ -73,6 +73,7 @@ x-design:
       Pin expected versions and mutable revisions at review or write. Keep version bytes immutable. Derive the
       effective edition from the most recent applied authorized adoption at or before the read time. Do not replace
       a newer governing version by applying a stale decision.
+    knowledgeExport: mcp.yaml#/knowledgeExport
     measureTargets: >-
       Register a stable measure identity and unit under its strategy. The strategy edition owns the target.
       Reads that include a Measure resolve its current target from the strategy edition in force at read time.
@@ -807,6 +808,105 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/VersionComparison'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /knowledge-exports:
+    post:
+      operationId: createKnowledgeExport
+      summary: Save a snapshot of approved editions in force
+      description: >-
+        Apply the shared knowledge export selection, cutoff, authorization, retention, and retry rules. Return
+        the same receipt on an equivalent authorized replay. Save the complete artifact before returning success.
+      tags: [Knowledge]
+      security:
+      - {BrowserSession: []}
+      - {ApiGrant: []}
+      x-phase: knowledge
+      x-policy: {actor: human_or_scoped_agent, scope: knowledge, capability: 'knowledge:export', effect: create}
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/KnowledgeExportInput'}
+      responses:
+        '201':
+          description: Saved export receipt
+          headers:
+            Cache-Control: {$ref: '#/components/headers/KnowledgeExportCacheControl'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KnowledgeExportReceipt'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /knowledge-exports/{exportId}:
+    get:
+      operationId: getKnowledgeExport
+      summary: Reopen an exact saved export
+      description: >-
+        Recheck current access to every saved edition. Return the original receipt, ordered manifest, and full
+        Markdown. Use the generic hidden response if the pack or any included edition is unavailable to the caller.
+      tags: [Knowledge]
+      security:
+      - {BrowserSession: []}
+      - {ApiGrant: []}
+      x-phase: knowledge
+      x-policy: {actor: human_or_scoped_agent, scope: knowledge, capability: 'knowledge:export', effect: read}
+      parameters:
+      - {name: exportId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '200':
+          description: Exact saved export with manifest and Markdown
+          headers:
+            Cache-Control: {$ref: '#/components/headers/KnowledgeExportCacheControl'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KnowledgeExportSnapshot'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /knowledge-exports/{exportId}/file:
+    get:
+      operationId: downloadKnowledgeExport
+      summary: Stream the full saved export file
+      description: >-
+        Authorize the pack and all included editions before streaming the original UTF-8 bytes. Repeat an interrupted
+        download with the same exportId to get the same complete file. Use the generic hidden response if access changes.
+      tags: [Knowledge]
+      security:
+      - {BrowserSession: []}
+      - {ApiGrant: []}
+      x-phase: knowledge
+      x-policy: {actor: human_or_scoped_agent, scope: knowledge, capability: 'knowledge:export', effect: read}
+      parameters:
+      - {name: exportId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '200':
+          description: Complete stored Markdown bytes streamed with charset=utf-8
+          headers:
+            Cache-Control: {$ref: '#/components/headers/KnowledgeExportCacheControl'}
+            Content-Disposition:
+              required: true
+              description: Attachment disposition using the filename in the saved receipt
+              schema: {type: string}
+          content:
+            text/markdown:
+              schema: {type: string}
         '400': {$ref: '#/components/responses/Invalid'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
@@ -1843,6 +1943,35 @@ paths:
         '422': {$ref: '#/components/responses/Validation'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/Unavailable'}
+  /measures/{measureId}/observations/{observationId}:
+    get:
+      operationId: getObservation
+      summary: Read one observation with its stored strategy edition and target
+      description: >-
+        Apply the observation list's record, historical edition, and related-record visibility checks. Return the
+        original target and unit regardless of the current strategy. Use the same hidden response for unknown,
+        inaccessible, and mismatched measure and observation IDs.
+      tags: [Progress]
+      security:
+      - {BrowserSession: []}
+      - {ApiGrant: []}
+      x-phase: progress
+      x-policy: {actor: human_or_scoped_agent, scope: measure, capability: 'progress:read', effect: read}
+      parameters:
+      - {name: measureId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: observationId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '200':
+          description: Exact recorded observation
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Observation'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /actions:
     get:
       operationId: listActions
@@ -2618,6 +2747,11 @@ components:
       description: Required on same-origin browser writes, including anonymous continuations. Obtain a session-bound
         token from the page. Direct API-grant requests use their bearer authorization.
       schema: {type: string, minLength: 16, maxLength: 256}
+  headers:
+    KnowledgeExportCacheControl:
+      required: true
+      description: Prevent caching of private export data
+      schema: {type: string, const: no-store}
   responses:
     Invalid:
       description: Invalid request parameters or body
@@ -2691,7 +2825,7 @@ components:
     SignInProvider: {type: string, enum: [teamseed, platfolio]}
     Capability: {type: string, maxLength: 96, pattern: '^[a-z][a-z_]*:[a-z][a-z_]*$'}
     DeliveryPhase: {type: string, enum: [knowledge, deliberation, governance, progress, administration]}
-    GrantScope: {type: string, enum: ['knowledge:read', 'knowledge:draft', 'proposals:read', 'proposals:draft',
+    GrantScope: {type: string, enum: ['knowledge:read', 'knowledge:draft', 'knowledge:export', 'proposals:read', 'proposals:draft',
         'arguments:read', 'decisions:read', 'progress:read', 'progress:update']}
     EditionFilter: {type: string, enum: [effective, draft, historical, any]}
     Problem:
@@ -3076,6 +3210,57 @@ components:
         title: {$ref: '#/components/schemas/ShortText'}
         teamId: {$ref: '#/components/schemas/Id'}
         visibility: {type: string, enum: [team, organization]}
+    KnowledgeExportInput:
+      type: object
+      additionalProperties: false
+      properties:
+        documentIds:
+          type: array
+          description: Omit to select every authorized approved edition in force. Pass document IDs to select complete books.
+          minItems: 1
+          uniqueItems: true
+          items: {$ref: '#/components/schemas/Id'}
+    KnowledgeExportReceipt:
+      type: object
+      additionalProperties: false
+      required: [exportId, asOf, documentCount, filename, sha256, previewPath, downloadPath, resourceUri]
+      properties:
+        exportId: {$ref: '#/components/schemas/Id'}
+        asOf: {$ref: '#/components/schemas/Timestamp'}
+        documentCount: {type: integer, minimum: 1}
+        filename: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9_.-]*\.md$'}
+        sha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+        previewPath:
+          $ref: '#/components/schemas/SitePath'
+          description: Authorized Knowledge preview at /work/knowledge?export={exportId}.
+        downloadPath:
+          $ref: '#/components/schemas/SitePath'
+          description: Authorized Markdown stream at /api/v1/knowledge-exports/{exportId}/file.
+        resourceUri:
+          $ref: '#/components/schemas/ResourceUri'
+          description: Exact pack resource at teamseed://knowledge-exports/{exportId}.
+    KnowledgeExportEdition:
+      type: object
+      additionalProperties: false
+      required: [documentId, versionId, title, effectiveAt, citationUri]
+      properties:
+        documentId: {$ref: '#/components/schemas/Id'}
+        versionId: {$ref: '#/components/schemas/Id'}
+        title: {$ref: '#/components/schemas/ShortText'}
+        effectiveAt: {$ref: '#/components/schemas/Timestamp'}
+        citationUri: {$ref: '#/components/schemas/ResourceUri'}
+    KnowledgeExportSnapshot:
+      type: object
+      additionalProperties: false
+      required: [receipt, editions, markdown]
+      properties:
+        receipt: {$ref: '#/components/schemas/KnowledgeExportReceipt'}
+        editions:
+          type: array
+          description: One entry per included document in file order. The count equals receipt.documentCount.
+          minItems: 1
+          items: {$ref: '#/components/schemas/KnowledgeExportEdition'}
+        markdown: {type: string, minLength: 1}
     DocumentVersion:
       type: object
       additionalProperties: false
