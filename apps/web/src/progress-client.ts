@@ -7,6 +7,19 @@ import type { ProgressUpdate } from '../../../packages/progress/src/updates.ts';
 
 export type ProgressPage<T> = { items: T[]; nextCursor: string | null };
 
+export async function loadStrategyMeasures(request: Request, strategyId: string) {
+  const items: Measure[] = [];
+  const query = new URLSearchParams({ strategyId, limit: '100' });
+  for (;;) {
+    const response = await fetchOperation(request, 'listMeasures', {}, query);
+    if (!response.ok) return { status: response.status, items };
+    const page: ProgressPage<Measure> = await response.json();
+    items.push(...page.items);
+    if (!page.nextCursor) return { status: response.status, items };
+    query.set('cursor', page.nextCursor);
+  }
+}
+
 export async function loadMeasureCollection(request: Request, url: URL) {
   const entry = await workspaceEntry(request, url);
   if (entry.redirect || !entry.account?.capabilities.includes('progress:read')) return { entry };

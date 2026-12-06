@@ -22,6 +22,17 @@ export function projectBallot(row: BallotRow, at: Date) {
     state: ballotState(row, at), decisionId: row.decision_id, path: sitePath('ballot', { ballotId: row.id }), mode: row.mode };
 }
 
+export async function ballotParticipationPresent(db: Executor, workspaceId: string, participantIds: string[]) {
+  // A receipt references the exact participation record. Return only category presence for the recovery reviewer.
+  const { rows: [row] } = await db.query<{ present: boolean }>(`SELECT EXISTS (
+    SELECT 1 FROM ballot_participation participation
+    JOIN ballots ballot ON ballot.id = participation.ballot_id
+    JOIN governance_books book ON book.id = ballot.document_id
+    WHERE book.workspace_id = $1 AND participation.participant_id = ANY($2)
+  ) AS present`, [workspaceId, participantIds]);
+  return row.present;
+}
+
 export async function ballotById(db: Executor, actor: Principal, id: string, capability: string, at: Date, lock = false) {
   if (actor.kind !== 'human') throw unavailableRecord();
   const { rows: [row] } = await db.query<BallotRow>(`SELECT b.* FROM ballots b JOIN governance_books document ON document.id = b.document_id

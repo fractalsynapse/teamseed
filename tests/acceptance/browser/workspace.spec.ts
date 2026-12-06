@@ -28,6 +28,12 @@ test('workspace navigation follows the compact and wide mockups while keeping Ex
   }
   await expect(nav.getByRole('link', { name: 'Governance', exact: true })).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Progress', exact: true })).toBeVisible();
+  const query = page.getByRole('searchbox', { name: 'Find a document' });
+  await query.press('/');
+  await expect(query).toHaveValue('/');
+  await page.locator('h1').click();
+  await page.keyboard.press('/');
+  await expect(page).toHaveURL(/\/work\/search$/);
 });
 
 test('Search finds an exact measure even when document editions are filtered to drafts', async ({ page }) => {
@@ -42,10 +48,13 @@ test('Search finds an exact measure even when document editions are filtered to 
 test('Home opens Operations and preserves the team when entering Search and Knowledge', async ({ page }) => {
   await signIn(page, '/work');
   await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
+  const homeHeadingSize = await page.getByRole('heading', { name: 'Home', exact: true }).evaluate((heading) => getComputedStyle(heading).fontSize);
   await page.getByRole('link', { name: 'Operations', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Operations', exact: true })).toHaveCSS('font-size', homeHeadingSize);
   await expect(page.getByRole('heading', { name: 'Operations documents' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Supplier review handoff' })).toBeVisible();
   await page.getByRole('link', { name: 'Search Operations' }).click();
+  await expect(page.getByRole('heading', { name: 'Search', exact: true })).toHaveCSS('font-size', homeHeadingSize);
   await expect(page.getByLabel('Scope')).toHaveValue('team_operations');
   await page.getByLabel('Search workspace').fill('supplier review handoff');
   await page.getByRole('button', { name: 'Search', exact: true }).click();

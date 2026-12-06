@@ -20,7 +20,7 @@ const administrative = !limited && capabilities.some((ability) => ability.endsWi
   <header class="work-header">
     <a href={sitePath('workspace')} class="teamseed-brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span> Teamseed</a>
     <span class="workspace-name">Fractal Synapse</span>
-    {can('workspace:read') && <a class="work-search" href={sitePath('search')} aria-current={current('search')} aria-label="Search">
+    {can('workspace:read') && <a class="work-search" href={sitePath('search')} aria-current={current('search')} aria-label="Search" aria-keyshortcuts="/">
       <span class="search-icon" aria-hidden="true"></span><span class="search-label" aria-hidden="true">Search</span>
     </a>}
     {can('account:read') && <a class="work-notices" href={sitePath('notices')} aria-current={current('notices')}
@@ -75,6 +75,16 @@ const administrative = !limited && capabilities.some((ability) => ability.endsWi
       menu.setAttribute('aria-expanded', String(menu.getAttribute('aria-expanded') !== 'true'));
     });
   }
+
+  const search = document.querySelector<HTMLAnchorElement>('.work-search');
+  if (search) {
+    document.addEventListener('keydown', (event) => {
+      if (event.key !== '/' || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+      if (event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.closest('input, textarea, select, dialog[open]'))) return;
+      event.preventDefault();
+      window.location.assign(search.href);
+    });
+  }
 </script>
 
 <style>
@@ -107,7 +117,8 @@ const administrative = !limited && capabilities.some((ability) => ability.endsWi
   .public-site-link { border-top: 1px solid var(--divider); border-radius: 0; }
   main { width: min(100%, 1440px); min-width: 0; margin-inline: auto; padding: clamp(24px, 3.2vw, 48px); }
   .workspace.limited main { padding-block-start: clamp(12px, 1.6vw, 24px); }
-  main > :global(h1) { margin-block: 10px 8px; font-size: clamp(2.15rem, 3.65vw, 3.4rem); letter-spacing: -.04em; }
+  main :global(:where(h1)) { font-size: clamp(2.15rem, 3.65vw, 3.4rem); letter-spacing: -.04em; }
+  main > :global(h1) { margin-block: 10px 8px; }
   @media (max-width: 800px) {
     .workspace { display: block; }
     .work-header { min-height: 48px; padding-inline: 16px; flex-wrap: wrap; gap: 0 12px; }

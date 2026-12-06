@@ -3,18 +3,23 @@ import { targetText } from '../../../contracts/src/measure-target.ts';
 import { diffWordsWithSpace } from 'diff';
 import { compareSections } from './book-sections.ts';
 import type { BookEdition } from '../../../knowledge/src/projection.ts';
+import type { Measure } from '../../../progress/src/measures.ts';
 import VotingPolicySummary from './VotingPolicySummary.astro';
 
-interface Props { base: BookEdition | null; candidate: BookEdition }
-const { base, candidate } = Astro.props;
+interface Props { base: BookEdition | null; candidate: BookEdition; measures?: Pick<Measure, 'id' | 'title' | 'unit' | 'path'>[] }
+const { base, candidate, measures = [] } = Astro.props;
 const changes = compareSections(base?.bodyMarkdown ?? '', candidate.bodyMarkdown);
 const criterionChanged = (base?.successCriterion ?? null) !== (candidate.successCriterion ?? null);
 const parentBefore = base?.ogsm?.parent;
 const parentAfter = candidate.ogsm?.parent;
 const parentChanged = parentBefore?.versionId !== parentAfter?.versionId || parentBefore?.documentId !== parentAfter?.documentId;
 const priorTargets = new Map(base?.measureTargets.map((target) => [target.measureId, target]) ?? []);
-const targets = candidate.measureTargets.filter(({ measureId, target, comparison }) =>
-  priorTargets.get(measureId)?.target !== target || priorTargets.get(measureId)?.comparison !== comparison);
+const proposedTargets = new Map(candidate.measureTargets.map((target) => [target.measureId, target]));
+const definitions = new Map(measures.map((measure) => [measure.id, measure]));
+const targets = [...new Set([...priorTargets.keys(), ...proposedTargets.keys()])].filter((id) => {
+  const before = priorTargets.get(id), after = proposedTargets.get(id);
+  return before?.target !== after?.target || before?.comparison !== after?.comparison;
+});
 const changedPolicy = candidate.votingRules && JSON.stringify(base?.votingRules) !== JSON.stringify(candidate.votingRules);
 ---
 <p class="summary">{changes.length ? `${changes.length} affected ${changes.length === 1 ? 'section' : 'sections'}` : 'No changes to the document text.'}</p>
@@ -23,9 +28,12 @@ const changedPolicy = candidate.votingRules && JSON.stringify(base?.votingRules)
   {parentChanged && <div><dt>Linked parent</dt><dd>
     {parentBefore ? <a href={parentBefore.path}>{parentBefore.title}</a> : 'None'} → {parentAfter ? <a href={parentAfter.path}>{parentAfter.title}</a> : 'None'}
   </dd></div>}
-  {targets.map(({ measureId, target, comparison }) => {
+  {targets.map((measureId) => {
     const before = priorTargets.get(measureId);
-    return <div><dt>Measure target</dt><dd>{before ? targetText(before.target, before.comparison) : 'None'} → {targetText(target, comparison)}</dd></div>;
+    const after = proposedTargets.get(measureId);
+    const measure = definitions.get(measureId);
+    return <div><dt>{measure ? <a href={measure.path}>{measure.title}</a> : `Measure target · ${measureId}`}</dt>
+      <dd>{before ? targetText(before.target, before.comparison, measure?.unit) : 'None'} → {after ? targetText(after.target, after.comparison, measure?.unit) : 'None'}</dd></div>;
   })}
 </dl>}
 {changedPolicy && <div class="change-columns paired" aria-label="Voting rule changes">

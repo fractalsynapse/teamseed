@@ -24,6 +24,8 @@ test('concurrent recovery requests reuse one case and resolution preserves both 
     const before = await getIdentityRecovery(pool, actor('operator'), id);
     assert.deepEqual(await accountRecoveries(pool, actor('unrelated')), []);
     assert.equal(before.state, 'proof_required');
+    assert.deepEqual(before.impacts.find(({ kind }) => kind === 'ballot_eligibility_and_receipts'),
+      { kind: 'ballot_eligibility_and_receipts', state: 'none' });
     const choose = (expectedRevision: number) => ({ expectedRevision, decision: 'keep_separate' as const, reason: 'Verified separately.', reviewedCategories: [...recoveryKinds] });
     await assert.rejects(resolveIdentityRecovery(pool, actor('operator'), id, choose(before.revision), randomUUID()), { status: 409 });
     const now = new Date('2026-12-05T14:00:00Z');

@@ -27,7 +27,9 @@ const books: LibraryPage = await booksResponse.json();
     <div><h1>{team.name}</h1><p>{team.description}</p></div>
     <a class="secondary-action" href={`${sitePath('search')}?${scope}`}>Search {team.name}</a>
   </div>
-  <RecordRows heading={`${team.name} documents`} empty="This team has no documents in force." items={books.items.map((book) => ({ title: book.title, path: book.path, caption: 'Document in force' }))}
+  <RecordRows heading={`${team.name} documents`} empty="This team has no documents in force." items={books.items.map((book) => ({
+    title: book.title, path: book.path, caption: `${book.type[0].toUpperCase() + book.type.slice(1)} · In force`,
+  }))}
     action={{ label: 'Browse in Knowledge', href: `${sitePath('knowledge')}?${scope}` }} />
 </WorkspaceLayout>
 

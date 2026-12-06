@@ -12,7 +12,7 @@ import { getBallot } from '../src/ballot-detail.ts';
 import { finalizeBallot } from '../src/ballot-finalization.ts';
 import { castVote, getVoteReceipt } from '../src/ballot-participation.ts';
 import { previewBallot } from '../src/ballot-preparation.ts';
-import { listBallots } from '../src/ballot-records.ts';
+import { ballotParticipationPresent, listBallots } from '../src/ballot-records.ts';
 import { cancelBallot, openBallot } from '../src/ballot-writes.ts';
 import { getDecision, listDecisions } from '../src/decision-records.ts';
 import { createProposal, reviewProposal } from '../src/proposal-writes.ts';
@@ -55,6 +55,9 @@ test('late opening freezes eligibility, competing capacities cast once, and canc
     assert.deepEqual(await castVote(pool, voter, ballot.id, data, key, closing), accepted.value);
     await assert.rejects(castVote(pool, voter, ballot.id, data, randomUUID(), closing), { status: 409 });
     assert.deepEqual(await getVoteReceipt(pool, voter, ballot.id, accepted.value.id, closing), accepted.value);
+    assert.equal(await ballotParticipationPresent(pool, operator.workspaceId, [voter.id]), true);
+    assert.equal(await ballotParticipationPresent(pool, operator.workspaceId, [futureRepresentative.id]), false);
+    assert.equal(await ballotParticipationPresent(pool, 'another-workspace', [voter.id]), false);
     assert.equal((await listBallots(pool, operator, { state: 'cancelled' }, closing)).items[0].id, ballot.id);
   } finally { await pool.end(); }
 });
