@@ -53,7 +53,7 @@ export async function loadDraftPage(request: Request, documentId?: string, repla
     candidate: replacement?.candidate, type: detail?.document.type, parentOptions: parentPage.items,
     measures,
     csrf, createPath: apiEndpoint('createDocument'), versionPath: apiEndpoint('createDocumentVersion'), documentPath: apiEndpoint('getDocument'),
-    relatedRecordsPath: replacement ? undefined : apiEndpoint('listDocuments'), exactDocumentPath: decodeURI(sitePath('document-version', {
+    relatedRecordsPath: apiEndpoint('listDocuments'), exactDocumentPath: decodeURI(sitePath('document-version', {
       documentId: '{documentId}', versionId: '{versionId}',
     })),
     policySandbox: session.account?.capabilities.includes('policies:evaluate') ? apiEndpoint('evaluateVotingPolicy') : undefined,

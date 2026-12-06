@@ -52,9 +52,14 @@ test('the fully scoped local agent discovers every approved tool and resource te
 test('the grant editor shows record scope and usable controls on compact and wide screens', async ({ page }) => {
   await signIn(page, '/work/account/agents?documentId=doc_supplier_onboarding');
   await expect(page.getByRole('heading', { name: 'Agent grants' })).toBeVisible();
-  await expect(page.getByLabel('Record IDs')).toHaveValue('doc_supplier_onboarding');
+  await expect(page.getByRole('list', { name: 'Selected documents' }).getByRole('link', { name: 'Supplier onboarding' }))
+    .toHaveAttribute('href', '/work/knowledge/doc_supplier_onboarding');
+  await expect(page.getByRole('region', { name: 'Review access' })).toContainText('Supplier onboarding');
   await expect(page.getByLabel('Read documents')).toBeChecked();
   await expect(page.getByLabel('Expires in your local time')).toBeVisible();
+  await page.goto('/work/account/agents?documentId=doc_missing_scope');
+  await expect(page.getByText('The requested document is unavailable.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Create grant' })).toBeDisabled();
 });
 
 test('the sponsor’s grant controls the same exact record on the live API and MCP and can be revoked', async ({ page, isMobile }) => {
@@ -66,12 +71,18 @@ test('the sponsor’s grant controls the same exact record on the live API and M
   await page.getByLabel('Expires in your local time').fill(local.toISOString().slice(0, 16));
   const documentId = 'doc_supplier_onboarding';
   const versionId = 'ver_supplier_onboarding_3';
-  await page.getByLabel('Record IDs').fill(`${documentId}, doc_improve_supplier_participation`);
+  for (const title of ['Supplier onboarding', 'Improve supplier participation']) {
+    await page.getByRole('button', { name: 'Record: Choose a document' }).click();
+    await page.getByRole('searchbox', { name: 'Search record options' }).fill(title);
+    await page.getByRole('button', { name: title, exact: true }).click();
+  }
   await page.getByLabel('Draft revisions').check();
   await page.getByRole('button', { name: 'Create grant', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Grant created' })).toBeVisible();
   const grantId = new URL(page.url()).searchParams.get('grant')!;
   await expect(page.getByLabel('Brief for the agent')).toHaveValue(new RegExp(grantId));
+  await expect(page.getByRole('region', { name: 'Active grants' }).getByRole('link', { name: 'Supplier onboarding' }))
+    .toHaveAttribute('href', '/work/knowledge/doc_supplier_onboarding');
 
   const [api, mcp] = await Promise.all([sponsoredToken('api'), sponsoredToken('mcp')]);
   const { client, transport } = sandboxMcpClient(mcp);

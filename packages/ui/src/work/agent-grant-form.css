@@ -1,0 +1,12 @@
+.record-command.agent-grant-form { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); max-width: none; align-items: start; }
+.grant-fields { display: grid; gap: 12px; min-width: 0; }
+.grant-fields > button { justify-self: start; }
+.agent-grant-form .grant-records { list-style: none; margin: 12px 0 0; padding: 0; }
+.grant-records li { display: flex; align-items: center; justify-content: space-between; gap: 8px; overflow-wrap: anywhere; }
+.grant-records button { min-height: 44px; background: none; border: 0; color: var(--link); text-decoration: underline; cursor: pointer; }
+.grant-review { background: var(--subtle); border-radius: 8px; padding: 16px; overflow-wrap: anywhere; }
+.grant-review h3, .grant-review dl { margin: 0; }
+.grant-review dl { display: grid; gap: 12px; margin-top: 12px; }
+.grant-review dt { color: var(--secondary); font-size: .875rem; }
+.grant-review dd { margin: 2px 0 0; }
+@media (max-width: 820px) { .record-command.agent-grant-form { grid-template-columns: minmax(0, 1fr); } }

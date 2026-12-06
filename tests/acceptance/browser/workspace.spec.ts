@@ -52,7 +52,8 @@ test('Home opens Operations and preserves the team when entering Search and Know
   await page.getByRole('link', { name: 'Operations', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Operations', exact: true })).toHaveCSS('font-size', homeHeadingSize);
   await expect(page.getByRole('heading', { name: 'Operations documents' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Supplier review handoff' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Supplier review handoff' })).toHaveAttribute('href', /versions\/ver_supplier_review_handoff_1$/);
+  await expect(page.getByText('Guide · v1 in force', { exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Search Operations' }).click();
   await expect(page.getByRole('heading', { name: 'Search', exact: true })).toHaveCSS('font-size', homeHeadingSize);
   await expect(page.getByLabel('Scope')).toHaveValue('team_operations');

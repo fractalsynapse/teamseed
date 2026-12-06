@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Teamseed product API
-  version: 0.12.0-draft
+  version: 0.13.0-draft
   summary: Target contract for public knowledge, cooperative governance, and scoped work
   description: >-
     Design draft for joint review. Teamseed is greenfield. The contract is a proposed implementation target, pending
@@ -3481,6 +3481,9 @@ paths:
     get:
       operationId: listAuditEvents
       summary: Read redacted audit events in the actor’s administrative scope
+      description: >-
+        Preserve the recorded IDs and exact references. Display labels are optional and use the reader's current
+        workspace and record permissions. Omit unavailable labels without exposing why they are absent.
       tags: [Administration]
       security:
       - {BrowserSession: []}
@@ -5511,6 +5514,15 @@ components:
         onBehalfOfId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
         occurredAt: {$ref: '#/components/schemas/Timestamp'}
         result: {$ref: '#/components/schemas/ShortText'}
+        actorLabel:
+          $ref: '#/components/schemas/ShortText'
+          description: Display name of the recorded actor when the reader may see it in this workspace.
+        onBehalfOfLabel:
+          $ref: '#/components/schemas/ShortText'
+          description: Display name of the recorded sponsor when the reader may see it in this workspace.
+        targetLabel:
+          $ref: '#/components/schemas/ShortText'
+          description: Display label of the recorded target when its record is currently readable. Use the pinned revision when the event names one.
         reason:
           $ref: '#/components/schemas/Explanation'
           description: Authorized moderation reason when the event restricted or restored an argument or thread.

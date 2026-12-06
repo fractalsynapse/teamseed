@@ -5,6 +5,7 @@ import ParticipationPriority from '../../../../../packages/ui/src/work/Participa
 import { sitePath } from '../../../../../packages/contracts/src/site.ts';
 import { fetchOperation } from '../../api-client.ts';
 import { workspaceEntry } from '../../workspace-entry.ts';
+import { loadBallotPriority } from '../../ballot-priority.ts';
 import type { pageTeams } from '../../../../../packages/workspace/src/teams.ts';
 import type { workHome } from '../../../../../packages/workspace/src/plugin.ts';
 import { membershipTime } from '../../../../../packages/ui/src/work/membership-labels.ts';
@@ -21,6 +22,7 @@ const teams: Awaited<ReturnType<typeof pageTeams>> = await teamsResponse.json();
 const reviews = home.tasks.filter(({ kind }) => kind === 'proposal_review');
 const ballots = home.tasks.filter(({ kind }) => kind === 'ballot');
 const nextBallot = ballots[0];
+const priority = await loadBallotPriority(Astro.request, nextBallot);
 const drafts = home.tasks.filter(({ kind }) => kind === 'draft');
 ---
 <WorkspaceLayout title="Home" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
@@ -30,6 +32,7 @@ const drafts = home.tasks.filter(({ kind }) => kind === 'draft');
     <div class="home-priorities">
       {nextBallot && <ParticipationPriority state={nextBallot.dueAt ? 'Voting open' : 'Vote received'} title={nextBallot.title}
         path={nextBallot.path} action={nextBallot.dueAt ? 'Review ballot' : 'Open your vote receipt'}>
+        {priority && <p>Candidate v{priority.edition} · {priority.capacity}</p>}
         {nextBallot.dueAt && <p>Closes <time datetime={nextBallot.dueAt}>{membershipTime(nextBallot.dueAt)}</time></p>}
       </ParticipationPriority>}
       {ballots.length > 1 && <RecordRows heading="Other ballots" items={ballots.slice(1).map((task) => ({

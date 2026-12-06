@@ -38,6 +38,13 @@ test('proposal privacy precedes paging, a competing revision loses, and a stale 
     assert.deepEqual(await listProposals(pool, member, { limit: 1 }), { items: [], nextCursor: null });
     await assert.rejects(getProposal(pool, reviewer, proposal.id), { status: 404 });
     assert.equal((await readBooks(pool, member, new Date())).exact(documentId, version), undefined);
+    const auditReader = { ...reviewer, capabilities: [...reviewer.capabilities, 'audit:read'] };
+    const [redacted] = (await listAuditEvents(pool, auditReader, {})).items;
+    assert.equal(redacted.target.id, proposal.id);
+    assert.equal(redacted.targetLabel, undefined);
+    assert.equal(redacted.actorLabel, undefined);
+    const [named] = (await listAuditEvents(pool, { ...author, capabilities: [...author.capabilities, 'audit:read'] }, {})).items;
+    assert.equal(named.targetLabel, 'Guide · v1');
 
     const alternatives = [await createVersion(documentId, 'Second candidate'), await createVersion(documentId, 'Third candidate')];
     const result = await Promise.allSettled(alternatives.map((candidateVersionId) => replaceCandidate(pool, author, proposal.id,

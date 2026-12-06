@@ -1,11 +1,11 @@
 {
   "state": "locked",
-  "version": "0.12.0-draft",
-  "approvedRevision": "3c87a26ba9cfb5ef4f5cad2245c5dddfe40196f4",
-  "approval": "The Teamseed maintainer approved this exact remaining mockup parity revision on December 5, 2026.",
+  "version": "0.13.0-draft",
+  "approvedRevision": "cf604292f4679b071eb8f8d82308308444847d7d",
+  "approval": "The Teamseed maintainer approved this exact final mockup parity revision on December 6, 2026.",
   "files": {
-    "docs/sitemap.yaml": "8b3f36a60111d24326e6ec56d85768d1c1b45cef65c32c9fc7424519a3580e0d",
-    "docs/openapi.yaml": "201c74bb2d070513dec2a28353803ba472e255fe99c345a8a2d201fa9847cd2f",
-    "docs/mcp.yaml": "e1f30dd8ed0a2458a3c806757ce809590e3236ffe0973b08c3d2b962006ade2c"
+    "docs/sitemap.yaml": "984429acb08389901bba7d49ab9a5402738b37cb3f738c313580700792b6d0b7",
+    "docs/openapi.yaml": "352bb31bd00dc8d662f5f6c7b219268c9f8b669b18fc1b800e4182102a6f949c",
+    "docs/mcp.yaml": "f8d85eb510da60ad54167bdc52260cd0f2f5c068671504e722d1abc051e02579"
   }
 }

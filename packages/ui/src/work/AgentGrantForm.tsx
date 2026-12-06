@@ -1,20 +1,22 @@
 import { useState, type FormEvent } from 'react';
 import { useBrowserOperation } from './useBrowserOperation.ts';
 import { agentPermissions } from './agent-permissions.ts';
+import { NamedPicker, type NamedOption } from './NamedPicker.tsx';
 
-export function AgentGrantForm({ endpoint, path, csrf, capabilities, teams, target }: {
+export function AgentGrantForm({ endpoint, documentsEndpoint, path, csrf, capabilities, teams, target, unavailableTarget, sponsor }: {
   endpoint: string; path: string; csrf: string; capabilities: string[];
-  teams: { id: string; name: string }[]; target?: string;
+  documentsEndpoint?: string; teams: { id: string; name: string }[]; target?: NamedOption; unavailableTarget: boolean; sponsor: string;
 }) {
   const { submit, busy, error } = useBrowserOperation(csrf);
   const [scope, setScope] = useState<'records' | 'team'>('records');
-  const [targets, setTargets] = useState(target ?? '');
+  const [targets, setTargets] = useState<NamedOption[]>(target ? [target] : []);
   const [team, setTeam] = useState('');
   const [permissions, setPermissions] = useState(['knowledge:read']);
   const [expires, setExpires] = useState('');
   const [expiryError, setExpiryError] = useState('');
   const options = agentPermissions.filter(({ id }) => capabilities.includes(id));
-  const recordIds = Array.from(new Set(targets.split(/[\s,]+/).filter(Boolean)));
+  const recordIds = targets.map(({ id }) => id);
+  const teamName = teams.find(({ id }) => id === team)?.name;
 
   function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -27,23 +29,36 @@ export function AgentGrantForm({ endpoint, path, csrf, capabilities, teams, targ
     });
   }
 
-  return <form className="record-command" onSubmit={send}>
+  return <form className="record-command agent-grant-form" onSubmit={send}>
+    <div className="grant-fields">
     <label>Agent ID<input readOnly value="sponsored-drafter" /></label>
     <label>Expires in your local time<input type="datetime-local" required value={expires} onChange={(event) => setExpires(event.target.value)} /></label>
     <fieldset><legend>Scope</legend>
       <label className="check-option"><input type="radio" name="scope" checked={scope === 'records'} onChange={() => setScope('records')} />Specific records</label>
       {teams.length > 0 && <label className="check-option"><input type="radio" name="scope" checked={scope === 'team'} onChange={() => setScope('team')} />Team</label>}
     </fieldset>
-    {scope === 'records' ? <label>Record IDs<textarea required value={targets} onChange={(event) => setTargets(event.target.value)} rows={2}
-      placeholder="doc_supplier_onboarding" /></label> : <label>Team<select required value={team} onChange={(event) => setTeam(event.target.value)}>
+    {scope === 'records' ? <div>
+      {unavailableTarget && !targets.length && <p>The requested document is unavailable.</p>}
+      {documentsEndpoint && targets.length < 100 && <NamedPicker name="record" label="Record" endpoint={documentsEndpoint} placeholder="Choose a document"
+        resetOnSelect onSelect={(option) => {
+          if (option) setTargets((current) => current.some(({ id }) => id === option.id) ? current : [...current, option]);
+        }} />}
+      {targets.length > 0 && <ul className="grant-records" aria-label="Selected documents">{targets.map(({ id, label, path: recordPath }) => <li key={id}>
+        {recordPath ? <a href={recordPath} target="_blank" rel="noreferrer">{label}</a> : label}
+        <button type="button" aria-label={`Remove ${label}`} onClick={() => setTargets((current) => current.filter((record) => record.id !== id))}>Remove</button>
+      </li>)}</ul>}
+    </div> : <label>Team<select required value={team} onChange={(event) => setTeam(event.target.value)}>
       <option value="">Choose a team</option>{teams.map((option) => <option value={option.id} key={option.id}>{option.name}</option>)}</select></label>}
     <fieldset><legend>Permissions</legend>{options.map(({ id, label }) => <label className="check-option" key={id}>
       <input type="checkbox" checked={permissions.includes(id)} onChange={(event) => setPermissions(event.target.checked ? [...permissions, id] : permissions.filter((item) => item !== id))} />{label}
     </label>)}</fieldset>
-    {permissions.length > 0 && <p>{options.filter(({ id }) => permissions.includes(id)).map(({ label }) => label).join(' · ')}
-      {scope === 'records' && recordIds.length ? ` across ${recordIds.length} selected ${recordIds.length === 1 ? 'record' : 'records'}`
-        : team ? ` in ${teams.find(({ id }) => id === team)?.name ?? team}` : ''}.</p>}
     {(error || expiryError) && <p role="alert">{error || expiryError}</p>}
     <button className="primary-action" type="submit" disabled={busy || !permissions.length || (scope === 'records' ? !recordIds.length : !team)}>Create grant</button>
+    </div>
+    <section className="grant-review" aria-label="Review access"><h3>Review access</h3><dl>
+      <div><dt>Agent</dt><dd>sponsored-drafter</dd></div><div><dt>Sponsor</dt><dd>{sponsor}</dd></div>
+      <div><dt>Access</dt><dd>{scope === 'team' ? teamName ?? 'Choose a team' : targets.map(({ label }) => label).join(' · ') || 'Choose documents'}</dd></div>
+      <div><dt>Permissions</dt><dd>{options.filter(({ id }) => permissions.includes(id)).map(({ label }) => label).join(' · ') || 'Choose permissions'}</dd></div>
+    </dl></section>
   </form>;
 }

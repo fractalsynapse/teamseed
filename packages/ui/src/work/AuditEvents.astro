@@ -1,9 +1,9 @@
 ---
 import { membershipTime } from './membership-labels.ts';
 import { sitePath } from '../../../contracts/src/site.ts';
+import type { listAuditEvents } from '../../../governance/src/argument-audit.ts';
 
-type Event = { id: string; event: string; actorId: string; result: string; occurredAt: string; onBehalfOfId: string | null; reason?: string;
-  target: { kind: string; id: string; versionId?: string } };
+type Event = Awaited<ReturnType<typeof listAuditEvents>>['items'][number];
 interface Props { events: Event[] }
 const { events } = Astro.props;
 const moderationLabels = new Map([['argument.visibility_changed', 'Argument'], ['argument_comment.visibility_changed', 'Comment thread']]);
@@ -34,17 +34,22 @@ function targetPath({ kind, id, versionId }: Event['target']) {
   <h2>Recent events</h2>
   {events.length ? <ul>{events.map((event) => {
     const path = targetPath(event.target);
+    const actor = event.actorLabel ?? event.actorId;
+    const sponsor = event.onBehalfOfLabel ?? event.onBehalfOfId;
+    const target = event.targetLabel ?? event.target.id;
     return <li>
     <details>
       <summary>
-        <strong>{eventTitle(event)}</strong>
+        <span class="event-subject"><strong>{eventTitle(event)}</strong><span>{target}</span></span>
         <span class="event-date"><time datetime={event.occurredAt}>{membershipTime(event.occurredAt)}</time>
-          <span>{event.actorId}{event.onBehalfOfId ? ` · on behalf of ${event.onBehalfOfId}` : ''}</span></span>
+          <span>{actor}{sponsor ? ` · on behalf of ${sponsor}` : ''}</span></span>
       </summary>
       <dl>
         <div><dt>Event ID</dt><dd>{event.id}</dd></div>
         <div><dt>Result</dt><dd>{event.result}</dd></div>
-        <div><dt>Record</dt><dd>{path ? <a href={path}>{event.target.id}</a> : event.target.id}</dd></div>
+        <div><dt>Actor</dt><dd>{actor}{event.actorLabel && <small>{event.actorId}</small>}</dd></div>
+        {sponsor && <div><dt>On behalf of</dt><dd>{sponsor}{event.onBehalfOfLabel && <small>{event.onBehalfOfId}</small>}</dd></div>}
+        <div><dt>Record</dt><dd>{path ? <a href={path}>{target}</a> : target}{event.targetLabel && <small>{event.target.id}</small>}</dd></div>
         {event.target.versionId && <div><dt>Record revision</dt><dd>{event.target.versionId}</dd></div>}
         {event.reason && <div><dt>Reason</dt><dd>{event.reason}</dd></div>}
       </dl>
@@ -61,7 +66,9 @@ function targetPath({ kind, id, versionId }: Event['target']) {
   summary::-webkit-details-marker { display: none; }
   summary::after { content: '+'; justify-self: end; }
   details[open] summary::after { content: '−'; }
-  .event-date { display: grid; gap: 4px; color: var(--secondary); font-size: .9rem; }
+  .event-date, .event-subject { display: grid; gap: 4px; overflow-wrap: anywhere; }
+  .event-date, .event-subject span, small { color: var(--secondary); font-size: .9rem; }
+  small { display: block; margin-top: 4px; }
   dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 0; padding-bottom: 14px; }
   dt { color: var(--secondary); font-size: .85rem; }
   dd { margin: 6px 0 0; overflow-wrap: anywhere; }

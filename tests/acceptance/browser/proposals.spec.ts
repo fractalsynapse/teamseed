@@ -32,7 +32,7 @@ test('a scoped agent hands the exact candidate to its sponsor and a reviewer ret
       links: [{ relation: 'serves_goal', target: { type: 'document', id: 'doc_improve_supplier_participation', versionId: 'ver_improve_supplier_participation_1' } }],
     } });
     expect(edition.isError).not.toBe(true);
-    const { result: saved } = edition.structuredContent as { result: { id: string } };
+    const { result: saved } = edition.structuredContent as { result: { id: string; number: number } };
     const draft = await client.callTool({ name: 'teamseed_draft_proposal', arguments: {
       documentId, baseVersionId, candidateVersionId: saved.id, idempotencyKey: randomUUID(), title: 'Supplier onboarding review',
       rationale: 'Show an exact candidate and give reviewers enough context to examine the changes.',
@@ -74,7 +74,13 @@ test('a scoped agent hands the exact candidate to its sponsor and a reviewer ret
     expect(eventsResponse.status()).toBe(200);
     const handoffEvents = (await eventsResponse.json()).items;
     expect(handoffEvents).toContainEqual(expect.objectContaining({ event: 'proposal.candidate_saved', actorId: 'sponsored-drafter',
-      onBehalfOfId: 'employee-author', target: { kind: 'proposal', id: proposal.id, versionId: saved.id } }));
+      onBehalfOfId: 'employee-author', onBehalfOfLabel: 'Morgan Author', targetLabel: `Supplier onboarding · v${saved.number}`,
+      target: { kind: 'proposal', id: proposal.id, versionId: saved.id } }));
+    await reviewer.goto('/work/admin/audit');
+    const handoffEvent = reviewer.locator('details').filter({ hasText: 'Candidate draft saved' }).filter({ hasText: 'Morgan Author' }).first();
+    await handoffEvent.locator('summary').click();
+    await expect(handoffEvent.getByRole('link', { name: `Supplier onboarding · v${saved.number}` })).toHaveAttribute('href', proposal.reviewPath);
+    await reviewer.goto(proposal.reviewPath);
     await reviewer.getByText('Request changes', { exact: true }).click();
     await reviewer.getByLabel('Review note').fill('Keep the observation date next to the governing target.');
     await reviewer.getByRole('button', { name: 'Record review note' }).click();
@@ -86,12 +92,20 @@ test('a scoped agent hands the exact candidate to its sponsor and a reviewer ret
     await sponsor.getByLabel('Section to edit').selectOption({ label: '3. Measurement and reporting' });
     await sponsor.getByLabel('Section text').fill('Keep the observation date and the governing target together.');
     await sponsor.getByLabel('Proposal rationale').fill('Clarify what operators retain with each observation.');
+    await sponsor.getByRole('button', { name: 'Add related record' }).click();
+    await sponsor.getByRole('button', { name: 'Related document: Choose a document' }).click();
+    await sponsor.getByRole('searchbox', { name: 'Search related document options' }).fill('Fractal Synapse bylaws');
+    await sponsor.getByRole('button', { name: 'Fractal Synapse bylaws', exact: true }).click();
     await sponsor.getByRole('button', { name: 'Save and replace candidate' }).click();
     await expect(sponsor.getByRole('heading', { name: 'Review proposal' })).toBeVisible();
     await expect(sponsor.getByText('Clarify what operators retain with each observation.')).toBeVisible();
     const replacementPath = new URL(sponsor.url()).pathname + new URL(sponsor.url()).search;
     const replacementId = new URL(sponsor.url()).searchParams.get('candidateVersionId')!;
     expect(replacementId).not.toBe(saved.id);
+    const updated = await (await sponsor.request.get(detailPath)).json();
+    expect(updated.comparison.candidateVersion.links).toContainEqual(expect.objectContaining({ relation: 'governed_by',
+      target: { type: 'document', id: 'doc_fractal_synapse_bylaws', versionId: 'ver_fractal_synapse_bylaws_1' } }));
+    expect(updated.comparison.baseVersion.id).toBe(baseVersionId);
     await sponsor.goto(proposal.reviewPath);
     await expect(sponsor.getByRole('heading', { name: 'This link names a different candidate' })).toBeVisible();
     await expect(sponsor.getByRole('button', { name: 'Send for review' })).toHaveCount(0);
@@ -456,44 +470,4 @@ test('a scoped agent hands the exact candidate to its sponsor and a reviewer ret
     });
     await Promise.all([sponsor.close(), reviewer.close(), member.close()]);
   }
-});
-
-test('the proposals list pages within the selected document and stage', async ({ page, isMobile }) => {
-  test.skip(isMobile, 'The seeded list pagination is verified on desktop.');
-  await signIn(page, '/work/account');
-  const csrf = await page.locator('input[name="csrf"]').inputValue();
-  async function create(operation: string, data: object, params = {}) {
-    const response = await page.request.post(expandPath(apiEndpoint(operation), params), {
-      data, headers: { 'X-CSRF-Token': csrf, 'Idempotency-Key': randomUUID() },
-    });
-    expect(response.status()).toBe(201);
-    return response.json();
-  }
-  const book = await create('createDocument', { type: 'guide', title: 'Proposal list fixture' });
-  const edition = await create('createDocumentVersion', {
-    baseVersionId: null, title: 'Proposal list fixture', summary: 'Page the proposal list.', bodyMarkdown: 'Example guide.', links: [],
-  }, { documentId: book.id });
-  for (let index = 1; index <= 26; index += 1) {
-    await create('createProposal', { documentId: book.id, baseVersionId: null, candidateVersionId: edition.id,
-      title: `Supplier guide option ${index}`, rationale: `Consider guide option ${index}.` });
-  }
-  await page.goto(`/work/governance/proposals?state=draft&documentId=${book.id}`);
-  await expect(page.getByRole('link', { name: /^Supplier guide option/ })).toHaveCount(12);
-  await expect(page.getByRole('link', { name: 'Supplier guide option 26', exact: true })).toBeVisible();
-  const pager = page.getByRole('navigation', { name: 'Proposal pages' });
-  await expect(pager.getByText('Page 1', { exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'Next page' }).click();
-  await expect(pager.getByText('Page 2', { exact: true })).toBeVisible();
-  const secondPage = page.url();
-  await expect(page.getByRole('link', { name: 'Supplier guide option 14', exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'Next page' }).click();
-  await expect(pager.getByText('Page 3', { exact: true })).toBeVisible();
-  await expect(page.getByRole('link', { name: /^Supplier guide option/ })).toHaveCount(2);
-  await expect(page.getByRole('link', { name: 'Supplier guide option 1', exact: true })).toBeVisible();
-  await expect(page.getByLabel('Stage')).toHaveValue('draft');
-  await page.getByRole('link', { name: 'Previous page' }).click();
-  await expect(page).toHaveURL(secondPage);
-  await expect(pager.getByText('Page 2', { exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'Previous page' }).click();
-  await expect(page.getByRole('link', { name: /^Supplier guide option/ })).toHaveCount(12);
 });

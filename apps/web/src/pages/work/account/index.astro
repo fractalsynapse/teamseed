@@ -17,6 +17,7 @@ import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
 import { expandPath } from '../../../../../../packages/contracts/src/path.ts';
 import { apiEndpoint, fetchOperation } from '../../../api-client.ts';
 import { workspaceEntry } from '../../../workspace-entry.ts';
+import { loadBallotPriority } from '../../../ballot-priority.ts';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const entry = await workspaceEntry(Astro.request, Astro.url);
@@ -29,6 +30,7 @@ const [preferences, homeResponse] = await Promise.all([
 ]);
 const home: Awaited<ReturnType<typeof workHome>> | null = homeResponse?.ok ? await homeResponse.json() : null;
 const eligibleBallot = home?.tasks.find((task) => task.kind === 'ballot' && task.dueAt);
+const priority = await loadBallotPriority(Astro.request, eligibleBallot);
 const csrf = csrfForRequest(Astro.request) ?? '';
 const unlinkEndpoints = Object.fromEntries(account.identities.map(({ id }) => [id, expandPath(apiEndpoint('unlinkIdentity'), { identityId: id })]));
 const query = Astro.url.searchParams;
@@ -48,6 +50,7 @@ const message = issue === 'expired' ? 'This link request expired. Start from you
   </header>
   <AccountNav agents={account.capabilities.includes('agents:manage')} />
   {eligibleBallot?.dueAt && <ParticipationPriority title={`Vote on the ${eligibleBallot.title} revision`} path={eligibleBallot.path} action="Review ballot" arrow>
+    {priority && <p>{priority.capacity}</p>}
     <p>Closes <time datetime={eligibleBallot.dueAt}>{membershipTime(eligibleBallot.dueAt)}</time></p>
   </ParticipationPriority>}
   {message && <div class="account-message" role="status">{message}{issue === 'link' && <> <a href={sitePath('account-recovery')}>Recover sign-in</a></>}</div>}
