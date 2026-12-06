@@ -1,6 +1,6 @@
 # Design draft. Teamseed browser routes and shared contract approval.
 contract: teamseed.sitemap
-version: 0.15.0-draft
+version: 0.16.0-draft
 governance:
   state: draft
   appliesTo: [sitemap.yaml, openapi.yaml, mcp.yaml]
@@ -457,6 +457,8 @@ routes:
     access: record_policy
     operations: [getBallot, compareDocumentVersions, castVote, cancelBallot, finalizeBallot, getVoteReceipt, getDecision]
     roleNotes: >-
+      Show the pinned voting policy title and edition number as `{policy.title} · v{policyEditionNumber}`.
+      Use the values returned by getBallot and link the label to policy.path.
       Explain a representation granted after opening using the reader's own postOpeningRepresentations.
       Preserve frozen slots and any separate existing private receipt.
       Use compareDocumentVersions for the exact candidate pinned to this ballot and its declared parent. Show
