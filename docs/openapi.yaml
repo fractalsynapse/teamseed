@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Teamseed product API
-  version: 0.14.0-draft
+  version: 0.15.0-draft
   summary: Target contract for public knowledge, cooperative governance, and scoped work
   description: >-
     Design draft for joint review. Teamseed is greenfield. The contract is a proposed implementation target, pending
@@ -4301,6 +4301,36 @@ components:
               representationEndedAt:
                 $ref: '#/components/schemas/Timestamp'
                 description: Recorded revocation instant for this participant on this holding, when available.
+              platfolioActivity:
+                $ref: '#/components/schemas/PlatfolioMembershipActivity'
+                description: >-
+                  On a Platfolio-sourced holding with representationEndedAt, return only the last source-verified
+                  snapshot for this exact holding when an independent, current source authorization permits
+                  this participant to read its activity. Verified affiliation and former representation alone
+                  do not authorize the totals. Keep the snapshot's asOf, periodStart, currencies and effective
+                  level. Use the holding-class field scope and retain the previous verified snapshot when the
+                  authorized sync is delayed. Omit the field when the source has not authorized disclosure or
+                  no verified snapshot exists. Never infer zero or copy activity from another holding.
+              priorVoteReceipt:
+                type: object
+                additionalProperties: false
+                description: >-
+                  On an affiliation with representationEndedAt, include the latest accepted receipt owned by
+                  this participant for this exact holding at or before that instant. Match the frozen ballot
+                  participation by membershipId, ballot and participant, and recheck getVoteReceipt and getBallot
+                  under the current browser principal before including the link. Order readable matches by
+                  receivedAt descending and receipt ID ascending. Use the exact ballot's pinned candidate number.
+                  Omit the field when no match is currently readable. Never return another person's receipt,
+                  vote choices, a tally, or a receipt inferred from the current representative or organization.
+                  Reopening the path repeats the existing receipt and ballot checks. The link grants no authority.
+                required: [ballotId, receiptId, candidateNumber, path]
+                properties:
+                  ballotId: {$ref: '#/components/schemas/Id'}
+                  receiptId: {$ref: '#/components/schemas/Id'}
+                  candidateNumber: {$ref: '#/components/schemas/Revision'}
+                  path:
+                    $ref: '#/components/schemas/SitePath'
+                    description: Exact canonical vote-receipt path for ballotId and receiptId.
         membershipOutcomeLinks:
           type: array
           description: >-

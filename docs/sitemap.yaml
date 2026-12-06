@@ -1,6 +1,6 @@
 # Design draft. Teamseed browser routes and shared contract approval.
 contract: teamseed.sitemap
-version: 0.14.0-draft
+version: 0.15.0-draft
 governance:
   state: draft
   appliesTo: [sitemap.yaml, openapi.yaml, mcp.yaml]
@@ -298,7 +298,11 @@ routes:
     operations: [getSession, getMembershipOutcome, requestMembership]
     roleNotes: >-
       Show verified membershipAffiliations separately from authorized holdings. Affiliation never opens a
-      chamber or restores authority. Use membershipOutcomeLinks to open the exact member-readable result
+      chamber or restores authority. On a former representative’s affiliation, show organization totals only
+      from authorized platfolioActivity on that holding and date them from its verified cutoff. When
+      priorVoteReceipt is present, label its direct link with candidateNumber and open vote-receipt at the
+      exact returned path. No shortcut is shown for an omitted receipt. Use membershipOutcomeLinks to open
+      the exact member-readable result
       on this page with membershipId and outcomeId. Recheck both IDs on every read.
       A completed verified Platfolio sync with no qualifying holding shows Activity checked and invites the
       participant to explore Platfolio. A first sync still pending shows Membership check.

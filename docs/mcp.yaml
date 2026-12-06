@@ -1,6 +1,6 @@
 # Design draft. Teamseed MCP catalog bound to the reviewed OpenAPI operations.
 contract: teamseed.mcp
-version: 0.14.0-draft
+version: 0.15.0-draft
 governanceRef: sitemap.yaml#/governance
 sources: [design.md, workflows.md]
 specification: {protocolVersion: '2026-07-28', tools: 'https://modelcontextprotocol.io/specification/2026-07-28/server/tools',
@@ -57,6 +57,9 @@ bindings:
     listProposalDocumentOptions, listDecisionDocumentOptions, listAuthorityParticipantOptions, listRepresentativeOptions,
     listIdentityConnectionOptions, previewPublicKnowledgeExport, getMembershipOutcome, listInvitationOrganizationOptions,
     getAuthorityDelegationOptions]
+  affiliationPrivacy: >-
+    The former-representative activity and private receipt shortcut are getSession browser projections.
+    An agent grant does not expose them. No tool or resource binds to these fields or to getVoteReceipt.
   publicPresentation: >-
     The Administration admission priority reads listMemberships through the authorized browser session.
     Public edition numbers are part of the public HTTP publication projections. Workspace document versions
