@@ -7,23 +7,26 @@ import { CopyCitation } from '../work/CopyCitation';
 import { sitePath } from '../../../contracts/src/site.ts';
 import type { PublicBook } from '../../../publication/src/editions.ts';
 
-interface Props { book: PublicBook; exact?: boolean; current?: Pick<PublicBook, 'versionId' | 'editionNumber'> | null }
-const { book, exact, current } = Astro.props;
-const published = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(book.publishedAt));
-const earlier = exact && current?.versionId !== book.versionId;
+interface Props { book: PublicBook; exact?: boolean; current?: Pick<PublicBook, 'versionId' | 'editionNumber'> | null; adoptedHeading?: string }
+const { book, exact, current, adoptedHeading } = Astro.props;
+const published = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'America/New_York' }).format(new Date(book.publishedAt));
+const earlier = exact && current !== undefined && current?.versionId !== book.versionId;
+const publicationState = !exact || current !== undefined;
 const edition = publicEditionLabel(book.editionNumber);
 const currentEdition = current && publicEditionLabel(current.editionNumber);
+const editionLinks = book.links.filter(({ path }) => path.startsWith(`${book.publicPath}/versions/`) && path !== book.editionPath);
+const readerBook = { ...book, links: book.links.filter((link) => !editionLinks.includes(link)) };
 ---
 <PublicLayout title={book.title}>
   <section class="editorial-section public-reader">
     <a class="editorial-action" href={sitePath('public-record')}>← Governance documents</a>
-    <PublicBookContent {book}>
+    <PublicBookContent book={readerBook} {adoptedHeading}>
       <PublicBookHeading slot="header" {book}>
         <div class="edition-controls">
           <div class="edition-metadata">
-            {book.versionId && <strong class:list={['edition-status', { earlier }]}>{earlier ? 'Earlier published edition' : 'Current publication'}</strong>}
+            {book.versionId && publicationState && <strong class:list={['edition-status', { earlier }]}>{earlier ? 'Earlier published edition' : book.documentType === 'bylaw' ? 'Current published edition' : 'Current publication'}</strong>}
             {edition && <span>{edition}</span>}
-            <span>Published <time datetime={book.publishedAt}>{published}</time></span>
+            <span class="published-date">Published <time datetime={book.publishedAt}>{published}</time></span>
           </div>
           <div class="editorial-actions reader-actions">
             <CopyCitation client:load citation={book.editionPath} includeSection />
@@ -32,14 +35,15 @@ const currentEdition = current && publicEditionLabel(current.editionNumber);
       </PublicBookHeading>
       <div slot="reference" class="edition-reference">
         <section aria-labelledby="cite-public-edition">
-          <h2 id="cite-public-edition">Cite this edition</h2>
-          <p>Fractal Synapse. <cite>{book.title}.</cite>{edition && ` ${edition}.`} Published <time datetime={book.publishedAt}>{published}</time>.</p>
-          <p class="reference-caption">The citation opens this exact edition.</p>
-          {!exact && book.versionId && <a href={book.editionPath} class="editorial-action">Read exact edition</a>}
+          <h2 id="cite-public-edition">{book.kind === 'decision' ? 'Cite this decision' : 'Cite this edition'}</h2>
+          <p>Fractal Synapse. {book.kind === 'document' ? <cite>“{book.title}.”</cite> : `${book.title}.`}{edition && ` ${edition}.`} Published <time datetime={book.publishedAt}>{published}</time>.</p>
+          {book.versionId && <p class="reference-caption">The citation includes a link to this {exact ? 'exact edition' :
+            <a href={book.editionPath} aria-label="Read exact edition">exact edition</a>}.</p>}
         </section>
-        {earlier && current?.versionId && <section aria-labelledby="other-public-editions">
+        {((earlier && current?.versionId) || editionLinks.length > 0) && <section aria-labelledby="other-public-editions">
           <h2 id="other-public-editions">Other editions</h2>
-          <a href={book.publicPath} class="editorial-action">Read current publication{currentEdition && ` · ${currentEdition}`}</a>
+          {earlier && current?.versionId && <a href={book.publicPath} class="editorial-action">Read current publication{currentEdition && ` · ${currentEdition}`}</a>}
+          {editionLinks.map(({ path, title }) => <a href={path} class="editorial-action">{title}</a>)}
         </section>}
       </div>
     </PublicBookContent>
@@ -47,14 +51,20 @@ const currentEdition = current && publicEditionLabel(current.editionNumber);
 </PublicLayout>
 
 <style>
-  .edition-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; width: 100%; }
+  .public-reader { padding-block: 40px clamp(36px, 5vw, 64px); }
+  .edition-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 16px; width: 100%; }
   .edition-metadata { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; color: var(--secondary); font-size: .875rem; }
-  .edition-status { padding: 6px 8px; border-radius: 4px; background: var(--surface); color: var(--primary); }
-  .edition-status.earlier { background: var(--attention-tint); color: var(--attention-text); }
-  .reader-actions :global(button) { padding-inline: 16px; border-radius: 6px; background: var(--primary); color: var(--on-primary); text-decoration: none; }
+  .edition-status { padding: 5px 8px; border: 1px solid var(--control-border); border-radius: 4px; background: var(--surface); color: var(--link); }
+  .edition-status.earlier { border-color: var(--attention-text); background: var(--attention-tint); color: var(--attention-text); }
+  .reader-actions :global(button) { padding-inline: 16px; border-radius: 6px; background: var(--primary); color: var(--on-primary); font-size: .875rem; text-decoration: none; }
   .edition-reference { display: grid; gap: 12px; }
-  .edition-reference section { padding: 16px; background: var(--surface); border: 1px solid var(--divider); border-radius: 8px; }
-  .edition-reference h2 { font-size: 1.12rem; margin: 0; }
-  .edition-reference p { overflow-wrap: anywhere; line-height: 1.5; margin: 10px 0 0; }
-  .reference-caption { font-size: .875rem; color: var(--secondary); }
+  .edition-reference section { padding: 18px 19px; background: var(--surface); border: 1px solid var(--divider); border-radius: 8px; }
+  .edition-reference h2 { font-size: 1.28rem; letter-spacing: -.025em; margin: 0; }
+  .edition-reference p { overflow-wrap: anywhere; font-size: .925rem; line-height: 1.55; margin: 10px 0 0; }
+  .edition-reference cite { font-style: normal; }
+  .edition-reference .reference-caption { font-size: .875rem; color: var(--secondary); }
+  @media (max-width: 700px) {
+    .public-reader { padding-block: 18px 38px; }
+    .published-date { flex-basis: 100%; }
+  }
 </style>

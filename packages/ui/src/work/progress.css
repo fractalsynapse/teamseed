@@ -1,7 +1,9 @@
 .progress-page h1 { font-size: clamp(2rem, 5vw, 3.5rem); margin: 0.4em 0 0.2em; }
+.workspace main:has(> .progress-directory) { padding-top: clamp(18px, 2.15vw, 32px); }
+.progress-directory h1 { margin-top: 0; line-height: 1.14; }
 .progress-page .subtle { color: var(--secondary); }
 .progress-panel { background: var(--surface); border: 1px solid var(--divider); border-radius: 10px; padding: clamp(14px, 3vw, 24px); margin: 16px 0; }
-.progress-panel h2 { margin: 0 0 12px; }
+.progress-panel h2 { margin: 0 0 12px; font-size: clamp(1.35rem, 2.15vw, 1.875rem); letter-spacing: -.025em; }
 .progress-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 0; }
 .progress-facts dt { font-size: .83rem; font-weight: 650; color: var(--secondary); }
 .progress-facts dd { margin: 5px 0 0; overflow-wrap: anywhere; }

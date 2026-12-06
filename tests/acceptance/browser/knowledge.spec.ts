@@ -27,7 +27,7 @@ test('an employee filters a large shelf and follows the parent goal inside a car
   await page.getByLabel('Document type').selectOption('strategy');
   await page.getByLabel('Goal', { exact: true }).selectOption('doc_improve_supplier_participation');
   await page.getByRole('button', { name: 'Find documents' }).click();
-  const card = page.getByRole('article').filter({ has: page.getByRole('link', { name: 'Supplier onboarding', exact: true }) });
+  const card = page.getByRole('article').filter({ has: page.locator('a[href="/work/knowledge/doc_supplier_onboarding"]') });
   await expect(card.getByRole('link', { name: 'Improve supplier participation', exact: true })).toBeVisible();
   await expect(page.getByText('Success criterion', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Next page' })).toBeVisible();
@@ -65,6 +65,13 @@ test('section editing keeps a revised target in step with the wording and compar
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page).toHaveURL(/\/versions\/ver_/);
   await expect(page.getByText(/Strategy · Version \d+ · Draft/)).toBeVisible();
+  const exactDraft = page.url();
+  await page.getByRole('link', { name: 'Resume draft' }).click();
+  await expect(page).toHaveURL(/\/revise\?draftVersionId=ver_/);
+  await page.reload();
+  await page.getByRole('combobox', { name: /Section to edit/ }).selectOption('1');
+  await expect(page.getByLabel('Section text')).toHaveValue(/10 business days/);
+  await page.goto(exactDraft);
   await page.getByRole('link', { name: 'Changes', exact: true }).click();
   await expect(page.getByText('1 section affected · 1 changed · 0 added · 0 removed · 0 moved')).toBeVisible();
   const governingData = page.locator('dl[aria-label="Changes to governing data"]');
@@ -143,10 +150,12 @@ test('the workspace Export opens and downloads an approved snapshot', async ({ p
   const search = page.getByRole('searchbox', { name: 'Find approved documents' });
   await search.fill('Supplier onboarding');
   await search.press('Enter');
-  await page.getByRole('checkbox', { name: 'Supplier onboarding', exact: true }).check();
+  const supplierOnboarding = page.getByRole('checkbox', { name: 'Supplier onboarding', exact: true })
+    .or(page.getByRole('checkbox', { name: 'Supplier onboarding doc_supplier_onboarding', exact: true }));
+  await supplierOnboarding.check();
   await search.fill('Fractal Synapse bylaws');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
-  await expect(page.getByRole('checkbox', { name: 'Supplier onboarding', exact: true })).toHaveCount(0);
+  await expect(supplierOnboarding).toHaveCount(0);
   await expect(page.getByText('1 selected', { exact: true })).toBeVisible();
   await page.getByRole('checkbox', { name: 'Fractal Synapse bylaws', exact: true }).check();
   await expect(page.getByText('2 selected', { exact: true })).toBeVisible();
@@ -164,9 +173,11 @@ test('an employee submits the first edition with an exact governing book link in
   await page.getByRole('button', { name: 'Add related record' }).click();
   await page.getByRole('button', { name: 'Related document: Choose a document' }).click();
   await page.getByRole('searchbox', { name: 'Search related document options' }).fill('Supplier onboarding');
-  await page.getByRole('button', { name: 'Supplier onboarding', exact: true }).click();
+  await page.getByRole('button', { name: 'Supplier onboarding', exact: true })
+    .or(page.getByRole('button', { name: 'Supplier onboarding doc_supplier_onboarding', exact: true })).click();
   const governanceLink = '/work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboarding_3';
   await expect(page.getByRole('link', { name: 'Supplier onboarding', exact: true })).toHaveAttribute('href', governanceLink);
+  await expect(page.getByRole('region', { name: 'Related records' }).getByText('· v3', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Send for review' }).click();
   await expect(page.getByRole('heading', { name: 'Review proposal' })).toBeVisible();
   await expect(page.getByText(title, { exact: false })).toBeVisible();
@@ -177,6 +188,6 @@ test('an employee submits the first edition with an exact governing book link in
   const candidate = proposal.comparison.candidateVersion;
   expect(candidate.links).toContainEqual(expect.objectContaining({ relation: 'governed_by', path: governanceLink }));
   await page.goto(candidate.path);
-  await expect(page.getByRole('region', { name: 'Related governance books' }).getByRole('link', { name: 'Supplier onboarding' }))
+  await expect(page.getByRole('region', { name: 'Related governance documents' }).getByRole('link', { name: 'Supplier onboarding' }))
     .toHaveAttribute('href', governanceLink);
 });

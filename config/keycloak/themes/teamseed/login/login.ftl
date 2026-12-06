@@ -7,7 +7,7 @@
 <#assign expired = theme.managed && message?has_content && message.summary == msg("expiredActionTokenSessionExistsMessage")>
 <#if resetSent>
   <@theme.page title="Check your email" intro="If the address matches an account, we’ll send a password reset link." displayMessage=false mailIcon=true>
-    <@theme.action href=url.loginRestartFlowUrl label="Back to sign in" />
+    <@theme.action href=url.loginRestartFlowUrl label="Back to sign in" arrow=false />
     <p class="teamseed-help">If the email doesn’t arrive, check spam or
       <a href="${url.loginResetCredentialsUrl}">try entering your address again</a>.
     </p>
@@ -26,7 +26,7 @@
       <form id="kc-form-login" class="${properties.kcFormClass!}" action="${url.loginAction}" method="post" onsubmit="login.disabled = true; return true;">
         <#if !usernameHidden??>
           <#assign label = realm.loginWithEmailAllowed?then(realm.registrationEmailAsUsername?then(msg("email"), msg("usernameOrEmail")), msg("username"))>
-          <@field.input name="username" label=label error="" value=login.username!'' autofocus=true
+          <@field.input name="username" label=label error="" value=login.username!'' autofocus=false
             autocomplete=(enableWebAuthnConditionalUI?has_content)?then("username webauthn", "username") />
         </#if>
         <@field.password name="password" label=msg("password") error="" autocomplete="current-password" autofocus=usernameHidden??>

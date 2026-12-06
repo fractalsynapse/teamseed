@@ -1,15 +1,22 @@
 ---
 interface Props {
   heading: string;
-  items: { title: string; path: string; caption?: string }[];
+  items: { title: string; path: string; actionLabel?: string; caption?: string; detail?: string; supporting?: string[]; status?: { label: string; tone?: 'attention' | 'positive' } }[];
   empty?: string;
-  action?: { label: string; href: string };
+  action?: { label: string; href: string; arrow?: boolean; placement?: 'first-row' };
+  stackStatus?: boolean;
 }
-const { heading, items, empty, action } = Astro.props;
+const { heading, items, empty, action, stackStatus } = Astro.props;
 ---
 <section class="record-panel" aria-label={heading}>
-  <header><h2>{heading}</h2>{action && <a href={action.href}>{action.label}</a>}</header>
-  {items.length ? <ul>{items.map(({ title, path, caption }) => <li><a href={path}>{title}</a>{caption && <p>{caption}</p>}</li>)}</ul> : <p>{empty}</p>}
+  <header><h2>{heading}</h2>{action && action.placement !== 'first-row' && <a href={action.href}>{action.label}{action.arrow && <span aria-hidden="true"> →</span>}</a>}</header>
+  {items.length ? <ul>{items.map(({ title, path, actionLabel, caption, detail, supporting, status }, index) => <li class:list={{ 'with-status': status, 'with-supporting': supporting?.length, 'stack-status': stackStatus, 'with-action': actionLabel || (index === 0 && action?.placement === 'first-row') }}>
+    <div>{actionLabel ? <strong>{title}</strong> : <a href={path}>{title}</a>}{caption && <p>{caption}</p>}{detail && <p class="record-detail">{detail}</p>}</div>
+    {supporting?.length ? <div class="record-supporting">{supporting.map((line) => <p>{line}</p>)}</div> : null}
+    {status && <span class:list={['record-status', status.tone]}>{status.label}</span>}
+    {actionLabel && <a class="row-action" href={path}>{actionLabel}<span aria-hidden="true">→</span></a>}
+    {index === 0 && action?.placement === 'first-row' && <a class="row-action" href={action.href}>{action.label}{action.arrow && <span aria-hidden="true"> →</span>}</a>}
+  </li>)}</ul> : <p>{empty}</p>}
 </section>
 
 <style>
@@ -18,7 +25,24 @@ const { heading, items, empty, action } = Astro.props;
   h2 { margin: 0; }
   ul { list-style: none; padding: 0; margin: 16px 0 0; }
   li { border-top: 1px solid var(--divider); padding: 12px 0; }
+  .with-supporting { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 16px; }
+  .record-supporting { max-width: 23ch; text-align: end; font-size: .875rem; }
+  .record-supporting p { margin: 0; }
+  .with-status { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px 16px; }
+  .with-action { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+  .row-action { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+  .record-status { background: var(--subtle); color: var(--secondary); border-radius: 4px; padding: 4px 8px; font-size: .8rem; font-weight: 650; }
+  .record-status.attention { background: var(--attention-tint); color: var(--attention-text); }
+  .record-status.positive { background: var(--positive-tint); color: var(--link); }
   li a, header a { font-weight: 650; }
   p { color: var(--secondary); margin: 4px 0 0; }
+  .record-detail { color: var(--text); }
   header + p { margin-top: 12px; }
+  @media (max-width: 760px) {
+    .with-action { flex-direction: column; align-items: flex-start; gap: 4px; }
+    .with-status.stack-status { grid-template-columns: minmax(0, 1fr); }
+    .with-supporting { grid-template-columns: minmax(0, 1fr) minmax(0, max-content); }
+    .record-supporting { max-width: 17ch; }
+    .stack-status .record-status { justify-self: start; }
+  }
 </style>

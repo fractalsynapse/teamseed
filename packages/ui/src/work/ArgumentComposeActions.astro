@@ -1,0 +1,20 @@
+---
+import { ArgumentComposer, type ArgumentComposition } from './ArgumentComposer';
+
+interface Props { composition?: ArgumentComposition; discussionPath?: string }
+const { composition, discussionPath } = Astro.props;
+---
+{(composition || discussionPath) && <div class="argument-composers">
+  {composition && <>{(['support', 'oppose'] as const).map((position) => <details>
+    <summary>{position === 'support' ? 'Argue for' : 'Argue against'}</summary>
+    <ArgumentComposer client:load {...composition} {position} />
+  </details>)}</>}
+  {discussionPath && <a class="secondary-action" href={discussionPath}>View arguments</a>}
+</div>}
+
+<style>
+  .argument-composers { display: flex; gap: 12px; flex-wrap: wrap; }
+  details[open] { flex: 1 1 100%; }
+  summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--link); border: 1px solid var(--control-border); border-radius: 6px; padding: 0 12px; font-weight: 650; cursor: pointer; }
+  details[open] summary { margin-bottom: 12px; }
+</style>

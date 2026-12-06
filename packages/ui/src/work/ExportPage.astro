@@ -1,64 +1,90 @@
 ---
 import type { ComponentProps } from 'react';
 import type { KnowledgeExport } from '../../../knowledge/src/exports.ts';
+import type { BookEdition } from '../../../knowledge/src/projection.ts';
 import { sitePath } from '../../../contracts/src/site.ts';
 import WorkspaceLayout from './WorkspaceLayout.astro';
 import { ExportForm } from './ExportForm';
 import { renderBookMarkdown } from '../../../knowledge/src/reader-markdown.ts';
-import { membershipTime } from './membership-labels.ts';
+import { membershipDate, membershipTime } from './membership-labels.ts';
 
-interface Props { form?: ComponentProps<typeof ExportForm>; snapshot?: KnowledgeExport; unavailableSnapshot?: boolean }
-const { form, snapshot, unavailableSnapshot } = Astro.props;
+interface Props { form?: ComponentProps<typeof ExportForm>; snapshot?: KnowledgeExport; excerpt?: { type: string; edition: BookEdition }; unavailableSnapshot?: boolean; superseded?: boolean }
+const { form, snapshot, excerpt, unavailableSnapshot, superseded } = Astro.props;
 const fresh = `${sitePath('knowledge')}?export=new`;
 const cutoff = snapshot ? membershipTime(snapshot.receipt.asOf) : '';
 const first = snapshot?.editions[0];
+const selection = snapshot?.receipt.selection === 'selected_documents'
+  ? snapshot.editions.length === 1 && first
+    ? `Selected ${excerpt?.type === 'strategy' ? 'strategy' : 'document'} · ${first.title}` : 'Selected documents'
+  : snapshot?.receipt.selection === 'all_authorized' ? 'All approved documents' : 'Approved workspace editions';
+const source = snapshot?.receipt.origin;
 const firstPath = first && sitePath('document-version', { documentId: first.documentId, versionId: first.versionId });
-const excerpt = snapshot ? renderBookMarkdown(snapshot.markdown.slice(0, 2400).split('\n---\n', 1)[0].replace(/^[\s\S]*?\n(?=## )/, '')).html : '';
+const showSelection = (snapshot?.editions.length ?? 0) > 1 && Astro.url.searchParams.get('view') === 'selection';
+const exactEditions = snapshot?.editions.map(({ documentId, versionId, title }) => ({
+  path: sitePath('document-version', { documentId, versionId }), title,
+})) ?? [];
+const firstRecord = snapshot?.markdown.split('\n---\n', 1)[0] ?? '';
+const excerptText = excerpt?.edition.summary ?? firstRecord.slice(0, 520).replace(/^[\s\S]*?\n(?=## )/, '');
+const targetLines = excerpt?.edition.measureTargets.length ? /\n### Measure targets\n\n((?:- [^\n]+\n)+)/.exec(firstRecord)?.[1] : undefined;
+const previewHtml = renderBookMarkdown(excerptText).html;
+const previewMeasures = targetLines && renderBookMarkdown(targetLines, 'export-target-').html;
 ---
 <WorkspaceLayout title="Export knowledge">
-  <a href={sitePath('knowledge')}>← Knowledge</a>
+  <a class="knowledge-back" href={sitePath('knowledge')}>← Knowledge</a>
   <h1>Export knowledge</h1>
-  <p>Download the approved editions in force within your export scope.</p>
+  {!unavailableSnapshot && !showSelection && !superseded && <p>{source === 'mcp'
+    ? 'Verify the approved edition returned by the agent.' : 'Download the approved editions in force within your export scope.'}</p>}
   {unavailableSnapshot && <section class="export-recovery" aria-labelledby="export-recovery-title">
     <div><h2 id="export-recovery-title">This snapshot is unavailable</h2>
       <p>Create a new snapshot using your current access.</p></div>
-    <a class="primary-action" href={fresh}>Create a new snapshot</a>
+    <a class="primary-action" href={fresh}>Create a new snapshot <span aria-hidden="true">→</span></a>
   </section>}
   {form && <section class="export-panel" aria-labelledby="prepare-title">
-    <h2 id="prepare-title">Download snapshot</h2>
     <ExportForm {...form} client:load />
   </section>}
-  {snapshot && <div class="export-grid">
+  {snapshot && <div class:list={['export-grid', { 'selection-review': showSelection }]}>
+    {superseded && <section class="export-notice export-superseded" aria-label="New edition available">
+      <div><h2>A new edition is now in force</h2><p>This snapshot still opens the edition approved at its original cutoff.</p></div>
+      <a class="secondary-action" href={`${fresh}&documentId=${encodeURIComponent(first!.documentId)}`}>Create a current snapshot</a>
+    </section>}
     <section class="export-notice" aria-label="Download status" role="status" hidden data-download-notice>
       <h2>Markdown download requested</h2>
       <p>If the file did not save, retry the same reviewed snapshot.</p>
     </section>
     <section class="export-panel" aria-labelledby="snapshot-title">
-      <header><h2 id="snapshot-title">Snapshot ready</h2><span class="export-scope-label">Workspace</span></header>
+      <header><h2 id="snapshot-title">{source === 'mcp' ? 'Snapshot details' : showSelection ? 'Selected documents' : 'Snapshot ready'}</h2>
+        <span class="export-scope-label">{source === 'mcp' ? 'MCP export' : 'Workspace'}</span></header>
       <dl class="snapshot-summary">
+        {!showSelection && <div><dt>Scope</dt><dd>{selection}</dd></div>}
         <div><dt>Included</dt><dd>{snapshot.receipt.documentCount} approved {snapshot.receipt.documentCount === 1 ? 'document' : 'documents'}</dd></div>
         <div><dt>As of</dt><dd><time datetime={snapshot.receipt.asOf}>{cutoff}</time></dd></div>
         <div><dt>File</dt><dd>{snapshot.receipt.filename}</dd></div>
       </dl>
+      {showSelection && <ul class="selected-editions" aria-label="Included editions">{exactEditions.map(({ path, title }) => <li><a href={path}>{title}</a></li>)}</ul>}
       <div class="export-actions"><a class="primary-action" href={snapshot.receipt.downloadPath} download data-export-download>Download Markdown</a>
         <a href={fresh}>Change scope</a></div>
-      <details class="snapshot-details"><summary>Snapshot details</summary>
-        <dl><dt>Pack</dt><dd>{snapshot.receipt.exportId}</dd><dt>SHA-256</dt><dd><code>{snapshot.receipt.sha256}</code></dd></dl>
-      </details>
+      {!showSelection && <details class="snapshot-details"><summary>Snapshot details</summary>
+        <dl>{source && <><dt>Created through</dt><dd>{source.toUpperCase()}</dd></>}<dt>Pack</dt><dd>{snapshot.receipt.exportId}</dd><dt>SHA-256</dt><dd><code>{snapshot.receipt.sha256}</code></dd></dl>
+      </details>}
     </section>
-    <section class="export-panel" aria-labelledby="preview-title">
+    {!showSelection && <section class="export-panel" aria-labelledby="preview-title">
       <h2 id="preview-title">{snapshot.receipt.documentCount === 1 ? 'Included edition' : 'Markdown preview'}</h2>
-      <p>Excerpt from the saved snapshot.</p>
-      <div class="preview"><div set:html={excerpt} />
+      <p>Excerpt from the complete Markdown document.</p>
+      <div class="preview">
+        {excerpt && <><span class="preview-edition">{excerpt.type} · Edition {excerpt.edition.number}{excerpt.edition.effectiveAt
+          && ` · Effective ${membershipDate(excerpt.edition.effectiveAt)}`}</span>
+          <h3>{excerpt.edition.title}</h3></>}
+        <div set:html={previewHtml} />
+        {previewMeasures && <div set:html={previewMeasures} />}
         {firstPath && <a href={firstPath}>Read exact edition</a>}
       </div>
-    </section>
-    <section class="export-panel" aria-labelledby="included-title">
+    </section>}
+    {!showSelection && snapshot.editions.length > 1 && <section class="export-panel" aria-labelledby="included-title">
       <h2 id="included-title">Included editions</h2>
       <details><summary>Show all {snapshot.editions.length} exact edition links</summary>
-        <ul>{snapshot.editions.map((edition) => <li><a href={sitePath('document-version', { documentId: edition.documentId, versionId: edition.versionId })}>{edition.title}</a></li>)}</ul>
+        <ul>{exactEditions.map(({ path, title }) => <li><a href={path}>{title}</a></li>)}</ul>
       </details>
-    </section>
+    </section>}
   </div>}
 </WorkspaceLayout>
 
@@ -73,30 +99,46 @@ const excerpt = snapshot ? renderBookMarkdown(snapshot.markdown.slice(0, 2400).s
 
 <style>
   h1 { margin: 18px 0 10px; font-size: clamp(2.3rem, 4.4vw, 3.75rem); letter-spacing: -.04em; }
+  .knowledge-back { font-size: .875rem; font-weight: 650; }
   h2 { margin-top: 0; }
   p, dt { color: var(--secondary); }
   .export-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 16px; align-items: start; }
+  .export-grid.selection-review { grid-template-columns: 1fr; }
   .export-panel { max-width: 780px; padding: clamp(16px, 2.2vw, 24px); border: 1px solid var(--divider); border-radius: 10px; background: var(--surface); }
   .export-panel dl { display: grid; grid-template-columns: auto 1fr; gap: 12px; overflow-wrap: anywhere; }
   .export-panel dd { margin: 0; font-weight: 650; }
   .export-panel details li { margin: 10px 0; }
   .export-panel header { display: flex; align-items: start; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  .export-panel:has(:global(.export-form)) { max-width: none; }
   .export-scope-label { border-radius: 4px; padding: 4px 8px; color: var(--primary); background: var(--positive-tint); font-size: .875rem; font-weight: 650; }
   .export-panel .snapshot-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); border-block: 1px solid var(--divider); padding-block: 14px; }
+  .selection-review .export-panel { max-width: none; }
+  .selected-editions { list-style: none; padding: 0; margin: 0 0 12px; font-weight: 650; }
+  .selected-editions li { border-bottom: 1px solid var(--divider); padding: 12px 0; }
   .snapshot-details { border-top: 1px solid var(--divider); margin-top: 16px; padding-top: 12px; }
   .snapshot-details summary { cursor: pointer; font-weight: 650; }
   .export-actions, .export-recovery { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
   .export-recovery, .export-notice { padding: 16px; border-radius: 8px; }
   .export-recovery { justify-content: space-between; background: var(--attention-tint); }
   .export-notice { grid-column: 1 / -1; background: var(--positive-tint); }
+  .export-superseded { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
   .export-recovery h2, .export-notice h2 { margin: 0 0 6px; }
   .export-recovery p, .export-notice p { margin: 0; }
   .preview { background: var(--subtle); padding: 16px; border-radius: 6px; overflow-wrap: anywhere; }
   .preview :global(h2) { font-size: 1.25rem; }
-  :global(.export-form) { display: grid; gap: 10px; max-width: 520px; }
+  .preview h3 { font-size: 1.2rem; margin: 6px 0; }
+  .preview-edition { font-size: .8125rem; color: var(--secondary); text-transform: capitalize; }
+  :global(.export-form) { display: grid; gap: 10px; }
+  :global(.export-form h2), :global(.export-form > p) { margin: 0; }
+  :global(.export-form input[type=radio]), :global(.export-form input[type=checkbox]) { accent-color: var(--primary); }
+  :global(.export-form .visually-hidden) { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+  :global(.export-documents) { max-height: 220px; overflow: auto; }
+  :global(.export-choice small) { display: block; color: var(--secondary); overflow-wrap: anywhere; }
+  :global(.export-back) { padding: 0; background: transparent; border: 0; color: var(--link); text-decoration: underline; }
   :global(.export-form button), :global(.export-search input) { min-height: 44px; font: inherit; }
   :global(.export-form button) { justify-self: start; cursor: pointer; }
   :global(.export-form button.primary-action) { border: 0; }
+  :global(.export-form .export-actions) { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
   :global(.export-form fieldset) { min-width: 0; margin: 0; padding: 0; border: 0; }
   :global(.export-form legend) { margin-bottom: 8px; font-weight: 650; }
   :global(.export-choice) { display: flex; align-items: center; min-height: 36px; gap: 8px; margin: 4px 0; }

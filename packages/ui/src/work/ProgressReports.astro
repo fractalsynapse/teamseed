@@ -4,7 +4,7 @@ import { sitePath } from '../../../contracts/src/site.ts';
 import CollectionPager from './CollectionPager.astro';
 import { CopyCitation } from './CopyCitation.tsx';
 import EvidenceLinks from './EvidenceLinks.astro';
-import { membershipTime } from './membership-labels.ts';
+import { membershipDate, membershipTime } from './membership-labels.ts';
 import './progress.css';
 
 interface Props {
@@ -30,16 +30,19 @@ const label = (type: ProgressUpdate['documentType']) => type === 'goal' ? 'Goal'
     {[...(cited ? [cited] : []), ...items].map((item) => {
       const selected = item.id === cited?.id;
       const edition = sitePath('document-version', { documentId: item.documentId, versionId: item.versionId });
+      const editionLabel = item.editionNumber ? `Edition ${item.editionNumber}` : 'Exact edition';
       return <li><article class:list={selected && ['progress-panel', 'progress-cited']} tabindex={selected ? -1 : undefined}
         aria-label={selected ? 'Cited update' : undefined} data-cited-progress-update={selected ? '' : undefined}>
         <h3>{summary ? <a href={item.path}>{item.title}</a> : item.title}</h3>
-        <p class="report-meta"><time datetime={item.recordedAt}>{membershipTime(item.recordedAt)}</time> · Reported by {item.actorId}{item.sponsorId && ` · Sponsored by ${item.sponsorId}`}
-          {summary && <> · <a href={edition}>Exact {label(item.documentType).toLowerCase()} edition</a></>}
+        <p class="report-meta">{summary && <>{label(item.documentType)} · <a href={edition}>{item.documentTitle ?? editionLabel}{item.documentTitle && item.editionNumber && ` v${item.editionNumber}`}</a> · </>}
+          <time datetime={item.recordedAt}>{summary ? membershipDate(item.recordedAt) : membershipTime(item.recordedAt)}</time> · {summary ? '' : 'Reported by '}{item.actorLabel ?? item.actorId}
+          {item.recordedVia && ` via ${item.recordedVia.toUpperCase()}`}
+          {item.sponsorId && ` · Sponsored by ${item.sponsorLabel ?? item.sponsorId}`}
         </p>
         {!summary && <>
           <p class="report-note">{item.note}</p>
           <div class="progress-actions">
-            <a href={edition}>Read exact {label(item.documentType).toLowerCase()} edition</a>
+            <a href={edition}>Read exact {label(item.documentType).toLowerCase()} edition{item.editionNumber && ` · v${item.editionNumber}`}</a>
             {!selected && <a href={item.path}>Open exact update</a>}
             <CopyCitation citation={item.citationUri} client:load />
           </div>

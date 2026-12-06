@@ -12,12 +12,12 @@ if (entry.redirect) return Astro.redirect(entry.redirect);
 if (!entry.account) return Astro.rewrite('/404');
 const { account } = entry;
 const sections = [
-  { title: 'Memberships', id: 'admin-memberships', capability: 'membership:admin', caption: 'Review holders, invitations, and representation.' },
-  { title: 'Authority', id: 'admin-authority', capability: 'authority:admin', caption: 'Review, grant, or revoke permission to work in the cooperative.' },
-  { title: 'Identity connections', id: 'admin-identity', capability: 'identity:admin', caption: 'Review and test the Platfolio sign-in connection.' },
-  { title: 'Voting policy', id: 'admin-policies', capability: 'policies:read', caption: 'Read the policy in force and test a sample electorate.' },
-  { title: 'Publications', id: 'admin-publications', capability: 'publication:manage', caption: 'Preview, publish, and withdraw exact public editions.' },
-  { title: 'Audit', id: 'admin-audit', capability: 'audit:read', caption: 'Review recorded actions and moderation outcomes.' },
+  { title: 'Memberships', id: 'admin-memberships', capability: 'membership:admin', caption: 'Review membership sources, admission decisions, and representatives.' },
+  { title: 'Authority', id: 'admin-authority', capability: 'authority:admin', caption: 'Review and delegate specific permissions for people and teams.' },
+  { title: 'Identity connections', id: 'admin-identity', capability: 'identity:admin', caption: 'Configure and verify how people sign in.' },
+  { title: 'Voting policy', id: 'admin-policies', capability: 'policies:read', caption: 'Read the cooperative’s voting rules and test them with sample votes.' },
+  { title: 'Publications', id: 'admin-publications', capability: 'publication:manage', caption: 'Open and share the exact editions available to visitors.' },
+  { title: 'Audit', id: 'admin-audit', capability: 'audit:read', caption: 'Trace administrative and governance actions to their records.' },
 ];
 const visible = sections.filter((section) => account.capabilities.includes(section.capability));
 if (!visible.length) return Astro.rewrite('/404');
@@ -32,7 +32,7 @@ if (account.capabilities.includes('membership:admin')) {
 }
 ---
 <WorkspaceLayout title="Administration" displayName={account.displayName} capabilities={account.capabilities}>
-  <h1>Administration</h1>
+  <h1 class="admin-index-title">Administration</h1>
   <p class="summary">Manage memberships, access, and governance operations.</p>
   {pending && <div class="admission-priority">
     <ParticipationPriority title="Investor admission to review" path={sitePath('admin-member', { membershipId: pending.id })} action="Review membership" arrow>
@@ -43,18 +43,26 @@ if (account.capabilities.includes('membership:admin')) {
     <ul>{visible.map(({ title, id, caption }) => <li>
       <a href={sitePath(id)}>{title} <span aria-hidden="true">→</span></a>
       <p>{caption}</p>
+      {id === 'admin-publications' && <a class="publication-management" href={`${sitePath(id)}?manage=1`}>Manage publication records</a>}
     </li>)}</ul>
   </nav>
 </WorkspaceLayout>
 
 <style>
+  :global(.workspace main:has(> .admin-index-title)) { padding-top: clamp(18px, 2.15vw, 32px); }
+  .admin-index-title { margin-top: 0; font-size: clamp(2.3rem, 4.3vw, 3.8rem); line-height: 1.14; }
   .summary, li p { color: var(--secondary); line-height: 1.5; }
-  .summary { margin: 0 0 24px; }
-  .admission-priority { margin-bottom: 24px; }
+  .summary { margin: 0 0 16px; }
+  .admission-priority { margin-bottom: 20px; }
   ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 28px; margin: 0; padding: 0; list-style: none; }
   li { border-top: 1px solid var(--divider); padding-block: 12px 4px; }
   li a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font: 650 1.4rem/1.15 var(--heading-font); }
   li p { margin: 0; }
+  li .publication-management { font-family: inherit; font-size: .875rem; line-height: 1.35; text-underline-offset: 3px; }
   @media (max-width: 1040px) { ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @media (max-width: 600px) { ul { grid-template-columns: 1fr; gap: 10px; } }
+  @media (max-width: 600px) {
+    ul { grid-template-columns: 1fr; gap: 12px; }
+    li a { font-size: 1.2rem; }
+    li p { font-size: .9375rem; }
+  }
 </style>

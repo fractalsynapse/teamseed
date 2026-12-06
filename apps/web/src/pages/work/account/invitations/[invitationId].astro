@@ -25,7 +25,7 @@ const pending = invitation.state === 'pending';
 const title = invitation.state === 'expired' ? 'Invitation expired' : invitation.state === 'revoked' ? 'Invitation revoked' : 'Review invitation';
 ---
 <WorkspaceLayout {title} displayName={account.displayName} capabilities={account.capabilities} limited>
-  <h1>{title}</h1>
+  <h1 class="invitation-title">{title}</h1>
   <AccountNav limited membershipSelected />
   <section class:list={['invitation', { unreachable }]} aria-labelledby="invitation-heading">
     <header class="invitation-header">
@@ -52,18 +52,32 @@ const title = invitation.state === 'expired' ? 'Invitation expired' : invitation
 </WorkspaceLayout>
 
 <style>
+  .invitation-title { font-size: clamp(2.25rem, 3.8vw, 3.5rem); }
   .invitation { padding: clamp(16px, 3vw, 24px); background: var(--surface); border: 1px solid var(--divider); border-radius: 10px; }
   .invitation.unreachable { background: var(--attention-tint); border-color: transparent; }
   .invitation-header, .invitation-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 16px; }
+  .invitation-header:has(.ready) { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
   .invitation-actions { justify-content: start; }
   .invitation-header h2, .invitation-header p { margin: 0; }
   .invitation-header p { margin-top: 8px; }
   .invitation-header a span { margin-inline-start: 12px; }
   .ready { color: var(--primary); background: var(--positive-tint); border-radius: 4px; padding: 5px 8px; font-size: .875rem; }
   p, dt { color: var(--secondary); }
-  dl { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; padding: 16px 0; border-block: 1px solid var(--divider); }
+  dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; padding: 16px 0; border-block: 1px solid var(--divider); }
   dt { font-size: .875rem; }
   dd { margin: 4px 0 0; font-weight: 650; }
   .invitation-actions a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; }
-  @media (max-width: 620px) { .invitation.unreachable h2 { font-size: 1.15rem; } }
+  .invitation a, .invitation-actions :global(button) { font-size: .875rem; }
+  @media (max-width: 620px) {
+    .invitation { padding: 14px; border-radius: 8px; }
+    .invitation.unreachable h2 { font-size: 1.25rem; }
+    .invitation-header h2 { font-size: 1.325rem; }
+    .invitation-header p, dd { font-size: .9375rem; }
+    .invitation-header p { line-height: 1.5; }
+    .invitation.unreachable p { font-size: .875rem; }
+    .ready, dt { font-size: .8125rem; }
+    dt { font-weight: 650; }
+    dl { gap: 12px; }
+  }
+  @media (max-width: 360px) { .invitation-header:has(.ready) { grid-template-columns: 1fr; justify-items: start; } }
 </style>

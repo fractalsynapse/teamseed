@@ -15,7 +15,7 @@ const descriptions = new Map(site.offerings.map(({ path, summary }) => [path, su
     </div>
   </section>
   <section class="editorial-section purpose-summary">
-    <div><h2 class="editorial-heading">Why we build this way</h2><p class="editorial-lede">Our public benefit objectives guide what we build and how we govern it.</p></div>
+    <div><h2 class="editorial-heading">Why we build this way</h2><p class="editorial-lede">Our public benefit objectives guide what we choose to build and how we govern it.</p></div>
     <a href={sitePath('purpose')} class="secondary-action">Explore our purpose <span aria-hidden="true">→</span></a>
   </section>
 </PublicLayout>
@@ -25,7 +25,12 @@ const descriptions = new Map(site.offerings.map(({ path, summary }) => [path, su
   .purpose-summary { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px 24px; }
   .purpose-summary p { margin-block: 0; }
   .purpose-summary span { margin-inline-start: 10px; }
-  @media (max-width: 480px) { .projects { margin-top: 22px; } }
+  @media (max-width: 480px) {
+    .projects { margin-top: 20px; gap: 16px; }
+    .project-section > .editorial-lede { font-size: .97rem; }
+    .purpose-summary { padding-block: 28px; }
+    .purpose-summary .editorial-heading { margin-bottom: 10px; }
+  }
   @media (min-width: 761px) {
     .project-section { padding-block: clamp(36px, 3.7vw, 52px); }
     .purpose-summary { padding-block: 32px; }

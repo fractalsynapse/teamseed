@@ -1,0 +1,85 @@
+---
+import type { PublicationListEntry } from '../../../publication/src/editions.ts';
+import { publicEditionLabel, publicTypeLabel } from '../public/public-record-labels.ts';
+import { membershipDate, membershipTime } from './membership-labels.ts';
+
+interface Props {
+  records: PublicationListEntry[];
+  root: string;
+  manage?: boolean;
+  canWithdraw?: boolean;
+  selected?: PublicationListEntry;
+  showPreview?: boolean;
+  nextCursor?: string | null;
+  cursor?: string | null;
+}
+const { records, root, manage, canWithdraw, selected, showPreview, nextCursor, cursor } = Astro.props;
+const management = manage || Boolean(selected);
+const listing = records.filter((record) => management || record.state === 'published');
+const state = (id: string, key: 'record' | 'withdraw') => `${root}?${new URLSearchParams({ [key]: id })}`;
+const page = (cursor?: string) => {
+  const query = new URLSearchParams();
+  if (manage) query.set('manage', '1');
+  if (cursor) query.set('cursor', cursor);
+  return query.size ? `${root}?${query}` : root;
+};
+---
+<section class="publication-panel" aria-labelledby="editions">
+  <header class:list={{ 'has-preview': showPreview }}>
+    <div><h2 id="editions">{management ? 'Publication records' : 'Published editions'}</h2>
+      {selected ? <p>{selected.edition.title}</p> : !showPreview && <p>Each title opens the exact edition a visitor can cite.</p>}
+    </div>
+    {showPreview && <a href={`${root}?source=document`} class="secondary-action">New preview</a>}
+  </header>
+  {listing.length ? <ul>{listing.map((record) => {
+    const { edition, withdrawnAt } = record;
+    const title = [edition.title, publicEditionLabel(edition.editionNumber)].filter(Boolean).join(' · ');
+    const published = record.state === 'published';
+    const current = record.publicSeriesState === 'current';
+    const label = published ? current ? 'Current public edition'
+      : selected?.state === 'withdrawn' && !listing.some((item) => item.publicSeriesState === 'current')
+        ? 'Exact link still available' : 'Earlier public edition' : 'Withdrawn';
+    const detailed = Boolean(withdrawnAt || (selected?.id === record.id && current));
+    return <li class="publication-edition">
+      <div>
+        <h3 class:list={{ withdrawn: !published }}>{published ? <a href={edition.editionPath}>{title}</a> : title}</h3>
+        <p>{!selected && `${publicTypeLabel(edition.documentType)} · `}{withdrawnAt ? 'Withdrawn' : 'Published'}{' '}
+          <time datetime={withdrawnAt ?? edition.publishedAt}>{detailed ? membershipTime(withdrawnAt ?? edition.publishedAt) : membershipDate(edition.publishedAt)}</time>
+        </p>
+      </div>
+      <div class="publication-row-actions">
+        <span class="publication-badge" data-state={record.publicSeriesState}>{label}</span>
+        {manage && !selected && <a class="secondary-action" href={state(record.id, 'record')}>Manage record</a>}
+        {selected && canWithdraw && published && (current || selected.id === record.id) &&
+          <a class="secondary-action" href={state(record.id, 'withdraw')}>Review withdrawal</a>}
+      </div>
+    </li>;
+  })}</ul> : <p>No {management ? 'publication records' : 'published editions'} yet.</p>}
+  {!selected && (cursor || nextCursor) && <nav aria-label="Publication pages">
+    {cursor && <a href={page()}>First page</a>}
+    {nextCursor && <a href={page(nextCursor)}>Next page</a>}
+  </nav>}
+</section>
+
+<style>
+  .publication-panel { border: 1px solid var(--divider); border-radius: 10px; padding: 20px 22px; background: var(--surface); margin-bottom: 20px; }
+  .publication-panel header { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+  h2 { font-size: clamp(1.5rem, 2.2vw, 1.9rem); margin: 0 0 4px; }
+  p { color: var(--secondary); margin: 0; font-size: .9375rem; }
+  ul { list-style: none; padding: 0; margin: 16px 0 0; }
+  li { padding-block: 18px; }
+  li + li { border-top: 1px solid var(--divider); }
+  h3 { font-size: .9375rem; margin: 0 0 2px; }
+  .withdrawn { font-size: 1.25rem; }
+  .publication-row-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+  .publication-row-actions .publication-badge { font-size: .8125rem; }
+  .publication-row-actions .secondary-action, header > .secondary-action { font-size: .875rem; }
+  nav { display: flex; flex-wrap: wrap; gap: 16px; }
+  @media (max-width: 620px) {
+    .publication-panel { padding: 15px; }
+    header.has-preview { display: grid; grid-template-columns: minmax(0, 1fr) 119px; }
+    header > .secondary-action { padding: 10px 16px; }
+    .publication-edition { display: grid; gap: 8px; }
+    .publication-row-actions { align-items: start; flex-direction: column; }
+  }
+</style>

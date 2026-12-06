@@ -6,6 +6,7 @@ import BallotPreparation from '../../../../../../../../packages/ui/src/work/Ball
 import EditionBody from '../../../../../../../../packages/ui/src/work/EditionBody.astro';
 import ProposalLayout from '../../../../../../../../packages/ui/src/work/ProposalLayout.astro';
 import type { previewBallot } from '../../../../../../../../packages/governance/src/ballot-preparation.ts';
+import type { Detail } from '../../../../../knowledge-client.ts';
 import { loadDraftPage } from '../../../../../draft-page.ts';
 import { apiEndpoint, fetchOperation } from '../../../../../api-client.ts';
 import { expandPath } from '../../../../../../../../packages/contracts/src/path.ts';
@@ -51,6 +52,9 @@ const preparing = !entry.displaced && Astro.url.searchParams.get('tab') === 'bal
 const projected = preparing && proposal && comparison ? await fetchOperation(Astro.request, 'previewBallot', { proposalId: proposal.id },
   new URLSearchParams({ candidateVersionId: comparison.candidateVersion.id })) : undefined;
 const preview: Awaited<ReturnType<typeof previewBallot>> | undefined = projected?.ok ? await projected.json() : undefined;
+const policyResponse = preview && await fetchOperation(Astro.request, 'getDocument', { documentId: preview.policy.documentId });
+const policyEdition = policyResponse?.ok ? ((await policyResponse.json()) as Detail).effectiveVersion : undefined;
+const policyNumber = policyEdition && policyEdition.id === preview?.policy.id ? policyEdition.number : undefined;
 const failure = projected?.status === 409 ? (await projected.json()).message : undefined;
 const note = entry.notes?.find(({ candidateVersionId }) => candidateVersionId === comparison?.candidateVersion.id);
 const draft = replace && !readOnlyDraft && !entry.displaced && proposal && comparison ? await loadDraftPage(Astro.request, proposal.documentId, {
@@ -84,6 +88,10 @@ const draft = replace && !readOnlyDraft && !entry.displaced && proposal && compa
   </ProposalLayout> : draft?.editor?.proposal?.replacement ? <DraftPage title="Revise candidate" editor={draft.editor} account={draft.account} back={{ path: proposal.reviewPath,
   label: `Review candidate v${comparison.candidateVersion.number}` }} />
   : preparing ? <ProposalLayout title="Prepare ballot" displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="proposals">
-    <div class="proposal-detail"><BallotPreparation {detail} {preview} {failure}
+    <header slot="header" class="proposal-header proposal-directory-header">
+      <a href={proposal.reviewPath}>← Review proposal</a><h1>Prepare ballot</h1>
+      <p>{proposal.title} · Candidate v{comparison.candidateVersion.number}</p>
+    </header>
+    <div class="proposal-detail"><BallotPreparation {detail} {preview} {failure} {policyNumber}
       csrf={csrfForRequest(Astro.request) ?? ''} endpoint={expandPath(apiEndpoint('openBallot'), { proposalId: proposal.id })} /></div>
   </ProposalLayout> : <ProposalPage {entry} />}

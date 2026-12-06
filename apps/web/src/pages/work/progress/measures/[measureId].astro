@@ -6,7 +6,7 @@ import ObservationCard from '../../../../../../../packages/ui/src/work/Observati
 import MeasureChart from '../../../../../../../packages/ui/src/work/MeasureChart.astro';
 import CollectionPager from '../../../../../../../packages/ui/src/work/CollectionPager.astro';
 import { sitePath } from '../../../../../../../packages/contracts/src/site.ts';
-import { membershipTime } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
+import { membershipDate, membershipTime } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
 import type { Measure } from '../../../../../../../packages/progress/src/measures.ts';
 import type { Observation } from '../../../../../../../packages/progress/src/observations.ts';
 import { workspaceEntry } from '../../../../workspace-entry.ts';
@@ -34,16 +34,18 @@ const strategyId = measure.strategyId;
 const strategyPath = sitePath('strategy-progress', { documentId: strategyId });
 const exactStrategy = measure.strategyVersionId ? sitePath('document-version', { documentId: strategyId, versionId: measure.strategyVersionId }) : null;
 const pending = measure.target === null && measure.latestObservation === null;
-const history = [...new Set(page.items.map((observation) => observation.strategyVersionId))];
-const editions = Object.fromEntries(await Promise.all(history.map(async (versionId) => {
+const history = [...new Set([...page.items.map((observation) => observation.strategyVersionId), cited?.strategyVersionId, measure.strategyVersionId].filter(Boolean))] as string[];
+const strategies = Object.fromEntries(await Promise.all(history.map(async (versionId) => {
   const response = await fetchOperation(Astro.request, 'getDocumentVersion', { documentId: strategyId, versionId });
-  return [versionId, response.ok ? (await response.json()).effectiveAt as string | null : null] as const;
+  const detail: { effectiveAt: string | null; number: number } | null = response.ok ? await response.json() : null;
+  return [versionId, detail] as const;
 })));
+const strategyNumber = measure.strategyVersionId ? strategies[measure.strategyVersionId]?.number : undefined;
 ---
 <ProgressLayout title={measure.title} section="measures" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
-  <a slot="before" href={sitePath('measures')}>← Measures</a>
+  <a slot="before" class="measure-back" href={sitePath('measures')}>← Measures</a>
   <p slot="summary" class="subtle">{measure.strategyTitle && `${measure.strategyTitle} · `}{measure.unit} · <a href={strategyPath}>Strategy progress</a></p>
-  {cited && <ObservationCard observation={cited} {strategyId} {canDraft} cited />}
+  {cited && <ObservationCard observation={cited} {strategyId} {canDraft} editionNumber={strategies[cited.strategyVersionId]?.number} cited />}
   <section class="progress-panel" aria-labelledby="current-performance">
     <header class="measure-heading">
       <h2 id="current-performance">{pending ? 'Measure registered' : 'Current performance'}</h2>
@@ -51,41 +53,46 @@ const editions = Object.fromEntries(await Promise.all(history.map(async (version
     </header>
     <dl class="progress-facts">
       {pending ? <>
-        <div><dt>Strategy</dt><dd><a href={exactStrategy ?? strategyPath}>{measure.strategyTitle}</a></dd></div>
+        <div><dt>Strategy</dt><dd><a href={exactStrategy ?? strategyPath}>{measure.strategyTitle}{strategyNumber && ` v${strategyNumber}`}</a></dd></div>
         <div><dt>Unit</dt><dd>{measure.unit === '%' ? 'Percent' : measure.unit}</dd></div>
       </> : <>
-        <div><dt>Latest observation</dt><dd>{measure.latestObservation ? measureValue(measure.latestObservation.value, measure.latestObservation.unit) : 'First report pending'}</dd></div>
+        <div><dt>Latest observation</dt><dd>{measure.latestObservation
+          ? <>{measureValue(measure.latestObservation.value, measure.latestObservation.unit)} · <time datetime={measure.latestObservation.observedAt}>{membershipDate(measure.latestObservation.observedAt)}</time></>
+          : 'First report pending'}</dd></div>
         <div><dt>Current target</dt><dd><strong>{measure.target !== null ? targetText(measure.target, measure.targetComparison, measure.unit) : 'Target pending'}</strong>
-          {exactStrategy && <><span aria-hidden="true"> · </span><a href={exactStrategy}>Read exact strategy</a></>}</dd></div>
+          {exactStrategy && <><span aria-hidden="true"> · </span><a href={exactStrategy} aria-label="Read exact strategy">{strategyNumber ? `Strategy v${strategyNumber}` : 'Read exact strategy'}</a></>}</dd></div>
       </>}
-      {(measure.reportingSourceLabel || measure.registeredVia) && <div><dt>{pending ? 'Definition source' : 'Reporting source'}</dt>
-        <dd>{measure.reportingSourceLabel}{measure.registeredVia && <>{measure.reportingSourceLabel && ' · '}<span class="definition-channel">{measure.registeredVia.toUpperCase()}</span></>}</dd></div>}
+      {(measure.reportingSourceLabel || (pending && measure.registeredVia)) && <div><dt>{pending ? 'Definition source' : 'Reporting source'}</dt>
+        <dd>{measure.reportingSourceLabel}{pending && measure.registeredVia && <>{measure.reportingSourceLabel && ' · '}
+          <span class="definition-channel">{measure.registeredVia.toUpperCase()}</span></>}</dd></div>}
       {pending && <div><dt>Observations</dt><dd>First report pending</dd></div>}
-      {measure.latestObservation && <div><dt>Latest received</dt><dd>{membershipTime(measure.latestObservation.recordedAt)}</dd></div>}
+      {measure.latestObservation && <div><dt>Latest received</dt><dd>{membershipTime(measure.latestObservation.recordedAt)}
+        {measure.latestObservation.recordedVia && ` · ${measure.latestObservation.recordedVia.toUpperCase()}`}</dd></div>}
     </dl>
-    {pending && <p class="measure-note">A target comes from an approved strategy edition.</p>}
+    {pending && <p class="measure-note">The reporting system registered this measure. A target comes from an approved strategy edition.</p>}
   </section>
   {!pending && <>
-  <MeasureChart observations={page.items} {editions} />
+  <MeasureChart observations={page.items} editions={strategies} {strategyId} title={measure.unit === 'business days' ? 'Review times and targets' : undefined} />
   <section class="progress-panel" aria-labelledby="observation-history">
     <h2 id="observation-history">Observation history</h2>
     <p>Each entry keeps the target and strategy edition from the observed date.</p>
     {page.items.length ? <ul class="progress-rows">{page.items.map((observation) =>
-      <li><ObservationCard {observation} {strategyId} {canDraft} /></li>)}</ul> : <p>No observations have been reported.</p>}
+      <li><ObservationCard {observation} {strategyId} {canDraft} editionNumber={strategies[observation.strategyVersionId]?.number} /></li>)}</ul> : <p>No observations have been reported.</p>}
     <CollectionPager path={measure.path} filter={new URLSearchParams(observationId ? { observationId } : {})} {cursor} nextCursor={page.nextCursor} label="Observation pages" />
   </section>
   </>}
-  <section class="progress-panel" aria-labelledby="measurement-method">
+  {(!pending || measure.measurementInstructions) && <section class="progress-panel" aria-labelledby="measurement-method">
     <h2 id="measurement-method">How it’s measured</h2>
     {measure.measurementInstructions
       ? <p class="measurement-instructions">{measure.measurementInstructions}</p>
       : <p>Reported in {measure.unit === '%' ? 'percent' : measure.unit}.
           {exactStrategy && <> See the <a href={exactStrategy}>governing strategy</a> for the commitment.</>}
         </p>}
-  </section>
+  </section>}
 </ProgressLayout>
 
 <style>
+  .measure-back { display: inline-block; padding-top: 8px; margin-bottom: 12px; font-size: .875rem; font-weight: 650; }
   .measure-heading { display: flex; align-items: start; justify-content: space-between; gap: 12px; padding-bottom: 8px; margin-bottom: 12px; border-bottom: 1px solid var(--divider); }
   .measure-heading h2 { margin: 0; }
   .measurement-instructions { white-space: pre-wrap; overflow-wrap: anywhere; }

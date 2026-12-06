@@ -2,7 +2,9 @@
 interface Props { path: string; filter: URLSearchParams; cursor?: string | null; nextCursor: string | null; label: string; cursorParam?: string }
 const { path, filter, cursor, nextCursor, label, cursorParam = 'cursor' } = Astro.props;
 const first = `${path}${filter.size ? `?${filter}` : ''}`;
-const next = nextCursor ? `${path}?${new URLSearchParams({ ...Object.fromEntries(filter), [cursorParam]: nextCursor })}` : undefined;
+const query = new URLSearchParams(filter);
+if (nextCursor) query.set(cursorParam, nextCursor);
+const next = nextCursor ? `${path}?${query}` : undefined;
 ---
 {(cursor || next) && <nav class="collection-pager" aria-label={label} data-collection-pager={cursorParam}>
   {cursor ? <a class="secondary-action" href={first} aria-label="First page" data-previous-page>

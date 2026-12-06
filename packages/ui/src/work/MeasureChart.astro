@@ -2,8 +2,9 @@
 import type { Observation } from '../../../progress/src/observations.ts';
 import { measureValue } from '../../../contracts/src/measure-target.ts';
 import { membershipDate } from './membership-labels.ts';
-interface Props { observations: Observation[]; editions: Record<string, string | null> }
-const { observations, editions } = Astro.props;
+import { sitePath } from '../../../contracts/src/site.ts';
+interface Props { observations: Observation[]; editions: Record<string, { effectiveAt: string | null; number: number } | null>; strategyId: string; title?: string }
+const { observations, editions, strategyId, title = 'Reported results and targets' } = Astro.props;
 const time = observations.map((item) => Date.parse(item.observedAt));
 const values = observations.flatMap((item) => [Number(item.value), Number(item.targetAtObservation)]);
 const left = Math.min(...time);
@@ -15,18 +16,25 @@ const plotY = (value: string) => range ? 5 + (Number(value) - min) / range * 90 
 const oldest = observations.at(-1);
 const newest = observations[0];
 const targets = [...observations].reverse().map((item) => ({ id: item.strategyVersionId,
-  value: item.targetAtObservation, start: Date.parse(editions[item.strategyVersionId] ?? item.observedAt) }))
+  value: item.targetAtObservation, start: Date.parse(editions[item.strategyVersionId]?.effectiveAt ?? item.observedAt) }))
   .filter((item, index, series) => series[index - 1]?.id !== item.id);
 const targetSteps = targets.flatMap((target, index) => {
   const start = Math.max(left, target.start);
   const end = targets[index + 1]?.start ?? (left + duration);
-  return end >= start ? [{ left: plotX(start), width: plotX(end) - plotX(start), height: plotY(target.value), change: index > 0 }] : [];
+  const from = duration ? plotX(start) : 4;
+  return end >= start ? [{ left: from, width: duration ? plotX(end) - from : 92, height: plotY(target.value), change: index > 0 }] : [];
 });
+const targetChanges = targets.slice(1).filter(({ id, value, start }, index) =>
+  editions[id]?.effectiveAt && value !== targets[index].value && start >= left && start <= left + duration);
+const ticks = range ? [0, 1, 2, 3].map((index) => min + range * index / 3) : [min];
+const axisNumber = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
 ---
 {observations.length > 0 && <section class="progress-panel" aria-labelledby="measure-chart-title">
-  <h2 id="measure-chart-title">Reported results and targets</h2>
-  <p><span class="mark-value">●</span> Observed result <span class="mark-target">┄</span> Target in force</p>
+  <h2 id="measure-chart-title">{title}</h2>
+  <p class="chart-caption">Results alongside the targets that applied when they were observed.</p>
+  <p class="chart-legend"><span class="mark-value" aria-hidden="true">●</span> Observed result <span class="mark-target" aria-hidden="true">┄</span> Target in force</p>
   <div class="measure-chart" aria-hidden="true">
+    {ticks.map((tick) => <div class="axis-line" style={`bottom:${plotY(String(tick))}%`}><span>{axisNumber.format(tick)}</span></div>)}
     {targetSteps.map((step) => <>
       <span class="target-line" style={`left:${step.left}%; width:${step.width}%; bottom:${step.height}%`}></span>
       {step.change && <span class="edition-mark" style={`left:${step.left}%`}></span>}
@@ -35,13 +43,20 @@ const targetSteps = targets.flatMap((target, index) => {
       title={`${measureValue(item.value, item.unit)} · ${membershipDate(item.observedAt)}`}></span>)}
   </div>
   {oldest && <p class="chart-labels"><span>{membershipDate(oldest.observedAt)}</span>{newest !== oldest && <span>{membershipDate(newest.observedAt)}</span>}</p>}
+  {targetChanges.map((change) => <p class="target-change">
+    <a href={sitePath('document-version', { documentId: strategyId, versionId: change.id })}>Strategy v{editions[change.id]?.number} took effect {membershipDate(new Date(change.start).toISOString())}</a>
+    {' · '}Target changed to {measureValue(change.value, newest?.unit)}.
+  </p>)}
 </section>}
 <style>
-  .measure-chart { height: clamp(120px, 20vw, 190px); border: 1px solid var(--divider); position: relative; background: repeating-linear-gradient(to top, var(--surface) 0, var(--surface) calc(25% - 1px), var(--divider) calc(25% - 1px), var(--divider) 25%); }
+  .measure-chart { height: clamp(120px, 20vw, 190px); margin-inline-start: 30px; border: 1px solid var(--divider); position: relative; }
   .measure-dot { width: 8px; height: 8px; position: absolute; transform: translate(-50%, 50%); border-radius: 50%; background: var(--primary); }
   .target-line { position: absolute; min-width: 3%; border-top: 2px dashed var(--attention-text); }
   .edition-mark { position: absolute; inset-block: 0; border-left: 1px solid var(--control-border); }
   .mark-value { color: var(--primary); }
   .mark-target { color: var(--attention-text); margin-left: 12px; }
   .chart-labels { display: flex; justify-content: space-between; gap: 12px; color: var(--secondary); margin: 6px 0 0; font-size: .85rem; }
+  .axis-line { position: absolute; inset-inline: 0; border-top: 1px solid var(--divider); }
+  .axis-line span { position: absolute; inset-inline-end: calc(100% + 8px); transform: translateY(-50%); font-size: .75rem; color: var(--secondary); }
+  .chart-caption, .chart-legend, .target-change { color: var(--secondary); margin-block: 6px; font-size: .875rem; }
 </style>

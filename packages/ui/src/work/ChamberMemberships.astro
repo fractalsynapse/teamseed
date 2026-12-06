@@ -2,13 +2,13 @@
 import type { ChamberMembership } from '../../../governance/src/chambers.ts';
 import { membershipStates } from './membership-labels.ts';
 
-interface Props { memberships: ChamberMembership[] }
-const { memberships } = Astro.props;
+interface Props { memberships: ChamberMembership[]; activeInHeader?: boolean }
+const { memberships, activeInHeader } = Astro.props;
 ---
 {memberships.length ? <ul>{memberships.map((membership) => <li>
-  <p><strong>{membership.organizationName ?? (
+  <p><strong>{membership.organizationName ? `Representing ${membership.organizationName}` : (
     membership.class === 'employee' ? 'Employee at Fractal Synapse' : 'Individual membership')}</strong></p>
-  <span class="membership-state" data-state={membership.state}>{membershipStates[membership.state]}</span>
+  {(!activeInHeader || membership.state !== 'active') && <span class="membership-state" data-state={membership.state}>{membershipStates[membership.state]}</span>}
 </li>)}</ul> : <p>No membership in this chamber.</p>}
 
 <style>

@@ -14,15 +14,15 @@ export function ReceiptFacts({ receipt, link, capacity, candidate, mode, candida
 }) {
   return <div className="vote-receipt">
     <h2>Vote received</h2>
-    <p>{mode === 'sandbox' ? 'Your vote was recorded for this sandbox ballot.' : 'Your vote was recorded.'}</p>
+    <p>{mode === 'sandbox' ? 'Your vote was recorded for this sandbox ballot.' : candidate ? `Your vote on v${candidate.number} was recorded.` : 'Your vote was recorded.'}</p>
     <dl>
       <div><dt>Candidate</dt><dd>{candidate && candidatePath ? <a href={candidatePath}>{candidate.title} · v{candidate.number}</a>
         : candidate ? `${candidate.title} · v${candidate.number}` : <code>{receipt.candidateVersionId}</code>}</dd></div>
       {capacity && <div><dt>Capacity</dt><dd>{classNames[capacity.class]} chamber{capacity.representedName && ` · ${capacity.representedName}`}</dd></div>}
       <div><dt>Received</dt><dd><time dateTime={receipt.receivedAt}>{membershipTime(receipt.receivedAt)}</time></dd></div>
-      <div><dt>Receipt reference</dt><dd><code>{receipt.id}</code></dd></div>
+      <div><dt>Receipt ID</dt><dd><code>{receipt.id}</code></dd></div>
     </dl>
-    {link && <a href={receipt.path}>Open vote receipt</a>}
+    {link && <a className="secondary-action" href={receipt.path}>Open vote receipt <span aria-hidden="true"> →</span></a>}
   </div>;
 }
 
@@ -37,6 +37,7 @@ export function BallotVote({ detail, endpoint, csrf, receiptTemplate }: { detail
     || detail.policy.rules.multiClass === 'one_slot_total'
     || available.find((slot) => slot.id === receipt.participationId)?.class === chamber));
   const aggregation = detail.policy.rules.aggregation;
+  const singleCapacity = active.length === 1 && !saved.length;
   const shares = aggregation.method === 'weighted_class_share' ? aggregation.classWeights : [];
   const total = shares.reduce((sum, entry) => sum + Number(entry.weight), 0);
   function cast(event: FormEvent<HTMLFormElement>) {
@@ -50,7 +51,7 @@ export function BallotVote({ detail, endpoint, csrf, receiptTemplate }: { detail
   }
 
   return <>
-    {saved.map((entry) => <div role="status" key={entry.id}><ReceiptFacts receipt={entry} link candidate={detail.candidate} mode={detail.ballot.mode}
+    {saved.map((entry) => <div role="status" key={entry.id}><ReceiptFacts receipt={entry} link candidate={detail.candidate} candidatePath={detail.candidate.path} mode={detail.ballot.mode}
       capacity={detail.slots.find(({ id }) => id === entry.participationId)} /></div>)}
     {accepted.length > 0 && <section className="vote-recorded" aria-label="Vote received">
       <h3>Vote received</h3>
@@ -62,27 +63,32 @@ export function BallotVote({ detail, endpoint, csrf, receiptTemplate }: { detail
       </div>)}
     </section>}
     {active.length > 0 ? <form className="record-command" onSubmit={cast}>
-      <fieldset><legend>{active.length === 1 ? 'Your voting capacity' : 'Choose your chamber'}</legend>
+      <fieldset className={singleCapacity ? 'single-capacity' : undefined}>
+        <legend>{active.length === 1 ? 'Your voting capacity' : 'Choose your chamber'}</legend>
         {active.map((slot) => {
           const share = shares.find((item) => item.class === slot.class);
-          const description = <span><strong>{classNames[slot.class]} chamber</strong>
-            <span>{slot.representedName ?? 'Individual membership'} · {slot.weight} weight within chamber</span>
-            {share && total > 0 && <span>Chamber share of the combined result · {new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 2 }).format(Number(share.weight) / total)}</span>}
+          const capital = detail.policy.rules.chambers.some((chamber) => chamber.class === slot.class && chamber.weightBy === 'eligible_capital_interest');
+          const description = <span><span className="capacity-heading"><strong>{classNames[slot.class]} chamber</strong>
+            {active.length === 1 && <small>Eligible</small>}</span>
+            <span>{slot.representedName ? `Representing ${slot.representedName}` : 'Individual membership'}</span>
+            <span className="capacity-facts"><span>Your weight in this chamber<strong>{slot.weight} {capital ? 'voting weight' : 'vote'}</strong></span>
+              {share && total > 0 && <span>Chamber share of the combined result<strong>{new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 2 }).format(Number(share.weight) / total)}</strong></span>}</span>
             {aggregation.method === 'chamber_consent' && aggregation.requiredClasses.includes(slot.class) && <span>Consent from this chamber is required</span>}
           </span>;
-          return active.length === 1 && !saved.length ? <div className="capacity" key={slot.id}>{description}</div>
+          return singleCapacity ? <div className="capacity" key={slot.id}>{description}</div>
             : <label className="capacity" key={slot.id}><input type="radio" name="capacity" checked={capacity === slot.id}
               onChange={() => setCapacity(slot.id)} />{description}</label>;
         })}
       </fieldset>
-      <fieldset disabled={!capacity || busy}><legend>Your choice</legend>
-        {detail.choices.map((item) => <label className="check-option" key={item}>
+      <fieldset className="vote-choices" disabled={!capacity || busy}><legend>Your choice</legend>
+        <div className="vote-choice-options">{detail.choices.map((item) => <label className="check-option" key={item}>
           <input type="radio" name="vote-choice" required checked={choice === item} onChange={() => setChoice(item)} />
           {item === 'abstain' ? 'Abstain' : `${item === 'approve' ? 'Approve' : 'Reject'} v${detail.candidate.number}`}
-        </label>)}
+        </label>)}</div>
       </fieldset>
       {error && <p role="alert">{error}</p>}
-      <div className="command-actions"><button className="primary-action" disabled={!capacity || !choice || busy} type="submit">Cast vote</button></div>
+      <div className="command-actions"><button className="primary-action" disabled={!capacity || !choice || busy} type="submit">Cast vote</button>
+        <a href="#how-votes-count">How votes count</a></div>
     </form> : !saved.length && !accepted.length && <p>{detail.ballot.state === 'scheduled' ? 'Voting starts when the ballot opens.'
       : detail.ballot.state === 'open' ? 'You have no available voting capacity on this ballot.' : 'Voting is closed.'}</p>}
   </>;

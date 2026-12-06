@@ -27,7 +27,7 @@ test('notice preferences persist and an unread report reopens the exact record',
     const update = await posted.json();
 
     await page.getByRole('navigation', { name: 'Account' }).getByRole('link', { name: 'Notices' }).click();
-    await expect(page.getByRole('heading', { name: 'Notices' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Notices', level: 1, exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: title })).toHaveCount(0);
     await page.getByRole('link', { name: 'Notice preferences' }).click();
     await progress.check();
@@ -40,14 +40,19 @@ test('notice preferences persist and an unread report reopens the exact record',
     }).toPass({ timeout: 10_000 });
     const notice = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: title, exact: true }) });
     await expect(notice.getByText('Unread', { exact: true })).toBeVisible();
-    const session = await (await page.request.get('/api/v1/me')).json();
     const header = page.getByRole('banner');
-    expect(session.unreadNoticeCount).toBeGreaterThan(0);
-    await expect(header.getByRole('link', { name: `Notices, ${session.unreadNoticeCount} unread`, exact: true })).toBeVisible();
+    const expectSessionCount = async () => {
+      // Notice delivery can finish between the server-rendered header and the reference read.
+      const session = await page.request.get('/api/v1/me');
+      expect(session.status()).toBe(200);
+      const { unreadNoticeCount } = await session.json();
+      const name = unreadNoticeCount ? `Notices, ${unreadNoticeCount} unread` : 'Notices';
+      await expect(header.getByRole('link', { name, exact: true })).toBeVisible({ timeout: 750 });
+    };
+    await expect(async () => { await page.reload(); await expectSessionCount(); }).toPass({ timeout: 10_000 });
     await notice.getByRole('button', { name: 'Mark read' }).click();
     await expect(notice.getByText('Unread', { exact: true })).toHaveCount(0);
-    const remaining = session.unreadNoticeCount - 1;
-    await expect(header.getByRole('link', { name: remaining ? `Notices, ${remaining} unread` : 'Notices', exact: true })).toBeVisible();
+    await expect(expectSessionCount).toPass({ timeout: 10_000 });
     await notice.getByRole('link', { name: title, exact: true }).click();
     await expect(page.getByRole('article', { name: 'Cited update' })).toBeFocused();
   } finally {

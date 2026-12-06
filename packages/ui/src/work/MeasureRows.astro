@@ -4,18 +4,19 @@ import { measureValue, targetText } from '../../../contracts/src/measure-target.
 import type { Measure } from '../../../progress/src/measures.ts';
 import { observationPath } from '../../../contracts/src/observation-links.ts';
 import { membershipDate } from './membership-labels.ts';
-interface Props { items: Measure[] }
-const { items } = Astro.props;
+interface Props { items: Measure[]; showStrategy?: boolean }
+const { items, showStrategy = true } = Astro.props;
+const shortDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'America/New_York' });
 ---
 {items.length ? <ul class="progress-rows">
   {items.map((measure) => <li class="progress-row">
     <div class="measure-name">
       <a href={measure.path}><strong>{measure.title}</strong></a>
-      <p>{measure.strategyTitle}{measure.reportingSourceLabel && ` · ${measure.reportingSourceLabel}`}</p>
+      {(showStrategy || measure.reportingSourceLabel) && <p>{[showStrategy && measure.strategyTitle, measure.reportingSourceLabel].filter(Boolean).join(' · ')}</p>}
     </div>
     <dl class="progress-facts">
       <div><dt>Latest reported</dt><dd>{measure.latestObservation
-        ? <a href={observationPath(measure.id, measure.latestObservation.id)}>{measureValue(measure.latestObservation.value, measure.latestObservation.unit)} · {membershipDate(measure.latestObservation.observedAt)}</a>
+        ? <a href={observationPath(measure.id, measure.latestObservation.id)}>{measureValue(measure.latestObservation.value, measure.latestObservation.unit)} · <time datetime={measure.latestObservation.observedAt} title={membershipDate(measure.latestObservation.observedAt)}>{shortDate.format(new Date(measure.latestObservation.observedAt))}</time></a>
         : 'First report pending'}</dd></div>
       <div><dt>Current target</dt><dd>{measure.target === null ? 'Target pending' : targetText(measure.target, measure.targetComparison, measure.unit)}</dd></div>
     </dl>

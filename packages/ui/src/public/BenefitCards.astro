@@ -6,11 +6,14 @@ const { objectives } = Astro.props;
   {objectives.map((item) => <article class="editorial-card benefit-card">
     <h3>{item.headline}</h3>
     <p>{item.summary}</p>
-    {item.path && <a class="editorial-action" href={item.path} aria-label={`Learn more about ${item.title.toLowerCase()}`}>Learn more</a>}
+    {item.path && <a class="editorial-action" href={item.path} aria-label={`Learn more about ${item.title.toLowerCase()}`}>Learn more <span aria-hidden="true">↗</span></a>}
   </article>)}
 </div>
 
 <style>
   .benefit-card { display: flex; flex-direction: column; }
+  .benefit-card p { margin: 4px 0 16px; }
   .benefit-card a { margin-top: auto; align-self: flex-start; }
+  .benefit-card a span { margin-inline-start: 6px; }
+  @media (max-width: 480px) { .benefit-card h3 { font-size: 1.4rem; } }
 </style>

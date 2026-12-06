@@ -3,7 +3,7 @@ import WorkspaceLayout from '../../../../../../../../packages/ui/src/work/Worksp
 import PublicationPreviewBody from '../../../../../../../../packages/ui/src/work/PublicationPreviewBody.astro';
 import { publicEditionLabel } from '../../../../../../../../packages/ui/src/public/public-record-labels.ts';
 import { PreviewRecovery, PublishConfirmation, PublishedConfirmation } from '../../../../../../../../packages/ui/src/work/PublicationControls.tsx';
-import { membershipTime } from '../../../../../../../../packages/ui/src/work/membership-labels.ts';
+import { membershipDate } from '../../../../../../../../packages/ui/src/work/membership-labels.ts';
 import '../../../../../../../../packages/ui/src/work/publication-controls.css';
 import { sitePath } from '../../../../../../../../packages/contracts/src/site.ts';
 import { expandPath } from '../../../../../../../../packages/contracts/src/path.ts';
@@ -31,36 +31,44 @@ const fresh = source ? `${publicationStart(source, book?.slug ?? expired?.slug)}
 const sourceDetails = preview?.sourceDetails ?? expired?.sourceDetails;
 const review = Astro.url.searchParams.get('review');
 const renewed = review === 'again' || review === 'projection';
-const sourceTitle = [book?.title ?? expired?.title, edition,
+const caption = book?.kind === 'decision' ? book.title.replace(/ v\d+ adoption$/, ' · Adoption decision') : book?.title ?? expired?.title;
+const sourceTitle = [caption, edition,
   review === 'projection' && preview?.canPublish && 'Public links refreshed'].filter(Boolean).join(' · ');
 const effectiveAt = sourceDetails?.effectiveAt;
 const waiting = preview?.source.kind === 'document' && !preview.canPublish && effectiveAt && Date.parse(effectiveAt) > Date.now();
-const state = expired ? 'Review again' : preview?.publication ? 'Published'
-  : waiting ? 'Waiting for effective date' : preview?.canPublish && preview.source.kind === 'document' ? 'In force' : null;
+const openedSinceReview = preview?.source.kind === 'document' && !preview.canPublish && !waiting &&
+  preview.blockers.some((blocker) => blocker.startsWith('This edition takes effect at '));
+const effectiveDate = waiting ? membershipDate(effectiveAt).replace(/, \d{4}$/, '') : '';
+const state = expired ? 'Review again' : preview?.publication ? preview.publicSeriesState === 'earlier' ? 'Earlier public edition' : 'Published'
+  : waiting ? 'Waiting for effective date' : preview?.canPublish ? preview.source.kind === 'document' ? 'In force' : 'Ready' : null;
 ---
 <WorkspaceLayout title="Publication preview" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
-  <a href={root}>← Publications</a>
+  <a class="preview-back" href={root}>← Publications</a>
   <header class="preview-heading">
     <div><h1 class="publication-heading">Publication preview</h1>{sourceTitle && <p class="source-title">{sourceTitle}</p>}</div>
-    {state && <span class="publication-badge" data-state={expired || waiting ? 'waiting' : 'published'}>{state}</span>}
+    {state && <span class:list={['publication-badge', { 'preview-state': !expired }]} data-state={expired || waiting ? 'waiting' : 'published'}>{state}</span>}
+    {!expired && <span class="publication-badge recovery-state" data-state="waiting">Review again</span>}
   </header>
   {expired ? <PreviewRecovery title="This preview expired" message="Generate a fresh preview of the exact source before publishing."
     {fresh} source={{ label: sourceTitle, path: expired.sourceDetails.path, address: expired.editionPath }}
-    blocker="Preview deadline passed" expiresAt={expired.expiresAt} />
+    blocker="Preview deadline passed" />
   : preview && book ? <>
     {preview.publication ? <>
       <PublishedConfirmation client:load record={preview.publication} origin={Astro.url.origin} />
       <PublicationPreviewBody {preview} />
     </> : preview.canPublish ? <PublishConfirmation client:load csrf={csrfForRequest(Astro.request) ?? ''}
       endpoint={expandPath(apiEndpoint('publishEdition'), { previewId })} digest={preview.digest} {fresh}
-      {renewed}
-      expiresAt={preview.expiresAt} reviewedSource={{ label: sourceTitle, path: preview.sourceDetails.path, address: book.editionPath }}>
-      <PublicationPreviewBody {preview} />
+      {renewed} decision={source?.kind === 'decision'}
+      editionNumber={book.editionNumber} reviewedSource={{ label: sourceTitle, path: preview.sourceDetails.path, address: book.editionPath }}>
+      <PublicationPreviewBody {preview} {renewed} />
     </PublishConfirmation> : <>
     <section class="preview-status waiting" aria-label="Publication is waiting">
       <div>
-        <h2>{waiting ? `Publication opens ${membershipTime(effectiveAt)}` : 'Publication is waiting'}</h2>
-        <ul>{preview.blockers.map((blocker) => <li>{blocker}</li>)}</ul>
+        <h2>{waiting ? `Publication opens ${effectiveDate}` : openedSinceReview ? 'Review a fresh preview' : 'Publication is waiting'}</h2>
+        {waiting && <p>Version {book.editionNumber} must be in force. Reopen the preview on or after {effectiveDate} to publish.</p>}
+        {openedSinceReview && <p>Create a fresh preview to review the edition before publishing.</p>}
+        {preview.blockers.some((blocker) => !blocker.startsWith('This edition takes effect at ')) &&
+          <ul>{preview.blockers.filter((blocker) => !blocker.startsWith('This edition takes effect at ')).map((blocker) => <li>{blocker}</li>)}</ul>}
       </div>
       {waiting ? <button class="secondary-action" disabled>Publish edition</button> : <a href={fresh} class="primary-action">Create fresh preview</a>}
     </section>
@@ -73,7 +81,14 @@ const state = expired ? 'Review again' : preview?.publication ? 'Published'
 </WorkspaceLayout>
 
 <style>
+  .preview-back { display: inline-flex; font-size: .875rem; font-weight: 650; }
   .preview-heading { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-bottom: 16px; }
-  .source-title { color: var(--secondary); margin: 0; }
-  .publication-badge[data-state='waiting'] { background: var(--attention-tint); }
+  .source-title { color: var(--secondary); margin: 0; font-size: .9375rem; }
+  .recovery-state, :global(main:has(.preview-review-required)) .preview-state { display: none; }
+  :global(main:has(.preview-review-required)) .recovery-state { display: inline-flex; }
+  @media (max-width: 800px) {
+    .preview-back { margin-top: 8px; }
+    .preview-heading .publication-heading { margin-top: 17px; font-size: 2.25rem; }
+    .preview-heading { display: grid; justify-items: start; gap: 12px; }
+  }
 </style>

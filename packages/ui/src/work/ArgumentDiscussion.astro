@@ -1,21 +1,25 @@
 ---
 import ArgumentReader from './ArgumentReader.astro';
-import { ArgumentComposer, type ArgumentComposition } from './ArgumentComposer';
+import ArgumentComposeActions from './ArgumentComposeActions.astro';
+import type { ArgumentComposition } from './ArgumentComposer';
 import type { getArgument, listArguments } from '../../../governance/src/argument-records.ts';
 import type { ArgumentEndpoints } from './ArgumentActivity';
+import { classNames } from './membership-labels.ts';
 import { expandPath } from '../../../contracts/src/path.ts';
 
 interface Props {
   page?: Awaited<ReturnType<typeof listArguments>>; listPath: string; overview: boolean; candidateVersionId: string;
-  candidateNumber?: number; composition?: ArgumentComposition; csrf: string; cursor?: string | null;
+  candidateNumber?: number; composition?: ArgumentComposition; csrf: string; cursor?: string | null; currentDiscussionPath?: string;
   moderation?: { path: string; proposalId: string; auditPath?: string };
   proposalPath: string; filters: URLSearchParams; sections: { id: string; title: string }[];
   activity: ArgumentEndpoints & { proposalId: string }; selection?: Awaited<ReturnType<typeof getArgument>>; requestedArgument: boolean;
 }
 const { page, listPath, overview, candidateVersionId, candidateNumber, composition, csrf, cursor, moderation,
-  proposalPath, filters, sections, activity, selection, requestedArgument } = Astro.props;
-const positions = [{ id: 'support', title: 'For', action: 'Argue for' }, { id: 'oppose', title: 'Against', action: 'Argue against' }] as const;
+  proposalPath, filters, sections, activity, selection, requestedArgument, currentDiscussionPath } = Astro.props;
+const positions = [{ id: 'support', title: 'For' }, { id: 'oppose', title: 'Against' }] as const;
 const selected = filters.get('position');
+const counts = page?.positionCounts;
+const matched = counts && (selected === 'support' || selected === 'oppose' ? counts[selected] : counts.support + counts.oppose);
 const visiblePositions = selected ? positions.filter(({ id }) => id === selected) : positions;
 const filteredPath = filters.size ? `${listPath}&${filters}` : listPath;
 const returnPath = cursor ? `${filteredPath}&${new URLSearchParams({ cursor })}` : filteredPath;
@@ -30,47 +34,72 @@ function readerEndpoints(argumentId: string): ArgumentEndpoints {
     threadModeration: activity.threadModeration };
 }
 const standalone = selection && !page?.items.some(({ id }) => id === selection.argument.id) ? selection : undefined;
+const searchFilters = new URLSearchParams(filters);
+searchFilters.delete('position');
+function positionPath(position?: string) {
+  const query = new URLSearchParams(searchFilters);
+  if (position) query.set('position', position);
+  return query.size ? `${listPath}&${query}` : listPath;
+}
+function excerpt(markdown: string) {
+  const paragraph = markdown.split(/\r?\n/).find((line) => line.trim() && !/^\s*#/.test(line));
+  return paragraph && (paragraph.length > 180 ? `${paragraph.slice(0, 177).trimEnd()}…` : paragraph);
+}
 ---
+{requestedArgument && !selection && <section class="proposal-panel argument-unavailable" role="status">
+  <h2>Argument unavailable</h2><p>You can keep reading the arguments on both sides.</p><a class="secondary-action" href={listPath}>Back to arguments</a>
+</section>}
 <section class="proposal-panel" aria-label="Arguments">
-  <header class="discussion-heading"><h2>{overview || candidateNumber === undefined ? 'Arguments' : `Arguments on v${candidateNumber}`}</h2>
-    {overview && <a href={listPath}>View arguments</a>}
+  <header class="discussion-heading"><h2>{overview ? 'Leading arguments' : candidateNumber === undefined ? 'Arguments' : `Arguments on v${candidateNumber}`}</h2>
   </header>
+  {!overview && <p class="discussion-intro">Read the cases for and against the proposed version.</p>}
+  {!overview && page && <ArgumentComposeActions {composition} />}
   {!overview && <form class="record-command collection-filter" action={proposalPath} aria-label="Filter arguments">
     <input type="hidden" name="tab" value="arguments" />
     <input type="hidden" name="candidateVersionId" value={candidateVersionId} />
     <label>Search arguments<input name="q" type="search" maxlength="240" value={filters.get('q') ?? ''} placeholder="Words, phrases, or author" /></label>
-    <label>Position<select name="position"><option value="">Both sides</option>
-      {positions.map((side) => <option value={side.id} selected={selected === side.id}>{side.title}</option>)}
-    </select></label>
+    {selected && <input type="hidden" name="position" value={selected} />}
     <label>Proposal section<select name="sectionId"><option value="">All sections</option>
       {sections.map((section) => <option value={section.id} selected={filters.get('sectionId') === section.id}>{section.title}</option>)}
     </select></label>
-    <button class="secondary-action" type="submit">Search arguments</button>
-    {filters.size > 0 && <a href={listPath}>Clear argument filters</a>}
+    <button class="secondary-action" type="submit" aria-label="Search arguments">Search</button>
   </form>}
+  {!overview && filters.size > 0 && <div class="filter-results">
+    {matched !== undefined && <span>{matched} {matched === 1 ? 'result' : 'results'}</span>}
+    <a href={listPath} aria-label="Clear argument filters">Clear search and section</a>
+  </div>}
   {page ? <>
-    {composition && <div class="argument-composers">{positions.map((side) => <details class="composer"><summary>{side.action}</summary>
-      <ArgumentComposer client:load {...composition} position={side.id} />
-    </details>)}</div>}
+    {!overview && <div class="stance-row">
+      <nav class="stance-filters" aria-label="Argument positions">
+        <a href={positionPath()} aria-current={!selected ? 'page' : undefined}>Both sides</a>
+        {positions.map((side) => <a href={positionPath(side.id)} aria-current={selected === side.id ? 'page' : undefined}>{side.title}{counts && ` (${counts[side.id]})`}</a>)}
+      </nav>
+      <p class="ranking-note">Most upvoted within each side</p>
+    </div>}
+    {overview && <p class="discussion-intro">Most upvoted argument on each side.</p>}
     <ul class:list={['argument-sides', { 'single-side': Boolean(selected) }]} aria-label="Ranked arguments">
       {rows.map(({ side, argument, row }) => <li data-position={side.id} style={`--argument-row:${row}`}>
         <p class="stance">{side.title}{candidateNumber !== undefined && ` v${candidateNumber}`}</p>
         {argument ? <>
-        <h3>{argument.title}</h3><p>{argument.authorId}{argument.authorClass && ` · ${argument.authorClass} member`}</p>
-        <p data-argument-upvotes>{argument.upvoteCount} {argument.upvoteCount === 1 ? 'upvote' : 'upvotes'}</p>
-        <ArgumentReader argument={selection?.argument.id === argument.id ? selection.argument : argument} {candidateNumber}
-          endpoints={readerEndpoints(argument.id)} {csrf} {returnPath}
+        <h3>{argument.title}</h3><p class="argument-excerpt">{excerpt(argument.bodyMarkdown)}</p>
+        <p class="byline">{argument.authorLabel ?? argument.authorId}{argument.authorClass && ` · ${classNames[argument.authorClass]} member`}</p>
+        <div class="argument-card-footer">
+          <ArgumentReader argument={selection?.argument.id === argument.id ? selection.argument : argument} {candidateNumber}
+          endpoints={readerEndpoints(argument.id)} {csrf} {returnPath} {currentDiscussionPath}
           selection={selection?.argument.id === argument.id ? selection : undefined} moderation={moderation && {
-          endpoint: expandPath(moderation.path, { proposalId: moderation.proposalId, argumentId: argument.id }), csrf, auditPath: moderation.auditPath,
+          endpoint: expandPath(moderation.path, { proposalId: moderation.proposalId, argumentId: argument.id }), csrf,
+          auditPath: moderation.auditPath ? `${moderation.auditPath}?${new URLSearchParams({ argumentId: argument.id })}` : undefined,
         }} />
+          <span data-argument-upvotes>{argument.upvoteCount} {argument.upvoteCount === 1 ? 'upvote' : 'upvotes'}</span>
+        </div>
         </> : <p>{filters.size ? 'No matching arguments on this page.' : page.nextCursor ? 'No arguments on this page.' : 'No arguments yet.'}</p>}
-        {overview && <p><a href={`${listPath}&position=${side.id}`}>Browse arguments {side.title.toLowerCase()}</a></p>}
       </li>)}
     </ul>
   </> : <p>Arguments are unavailable.</p>}
+  {overview && <footer><ArgumentComposeActions composition={page ? composition : undefined} discussionPath={listPath} /></footer>}
+  {overview && !composition && page && <p class="ranking-note">Read the arguments submitted for this candidate.</p>}
   {standalone && <ArgumentReader argument={standalone.argument} {candidateNumber} endpoints={readerEndpoints(standalone.argument.id)}
-    {csrf} {returnPath} selection={standalone} />}
-  {requestedArgument && !selection && <p role="status">This argument is unavailable.</p>}
+    {csrf} {returnPath} {currentDiscussionPath} selection={standalone} />}
   {!overview && (cursor || page?.nextCursor) && <nav class="proposal-views" aria-label="Argument pages">
     {cursor && <a class="secondary-action" href={filteredPath}>First page</a>}
     {page?.nextCursor && <a class="secondary-action" href={`${filteredPath}&${new URLSearchParams({ cursor: page.nextCursor })}`}>Next page</a>}
@@ -79,21 +108,37 @@ const standalone = selection && !page?.items.some(({ id }) => id === selection.a
 
 <style>
   .discussion-heading { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: baseline; }
+  footer { margin-top: 14px; }
+  .discussion-intro { margin: 8px 0 12px; }
+  .argument-unavailable { background: var(--positive-tint); }
   .argument-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-  .collection-filter { margin-block: 16px; }
+  .collection-filter { margin-block: 12px; }
+  .collection-filter label { flex: 1; min-width: min(100%, 185px); width: auto; }
+  .filter-results, .argument-card-footer { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; font-size: .875rem; color: var(--secondary); }
+  .filter-results { margin-bottom: 8px; }
+  .filter-results a { font-weight: 650; }
+  .argument-card-footer { justify-content: space-between; }
+  .argument-card-footer :global(.reader-trigger) { background: none; border: 0; text-decoration: underline; padding-inline: 0; }
   ul { list-style: none; padding: 0; margin: 0; }
   li { border-radius: 8px; padding: 16px; border: 1px solid var(--divider); background: var(--subtle); }
   li > p { margin-top: 8px; }
   p.stance { color: var(--link); font-weight: 650; margin: 0 0 8px; }
-  h3 { margin: 0; font-size: 1.1rem; }
+  h3 { margin: 0; font-size: clamp(1.125rem, 1.6vw, 1.375rem); letter-spacing: -.02em; line-height: 1.2; }
   p { color: var(--secondary); }
-  .argument-composers { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
-  .argument-composers details[open] { flex: 1 1 100%; }
-  summary { color: var(--link); font-weight: 650; cursor: pointer; margin: 12px 0; }
+  .argument-excerpt { color: var(--text); }
+  .byline { font-size: .875rem; }
+  .stance-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+  .stance-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin-bottom: 12px; }
+  .stance-filters a { display: inline-flex; align-items: center; min-height: 44px; border-radius: 6px; padding: 0 12px; font-size: .875rem; font-weight: 650; }
+  .stance-filters [aria-current] { background: var(--positive-tint); text-decoration: none; }
+  .ranking-note { margin-block: 6px; font-size: .875rem; }
   @media (min-width: 801px) {
     .argument-sides > li { grid-row: var(--argument-row); grid-column: 1; }
     .argument-sides:not(.single-side) > li[data-position="oppose"] { grid-column: 2; }
     .argument-sides.single-side { grid-template-columns: 1fr; }
   }
-  @media (max-width: 800px) { .argument-sides { grid-template-columns: 1fr; } }
+  @media (max-width: 800px) {
+    .argument-sides { grid-template-columns: 1fr; }
+    .collection-filter label { flex-basis: 100%; }
+  }
 </style>

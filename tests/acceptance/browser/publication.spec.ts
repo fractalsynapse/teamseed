@@ -16,13 +16,14 @@ test('the operator reviews the same exact edition a visitor reads and withdraws 
   await page.getByRole('link', { name: 'Preview public edition' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Publications' })).toBeVisible();
   await page.getByLabel('Public address').fill(fixture.slug);
-  await page.getByRole('button', { name: 'Preview public edition' }).click();
+  await expect(page.getByRole('complementary').getByText(`/record/${fixture.slug}/versions/${fixture.version}`, { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Create preview' }).click();
   await expect(page).toHaveURL(/\/work\/admin\/publications\/previews\/preview_/);
   const reviewed = page.getByRole('region', { name: 'What visitors will read' });
   await expect(reviewed.getByRole('heading', { name: fixture.title })).toBeVisible();
   const editionLabel = `Edition ${fixture.number}`;
   await expect(reviewed.getByText(editionLabel, { exact: true })).toBeVisible();
-  await expect(page.getByText('Exact public address', { exact: true }).locator('..').getByText(editionLabel, { exact: true })).toBeVisible();
+  await expect(page.getByText('Exact public link', { exact: true }).locator('..')).toContainText(fixture.version);
   const text = await reviewed.getByRole('article').innerText();
   const previewPath = new URL(page.url()).pathname;
 
@@ -35,9 +36,9 @@ test('the operator reviews the same exact edition a visitor reads and withdraws 
     expect((await visitor.goto(publicPath))?.status()).toBe(404);
     await page.getByRole('button', { name: 'Publish edition', exact: true }).click();
     const confirmation = page.getByRole('region', { name: 'Publication confirmed' });
-    await expect(confirmation.getByRole('status').filter({ hasText: `${editionLabel} published.` })).toBeVisible();
+    await expect(confirmation.getByRole('status').filter({ hasText: `${editionLabel} published` })).toBeVisible();
     await page.reload();
-    await expect(confirmation.getByRole('status').filter({ hasText: `${editionLabel} published.` })).toBeVisible();
+    await expect(confirmation.getByRole('status').filter({ hasText: `${editionLabel} published` })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Ready to publish' })).toHaveCount(0);
     await expect(reviewed.getByRole('article')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Open public edition' })).toHaveAttribute('href', exactPath);
@@ -58,21 +59,27 @@ test('the operator reviews the same exact edition a visitor reads and withdraws 
     await expect(visitor).toHaveURL(new RegExp(`#${fixture.exactSection.toLowerCase().replaceAll(' ', '-')}$`));
 
     await page.getByRole('link', { name: '← Publications', exact: true }).click();
-    await expect(page.getByRole('link', { name: 'New preview' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'New preview' })).toHaveCount(0);
+    const title = `${fixture.title} · ${editionLabel}`;
+    await expect(page.getByRole('link', { name: title, exact: true })).toHaveAttribute('href', exactPath);
+    await page.getByRole('link', { name: '← Administration', exact: true }).click();
+    await page.getByRole('link', { name: 'Manage publication records' }).click();
     const edition = page.getByRole('listitem').filter({ hasText: fixture.title });
-    await expect(edition.getByRole('link', { name: fixture.title, exact: true })).toHaveAttribute('href', exactPath);
-    await edition.getByText('Withdraw edition', { exact: true }).click();
-    await expect(edition.getByRole('region', { name: 'Effect on access' })).toContainText(exactPath);
-    await edition.getByRole('button', { name: 'Keep edition published' }).click();
-    await expect(edition.getByRole('link', { name: fixture.title, exact: true })).toHaveAttribute('href', exactPath);
-    await edition.getByRole('button', { name: 'Withdraw edition', exact: true }).click();
-    await edition.getByLabel('Reason for withdrawal').fill('Testing the exact visitor withdrawal path.');
-    await edition.getByRole('button', { name: 'Confirm withdrawal' }).click();
-    await expect(page.getByRole('status')).toContainText(`Public edition ${fixture.number} withdrawn.`);
+    await edition.getByRole('link', { name: 'Manage record' }).click();
+    await expect(page.getByRole('region', { name: 'Publication records' })).toBeVisible();
+    await edition.getByRole('link', { name: 'Review withdrawal' }).click();
+    await expect(page.getByRole('region', { name: 'Effect on access' })).toContainText('Becomes unavailable until another edition is published');
+    await page.getByRole('link', { name: 'Keep edition published' }).click();
+    await expect(edition.getByRole('link', { name: title, exact: true })).toHaveAttribute('href', exactPath);
+    await edition.getByRole('link', { name: 'Review withdrawal' }).click();
+    await page.getByLabel('Reason recorded for withdrawal').fill('Testing the exact visitor withdrawal path.');
+    await page.getByRole('button', { name: 'Withdraw public edition' }).click();
+    await expect(page.getByRole('status')).toContainText(`Public edition ${fixture.number} withdrawn`);
+    await expect(page.getByRole('status')).toContainText('The book’s current public address is unavailable.');
     await expect(page.getByRole('link', { name: `Open official edition v${fixture.number}` })).toHaveAttribute('href', privatePath);
     const history = page.getByRole('region', { name: 'Publication records' });
     await expect(history.getByRole('heading', { level: 3 })).toHaveText(`${fixture.title} · ${editionLabel}`);
-    await expect(edition.getByRole('link', { name: fixture.title, exact: true })).toHaveCount(0);
+    await expect(edition.getByRole('link', { name: title, exact: true })).toHaveCount(0);
     await expect(edition.getByText('Withdrawn', { exact: true })).toBeVisible();
     await page.reload();
     await expect(edition.locator('time')).toHaveAttribute('datetime', /T.*Z$/);
@@ -85,7 +92,7 @@ test('the operator reviews the same exact edition a visitor reads and withdraws 
     await expect(page.getByRole('heading', { level: 1, name: fixture.title })).toBeVisible();
     await page.getByRole('link', { name: 'Preview public edition' }).click();
     await page.getByLabel('Public address').fill(fixture.slug);
-    await page.getByRole('button', { name: 'Preview public edition' }).click();
+    await page.getByRole('button', { name: 'Create preview' }).click();
     await expect(page.getByRole('region', { name: 'Publication is waiting' })).toContainText('This exact edition already has a publication record.');
     await expect(page.getByRole('button', { name: 'Publish edition', exact: true })).toHaveCount(0);
   } finally {
@@ -100,7 +107,7 @@ test('a conflicting publication returns to review with its exact source and revi
   await signIn(page, source, 'operator');
   await page.getByRole('link', { name: 'Preview public edition' }).click();
   await page.getByLabel('Public address').fill(slug);
-  await page.getByRole('button', { name: 'Preview public edition' }).click();
+  await page.getByRole('button', { name: 'Create preview' }).click();
   await expect(page.getByRole('region', { name: 'What visitors will read' })).toBeVisible();
   await page.route('**/api/v1/publication-previews/*/publish', async (route) => {
     await route.continue({ postData: JSON.stringify({ digest: `sha256:${'0'.repeat(64)}` }) });
@@ -116,7 +123,7 @@ test('a conflicting publication returns to review with its exact source and revi
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await page.getByRole('link', { name: 'Create fresh preview' }).click();
   await expect(page.getByLabel('Public address')).toHaveValue(slug);
-  await page.getByRole('button', { name: 'Preview public edition' }).click();
+  await page.getByRole('button', { name: 'Create preview' }).click();
   await expect(page.getByRole('heading', { name: 'Fresh preview ready' })).toBeVisible();
 });
 
@@ -129,7 +136,7 @@ test('an expired preview recovers the exact source and slug without exposing its
   await signIn(page, privatePath, 'operator');
   await page.getByRole('link', { name: 'Preview public edition' }).click();
   await page.getByLabel('Public address').fill(slug);
-  await page.getByRole('button', { name: 'Preview public edition' }).click();
+  await page.getByRole('button', { name: 'Create preview' }).click();
   await expect(page.getByRole('region', { name: 'What visitors will read' })).toBeVisible();
   const previewId = new URL(page.url()).pathname.split('/').at(-1)!;
   expect(previewId).toMatch(/^preview_[a-f0-9-]+$/);
@@ -151,7 +158,7 @@ test('an expired preview recovers the exact source and slug without exposing its
   await page.screenshot({ path: info.outputPath('expired-preview.png'), fullPage: true });
   await page.getByRole('link', { name: 'Create fresh preview' }).click();
   await expect(page.getByLabel('Public address')).toHaveValue(slug);
-  await page.getByRole('button', { name: 'Preview public edition' }).click();
+  await page.getByRole('button', { name: 'Create preview' }).click();
   await expect(page.getByRole('heading', { name: 'Fresh preview ready' })).toBeVisible();
   expect(page.url()).not.toContain(previewId);
 });

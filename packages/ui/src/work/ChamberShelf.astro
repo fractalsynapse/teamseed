@@ -8,16 +8,21 @@ const { chambers } = Astro.props;
 ---
 <ul class="chambers" role="list" aria-label="Cooperative chambers">
   {chambers.map((chamber) => <li class="proposal-panel">
-    <h2><a href={chamber.path}>{chamber.name}</a></h2>
+    <header><h2><a href={chamber.path}>{chamber.name}</a></h2>
+      {chamber.memberships.some(({ state }) => state === 'active') && <span class="proposal-status" data-stage="adopted">Active</span>}
+    </header>
     <p>{chamberDescriptions[chamber.class]}</p>
-    <div class="member-summary"><ChamberMemberships memberships={chamber.memberships} /></div>
+    <div class="member-summary"><ChamberMemberships memberships={chamber.memberships} activeInHeader /></div>
   </li>)}
 </ul>
 
 <style>
   .chambers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 0; list-style: none; margin: 0; }
+  .chambers > li { margin: 0; }
+  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
   h2 { font-size: clamp(1.4rem, 2.4vw, 1.9rem); margin: 0; }
   h2 a { display: inline-flex; align-items: center; min-height: 44px; }
+  h2 a::after { content: "→" / ""; margin-inline-start: 8px; }
   p { color: var(--secondary); }
   .member-summary { padding-top: 12px; border-top: 1px solid var(--divider); }
   @media (max-width: 800px) { .chambers { grid-template-columns: 1fr; } }

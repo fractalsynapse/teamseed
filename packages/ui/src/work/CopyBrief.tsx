@@ -11,8 +11,9 @@ export function CopyBrief({ brief }: { brief: string }) {
     }
   }
   return <div className="record-command">
-    <label>Brief for the agent<textarea readOnly value={brief} rows={7} /></label>
-    <button type="button" className="secondary-action" onClick={() => void copy()}>Copy brief</button>
+    <label><span className="agent-brief-title">Brief for the agent</span><textarea className="agent-brief-text" readOnly value={brief} rows={7} /></label>
+    <p>Paste the brief into the connected MCP client.</p>
+    <button type="button" className="primary-action" onClick={() => void copy()}>Copy brief</button>
     {status && <p role="status">{status}</p>}
   </div>;
 }

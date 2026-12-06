@@ -1,9 +1,11 @@
 ---
 import type { VotingRules } from '../../../governance/src/voting-tally.ts';
 import { classNames } from './membership-labels.ts';
+import { approvalLabel, thresholdLabel } from './voting-labels.ts';
 
-interface Props { title: string; stateLabel: string; rules: VotingRules; exactPath?: string; amendmentPath?: string }
-const { title, stateLabel, rules, exactPath, amendmentPath } = Astro.props;
+interface Props { title: string; stateLabel: string; rules: VotingRules; exactPath?: string; amendmentPath?: string; sandboxPath?: string;
+  inForce?: boolean; compact?: boolean; sandbox?: boolean }
+const { title, stateLabel, rules, exactPath, amendmentPath, sandboxPath, inForce, compact, sandbox } = Astro.props;
 const { aggregation, multiClass, allowAbstention, effectiveTiming, tallyVisibility } = rules;
 const disclosure = { members_after_finalization: 'Members can read aggregate tallies after finalization.',
   operator_only: 'Only authorized operators can read aggregate tallies.',
@@ -11,29 +13,36 @@ const disclosure = { members_after_finalization: 'Members can read aggregate tal
 const weights = aggregation.method === 'weighted_class_share' ? aggregation.classWeights : [];
 const total = weights.reduce((sum, entry) => sum + Number(entry.weight), 0);
 const percent = new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 2 });
+const quorumText = (rule: VotingRules['chambers'][number]) => `${thresholdLabel(rule.quorum)} of ${rule.quorumBy === 'eligible_slots' ? 'eligible slots' : 'eligible weight'}`;
+const chamberQuorums = rules.chambers.map(quorumText);
+const commonQuorum = chamberQuorums.length > 0 && chamberQuorums.every((quorum) => quorum === chamberQuorums[0]);
+const decisiveApproval = rules.chambers.every((rule) => rule.approvalDenominator === 'decisive_cast_weight');
+const explainWeighted = compact && aggregation.method === 'weighted_class_share';
 ---
-<section class="rule-summary" aria-label={exactPath ? 'Policy in force' : 'Voting rules'}>
-  <h2>{title}</h2>
-  <p class="policy-state">{stateLabel}</p>
+<section class:list={['rule-summary', { compact }]} aria-label={inForce ? 'Policy in force' : 'Voting rules'}>
+  <header class="summary-title"><h2>{title}</h2>{inForce && <span>In force</span>}</header>
+  <p class="policy-state">{compact && exactPath ? <a href={exactPath}>{stateLabel}</a> : stateLabel}{sandbox && ' · Sandbox example'}</p>
   {weights.length > 0 && <ul class="shares" aria-label="Chamber shares">
     {weights.map((entry) => <li><span>{classNames[entry.class]}</span><strong>{percent.format(Number(entry.weight) / total)}</strong></li>)}
   </ul>}
-  <dl>
-    <div><dt>Decision rule</dt><dd>{aggregation.method === 'weighted_class_share'
-      ? `${percent.format(aggregation.approval.basisPoints / 10000)} combined approval · ${aggregation.approval.comparison === 'at_least' ? 'At least' : 'More than'}`
-      : `Consent from ${aggregation.requiredClasses.map((entry) => classNames[entry]).join(', ')}`}</dd></div>
-    <div><dt>Participation</dt><dd>{multiClass === 'one_slot_total' ? 'One capacity per ballot.' : 'One slot in each eligible chamber.'}</dd></div>
-    <div><dt>Abstentions</dt><dd>{allowAbstention ? 'Available and count toward quorum.' : 'Unavailable under this rule.'}</dd></div>
+  {explainWeighted && <p class="compact-rule">Each chamber’s approval rate is weighted by its share above.
+    The ballot requires <strong>{approvalLabel(aggregation).toLowerCase()}</strong>.</p>}
+  {explainWeighted && commonQuorum ? <p class="compact-rule">Votes must represent <strong>{chamberQuorums[0]?.toLowerCase()} in each chamber</strong>.
+    {allowAbstention && ' Abstentions count toward quorum.'}{decisiveApproval && ' Only approve and reject votes enter the approval rate.'}</p>
+  : <dl>
+    {!explainWeighted && <div><dt>Approval threshold</dt><dd>{approvalLabel(aggregation)}</dd></div>}
+    <div><dt>Quorum</dt><dd>{commonQuorum ? `${chamberQuorums[0]} in every chamber`
+      : <ul class="quorum-rules">{rules.chambers.map((rule) => <li>{classNames[rule.class]} · {quorumText(rule)}</li>)}</ul>}</dd></div>
+    {!compact && <><div><dt>Participation</dt><dd>{multiClass === 'one_slot_total' ? 'One vote per ballot. Choose a chamber when eligible in more than one.' : 'One slot in each eligible chamber.'}</dd></div>
+    <div><dt>Abstentions</dt><dd>{allowAbstention ? `Count for quorum.${decisiveApproval ? ' Approval uses approve and reject votes.' : ''}` : 'Unavailable under this rule.'}</dd></div>
     <div><dt>Tally visibility</dt><dd>{disclosure[tallyVisibility]}</dd></div>
-    <div><dt>Effective timing</dt><dd>{effectiveTiming === 'on_finalization' ? 'Adopted changes take effect when finalized.' : 'The ballot specifies the effective date if adopted.'}</dd></div>
-    <div><dt>Quorum by chamber</dt><dd>
-      <ul class="quorum-rules">{rules.chambers.map((rule) => <li>{classNames[rule.class]} · {rule.quorum.comparison === 'at_least' ? 'At least' : 'More than'}
-        {' '}{percent.format(rule.quorum.basisPoints / 10000)} of {rule.quorumBy === 'eligible_slots' ? 'eligible slots' : 'eligible weight'}</li>)}</ul>
-    </dd></div>
-  </dl>
-  {exactPath && <div class="commands">
-    <a href={exactPath}>Read exact policy edition</a>
-    {amendmentPath && <a class="secondary-action" href={amendmentPath}>Draft an amendment</a>}
+    <div><dt>Effective timing</dt><dd>{effectiveTiming === 'on_finalization' ? 'Adopted changes take effect when finalized.' : 'The ballot specifies the effective date if adopted.'}</dd></div></>}
+  </dl>}
+  {compact && allowAbstention && !(explainWeighted && commonQuorum) && <p class="abstention-note">Abstentions count toward quorum.</p>}
+  {!compact && (exactPath || amendmentPath || sandboxPath) && <div class="commands">
+    {exactPath && <a href={exactPath}>Read exact policy edition</a>}
+    {amendmentPath && <a class="secondary-action" href={amendmentPath}>Draft an amendment <span aria-hidden="true">→</span></a>}
+    {sandboxPath && <a class="sandbox-jump" href={sandboxPath}>Test with sample votes</a>}
   </div>}
 </section>
 
@@ -41,6 +50,12 @@ const percent = new Intl.NumberFormat('en', { style: 'percent', maximumFractionD
   .rule-summary { background: var(--surface); border: 1px solid var(--divider); border-radius: 8px; padding: clamp(16px, 2.5vw, 24px); }
   h2, dd { margin: 0; }
   .policy-state { color: var(--secondary); }
+  .compact .policy-state, .compact .abstention-note { font-size: .875rem; margin: 6px 0; }
+  .compact .policy-state a { font-weight: 650; }
+  .compact-rule { margin: 9px 0 0; font-size: .875rem; line-height: 1.55; color: var(--text); }
+  .compact dl { margin-block: 6px 0; }
+  .summary-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .summary-title span { background: var(--positive-tint); color: var(--link); border-radius: 4px; padding: 4px 8px; font-size: .825rem; font-weight: 650; white-space: nowrap; }
   .shares { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding: 0; list-style: none; }
   .shares li { display: grid; gap: 5px; padding: 9px; border: 1px solid var(--divider); border-radius: 6px; font-size: .9rem; }
   .shares span, dt { color: var(--secondary); }
@@ -49,5 +64,5 @@ const percent = new Intl.NumberFormat('en', { style: 'percent', maximumFractionD
   dd { font-weight: 650; }
   .quorum-rules { list-style: none; margin: 0; padding: 0; }
   .commands { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-  @media (max-width: 620px) { .shares { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 620px) { .shares { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sandbox-jump { flex-basis: 100%; } }
 </style>

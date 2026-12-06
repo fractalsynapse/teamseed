@@ -32,17 +32,24 @@ const items = await Promise.all(books.items.map(async (book) => {
 }));
 ---
 <WorkspaceLayout title={team.name} displayName={entry.account.displayName}>
-  <a href={sitePath('workspace')}>← Home</a>
+  <a class="team-back" href={sitePath('workspace')}>← Home</a>
   <div class="team-heading">
     <div><h1>{team.name}</h1><p>{team.description}</p></div>
     <a class="secondary-action" href={`${sitePath('search')}?${scope}`}>Search {team.name}</a>
   </div>
   <RecordRows heading={`${team.name} documents`} empty="This team has no documents in force." {items}
-    action={{ label: 'Browse in Knowledge', href: `${sitePath('knowledge')}?${scope}` }} />
+    action={{ label: 'Browse in Knowledge', href: `${sitePath('knowledge')}?${scope}`, arrow: true }} />
 </WorkspaceLayout>
 
 <style>
+  .team-back { display: inline-flex; align-items: center; min-height: 36px; font-size: .875rem; font-weight: 650; }
   .team-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; margin: 18px 0; gap: 8px 24px; }
   .team-heading h1, .team-heading p { margin: 0; }
   .team-heading p { color: var(--secondary); margin-top: 8px; }
+  .team-heading .secondary-action, .team-heading + :global(.record-panel header a) { font-size: .875rem; }
+  @media (max-width: 700px) {
+    .team-heading { margin-block: 12px 12px; gap: 12px; }
+    .team-heading p { font-size: .9375rem; }
+    .team-heading > div { width: 100%; }
+  }
 </style>

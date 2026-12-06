@@ -3,16 +3,19 @@ import { renderBookMarkdown } from '../../../knowledge/src/reader-markdown.ts';
 import type { ProspectiveEdition, PublicBook } from '../../../publication/src/editions.ts';
 import { publicTypeLabel } from './public-record-labels.ts';
 
-interface Props { book: PublicBook | ProspectiveEdition }
-const { book } = Astro.props;
+interface Props { book: PublicBook | ProspectiveEdition; preview?: boolean; adoptedHeading?: string }
+const { book, preview = false, adoptedHeading } = Astro.props;
 const { html, headings } = renderBookMarkdown(book.bodyMarkdown);
 const relatedPaths = new Set([book.ogsm?.parent?.path, ...(book.ogsm?.children ?? []).map(({ path }) => path)]);
 const extra = book.links.filter(({ path }) => !relatedPaths.has(path));
 const reader = Astro.slots.has('header');
 const related = Boolean(book.ogsm?.parent || book.ogsm?.children.length || extra.length);
 const hasReference = Astro.slots.has('reference');
+const childLabel = book.documentType === 'purpose' ? 'Objectives'
+  : book.documentType === 'objective' ? 'Supporting goals' : 'Supporting strategies';
+const relatedLabel = book.kind === 'decision' ? adoptedHeading ?? 'Adopted edition' : 'Related governance documents';
 ---
-<div class:list={['public-book', { reader, 'has-aside': related || hasReference }]}>
+<div class:list={['public-book', { reader, preview, 'has-aside': related || hasReference }]}>
   {reader && <div class="book-intro"><slot name="header" /></div>}
   <details class="book-disclosure" data-book-contents open>
     <summary>Contents</summary>
@@ -30,13 +33,17 @@ const hasReference = Astro.slots.has('reference');
   </div>
   {(related || hasReference) && <aside class="book-aside" aria-label="Edition details">
     <slot name="reference" />
-    {related && <section class="book-related" aria-label="Related governance documents">
-      <h2>Related governance documents</h2>
-      {book.ogsm?.parent && <p>{publicTypeLabel(book.ogsm.parent.documentType)} <a href={book.ogsm.parent.path}>{book.ogsm.parent.title}</a></p>}
-      {book.ogsm?.children.length ? <ul>{book.ogsm.children.map((child) => <li>
-        <a href={child.path}>{child.title}</a> <span>{publicTypeLabel(child.documentType)}</span>
-      </li>)}</ul> : null}
-      {extra.length > 0 && <ul>{extra.map((link) => <li><a href={link.path}>{link.title}</a></li>)}</ul>}
+    {related && <section class="book-relations" aria-label={relatedLabel}>
+      {book.ogsm?.parent && <div class="book-related">
+        <h2>Parent {publicTypeLabel(book.ogsm.parent.documentType).toLowerCase()}</h2>
+        <a href={book.ogsm.parent.path}>{book.ogsm.parent.title}</a>
+      </div>}
+      {book.ogsm?.children.length ? <div class="book-related"><h2>{childLabel}</h2>
+        <ul>{book.ogsm.children.map((child) => <li><a href={child.path}>{child.title}</a></li>)}</ul>
+      </div> : null}
+      {extra.length > 0 && <div class="book-related"><h2>{relatedLabel}</h2>
+        <ul>{extra.map((link) => <li><a href={link.path}>{link.title}</a></li>)}</ul>
+      </div>}
     </section>}
   </aside>}
 </div>
@@ -60,25 +67,37 @@ const hasReference = Astro.slots.has('reference');
   .book-disclosure summary { display: none; cursor: pointer; padding: 12px; font-weight: 650; }
   .book-contents { display: grid; gap: 10px; padding: 12px; }
   .book-text { line-height: 1.65; max-width: 72ch; overflow-wrap: anywhere; }
+  .reader .book-text :global(h2) { font-size: clamp(1.5rem, 2.4vw, 2.12rem); line-height: 1.15; letter-spacing: -.028em; margin-block: 24px 8px; }
+  .reader.preview .book-text :global(h2) { font-size: clamp(1.275rem, 2vw, 1.8rem); }
+  .reader.preview .book-text :global(h2:first-child) { margin-block-start: 0; }
   .book-text :global(h2:first-child) { margin-block-start: 0; }
-  .book-criterion, .book-related { border-top: 1px solid var(--divider); padding-top: 20px; margin-top: 24px; }
+  .reader .book-text :global(h2:not(:first-child)) { border-top: 1px solid var(--divider); padding-top: 20px; }
+  .reader .book-text :global(p) { color: var(--secondary); margin-block: 0 14px; }
+  .reader:not(.preview) .book-text { font-size: 1.075rem; }
+  .book-criterion { border-top: 1px solid var(--divider); padding-top: 20px; margin-top: 24px; }
   .book-aside { grid-column: 2; display: grid; align-content: start; gap: 12px; }
-  .book-related { margin-top: 0; }
-  .book-related h2 { font-size: 1.12rem; margin-top: 0; }
-  .book-related ul { padding-inline-start: 20px; }
-  .book-related li { margin-block: 8px; }
-  .book-related span { color: var(--secondary); padding-inline-start: 4px; }
+  .book-relations { display: grid; gap: 12px; }
+  .book-related { border: 1px solid var(--divider); border-radius: 8px; padding: 16px; background: var(--surface); }
+  .book-related h2 { font-size: 1.12rem; margin: 0 0 8px; }
+  .reader:not(.preview) .book-related h2 { font-size: 1.28rem; letter-spacing: -.025em; }
+  .book-related ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
   @media (min-width: 1040px) {
-    .public-book.reader.has-aside { grid-template-columns: minmax(140px, 190px) minmax(0, 1fr) minmax(180px, 264px); grid-template-areas: 'contents intro aside' 'contents reading aside'; }
+    .public-book.reader.has-aside { grid-template-columns: minmax(140px, 198px) minmax(0, 1fr) minmax(180px, 280px); grid-template-areas: 'contents intro aside' 'contents reading aside'; }
     .reader .book-aside { grid-area: aside; }
-    .reader .book-related { border: 1px solid var(--divider); border-radius: 8px; padding: 16px; background: var(--surface); }
+    .reader .book-disclosure { border-inline-end: 1px solid var(--divider); border-radius: 0; background: transparent; }
+    .reader .book-contents { padding: 0 16px 0 0; }
+    .reader:not(.preview) .book-contents strong { font-size: 1.325rem; }
+    .public-book.reader.preview { grid-template-columns: minmax(130px, 18fr) minmax(0, 58fr) minmax(165px, 20fr); grid-template-areas: 'contents intro aside' 'contents reading aside'; gap: 20px; }
   }
   @media (max-width: 700px) {
     .public-book { grid-template-columns: 1fr; }
     .public-book.reader { grid-template-areas: 'intro' 'contents' 'reading'; }
+    .public-book.reader:not(.preview) { margin-top: 10px; row-gap: 13px; }
+    .reader:not(.preview) .book-text :global(h2:not(:first-child)) { margin-top: 26px; padding-top: 22px; }
+    .public-book.reader.preview { row-gap: 15px; }
     .book-aside { grid-column: 1; }
     .book-disclosure { border: 1px solid var(--control-border); background: var(--surface); }
-    .book-disclosure summary { display: list-item; }
+    .book-disclosure summary { display: list-item; color: var(--link); }
     .book-contents { padding-top: 0; }
     .book-contents strong { display: none; }
   }

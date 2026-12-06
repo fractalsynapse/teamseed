@@ -5,6 +5,9 @@ export const noticeOptions: [NoticeTopic, string][] = [
   ['progress_update', 'Progress updates'], ['membership', 'Membership'],
 ];
 
-export const noticeLabels = Object.fromEntries(noticeOptions);
+export const noticeLabels: Record<NoticeTopic, string> = {
+  proposal: 'Proposal', ballot: 'Ballot', decision: 'Decision', publication: 'Publication',
+  progress_update: 'Progress update', membership: 'Membership',
+};
 
 export const noticeRefreshEvent = 'teamseed:notices-changed';

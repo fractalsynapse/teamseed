@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { apiEndpoint } from '../../../apps/web/src/api-client.ts';
 import { expandPath } from '../../../packages/contracts/src/path.ts';
+import { sitePath } from '../../../packages/contracts/src/site.ts';
 import { sandboxMcpClient, sandboxToken, sponsoredToken } from '../live-clients.ts';
 import { signIn } from './sign-in.ts';
 
@@ -9,9 +10,11 @@ test('a member follows progress into the current measure and its strategy editio
   await signIn(page, '/work/progress');
   await page.goto('/work/progress?strategyId=doc_without_measures');
   await expect(page.getByRole('heading', { name: 'Progress', exact: true })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Application review time' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Measures to review' }).getByRole('link', { name: 'Supplier feedback response rate' })).toBeVisible();
   await page.getByRole('main').getByRole('link', { name: 'Measures', exact: true }).click();
-  await page.getByRole('link', { name: 'Application review time' }).click();
+  const measurePath = sitePath('measure', { measureId: 'measure_supplier_review_duration' });
+  await page.getByRole('link', { name: 'Application review time', exact: true })
+    .and(page.locator(`a[href="${measurePath}"]`)).click();
   await expect(page.getByRole('heading', { name: 'Application review time', exact: true })).toBeVisible();
   await expect(page.getByText('≤ 15 business days', { exact: true }).first()).toBeVisible();
   await page.getByRole('link', { name: 'Strategy progress' }).click();
@@ -48,7 +51,8 @@ test('an exact observation opens in context and can be cited in a new proposal',
   await expect(evidence.getByText('Channel unavailable', { exact: true })).toBeVisible();
   await evidence.getByRole('link', { name: 'Use in revision' }).click();
   await expect(page.getByRole('textbox', { name: 'Proposal rationale' })).toHaveValue(new RegExp(citation));
-  await page.getByRole('button', { name: 'Review proposal' }).click();
+  await page.getByRole('button', { name: 'Send for review' }).click();
+  await page.getByRole('link', { name: 'View review' }).click();
   const link = page.getByRole('link', { name: citation, exact: true });
   await expect(link).toBeVisible();
   await link.click();
@@ -81,6 +85,9 @@ test('observation history and exact citations show the original API and MCP chan
   await signIn(page, `${path}?observationId=${mcpObservation.id}`);
   const cited = page.getByRole('article', { name: 'Cited observation' });
   await expect(cited.getByText('MCP', { exact: true })).toBeVisible();
+  const source = cited.locator('details[open]');
+  await expect(source.getByText('Channel', { exact: true })).toBeVisible();
+  await expect(source.getByText('Target applied', { exact: true })).toBeVisible();
   const history = page.getByRole('region', { name: 'Observation history' });
   await expect(history.getByText('API', { exact: true }).first()).toBeVisible();
   await expect(history.getByText('MCP', { exact: true }).first()).toBeVisible();
@@ -95,6 +102,7 @@ test('a connected system registers a measure and a strategy author sets its firs
   await signIn(page, '/work/account', 'operator');
   const csrf = await page.locator('input[name="csrf"]').inputValue();
   await page.goto(`/work/account/agents?documentId=${strategyId}`);
+  await page.getByText('More permissions', { exact: true }).click();
   await expect(page.getByLabel('Register strategy measures')).toBeVisible();
   const grantHeaders = () => ({ 'X-CSRF-Token': csrf, 'Idempotency-Key': randomUUID() });
   const granted = await page.request.post(apiEndpoint('createAgentGrant'), { headers: grantHeaders(), data: {
@@ -130,8 +138,9 @@ test('a connected system registers a measure and a strategy author sets its firs
     await page.goto(update.path);
     const cited = page.getByRole('article', { name: 'Cited update' });
     await expect(cited).toBeFocused();
-    await expect(cited.getByText('Sponsored by governance-operator', { exact: false })).toBeVisible();
-    await expect(cited.getByRole('link', { name: 'Read exact strategy edition' })).toHaveAttribute('href', `${strategy}/versions/ver_supplier_onboarding_3`);
+    await expect(cited.getByText('Sponsored by Alex Operator', { exact: false })).toBeVisible();
+    await expect(cited.getByText('via MCP', { exact: false })).toBeVisible();
+    await expect(cited.getByRole('link', { name: 'Read exact strategy edition · v3', exact: true })).toHaveAttribute('href', `${strategy}/versions/ver_supplier_onboarding_3`);
   } finally {
     await client.close();
     const revoke = await page.request.post(expandPath(apiEndpoint('revokeAgentGrant'), { grantId: grant.id }), { headers: grantHeaders(),

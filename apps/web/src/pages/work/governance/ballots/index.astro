@@ -3,7 +3,7 @@ import ProposalLayout from '../../../../../../../packages/ui/src/work/ProposalLa
 import GovernanceRows from '../../../../../../../packages/ui/src/work/GovernanceRows.astro';
 import CollectionPager from '../../../../../../../packages/ui/src/work/CollectionPager.astro';
 import { ballotLabels } from '../../../../../../../packages/ui/src/work/voting-labels.ts';
-import { membershipTime } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
+import { classNames, membershipTime } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
 import '../../../../../../../packages/ui/src/work/proposals.css';
 import '../../../../../../../packages/ui/src/work/record-command.css';
 import { sitePath } from '../../../../../../../packages/contracts/src/site.ts';
@@ -29,8 +29,15 @@ const items = await Promise.all(page.items.map(async (ballot) => {
   const detail: Awaited<ReturnType<typeof getBallot>> | undefined = response.ok ? await response.json() : undefined;
   const date = ballot.state === 'scheduled' ? ballot.opensAt : ballot.closesAt;
   const time = `${{ scheduled: 'Opens', open: 'Closes', closed: 'Closed', finalized: 'Closed', cancelled: 'Scheduled close' }[ballot.state]} ${membershipTime(date)}`;
-  return { label: detail?.candidate.title ?? 'Review ballot', path: ballot.path, status: ballotLabels[ballot.state], state: ballot.state,
+  const accepted = detail?.slots.find(({ receiptId }) => receiptId);
+  const eligible = detail?.slots.filter(({ state }) => state === 'eligible') ?? [];
+  const participation = accepted ? `Vote received · ${classNames[accepted.class]} chamber`
+    : eligible.length === 1 ? `Eligible to vote · ${classNames[eligible[0].class]} chamber`
+    : eligible.length > 1 ? 'Eligible to vote · Choose a capacity on the ballot' : 'View only';
+  return { label: detail?.candidate.title ?? 'Review ballot', path: ballot.path, status: ballotLabels[ballot.state], state: ballot.state, outcome: ballot.state,
     caption: [detail && `Candidate v${detail.candidate.number}`, time, ballot.mode === 'sandbox' && 'Sandbox'].filter(Boolean).join(' · '),
+    detail: ballot.state === 'open' && detail ? participation : undefined,
+    receiptPath: accepted?.receiptId ? sitePath('vote-receipt', { ballotId: ballot.id, receiptId: accepted.receiptId }) : undefined,
     decisionPath: ballot.decisionId ? sitePath('decision', { decisionId: ballot.decisionId }) : undefined };
 }));
 const sets = [{ title: 'Open for voting', selector: (state: string) => state === 'open' },
@@ -40,8 +47,8 @@ const sets = [{ title: 'Open for voting', selector: (state: string) => state ===
   .filter(({ rows }) => rows.length);
 ---
 <ProposalLayout title="Ballots" displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="ballots">
-  <header slot="header" class="proposal-header"><h1>Ballots</h1><p>Open a ballot to see the candidate and how your vote counts.</p></header>
-  <form action={path} class="record-command collection-filter" aria-label="Filter ballots" data-ballot-filter>
+  <header slot="header" class="proposal-header proposal-directory-header"><h1>Ballots</h1><p>Open a ballot to see the candidate and how your vote counts.</p></header>
+  <form action={path} class="record-command collection-filter governance-filter" aria-label="Filter ballots" data-ballot-filter>
     <label>Ballot state<select name="state"><option value="">All ballot states</option>
       {Object.entries(ballotLabels).map(([key, label]) => <option value={key} selected={key === state}>{label}</option>)}
     </select></label>
@@ -49,7 +56,8 @@ const sets = [{ title: 'Open for voting', selector: (state: string) => state ===
     {state && <a href={path}>Clear filters</a>}
   </form>
   {sets.map(({ title, rows }) => <GovernanceRows {title} items={rows} />)}
-  {!items.length && <GovernanceRows title="Ballots" items={[]} empty="No ballots match these filters." />}
+  {!items.length && <GovernanceRows title={state ? `No ${state} ballots` : 'No ballots'} items={[]}
+    empty={state ? 'Choose another ballot state to see more results.' : 'Ballots will appear here when available.'} />}
   <CollectionPager {path} {filter} {cursor} nextCursor={page.nextCursor} label="Ballot pages" />
 </ProposalLayout>
 

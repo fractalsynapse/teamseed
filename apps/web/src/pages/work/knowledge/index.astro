@@ -1,6 +1,7 @@
 ---
 import WorkspaceLayout from '../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
 import BookCard from '../../../../../../packages/ui/src/work/BookCard.astro';
+import CollectionPager from '../../../../../../packages/ui/src/work/CollectionPager.astro';
 import ExportPage from '../../../../../../packages/ui/src/work/ExportPage.astro';
 import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
 import { loadLibraryPage, loadTeamScopes } from '../../../library-page.ts';
@@ -17,17 +18,29 @@ if (exportPage?.unavailable || page?.unavailable) return Astro.rewrite('/404');
 if (exportPage?.unavailableSnapshot) Astro.response.status = 404;
 const { account } = await workspaceEntry(Astro.request, Astro.url);
 const scopes = !exportPage && account?.capabilities.includes('workspace:read') ? await loadTeamScopes(Astro.request) : null;
-const { filters, groups = [], objectives = [], goals = [], error } = page ?? {};
-const types = ['bylaw', 'purpose', 'objective', 'goal', 'strategy', 'guide', 'policy', 'report'];
+const { filters, groups = [], objectives = [], goals = [], error, nextCursor } = page ?? {};
+const pagerFilters = new URLSearchParams(filters);
+const cursor = pagerFilters.get('cursor');
+pagerFilters.delete('cursor');
+const selectedType = filters?.get('types');
+const showObjective = selectedType === 'goal' || filters?.has('objectiveId');
+const showGoal = selectedType === 'strategy' || filters?.has('goalId');
+const largeLibrary = groups.filter(({ page }) => page.nextCursor).length >= 3;
+const visibleGroups = groups.filter(({ page }) => page.items.length);
+const teamNames = new Map(scopes?.map(({ id, name }) => [id, name]));
+const types = [['bylaw', 'Bylaws'], ['purpose', 'Purpose'], ['objective', 'Objectives'], ['goal', 'Goals'],
+  ['strategy', 'Strategies'], ['guide', 'Guides'], ['policy', 'Policies'], ['report', 'Reports']];
 const editions = [['effective', 'In force'], ['draft', 'Draft'], ['historical', 'Historical'], ['any', 'All visible editions']];
+const isFiltered = filters && [...filters.keys()].some((key) => key !== 'cursor' && !(key === 'edition' && filters.get(key) === 'effective'));
 ---
-{exportPage ? <ExportPage form={exportPage.form} snapshot={exportPage.snapshot} unavailableSnapshot={exportPage.unavailableSnapshot} /> : <WorkspaceLayout title="Knowledge">
+{exportPage ? <ExportPage form={exportPage.form} snapshot={exportPage.snapshot} excerpt={exportPage.excerpt || undefined}
+  unavailableSnapshot={exportPage.unavailableSnapshot} superseded={exportPage.superseded} /> : <WorkspaceLayout title="Knowledge">
   <header class="shelf-header">
     <div><h1>Knowledge</h1><p>Find the official documents and working guides you can access.</p></div>
     {account?.capabilities.includes('knowledge:draft') && <a class="primary-action" href={sitePath('document-new')}>New document</a>}
   </header>
 
-  <form class="filters" action={sitePath('knowledge')}>
+  <form class="filters" action={sitePath('knowledge')} data-library-filters>
     {!scopes && filters?.has('teamId') && <input type="hidden" name="teamId" value={filters.get('teamId')} />}
     <label class="filter-search">Find a document <input name="q" type="search" value={filters?.get('q') ?? ''} placeholder="Search documents" maxlength="200" /></label>
     <button class="primary-action" type="submit">Find documents</button>
@@ -37,33 +50,47 @@ const editions = [['effective', 'In force'], ['draft', 'Draft'], ['historical', 
         {scopes.map(({ id, name }) => <option value={id} selected={filters?.get('teamId') === id}>{name}</option>)}
       </select></div>}
       <div><label for="document-type">Document type</label><select id="document-type" name="types"><option value="">All document types</option>
-        {types.map((type) => <option value={type} selected={filters?.get('types') === type}>{type === 'bylaw' ? 'Bylaws' : type[0].toUpperCase() + type.slice(1)}</option>)}
+        {types.map(([type, label]) => <option value={type} selected={selectedType === type}>{label}</option>)}
       </select></div>
-      <div><label for="document-edition">Document editions</label><select id="document-edition" name="edition">
+      <div class="wide-filter edition-filter"><label for="document-edition">Document editions</label><select id="document-edition" name="edition">
         {editions.map(([value, label]) => <option value={value} selected={(filters?.get('edition') ?? 'effective') === value}>{label}</option>)}
       </select></div>
-      <div><label for="document-objective">Objective</label><select id="document-objective" name="objectiveId"><option value="">All visible objectives</option>
+      <div class="wide-filter relationship" hidden={!showObjective}><label for="document-objective">Objective</label><select id="document-objective" name="objectiveId" disabled={!showObjective}><option value="">All visible objectives</option>
         {objectives.map((item) => <option value={item.id} selected={filters?.get('objectiveId') === item.id}>{item.title}</option>)}
       </select></div>
-      <div><label for="document-goal">Goal</label><select id="document-goal" name="goalId"><option value="">All visible goals</option>
+      <div class="wide-filter relationship" hidden={!showGoal}><label for="document-goal">Goal</label><select id="document-goal" name="goalId" disabled={!showGoal}><option value="">All visible goals</option>
         {goals.map((item) => <option value={item.id} selected={filters?.get('goalId') === item.id}>{item.title}</option>)}
       </select></div>
+      {isFiltered && <a class="clear-filters" href={sitePath('knowledge')}>Clear filters</a>}
     </div>
   </form>
 
   {error && <p role="status">{error} <a href={sitePath('knowledge')}>Reset filters</a></p>}
-  <div class:list={['shelves', { 'shelf-overview': groups.length > 1 }]}>
-    {groups.filter((group) => group.page.items.length > 0).map((group) => <section aria-label={group.label}>
-      <div class="group-heading"><h2>{group.label}</h2>{group.link && group.page.nextCursor && <a href={group.link}>View all {group.label.toLowerCase()} →</a>}</div>
-      <div class="book-grid">{group.page.items.map((item) => <BookCard item={item} />)}</div>
+  <div class:list={['shelves', { 'shelf-overview': visibleGroups.length > 1 && !largeLibrary }]}>
+    {visibleGroups.map((group) => <section aria-label={group.label}>
+      <div class="group-heading">
+        <h2>{group.label}</h2>
+        {group.link && group.page.nextCursor ? <a href={group.link}>View all {group.label.toLowerCase()}{group.page.total !== undefined && ` (${group.page.total})`} →</a>
+          : isFiltered && group.page.total !== undefined && <span>{group.page.items.length < group.page.total ? `${group.page.items.length} shown · ` : ''}{group.page.total} {group.page.total === 1 ? 'document' : 'documents'}</span>}
+      </div>
+      <div class="book-grid">{group.page.items.map((item) => <BookCard item={item} team={item.teamId ? teamNames.get(item.teamId) : undefined} />)}</div>
     </section>)}
   </div>
   {!error && !groups.some((group) => group.page.items.length) && <p role="status">No documents match these filters. <a href={sitePath('knowledge')}>Reset filters</a></p>}
-  {(page?.firstPage || page?.nextPage) && <nav class="page-links" aria-label="Document pages">
-    {page?.firstPage && <a href={page.firstPage}>First page</a>}
-    {page?.nextPage && <a href={page.nextPage}>Next page</a>}
-  </nav>}
+  {!error && <CollectionPager path={sitePath('knowledge')} filter={pagerFilters} {cursor} nextCursor={nextCursor ?? null} label="Document pages" />}
 </WorkspaceLayout>}
+
+<script>
+  const type = document.querySelector<HTMLSelectElement>('[data-library-filters] [name="types"]');
+  type?.addEventListener('change', () => {
+    for (const [id, needed] of [['document-objective', 'goal'], ['document-goal', 'strategy']]) {
+      const select = document.getElementById(id);
+      if (!(select instanceof HTMLSelectElement) || !select.parentElement) continue;
+      select.disabled = type.value !== needed;
+      select.parentElement.hidden = select.disabled;
+    }
+  });
+</script>
 
 <style>
   h1 { margin: 0; font-size: clamp(2.4rem, 4.5vw, 3.75rem); letter-spacing: -.04em; }
@@ -76,17 +103,23 @@ const editions = [['effective', 'In force'], ['draft', 'Draft'], ['historical', 
   .filters button { border: 0; font: inherit; font-weight: 650; cursor: pointer; }
   .filter-fields { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 142px), 1fr)); gap: 12px; }
   .filter-fields > div { display: grid; align-content: end; gap: 6px; min-width: 0; }
-  .shelves:not(:empty), .page-links { margin-top: 24px; }
+  .filter-fields > div[hidden] { display: none; }
+  .clear-filters { justify-self: start; display: inline-flex; align-items: center; min-height: 44px; font-size: .875rem; font-weight: 650; }
+  .shelves:not(:empty) { margin-top: 24px; }
   .shelves { display: grid; gap: 18px; }
   .shelf-overview .book-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
   @media (min-width: 1080px) { .shelf-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .group-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
   .group-heading h2 { margin: 0; font-size: 1.65rem; }
-  .group-heading a, .page-links a { font-size: .875rem; font-weight: 650; }
+  .group-heading span { font-size: .875rem; color: var(--secondary); }
+  .group-heading a { font-size: .875rem; font-weight: 650; }
   .book-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 255px), 1fr)); gap: 12px; }
-  .page-links { display: flex; gap: 24px; }
   @media (max-width: 680px) {
     .filter-fields { grid-row: 2; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .filter-fields .wide-filter { grid-column: 1 / -1; }
+    .filter-fields:has(.clear-filters):not(:has(.relationship:not([hidden]))) .edition-filter { grid-column: 1; }
+    .filter-fields:has(.clear-filters):not(:has(.relationship:not([hidden]))) .clear-filters { justify-self: end; }
+    .filter-fields select { padding-inline: 6px; }
     .filters button { font-size: .875rem; padding-inline: 12px; }
   }
 </style>

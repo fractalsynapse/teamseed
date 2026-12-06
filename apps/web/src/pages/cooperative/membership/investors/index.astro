@@ -18,14 +18,14 @@ const inquiryName = 'Start an investor conversation';
 const inquiryText = pageSections.trim().split('\n\n').find((paragraph) => paragraph.startsWith('Ask us about')) ?? '';
 const markdown = new MarkdownIt({ html: false });
 ---
-<PublicLayout title={title}>
+<PublicLayout title={title} section={sitePath('cooperative')}>
   <section class="editorial-section investor-lead">
     <a class="editorial-action" href={sitePath('membership')}>← Membership</a>
     <h1 class="editorial-title">{title}</h1>
     <div class="editorial-lede" set:html={markdown.render(description)} />
     <div class="editorial-actions">
       <a class="primary-action" href={sitePath('investor-prospectus')}>Download mini prospectus (PDF)</a>
-      <a class="editorial-action inquiry-jump" href="#inquiry">Jump to inquiry</a>
+      <a class="editorial-action inquiry-jump" href="#inquiry">Jump to inquiry <span aria-hidden="true">↓</span></a>
     </div>
   </section>
   <div class="investor-layout">
@@ -39,8 +39,9 @@ const markdown = new MarkdownIt({ html: false });
 </PublicLayout>
 
 <style>
-  .investor-lead { padding-bottom: 26px; }
-  .investor-lead h1 { margin-top: 18px; }
+  .investor-lead { padding-block: clamp(25px, 3.35vw, 48px) 26px; }
+  .investor-lead h1 { margin-top: 12px; }
+  .investor-lead .primary-action { font-size: .875rem; }
   .inquiry-jump { display: none; }
   .investor-layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: clamp(20px, 4vw, 56px); align-items: start; margin-bottom: 48px; }
   .investor-section { border-top: 1px solid var(--divider); padding-block: 16px; }
@@ -48,9 +49,12 @@ const markdown = new MarkdownIt({ html: false });
   .investor-section :global(p), .investor-inquiry p { color: var(--secondary); }
   .investor-inquiry { background: var(--surface); border: 1px solid var(--divider); border-radius: 10px; padding: clamp(16px, 3vw, 24px); }
   .investor-inquiry :global(.inquiry-form) { padding: 0; border: 0; }
+  .investor-inquiry :global(.inquiry-form button) { font-size: .875rem; }
   .investor-inquiry :global(.inquiry-confirmed) { padding: 16px; }
+  .investor-inquiry:has(:global(.inquiry-confirmed)) { padding: 0; border: 0; background: transparent; }
+  .investor-inquiry:has(:global(.inquiry-confirmed)) > :is(h2, p) { display: none; }
   @media (max-width: 760px) {
-    .investor-layout { grid-template-columns: 1fr; }
-    .inquiry-jump { display: inline-flex; }
+    .investor-layout { grid-template-columns: 1fr; gap: 8px; }
+    .inquiry-jump { display: inline-flex; gap: 5px; font-size: .875rem; }
   }
 </style>

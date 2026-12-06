@@ -2,8 +2,8 @@
 import ProposalLayout from '../../../../../../../packages/ui/src/work/ProposalLayout.astro';
 import VotingTallies from '../../../../../../../packages/ui/src/work/VotingTallies.astro';
 import { CopyText } from '../../../../../../../packages/ui/src/work/CopyCitation.tsx';
-import { outcomeLabels } from '../../../../../../../packages/ui/src/work/voting-labels.ts';
-import { classNames, membershipTime } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
+import { outcomeLabels, thresholdLabel } from '../../../../../../../packages/ui/src/work/voting-labels.ts';
+import { classNames, membershipDate } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
 import '../../../../../../../packages/ui/src/work/proposals.css';
 import { sitePath } from '../../../../../../../packages/contracts/src/site.ts';
 import type { getDecision } from '../../../../../../../packages/governance/src/decision-records.ts';
@@ -36,28 +36,34 @@ const previewEdition = previewPath && decision.adoptedVersionId
   ? publicationStart({ kind: 'document', documentId: decision.documentId, versionId: decision.adoptedVersionId }) : undefined;
 const missed = (decision.classTallies ?? []).filter((row) => !row.quorumMet).map((row) => classNames[row.class]);
 const documentPath = sitePath('document', { documentId: decision.documentId });
+const unchanged = inForce && decision.outcome !== 'adopted';
+const aggregation = ballot?.policy.rules.aggregation;
 ---
 <ProposalLayout title="Decision" displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="decisions">
-  <header slot="header" class="proposal-header">
+  <header slot="header" class="proposal-header proposal-directory-header">
     <a href={sitePath('decisions')}>← Decisions</a>
     <div class="decision-heading">
-      <div><h1>{ballot?.candidate.title ?? 'Recorded decision'}</h1>
-        <p>{ballot && `Candidate v${ballot.candidate.number} · `}Decided <time datetime={decision.decidedAt}>{membershipTime(decision.decidedAt)}</time></p></div>
+      <div><h1>{ballot ? `${ballot.candidate.title} decision` : 'Recorded decision'}</h1>
+        <p>{ballot && `Candidate v${ballot.candidate.number} · `}Decided <time datetime={decision.decidedAt}>{membershipDate(decision.decidedAt)}</time></p></div>
       <div class="decision-badges"><span class="proposal-status" data-outcome={decision.outcome}>{outcomeLabels[decision.outcome]}</span>
         {decision.mode === 'sandbox' && <span class="proposal-status">Sandbox</span>}</div>
     </div>
   </header>
   <div class="proposal-detail">
-    <section class="decision-outcome" aria-label="Recorded outcome" data-outcome={decision.outcome}>
+    <section class:list={['decision-outcome', { unchanged }]} aria-label="Recorded outcome" data-outcome={decision.outcome}>
       <div>
-        <h2>{decision.effectiveAt ? <>{ballot ? `Version ${ballot.candidate.number}` : 'The adopted edition'} {effective ? 'took effect' : 'takes effect'} <time datetime={decision.effectiveAt}>{membershipTime(decision.effectiveAt)}</time></>
-          : outcomeLabels[decision.outcome]}</h2>
+        <h2>{decision.effectiveAt ? <>{ballot ? `Version ${ballot.candidate.number}` : 'The adopted edition'} {effective ? 'took effect' : 'takes effect'} <time datetime={decision.effectiveAt}>{membershipDate(decision.effectiveAt)}</time></>
+          : unchanged ? `Version ${inForce.number} governs ${inForce.title.toLocaleLowerCase('en')}` : outcomeLabels[decision.outcome]}</h2>
         {decision.mode === 'sandbox' && <p>This is a sandbox decision.</p>}
-        {decision.outcome === 'no_quorum' && missed.length > 0 && <p>Quorum missed in {new Intl.ListFormat('en').format(missed)}.</p>}
-        {inForce && <p><a href={inForce.path}>Read the edition in force</a>.</p>}
+        {decision.outcome === 'no_quorum' && missed.length > 0 && <p>{missed.length === 1
+          ? `The ${missed[0]} chamber fell short of quorum.` : `Quorum missed in ${new Intl.ListFormat('en').format(missed)}.`}</p>}
+        {decision.outcome === 'rejected' && aggregation?.method === 'weighted_class_share' && <p>The weighted approval rate fell short. The rule required {thresholdLabel(aggregation.approval).toLowerCase()}.</p>}
+        {inForce && decision.outcome === 'adopted' && <p><a href={inForce.path}>Version {inForce.number}</a> stays in force until then.</p>}
       </div>
-      {previewEdition ? <a class="primary-action" href={previewEdition}>Preview public edition</a>
-        : decision.mode === 'binding' && <a class="secondary-action" href={documentPath}>Read the governance book</a>}
+      {previewEdition ? <a class="primary-action" href={previewEdition}>Preview public edition <span aria-hidden="true">→</span></a>
+        : decision.mode === 'binding' && <a class="secondary-action" href={inForce?.path ?? (decision.adoptedVersionId ? editionPath : documentPath)}>
+          {inForce ? `Read version ${inForce.number} in force` : decision.adoptedVersionId ? 'Read adopted edition' : 'Read the governance book'}
+        </a>}
     </section>
     <div class="decision-grid">
       {decision.classTallies && <VotingTallies title="Vote result" tally={{ outcome: decision.outcome, classTallies: decision.classTallies }} rules={ballot?.policy.rules} policy={ballot?.policy} />}
@@ -77,16 +83,23 @@ const documentPath = sitePath('document', { documentId: decision.documentId });
 </ProposalLayout>
 
 <style>
+  .proposal-directory-header > a { display: inline-block; margin-top: 8px; font-size: .875rem; font-weight: 650; }
+  .proposal-directory-header h1 { margin: 10px 0 6px; line-height: 1.1; }
   .decision-heading, .decision-outcome { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
   .decision-heading p, .decision-outcome h2 { margin: 0; }
   .decision-badges { display: flex; gap: 6px; }
   .decision-outcome { background: var(--subtle); padding: clamp(16px, 2.5vw, 24px); border-radius: 8px; margin-top: 16px; }
   .decision-outcome[data-outcome='adopted'], .decision-badges [data-outcome='adopted'] { background: var(--positive-tint); }
   .decision-outcome[data-outcome='no_quorum'], .decision-badges [data-outcome='no_quorum'] { background: var(--attention-tint); }
+  .decision-outcome.unchanged { background: var(--positive-tint); }
+  .decision-outcome a span { margin-inline-start: 8px; }
   .decision-outcome p { margin: 6px 0 0; }
   .decision-grid { display: grid; gap: 16px; align-items: start; }
-  .decision-grid > :global(.proposal-panel) { margin-block: 16px 0; }
+  .decision-grid > :global(.proposal-panel) { margin-block: 0; }
+  .decision-grid { margin-top: 16px; }
   .decision-record ul { list-style: none; padding: 0; margin-bottom: 0; }
   .decision-record li { padding-block: 10px; border-top: 1px solid var(--divider); }
+  .decision-record a { font-weight: 650; }
+  .decision-outcome h2, .decision-grid :global(h2) { font-size: clamp(1.35rem, 2.1vw, 1.875rem); letter-spacing: -.025em; }
   @media (min-width: 1050px) { .decision-grid:has(> :nth-child(2)) { grid-template-columns: minmax(0, 2fr) minmax(250px, 1fr); } }
 </style>

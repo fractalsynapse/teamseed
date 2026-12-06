@@ -52,8 +52,8 @@ test('password recovery shows native reset, check-email and new-password screens
   expect(reset.origin).toBe(issuer);
   await page.goto(reset.href);
   await expect(page.getByRole('heading', { name: 'Choose a new password' })).toBeVisible();
-  await expect(page.getByLabel(/new password/i)).toBeVisible();
-  await expect(page.getByLabel('Confirm password', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('New password', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Confirm new password', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Save password' })).toBeVisible();
   const password = page.locator('#password-new');
   await page.getByRole('button', { name: 'Show password' }).first().click();
@@ -81,7 +81,7 @@ test('Keycloak requires verified email and sends instructions before creating a 
   await page.getByLabel(/Username or email/).fill('verify-fixture');
   await page.getByLabel('Password', { exact: true }).fill('incorrect-local-fixture');
   await page.getByRole('button', { name: 'Sign In' }).click();
-  await expect(page.getByText(/invalid username or password/i)).toBeVisible();
+  await expect(page.getByText('The username or password was incorrect.')).toBeVisible();
   await page.getByLabel('Password', { exact: true }).fill('local-verification-fixture');
   const issuedAt = Date.now();
   await page.getByRole('button', { name: 'Sign In' }).click();

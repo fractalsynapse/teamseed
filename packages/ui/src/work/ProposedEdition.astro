@@ -1,0 +1,17 @@
+---
+import type { BookEdition } from '../../../knowledge/src/projection.ts';
+import ParticipationPriority from './ParticipationPriority.astro';
+
+interface Props { candidate: Pick<BookEdition, 'number' | 'path'>; effectiveNumber: number; ballotOpen?: boolean }
+const { candidate, effectiveNumber, ballotOpen } = Astro.props;
+---
+<div class="proposal-prompt">
+  <ParticipationPriority title={`Proposed version ${candidate.number}`} path={`${candidate.path}?tab=changes`} action="Review proposed changes" arrow>
+    <p>{ballotOpen && 'Voting is open. '}Version {effectiveNumber} is in force.</p>
+  </ParticipationPriority>
+</div>
+
+<style>
+  .proposal-prompt { margin-block: 16px; }
+  .proposal-prompt :global(.primary-action) { background: var(--surface); color: var(--link); border: 1px solid var(--primary); }
+</style>

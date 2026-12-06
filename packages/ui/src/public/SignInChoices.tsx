@@ -26,7 +26,7 @@ export function SignInChoices({ signInPath, resume, intent, endpoint, csrf, plat
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.message ?? 'The sign-in destination could not be saved.');
-      window.location.assign(`${signInPath}?${new URLSearchParams({ provider, intent: result.id })}`);
+      window.location.assign(`${signInPath}?${new URLSearchParams({ provider, intent: result.id, ...(resume ? { continue: resume } : {}) })}`);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Try again to save the sign-in destination.');
       setBusy(false);
@@ -34,7 +34,7 @@ export function SignInChoices({ signInPath, resume, intent, endpoint, csrf, plat
   }
 
   return <>
-    <div className="auth-options">{choices.map(({ id, label, caption }, index) => <div className="auth-option" key={id}>
+    <div className={showCaptions ? 'auth-options' : 'auth-options auth-options-compact'}>{choices.map(({ id, label, caption }, index) => <div className="auth-option" key={id}>
       <a className={index === 0 ? 'primary-action' : 'secondary-action'} href={`${signInPath}?${new URLSearchParams({ provider: id, ...(resume ? { continue: resume } : {}) })}`}
         onClick={(event) => void continueTo(event, id)} aria-disabled={busy} aria-describedby={showCaptions ? `sign-in-option-${id}` : undefined}>{label}<span aria-hidden="true">→</span></a>
       {showCaptions && <p id={`sign-in-option-${id}`}>{caption}</p>}

@@ -110,14 +110,18 @@ test('the sponsor’s grant controls the same exact record on the live API and M
   for (const title of ['Supplier onboarding', 'Improve supplier participation']) {
     await page.getByRole('button', { name: 'Record: Choose a document' }).click();
     await page.getByRole('searchbox', { name: 'Search record options' }).fill(title);
-    await page.getByRole('button', { name: title, exact: true }).click();
+    const id = title === 'Supplier onboarding' ? documentId : 'doc_improve_supplier_participation';
+    await page.getByRole('button', { name: title, exact: true }).or(page.getByRole('button', { name: `${title} ${id}`, exact: true })).click();
   }
   await page.getByLabel('Draft revisions').check();
   await page.getByRole('button', { name: 'Create grant', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Grant created' })).toBeVisible();
   const grantId = new URL(page.url()).searchParams.get('grant')!;
-  await expect(page.getByLabel('Brief for the agent')).toHaveValue(new RegExp(grantId));
   await expect(page.getByRole('region', { name: 'Active grants' }).getByRole('link', { name: 'Supplier onboarding' }))
+    .toHaveAttribute('href', '/work/knowledge/doc_supplier_onboarding');
+  await page.getByRole('link', { name: 'View agent brief' }).click();
+  await expect(page.getByLabel('Brief for the agent')).toHaveValue(new RegExp(grantId));
+  await expect(page.getByRole('region', { name: 'Grant details' }).getByRole('link', { name: 'Supplier onboarding' }))
     .toHaveAttribute('href', '/work/knowledge/doc_supplier_onboarding');
 
   const [api, mcp] = await Promise.all([sponsoredToken('api'), sponsoredToken('mcp')]);
@@ -147,10 +151,10 @@ test('the sponsor’s grant controls the same exact record on the live API and M
     expect({ ok: true, result: await saved.json() }).toEqual(written.structuredContent);
   } finally {
     await client.close();
-    await page.getByRole('region', { name: 'Active grants' }).getByText('Revoke', { exact: true }).first().click();
+    await page.getByRole('link', { name: 'Revoke access', exact: true }).click();
     await page.getByLabel('Revocation reason').fill('The scoped acceptance work is complete.');
     await page.getByRole('button', { name: 'Revoke grant', exact: true }).click();
-    await expect(page.getByRole('region', { name: 'Previous grants' }).getByText('revoked', { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Past grants' }).getByText('revoked', { exact: true }).first()).toBeVisible();
   }
   expect((await page.request.get(versionPath, { headers: authorization })).status()).toBe(401);
   expect((await fetch(endpoint, { method: 'POST', headers: { Authorization: `Bearer ${mcp}` } })).status).toBe(401);

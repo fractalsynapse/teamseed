@@ -25,7 +25,7 @@ const recovery = new URLSearchParams(resume ? { continue: resume } : {});
 if (brokerUnavailable) recovery.set('linked', '1');
 const recoveryPath = `${sitePath('account-recovery')}${recovery.size ? `?${recovery}` : ''}`;
 ---
-<AuthLayout title="Sign in" signIn={!issue}>
+<AuthLayout title="Sign in" signIn={!brokerUnavailable}>
     {issue && !brokerUnavailable && <p class="auth-warning" role="status">{issue === 'account' ? 'This sign-in does not match a Teamseed account.' : issue === 'expired'
       ? 'Your sign-in link expired. To resume your task, reopen the page you were trying to access.' : 'That sign-in provider is unavailable. Choose another route or try again.'}</p>}
     <h1>{brokerUnavailable ? 'Platfolio sign-in is unavailable' : <>Sign in to <span class="teamseed-heading-name">Teamseed</span></>}</h1>

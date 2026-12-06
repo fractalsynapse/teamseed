@@ -13,6 +13,8 @@ export function ExportForm({ action, listPath, csrf, initial, selectedId }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const keys = useRef(new Map<string, string>());
+  const titles = new Map<string, number>();
+  for (const { title } of items) titles.set(title, (titles.get(title) ?? 0) + 1);
 
   async function loadDocuments(keyword: string, after?: string) {
     if (busy) return;
@@ -44,13 +46,17 @@ export function ExportForm({ action, listPath, csrf, initial, selectedId }: {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.message ?? 'The knowledge pack is unavailable.');
-      window.location.assign(result.previewPath);
+      const next = new URL(result.previewPath, window.location.origin);
+      if (scope === 'selected' && selected.length > 1) next.searchParams.set('view', 'selection');
+      window.location.assign(next.pathname + next.search);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'The knowledge pack could not be created.');
     } finally { setBusy(false); }
   }
 
   return <form className="export-form" onSubmit={create}>
+    <h2 id="prepare-title">{scope === 'selected' && !selectedId ? 'Choose documents' : 'Download snapshot'}</h2>
+    {scope === 'selected' && <p>Each selected document is exported in full at the verified cutoff.</p>}
     <fieldset className="export-scope" disabled={busy}>
       <legend>Scope</legend>
       <label className="export-choice"><input type="radio" name="export-scope" checked={scope === 'all'}
@@ -59,7 +65,7 @@ export function ExportForm({ action, listPath, csrf, initial, selectedId }: {
         onChange={() => setScope('selected')} />Selected documents</label>
     </fieldset>
     {scope === 'selected' && <fieldset disabled={busy}>
-      <legend>Include these documents</legend>
+      <legend className="visually-hidden">Include these documents</legend>
       <label htmlFor="export-search">Find approved documents</label>
       <div className="export-search"><input id="export-search" type="search" placeholder="Search by title" maxLength={200}
         value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => {
@@ -70,15 +76,24 @@ export function ExportForm({ action, listPath, csrf, initial, selectedId }: {
         <button type="button" className="secondary-action" onClick={() => loadDocuments(search.trim())}>Search</button>
       </div>
       <p aria-live="polite">{selected.length} selected</p>
-      {items.map((item) => <label className="export-choice" key={item.id}>
-        <input type="checkbox" checked={selected.includes(item.id)} onChange={(event) => {
-          setSelected((current) => event.target.checked ? [...current, item.id] : current.filter((id) => id !== item.id));
-        }} />{item.title}
-      </label>)}
+      <strong>Documents to include</strong>
+      <div className="export-documents">
+        {items.map((item) => <label className="export-choice" key={item.id}>
+          <input type="checkbox" checked={selected.includes(item.id)} onChange={(event) => {
+            setSelected((current) => event.target.checked ? [...current, item.id] : current.filter((id) => id !== item.id));
+          }} /><span>{item.title}
+            {(titles.get(item.title) ?? 0) > 1 && <small>{item.id}</small>}
+          </span>
+        </label>)}
+      </div>
       {!items.length && <p>No approved documents match this search.</p>}
       {cursor && <button type="button" className="secondary-action" onClick={() => loadDocuments(query, cursor)}>More documents</button>}
     </fieldset>}
     {error && <p role="alert">{error}</p>}
-    <button type="submit" className="primary-action" disabled={busy || (scope === 'selected' && selected.length === 0)}>{busy ? 'Working…' : 'Prepare export'}</button>
+    <div className="export-actions">
+      <button type="submit" className="primary-action" disabled={busy || (scope === 'selected' && selected.length === 0)}>{busy ? 'Working…'
+        : scope === 'selected' ? `Preview ${selected.length} ${selected.length === 1 ? 'document' : 'documents'}` : 'Prepare export'}</button>
+      {scope === 'selected' && <button className="export-back" type="button" onClick={() => setScope('all')}>Back to export</button>}
+    </div>
   </form>;
 }

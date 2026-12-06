@@ -29,7 +29,7 @@ export async function loadMeasureCollection(request: Request, url: URL, section:
     if (value) query.set(key, value);
   }
   const [response, selection] = await Promise.all([
-    fetchOperation(request, 'listMeasures', {}, query),
+    fetchOperation(request, 'listMeasures', {}, section === 'progress' ? new URLSearchParams({ ...Object.fromEntries(query), needsReview: 'true' }) : query),
     selectedOption(request, 'listMeasureStrategyOptions', 'strategyId', query.get('strategyId')),
   ]);
   const page: ProgressPage<Measure> | undefined = response.ok ? await response.json() : undefined;

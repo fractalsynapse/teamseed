@@ -18,21 +18,24 @@ const { title, back = { href: sitePath('home'), label: 'Public site' }, signIn }
 </PageFrame>
 
 <style>
-  .auth-header { width: min(calc(100% - 32px), 1280px); margin-inline: auto; min-height: 76px; display: flex; justify-content: space-between; align-items: center; gap: 16px; border-bottom: 1px solid var(--divider); }
+  .auth-header { width: min(calc(100% - clamp(32px, 8.75vw, 112px)), 1280px); margin-inline: auto; min-height: 70px; display: flex; justify-content: space-between; align-items: center; gap: 16px; border-bottom: 1px solid var(--divider); }
   .auth-header a { font-size: .875rem; }
   .auth-header .editorial-action { flex-shrink: 0; }
-  .auth-panel { margin: clamp(30px, 6vw, 68px) auto; width: min(calc(100% - 32px), 550px); padding: clamp(20px, 4vw, 38px); border: 1px solid var(--divider); border-radius: 10px; background: var(--surface); }
-  .auth-panel > :global(h1) { font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -.045em; margin: 0 0 12px; }
-  .auth-panel > :global(p) { color: var(--secondary); line-height: 1.5; }
+  .auth-panel { margin: clamp(34px, 4.8vw, 61px) auto; width: min(calc(100% - 36px), 498px); padding: clamp(22px, 3vw, 35px); border: 1px solid var(--divider); border-radius: 10px; background: var(--surface); }
+  .auth-panel > :global(h1) { font-size: clamp(2.125rem, 3.4vw, 2.625rem); letter-spacing: -.045em; margin: 0 0 12px; }
+  .auth-panel > :global(p) { color: var(--secondary); font-size: .9375rem; line-height: 1.55; }
+  .sign-in-panel > :global(p) { max-width: 39ch; }
   .auth-panel > :global(.auth-warning) { padding: 12px 14px; margin-block: 0 16px; border-radius: 6px; background: var(--attention-tint); color: var(--attention-text); }
   .auth-panel :global(.auth-options) { display: grid; gap: 16px; margin-block: 22px; }
   .auth-panel :global(.auth-option a) { width: 100%; justify-content: space-between; gap: 12px; font-size: .9375rem; }
+  .auth-panel :global(.auth-options-compact a) { width: auto; }
   .auth-panel :global(.auth-option p) { margin: 6px 0 0; font-size: .875rem; color: var(--secondary); line-height: 1.5; }
+  .sign-in-panel :global(.auth-option p) { max-width: 48ch; }
   .auth-panel :global(.auth-support) { display: block; border-top: 1px solid var(--divider); padding-top: 4px; }
+  .auth-panel :global(.auth-support a) { font-size: .875rem; }
   .auth-panel > :global(.primary-action + .auth-support) { margin-top: 16px; }
   @media (max-width: 600px) {
-    .auth-header { min-height: 58px; }
-    .sign-in-panel { margin-block-start: 42px; padding: 22px; }
-    .sign-in-panel :global(.auth-options) { gap: 18px; margin-block: 24px; }
+    .auth-header { width: calc(100% - 32px); min-height: 65px; }
+    .sign-in-panel :global(.auth-options) { gap: 16px; margin-block: 22px; }
   }
 </style>

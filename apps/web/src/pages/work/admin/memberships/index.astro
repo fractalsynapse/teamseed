@@ -2,8 +2,9 @@
 import WorkspaceLayout from '../../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
 import MemberRecordRows from '../../../../../../../packages/ui/src/work/MemberRecordRows.astro';
 import { RecordCommand } from '../../../../../../../packages/ui/src/work/RecordCommand';
+import { CopyText } from '../../../../../../../packages/ui/src/work/CopyCitation.tsx';
 import '../../../../../../../packages/ui/src/work/record-command.css';
-import { classNames, membershipDate, membershipStates } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
+import { classNames, membershipStates, membershipTime } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
 import { sitePath } from '../../../../../../../packages/contracts/src/site.ts';
 import { expandPath } from '../../../../../../../packages/contracts/src/path.ts';
 import { csrfForRequest } from '../../../../../../../packages/access/src/browser-sessions.ts';
@@ -29,66 +30,112 @@ if (!response.ok) return Astro.rewrite('/404');
 const memberships: Awaited<ReturnType<typeof listMemberships>> | undefined = !managed ? await response.json() : undefined;
 const invitations: Awaited<ReturnType<typeof listInvitations>> | undefined = managed ? await response.json() : undefined;
 const invitation = invitations?.items.find((item) => item.id === input.get('invitation'));
+const invitationToRevoke = invitations?.items.find((item) => item.id === input.get('revoke') && item.state === 'pending');
+const createInvitation = managed && input.get('new') === '1';
 const csrf = csrfForRequest(Astro.request) ?? '';
 const next = memberships?.nextCursor ?? invitations?.nextCursor;
 const nextFilters = new URLSearchParams(filters);
 if (managed) nextFilters.set('view', 'invitations');
+const invitationsPath = `${path}?${nextFilters}`;
 if (next) nextFilters.set('cursor', next);
 ---
 <WorkspaceLayout title="Memberships" displayName={account.displayName} capabilities={account.capabilities}>
-  <a href={sitePath('administration')}>← Administration</a>
-  <h1>Memberships</h1>
-  <p class="summary">Review membership status and the source behind each record.</p>
-  <nav class="tabs" aria-label="Membership administration">
-    <a href={path} aria-current={managed ? undefined : 'page'}>Membership records</a>
-    <a href={`${path}?view=invitations`} aria-current={managed ? 'page' : undefined}>Investor invitations</a>
-  </nav>
+  {!managed && <a class="admin-back" href={sitePath('administration')}>← Administration</a>}
+  <h1 class="memberships-title">Memberships</h1>
+  {!managed && <p class="summary">Review membership status and the source behind each record.</p>}
   {memberships && <>
-    <form class="record-command collection-filter" action={path}>
+    <section class="invitation-entry" aria-labelledby="invitation-entry-title">
+      <div><h2 id="invitation-entry-title">Investor invitations</h2><p>Invite a recipient into the investor admission process.</p></div>
+      <div class="invitation-entry-actions"><a class="primary-action" href={`${path}?view=invitations&new=1`}>Create investor invitation <span aria-hidden="true">→</span></a>
+        <a href={`${path}?view=invitations`} aria-label="Investor invitations">Manage invitations</a></div>
+    </section>
+    <form class="record-command collection-filter" action={path} data-membership-filters>
       <label>Membership class <select name="class"><option value="">All classes</option>
         {Object.entries(classNames).map(([value, label]) => <option value={value} selected={value === input.get('class')}>{label}</option>)}</select></label>
       <label>Status <select name="state"><option value="">All statuses</option>
         {Object.entries(membershipStates).map(([value, label]) => <option value={value} selected={value === input.get('state')}>{label}</option>)}</select></label>
-      <button type="submit" class="secondary-action">Filter</button>
+      <noscript><button type="submit" class="secondary-action">Filter</button></noscript>
     </form>
     <MemberRecordRows items={memberships.items} heading="Membership records" admin />
   </>}
-  {invitations && <section class="managed" aria-label="Investor invitations">
-    <h2>Investor invitations</h2>
-    {invitation?.state === 'revoked' && <p role="status">Invitation revoked.</p>}
-    <details class="invitation-form">
-      <summary role="button">New investor invitation</summary>
+  {invitation?.state === 'revoked' && <div class="invite-confirmation" role="status">
+      <strong>Investor invitation revoked</strong><p>The earlier link can no longer be accepted.</p>
+  </div>}
+  {createInvitation ? <section class="managed invitation-form" aria-label="New investor invitation">
+      <h2>New investor invitation</h2>
+      <p>The verified recipient can accept the invitation before admission is reviewed.</p>
       <RecordCommand client:load endpoint={apiEndpoint('createInvitation')} csrf={csrf} input={{ class: 'investor' }}
-        next={`${path}?view=invitations`} linkReceipt={{ title: 'Investor invitation saved.', linkLabel: 'Invitation link',
-          copyLabel: 'Copy invitation link', copied: 'Invitation link copied.', doneLabel: 'View managed invitations' }}
+        next={invitationsPath} linkReceipt={{ title: 'Investor invitation created', linkLabel: 'Invitation link',
+          copyLabel: 'Copy invitation link', copied: 'Invitation link copied.', doneLabel: 'View managed invitations',
+          message: 'Share the link with the recipient. They verify their account before accepting.', recipientField: 'email' }}
+        cancel={{ path, label: 'Back to memberships' }}
         fields={[{ name: 'email', label: 'Recipient email', kind: 'email' },
-          { name: 'organizationId', label: 'Organization ID', required: false }]} actions={[{ label: 'Create invitation' }]} />
-    </details>
+          { name: 'recipientDisplayName', label: 'Recipient name (optional)', required: false },
+          { name: 'organizationId', label: 'Organization (optional)', kind: 'lookup', required: false,
+            placeholder: 'Search eligible organizations', endpoint: apiEndpoint('listInvitationOrganizationOptions') }]}
+        actions={[{ label: 'Create invitation' }]} />
+  </section> : invitationToRevoke ? <section class="managed revoke-form" aria-label="Review invitation revocation">
+    <h2>{invitationToRevoke.recipientDisplayName || invitationToRevoke.organizationName
+      ? `Revoke the invitation for ${invitationToRevoke.recipientDisplayName ?? invitationToRevoke.organizationName}?` : 'Revoke investor invitation?'}</h2>
+    <p>The recipient will need a fresh invitation to continue investor admission.</p>
+    <RecordCommand client:load endpoint={expandPath(apiEndpoint('revokeInvitation'), { invitationId: invitationToRevoke.id })}
+      csrf={csrf} input={{ expectedRevision: invitationToRevoke.revision }} next={`${invitationsPath}&${new URLSearchParams({ invitation: invitationToRevoke.id })}`}
+      cancel={{ path: invitationsPath, label: 'Keep invitation' }} actions={[{ label: 'Revoke invitation' }]} />
+  </section> : invitations && <section class="managed" aria-label="Investor invitations">
+    <header><h2>Investor invitations</h2><a class="secondary-action" href={`${invitationsPath}&new=1`}>New investor invitation</a></header>
     {invitations.items.length ? <ul>{invitations.items.map((item) => <li>
-      <div><strong>{item.organizationName ?? 'Individual investor'}</strong><p>{item.state} · Expires {membershipDate(item.expiresAt)}</p></div>
-      <a href={item.path}>View link</a>
-      {item.state === 'pending' && <details class="revoke-form"><summary>Revoke invitation</summary>
-        <p>The recipient will need a fresh link to continue investor admission.</p>
-        <RecordCommand client:load endpoint={expandPath(apiEndpoint('revokeInvitation'), { invitationId: item.id })}
-          csrf={csrf} input={{ expectedRevision: item.revision }} next={`${path}?${new URLSearchParams({ ...Object.fromEntries(filters), view: 'invitations', invitation: item.id })}`}
-          actions={[{ label: 'Revoke invitation' }]} />
-      </details>}
+      <div><strong>{item.recipientDisplayName ?? item.organizationName ?? 'Individual investor'}</strong>
+        <p>Investor · {item.organizationName ?? 'Individual'} · Expires <time datetime={item.expiresAt}>{membershipTime(item.expiresAt)}</time></p></div>
+      <div class="invitation-row-actions">
+        <span class:list={['invitation-state', item.state]}>{item.state === 'pending' ? 'Pending acceptance' : item.state[0].toUpperCase() + item.state.slice(1)}</span>
+        {item.state === 'pending' && <>
+          <CopyText client:load text={new URL(item.path, Astro.url).href} label="Copy link" confirmation="Invitation link copied." className="invitation-copy" />
+          <a href={`${invitationsPath}&${new URLSearchParams({ revoke: item.id })}`}>Review revocation</a>
+        </>}
+      </div>
     </li>)}</ul> : <p>No investor invitations have been issued.</p>}
+    <a href={path}>Back to membership records</a>
   </section>}
-  {next && <p><a href={`${path}?${nextFilters}`}>Next page</a></p>}
+  {next && !createInvitation && !invitationToRevoke && <p><a href={`${path}?${nextFilters}`}>Next page</a></p>}
 </WorkspaceLayout>
 
+<script>
+  for (const filter of document.querySelectorAll<HTMLSelectElement>('[data-membership-filters] select')) {
+    filter.addEventListener('change', () => filter.form?.requestSubmit());
+  }
+</script>
+
 <style>
+  :global(.workspace main:has(> .memberships-title)) { padding-top: clamp(18px, 2.15vw, 32px); }
+  .admin-back { display: inline-block; font-size: .875rem; font-weight: 650; }
+  .memberships-title { font-size: clamp(2.3rem, 4.3vw, 3.8rem); line-height: 1.14; }
   .summary { color: var(--secondary); margin-block: 0 12px; }
-  .tabs { display: flex; gap: 24px; flex-wrap: wrap; border-bottom: 1px solid var(--divider); margin-bottom: 20px; }
-  .tabs a { min-height: 44px; display: grid; align-items: center; text-decoration: none; border-bottom: 3px solid transparent; }
-  .tabs a[aria-current] { border-color: var(--primary); font-weight: 650; }
+  .invitation-entry, .invite-confirmation { border-radius: 8px; background: var(--positive-tint); padding: 16px 20px; }
+  .invitation-entry { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-bottom: 16px; }
+  .invitation-entry :is(h2, p) { margin: 0; }
+  .invitation-entry p { margin-top: 6px; color: var(--secondary); }
+  .invitation-entry-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+  .invitation-entry-actions a span { margin-inline-start: 8px; }
   .managed { background: var(--surface); border: 1px solid var(--divider); border-radius: 10px; padding: clamp(16px, 2.5vw, 24px); }
   .managed h2 { margin-top: 0; }
+  .managed header, .invitation-row-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+  .managed header h2 { margin-bottom: 0; }
   .managed ul { list-style: none; padding: 0; }
   .managed li { display: grid; grid-template-columns: 1fr auto; align-items: start; gap: 8px; padding: 14px 0; border-top: 1px solid var(--divider); }
   .managed p { margin: 4px 0; }
-  .invitation-form, .revoke-form { max-width: 540px; }
-  .revoke-form { grid-column: 1 / -1; }
-  summary { padding: 8px 0; color: var(--link); font-weight: 650; cursor: pointer; }
+  .managed :global(.record-command) { margin-top: 12px; }
+  .invite-confirmation { margin-bottom: 16px; }
+  .invitation-form:has(:global(.command-receipt)) > :is(h2, p) { display: none; }
+  .invitation-form :global(.command-receipt-banner) { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; background: var(--positive-tint); padding: 16px; border-radius: 8px; }
+  .invitation-form :global(.command-receipt-banner h2) { margin: 0; }
+  .invitation-form :global(.command-receipt dl) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 0; }
+  .invitation-form :global(.command-receipt dd) { margin: 4px 0 0; overflow-wrap: anywhere; font-weight: 650; }
+  .invitation-row-actions { font-size: .875rem; }
+  .invitation-state { border-radius: 4px; padding: 4px 8px; background: var(--subtle); color: var(--secondary); font-weight: 650; }
+  .invitation-state.pending { background: var(--attention-tint); color: var(--attention-text); }
+  .invitation-state.accepted { background: var(--positive-tint); color: var(--primary); }
+  .invitation-copy :global(button) { color: var(--link); background: transparent; border: 0; padding: 0; cursor: pointer; text-decoration: underline; font: inherit; }
+  .invitation-row-actions a { min-height: 44px; display: inline-flex; align-items: center; }
+  .revoke-form :global(button.primary-action) { background: var(--error-text); color: var(--canvas); }
+  @media (max-width: 620px) { .managed li { grid-template-columns: 1fr; } .managed header { flex-wrap: nowrap; } .invitation-row-actions { justify-content: start; } }
 </style>

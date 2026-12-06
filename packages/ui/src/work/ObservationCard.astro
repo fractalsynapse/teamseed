@@ -8,29 +8,34 @@ import { membershipTime } from './membership-labels.ts';
 import { CopyCitation } from './CopyCitation.tsx';
 import EvidenceLinks from './EvidenceLinks.astro';
 
-interface Props { observation: Observation; strategyId: string; cited?: boolean; canDraft?: boolean }
-const { observation, strategyId, cited, canDraft } = Astro.props;
+interface Props { observation: Observation; strategyId: string; cited?: boolean; canDraft?: boolean; editionNumber?: number }
+const { observation, strategyId, cited, canDraft, editionNumber } = Astro.props;
 const channel = observation.recordedVia ? observation.recordedVia.toUpperCase() : 'Channel unavailable';
+const target = targetText(observation.targetAtObservation, observation.targetComparisonAtObservation, observation.unit);
 const exact = sitePath('document-version', { documentId: strategyId, versionId: observation.strategyVersionId });
 const draft = `${sitePath('document-revision', { documentId: strategyId })}?${new URLSearchParams({ measureId: observation.measureId, observationId: observation.id })}`;
 ---
 <article class:list={cited && ['progress-panel', 'progress-cited']} aria-label={cited ? 'Cited observation' : undefined}
   tabindex={cited ? -1 : undefined} data-cited-observation={cited ? '' : undefined}>
-  {cited && <h2>Cited observation</h2>}
-  <dl class="progress-facts">
+  {cited && <header><h2>{observation.recordedVia ? `Observation received via ${channel}` : 'Cited observation'}</h2>
+    <a href="#observation-history">Open observation history</a></header>}
+  <dl class:list={['progress-facts', !cited && 'history-facts']}>
     <div><dt>Observed</dt><dd><time datetime={observation.observedAt}>{membershipTime(observation.observedAt)}</time></dd></div>
-    <div><dt>Reported value</dt><dd>{observation.value} {observation.unit}</dd></div>
-    {observation.targetResultAtObservation && <div><dt>Result at observation</dt><dd><MeasureStatus status={observation.targetResultAtObservation} /></dd></div>}
-    {observation.reportingSourceLabelAtObservation && <div><dt>Reporting source</dt><dd>{observation.reportingSourceLabelAtObservation}</dd></div>}
-    <div><dt>Target at observation</dt><dd>{targetText(observation.targetAtObservation, observation.targetComparisonAtObservation, observation.unit)} · <a href={exact}>Exact strategy edition</a></dd></div>
+    <div><dt>Reported value</dt><dd>{observation.value} {observation.unit}
+      {observation.targetResultAtObservation && <span class="observation-result"><MeasureStatus status={observation.targetResultAtObservation} /></span>}</dd></div>
+    <div><dt>Target at observation</dt><dd>{target} · <a href={exact} aria-label="Exact strategy edition">{editionNumber ? `Strategy v${editionNumber}` : 'Exact strategy edition'}</a></dd></div>
     <div><dt>Reported</dt><dd><time datetime={observation.recordedAt}>{membershipTime(observation.recordedAt)}</time>
-      <span aria-hidden="true"> · </span><span>{channel}</span>
+      {!cited && <><span aria-hidden="true"> · </span><span>{channel}</span></>}
     </dd></div>
   </dl>
   <details class="progress-disclosure" open={cited}>
     <summary>Source details</summary>
-    <p>Reported by {observation.actorId}</p>
-    <EvidenceLinks evidence={observation.evidence} />
+    <dl class="progress-facts observation-source">
+      <div><dt>Reported by</dt><dd>{observation.actorId}</dd></div>
+      <div><dt>Channel</dt><dd><span>{channel}</span>{observation.reportingSourceLabelAtObservation && <small>{observation.reportingSourceLabelAtObservation}</small>}</dd></div>
+      {observation.evidence.length > 0 && <div><dt>Evidence</dt><dd><EvidenceLinks evidence={observation.evidence} /></dd></div>}
+      <div><dt>Target applied</dt><dd><a href={exact}>{target}</a> on the observed date</dd></div>
+    </dl>
     <div class="progress-actions">
       {!cited && <a href={observationPath(observation.measureId, observation.id)}>Open exact observation</a>}
       <CopyCitation client:load citation={observationCitation(observation.measureId, observation.id)} />
@@ -38,6 +43,16 @@ const draft = `${sitePath('document-revision', { documentId: strategyId })}?${ne
     </div>
   </details>
 </article>
+<style>
+  header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 12px; }
+  header a { font-size: .875rem; font-weight: 650; }
+  .history-facts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .observation-result { display: block; margin-top: 4px; }
+  .observation-source { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 10px; padding: 12px; border-radius: 6px; background: var(--subtle); font-size: .875rem; }
+  .observation-source dd { overflow-wrap: anywhere; font-weight: 650; }
+  .observation-source small { display: block; color: var(--secondary); }
+  @media (max-width: 720px) { .history-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>
 <script>
   document.querySelector<HTMLElement>('[data-cited-observation]')?.focus();
 </script>

@@ -3,6 +3,7 @@ import type { getArgument, listArgumentRevisions, projectArgument } from '../../
 import { ArgumentThreads } from './ArgumentThreads.tsx';
 import type { PassageSection } from './PassageSelector.tsx';
 import { useBrowserOperation } from './useBrowserOperation.ts';
+import { argumentVisibilityChanged } from './proposal-labels.ts';
 
 type Detail = Awaited<ReturnType<typeof getArgument>>;
 type RevisionPage = Awaited<ReturnType<typeof listArgumentRevisions>>;
@@ -36,7 +37,11 @@ export function ArgumentActivity({ argument, initial, endpoints, csrf, returnPat
     if (dialog.open && !initial) void load();
     const onOpen = () => { void load(); };
     dialog.addEventListener('teamseed:open-argument', onOpen);
-    return () => dialog.removeEventListener('teamseed:open-argument', onOpen);
+    dialog.addEventListener(argumentVisibilityChanged, onOpen);
+    return () => {
+      dialog.removeEventListener('teamseed:open-argument', onOpen);
+      dialog.removeEventListener(argumentVisibilityChanged, onOpen);
+    };
   }, [argument.argumentRevisionId, endpoints.detail, initial]);
 
   function revisionLink(item: Pick<typeof argument, 'id' | 'argumentRevisionId'>) {

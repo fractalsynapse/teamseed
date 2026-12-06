@@ -1,5 +1,5 @@
 ---
-interface Item { label: string; path: string; caption: string; status: string; outcome?: string; decisionPath?: string }
+interface Item { label: string; path: string; caption: string; detail?: string; status: string; outcome?: string; decisionPath?: string; receiptPath?: string }
 interface Props { title: string; items: Item[]; empty?: string }
 const { title, items, empty } = Astro.props;
 ---
@@ -9,19 +9,23 @@ const { title, items, empty } = Astro.props;
     <div>
       <a class="record-title" href={item.path}>{item.label}</a>
       <p>{item.caption}</p>
+      {item.detail && <p class="record-detail">{item.detail}</p>}
     </div>
     <div class="status"><span class="proposal-status" data-stage={item.outcome}>{item.status}</span>
-      {item.decisionPath && <a href={item.decisionPath}>Read decision</a>}</div>
+      {item.decisionPath && <a href={item.decisionPath}>Read decision <span aria-hidden="true">→</span></a>}
+      {item.receiptPath && <a href={item.receiptPath}>View receipt <span aria-hidden="true">→</span></a>}</div>
   </li>)}</ul> : empty && <p>{empty}</p>}
 </section>
 <style>
   .governance-rows { margin-block: 14px; }
-  h2 { margin: 0 0 14px; }
+  h2 { margin: 0 0 14px; font-size: clamp(1.3rem, 2vw, 1.875rem); letter-spacing: -.035em; }
   ul { list-style: none; margin: 0; padding: 0; }
   li { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-top: 1px solid var(--divider); padding: 12px 0; }
   li:last-child { padding-bottom: 0; }
-  li p { color: var(--secondary); margin: 6px 0 0; }
+  li p { color: var(--secondary); margin: 4px 0 0; font-size: .875rem; line-height: 1.45; }
+  li .record-detail { color: var(--text); }
   .status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .status a { font-size: .875rem; font-weight: 650; }
   .record-title { font-weight: 650; overflow-wrap: anywhere; }
   @media(max-width: 650px) { li { flex-direction: column; align-items: flex-start; } }
 </style>

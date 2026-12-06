@@ -1,7 +1,7 @@
 ---
 import { displayApproval, type tallyElectorate, type VotingRules } from '../../../governance/src/voting-tally.ts';
 import { classNames } from './membership-labels.ts';
-import { outcomeLabels } from './voting-labels.ts';
+import { outcomeLabels, thresholdLabel } from './voting-labels.ts';
 
 interface Props { title: string; tally: ReturnType<typeof tallyElectorate>; rules?: VotingRules; policy?: { title: string; path: string } }
 const { title, tally, rules, policy } = Astro.props;
@@ -10,13 +10,14 @@ const weightedRule = rules?.aggregation.method === 'weighted_class_share' ? rule
 const totalShare = weightedRule?.classWeights.reduce((total, item) => total + Number(item.weight), 0) ?? 0;
 const percent = new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 2 });
 const decisiveOnly = rules?.chambers.every((chamber) => chamber.approvalDenominator === 'decisive_cast_weight');
+const quorumReached = tally.classTallies.length > 0 && tally.classTallies.every(({ quorumMet }) => quorumMet);
 ---
 <section class="proposal-panel" aria-label={title}>
   <h2>{title}</h2>
   {policy && <p><a href={policy.path}>{policy.title}</a> · Aggregate results</p>}
   <div class="result" data-outcome={tally.outcome}>
     {approval?.combined != null && weightedRule ? <><strong>{percent.format(approval.combined)}</strong>
-      <div>Weighted approval<small>{weightedRule.approval.comparison === 'at_least' ? 'At least' : 'More than'} {percent.format(weightedRule.approval.basisPoints / 10_000)} required</small></div></>
+      <div>Weighted approval<small>{thresholdLabel(weightedRule.approval)} required{quorumReached && ' · Quorum met in every chamber'}</small></div></>
       : <strong>{outcomeLabels[tally.outcome]}</strong>}
   </div>
   <ul>{tally.classTallies.map((row) => {
@@ -42,5 +43,10 @@ const decisiveOnly = rules?.chambers.every((chamber) => chamber.approvalDenomina
   li { display: grid; grid-template-columns: 1fr 1.35fr 1fr; gap: 12px; border-top: 1px solid var(--divider); padding-block: 10px; }
   small { display: block; margin-top: 3px; color: var(--secondary); }
   .tally-note { margin-block: 10px 0; color: var(--secondary); }
-  @media (max-width: 620px) { li { grid-template-columns: 1fr 1fr; } li > :first-child { grid-column: 1 / -1; } }
+  @media (max-width: 620px) {
+    .result { display: grid; gap: 0; padding: 14px; }
+    .result > strong { font-size: 2.65rem; line-height: 1.15; }
+    li { grid-template-columns: 1fr 1fr; }
+    li > :first-child { grid-column: 1 / -1; }
+  }
 </style>

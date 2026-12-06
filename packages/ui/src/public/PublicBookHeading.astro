@@ -7,7 +7,7 @@ const { book, preview } = Astro.props;
 const Title = preview ? 'h3' : 'h1';
 ---
 <header class:list={['edition-heading', { preview }]}>
-  <p class="edition-type">{publicTypeLabel(book.documentType)}</p>
+  <p class="edition-type">{book.documentType === 'objective' ? 'Public benefit objective' : publicTypeLabel(book.documentType)}</p>
   <Title>{book.title}</Title>
   <p class="edition-summary">{book.summary}</p>
   <slot />
@@ -21,4 +21,11 @@ const Title = preview ? 'h3' : 'h1';
   .edition-heading :is(h1, h3, p) { margin: 0; }
   .edition-type { color: var(--primary); font-size: .875rem; font-weight: 650; }
   .edition-summary { max-width: 67ch; color: var(--secondary); font-size: clamp(1rem, 1.5vw, 1.2rem); line-height: 1.6; }
+  .edition-heading:not(.preview) { padding: clamp(17px, 1.7vw, 25px); }
+  .edition-heading:not(.preview) .edition-summary { color: var(--text); }
+  @media (max-width: 700px) {
+    .edition-heading:not(.preview) { gap: 16px; padding: 22px 17px; }
+    .edition-heading h1 { max-inline-size: min(100%, 17rem); font-size: clamp(2rem, 8.8vw, 2.6rem); line-height: 1.1; text-wrap: balance; }
+    .edition-heading:not(.preview) .edition-summary { margin-bottom: 6px; font-size: 1.075rem; }
+  }
 </style>

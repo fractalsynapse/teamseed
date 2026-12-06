@@ -13,35 +13,51 @@ const requested = Astro.url.searchParams.get('topic');
 const topic = requested && Object.hasOwn(contactTopics, requested) ? requested as keyof typeof contactTopics : undefined;
 ---
 <PublicLayout title="Get involved">
-  <section class="editorial-section">
+  <section class="editorial-section involvement-intro">
     <h1 class="editorial-title">Get involved</h1>
-    <p class="editorial-lede">Use our software, check your membership, or follow the decisions that shape Fractal Synapse.</p>
+    <p class="editorial-lede">Explore our open applications, take part in the cooperative, or talk to us about working together.</p>
     <div class="editorial-grid">
       <article class:list={['editorial-card', 'software', projects.platfolio.accent]}><h2>Use our software</h2><p>Start with Platfolio, our first open application. Customer and supplier activity on Platfolio is the basis for those memberships.</p>
-        <div class="editorial-actions"><a class="primary-action" href={projects.platfolio.site}>Visit Platfolio</a><a class="editorial-action" href={sitePath('what-we-do')}>See our projects</a></div>
+        <div class="editorial-actions"><a class="primary-action" href={projects.platfolio.site}>Visit Platfolio <span aria-hidden="true">→</span></a><a class="editorial-action" href={sitePath('what-we-do')}>See our projects</a></div>
       </article>
       <article class="editorial-card participation"><h2>Participate as a member</h2><p>See your current membership and the roles you hold. Customers and suppliers sign in with Platfolio.</p>
-        <div class="editorial-actions"><a class="secondary-action" href={`${sitePath('sign-in')}?${new URLSearchParams({ continue: sitePath('membership-request') })}`}>Check membership</a>
+        <div class="editorial-actions"><a class="secondary-action" href={`${sitePath('sign-in')}?${new URLSearchParams({ continue: sitePath('membership-request') })}`}>Check membership <span aria-hidden="true">→</span></a>
           <a class="editorial-action" href={sitePath('membership')}>Explore membership</a></div>
       </article>
       <article class="editorial-card"><h2>Work with us as a supplier</h2><p>Tell us what you provide and how you’d like to work with Fractal Synapse.</p>
-        <a class="secondary-action" href={`${sitePath('get-involved')}?topic=supplier#contact`}>Contact us</a>
+        <a class="secondary-action" href={`${sitePath('get-involved')}?topic=supplier#contact`}>Contact us <span aria-hidden="true">→</span></a>
       </article>
     </div>
   </section>
-  <section class="editorial-section contact" id="contact" tabindex="-1">
-    <div><h2 class="editorial-heading">Contact Fractal Synapse</h2><p>Ask about our projects or working with us as a supplier.</p></div>
+  <section class="editorial-section contact" aria-labelledby="contact">
+    <div><h2 class="editorial-heading" id="contact" tabindex="-1">Contact Fractal Synapse</h2><p>{topic === 'account_access'
+      ? 'Describe what you were trying to access and which sign-in method you use.'
+      : 'Ask about our projects or working with us as a supplier.'}</p></div>
     <InquiryForm client:load endpoint={apiEndpoint('submitPublicInquiry')} title="Contact Fractal Synapse" csrf={csrf} topic={topic} />
   </section>
 </PublicLayout>
 
 <style>
-  .contact { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); align-items: start; gap: 28px; }
-  .contact p { color: var(--secondary); }
-  .editorial-card { border-top: 4px solid var(--control-border); }
+  .involvement-intro { padding-block: clamp(32px, 3.5vw, 50px) 24px; }
+  .contact { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); align-items: start; gap: 28px; padding-block: 28px 34px; }
+  .contact p { color: var(--secondary); line-height: 1.55; margin: 6px 0 0; }
+  .contact .editorial-heading { margin-block-end: 10px; scroll-margin-top: 8px; }
+  .editorial-card { display: flex; flex-direction: column; align-items: flex-start; border-top: 4px solid var(--control-border); }
+  .editorial-card h2 { margin: 0; max-width: 19ch; font-size: clamp(1.5rem, 2.55vw, 2.2rem); line-height: 1.08; letter-spacing: -.03em; }
+  .editorial-card p { margin-block: 12px 22px; font-size: .9375rem; }
+  .editorial-card :is(.editorial-actions, a.secondary-action) { margin-top: auto; }
+  .editorial-card .editorial-actions { gap: 6px 12px; }
+  .editorial-card a { font-size: .875rem; }
+  .editorial-card :is(.primary-action, .secondary-action) span { margin-inline-start: 8px; }
   .participation { background: var(--positive-tint); border-top-color: var(--primary); }
   .software { background: var(--project-surface); border-color: var(--project-border); border-top-color: var(--project-ink); }
   .software .primary-action { background: var(--project-ink); color: var(--project-surface); }
   .software .editorial-action { color: var(--project-ink); }
-  @media (max-width: 760px) { .contact { grid-template-columns: 1fr; gap: 16px; } }
+  @media (max-width: 760px) {
+    .contact { grid-template-columns: 1fr; gap: 16px; }
+    .editorial-card { padding: 16px; }
+    .editorial-card h2 { max-width: none; }
+    .participation .editorial-actions { align-items: flex-start; flex-direction: column; }
+    .contact :global(.inquiry-form button) { font-size: .875rem; }
+  }
 </style>

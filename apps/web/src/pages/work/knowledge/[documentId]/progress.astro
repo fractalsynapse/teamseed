@@ -5,7 +5,9 @@ import MeasureRows from '../../../../../../../packages/ui/src/work/MeasureRows.a
 import CollectionPager from '../../../../../../../packages/ui/src/work/CollectionPager.astro';
 import '../../../../../../../packages/ui/src/work/book-actions.css';
 import { sitePath } from '../../../../../../../packages/contracts/src/site.ts';
+import { targetText } from '../../../../../../../packages/contracts/src/measure-target.ts';
 import { membershipDate } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
+import { measureDisplayPriority } from '../../../../../../../packages/ui/src/work/measure-labels.ts';
 import type { Measure } from '../../../../../../../packages/progress/src/measures.ts';
 import type { Detail } from '../../../../knowledge-client.ts';
 import { workspaceEntry } from '../../../../workspace-entry.ts';
@@ -34,26 +36,35 @@ const measuresPath = `${sitePath('measures')}?${new URLSearchParams({ strategyId
 const measureFilter = new URLSearchParams(Astro.url.searchParams);
 measureFilter.delete('cursor');
 measureFilter.delete('updateId');
+const defined = new Map(page.items.map(({ id, title, unit }) => [id, { title, unit }]));
+const commitments = effectiveVersion?.measureTargets.flatMap((target) => {
+  const measure = defined.get(target.measureId);
+  return measure ? [`${measure.title} · ${targetText(target.target, target.comparison, measure.unit)}`] : [];
+}) ?? [];
+const measures = [...page.items].sort((left, right) => measureDisplayPriority(left.comparisonStatus) - measureDisplayPriority(right.comparisonStatus));
 ---
 <ProgressLayout title={detail.document.title} displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
-  <a slot="before" href={sitePath('knowledge')}>← Knowledge</a>
+  <a slot="before" class="knowledge-back" href={sitePath('knowledge')}>← Knowledge</a>
   <p slot="summary" class="subtle">Strategy progress{ogsm?.parent && <> · Supports <a href={ogsm.parent.path}>{ogsm.parent.title}</a></>}</p>
   <nav class="book-actions" aria-label="Strategy sections">
     <a href={current}>Document</a><a href={`${current}?tab=versions`}>Versions</a><span aria-current="page">Progress</span>
   </nav>
   <section class="progress-panel" aria-labelledby="commitments">
-    <header class="strategy-panel-header">
-      <h2 id="commitments">Commitments in force</h2>
+    <header class="strategy-panel-header commitments-header">
+      <div><h2 id="commitments">Commitments in force</h2>
+        {effectiveVersion && <p>Version {effectiveVersion.number}{effectiveVersion.effectiveAt && ` · Effective ${membershipDate(effectiveVersion.effectiveAt)}`}</p>}
+      </div>
       {effectiveVersion && entry.account.capabilities.includes('knowledge:export') &&
         <a class="secondary-action" href={exportPath}>Export this strategy</a>}
     </header>
     {effectiveVersion ? <>
-      <p>Version {effectiveVersion.number}{effectiveVersion.effectiveAt && ` · Effective ${membershipDate(effectiveVersion.effectiveAt)}`}</p>
-      <p>{effectiveVersion.summary}</p>
+      {commitments.length ? <ul class="strategy-commitments">{commitments.map((commitment) => <li>{commitment}</li>)}</ul>
+        : <p>{effectiveVersion.summary}</p>}
       <div class="progress-actions">
-        <a href={effectiveVersion.path}>Read exact strategy</a>
+        <a href={effectiveVersion.path}>Read {effectiveVersion.title} v{effectiveVersion.number}</a>
         {effectiveVersion.decisionId && entry.account.capabilities.includes('decisions:read') &&
           <a href={sitePath('decision', { decisionId: effectiveVersion.decisionId })}>View adoption decision</a>}
+        {ogsm?.parent && <a href={ogsm.parent.path}>{ogsm.parent.title}</a>}
       </div>
     </> : <p>No edition is in force.</p>}
   </section>
@@ -62,13 +73,19 @@ measureFilter.delete('updateId');
       <h2 id="strategy-measures">Measures for this strategy</h2>
       <a href={measuresPath}>Browse in Measures</a>
     </header>
-    <MeasureRows items={page.items} />
+    <MeasureRows items={measures} showStrategy={false} />
     <CollectionPager {path} filter={measureFilter} {cursor} nextCursor={page.nextCursor} label="Strategy measure pages" />
   </section>
   <ProgressReports title="Strategy updates" {reports} />
 </ProgressLayout>
 
 <style>
+  .knowledge-back { display: inline-block; font-size: .875rem; font-weight: 650; }
   .strategy-panel-header { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px 20px; }
   .strategy-panel-header a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; }
+  .commitments-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px; }
+  .commitments-header p { color: var(--secondary); margin: 4px 0 0; }
+  .strategy-commitments { list-style: none; margin: 12px 0 0; padding: 0; }
+  .strategy-commitments li { padding-block: 8px; border-top: 1px solid var(--divider); }
+  @media (max-width: 650px) { .commitments-header a { max-width: 8.5rem; } }
 </style>

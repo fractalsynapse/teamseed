@@ -2,36 +2,47 @@
 import type { PublicationPreview } from '../../../publication/src/editions.ts';
 import PublicBookContent from '../public/PublicBookContent.astro';
 import PublicBookHeading from '../public/PublicBookHeading.astro';
-import { publicEditionLabel } from '../public/public-record-labels.ts';
-import { membershipTime } from './membership-labels.ts';
+import { publicEditionLabel, publicTypeLabel } from '../public/public-record-labels.ts';
+import { membershipDate, membershipTime } from './membership-labels.ts';
 
-interface Props { preview: PublicationPreview }
-const { preview } = Astro.props;
-const { path, effectiveAt, adoptionDecision } = preview.sourceDetails;
-const book = preview.publication?.edition ?? preview.edition;
+interface Props { preview: PublicationPreview; renewed?: boolean }
+const { preview, renewed } = Astro.props;
+const { path, effectiveAt, adoptionDecision, decisionRecordedAt, adoptedPublicEdition } = preview.sourceDetails;
+const projected = preview.publication?.edition ?? preview.edition;
+const book = projected.kind === 'decision' ? { ...projected, links: projected.links.flatMap((link) => adoptedPublicEdition?.path === link.path
+  ? [{ ...link, title: `${link.title} · ${publicTypeLabel(adoptedPublicEdition.documentType)} · ${publicEditionLabel(adoptedPublicEdition.editionNumber)}` }] : []) } : projected;
 const edition = publicEditionLabel(book.editionNumber);
+const decision = book.kind === 'decision';
+const reviewDeadline = !book.publishedAt && (renewed || decision);
+const sourceTitle = decision ? book.title : book.editionNumber ? `${book.title} · v${book.editionNumber}` : book.title;
 ---
 <dl class="publication-facts preview-meta">
-  <div><dt>Source</dt><dd>{path ? <a href={path}>{book.title}{edition && ` · ${edition}`}</a> : [book.title, edition].filter(Boolean).join(' · ')}</dd></div>
-  <div><dt>Audience</dt><dd>Public · No sign-in required</dd></div>
-  {adoptionDecision && <div><dt>Adoption decision</dt><dd><a href={adoptionDecision.path}>Recorded {membershipTime(adoptionDecision.decidedAt)}</a></dd></div>}
-  {effectiveAt && <div><dt>Effective date</dt><dd><time datetime={effectiveAt}>{membershipTime(effectiveAt)}</time></dd></div>}
-  <div><dt>Exact public address</dt><dd class="preview-address"><code>{book.editionPath}</code>{edition && <span>{edition}</span>}</dd></div>
-  {!book.publishedAt && <div><dt>Preview expires</dt><dd><time datetime={preview.expiresAt}>{membershipTime(preview.expiresAt)}</time></dd></div>}
+  <div><dt>Source</dt><dd>{path ? <a href={path}>{sourceTitle}</a> : sourceTitle}</dd></div>
+  <div><dt>Audience</dt><dd>{decision || renewed ? 'Public' : 'Public · No sign-in required'}</dd></div>
+  {!decision && !renewed && adoptionDecision && <div><dt>Adoption decision</dt><dd><a href={adoptionDecision.path}>Recorded {membershipDate(adoptionDecision.decidedAt)}</a></dd></div>}
+  {!decision && !renewed && effectiveAt && <div><dt>Effective date</dt><dd><time datetime={effectiveAt}>{membershipDate(effectiveAt)}</time></dd></div>}
+  {decision && decisionRecordedAt && <div><dt>Decision recorded</dt><dd><time datetime={decisionRecordedAt}>{membershipDate(decisionRecordedAt)}</time></dd></div>}
+  {reviewDeadline && <div><dt>Review deadline</dt><dd><time datetime={preview.expiresAt}>{membershipTime(preview.expiresAt)}</time></dd></div>}
+  <div class="exact-preview-address"><dt>Exact public link</dt><dd>{preview.publication ? <a href={book.editionPath}>{book.editionPath}</a> : book.editionPath}</dd></div>
 </dl>
 <section aria-label="What visitors will read">
   <h2>Visitor view</h2>
-  <PublicBookContent {book}>
+  {!decision && !renewed && <p class="visitor-intro">{preview.publication ? 'The text and links currently visible to visitors.' : 'Review the text and links that will be visible to visitors.'}</p>}
+  <PublicBookContent {book} preview>
     <PublicBookHeading slot="header" {book} preview>
-      <div class="preview-address">{edition && <span>{edition}</span>}{book.publishedAt
-        ? <span>Published <time datetime={book.publishedAt}>{membershipTime(book.publishedAt)}</time></span>
-        : <span>Publication date set when published</span>}</div>
+      <div class="preview-address">{preview.publication && <span class="publication-badge" data-state="published">Published edition</span>}{edition && <span>{edition}</span>}{book.publishedAt
+        ? <span>Published <time datetime={book.publishedAt}>{membershipDate(book.publishedAt)}</time></span>
+        : !decision && <span>Publication date set when published</span>}</div>
     </PublicBookHeading>
   </PublicBookContent>
 </section>
 
 <style>
   .preview-meta { margin-block: 16px; }
+  .preview-meta dd { font-size: .875rem; }
+  .exact-preview-address { grid-column: 1 / -1; }
+  .exact-preview-address dd { overflow-wrap: anywhere; }
+  .visitor-intro { margin-block: -8px 16px; color: var(--secondary); }
   .preview-address { display: flex; flex-wrap: wrap; gap: 4px 12px; }
   .preview-address span { color: var(--secondary); font-size: .875rem; }
 </style>

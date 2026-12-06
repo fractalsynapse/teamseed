@@ -10,8 +10,9 @@
 <#assign intro = first?then("Finish setting up your Fractal Synapse account.", "Set a new password for your Teamseed account.")>
 <@theme.page title=heading intro=intro displayMessage=!first && !reset && !messagesPerField.existsError("password", "password-confirm")>
   <form id="kc-passwd-update-form" class="${properties.kcFormClass!}" action="${url.loginAction}" method="post" novalidate="novalidate">
-    <@field.password name="password-new" label=msg("passwordNew") fieldName="password" autocomplete="new-password" autofocus=true />
-    <@field.password name="password-confirm" label=msg("passwordConfirm") autocomplete="new-password" />
+    <@field.password name="password-new" label=msg("passwordNew") fieldName="password" autocomplete="new-password"
+      autofocus=messagesPerField.existsError("password") />
+    <@field.password name="password-confirm" label="Confirm new password" autocomplete="new-password" />
     <#if !first && !reset>
       <details class="teamseed-session-options">
         <summary>Session options</summary>

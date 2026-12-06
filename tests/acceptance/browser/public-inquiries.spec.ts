@@ -15,7 +15,7 @@ test('the supplier entry selects a topic and a lost response can be retried with
   const email = `supplier-${randomUUID()}@example.invalid`;
   await form.getByLabel('Email address').fill(email);
   await form.getByRole('button', { name: 'Send message' }).click();
-  await expect(form.getByText('Enter a message.')).toBeVisible();
+  await expect(form.getByText('Tell us what you’d like help with.')).toBeVisible();
   const message = 'I would like to discuss a supplier partnership.';
   await form.getByLabel('Message', { exact: true }).fill(message);
   let first: unknown;
@@ -35,7 +35,7 @@ test('the supplier entry selects a topic and a lost response can be retried with
   await form.getByRole('button', { name: 'Send message' }).click();
   await expect(form.getByRole('alert')).toBeVisible();
   await expect(form.getByLabel('Message', { exact: true })).toHaveValue(message);
-  await form.getByRole('button', { name: 'Retry message' }).click();
+  await form.getByRole('button', { name: 'Retry submission' }).click();
   await expect(page.getByRole('heading', { name: 'Message received' })).toBeVisible();
   expect(keys).toHaveLength(2);
   expect(keys[0]).toBe(keys[1]);

@@ -1,19 +1,40 @@
 ---
-import type { projectProposal } from '../../../governance/src/proposal-records.ts';
+import type { projectReadableProposal } from '../../../governance/src/proposal-records.ts';
 import { proposalStates } from './proposal-labels.ts';
+import { sitePath } from '../../../contracts/src/site.ts';
+import { membershipDate, membershipTime } from './membership-labels.ts';
 
-interface Props { records: ReturnType<typeof projectProposal>[]; title: string; empty?: string; action?: { label: string; href: string } }
-const { records, title, empty, action } = Astro.props;
+interface Props { records: ReturnType<typeof projectReadableProposal>[]; title: string; empty?: string; action?: { label: string; href: string; arrow?: boolean }; participantId?: string }
+const { records, title, empty, action, participantId } = Astro.props;
+function caption(proposal: Props['records'][number]) {
+  const type = proposal.documentType[0].toUpperCase() + proposal.documentType.slice(1);
+  const stage = proposal.state === 'in_review' && proposal.creatorLabel ? `Submitted by ${proposal.creatorLabel}`
+    : proposal.state === 'voting' && proposal.closesAt ? `Voting closes ${membershipTime(proposal.closesAt)}`
+    : proposal.state === 'decided' && proposal.decidedAt ? `Decided ${membershipDate(proposal.decidedAt)}`
+    : proposal.state === 'draft' && proposal.createdBy === participantId ? 'Your draft' : undefined;
+  return [proposal.state !== 'decided' && type, proposal.candidateNumber && `Candidate v${proposal.candidateNumber}`, stage].filter(Boolean).join(' · ');
+}
 ---
 <section class="proposal-panel" aria-label={title}>
-  <header><h2>{title}</h2>{action && <a href={action.href}>{action.label}</a>}</header>
+  <header><h2>{title}</h2>{action && <a href={action.href}>{action.label}{action.arrow && <span aria-hidden="true"> →</span>}</a>}</header>
   {records.length ? <ul class="proposal-list">{records.map((proposal) => <li>
-    <a href={proposal.state === 'draft' || proposal.state === 'in_review' ? proposal.reviewPath : proposal.path}>{proposal.title}</a>
-    <span class="proposal-status" data-stage={proposal.state}>{proposalStates[proposal.state]}</span>
+    <div><a href={proposal.state === 'draft' || proposal.state === 'in_review' ? proposal.reviewPath : proposal.path}>{proposal.title}</a>
+      <p class="candidate-number">{caption(proposal)}</p></div>
+    <div class="proposal-row-actions"><span class="proposal-status" data-stage={proposal.state}>{proposalStates[proposal.state]}</span>
+      {proposal.state === 'voting' && proposal.ballotId && <a href={sitePath('ballot', { ballotId: proposal.ballotId })}>Review ballot <span aria-hidden="true">→</span></a>}
+      {proposal.state === 'in_review' && <a href={proposal.reviewPath}>Review proposal <span aria-hidden="true">→</span></a>}
+    </div>
   </li>)}</ul> : empty && <p>{empty}</p>}
 </section>
 
 <style>
   header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; }
   header a { font-weight: 650; }
+  h2 { font-size: clamp(1.3rem, 2vw, 1.875rem); letter-spacing: -.035em; }
+  .proposal-row-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .proposal-row-actions a { font-size: .875rem; font-weight: 650; }
+  .proposal-list li > div:first-child > a { font-weight: 650; }
+  .proposal-status[data-stage='deliberation'] { background: var(--subtle); color: var(--secondary); }
+  .candidate-number { margin: 4px 0 0; color: var(--secondary); font-size: .875rem; }
+  @media (max-width: 700px) { .proposal-list li { align-items: flex-start; flex-direction: column; } }
 </style>

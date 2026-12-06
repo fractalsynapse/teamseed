@@ -32,16 +32,20 @@ const { title, books } = Astro.props;
   .book-card { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--divider); border-inline-start: 5px solid var(--primary); border-radius: 8px; overflow: hidden; }
   .book-card-head { flex: 1; background: var(--subtle); padding: 14px 16px; }
   .strategy .book-card-head { background: var(--attention-tint); }
-  .strategy { border-inline-start-color: var(--attention-text); }
-  .bylaw .book-card-head { background: var(--primary); color: var(--on-primary); }
-  .bylaw .book-card-head :is(span, a) { color: inherit; }
+  .strategy { border-inline-start-color: var(--attention-text); --card-accent: var(--attention-text); }
+  .bylaw .book-card-head { background: var(--primary-hover); color: var(--on-primary); --card-accent: var(--on-primary); }
+  .bylaw .book-card-head h3 a { color: inherit; }
   .objective .book-card-head { background: var(--positive-tint); }
-  .goal .book-card-head { background: color-mix(in srgb, var(--focus) 12%, var(--canvas)); }
-  .goal { border-inline-start-color: var(--focus); }
+  .purpose .book-card-head { background: var(--surface); }
+  .goal .book-card-head { background: var(--goal-surface, #e8eafa); }
+  .goal { border-inline-start-color: var(--goal-accent, #526589); --card-accent: var(--goal-accent, #526589); }
   .book-card-head h3 { margin: 6px 0 8px; font-size: 1.23rem; line-height: 1.15; }
   .book-card-head h3 a { color: var(--text); text-decoration: none; }
   .book-card-head h3 a:hover, .book-card-head h3 a:focus-visible { text-decoration: underline; }
-  .book-card span { color: var(--secondary); font-size: .85rem; font-weight: 650; }
-  .exact-edition { display: inline-block; margin-top: 6px; font-size: .85rem; font-weight: 650; }
+  .book-card span { color: var(--card-accent, var(--secondary)); font-size: .85rem; font-weight: 650; }
+  .exact-edition { display: inline-block; margin-top: 6px; color: var(--card-accent, var(--link)); font-size: .85rem; font-weight: 650; text-decoration: none; }
+  .exact-edition:hover, .exact-edition:focus-visible { text-decoration: underline; }
+  .exact-edition span { margin-inline-start: 8px; color: inherit; }
   .book-parent { display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 12px 16px; border-top: 1px solid var(--divider); font-size: .875rem; }
+  .book-parent span { color: var(--secondary); }
 </style>

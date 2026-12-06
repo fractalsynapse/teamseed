@@ -4,6 +4,7 @@ import { apiEndpoint } from './api-client.ts';
 import ProgressLayout from '../../../packages/ui/src/work/ProgressLayout.astro';
 import MeasureRows from '../../../packages/ui/src/work/MeasureRows.astro';
 import CollectionPager from '../../../packages/ui/src/work/CollectionPager.astro';
+import { measureDisplayPriority } from '../../../packages/ui/src/work/measure-labels.ts';
 import { sitePath } from '../../../packages/contracts/src/site.ts';
 import type { loadMeasureCollection } from './progress-client.ts';
 
@@ -18,6 +19,11 @@ const updatesCursor = Astro.url.searchParams.get('updatesCursor');
 if (updatesCursor) filter.set('updatesCursor', updatesCursor);
 const cursor = filter.get('cursor');
 filter.delete('cursor');
+const byPriority = (left: NonNullable<typeof page>['items'][number], right: NonNullable<typeof page>['items'][number]) =>
+  measureDisplayPriority(left.comparisonStatus) - measureDisplayPriority(right.comparisonStatus);
+const groups = new Map([...new Set(page?.items.map(({ strategyId }) => strategyId))].map((id, index) => [id, index]));
+const items = section === 'progress' ? page?.items.slice().sort(byPriority)
+  : [...(page?.items ?? [])].sort((left, right) => groups.get(left.strategyId)! - groups.get(right.strategyId)! || byPriority(left, right));
 ---
 {entry.account && page && <ProgressLayout {title} {section} displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
   <p slot="summary" class="subtle">{section === 'progress' ? 'See what goals and strategies are reporting and where measures need review.' : 'Compare the latest reported results with targets in force.'}</p>
@@ -30,16 +36,21 @@ filter.delete('cursor');
   <section aria-labelledby="progress-measures" class="progress-panel">
     <header>
       <h2 id="progress-measures">{section === 'progress' ? 'Measures to review' : 'Strategy measures'}</h2>
-      {section === 'progress' && <a href={sitePath('measures')}>Browse measures</a>}
+      {section === 'progress' && <a href={sitePath('measures')}>Browse measures <span aria-hidden="true">→</span></a>}
     </header>
-    <MeasureRows items={page.items} />
+    <MeasureRows items={items ?? []} />
     <CollectionPager {path} {filter} {cursor} nextCursor={page.nextCursor} label="Measures pages" />
   </section>
 </ProgressLayout>}
 
 <style>
+  .picker-filters { margin-block: 16px; }
   header { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0 16px; }
   header h2 { margin-bottom: 0; }
   header a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; }
-  @media (max-width: 620px) { header { display: block; } }
+  header a span { margin-inline-start: 8px; }
+  @media (max-width: 620px) {
+    header { display: block; }
+    .picker-filters > a { align-items: start; min-height: 36px; }
+  }
 </style>

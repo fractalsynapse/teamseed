@@ -48,18 +48,17 @@ export async function loadLibraryPage(request: Request) {
   }
   const defaultView = !filters.size || (filters.size === 1 && filters.get('edition') === 'effective');
   const firstQuery = defaultView ? typeQuery(shelves[0].types, 3) : new URLSearchParams(filters);
-  if (!defaultView) firstQuery.set('limit', '12');
+  if (!defaultView) firstQuery.set('limit', filters.getAll('types').join() === 'strategy' ? '9' : '12');
   const first = await list(firstQuery);
   if (first.status === 401) return { signIn: `${sitePath('sign-in')}?${new URLSearchParams({ continue: url.pathname + url.search })}` };
-  if (first.status === 404) return { unavailable: true };
+  if (first.status === 403 || first.status === 404) return { unavailable: true };
   if (!first.ok) return { filters, error: 'These filters or this page link are unavailable.' };
 
   const firstPage: LibraryPage = await first.json();
   const { nextCursor } = firstPage;
-  const next = new URLSearchParams(filters);
-  if (nextCursor) next.set('cursor', nextCursor);
-  const firstLink = new URLSearchParams(filters);
-  firstLink.delete('cursor');
+  const scopeShelves = !defaultView && filters.has('teamId') && !filters.has('types') && !filters.has('q') && !filters.has('cursor');
+  const filteredTypes = filters.getAll('types');
+  const category = shelves.find((shelf) => filteredTypes.length && filteredTypes.every((type) => shelf.types.includes(type)));
 
   try {
     const [groups, objectives, goals] = await Promise.all([
@@ -68,14 +67,16 @@ export async function loadLibraryPage(request: Request) {
           label: shelf.label, link: `${knowledgePath}?${new URLSearchParams(shelf.types.map((type) => ['types', type]))}`,
           page: index === 0 ? firstPage : await loadPage(typeQuery(shelf.types, 3)),
         })))
-        : [{ label: 'Documents', link: null, page: firstPage }],
+        : scopeShelves
+          ? shelves.map((shelf) => ({ label: shelf.label, link: null,
+            page: { items: firstPage.items.filter(({ type }) => shelf.types.includes(type)), total: undefined, nextCursor: null } }))
+          : [{ label: filters.get('edition') === 'draft' ? 'Draft documents' : category?.label ?? 'Documents', link: null, page: firstPage }],
       loadPage(typeQuery(['objective'], 100)),
       loadPage(typeQuery(['goal'], 100)),
     ]);
     return {
       filters, groups, objectives: objectives.items, goals: goals.items,
-      nextPage: !defaultView && nextCursor ? `${knowledgePath}?${next}` : null,
-      firstPage: filters.has('cursor') ? `${knowledgePath}?${firstLink}` : null,
+      nextCursor: defaultView ? null : nextCursor,
     };
   } catch {
     return { filters, error: 'The library is unavailable. Try again in a moment.' };

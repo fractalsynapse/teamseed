@@ -14,36 +14,65 @@ Astro.response.headers.set('Cache-Control', 'private, no-store');
 const entry = await workspaceEntry(Astro.request, Astro.url);
 if (entry.redirect) return Astro.redirect(entry.redirect);
 if (!entry.account) return Astro.rewrite('/404');
-if (!entry.account.capabilities.includes('workspace:read')) return Astro.redirect(sitePath('membership-request'));
-const [homeResponse, teamsResponse] = await Promise.all(['getWorkHome', 'listTeams'].map((id) => fetchOperation(Astro.request, id)));
-if (!homeResponse.ok || !teamsResponse.ok) return Astro.rewrite('/404');
-const home: Awaited<ReturnType<typeof workHome>> = await homeResponse.json();
-const teams: Awaited<ReturnType<typeof pageTeams>> = await teamsResponse.json();
-const reviews = home.tasks.filter(({ kind }) => kind === 'proposal_review');
-const ballots = home.tasks.filter(({ kind }) => kind === 'ballot');
+const { account } = entry;
+const active = account.capabilities.includes('workspace:read');
+const syncing = account.platfolioActivity?.state === 'syncing';
+const awaiting = account.memberships.some(({ state }) => state === 'pending');
+const limited = !active || (syncing && !account.memberships.some(({ state }) => state === 'active'));
+const [homeResponse, teamsResponse] = !limited
+  ? await Promise.all(['getWorkHome', 'listTeams'].map((id) => fetchOperation(Astro.request, id))) : [];
+if (!limited && (!homeResponse?.ok || !teamsResponse?.ok)) return Astro.rewrite('/404');
+const home: Awaited<ReturnType<typeof workHome>> | undefined = await homeResponse?.json();
+const teams: Awaited<ReturnType<typeof pageTeams>> | undefined = await teamsResponse?.json();
+const reviews = home?.tasks.filter(({ kind }) => kind === 'proposal_review') ?? [];
+const ballots = home?.tasks.filter(({ kind }) => kind === 'ballot') ?? [];
 const nextBallot = ballots[0];
+const nextReview = nextBallot ? undefined : reviews[0];
+const otherReviews = nextReview ? reviews.slice(1) : reviews;
 const priority = await loadBallotPriority(Astro.request, nextBallot);
-const drafts = home.tasks.filter(({ kind }) => kind === 'draft');
+const drafts = home?.tasks.filter(({ kind }) => kind === 'draft') ?? [];
+const checkCandidate = (task: (typeof reviews)[number]) => task.candidateNumber
+  ? `Check candidate v${task.candidateNumber}` : 'Check candidate';
+const candidateCaption = (task: (typeof reviews)[number]) => {
+  if (!task.agentDraft) return task.candidateNumber
+    ? `Candidate v${task.candidateNumber}` : undefined;
+  const { agentId, agentLabel, sponsorId, sponsorLabel } = task.agentDraft;
+  const sponsor = sponsorId === account.participantId ? 'you' : sponsorLabel ?? sponsorId;
+  return `Private draft by ${agentLabel ?? agentId} · Sponsored by ${sponsor}`;
+};
 ---
-<WorkspaceLayout title="Home" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
+<WorkspaceLayout title="Home" displayName={account.displayName} capabilities={account.capabilities} {limited}>
   <h1>Home</h1>
-  <p class="home-identity">{entry.account.displayName} · Fractal Synapse</p>
-  <div class="home-grid">
+  <p class="home-identity">{account.displayName} · Fractal Synapse</p>
+  {limited ? <ParticipationPriority tone="attention" arrow
+    title={syncing ? 'Waiting for your Platfolio activity' : awaiting ? 'Waiting for a membership decision' : 'Check your membership'}
+    path={sitePath('membership-request')} action="Check membership status">
+    <p>{syncing ? 'Your account is linked. Membership will appear after your first activity sync.' : 'See your membership status and the next steps available to you.'}</p>
+  </ParticipationPriority> : <div class="home-grid">
     <div class="home-priorities">
       {nextBallot && <ParticipationPriority state={nextBallot.dueAt ? 'Voting open' : 'Vote received'} title={nextBallot.title}
-        path={nextBallot.path} action={nextBallot.dueAt ? 'Review ballot' : 'Open your vote receipt'}>
+        path={nextBallot.path} action={nextBallot.dueAt ? 'Review ballot' : 'View vote receipt'} arrow
+        tone={nextBallot.dueAt ? 'positive' : 'neutral'}>
         {priority && <p>Candidate v{priority.edition} · {priority.capacity}</p>}
         {nextBallot.dueAt && <p>Closes <time datetime={nextBallot.dueAt}>{membershipTime(nextBallot.dueAt)}</time></p>}
       </ParticipationPriority>}
       {ballots.length > 1 && <RecordRows heading="Other ballots" items={ballots.slice(1).map((task) => ({
         ...task, caption: task.dueAt ? `Closes ${membershipTime(task.dueAt)}` : 'Open your vote receipt',
       }))} />}
-      {reviews.length > 0 && <RecordRows heading="Ready for review" items={reviews} />}
-      <RecordRows heading="Your drafts" empty="No drafts to resume." items={drafts.map((task) => ({ ...task, caption: 'Your draft' }))}
-        action={drafts[0] ? { label: 'Resume latest draft', href: drafts[0].path } : { label: 'Open Knowledge', href: sitePath('knowledge') }} />
+      {nextReview && <ParticipationPriority title={`${nextReview.title}${nextReview.candidateNumber ? ` v${nextReview.candidateNumber}` : ''} is ready to check`}
+        path={nextReview.path} sideAction action={checkCandidate(nextReview)} arrow>
+        {candidateCaption(nextReview) && <p>{candidateCaption(nextReview)}</p>}
+      </ParticipationPriority>}
+      {otherReviews.length > 0 && <RecordRows heading="Ready for review" items={otherReviews.map((task) => ({
+        ...task, caption: candidateCaption(task), actionLabel: task.agentDraft ? checkCandidate(task) : undefined,
+      }))} />}
+      <RecordRows heading="Your drafts" empty="No drafts to resume." items={drafts.map((task) => ({ ...task,
+        caption: task.candidateNumber ? `Your draft · Version ${task.candidateNumber}` : 'Your draft' }))}
+        action={drafts[0] ? { label: 'Resume draft', href: drafts[0].path, arrow: true, placement: 'first-row' }
+          : { label: 'Open Knowledge', href: sitePath('knowledge') }} />
     </div>
-    <RecordRows heading="Your teams" empty="You have no assigned teams." items={teams.items.map((team) => ({ title: team.name, path: team.path, caption: team.description }))} />
-  </div>
+    <RecordRows heading="Your teams" empty="You have no assigned teams." items={teams?.items.map((team) => ({ title: team.name, path: team.path, caption: team.description })) ?? []} />
+  </div>}
 </WorkspaceLayout>
 
 <style>

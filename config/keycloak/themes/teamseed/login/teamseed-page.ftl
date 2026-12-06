@@ -21,12 +21,12 @@
   </@layout.registrationLayout>
 </#macro>
 
-<#macro action href label>
-  <a class="pf-v5-c-button pf-m-primary teamseed-provider-action" href="${href}">${label}</a>
+<#macro action href label arrow=true>
+  <a class="pf-v5-c-button pf-m-primary teamseed-provider-action" href="${href}">${label}<#if arrow><span aria-hidden="true"> →</span></#if></a>
 </#macro>
 
 <#macro expiredResetPage resetUrl>
-  <@page title="Reset link expired" intro="This link is no longer valid. To reset your Teamseed password, request a fresh link."
+  <@page title="Reset link expired" intro="This password reset link is no longer valid. Request a fresh link for your Teamseed account."
     backLabel="Back to Teamseed sign-in" displayMessage=false>
     <@action href=resetUrl label="Request a new link" />
   </@page>

@@ -5,6 +5,9 @@ import EditionChanges from '../../../packages/ui/src/work/EditionChanges.astro';
 import ArgumentDiscussion from '../../../packages/ui/src/work/ArgumentDiscussion.astro';
 import CandidateHistory from '../../../packages/ui/src/work/CandidateHistory.astro';
 import CandidateViewNav from '../../../packages/ui/src/work/CandidateViewNav.astro';
+import ProposalReviewActions from '../../../packages/ui/src/work/ProposalReviewActions.astro';
+import SectionChangeSummary from '../../../packages/ui/src/work/SectionChangeSummary.astro';
+import { compareSections } from '../../../packages/ui/src/work/book-sections.ts';
 import { RecordCommand } from '../../../packages/ui/src/work/RecordCommand';
 import { ArgumentPassageHandoff, type PassageEdition } from '../../../packages/ui/src/work/ArgumentComposer.tsx';
 import { proposalStates } from '../../../packages/ui/src/work/proposal-labels.ts';
@@ -28,16 +31,26 @@ const { earlierDiscussion, discussionCandidateId, discussionPath, currentDiscuss
 const { proposal, comparison: { baseVersion, candidateVersion }, actions } = detail;
 const returnedVersion = review ? detail.returnedComparison?.baseVersion : undefined;
 const compareReturned = Boolean(returnedVersion) && !entry.governingBaseView && !full;
-const comparisonBase = compareReturned ? returnedVersion ?? null : baseVersion;
+const comparisonBase = (compareReturned ? returnedVersion : entry.previousVersion) ?? baseVersion;
 const measures = !entry.historyView && !displaced && !argumentsView && account.capabilities.includes('progress:read') &&
   (candidateVersion.measureTargets.length > 0 || comparisonBase?.measureTargets.length)
   ? (await loadStrategyMeasures(Astro.request, candidateVersion.documentId)).items : undefined;
-const title = review ? 'Review proposal' : proposal.title;
+const provenance = review && entry.history?.items.find(({ versionId, sponsorId }) => versionId === candidateVersion.id && sponsorId);
+const reviewReturned = review && proposal.state === 'draft' && notes.some(({ candidateVersionId }) => candidateVersionId === candidateVersion.id);
+const title = review ? provenance && proposal.state === 'draft' && !reviewReturned ? 'Check agent draft' : 'Review proposal' : proposal.title;
+const candidateAuthor = candidateVersion.authorId ?? proposal.createdBy;
+const authorLabel = candidateAuthor === account.participantId ? account.displayName
+  : candidateAuthor === proposal.createdBy ? proposal.creatorLabel : candidateAuthor;
+const summarizeDeliberation = review && proposal.state === 'deliberation' && !full && !entry.governingBaseView;
 const csrf = csrfForRequest(Astro.request) ?? '';
 const endpoint = (operation: string) => expandPath(apiEndpoint(operation), { proposalId: proposal.id });
 const transition = { expectedRevision: proposal.revision, candidateVersionId: proposal.candidateVersionId };
+const reviewControls = { number: candidateVersion.number, csrf, transition, openEndpoint: endpoint('openDeliberation'),
+  returnEndpoint: endpoint('requestProposalChanges'), proposalPath: proposal.path, reviewPath: proposal.reviewPath };
 const fullPath = `${path}${path.includes('?') ? '&' : '?'}tab=full`;
-const candidateNav = { path, fullPath, full, returned: Boolean(returnedVersion), governing: entry.governingBaseView, baseVersion, candidateVersion };
+const candidateNav = { path, fullPath, full, returned: Boolean(returnedVersion), governing: entry.governingBaseView,
+  baseVersion: comparisonBase, candidateVersion, previous: Boolean(entry.previousVersion) };
+const previousPath = entry.previousDiscussion && `${path}?tab=previous`;
 const editPath = `${proposal.reviewPath}&tab=edit`;
 const posting = !earlierDiscussion && proposal.state === 'deliberation' && account.capabilities.includes('arguments:post');
 const moderation = !earlierDiscussion && account.capabilities.includes('arguments:moderate') ? {
@@ -63,53 +76,83 @@ const handoffEditions = argumentsView && composition ? [readSource(candidateVers
   ...(baseVersion ? [readSource(baseVersion, `Governing base v${baseVersion.number}`)] : [])] : [];
 ---
 <ProposalLayout title={title} displayName={account.displayName} capabilities={account.capabilities} section="proposals">
-  <header class="proposal-header" slot="header">
+  <header class="proposal-header proposal-directory-header" slot="header">
     <a href={workPath}>← Proposals</a>
     <div class="proposal-heading">
       <div><h1>{title}</h1>
-        <p>{review && <>{proposal.title} · </>}{earlierDiscussion ? 'Proposal discussion' : `Candidate v${candidateVersion.number}`}</p>
+        <p>{review ? <>{proposal.title} · </> : <>{proposal.documentType[0].toUpperCase() + proposal.documentType.slice(1)} revision · </>}
+          {earlierDiscussion ? 'Proposal discussion' : `Candidate v${candidateVersion.number}`}
+          {!review && proposal.state === 'voting' && proposal.closesAt && !earlierDiscussion && <> · Voting closes <time datetime={proposal.closesAt}>{membershipTime(proposal.closesAt)}</time></>}</p>
       </div>
       {!earlierDiscussion && <div class="proposal-stage">
-        <span class="proposal-status" data-stage={proposal.state}>{proposalStates[proposal.state]}</span>
+        <span class="proposal-status" data-stage={reviewReturned ? 'returned' : proposal.state}>{reviewReturned ? 'Changes requested' : proposalStates[proposal.state]}</span>
         {proposal.ballotId && <a class="primary-action" href={sitePath('ballot', { ballotId: proposal.ballotId })}>Review ballot</a>}
       </div>}
     </div>
   </header>
   <div class="proposal-detail">
     {entry.historyView ? <CandidateHistory history={entry.history} activeId={candidateVersion.id} path={entry.historyPath} {cursor} returnPath={path} />
-      : displaced ? <section class="proposal-panel" aria-label="Displaced review link">
-      <h2>This link names a different candidate</h2><p>Open the active candidate before taking action.</p>
-      <a class="primary-action" href={proposal.reviewPath}>Open current candidate</a>
-      <div class="proposal-views">
-        {entry.earlierCandidate && <a href={entry.earlierCandidate.path}>Read earlier candidate v{entry.earlierCandidate.number}</a>}
-        <a href={entry.historyPath}>Candidate history</a>
-      </div>
-    </section> : <>
+      : displaced ? <>
+      <section class="proposal-panel review-banner attention" aria-label="Displaced review link">
+        <div><h2>{entry.earlierCandidate ? `This link points to candidate v${entry.earlierCandidate.number}` : 'This link names a different candidate'}</h2>
+          <p>Open the active candidate before taking action.</p></div>
+        <a class="primary-action" href={proposal.reviewPath}>Open current candidate</a>
+      </section>
+      <section class="proposal-panel" aria-label="Proposal versions">
+        <h2>Proposal versions</h2>
+        <div class="proposal-views">
+          {entry.earlierCandidate && <a href={entry.earlierCandidate.path}>Read earlier candidate v{entry.earlierCandidate.number}</a>}
+          <a href={entry.historyPath}>Candidate history</a>
+        </div>
+      </section>
+    </> : <>
       {showDiscussion && <nav class="proposal-views proposal-modes" aria-label="Proposal views">
         <a href={path} aria-current={!argumentsView ? 'page' : undefined}>Proposal overview</a>
         <a href={discussionPath} aria-current={argumentsView ? 'page' : undefined}>Arguments</a>
       </nav>}
-      {!earlierDiscussion && <>
+      {previousPath && !earlierDiscussion && <section class="proposal-panel earlier-discussion available-discussion" aria-label="Current discussion">
+        <div><h2>Deliberation now covers v{candidateVersion.number}</h2><p>{proposal.rationale}</p></div>
+        {entry.previousDiscussion?.discussionPath && <a href={entry.previousDiscussion.discussionPath}>Read v{entry.previousDiscussion.number} discussion</a>}
+      </section>}
+      {previousPath && !argumentsView && <nav class="proposal-views" aria-label="Comparison base">
+        <a href={path} aria-current={!entry.previousVersion && !full ? 'page' : undefined}>Since governing base</a>
+        <a href={previousPath} aria-current={entry.previousVersion ? 'page' : undefined}>Against v{entry.previousDiscussion?.number}</a>
+      </nav>}
+      {provenance && <section class="proposal-panel" aria-labelledby="draft-provenance"><h2 id="draft-provenance">Draft provenance</h2>
+        <dl class="draft-provenance">
+          <div><dt>Drafted by</dt><dd>{provenance.authorId}</dd></div>
+          <div><dt>Sponsored by</dt><dd>{provenance.sponsorId === account.participantId ? account.displayName : provenance.sponsorId}</dd></div>
+          <div><dt>Saved</dt><dd><time datetime={provenance.savedAt}>{membershipTime(provenance.savedAt)}</time></dd></div>
+          {baseVersion && <div><dt>Source edition</dt><dd><a href={baseVersion.path}>{baseVersion.title} · v{baseVersion.number}</a></dd></div>}
+        </dl>
+        <p>{proposal.rationale}</p>
+        {account.capabilities.includes('audit:read') && <a href={`${sitePath('admin-audit')}?${new URLSearchParams({ proposalId: proposal.id,
+          candidateVersionId: candidateVersion.id })}`}>Open handoff audit</a>}
+      </section>}
+      {!earlierDiscussion && !argumentsView && !provenance && !previousPath && !reviewReturned && !summarizeDeliberation && <>
         <p><strong>Why change it?</strong> {splitObservationCitations(proposal.rationale)
           .map(({ text, path: citation }) => citation ? <a href={citation}>{text}</a> : text)}</p>
-        <p>Prepared by {candidateVersion.authorId ?? proposal.createdBy} · <time datetime={candidateVersion.createdAt}>{membershipTime(candidateVersion.createdAt)}</time></p>
+        {review ? <p>Submitted by {authorLabel} · Review stage visible to authorized readers</p>
+          : <p>Prepared by {authorLabel} · <time datetime={candidateVersion.createdAt}>{membershipTime(candidateVersion.createdAt)}</time></p>}
       </>}
-      <p><a href={entry.historyPath}>Candidate history</a></p>
-      {review && proposal.state === 'deliberation' && account.capabilities.includes('ballots:manage') &&
-        <p><a class="primary-action" href={`${proposal.reviewPath}&tab=ballot`}>Prepare ballot</a></p>}
-      {review && actions.includes('sendProposalForReview') && <section class="proposal-panel" aria-label="Send this candidate for review">
-        <h2>Send v{candidateVersion.number} for review</h2>
-        <RecordCommand client:load endpoint={endpoint('sendProposalForReview')} {csrf} input={transition} next={proposal.reviewPath} actions={[{ label: 'Send for review' }]} />
+      {review && !argumentsView && !summarizeDeliberation && <p><a href={entry.historyPath}>Candidate history</a></p>}
+      {review && proposal.state === 'deliberation' && <section class="proposal-panel review-banner" aria-label="Deliberation">
+        <div><h2>Deliberation is open on v{candidateVersion.number}</h2>
+          <p>Review the candidate and arguments before setting the voting window.</p></div>
+        <a class="primary-action" href={account.capabilities.includes('ballots:manage') ? `${proposal.reviewPath}&tab=ballot` : proposal.path}>
+          {account.capabilities.includes('ballots:manage') ? 'Prepare ballot' : 'Open deliberation'}
+        </a>
       </section>}
-      {review && actions.includes('openDeliberation') && <section class="proposal-panel review-actions" aria-label="Review actions">
-        <h2>Open v{candidateVersion.number} for member discussion</h2>
-        <p>Eligible participants can read this candidate and post arguments for or against.</p>
-        <RecordCommand client:load endpoint={endpoint('openDeliberation')} {csrf} input={transition} next={proposal.path} actions={[{ label: 'Open deliberation' }]} />
-        <details><summary>Request changes</summary>
-          <RecordCommand client:load endpoint={endpoint('requestProposalChanges')} {csrf} input={transition} next={proposal.reviewPath}
-            fields={[{ name: 'notes', label: 'Review note', kind: 'textarea' }]} actions={[{ label: 'Record review note' }]} />
-        </details>
+      {reviewReturned && <section class="proposal-panel review-banner" aria-label="Changes requested">
+        <div><h2>Changes requested</h2><p>The reviewer left a note on v{candidateVersion.number}.</p></div>
+        {actions.includes('replaceProposalCandidate') && <a class="primary-action" href={editPath}>Revise candidate</a>}
       </section>}
+      {review && returnedVersion && proposal.state === 'in_review' && <section class="proposal-panel review-banner" aria-label="Resubmitted candidate">
+        <div><h2>Version {candidateVersion.number} is ready for review</h2>
+          <p>Compare the resubmission with the returned candidate or the edition in force.</p></div>
+        <a href={returnedVersion.path}>Read returned v{returnedVersion.number}</a>
+      </section>}
+      {review && !provenance && !returnedVersion && actions.includes('openDeliberation') && <ProposalReviewActions {...reviewControls} />}
       {review && notes.length > 0 && <section class="proposal-panel" aria-label="Review notes">
         <h2>Review notes</h2>
         <ul class="proposal-list">{notes.map((note) => <li><div><p>{note.notes}</p>
@@ -117,7 +160,7 @@ const handoffEditions = argumentsView && composition ? [readSource(candidateVers
             {note.candidateVersionId === candidateVersion.id ? `Candidate v${candidateVersion.number}` : 'Earlier candidate'}</a></p>
         </div><time datetime={note.createdAt}>{membershipTime(note.createdAt)}</time></li>)}</ul>
       </section>}
-      {!earlierDiscussion && actions.includes('replaceProposalCandidate') && <p><a href={editPath}>Revise candidate</a></p>}
+      {!earlierDiscussion && !reviewReturned && !provenance && actions.includes('replaceProposalCandidate') && <p><a href={editPath}>Revise candidate</a></p>}
       {earlierDiscussion && <section class:list={['proposal-panel', 'earlier-discussion', { 'available-discussion': argumentPage }]}>
         <div>
           <h2>{argumentPage ? 'Earlier candidate discussion' : 'Discussion unavailable'}</h2>
@@ -125,21 +168,38 @@ const handoffEditions = argumentsView && composition ? [readSource(candidateVers
         </div>
         <a class="secondary-action" href={currentDiscussionPath}>Return to current discussion</a>
       </section>}
-      {!argumentsView && <section class="proposal-panel" aria-label={full ? 'Full candidate document' : 'Review changes'}>
-        <h2>{full ? 'Proposed document' : 'Review changes'}</h2>
+      {summarizeDeliberation ? <section class="proposal-panel" aria-label="Candidate for review">
+        <h2>Candidate for review</h2>
+        <div class="candidate-for-review">
+          <a href={candidateVersion.path}>{candidateVersion.title} · v{candidateVersion.number}</a>
+          <p>{candidateVersion.summary}</p>
+          <SectionChangeSummary changes={compareSections(baseVersion?.bodyMarkdown ?? '', candidateVersion.bodyMarkdown)} />
+        </div>
+        <div class="proposal-views"><a href={proposal.path}>Review section changes</a><a href={discussionPath}>Read arguments for and against</a></div>
+      </section> : !argumentsView && <section class="proposal-panel" aria-label={full ? 'Full candidate document' : 'Review changes'}>
+        <h2>{full ? candidateVersion.title : 'Review changes'}</h2>
         {full ? <>
-          <CandidateViewNav {...candidateNav} />
-          <EditionBody edition={candidateVersion} {measures} composition={composition && { ...composition, sourceTitle: `Candidate v${candidateVersion.number}` }} />
+          <p>Proposed · Version {candidateVersion.number}</p>
+          <CandidateViewNav {...candidateNav} historyPath={!review ? entry.historyPath : undefined} />
+          <EditionBody edition={candidateVersion} {measures} numbered composition={composition && { ...composition, sourceTitle: `Candidate v${candidateVersion.number}` }} />
           {composition && baseVersion && <details><summary>Read and select from governing base v{baseVersion.number}</summary>
             <EditionBody edition={baseVersion} {measures} idPrefix="governing-" composition={{ ...composition, sourceTitle: `Governing base v${baseVersion.number}` }} />
           </details>}
         </> : <EditionChanges base={comparisonBase} candidate={candidateVersion} {measures}>
-          <CandidateViewNav slot="controls" {...candidateNav} />
+          <CandidateViewNav slot="controls" {...candidateNav} historyPath={!review ? entry.historyPath : undefined} />
         </EditionChanges>}
       </section>}
+      {review && actions.includes('sendProposalForReview') && <section class="proposal-panel" aria-label="Send this candidate for review">
+        <h2>{provenance ? 'Human handoff' : `Send v${candidateVersion.number} for review`}</h2>
+        {provenance && <p>Send the exact agent draft to an authorized reviewer.</p>}
+        <RecordCommand client:load endpoint={endpoint('sendProposalForReview')} {csrf} input={transition} next={proposal.reviewPath} actions={[{ label: 'Send for review' }]} />
+        {provenance && actions.includes('replaceProposalCandidate') && <a href={editPath}>Edit candidate</a>}
+      </section>}
+      {review && (provenance || returnedVersion) && actions.includes('openDeliberation') && <ProposalReviewActions {...reviewControls} />}
       {argumentsView && composition && <ArgumentPassageHandoff client:load editions={handoffEditions} {composition} />}
       {showDiscussion && <ArgumentDiscussion page={argumentPage} listPath={discussionPath} overview={!argumentsView}
-        candidateVersionId={discussionCandidateId} candidateNumber={earlierDiscussion ? undefined : candidateVersion.number} {csrf} {cursor} {moderation}
+        candidateVersionId={discussionCandidateId} candidateNumber={earlierDiscussion ? entry.earlierCandidate?.number : candidateVersion.number}
+        currentDiscussionPath={earlierDiscussion ? currentDiscussionPath : undefined} {csrf} {cursor} {moderation}
         proposalPath={proposal.path} filters={argumentFilters} sections={sectionHeadings}
         {activity} selection={entry.selectedArgument} requestedArgument={entry.requestedArgument}
         {composition} />}
@@ -149,16 +209,30 @@ const handoffEditions = argumentsView && composition ? [readSource(candidateVers
 </ProposalLayout>
 
 <style>
-  .proposal-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; }
+  .proposal-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 16px; }
+  .proposal-directory-header h1 { margin: 10px 0 5px; line-height: 1.09; font-size: clamp(2.2rem, 4vw, 3.55rem); }
   .proposal-stage { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+  .proposal-directory-header .proposal-stage { flex-direction: column; align-items: flex-start; }
+  .proposal-directory-header .proposal-status[data-stage='deliberation'] { background: var(--subtle); color: var(--secondary); }
+  .proposal-detail :global(.proposal-panel h2) { font-size: clamp(1.35rem, 2.1vw, 1.875rem); letter-spacing: -.025em; }
   .proposal-modes a { border: 1px solid var(--divider); border-radius: 6px; background: var(--surface); font-weight: 650; }
-  .proposal-modes a[aria-current] { background: var(--primary); color: var(--on-primary); }
-  .review-actions { background: var(--positive-tint); }
-  .review-actions > p { margin-bottom: 0; }
+  .proposal-modes a[aria-current] { background: var(--primary); color: var(--on-primary); text-decoration: none; }
+  .review-banner { background: var(--positive-tint); }
+  .candidate-for-review { margin-top: 12px; padding: 16px; border-radius: 6px; background: var(--positive-tint); }
+  .review-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+  .review-banner p { margin: 6px 0 0; }
+  .review-banner.attention, .proposal-status[data-stage='returned'] { background: var(--attention-tint); color: var(--attention-text); }
   details { margin-top: 14px; }
   summary { color: var(--link); font-weight: 650; cursor: pointer; margin-bottom: 12px; }
   .proposal-panel :global(.record-command) { max-width: 640px; margin-top: 14px; }
   .earlier-discussion { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; }
   .available-discussion { background: var(--positive-tint); }
   .earlier-discussion p { margin: 8px 0 0; }
+  .draft-provenance { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; }
+  .draft-provenance dt { color: var(--secondary); font-size: .875rem; }
+  .draft-provenance dd { margin: 4px 0 0; font-weight: 650; overflow-wrap: anywhere; }
+  @media (max-width: 760px) {
+    .proposal-heading { grid-template-columns: 1fr; }
+    .proposal-directory-header .proposal-stage { flex-direction: row; align-items: center; }
+  }
 </style>

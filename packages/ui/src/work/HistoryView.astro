@@ -3,30 +3,74 @@ import { sitePath } from '../../../contracts/src/site.ts';
 import type { readHistory } from '../../../knowledge/src/history.ts';
 import type { BookEdition } from '../../../knowledge/src/projection.ts';
 import WorkspaceLayout from './WorkspaceLayout.astro';
+import ProposedEdition from './ProposedEdition.astro';
+import { membershipDate } from './membership-labels.ts';
+import './book-actions.css';
 
-interface Props { edition: BookEdition; page: Awaited<ReturnType<typeof readHistory>> }
-const { edition, page } = Astro.props;
+interface Props { edition: BookEdition; page: Awaited<ReturnType<typeof readHistory>>; documentType?: string; capabilities?: string[] }
+const { edition, page, documentType = 'document', capabilities = [] } = Astro.props;
 const documentPath = sitePath('document', { documentId: edition.documentId });
+const strategyProgress = documentType === 'strategy' && capabilities.includes('progress:read');
+const candidate = !Astro.url.searchParams.has('cursor') && page.items.find(({ status, number }) => status === 'proposed' && number > edition.number);
+const numbers = new Map(page.items.map(({ id, number }) => [id, number]));
+const official = page.items.filter(({ effectiveAt }) => effectiveAt);
+const working = page.items.filter(({ effectiveAt }) => !effectiveAt);
 const next = page.nextCursor ? `${documentPath}?${new URLSearchParams({ tab: 'versions', cursor: page.nextCursor })}` : undefined;
+const replacements = new Map<string, string>();
+if (!next && !Astro.url.searchParams.has('cursor')) {
+  const adopted = page.items.filter(({ status, effectiveAt }) => effectiveAt && (status === 'in_force' || status === 'historical'));
+  adopted.sort((left, right) => Date.parse(left.effectiveAt!) - Date.parse(right.effectiveAt!));
+  for (const [index, item] of adopted.entries()) {
+    const replacedAt = adopted[index + 1]?.effectiveAt;
+    if (replacedAt) replacements.set(item.id, replacedAt);
+  }
+}
 ---
 <WorkspaceLayout title={`Version history · ${edition.title}`}>
-  <a href={documentPath}>← {edition.title}</a>
-  <h1>Version history</h1>
-  <ul class="history">
-    {page.items.map((item) => <li>
-      <div><h2><a href={item.path}>Version {item.number}</a></h2><p>{item.summary}</p></div>
-      <span>{item.status === 'in_force' ? 'In force' : item.status[0].toUpperCase() + item.status.slice(1)}</span>
-      {item.parentVersionId && <a href={`${item.path}?tab=changes`}>Compare</a>}
-    </li>)}
-  </ul>
+  <a class="back" href={sitePath('knowledge')}>← Knowledge</a>
+  <h1>{edition.title}</h1>
+  <p class="history-context">{documentType[0].toUpperCase() + documentType.slice(1)} · Version {edition.number}{edition.status === 'in_force' && ' in force'}</p>
+  <nav class="book-actions" aria-label="Edition view"><a href={documentPath}>Document</a><span aria-current="page">Versions</span>
+    {strategyProgress && <a href={sitePath('strategy-progress', { documentId: edition.documentId })}>Progress</a>}
+  </nav>
+  {candidate && <ProposedEdition {candidate} effectiveNumber={edition.number} />}
+  <section class="history" aria-labelledby="history-heading"><h2 id="history-heading">Version history</h2>
+    {!official.length && <p>No approved editions on this page.</p>}
+    {[official, working].map((group, index) => {
+      const draftList = index === 1;
+      const Group = draftList ? 'details' : 'div';
+      return group.length > 0 && <Group class:list={{ 'history-drafts': draftList }}>
+      {draftList && <summary>Draft and proposed editions</summary>}
+      <ul>{group.map((item) => <li>
+      <h3><a href={item.path}>Version {item.number}</a> <span class:list={['edition-state', item.status]}>{item.status === 'in_force' ? 'In force' : item.status[0].toUpperCase() + item.status.slice(1)}</span></h3>
+      {item.effectiveAt && <small>Effective <time datetime={item.effectiveAt}>{membershipDate(item.effectiveAt)}</time>
+        {replacements.has(item.id) && <> · Replaced <time datetime={replacements.get(item.id)!}>{membershipDate(replacements.get(item.id)!)}</time></>}
+      </small>}
+      <p>{item.summary}</p>
+      <div class="history-links">
+        {item.parentVersionId && <a href={`${item.path}?tab=changes`}>{numbers.has(item.parentVersionId) ? `Compare with v${numbers.get(item.parentVersionId)}` : 'Compare with previous edition'}</a>}
+        {item.decisionId && capabilities.includes('decisions:read') && <a href={sitePath('decision', { decisionId: item.decisionId })}>View adoption decision</a>}
+      </div>
+      </li>)}</ul></Group>;
+    })}
+  </section>
   {next && <a href={next}>More versions</a>}
 </WorkspaceLayout>
 
 <style>
-  h1 { font-size: clamp(2.2rem, 4vw, 3.5rem); margin-block: 16px; }
-  .history { padding: 0; list-style: none; border: 1px solid var(--divider); background: var(--surface); border-radius: 10px; }
-  li { display: flex; align-items: baseline; gap: 18px; min-width: 0; padding: 16px; border-bottom: 1px solid var(--divider); }
-  li:last-child { border: 0; }
-  li div { flex: 1; } h2 { margin: 0; font-size: 1.125rem; } p { margin: 8px 0 0; color: var(--secondary); }
-  @media (max-width: 620px) { li { flex-wrap: wrap; gap: 12px; } li div { flex-basis: 100%; } }
+  .back { font-size: .875rem; font-weight: 650; }
+  h1 { font-size: clamp(2.2rem, 4vw, 3.5rem); margin-block: 16px 8px; }
+  .history-context { margin: 0 0 16px; color: var(--secondary); }
+  .history { margin-block: 16px; padding: clamp(16px, 2.5vw, 24px); border: 1px solid var(--divider); background: var(--surface); border-radius: 10px; }
+  .history ul { margin: 12px 0 0; list-style: none; padding: 0; }
+  .history li { border-top: 1px solid var(--divider); padding: 16px 0 4px; }
+  h2, h3 { margin: 0; }
+  h3 { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; font-size: 1.25rem; }
+  small, p { color: var(--secondary); }
+  li p { margin-block: 6px; }
+  .edition-state { font: 650 .8rem/1.3 system-ui; padding: 4px 8px; background: var(--subtle); border-radius: 4px; }
+  .edition-state.in_force { background: var(--positive-tint); color: var(--link); }
+  .history-links { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: .875rem; font-weight: 650; margin-bottom: 10px; }
+  .history-drafts { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--divider); }
+  .history-drafts summary { color: var(--link); cursor: pointer; font-weight: 650; }
 </style>

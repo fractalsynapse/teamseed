@@ -1,16 +1,29 @@
 ---
-interface Props { state?: string; title: string; path: string; action: string; arrow?: boolean }
-const { state, title, path, action, arrow } = Astro.props;
+interface Props { state?: string; title: string; path: string; action: string; arrow?: boolean; sideAction?: boolean; tone?: 'positive' | 'attention' | 'neutral' }
+const { state, title, path, action, arrow, sideAction, tone = 'positive' } = Astro.props;
 ---
-<section class="participation-priority" aria-label={state ?? title}>
+<section class:list={['participation-priority', tone, { 'side-action': sideAction }]} aria-label={state ?? title}>
   <div>{state && <strong>{state}</strong>}<h2>{title}</h2><slot /></div>
-  <a href={path} class="primary-action">{action}{arrow && <span aria-hidden="true">→</span>}</a>
+  <a href={path} class={tone === 'neutral' ? 'secondary-action' : 'primary-action'}>{action}{arrow && <span aria-hidden="true">→</span>}</a>
 </section>
 
 <style>
-  .participation-priority { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: clamp(16px, 2.5vw, 24px); border-radius: 10px; background: var(--positive-tint); }
-  .primary-action span { margin-inline-start: 12px; }
+  .participation-priority { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: clamp(16px, 2.5vw, 24px); border-radius: 8px; background: var(--positive-tint); }
+  .attention { background: var(--attention-tint); }
+  .neutral { background: var(--surface); border: 1px solid var(--divider); }
+  a span { margin-inline-start: 12px; }
   strong { font-size: .875rem; color: var(--primary); }
   h2 { margin: 6px 0; }
   .participation-priority :global(p) { color: var(--secondary); margin: 4px 0 0; }
+  @media (min-width: 921px) {
+    .side-action { flex-wrap: nowrap; }
+    .side-action > div { min-width: 0; flex: 1; }
+    .side-action > a { flex-shrink: 0; max-width: 40%; }
+  }
+  @media (max-width: 760px) {
+    h2 { font-size: 1.375rem; letter-spacing: -.02em; }
+    .attention h2 { font-size: 1.3rem; }
+    .participation-priority :global(p) { font-size: .9375rem; line-height: 1.5; }
+    a { font-size: .875rem; }
+  }
 </style>

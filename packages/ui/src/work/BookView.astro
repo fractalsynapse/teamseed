@@ -3,6 +3,8 @@ import WorkspaceLayout from './WorkspaceLayout.astro';
 import { CopyCitation } from './CopyCitation';
 import EditionBody from './EditionBody.astro';
 import ProgressReports from './ProgressReports.astro';
+import ProposedEdition from './ProposedEdition.astro';
+import VotingPolicySummary from './VotingPolicySummary.astro';
 import './book-actions.css';
 import type { PassageTarget } from './ArgumentComposer.tsx';
 import { sitePath } from '../../../contracts/src/site.ts';
@@ -10,15 +12,19 @@ import { progressUpdatesPath } from '../../../contracts/src/progress-links.ts';
 import type { BookEdition } from '../../../knowledge/src/projection.ts';
 import type { ProgressUpdate } from '../../../progress/src/updates.ts';
 import type { Measure } from '../../../progress/src/measures.ts';
+import { membershipDate } from './membership-labels.ts';
 
 interface Props {
   edition: BookEdition; documentType?: string; current?: BookEdition | null; passageTargets?: PassageTarget[];
   publicationPath?: string; displayName?: string; capabilities?: string[];
-  exact?: boolean; showUpdates?: boolean;
+  exact?: boolean; showUpdates?: boolean; resumeDraftPath?: string;
+  proposed?: Pick<BookEdition, 'number' | 'path'>;
+  openBallot?: { path: string; candidateNumber: number };
   measures?: Pick<Measure, 'id' | 'title' | 'unit' | 'path'>[];
   reports?: { page?: { items: ProgressUpdate[]; nextCursor: string | null }; cited?: ProgressUpdate; missingCitation: boolean };
 }
-const { edition, documentType, current, passageTargets, publicationPath, displayName, capabilities, showUpdates, reports, exact, measures } = Astro.props;
+const { edition, documentType, current, passageTargets, publicationPath, displayName, capabilities, showUpdates, reports, exact, measures, proposed, openBallot,
+  resumeDraftPath } = Astro.props;
 const type = documentType ?? (edition.successCriterion ? 'Goal' : edition.measureTargets.length ? 'Strategy' : 'Governance book');
 const reportType = type.toLowerCase() === 'goal' ? 'goal' : type.toLowerCase() === 'strategy' ? 'strategy' : undefined;
 const updatesPath = reportType && (reportType === 'goal' || exact) && capabilities?.includes('progress:read')
@@ -27,48 +33,111 @@ const documentPath = exact ? edition.path : sitePath('document', { documentId: e
 const latest = !showUpdates && reportType === 'goal' ? reports?.page?.items[0] : undefined;
 const label = type[0].toUpperCase() + type.slice(1);
 const status = { in_force: 'In force', historical: 'Historical', adopted: 'Adopted', draft: 'Draft' }[edition.status] ?? edition.status;
-const date = edition.effectiveAt ? new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(edition.effectiveAt)) : null;
+const date = edition.effectiveAt ? membershipDate(edition.effectiveAt) : null;
 const parent = edition.ogsm?.parent;
 const children = edition.ogsm?.children ?? [];
-const otherLinks = edition.links.filter(({ path }) => path !== parent?.path && !children.some((child) => child.path === path));
+const otherLinks = edition.links.filter(({ relation, target, path }) =>
+  !((relation === 'serves_goal' || relation === 'serves_objective') && target.id === parent?.documentId) &&
+  !children.some((child) => child.path === path));
+const documentLabel = exact ? 'Full document' : 'Document';
+const goalOverview = !exact && reportType === 'goal' && edition.successCriterion;
+const shownChildren = children.length > 6 ? children.slice(0, 3) : children;
+const moreChildren = children.slice(shownChildren.length);
+const candidateReader = exact && edition.status === 'proposed';
+const effectivePolicy = exact && edition.status === 'in_force' ? edition.votingRules : undefined;
+const canReadPolicyAdmin = effectivePolicy && capabilities?.includes('policies:read');
+const editionStatus = `Version ${edition.number} · ${status}${date ? ` · Effective ${date}` : ''}`;
+const subject = candidateReader ? `Candidate v${edition.number}` : reportType === 'goal' && parent ? parent.title : editionStatus;
+const context = effectivePolicy ? `Fractal Synapse · Approved version ${edition.number}` : `${label} · ${subject}`;
+const exportStrategy = exact && reportType === 'strategy' && edition.status === 'in_force' && capabilities?.includes('knowledge:export')
+  ? `${sitePath('knowledge')}?${new URLSearchParams({ export: 'new', documentId: edition.documentId })}` : undefined;
 ---
 <WorkspaceLayout title={edition.title} {displayName} {capabilities}>
-  <a class="back" href={sitePath('knowledge')}>← Knowledge</a>
+  <a class="back" href={sitePath(canReadPolicyAdmin ? 'admin-policies' : 'knowledge')}>← {canReadPolicyAdmin ? 'Voting policy' : 'Knowledge'}</a>
   <header class="book-header">
     <div>
       <h1>{edition.title}</h1>
-      <p>{label} · Version {edition.number} · {status}</p>
+      <p>{context}</p>
     </div>
-    <CopyCitation citation={edition.citationUri} client:load />
+    {!showUpdates && !effectivePolicy && <div class="edition-heading-actions">
+      {openBallot && <a class="secondary-action" href={openBallot.path}>View ballot <span aria-hidden="true">→</span></a>}
+      {exportStrategy && <a class="secondary-action" href={exportStrategy}>Export this strategy</a>}
+      <CopyCitation citation={edition.citationUri} client:load />
+    </div>}
   </header>
-  <nav class="book-actions" aria-label="Edition view">
-    {showUpdates ? <a href={documentPath}>Full document</a> : <span aria-current="page">Full document</span>}
+  {effectivePolicy ? <>
+    <VotingPolicySummary title={`${edition.title} · v${edition.number}`} rules={effectivePolicy} inForce
+      stateLabel="Fractal Synapse’s single voting policy applies to every new ballot."
+      amendmentPath={capabilities?.includes('knowledge:draft') ? sitePath('document-revision', { documentId: edition.documentId }) : undefined}
+      sandboxPath={canReadPolicyAdmin && capabilities?.includes('policies:evaluate') ? `${sitePath('admin-policies')}#sample-electorate` : undefined} />
+    <details class="book-surface goal-text">
+      <summary>Full document</summary>
+      <CopyCitation citation={edition.citationUri} client:load />
+      <EditionBody edition={edition} {passageTargets} omitVotingRules />
+      <a href={`${sitePath('document', { documentId: edition.documentId })}?tab=versions`}>Version history</a>
+    </details>
+  </> : <>
+  {(!candidateReader || showUpdates) && <nav class="book-actions" aria-label="Edition view">
+    {showUpdates ? <a href={documentPath}>{documentLabel}</a> : <span aria-current="page">{documentLabel}</span>}
     {updatesPath && (showUpdates ? <span aria-current="page">Updates</span> : <a href={updatesPath}>Updates</a>)}
     <a href={`${sitePath('document', { documentId: edition.documentId })}?tab=versions`}>Versions</a>
     {type.toLowerCase() === 'strategy' && capabilities?.includes('progress:read') &&
       <a href={sitePath('strategy-progress', { documentId: edition.documentId })}>Progress</a>}
-    {(edition.parentVersionId || edition.status === 'draft') && <a href={`${edition.path}?tab=changes`}>Changes</a>}
+    {exact && (edition.parentVersionId || edition.status === 'draft') && <a href={`${edition.path}?tab=changes`}>Changes</a>}
+    {resumeDraftPath && <a href={resumeDraftPath}>Resume draft</a>}
     {edition.status === 'in_force' && capabilities?.includes('knowledge:draft') && <a href={sitePath('document-revision', { documentId: edition.documentId })}>Propose revision</a>}
-    {edition.status === 'in_force' && capabilities?.includes('knowledge:export') && <a href={`${sitePath('knowledge')}?${new URLSearchParams({ export: 'new', documentId: edition.documentId })}`}>Export this edition</a>}
     {publicationPath && <a href={publicationPath}>Preview public edition</a>}
-  </nav>
-  {current && current.id !== edition.id && <aside class="current-edition"><h2>Version {current.number} is in force</h2><a href={current.path}>Read the edition in force →</a></aside>}
+  </nav>}
+  {proposed && <ProposedEdition candidate={proposed} effectiveNumber={edition.number} ballotOpen={openBallot?.candidateNumber === proposed.number} />}
+  {current && current.id !== edition.id && !candidateReader && <aside class="current-edition"><h2>Version {current.number} is in force</h2>
+    {edition.status === 'historical' && current.effectiveAt && <p>Version {current.number} took effect {membershipDate(current.effectiveAt)}.</p>}
+    <a href={current.path}>Read the edition in force →</a>
+  </aside>}
+  {exact && edition.status === 'in_force' && date && edition.decisionId && capabilities?.includes('decisions:read') && <aside class="current-edition">
+    <h2>Version {edition.number} took effect {date}</h2>
+    <a href={sitePath('decision', { decisionId: edition.decisionId })}>View adoption decision <span aria-hidden="true">→</span></a>
+  </aside>}
   {showUpdates && reports ? <ProgressReports title={reportType === 'goal' ? 'Goal updates' : 'Strategy updates'} {reports} /> : <>
-  <section class="book-surface" aria-label="Document text">
-    <h2>{label} text</h2>
-    <p class="byline">Version {edition.number}{date && ` · Effective ${date}`}</p>
-    <EditionBody edition={edition} {passageTargets} {measures} />
-  </section>
-  {latest && <aside class="current-edition"><h2>Latest goal update</h2><a href={latest.path}>{latest.title}</a></aside>}
-  {(parent || children.length > 0 || otherLinks.length > 0) && <section class="book-surface related" aria-labelledby="related-heading">
-    <h2 id="related-heading">Related governance books</h2>
-    {parent && <p>Supports <a href={parent.path}>{parent.title}</a></p>}
-    {(children.length > 0 || otherLinks.length > 0) && <ul>
-      {children.map((child) => <li><a href={child.path}>{child.title}</a></li>)}
-      {otherLinks.map(({ relation, path, title }) => <li>{relation === 'governed_by' && 'Governed by '}
-        {relation === 'evidenced_by' && 'Supported by '}<a href={path}>{title}</a></li>)}
-    </ul>}
+  {goalOverview ? <section class="book-surface goal-criterion" aria-labelledby="goal-criterion-heading">
+    <h2 id="goal-criterion-heading">Success criterion</h2>
+    <p class="byline">Goal edition {edition.number} · {status}</p>
+    <p>{edition.successCriterion}</p>
+  </section> : <section class="book-surface" aria-label="Document text">
+    <h2>{candidateReader ? edition.title : `${label} text`}</h2>
+    <p class="byline">{candidateReader && 'Proposed · '}Version {edition.number}{date && ` · Effective ${date}`}</p>
+    {candidateReader && <nav class="book-actions candidate-actions" aria-label="Edition view">
+      <a href={`${edition.path}?tab=changes`}>Changes only</a><span aria-current="page">Full document</span>
+    </nav>}
+    <EditionBody edition={edition} {passageTargets} {measures} numbered={candidateReader} />
   </section>}
+  {latest && <aside class="current-edition goal-update">
+    <div><h2>{latest.title}</h2><p>{latest.note}</p></div><a class="secondary-action" href={latest.path}>Read goal updates <span aria-hidden="true">→</span></a>
+  </aside>}
+  {(parent || children.length > 0 || otherLinks.length > 0) && <section class="book-surface related" aria-labelledby="related-heading">
+    <h2 id="related-heading">Related governance documents</h2>
+    {parent && <p><a href={parent.path}>{parent.title}</a> · {parent.documentType === 'objective' ? 'Objective' : 'Goal'}</p>}
+    {[shownChildren, moreChildren].map((group, index) => {
+      const expanded = index > 0;
+      const Group = expanded ? 'details' : 'div';
+      const supporting = expanded ? [] : otherLinks;
+      return (group.length > 0 || supporting.length > 0) && <Group class:list={{ 'related-more': expanded }}>
+        {expanded && <summary>Show {group.length} more related documents</summary>}
+        <ul class="related-list">
+          {group.map((child) => <li><a href={child.path}>{child.title}</a>
+            {goalOverview && child.documentType === 'strategy' && capabilities?.includes('progress:read') && <> ·
+              <a href={sitePath('strategy-progress', { documentId: child.documentId })}>Strategy progress</a></>}
+          </li>)}
+          {supporting.map(({ relation, path, title }) => <li>{relation === 'governed_by' && 'Governed by '}
+            {relation === 'evidenced_by' && 'Supported by '}<a href={path}>{title}</a></li>)}
+        </ul>
+      </Group>;
+    })}
+  </section>}
+  {goalOverview && edition.bodyMarkdown.trim() && <details class="book-surface goal-text">
+    <summary>Goal text</summary>
+    <EditionBody edition={edition} {passageTargets} {measures} omitCriterion />
+  </details>}
+  </>}
   </>}
 </WorkspaceLayout>
 
@@ -80,10 +149,23 @@ const otherLinks = edition.links.filter(({ path }) => path !== parent?.path && !
   .book-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
   .book-header p, .byline { color: var(--secondary); margin: 8px 0 16px; }
   .book-header :global([role='status']) { display: block; font-size: .875rem; overflow-wrap: anywhere; }
+  .edition-heading-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+  .edition-heading-actions a { font-size: .875rem; }
+  .candidate-actions { margin-bottom: 16px; }
   .book-surface, .current-edition { padding: clamp(16px, 2.2vw, 24px); margin-block: 16px; border-radius: 10px; }
   .book-surface { border: 1px solid var(--divider); background: var(--surface); }
   .current-edition { background: var(--positive-tint); }
   .current-edition h2 { margin-bottom: 8px; }
+  .current-edition p { color: var(--secondary); line-height: 1.55; }
+  .current-edition a span { margin-inline-start: 8px; }
+  .goal-criterion p:last-child, .goal-update p { margin-bottom: 0; }
+  .goal-update { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 18px; }
+  .goal-update > div { flex: 1 1 26rem; }
+  .goal-text summary { font-weight: 650; cursor: pointer; }
+  .goal-text[open] summary { margin-bottom: 16px; }
+  .related-list { list-style: none; margin-bottom: 0; padding: 0; }
+  .related-list li { border-top: 1px solid var(--divider); padding-block: 10px; }
+  .related-more summary { cursor: pointer; color: var(--link); font-weight: 650; margin-top: 8px; }
   @media (max-width: 800px) {
     .book-header { display: block; margin-bottom: 12px; }
   }

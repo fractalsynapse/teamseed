@@ -37,6 +37,12 @@ export const localSignInGateway = {
     const app = new Hono();
     const callback = new URL(returnPath, config.origin);
     const cookies = { path: '/', secure: config.origin.protocol === 'https:', httpOnly: true, sameSite: 'Lax' as const };
+    function providerRecovery(destination?: string) {
+      const query = new URLSearchParams({ issue: 'provider' });
+      const resume = safeResume(destination, config.origin);
+      if (resume !== sitePath('workspace')) query.set('continue', resume);
+      return `${signInPath}?${query}`;
+    }
 
     async function startProvider(c: HonoContext, input: {
       provider: IdentityProvider; destination: string; recover?: boolean; logoutHint?: string;
@@ -88,7 +94,7 @@ export const localSignInGateway = {
             linkParticipantId: linkSession.participantId, linkSessionProof: linkSession.csrfToken, ...configuration });
         } catch { return c.redirect(`${adminIdentityPath}?test=unavailable`); }
       }
-      if (provider === 'platfolio' && !await brokerAvailable(ctx.teamseedPool, config)) return c.redirect(`${signInPath}?issue=provider`);
+      if (provider === 'platfolio' && !await brokerAvailable(ctx.teamseedPool, config)) return c.redirect(providerRecovery(c.req.query('continue')));
       const link = requestedLink && linkSession ? await consumeLinkIntent(ctx.teamseedPool, {
         id: requestedLink, participantId: linkSession.participantId, provider, sessionProof: linkSession.csrfToken,
       }) : undefined;
@@ -135,7 +141,7 @@ export const localSignInGateway = {
           if (tokens.id_token) await sessions.updateProviderLogoutHint(c.req.raw, tokens.id_token);
           return c.redirect(`${adminIdentityPath}?test=${saved && passed ? 'passed' : 'failed'}`, 303);
         }
-        if (intent.provider === 'platfolio' && !await brokerAvailable(ctx.teamseedPool, config)) return c.redirect(`${signInPath}?issue=provider`, 303);
+        if (intent.provider === 'platfolio' && !await brokerAvailable(ctx.teamseedPool, config)) return c.redirect(providerRecovery(intent.destination), 303);
         if (intent.recoveryId && current) {
           const actor = await ctx.teamseedPrincipals.api(c.req.raw);
           const now = new Date();

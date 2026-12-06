@@ -30,7 +30,7 @@ export function ScheduleBallot({ endpoint, csrf, preview, back }: {
     {scheduled && <label>Voting opens<input name="opensAt" type="datetime-local" required /></label>}
     <label>Voting closes<input name="closesAt" type="datetime-local" required /></label>
     {scheduledEffect && <label>Effective if adopted<input name="effectiveAt" type="datetime-local" required /></label>}
-    <p>Confirming pins the candidate and the policy edition shown above.</p>
+    <p>Confirming pins the candidate and the cooperative voting policy shown in this review.</p>
     {error && <p role="alert">{error} <a href={window.location.pathname + window.location.search}>Refresh preview</a></p>}
     <div className="command-actions">
       <button type="submit" className="primary-action" disabled={busy}>{scheduled ? 'Schedule ballot' : 'Open ballot'}</button>

@@ -1,6 +1,7 @@
 ---
 import WorkspaceLayout from '../../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
-import { PublicationSourceForm, PublicationEdition } from '../../../../../../../packages/ui/src/work/PublicationControls.tsx';
+import { PublicationSourceForm, WithdrawPublication } from '../../../../../../../packages/ui/src/work/PublicationControls.tsx';
+import PublicationRecords from '../../../../../../../packages/ui/src/work/PublicationRecords.astro';
 import { membershipTime } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
 import ParticipationPriority from '../../../../../../../packages/ui/src/work/ParticipationPriority.astro';
 import '../../../../../../../packages/ui/src/work/publication-controls.css';
@@ -10,7 +11,7 @@ import { csrfForRequest } from '../../../../../../../packages/access/src/browser
 import type { listPublications } from '../../../../../../../packages/publication/src/publication-writes.ts';
 import { workspaceEntry } from '../../../../workspace-entry.ts';
 import { apiEndpoint, fetchOperation } from '../../../../api-client.ts';
-import { loadPublicationChoices, loadPublicationPriority, loadWithdrawalHistory, publicationSourcePath, sourceFromSearch } from '../../../../publication-client.ts';
+import { loadPublicationChoices, loadPublicationPriority, loadPublicationHistory, publicationSourcePath, readPublicationEdition, sourceFromSearch } from '../../../../publication-client.ts';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const entry = await workspaceEntry(Astro.request, Astro.url);
@@ -23,27 +24,52 @@ if (cursor) listing.set('cursor', cursor);
 const response = await fetchOperation(Astro.request, 'listPublications', {}, listing);
 if (!response.ok) return Astro.rewrite('/404');
 const publications: Awaited<ReturnType<typeof listPublications>> = await response.json();
-const choosing = query.has('source') || Boolean(sourceFromSearch(query));
-const withdrawalId = !choosing && query.get('withdrawn');
-const withdrawalView = withdrawalId ? await loadWithdrawalHistory(Astro.request, withdrawalId, cursor ? undefined : publications) : undefined;
-const withdrawal = withdrawalView?.withdrawal;
-const publishedItems = withdrawalView?.history ?? publications.items;
+const source = sourceFromSearch(query);
+const choosing = query.has('source') || Boolean(source);
+const manage = !choosing && query.get('manage') === '1';
+const selection = choosing ? null : query.get('withdrawn') ?? query.get('withdraw') ?? query.get('record');
+const canWithdraw = entry.account.capabilities.includes('publication:withdraw');
+const withdrawing = selection !== null && query.get('withdraw') === selection && !query.has('withdrawn');
+if (withdrawing && !canWithdraw) return Astro.rewrite('/404');
+const series = selection ? await loadPublicationHistory(Astro.request, selection, cursor ? undefined : publications) : undefined;
+if (selection && !series) return Astro.rewrite('/404');
+const selected = series?.selected;
+const records = series?.history ?? publications.items;
+const withdrawal = selected?.withdrawnAt && query.has('withdrawn') ? selected : undefined;
+if ((withdrawing && selected?.state !== 'published') || (!choosing && query.has('withdrawn') && !withdrawal)) {
+  return Astro.rewrite('/404');
+}
 const withdrawalNumber = withdrawal?.edition.editionNumber;
-const priority = !choosing && !withdrawal ? await loadPublicationPriority(Astro.request, publications.items) : null;
+const currentAddressUnavailable = withdrawal?.source.kind === 'document' &&
+  !records.some((record) => record.publicSeriesState === 'current');
+const priority = !choosing && !selected && !manage ? await loadPublicationPriority(Astro.request, publications.items) : null;
 const { choices, pinned, nextCursor } = choosing ? await loadPublicationChoices(Astro.request, query, publications.items) : { choices: [] };
 const csrf = csrfForRequest(Astro.request) ?? '';
 const root = sitePath('admin-publications');
-const sourceKind = query.get('source') === 'decision' ? 'decision' : 'document';
+const sourceKind = source?.kind ?? (query.get('source') === 'decision' ? 'decision' : 'document');
+const prior = withdrawing ? records.slice(records.findIndex(({ id }) => id === selection) + 1)
+  .find(({ state, edition }) => state === 'published' && edition.editionNumber !== null) : undefined;
+const earlier = prior ? { label: `Earlier edition ${prior.edition.editionNumber}`, path: prior.edition.editionPath } : undefined;
+const officialEdition = withdrawing && selected?.source.kind === 'document' ? await readPublicationEdition(Astro.request, selected.source) : undefined;
+const official = officialEdition && selected ? {
+  heading: selected.edition.documentType === 'strategy' ? 'Official strategy' : 'Official document',
+  label: `Version ${officialEdition.number}${officialEdition.status === 'in_force' ? ' in force' : ''}`,
+  path: officialEdition.path,
+} : undefined;
 const review = query.get('review');
 const previewLink = sitePath('publication-preview', { previewId: 'preview-placeholder' }) +
   (pinned && (review === 'again' || review === 'projection') ? `?review=${review}` : '');
+const publicPaths = { decision: sitePath('public-edition', { slug: 'slug-placeholder' }),
+  document: sitePath('public-version', { slug: 'slug-placeholder', versionId: 'version-placeholder' }) };
 ---
 <WorkspaceLayout title="Publications" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
-  <a href={sitePath('administration')}>← Administration</a>
-  <h1 class="publication-heading">Publications</h1>
+  <header class="list-header">
+    <a href={sitePath('administration')}>← Administration</a>
+    <h1 class="publication-heading">Publications</h1>
+  </header>
   {withdrawal?.withdrawnAt && !choosing ? <section class="preview-status ready" role="status">
-    <div><h2>Public edition{withdrawalNumber == null ? '' : ` ${withdrawalNumber}`} withdrawn.</h2>
-      <p>Recorded <time datetime={withdrawal.withdrawnAt}>{membershipTime(withdrawal.withdrawnAt)}</time>. The exact public link is unavailable.</p></div>
+    <div><h2>Public edition{withdrawalNumber == null ? '' : ` ${withdrawalNumber}`} withdrawn</h2>
+      <p>Recorded <time datetime={withdrawal.withdrawnAt}>{membershipTime(withdrawal.withdrawnAt)}</time>. {currentAddressUnavailable ? 'The book’s current public address is unavailable.' : 'The exact public link is unavailable.'}</p></div>
     <a class="secondary-action" href={publicationSourcePath(withdrawal.source)}>
       {withdrawal.source.kind === 'document' ? `Open official edition${withdrawalNumber == null ? '' : ` v${withdrawalNumber}`}` : 'Open official decision'}
       <span aria-hidden="true">→</span>
@@ -54,54 +80,26 @@ const previewLink = sitePath('publication-preview', { previewId: 'preview-placeh
       <p>In force since <time datetime={priority.edition.effectiveAt}>{membershipTime(priority.edition.effectiveAt)}</time>.
         {priority.previousNumber !== null && ` The current public edition is v${priority.previousNumber}.`}</p>
     </ParticipationPriority>
-  </div> : !choosing && <p class="publication-summary">See which editions are available on the public site.</p>}
-  {choosing ? <section class="publication-panel" aria-labelledby="source">
-    <h2 id="source">Select an exact source</h2>
-    {!pinned && <nav aria-label="Publication source">
-      <a href={`${root}?source=document`} aria-current={sourceKind === 'document' ? 'page' : undefined}>Documents</a>
-      <a href={`${root}?source=decision`} aria-current={sourceKind === 'decision' ? 'page' : undefined}>Decisions</a>
-    </nav>}
-    {choices.length ? <PublicationSourceForm client:load {csrf} {choices} {pinned} endpoint={apiEndpoint('createPublicationPreview')}
-      {previewLink} />
-      : <p>No eligible source is available here.</p>}
-    {nextCursor && <a href={`${root}?${new URLSearchParams({ source: sourceKind, sourceCursor: nextCursor })}`}>More sources</a>}
-    <a href={root}>Back to publications</a>
-  </section> : <section class:list={['publication-panel', { 'publication-history': withdrawal }]} aria-labelledby="editions">
-    <header><div><h2 id="editions">{withdrawal ? 'Publication records' : 'Published editions'}</h2>
-      <p>{withdrawal?.edition.title ?? 'Each title opens the exact edition a visitor can cite.'}</p></div>
-      <a href={`${root}?source=document`} class="secondary-action">New preview</a></header>
-    {publishedItems.length ? <ul>{publishedItems.map((record) => <li>
-      <PublicationEdition client:load {record} {csrf} showEditionTitle={Boolean(withdrawal)} endpoint={entry.account?.capabilities.includes('publication:withdraw')
-        ? expandPath(apiEndpoint('withdrawEdition'), { publicationId: record.id }) : undefined} />
-    </li>)}</ul> : <p>No operator publications yet.</p>}
-    {!withdrawal && (cursor || publications.nextCursor) && <nav aria-label="Publication pages">
-      {cursor && <a href={root}>First page</a>}
-      {publications.nextCursor && <a href={`${root}?${new URLSearchParams({ cursor: publications.nextCursor })}`}>Next page</a>}
-    </nav>}
-  </section>}
+  </div> : !choosing && !selected && !manage && <p class="publication-summary">See which editions are available on the public site.</p>}
+  {choosing ? <PublicationSourceForm client:load {csrf} {choices} {pinned} {sourceKind} {root} {publicPaths}
+    nextPath={nextCursor ? `${root}?${new URLSearchParams({ source: sourceKind, sourceCursor: nextCursor })}` : undefined}
+    endpoint={apiEndpoint('createPublicationPreview')} {previewLink} />
+  : withdrawing && selected ? <WithdrawPublication client:load record={selected} {csrf} {root}
+    endpoint={expandPath(apiEndpoint('withdrawEdition'), { publicationId: selected.id })}
+    keepPath={`${root}?${new URLSearchParams({ record: selected.id })}`} {earlier} {official} />
+  : <PublicationRecords {records} {selected} {root} {manage} {canWithdraw} {cursor} nextCursor={publications.nextCursor}
+    showPreview={Boolean(selected || priority || manage)} />}
 </WorkspaceLayout>
 
 <style>
-  .publication-panel { border: 1px solid var(--divider); border-radius: 10px; padding: clamp(16px, 3vw, 30px); background: var(--surface); margin-bottom: 20px; }
-  .publication-panel h2, .publication-panel :global(h3) { margin-block: 0 8px; }
-  .publication-panel header { display: flex; justify-content: space-between; align-items: start; gap: 12px; flex-wrap: wrap; }
-  .publication-panel header p { margin: 0; }
-  .preview-status > .secondary-action { gap: 12px; }
-  @media (max-width: 620px) {
-    .publication-history header { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
-    .publication-history header > a { max-inline-size: 112px; }
-  }
-  .publication-panel nav { display: flex; flex-wrap: wrap; gap: 16px; }
-  .publication-panel a[aria-current] { font-weight: 700; }
-  .publication-panel ul { padding: 0; list-style: none; }
-  .publication-panel li { border-top: 1px solid var(--divider); padding-block: 15px; }
+  .list-header { margin-bottom: 22px; }
+  .list-header a { font-size: .875rem; font-weight: 650; }
+  .list-header h1 { margin: 12px 0 0; }
+  .publication-summary { margin: -5px 0 16px; color: var(--secondary); font-size: .9375rem; }
   .publication-priority { margin-bottom: 16px; }
-  :is(.publication-summary, .publication-priority):has(+ .publication-panel :global(.withdraw-review)) { display: none; }
-  .publication-panel:has(:global(.withdraw-review)) { padding: 0; background: transparent; border: 0; }
-  .publication-panel:has(:global(.withdraw-review)) > :is(header, nav),
-  .publication-panel:has(:global(.withdraw-review)) li:not(:has(:global(.withdraw-review))) { display: none; }
-  .publication-panel:has(:global(.withdraw-review)) li { padding: 0; border: 0; }
-  .publication-summary, .publication-panel :global(p) { color: var(--secondary); }
-  .publication-panel :global(code) { overflow-wrap: anywhere; }
-  .publication-panel :global(summary) { margin-top: 8px; color: var(--link); cursor: pointer; width: fit-content; padding-block: 8px; }
+  .preview-status > .secondary-action { gap: 12px; }
+  @media (max-width: 800px) {
+    .list-header { margin-bottom: 14px; padding-top: 8px; }
+    .list-header h1 { margin-top: 19px; font-size: 2.25rem; }
+  }
 </style>

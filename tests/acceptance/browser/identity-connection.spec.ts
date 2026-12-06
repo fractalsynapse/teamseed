@@ -34,7 +34,7 @@ test('a live broker test can verify a configuration and restore it after disabli
   expect((await (await page.request.get(connections)).json()).items[0]).toEqual(connection);
   await page.goto('/work/admin/identity');
   async function verify(target: Page) {
-    await target.getByRole('link', { name: 'Test sign-in' }).click();
+    await target.getByRole('link', { name: /^(Run )?test sign-in$/i }).click();
     await expect(target).toHaveURL(/\/realms\/platfolio-local\//);
     const password = target.getByLabel('Password', { exact: true });
     await expect(password).toBeVisible();
@@ -45,21 +45,23 @@ test('a live broker test can verify a configuration and restore it after disabli
     await target.getByRole('button', { name: 'Sign In' }).click();
     await expect(target.getByText('Broker test passed.', { exact: false })).toBeVisible();
     await target.getByRole('button', { name: 'Verify connection' }).click();
-    await expect(target.getByText('verified', { exact: true })).toBeVisible();
+    await expect(target.getByText('Verified', { exact: true })).toBeVisible();
   }
   await verify(page);
-  await page.getByText('Disable connection', { exact: true }).click();
+  await page.getByRole('link', { name: 'Disable connection', exact: true }).click();
   await page.getByLabel('Reason for disabling').fill('Verify that the staged broker is withdrawn.');
   await page.getByRole('button', { name: 'Disable Platfolio sign-in' }).click();
-  await expect(page.getByText('disabled', { exact: true })).toBeVisible();
+  await expect(page.getByText('Disabled', { exact: true })).toBeVisible();
   const visitor = await browser.newPage({ baseURL: origin });
   try {
     await visitor.goto('/sign-in');
     await expect(visitor.getByRole('link', { name: 'Continue with Platfolio', exact: true })).toHaveCount(0);
     await expect(visitor.getByRole('link', { name: 'Use your Teamseed account', exact: true })).toBeVisible();
-    await visitor.goto('/sign-in?provider=platfolio');
+    await visitor.goto('/sign-in?provider=platfolio&continue=%2Fwork%2Fknowledge');
     await expect(visitor.getByRole('heading', { name: 'Platfolio sign-in is unavailable' })).toBeVisible();
-    await visitor.getByRole('link', { name: 'Get help with account access' }).click();
+    const recovery = visitor.getByRole('link', { name: 'Get help with account access' });
+    await expect(recovery).toHaveAttribute('href', '/sign-in/recovery?continue=%2Fwork%2Fknowledge&linked=1');
+    await recovery.click();
     await expect(visitor.getByRole('heading', { name: 'Recover access to a linked account' })).toBeVisible();
   } finally {
     await visitor.close();

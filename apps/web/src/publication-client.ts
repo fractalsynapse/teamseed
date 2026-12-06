@@ -25,12 +25,11 @@ export function sourceFromSearch(query: URLSearchParams): PublicationSource | un
 
 type PublicationPage = { items: PublicationListEntry[]; nextCursor: string | null };
 
-export async function loadWithdrawalHistory(request: Request, id: string, first?: PublicationPage) {
+export async function loadPublicationHistory(request: Request, id: string, first?: PublicationPage) {
   let history: PublicationListEntry[] = [];
   let published = first;
-  let withdrawal: PublicationListEntry | undefined;
+  let selected: PublicationListEntry | undefined;
   let cursor: string | undefined;
-  const sourceKey = (source: PublicationSource) => source.kind === 'document' ? source.documentId : source.decisionId;
 
   do {
     if (!published) {
@@ -40,15 +39,17 @@ export async function loadWithdrawalHistory(request: Request, id: string, first?
       published = await response.json() as PublicationPage;
     }
     history.push(...published.items);
-    withdrawal ??= published.items.find((record) => record.id === id && record.withdrawnAt);
-    if (withdrawal) {
-      const { source } = withdrawal;
-      history = history.filter((record) => record.source.kind === source.kind && sourceKey(record.source) === sourceKey(source));
-    }
+    selected ??= published.items.find((record) => record.id === id);
+    if (selected) history = history.filter((record) => record.edition.slug === selected?.edition.slug);
     cursor = published.nextCursor ?? undefined;
     published = undefined;
   } while (cursor);
-  return withdrawal ? { withdrawal, history } : undefined;
+  return selected ? { selected, history } : undefined;
+}
+
+export async function readPublicationEdition(request: Request, source: Extract<PublicationSource, { kind: 'document' }>) {
+  const response = await fetchOperation(request, 'getDocumentVersion', { documentId: source.documentId, versionId: source.versionId });
+  return response.ok ? await response.json() as BookEdition : undefined;
 }
 
 type Choice = { source: PublicationSource; label: string; slug: string };
@@ -68,10 +69,8 @@ export async function loadPublicationPriority(request: Request, publications: Pu
       current.delete(id);
       if (visibility !== 'organization' || !effectiveVersionId || published.edition.versionId === effectiveVersionId) continue;
       const source = { kind: 'document' as const, documentId: id, versionId: effectiveVersionId };
-      const result = await fetchOperation(request, 'getDocumentVersion', { documentId: id, versionId: effectiveVersionId });
-      if (!result.ok) continue;
-      const edition: BookEdition = await result.json();
-      if (edition.status === 'in_force' && edition.effectiveAt) {
+      const edition = await readPublicationEdition(request, source);
+      if (edition?.status === 'in_force' && edition.effectiveAt) {
         return { edition, previousNumber: published.edition.editionNumber, path: publicationStart(source, published.edition.slug) };
       }
     }
@@ -100,15 +99,13 @@ export async function loadPublicationChoices(request: Request, query: URLSearchP
     const response = await fetchOperation(request, 'getDocumentVersion', { documentId: decision.documentId, versionId: decision.candidateVersionId });
     if (!response.ok) return [];
     const edition: BookEdition = await response.json();
-    const title = `${edition.title} decision`;
-    return [choice({ kind: 'decision', decisionId: decision.id }, `${title} · v${edition.number} · ${decision.decidedAt.slice(0, 10)}`, title)];
+    const title = `${edition.title} v${edition.number} decision`;
+    return [choice({ kind: 'decision', decisionId: decision.id }, `${edition.title} v${edition.number} · ${decision.outcome === 'adopted' ? 'Adoption decision' : 'Recorded decision'}`, title)];
   }
 
   if (pinned?.kind === 'document') {
-    const response = await fetchOperation(request, 'getDocumentVersion', { documentId: pinned.documentId, versionId: pinned.versionId });
-    if (!response.ok) return { choices: [], pinned: true };
-    const edition: BookEdition = await response.json();
-    return { choices: [choice(pinned, `${edition.title} · Version ${edition.number}`, edition.title)], pinned: true };
+    const edition = await readPublicationEdition(request, pinned);
+    return { choices: edition ? [choice(pinned, `${edition.title} · Edition ${edition.number}`, edition.title)] : [], pinned: true };
   }
   if (pinned?.kind === 'decision') {
     const response = await fetchOperation(request, 'getDecision', { decisionId: pinned.decisionId });
@@ -116,18 +113,30 @@ export async function loadPublicationChoices(request: Request, query: URLSearchP
   }
 
   const sourceKind = query.get('source') === 'decision' ? 'decision' : 'document';
-  const page = new URLSearchParams({ limit: '35' });
+  const operation = sourceKind === 'decision' ? 'listDecisions' : 'listDocuments';
+  const page = new URLSearchParams({ limit: '12' });
   const cursor = query.get('sourceCursor');
   if (cursor) page.set('cursor', cursor);
-  if (sourceKind === 'decision') {
-    const response = await fetchOperation(request, 'listDecisions', {}, page);
-    const records: Awaited<ReturnType<typeof listDecisions>> = response.ok ? await response.json() : { items: [], nextCursor: null };
-    const choices = (await Promise.all(records.items.filter(({ mode }) => mode === 'binding').map(readDecision))).flat();
-    return { choices, nextCursor: records.nextCursor };
+  for (;;) {
+    const response = await fetchOperation(request, operation, {}, page);
+    if (!response.ok) return { choices: [], nextCursor: null };
+    let choices: Choice[];
+    let nextCursor: string | null;
+    if (sourceKind === 'decision') {
+      const records: Awaited<ReturnType<typeof listDecisions>> = await response.json();
+      choices = (await Promise.all(records.items.filter(({ mode }) => mode === 'binding').map(readDecision))).flat();
+      nextCursor = records.nextCursor;
+    } else {
+      const records: DocumentPage = await response.json();
+      choices = (await Promise.all(records.items.flatMap(({ id, visibility, effectiveVersionId }) => effectiveVersionId && visibility === 'organization'
+        ? [{ kind: 'document' as const, documentId: id, versionId: effectiveVersionId }] : []).map(async (source) => {
+        const edition = await readPublicationEdition(request, source);
+        return edition ? [choice(source, `${edition.title} · Edition ${edition.number}`, edition.title)] : [];
+      }))).flat();
+      nextCursor = records.nextCursor;
+    }
+    if (choices.length || !nextCursor) return { choices, nextCursor };
+    // Private drafts and sandbox decisions can fill an entire page of the underlying list.
+    page.set('cursor', nextCursor);
   }
-  const response = await fetchOperation(request, 'listDocuments', {}, page);
-  const records: DocumentPage = response.ok ? await response.json() : { items: [], nextCursor: null };
-  const choices = records.items.flatMap(({ id, title, visibility, effectiveVersionId }) => effectiveVersionId && visibility === 'organization'
-    ? [choice({ kind: 'document', documentId: id, versionId: effectiveVersionId }, title, title)] : []);
-  return { choices, nextCursor: records.nextCursor };
 }

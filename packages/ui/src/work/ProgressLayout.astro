@@ -7,7 +7,7 @@ interface Props { title: string; displayName?: string; capabilities: string[]; s
 const { title, displayName, capabilities, section } = Astro.props;
 ---
 <WorkspaceLayout {title} {displayName} {capabilities}>
-  <div class="progress-page">
+  <div class:list={['progress-page', { 'progress-directory': Boolean(section) }]}>
     <slot name="before" />
     <h1>{title}</h1>
     <slot name="summary" />

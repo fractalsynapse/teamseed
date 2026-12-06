@@ -5,13 +5,14 @@ import CorporateWordmark from './CorporateWordmark.astro';
 import PageFrame from '../PageFrame.astro';
 import './editorial.css';
 
-const { title } = Astro.props;
+interface Props { title: string; section?: string }
+const { title, section } = Astro.props;
 const currentPath = Astro.url.pathname;
 ---
 <PageFrame title={title}>
     <header class="public-header frame">
       <CorporateWordmark />
-      <PrimaryNavigation items={publicPageLinks} currentPath={currentPath} label="Primary" client:load />
+      <PrimaryNavigation items={publicPageLinks} currentPath={currentPath} {section} label="Primary" client:load />
       <a href={sitePath('sign-in')} class="sign-in">Sign in</a>
     </header>
     <main id="main" class="frame"><slot /></main>
@@ -28,7 +29,9 @@ const currentPath = Astro.url.pathname;
   .public-footer { padding-block: 32px; border-top: 1px solid var(--divider); }
   .public-navigation { display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: .875rem; }
   .public-header .public-navigation a { color: var(--text); text-decoration: none; font-weight: 600; }
-  .public-header .public-navigation a:hover, .public-navigation a[aria-current='page'] { text-decoration: underline; }
+  .public-header .public-navigation a:hover { text-decoration: underline; }
+  .public-header .public-navigation a[aria-current] { color: var(--link); text-decoration: none; position: relative; }
+  .public-header .public-navigation a[aria-current]::after { content: ''; position: absolute; inset: auto 0 3px; height: 2px; background: currentColor; }
   .sign-in { display: grid; place-items: center; min-height: 44px; padding: 0 16px; color: var(--link); border: 1px solid; border-radius: 6px; background: var(--surface); text-decoration: none; font-weight: 650; white-space: nowrap; }
   @media (max-width: 800px) {
     .frame { width: calc(100% - 32px); }
@@ -38,5 +41,8 @@ const currentPath = Astro.url.pathname;
     .public-navigation { gap: 4px 10px; font-size: .75rem; }
     .public-navigation a { display: inline-flex; align-items: center; min-height: 32px; }
     .public-footer { display: grid; justify-content: start; gap: 8px; padding-block: 24px; }
+  }
+  @media (min-width: 801px) {
+    .public-header .public-navigation a[aria-current]::after { bottom: -6px; }
   }
 </style>

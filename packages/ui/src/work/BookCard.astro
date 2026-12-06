@@ -1,13 +1,16 @@
 ---
 import type { LibraryPage } from '../../../knowledge/src/library.ts';
 
-interface Props { item: LibraryPage['items'][number] }
-const { item } = Astro.props;
+interface Props { item: LibraryPage['items'][number]; team?: string }
+const { item, team } = Astro.props;
+const edition = item.listedEdition;
+const status = { draft: 'Draft', proposed: 'Proposed', adopted: 'Adopted', in_force: 'in force', historical: 'Earlier edition' };
 const label = item.type === 'bylaw' ? 'Bylaws' : item.type[0].toUpperCase() + item.type.slice(1);
 ---
 <article class="book-card">
-  <span>{label}</span>
+  <span>{label}{team && ` · ${team}`}</span>
   <h3><a href={item.path}>{item.title}</a></h3>
+  {edition && <p class="book-edition">v{edition.number}{edition.status === 'in_force' ? ' ' : ' · '}{status[edition.status]}</p>}
   {item.ogsmParent && <div class="parent">
     <span>{item.ogsmParent.documentType === 'objective' ? 'Objective' : 'Goal'}</span>
     <a href={item.ogsmParent.path}>{item.ogsmParent.title}</a>
@@ -17,7 +20,8 @@ const label = item.type === 'bylaw' ? 'Bylaws' : item.type[0].toUpperCase() + it
 <style>
   .book-card { min-height: 112px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--divider); border-inline-start: 3px solid #a5c1aa; border-radius: 8px; display: flex; flex-direction: column; overflow-wrap: anywhere; }
   .book-card span { color: var(--secondary); font-size: .875rem; }
-  h3 { margin: 6px 0 12px; font-size: 1.15rem; }
+  h3 { margin: 6px 0 8px; font-size: 1.15rem; }
+  .book-edition { color: var(--secondary); font-size: .875rem; margin: 0 0 10px; }
   .parent { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--divider); display: grid; gap: 4px; font-size: .875rem; font-weight: 650; }
   .parent span { font-size: .8rem; font-weight: 450; }
 </style>

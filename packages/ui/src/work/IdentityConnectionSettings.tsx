@@ -13,7 +13,7 @@ export function IdentityConnectionSettings({ options, current, expectedRevision,
   const option = options[selected];
   if (!option) return <><p>No editable HTTPS broker configuration is provisioned for this deployment.</p>
     <a href={cancel}>Back to identity connections</a></>;
-  const issuers = [...new Map(options.map(({ issuer, issuerLabel }) => [issuer, issuerLabel]))];
+  const issuers = [...new Set(options.map(({ issuer }) => issuer))];
   return <form className="record-command" onSubmit={(event) => {
     event.preventDefault();
     const { issuer, clientId, credentialRef } = option;
@@ -23,7 +23,7 @@ export function IdentityConnectionSettings({ options, current, expectedRevision,
       const issuer = event.target.value;
       setSelected(options.findIndex((item) => item.issuer === issuer));
     }}>
-      {issuers.map(([issuer, label]) => <option key={issuer} value={issuer}>{label} · {issuer}</option>)}
+      {issuers.map((issuer) => <option key={issuer} value={issuer}>{issuer}</option>)}
     </select></label>
     <label>Client ID <input readOnly value={option.clientId} /></label>
     <label>Provisioned credential <select value={selected} onChange={(event) => setSelected(Number(event.target.value))}>

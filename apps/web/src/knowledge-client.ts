@@ -1,6 +1,7 @@
 import { proposalDiscussionPath, sitePath } from '../../../packages/contracts/src/site.ts';
 import type { BookEdition } from '../../../packages/knowledge/src/projection.ts';
 import type { compareEditions } from '../../../packages/knowledge/src/history.ts';
+import type { getBallot } from '../../../packages/governance/src/ballot-detail.ts';
 import type { listProposals } from '../../../packages/governance/src/proposal-lists.ts';
 import { fetchOperation } from './api-client.ts';
 
@@ -11,8 +12,9 @@ export type Detail = {
   ogsm?: BookEdition['ogsm'];
 };
 
-export async function loadEditionComparison(request: Request, edition: Pick<BookEdition, 'documentId' | 'id'>) {
-  const response = await fetchOperation(request, 'compareDocumentVersions', { documentId: edition.documentId, versionId: edition.id });
+export async function loadEditionComparison(request: Request, edition: Pick<BookEdition, 'documentId' | 'id'>, baseVersionId?: string) {
+  const query = baseVersionId ? new URLSearchParams({ baseVersionId }) : undefined;
+  const response = await fetchOperation(request, 'compareDocumentVersions', { documentId: edition.documentId, versionId: edition.id }, query);
   if (response.ok) return await response.json() as Awaited<ReturnType<typeof compareEditions>>;
 }
 
@@ -57,6 +59,26 @@ export async function listEditionDiscussions(request: Request, edition: BookEdit
         targets.push({ title: proposal.title, path: proposalDiscussionPath(proposal.id, proposal.candidateVersionId) });
     }
     if (!page.nextCursor) return targets;
+    query.set('cursor', page.nextCursor);
+  }
+}
+
+export async function loadOpenBookBallot(request: Request, documentId: string) {
+  const query = new URLSearchParams({ documentId, state: 'voting', limit: '30' });
+  for (;;) {
+    const response = await fetchOperation(request, 'listProposals', {}, query);
+    if (!response.ok) return undefined;
+    const page: Awaited<ReturnType<typeof listProposals>> = await response.json();
+    for (const proposal of page.items) {
+      if (!proposal.ballotId) continue;
+      const detail = await fetchOperation(request, 'getBallot', { ballotId: proposal.ballotId });
+      if (!detail.ok) continue;
+      const { ballot, candidate }: Awaited<ReturnType<typeof getBallot>> = await detail.json();
+      if (ballot.state === 'open' && candidate.documentId === documentId && candidate.id === proposal.candidateVersionId) {
+        return { path: ballot.path, candidateNumber: candidate.number };
+      }
+    }
+    if (!page.nextCursor) return undefined;
     query.set('cursor', page.nextCursor);
   }
 }

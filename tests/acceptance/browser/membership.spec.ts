@@ -43,15 +43,20 @@ test('a verified Platfolio check can complete with no cooperative membership', a
   expect(await session.json()).toMatchObject({ memberships: [], platfolioActivity: {
     state: 'current', checkedAt: '2026-12-04T14:10:00.000Z',
   } });
+  await page.getByRole('link', { name: 'View investor invitations' }).click();
+  await expect(page.getByRole('region', { name: 'Your invitations' })).toContainText('You have no invitations.');
+  await expect(page.getByRole('navigation', { name: 'Account' }).getByRole('link', { name: 'Membership' }))
+    .toHaveAttribute('aria-current', 'page');
 });
 
 test('an operator inspects the organization holder and its representative separately', async ({ page }) => {
   await signIn(page, '/work/admin/memberships', 'operator');
   await page.getByRole('link', { name: 'Northline Systems', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Northline Systems', exact: true })).toBeVisible();
+  await expect(page.getByText('Last successful sync', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Review representation', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'People and representation' })).toBeVisible();
   await expect(page.getByText('Sam Supplier', { exact: true })).toBeVisible();
-  await expect(page.getByText('Member since', { exact: true })).toBeVisible();
   const evidence = await page.request.get(`${apiEndpoint('listRepresentations')}?membershipId=mem_fixture_supplier`);
   expect(evidence.status()).toBe(200);
   expect((await evidence.json()).items).toContainEqual(expect.objectContaining({ participantId: 'supplier-delegate',
@@ -72,7 +77,7 @@ test('the invitation receipt can be shared and the operator can revoke it using 
   await signIn(page, '/work/admin/memberships?view=invitations', 'operator');
   const hub = page.url();
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-  await page.getByRole('button', { name: 'New investor invitation' }).click();
+  await page.getByRole('link', { name: 'New investor invitation' }).click();
   await page.getByLabel('Recipient email').fill(`invite-proof-${randomUUID()}@example.invalid`);
   const issued = page.waitForResponse((response) => response.request().method() === 'POST' && new URL(response.url()).pathname === apiEndpoint('createInvitation'));
   await page.getByRole('button', { name: 'Create invitation' }).click();
@@ -81,21 +86,21 @@ test('the invitation receipt can be shared and the operator can revoke it using 
   const invitation = await created.json();
   const link = new URL(invitation.path, hub).href;
   await expect(page.getByRole('link', { name: 'Invitation link', exact: true })).toHaveAttribute('href', link);
-  await expect(page).toHaveURL(hub);
+  await expect(page).toHaveURL(hub + '&new=1');
   await page.getByRole('button', { name: 'Copy invitation link' }).click();
   await expect(page.getByText('Invitation link copied.')).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
 
   await page.getByRole('link', { name: 'View managed invitations' }).click();
-  const row = page.getByRole('listitem').filter({ has: page.locator(`a[href="${invitation.path}"]`) });
-  await row.locator('summary').filter({ hasText: 'Revoke invitation' }).click();
+  const control = page.getByRole('link', { name: 'Review revocation' }).and(page.locator(`a[href$="revoke=${invitation.id}"]`));
+  await control.click();
   const revoke = expandPath(apiEndpoint('revokeInvitation'), { invitationId: invitation.id });
   const responsePromise = page.waitForResponse((response) => response.request().method() === 'POST' && new URL(response.url()).pathname === revoke);
-  await row.getByRole('button', { name: 'Revoke invitation', exact: true }).click();
+  await page.getByRole('region', { name: 'Review invitation revocation' }).getByRole('button', { name: 'Revoke invitation', exact: true }).click();
   const response = await responsePromise;
   expect(response.request().postDataJSON()).toEqual({ expectedRevision: invitation.revision });
   expect(response.status()).toBe(200);
-  await expect(page.getByText('Invitation revoked.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Investor invitation revoked' })).toBeVisible();
   const headers = response.request().headers();
   const replay = await page.request.post(revoke, {
     headers: { 'Idempotency-Key': headers['idempotency-key'], 'X-CSRF-Token': headers['x-csrf-token'] },
@@ -114,16 +119,15 @@ test('an authority grant opens only the named team and revocation removes that a
     await signIn(supplier, '/work', 'supplier');
     const teamPath = expandPath(apiEndpoint('getTeam'), { teamId: 'team_operations' });
     expect((await supplier.request.get(teamPath)).status()).toBe(404);
-    const addGrant = page.getByText('Add grant', { exact: true });
-    await addGrant.click();
-    const editor = page.locator('details').filter({ has: addGrant });
+    await page.getByRole('link', { name: 'Add grant', exact: true }).click();
+    const editor = page.getByRole('region', { name: 'Add authority grant' });
     await editor.getByRole('button', { name: 'Participant: Choose a person' }).click();
     await editor.getByRole('searchbox', { name: 'Search participant options' }).fill('Sam Supplier');
     await editor.getByRole('button', { name: 'Sam Supplier', exact: true }).click();
-    await editor.getByRole('combobox', { name: 'Scope', exact: true }).selectOption('team_operations');
+    await editor.getByRole('combobox', { name: 'Team or workspace scope', exact: true }).selectOption('team_operations');
     await editor.getByLabel('Read knowledge', { exact: true }).check();
     await editor.getByLabel('Draft documents', { exact: true }).check();
-    await editor.getByLabel('Grant reason').fill('Allow this delegate to prepare documents only within Operations.');
+    await editor.getByLabel('Reason for the grant').fill('Allow this delegate to prepare documents only within Operations.');
     await editor.getByRole('button', { name: 'Grant authority' }).click();
     await expect(page.getByText('Authority change recorded.')).toBeVisible();
     expect((await supplier.request.get(teamPath)).status()).toBe(200);
@@ -162,10 +166,11 @@ test('an authority grant opens only the named team and revocation removes that a
     } finally {
       await client.close();
     }
-    await selected.getByLabel('Revoke authority grant', { exact: true }).click();
-    await selected.getByLabel('Revocation reason').fill('The scoped work is complete.');
-    await selected.getByRole('button', { name: 'Revoke grant' }).click();
-    await expect(scopedRows.getByText('revoked', { exact: true })).toBeVisible();
+    await selected.getByRole('link', { name: 'Revoke Sam Supplier’s authority grant', exact: true }).click();
+    const revocation = page.getByRole('region', { name: 'Revoke authority grant' });
+    await revocation.getByLabel('Reason for revocation').fill('The scoped work is complete.');
+    await revocation.getByRole('button', { name: 'Revoke grant' }).click();
+    await expect(scopedRows.getByText('revoked', { exact: true }).first()).toBeVisible();
     expect((await supplier.request.get(teamPath)).status()).toBe(404);
     await supplier.reload();
     await expect(activeGrants).toContainText('doc_supplier_review_handoff');
@@ -184,7 +189,7 @@ test('an investor invitation needs verified acceptance before an independent adm
   test.skip(isMobile, 'The transition proof uses one dedicated investor applicant.');
   await signIn(page, '/work/admin/memberships', 'operator');
   await page.getByRole('link', { name: 'Investor invitations' }).click();
-  await page.getByRole('button', { name: 'New investor invitation' }).click();
+  await page.getByRole('link', { name: 'New investor invitation' }).click();
   await page.getByLabel('Recipient email').fill('investor-applicant@example.invalid');
   await page.getByRole('button', { name: 'Create invitation' }).click();
   const link = page.getByRole('link', { name: 'Invitation link' });
@@ -199,6 +204,7 @@ test('an investor invitation needs verified acceptance before an independent adm
     await expect(recipient.getByText('Pending admission', { exact: true })).toBeVisible();
     await recipient.getByRole('link', { name: 'View investor invitations', exact: true }).click();
     await expect(recipient.getByRole('heading', { name: 'Invitations', exact: true })).toBeVisible();
+    await expect(recipient.getByRole('region', { name: 'Your invitations' }).getByText('Accepted', { exact: true })).toBeVisible();
     await expect(recipient.getByRole('navigation', { name: 'Account' }).getByRole('link', { name: 'Membership' }))
       .toHaveAttribute('aria-current', 'page');
     await recipient.locator(`a[href="${invitationPath}"]`).click();
@@ -221,14 +227,14 @@ test('an investor invitation needs verified acceptance before an independent adm
     await expect(review).toBeVisible();
     if (desktop) await page.setViewportSize(desktop);
     await review.click();
+    const csrf = await page.locator('[data-csrf]').getAttribute('data-csrf');
     await page.getByLabel('Decision reason').fill('Governance reviewed this local fixture.');
     await page.getByRole('button', { name: 'Record admission' }).click();
-    await expect(page.getByText('Membership decision recorded.')).toBeVisible();
+    await expect(page.getByRole('status')).toContainText('Admission recorded');
     await recipient.reload();
     await expect(recipient.getByText('Active', { exact: true })).toBeVisible();
     const records = await (await page.request.get(`${apiEndpoint('listMemberships')}?class=investor`)).json();
     const admitted = records.items.find((item: { participantId: string }) => item.participantId === 'investor-applicant');
-    const csrf = await page.locator('[data-csrf]').getAttribute('data-csrf');
     const replay = await page.request.post(expandPath(apiEndpoint('decideMembership'), { membershipId: admitted.id }), {
       headers: { 'Idempotency-Key': randomUUID(), 'X-CSRF-Token': csrf! },
       data: { decision: 'admit', expectedRevision: admitted.revision - 1, reason: 'Reject the stale state.' },

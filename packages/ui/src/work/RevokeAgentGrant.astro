@@ -1,0 +1,22 @@
+---
+import { RecordCommand } from './RecordCommand.tsx';
+
+interface Props { agent: string; endpoint: string; cancelPath: string; csrf: string; revision: number; donePath: string; focused?: boolean }
+const { agent, endpoint, cancelPath, csrf, revision, donePath, focused = false } = Astro.props;
+---
+<section class:list={['revoke-agent', { focused }]} aria-label="Review grant revocation">
+  <h2>Revoke access for {agent}?</h2>
+  <p>This ends the agent’s access under this grant. Authorized people can still review its saved drafts.</p>
+  <RecordCommand client:load {endpoint} {csrf} input={{ expectedRevision: revision }} next={donePath}
+    fields={[{ name: 'reason', label: 'Revocation reason', kind: 'textarea' }]} actions={[{ label: 'Revoke grant' }]}
+    cancel={{ label: focused ? 'Keep grant' : 'Cancel', path: cancelPath }} />
+</section>
+
+<style>
+  .revoke-agent { padding: clamp(14px, 2.5vw, 24px); border-radius: 8px; background: var(--attention-tint); }
+  .focused { background: var(--surface); border: 1px solid var(--divider); }
+  h2 { margin: 0; overflow-wrap: anywhere; }
+  p { margin: 8px 0 12px; color: var(--secondary); }
+  .revoke-agent :global(.primary-action) { background: var(--error-text); }
+  .revoke-agent :global(.command-cancel) { display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; }
+</style>

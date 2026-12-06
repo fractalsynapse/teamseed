@@ -1,0 +1,39 @@
+---
+import type { listAgentGrants } from '../../../access/src/agent-grants.ts';
+import type { NamedOption } from './NamedPicker.tsx';
+import { membershipTime } from './membership-labels.ts';
+
+interface Props {
+  grant: Awaited<ReturnType<typeof listAgentGrants>>['items'][number];
+  sponsor: string;
+  access: NamedOption[];
+  permissions: string[];
+  revokePath?: string;
+}
+const { grant, sponsor, access, permissions, revokePath } = Astro.props;
+---
+<section class="agent-grant-details" aria-label="Grant details">
+  <header><h2>{grant.agentId}</h2><span>Active</span></header>
+  <dl><div><dt>Agent ID</dt><dd class="agent-id">{grant.agentId}</dd></div>
+    <div><dt>Sponsor</dt><dd>{sponsor}</dd></div>
+    <div><dt>Access</dt><dd>{access.length ? access.map(({ label, path }, index) => <>{index ? ', ' : ''}{path ? <a href={path}>{label}</a> : label}</>) : 'Authorized workspace records'}</dd></div>
+    <div><dt>Expires</dt><dd><time datetime={grant.expiresAt}>{membershipTime(grant.expiresAt)}</time></dd></div>
+  </dl>
+  <ul>{permissions.map((permission) => <li>{permission}</li>)}</ul>
+  {revokePath && <a href={revokePath}>Revoke access</a>}
+</section>
+
+<style>
+  .agent-grant-details { background: var(--surface); border: 1px solid var(--divider); border-radius: 10px; padding: clamp(16px, 2.5vw, 24px); }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  h2, ul { margin: 0; }
+  header span { flex: none; background: var(--positive-tint); color: var(--primary); border-radius: 4px; padding: 4px 8px; font-size: .8125rem; font-weight: 650; }
+  h2, dd { overflow-wrap: anywhere; }
+  dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  dt { color: var(--secondary); font-size: .875rem; }
+  dd { margin: 4px 0 0; font-weight: 650; }
+  ul { padding: 12px 0 0 20px; border-top: 1px solid var(--divider); }
+  li { padding-block: 3px; }
+  .agent-id { font-family: var(--mono-font, monospace); }
+  section > a { display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; font-weight: 650; }
+</style>

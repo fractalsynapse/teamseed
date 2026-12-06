@@ -7,6 +7,7 @@ export function useBrowserOperation(csrf: string) {
   const [error, setError] = useState('');
   const [failureStatus, setFailureStatus] = useState<number>();
   const [failureDetails, setFailureDetails] = useState<Record<string, unknown>>();
+  const [retryAfter, setRetryAfter] = useState(0);
 
   async function submit<Result>(endpoint: string, values: object | undefined, consume: (value: Result) => void, method = 'POST') {
     if (inFlight.current) return;
@@ -15,6 +16,7 @@ export function useBrowserOperation(csrf: string) {
     setError('');
     setFailureStatus(undefined);
     setFailureDetails(undefined);
+    setRetryAfter(0);
     const body = values ? JSON.stringify(values) : undefined;
     const intent = JSON.stringify([method, endpoint, body ?? null]);
     const key = keys.current.get(intent) ?? crypto.randomUUID();
@@ -27,6 +29,8 @@ export function useBrowserOperation(csrf: string) {
       if (!response.ok) {
         setFailureStatus(response.status);
         setFailureDetails(result.details);
+        const retrySeconds = response.headers.get('Retry-After');
+        if (retrySeconds && /^\d+$/.test(retrySeconds)) setRetryAfter(Number(retrySeconds));
         throw new Error(result.message ?? 'The change could not be saved.');
       }
       consume(result as Result);
@@ -39,5 +43,5 @@ export function useBrowserOperation(csrf: string) {
     }
   }
 
-  return { submit, busy, error, failureStatus, failureDetails };
+  return { submit, busy, error, failureStatus, failureDetails, retryAfter };
 }

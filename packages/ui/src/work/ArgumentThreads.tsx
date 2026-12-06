@@ -3,7 +3,7 @@ import type { listArgumentComments } from '../../../governance/src/argument-comm
 import type { projectArgument } from '../../../governance/src/argument-records.ts';
 import { renderBookMarkdown, type PassageAnchor } from '../../../knowledge/src/reader-markdown.ts';
 import { expandPath } from '../../../contracts/src/path.ts';
-import { membershipTime } from './membership-labels.ts';
+import { classNames, membershipTime } from './membership-labels.ts';
 import { PassageSelector, type PassageSection } from './PassageSelector.tsx';
 import { useBrowserOperation } from './useBrowserOperation.ts';
 
@@ -82,7 +82,7 @@ export function ArgumentThreads({ argument, endpoint, moderationPath, canPost, s
     const parent = composer?.parent;
     return <form key={parent?.id ?? 'root'} className="record-command" onSubmit={post}>
       {composer?.anchor && <blockquote>{composer.anchor.quote}<footer>Argument revision {argument.revision}</footer></blockquote>}
-      <label>{parent ? `Reply to ${parent.authorId}` : 'Your comment'}
+      <label>{parent ? `Reply to ${parent.authorLabel ?? parent.authorId}` : 'Your comment'}
         <textarea name="wording" required maxLength={8000} rows={4} autoFocus /></label>
       <div className="command-actions">
         <button type="submit" className="primary-action" disabled={busy}>{parent ? 'Post reply' : 'Post comment'}</button>
@@ -97,7 +97,7 @@ export function ArgumentThreads({ argument, endpoint, moderationPath, canPost, s
     return <>
       {page.items.length > 0 && <ol aria-label={parentId ? 'Replies' : 'Comment threads'}>{page.items.map((comment) => <li key={comment.id}>
         <article>
-          <p><strong>{comment.authorId}</strong>{comment.authorClass && ` · ${comment.authorClass} member`} · <time dateTime={comment.createdAt}>{membershipTime(comment.createdAt)}</time></p>
+          <p><strong>{comment.authorLabel ?? comment.authorId}</strong>{comment.authorClass && ` · ${classNames[comment.authorClass]} member`} · <time dateTime={comment.createdAt}>{membershipTime(comment.createdAt)}</time></p>
           {comment.anchor && <blockquote>{comment.anchor.quote}<footer>Argument revision {argument.revision}</footer></blockquote>}
           <div className="comment-wording" dangerouslySetInnerHTML={{ __html: renderBookMarkdown(comment.bodyMarkdown, `${comment.id}-`).html }} />
           {comment.visibility === 'restricted' && !comment.parentId && <p>Thread restricted</p>}

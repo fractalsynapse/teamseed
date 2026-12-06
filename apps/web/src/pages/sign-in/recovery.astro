@@ -16,9 +16,9 @@ Astro.response.headers.set('Cache-Control', 'private, no-store');
 ---
 <AuthLayout title={linked ? 'Recover access to a linked account' : 'Recover sign-in'} {back}>
   {linked ? <>
-    <h1>Recover access to a linked account</h1>
+    <h1 class="linked-heading">Recover access to a linked account</h1>
     <p>If you have two accounts or lost access to your only sign-in method, we’ll help you verify control before changing a link.</p>
-    <a href={`${sitePath('get-involved')}?topic=account_access#contact`} class="primary-action">Contact Fractal Synapse <span aria-hidden="true">  →</span></a>
+    <a href={`${sitePath('get-involved')}?topic=account_access#contact`} class="primary-action linked-contact">Contact Fractal Synapse <span aria-hidden="true">→</span></a>
     <div class="auth-support"><a href={recoveryPath(new URLSearchParams(continuation))} class="editorial-action">Reset a password instead</a></div>
   </> : <>
   <h1>Recover sign-in</h1>
@@ -36,3 +36,9 @@ Astro.response.headers.set('Cache-Control', 'private, no-store');
   <div class="auth-support"><a href={recoveryPath(new URLSearchParams({ ...continuation, linked: '1' }))} class="editorial-action">Recover a linked account</a></div>
   </>}
 </AuthLayout>
+
+<style>
+  .linked-heading { line-height: 1.12; }
+  .linked-contact { gap: 14px; font-size: .875rem; margin-block-start: 4px; }
+  @media (max-width: 600px) { .linked-heading { max-inline-size: 18rem; } }
+</style>

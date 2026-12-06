@@ -18,7 +18,7 @@ const records: Awaited<ReturnType<typeof listChambers>> = await response.json();
 const href = sitePath('chambers');
 ---
 <ProposalLayout title="Chambers" displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="chambers">
-  <header slot="header" class="proposal-header">
+  <header slot="header" class="proposal-header proposal-directory-header">
     <h1>Chambers</h1><p>Each chamber represents one class of cooperative members. Open a chamber to see the activity you can access.</p>
   </header>
   <ChamberShelf chambers={records.items} />

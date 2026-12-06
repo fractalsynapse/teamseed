@@ -1,10 +1,10 @@
 ---
 import type { ComparisonStatus } from '../../../contracts/src/measure-target.ts';
-import { comparisonStatusLabels } from './measure-labels.ts';
+import { comparisonStatusLabels, outsideTarget } from './measure-labels.ts';
 interface Props { status: ComparisonStatus }
 const { status } = Astro.props;
 const tone = status === 'within_target' ? 'positive' :
-  ['above_target', 'below_target', 'outside_target'].includes(status) ? 'attention' : 'neutral';
+  outsideTarget(status) ? 'attention' : 'neutral';
 ---
 <span class:list={['measure-status', tone]}>{comparisonStatusLabels[status]}</span>
 

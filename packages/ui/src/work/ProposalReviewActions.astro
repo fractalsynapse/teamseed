@@ -1,0 +1,35 @@
+---
+import { RecordCommand } from './RecordCommand';
+
+interface Props {
+  number: number; csrf: string; transition: { candidateVersionId: string; expectedRevision: number };
+  openEndpoint: string; returnEndpoint: string; proposalPath: string; reviewPath: string;
+}
+const { number, csrf, transition, openEndpoint, returnEndpoint, proposalPath, reviewPath } = Astro.props;
+---
+<section class="proposal-panel review-actions" aria-label="Review actions">
+  <div class="open-description"><h2>Open v{number} for member discussion</h2><p>Eligible participants can read this candidate and post arguments for or against.</p></div>
+  <div class="open-command"><RecordCommand client:load endpoint={openEndpoint} {csrf} input={transition} next={proposalPath} actions={[{ label: 'Open deliberation' }]} /></div>
+  <details><summary>Request changes</summary>
+    <h2>Request changes to v{number}</h2>
+    <p>The author will see this note with the exact candidate.</p>
+    <RecordCommand client:load endpoint={returnEndpoint} {csrf} input={transition} next={reviewPath}
+      fields={[{ name: 'notes', label: 'Review note', kind: 'textarea' }]} actions={[{ label: 'Record review note' }]} />
+  </details>
+</section>
+
+<style>
+  .review-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; background: var(--positive-tint); }
+  .review-actions:has(details[open]) { background: var(--surface); }
+  .review-actions:has(details[open]) > :is(.open-description, .open-command) { display: none; }
+  .open-description { flex: 1 1 300px; }
+  .open-command :global(.command-actions) { margin: 0; }
+  p { margin: 6px 0 0; }
+  summary { display: flex; min-height: 44px; align-items: center; color: var(--link); font-weight: 650;
+    cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  summary::-webkit-details-marker { display: none; }
+  details[open] { flex-basis: 100%; }
+  details[open] h2 { margin-top: 12px; }
+  details :global(form) { margin-top: 12px; }
+  @media (max-width: 620px) { .open-description { flex-basis: 100%; } }
+</style>

@@ -45,7 +45,9 @@ for (;;) {
     </nav>
     {!page ? <p role="status">Notices are temporarily unavailable.</p> : items.length ? <ul>{items.map((item) => <li class:list={{ unread: !item.readAt }}>
       <div><p>{noticeLabels[item.topic]} · <time datetime={item.createdAt}>{membershipTime(item.createdAt)}</time></p>
-        <a href={item.path}>{item.title}</a></div>
+        <a href={item.path}>{item.title}{item.candidateNumber && ` · Candidate v${item.candidateNumber}`}</a>
+        {item.agentDraft && <p class="notice-attribution">Drafted by {item.agentDraft.agentLabel ?? item.agentDraft.agentId} · Sponsored by {item.agentDraft.sponsorId === account.participantId ? 'you' : item.agentDraft.sponsorLabel ?? item.agentDraft.sponsorId}</p>}
+      </div>
       {!item.readAt && <div class="notice-actions"><span>Unread</span>
         <RecordCommand client:load endpoint={expandPath(apiEndpoint('markNoticeRead'), { noticeId: item.id })} {csrf} actions={[{ label: 'Mark read' }]} />
       </div>}
@@ -62,19 +64,25 @@ for (;;) {
   .notices-heading, .notice-actions, .notice-views { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
   .notices-heading { justify-content: space-between; margin-bottom: 12px; }
   .notices-heading h1 { margin: 0; }
+  .notices-heading a { font-size: .875rem; }
   .notice-panel { padding: clamp(16px, 3vw, 24px); background: var(--surface); border: 1px solid var(--divider); border-radius: 10px; }
-  .notice-views a { min-height: 44px; display: inline-flex; align-items: center; border-bottom: 3px solid transparent; }
-  .notice-views a[aria-current] { border-color: var(--primary); }
+  .notice-views a { min-height: 44px; display: inline-flex; align-items: center; padding-inline: 4px; border-bottom: 3px solid transparent; text-decoration: none; color: var(--secondary); font-size: .875rem; font-weight: 650; }
+  .notice-views a[aria-current] { border-color: var(--primary); color: var(--link); }
   ul { margin: 0; padding: 0; list-style: none; }
   li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; padding: 12px; border-top: 1px solid var(--divider); overflow-wrap: anywhere; }
   li.unread { background: color-mix(in srgb, var(--positive-tint) 62%, var(--surface)); border-inline-start: 3px solid var(--primary); }
   li p { margin: 0 0 6px; color: var(--secondary); font-size: .875rem; }
   li a { font-weight: 650; }
-  .notice-actions span { color: var(--primary); border-radius: 4px; padding: 4px 8px; background: var(--positive-tint); font-size: .875rem; }
-  .notice-actions :global(.record-command button) { border: 0; background: transparent; color: var(--link); padding: 0; min-height: 44px; text-decoration: underline; }
+  li .notice-attribution { margin: 4px 0 0; }
+  .notice-actions span { color: var(--primary); border-radius: 4px; padding: 4px 8px; background: var(--positive-tint); font-size: .8125rem; font-weight: 700; }
+  .notice-actions :global(.record-command button) { border: 0; background: transparent; color: var(--link); padding: 0; min-height: 44px; font-size: .875rem; text-decoration: underline; }
   .notice-actions :global(.record-command .command-actions) { margin: 0; }
   .notice-empty { padding-block: 16px 0; border-top: 1px solid var(--divider); }
   .notice-empty h2, .notice-empty p { margin: 0 0 8px; }
   .notice-empty p { color: var(--secondary); }
   .notice-empty a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; }
+  @media (max-width: 600px) {
+    .notices-heading { margin-bottom: 8px; }
+    li { padding-block: 14px; }
+  }
 </style>

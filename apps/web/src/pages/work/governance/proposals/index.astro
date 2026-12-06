@@ -31,10 +31,12 @@ reset.delete('limit'); reset.delete('cursor');
 const active = page.items.filter(({ state }) => state !== 'decided');
 const past = page.items.filter(({ state }) => state === 'decided');
 const selected = await selectedOption(Astro.request, 'listProposalDocumentOptions', 'documentId', query.get('documentId'));
+const completeFilter = reset.size > 0 && !query.has('cursor') && !page.nextCursor;
+const participantId = entry.account.participantId;
 ---
 <ProposalLayout title="Proposals" displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="proposals">
-  <header slot="header" class="proposal-header"><h1>Proposals</h1><p>Follow drafts, proposals in discussion, and revisions moving to a vote.</p></header>
-  <form action={path} class="record-command collection-filter" data-proposal-filters aria-label="Filter proposals">
+  <header slot="header" class="proposal-header proposal-directory-header"><h1>Proposals</h1><p>Follow drafts, proposals in discussion, and revisions moving to a vote.</p></header>
+  <form action={path} class="record-command collection-filter governance-filter" data-proposal-filters aria-label="Filter proposals">
     <label>Stage<select name="state"><option value="">All stages</option>
       {Object.entries(proposalStates).map(([state, label]) => <option value={state} selected={query.get('state') === state}>{label}</option>)}
     </select></label>
@@ -43,8 +45,10 @@ const selected = await selectedOption(Astro.request, 'listProposalDocumentOption
     <noscript><button class="secondary-action" type="submit">Filter</button></noscript>
     {reset.size > 0 && <a href={path}>Clear filters</a>}
   </form>
-  {active.length > 0 && <ProposalRows records={active} title="Active and draft proposals" />}
-  {past.length > 0 && <ProposalRows records={past} title="Past proposals" />}
+  {completeFilter && page.items.length > 0 ? <ProposalRows records={page.items} title={`${page.items.length} matching ${page.items.length === 1 ? 'proposal' : 'proposals'}`} {participantId} /> : <>
+    {active.length > 0 && <ProposalRows records={active} title="Active and draft proposals" {participantId} />}
+    {past.length > 0 && <ProposalRows records={past} title="Past proposals" {participantId} />}
+  </>}
   {!page.items.length && <ProposalRows records={[]} title="Proposals" empty="No proposals match these filters." />}
   <CollectionPager {path} filter={reset} cursor={query.get('cursor')} nextCursor={page.nextCursor} label="Proposal pages" />
 </ProposalLayout>

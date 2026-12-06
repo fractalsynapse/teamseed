@@ -8,7 +8,16 @@ test('a visitor can discover Platfolio and cite an exact public objective', asyn
   await expect(page.getByText('Teamseed', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Visit Platfolio' })).toHaveAttribute('href', 'https://platfolio.dev/');
   await expect(page.getByRole('link', { name: 'GitHub' })).toHaveAttribute('href', 'https://github.com/fractalsynapse/platfolio');
-  await expect(page.getByRole('heading', { name: 'How the cooperative evolves' })).toBeVisible();
+  const evolution = page.getByRole('region', { name: 'How the cooperative evolves' });
+  await expect(evolution.getByRole('list').first().locator('li > strong')).toHaveText([
+    'Purpose and objectives', 'Bylaws', 'Goals', 'Strategies', 'Measures', 'Knowledge export',
+  ]);
+  await expect(evolution.getByText('Feed results back into proposals.')).toBeVisible();
+  const employeeCard = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Shape how we work' }) });
+  const customerCard = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Make your needs visible' }) });
+  const [employeeBox, customerBox] = await Promise.all([employeeCard.boundingBox(), customerCard.boundingBox()]);
+  expect(employeeBox?.y).toBe(customerBox?.y);
+  expect(customerBox!.x).toBeGreaterThan(employeeBox!.x);
   await page.getByRole('link', { name: 'Learn more about individual ownership' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Individual ownership' })).toBeVisible();
   await page.getByRole('link', { name: 'Read exact edition' }).click();
@@ -55,18 +64,28 @@ test('public export preserves library filters and downloads complete books from 
     await expect(box).toBeChecked();
     await box.uncheck();
   }
-  const submit = selector.getByRole('button', { name: 'Download Markdown' });
+  const submit = selector.getByRole('button', { name: 'Preview export' });
   await expect(submit).toBeDisabled();
   await selector.getByRole('checkbox', { name: 'Purpose and objectives' }).check();
-  const started = page.waitForEvent('download');
   await submit.click();
+  const snapshot = page.getByRole('region', { name: 'Public knowledge snapshot' });
+  await expect(snapshot.getByText('Selected shelf · Purpose and objectives')).toBeVisible();
+  await expect(snapshot.locator('time')).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}T/);
+  const exact = '/record/individual-ownership/versions/ver_individual_ownership_1';
+  await expect(page.getByRole('link', { name: 'Individual ownership', exact: true })).toHaveAttribute('href', exact);
+  const started = page.waitForEvent('download');
+  await snapshot.getByRole('button', { name: 'Download Markdown' }).click();
   const download = await started;
   expect(download.suggestedFilename()).toBe('teamseed-public-knowledge.md');
   expect(await download.failure()).toBeNull();
   const bytes = await readFile((await download.path())!, 'utf8');
   expect(bytes).toContain('ver_individual_ownership_1');
   expect(bytes).not.toContain('Supplier onboarding');
-  await expect(page).toHaveURL(/\?q=no-matching-governance-document$/);
+  await snapshot.getByRole('link', { name: 'Change shelves' }).click();
+  await expect(page.getByRole('searchbox', { name: 'Find a book' })).toHaveValue('no-matching-governance-document');
+  await expect(selector.getByRole('checkbox', { name: 'Purpose and objectives' })).toBeChecked();
+  await expect(selector.getByRole('checkbox', { name: 'Strategies and measures' })).not.toBeChecked();
+  await selector.getByRole('checkbox', { name: 'Purpose and objectives' }).focus();
   await page.keyboard.press('Escape');
   await expect(selector).toBeHidden();
   await expect(trigger).toBeFocused();

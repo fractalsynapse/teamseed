@@ -21,7 +21,7 @@ test('an operator reads the local policy edition and evaluates the mockup sample
   await expect(page.getByRole('status')).toContainText('Quorum was not met in this test');
   await page.getByRole('link', { name: 'Read exact policy edition' }).click();
   await expect(page.getByRole('heading', { name: 'Cooperative voting policy', level: 1, exact: true })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Voting rules' })).toContainText('60% combined approval');
+  await expect(page.getByRole('region', { name: 'Policy in force' })).toContainText('60% combined approval');
 });
 
 test('a policy amendment uses the policy already in force and previews only aggregate eligibility', async ({ page, browser, baseURL, isMobile }) => {
@@ -54,9 +54,9 @@ test('a policy amendment uses the policy already in force and previews only aggr
   await page.goto(proposal.reviewPath);
   await page.getByRole('link', { name: 'Prepare ballot', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Prepare ballot', exact: true })).toBeVisible();
-  const pinned = page.getByRole('region', { name: 'Policy in force' });
+  const pinned = page.getByRole('region', { name: 'Candidate and policy' });
   await expect(pinned).toContainText('60% combined approval');
-  await expect(pinned.getByRole('link', { name: 'Read exact policy edition' }))
+  await expect(pinned.getByRole('link', { name: 'Cooperative voting policy · v1' }))
     .toHaveAttribute('href', '/work/knowledge/doc_cooperative_voting_policy/versions/ver_cooperative_voting_policy_1');
   const region = page.getByRole('region', { name: 'Electorate preview' });
   await expect(region).toContainText('Supplier');

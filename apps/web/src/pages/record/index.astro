@@ -5,6 +5,8 @@ import PublicExport from '../../../../../packages/ui/src/public/PublicExport.ast
 import { publicTypes } from '../../../../../packages/ui/src/public/public-record-labels.ts';
 import { sitePath } from '../../../../../packages/contracts/src/site.ts';
 import type { PublicBooks } from '../../../../../packages/publication/src/public-records.ts';
+import { objectives as corporateObjectives } from '../../../../../packages/publication/src/corporate.ts';
+import type { PublicKnowledgeExportManifest } from '../../../../../packages/publication/src/public-export.ts';
 import { publicShelves } from '../../../../../packages/publication/src/shelves.ts';
 import { apiEndpoint, fetchOperation } from '../../api-client.ts';
 import { publicFilterChoices } from '../../public-library.ts';
@@ -15,13 +17,28 @@ for (const key of ['q', 'type', 'kind', 'objectiveSlug', 'goalSlug', 'cursor']) 
   const value = Astro.url.searchParams.get(key)?.trim();
   if (value) query.set(key, value);
 }
-const response = await fetchOperation(Astro.request, 'listPublicRecords', {}, query);
-if (response.status === 404) return Astro.rewrite('/404');
-const listing: PublicBooks = response.ok ? await response.json() : { items: [], nextCursor: null };
 const root = sitePath('public-record');
+const action = apiEndpoint('downloadPublicKnowledgeExport');
+const exportState = Astro.url.searchParams.get('export');
+const selectedShelves = Astro.url.searchParams.getAll('shelves');
+const exportProps = { action, root, filters: [...query], selectedShelves };
+let manifest: PublicKnowledgeExportManifest | null | undefined;
+if (exportState === 'preview') {
+  const selection = new URLSearchParams(selectedShelves.map((shelf) => ['shelves', shelf]));
+  manifest = null;
+  try {
+    const preview = await fetchOperation(Astro.request, 'previewPublicKnowledgeExport', {}, selection);
+    if (preview.ok) manifest = await preview.json();
+  } catch {
+    // Keep the selected shelves available for retry when the preview service is unavailable.
+  }
+}
+const response = exportState === 'preview' ? null : await fetchOperation(Astro.request, 'listPublicRecords', {}, query);
+if (response?.status === 404) return Astro.rewrite('/404');
+const listing: PublicBooks = response?.ok ? await response.json() : { items: [], nextCursor: null };
 const objective = query.get('objectiveSlug') ?? '';
 const goal = query.get('goalSlug') ?? '';
-const [objectives, goals] = await Promise.all([
+const [objectives, goals] = !response ? [[], []] : await Promise.all([
   publicFilterChoices(Astro.request, 'objective'),
   publicFilterChoices(Astro.request, 'goal'),
 ]);
@@ -30,19 +47,27 @@ query.delete('cursor');
 const filters = query.toString();
 const previous = filters ? `${root}?${filters}` : root;
 if (listing.nextCursor) query.set('cursor', listing.nextCursor);
+const selectedGoal = goals.find((book) => book.slug === goal);
+const strategyCount = filters && response?.ok && selectedGoal && query.get('type') === 'strategy'
+  ? `${listing.items.length} ${listing.items.length === 1 ? 'strategy' : 'strategies'} for ${selectedGoal.title}${hadCursor || listing.nextCursor ? ' on this page' : ''}` : undefined;
+const purposeOrder = new Map(['purpose', ...corporateObjectives.map(({ slug }) => slug)].map((slug, rank) => [slug, rank]));
+const purposeRank = (book: PublicBooks['items'][number]) => purposeOrder.get(book.slug) ?? purposeOrder.size;
 ---
-<PublicLayout title="Governance documents">
-  <section class="editorial-section">
-    <PublicExport action={apiEndpoint('downloadPublicKnowledgeExport')}>
+<PublicLayout title={manifest !== undefined ? "Export knowledge" : "Governance documents"}>
+  <section class="editorial-section public-library">
+    <PublicExport {...exportProps} initiallyOpen={exportState === 'choose'} {manifest}>
       <h1 class="editorial-title">Governance documents</h1>
       <p class="editorial-lede">Read our bylaws and follow our public benefit objectives through goals, strategies, and measures.</p>
     </PublicExport>
+    {manifest === undefined && <>
     <form class="public-search" action={root}>
       <div class="search-book"><label for="record-search">Find a book</label>
         <input id="record-search" type="search" name="q" maxlength="200" value={query.get('q') ?? ''} placeholder="Search by title or keyword" />
       </div>
       <div><label for="record-shelf">Shelf</label><select id="record-shelf" name="type"><option value="">All shelves</option>
-        {Object.entries(publicTypes).map(([type, label]) => <option value={type} selected={query.get('type') === type}>{label}</option>)}
+        {Object.entries(publicTypes).map(([type, label]) => <option value={type} selected={query.get('type') === type}>
+          {publicShelves.find(({ types }) => types.length === 1 && types[0] === type)?.title ?? label}
+        </option>)}
       </select></div>
       <div><label for="record-objective">Objective</label><select id="record-objective" name="objectiveSlug"><option value="">All objectives</option>
         {objectives.map((book) => <option value={book.slug} selected={objective === book.slug}>{book.title}</option>)}
@@ -54,15 +79,21 @@ if (listing.nextCursor) query.set('cursor', listing.nextCursor);
       {query.has('kind') && <input type="hidden" name="kind" value={query.get('kind') ?? ''} />}
       <button class="primary-action" type="submit">Search</button>
     </form>
-    {filters && <a class="editorial-action clear-filters" href={root}>Clear filters</a>}
-    {listing.items.length ? publicShelves.map(({ id, title, types }) =>
-      <PublicBookShelf {title} books={listing.items.filter((book) => types.some((type) => type === book.documentType)
-        || (id === 'other_documents' && book.kind === 'decision'))} />
-    ) : <p role="status">{response.ok ? 'No public documents match this search.' : 'Governance documents are unavailable right now.'}</p>}
+    {filters && <div class="filter-summary">
+      {strategyCount && <p>{strategyCount}</p>}
+      <a class="editorial-action" href={root}>Clear filters</a>
+    </div>}
+    {listing.items.length ? publicShelves.map(({ id, title, types }) => {
+      const books = listing.items.filter((book) => types.some((type) => type === book.documentType)
+        || (id === 'other_documents' && book.kind === 'decision'));
+      if (id === 'purpose_and_objectives') books.sort((left, right) => purposeRank(left) - purposeRank(right));
+      return <PublicBookShelf {title} {books} />;
+    }) : <p role="status">{response?.ok ? 'No public documents match this search.' : 'Governance documents are unavailable right now.'}</p>}
     {(hadCursor || listing.nextCursor) && <nav class="public-pages" aria-label="Governance document pages">
       {hadCursor && <a class="editorial-action" href={previous}>First page</a>}
       {listing.nextCursor && <a class="editorial-action" href={`${root}?${query}`}>Next page</a>}
     </nav>}
+    </>}
   </section>
 </PublicLayout>
 
@@ -80,11 +111,15 @@ if (listing.nextCursor) query.set('cursor', listing.nextCursor);
 </script>
 
 <style>
+  .public-library { padding-top: clamp(32px, 3.6vw, 52px); }
+  .public-library .editorial-lede { max-width: 59ch; }
   .public-search { display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)) auto; align-items: end; gap: 12px; margin-block: 24px 12px; padding: 16px; border: 1px solid var(--divider); border-radius: 8px; background: var(--subtle); }
   .public-search > div { display: grid; gap: 6px; font-size: .875rem; font-weight: 650; min-width: 0; }
-  .public-search :is(input, select) { min-height: 44px; width: 100%; min-width: 0; border: 1px solid var(--control-border); border-radius: 6px; background: var(--surface); color: var(--text); padding: 0 10px; font: inherit; }
+  .public-search :is(input, select) { min-height: 44px; width: 100%; min-width: 0; border: 1px solid var(--control-border); border-radius: 6px; background: var(--surface); color: var(--text); padding: 0 10px; font: inherit; font-weight: 400; }
   .public-search button { border: 0; cursor: pointer; font: inherit; font-weight: 650; }
-  .clear-filters { display: block; width: fit-content; margin-inline-start: auto; }
+  .filter-summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; color: var(--secondary); }
+  .filter-summary p { margin: 0; font-size: .875rem; }
+  .filter-summary a { grid-column: 2; font-size: .875rem; }
   .public-pages { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 24px; }
   @media (max-width: 800px) {
     .public-search { grid-template-columns: repeat(2, minmax(0, 1fr)); }

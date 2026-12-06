@@ -2,24 +2,41 @@
 import type { previewBallot } from '../../../governance/src/ballot-preparation.ts';
 import type { getProposal } from '../../../governance/src/proposal-records.ts';
 import ElectorateSummary from './ElectorateSummary.astro';
-import VotingPolicySummary from './VotingPolicySummary.astro';
 import { ScheduleBallot } from './ScheduleBallot.tsx';
+import { approvalLabel } from './voting-labels.ts';
 
 interface Props { preview?: Awaited<ReturnType<typeof previewBallot>>; detail: Awaited<ReturnType<typeof getProposal>>;
-  endpoint: string; csrf: string; failure?: string }
-const { preview, detail, failure, endpoint, csrf } = Astro.props;
+  endpoint: string; csrf: string; failure?: string; policyNumber?: number }
+const { preview, detail, failure, endpoint, csrf, policyNumber } = Astro.props;
 ---
-<a href={detail.proposal.reviewPath}>← Review proposal</a>
-<h1>Prepare ballot</h1>
-<p>{detail.proposal.title} · Candidate v{detail.comparison.candidateVersion.number}</p>
 {preview ? <>
-  <section class="proposal-panel" aria-label="Candidate and governing base">
-    <h2>Candidate and governing base</h2>
-    <p><a href={detail.comparison.candidateVersion.path}>Read candidate v{detail.comparison.candidateVersion.number}</a></p>
-    {detail.comparison.baseVersion && <p><a href={detail.comparison.baseVersion.path}>Read governing base v{detail.comparison.baseVersion.number}</a></p>}
+  <div class="preparation-grid">
+    <section class="proposal-panel" aria-label="Voting window"><ScheduleBallot client:load {endpoint} {csrf} {preview} back={detail.proposal.reviewPath} /></section>
+    <div>
+  <section class="proposal-panel" aria-label="Candidate and policy">
+    <h2>Candidate and policy</h2>
+    <p>Every new ballot uses the cooperative voting policy in force when it is scheduled or opened.</p>
+    <dl class="candidate-policy">
+      <div><dt>Candidate</dt><dd><a href={detail.comparison.candidateVersion.path}>Read candidate v{detail.comparison.candidateVersion.number}</a></dd></div>
+      {detail.comparison.baseVersion && <div><dt>Base in force</dt><dd><a href={detail.comparison.baseVersion.path}>Read governing base v{detail.comparison.baseVersion.number}</a></dd></div>}
+      <div><dt>Voting policy in force</dt><dd><a href={preview.policy.path}>{preview.policy.title}{policyNumber && ` · v${policyNumber}`}</a></dd></div>
+      <div><dt>Decision rule</dt><dd>{approvalLabel(preview.policy.rules.aggregation)} and quorum under the pinned policy</dd></div>
+    </dl>
     <a href={detail.proposal.path}>Review proposal and arguments</a>
   </section>
-  <VotingPolicySummary title={preview.policy.title} stateLabel="In force for newly prepared ballots" rules={preview.policy.rules} exactPath={preview.policy.path} />
   <ElectorateSummary electorate={preview.electorate} />
-  <section class="proposal-panel" aria-label="Voting window"><ScheduleBallot client:load {endpoint} {csrf} {preview} back={detail.proposal.reviewPath} /></section>
+    </div>
+  </div>
 </> : <p role="alert">{failure ?? 'This ballot preview is unavailable.'}</p>}
+
+<style>
+  .preparation-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .preparation-grid > :global(.proposal-panel) { margin-block: 0 16px; }
+  .preparation-grid > div > :first-child { margin-top: 0; }
+  .preparation-grid :global(fieldset .check-option:has(input[type=radio])) { margin-block: 8px; min-height: 44px; border: 1px solid var(--control-border); padding: 6px 12px; border-radius: 6px; }
+  .preparation-grid :global(fieldset .check-option:has(input[type=radio]:checked)) { background: var(--positive-tint); }
+  .candidate-policy { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; }
+  .candidate-policy dt { color: var(--secondary); font-size: .875rem; margin-bottom: 3px; }
+  .candidate-policy dd { margin: 0; font-weight: 650; }
+  @media (max-width: 850px) { .preparation-grid, .candidate-policy { grid-template-columns: 1fr; } .preparation-grid { gap: 0; } }
+</style>

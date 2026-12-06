@@ -20,39 +20,42 @@ const [site, objectives] = await Promise.all([loadPublicSite(Astro.request), pub
     <div>
       <h1 class="editorial-title">Build on technology <strong>you can own.</strong></h1>
       <p class="editorial-lede">{site.summary}</p>
-      <a href={sitePath('get-involved')} class="primary-action">Get involved</a>
+      <a href={sitePath('get-involved')} class="primary-action">Get involved <span aria-hidden="true">→</span></a>
     </div>
     <ProjectCard id="platfolio" featured />
   </section>
   <section class="editorial-section">
-    <div class="section-heading"><h2 class="editorial-heading">Our public benefit objectives</h2><a href={sitePath('purpose')} class="editorial-action">Explore our purpose</a></div>
+    <div class="section-heading"><h2 class="editorial-heading">Our public benefit objectives</h2><a href={sitePath('purpose')} class="editorial-action">Explore our purpose <span aria-hidden="true">↗</span></a></div>
     <BenefitCards {objectives} />
   </section>
   <section class="editorial-section editorial-split stakeholder-row">
     <div><h2 class="editorial-heading">The people we serve help decide what we build.</h2>
       <p class="editorial-lede">Employees, customers, suppliers, and investors can become cooperative members. Members can propose changes, debate priorities, and vote when eligible.</p>
-      <a href={sitePath('cooperative')} class="editorial-action">Meet the cooperative</a>
+      <a href={sitePath('cooperative')} class="editorial-action">Meet the cooperative <span aria-hidden="true">↗</span></a>
     </div>
     <Stakeholders />
   </section>
-  <section class="editorial-section">
-    <div class="section-heading"><h2 class="editorial-heading">What membership lets you do</h2><a class="editorial-action" href={sitePath('membership')}>How membership works</a></div>
+  <section class="editorial-section home-membership">
+    <div class="section-heading"><h2 class="editorial-heading">What membership lets you do</h2><a class="editorial-action" href={sitePath('membership')}>How membership works <span aria-hidden="true">↗</span></a></div>
     <div class="editorial-grid">{chambers.map((chamber) => <article class="editorial-card member-value">
       <a href={`${sitePath('membership')}#${chamber.slug}`}>{chamber.name}</a>
       <h3>{chamber.value}</h3><p>{chamber.summary}</p>
+      <p class="member-entry">{chamber.entry}</p>
     </article>)}</div>
   </section>
   <section class="governance-flow" aria-labelledby="evolution">
     <h2 class="editorial-heading" id="evolution">How the cooperative evolves</h2>
     <p>Members set direction, measure how it is working, and share the approved strategy as knowledge.</p>
     <FlowSteps steps={governanceSteps} />
-    <p class="feedback">Members use the results to propose a new version.</p>
+    <div class="feedback"><span aria-hidden="true">↶</span>
+      <p><strong>Feed results back into proposals.</strong><br />Members can use what happened to propose a new version.</p>
+    </div>
     <h3>How a proposal becomes a decision</h3>
     <FlowSteps steps={decisionSteps} />
   </section>
   <section class="editorial-section section-heading">
     <div><h2 class="editorial-heading">Governance documents</h2><p class="editorial-lede">Read the published objectives, bylaws, strategies, and decisions that guide our work.</p></div>
-    <a href={sitePath('public-record')} class="primary-action">Browse documents</a>
+    <a href={sitePath('public-record')} class="primary-action">Browse documents <span aria-hidden="true">→</span></a>
   </section>
 </PublicLayout>
 
@@ -60,16 +63,36 @@ const [site, objectives] = await Promise.all([loadPublicSite(Astro.request), pub
   .home-hero { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
   .home-hero h1 { max-width: 11ch; }
   .home-hero h1 strong { display: block; color: var(--primary); }
-  .stakeholder-row { grid-template-columns: minmax(230px, 2fr) minmax(0, 3fr); }
-  .section-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 20px; }
-  .member-value { border-top: 3px solid var(--primary); }
+  .stakeholder-row { grid-template-columns: minmax(230px, 2fr) minmax(0, 3fr); align-items: center; }
+  .stakeholder-row .editorial-heading { max-width: 12ch; }
+  .section-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 20px; }
+  div.section-heading { margin-bottom: 14px; }
+  div.section-heading .editorial-heading { margin-block-end: 0; }
+  .home-membership .editorial-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .member-value { display: flex; flex-direction: column; align-items: flex-start; border-top: 3px solid var(--primary); }
   .member-value a { display: inline-block; font-size: .875rem; font-weight: 650; margin-bottom: 8px; }
-  .governance-flow { color: var(--surface); background: linear-gradient(130deg, #172e24, #204131); border-radius: 12px; padding: clamp(20px, 4vw, 48px); margin-bottom: 24px; }
+  .member-value h3 { font-size: clamp(1.125rem, 1.75vw, 1.45rem); letter-spacing: -.025em; }
+  .member-value p { margin: 0; }
+  .member-value .member-entry { margin: auto 0 0; padding-top: 16px; color: var(--link); font-size: .875rem; font-weight: 650; }
+  .governance-flow { --flow-line: #7ca793; --flow-marker: #b5dfbf; --flow-description: #e3f0e5; color: var(--surface); background: linear-gradient(130deg, #172e24, #204131); border-radius: 12px; padding: clamp(20px, 4vw, 48px); margin-bottom: 24px; }
   .governance-flow h3 { font-size: 1.5rem; }
-  .feedback { padding: 16px; border: 1px solid #7ca793; border-radius: 6px; background: #254738; }
+  .feedback { display: flex; align-items: center; gap: 14px; padding: 16px; border: 1px solid #7ca793; border-radius: 6px; background: #254738; }
+  .feedback p { margin: 0; }
+  .feedback span { color: var(--flow-marker); font-size: 1.35rem; }
+  .primary-action span { margin-inline-start: 8px; }
+  a.editorial-action span { margin-inline-start: 4px; }
   @media (min-width: 761px) { .home-hero { padding-block: clamp(38px, 4vw, 56px); } }
+  @media (max-width: 960px) { .home-membership .editorial-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 760px) {
     .home-hero, .stakeholder-row { grid-template-columns: minmax(0, 1fr); }
-    .home-hero { row-gap: 28px; }
+    .home-hero { row-gap: 30px; padding-block: 32px 44px; }
+    .stakeholder-row { padding-block: 40px; --stakeholder-node-height: 84px; }
+    .stakeholder-row .editorial-heading { max-width: 18ch; font-size: clamp(2rem, 6vw, 2.6rem); }
+    .stakeholder-row .editorial-lede { font-size: 1.075rem; }
+    .home-membership .editorial-grid { gap: 14px; }
+    .member-value { padding: 14px 12px; }
+    .member-value h3 { font-size: 1.25rem; }
+    .member-value p { font-size: .9rem; }
+    .member-value a, .member-value .member-entry { font-size: .8125rem; }
   }
 </style>

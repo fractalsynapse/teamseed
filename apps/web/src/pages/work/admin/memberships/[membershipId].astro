@@ -1,15 +1,15 @@
 ---
 import { participantName } from '../../../../../../../packages/access/src/local-accounts.ts';
 import WorkspaceLayout from '../../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
-import MemberRecordRows from '../../../../../../../packages/ui/src/work/MemberRecordRows.astro';
 import MembershipActivity from '../../../../../../../packages/ui/src/work/MembershipActivity.astro';
-import { membershipDate, sourceNames } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
+import { classNames, membershipDate, membershipTime, membershipStates, sourceNames } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
 import { RecordCommand } from '../../../../../../../packages/ui/src/work/RecordCommand';
 import '../../../../../../../packages/ui/src/work/record-command.css';
+import { chamberPath } from '../../../../../../../packages/governance/src/chambers.ts';
 import { sitePath } from '../../../../../../../packages/contracts/src/site.ts';
 import { expandPath } from '../../../../../../../packages/contracts/src/path.ts';
 import { csrfForRequest } from '../../../../../../../packages/access/src/browser-sessions.ts';
-import type { projectMembership } from '../../../../../../../packages/access/src/membership/memberships.ts';
+import type { getMembershipReview } from '../../../../../../../packages/access/src/membership/review.ts';
 import type { listRepresentations } from '../../../../../../../packages/access/src/membership/representations.ts';
 import { workspaceEntry } from '../../../../workspace-entry.ts';
 import { apiEndpoint, fetchOperation } from '../../../../api-client.ts';
@@ -26,59 +26,195 @@ const [membershipResponse, representationResponse] = await Promise.all([
   fetchOperation(Astro.request, 'listRepresentations', {}, new URLSearchParams({ membershipId, ...(Astro.url.searchParams.has('cursor') ? { cursor: Astro.url.searchParams.get('cursor')! } : {}) })),
 ]);
 if (!membershipResponse.ok || !representationResponse.ok) return Astro.rewrite('/404');
-const membership: ReturnType<typeof projectMembership> = await membershipResponse.json();
+const membership: Awaited<ReturnType<typeof getMembershipReview>> = await membershipResponse.json();
 const representations: Awaited<ReturnType<typeof listRepresentations>> = await representationResponse.json();
-const title = membership.organizationName ?? membership.participantId;
-const decisions = membership.state === 'pending' ? [{ label: 'Record admission', input: { decision: 'admit' } },
-  { label: 'Record decline', input: { decision: 'decline' } }] : membership.state === 'active' ? [{ label: 'Revoke membership', input: { decision: 'revoke' } }] : [];
+const { people = [], relatedHoldings = [], openBallotImpact = [], sourceDecision } = membership.reviewContext;
+const representationById = new Map(representations.items.map((record) => [record.id, record]));
+const capacityLabel = { authorized_representative: 'Authorized representative', affiliation_only: 'Verified affiliation only',
+  former_representative: 'Representation revoked' };
+const title = membership.organizationName ?? participantName(membership.participantId) ?? membership.participantId;
+const classLabel = classNames[membership.class];
+const params = Astro.url.searchParams;
+const pending = membership.state === 'pending';
+const active = membership.state === 'active';
+const investor = membership.class === 'investor';
+const decline = investor && pending && params.get('review') === 'decline';
+const revoke = investor && active && params.get('review') === 'revoke';
+const activityDelayed = membership.activity?.sync.state === 'delayed' || membership.activity?.sync.state === 'verification_required';
+const manageRepresentation = Boolean(membership.organizationId && active);
+const addRepresentation = manageRepresentation && params.get('representation') === 'add';
+const representationToRevoke = manageRepresentation && representations.items.find((record) =>
+  record.id === params.get('revokeRepresentative') && record.state === 'active');
+const impact = manageRepresentation && params.get('representation') === 'impact';
+const representationSaved = manageRepresentation && params.get('representation') === 'updated';
+const showRepresentation = !activityDelayed || addRepresentation || representationToRevoke || impact ||
+  representationSaved || (manageRepresentation && params.get('representation') === 'manage');
+const recorded = investor && !pending && params.get('decision') === membership.state;
 const csrf = csrfForRequest(Astro.request) ?? '';
+const cursor = params.get('cursor');
+const representationPath = cursor ? `${path}?${new URLSearchParams({ cursor })}` : path;
+const representationView = (view: Record<string, string>) => `${path}?${new URLSearchParams({ ...(cursor ? { cursor } : {}), ...view })}`;
+const decision = decline ? 'decline' : revoke ? 'revoke' : 'admit';
+const admissionNext = { admit: 'active', decline: 'declined', revoke: 'revoked' }[decision];
+const decisionTitle = decline ? 'Record the authorized decision' : revoke ? 'Record investor membership revocation' : 'Record investor admission';
+const membershipPath = sitePath('admin-memberships');
+const chamber = chamberPath(membership.class);
+const reviewReason = [{ name: 'reason', label: 'Decision reason', kind: 'textarea' as const },
+  { name: 'memberSummary', label: 'Explanation for the member (optional)', kind: 'textarea' as const, required: false }];
 ---
 <WorkspaceLayout title={title} displayName={account.displayName} capabilities={account.capabilities}>
-  <a href={sitePath('admin-memberships')}>← Memberships</a>
-  <h1>{title}</h1>
-  {Astro.url.searchParams.has('decision') && <p role="status">Membership decision recorded.</p>}
-  <MemberRecordRows heading="Membership record" items={[membership]} />
-  {membership.activity && <section class="panel" aria-label="Platfolio activity">
-    <h2>Platfolio activity</h2>
-    {membership.activity.sync.state === 'delayed' && <p class="description">Sync delayed. Check the record in Platfolio before relying on these totals.</p>}
-    <MembershipActivity activity={membership.activity} />
+  <a class="membership-back" href={membershipPath}>← Memberships</a>
+  <header class:list={['membership-heading', { employee: membership.class === 'employee' }]}><div><h1>{title}</h1><p>{classLabel} membership{(decline || revoke || impact || representationSaved || activityDelayed) && ` · ${membership.organizationId ? 'Organization' : 'Individual'}`}</p></div>
+    {!decline && !revoke && <span class:list={['member-state', membership.state]}>{membershipStates[membership.state]}</span>}
+  </header>
+  {recorded && <section class="member-result" role="status">
+    <div><h2>{active ? 'Admission recorded' : membership.state === 'revoked' ? 'Investor membership revoked' : 'Admission outcome recorded'}</h2>
+      <p>{title} · {membershipStates[membership.state]} investor membership</p></div>
+    <a class="secondary-action" href={active ? chamber : membershipPath}>{active ? 'Open Investor chamber' : 'Back to memberships'} →</a>
   </section>}
-  {membership.class === 'investor' && decisions.length > 0 && <section class="panel">
-    <h2>{membership.state === 'pending' ? 'Admission decision' : 'Membership review'}</h2>
-    <RecordCommand client:load endpoint={expandPath(apiEndpoint('decideMembership'), { membershipId })}
-      csrf={csrf} input={{ expectedRevision: membership.revision }} next={`${path}?decision=saved`}
-      fields={[{ name: 'reason', label: 'Decision reason', kind: 'textarea' }]} actions={decisions} />
+  {representationSaved && <section class="member-result" role="status"><div><h2>{classLabel} representation updated</h2>
+    <p>Representation applies to future eligibility. A ballot already open retains its opening snapshot.</p></div>
+    <a class="secondary-action" href={sitePath('ballots')}>Review ballots →</a>
   </section>}
-  {membership.organizationId && <section class="panel">
-    <h2>People and representation</h2>
-    <p class="description">People act for the organization in this membership. Internal work permissions are managed separately.</p>
-    {representations.items.length ? <ul>{representations.items.map((record) => <li>
-      <strong>{participantName(record.participantId) ?? record.participantId}</strong><span>{record.state === 'active' ? 'Active representative' : 'Revoked'}</span>
-      {record.verifiedRole && <p class="description">{sourceNames[record.verifiedRole.source]} role {record.verifiedRole.state === 'revoked' ? 'revoked' : 'verified'} ·
-        <time datetime={record.verifiedRole.verifiedAt}>{membershipDate(record.verifiedRole.verifiedAt)}</time></p>}
-      {record.state === 'active' && <details><summary>Revoke representation</summary>
-        <RecordCommand client:load endpoint={expandPath(apiEndpoint('revokeRepresentation'), { representationId: record.id })}
-          csrf={csrf} input={{ expectedRevision: record.revision }} next={path}
-          fields={[{ name: 'reason', label: 'Revocation reason', kind: 'textarea' }]} actions={[{ label: 'Revoke representation' }]} />
-      </details>}
-    </li>)}</ul> : <p>No representatives are recorded.</p>}
+  {impact && <section class="member-result attention" aria-label="Representation impact">
+    <div><h2>{openBallotImpact.length ? 'Review the open ballot before changing a representative' : 'Representation applies to future ballots'}</h2>
+    <p>{openBallotImpact.length ? 'An open ballot retains the eligibility snapshot captured at its opening. Representation changes apply to future eligibility.'
+      : 'No readable open ballot includes this holding in its opening snapshot.'}</p></div>
+    {openBallotImpact.length > 0 && <ul class="impacted-ballots">{openBallotImpact.map((ballot) => <li>
+      <a class="secondary-action" href={ballot.path}>{ballot.title} · v{ballot.candidateNumber}</a>
+    </li>)}</ul>}
+  </section>}
+  {activityDelayed && <section class="member-result attention"><div><h2>Platfolio activity is delayed</h2>
+    <p>Values shown are from the last successful sync.</p></div>
+  </section>}
+  {addRepresentation && <section class="panel focused">
+    <h2>Authorize a representative</h2><p class="description">{title} · {classLabel} chamber</p>
+    <RecordCommand client:load endpoint={apiEndpoint('createRepresentation')}
+      csrf={csrf} input={{ membershipId }} next={representationView({ representation: 'updated' })}
+      cancel={{ path: representationPath, label: 'Cancel' }}
+      fields={[{ name: 'participantId', label: 'Verified participant', kind: 'lookup',
+        endpoint: expandPath(apiEndpoint('listRepresentativeOptions'), { membershipId }) },
+        { name: 'reason', label: 'Reason', kind: 'textarea' }]} actions={[{ label: 'Authorize representative' }]} />
+  </section>}
+  {representationToRevoke && <section class="panel focused destructive">
+    <h2>Revoke {participantName(representationToRevoke.participantId) ?? representationToRevoke.participantId}’s representation?</h2>
+    <p class="description">{title} · {classLabel} chamber</p>
+    <RecordCommand client:load endpoint={expandPath(apiEndpoint('revokeRepresentation'), { representationId: representationToRevoke.id })}
+      csrf={csrf} input={{ expectedRevision: representationToRevoke.revision }} next={representationView({ representation: 'updated' })}
+      cancel={{ path: representationPath, label: 'Cancel' }}
+      fields={[{ name: 'reason', label: 'Reason', kind: 'textarea' }]} actions={[{ label: 'Revoke representation' }]} />
+  </section>}
+  {!membership.activity && <div class:list={['membership-review', { 'split': investor && pending && !decline }]}>
+    {!decline && !revoke && <section class:list={['panel', { 'employment-facts': membership.class === 'employee' }]}>
+      <h2>{pending || (recorded && active) ? 'Admission evidence' : `${classLabel} membership`}</h2>
+      {membership.class === 'employee' && <p class="description">Employment and membership updates are managed in the employee system.</p>}
+      <dl class:list={['facts', { 'organization-facts': membership.organizationId && active }]}>
+        {investor && <div><dt>{pending ? 'Membership class' : 'Membership holder'}</dt><dd>{pending ? classLabel : title}</dd></div>}
+        {pending && <div><dt>Capacity</dt><dd>{membership.organizationId ? 'Organization' : 'Individual'} membership</dd></div>}
+        {membership.effectiveAt && <div><dt>Member since</dt><dd><time datetime={membership.effectiveAt}>{membershipDate(membership.effectiveAt)}</time></dd></div>}
+        {membership.class === 'employee' && <div><dt>Organization</dt><dd>Fractal Synapse</dd></div>}
+        {membership.pendingSince && <div><dt>Pending since</dt><dd><time datetime={membership.pendingSince}>{membershipDate(membership.pendingSince)}</time></dd></div>}
+        {sourceDecision && <div><dt>Source decision</dt><dd><a href={sourceDecision.path}>Read admission decision</a> ·{' '}
+          <time datetime={sourceDecision.recordedAt}>{membershipDate(sourceDecision.recordedAt)}</time></dd></div>}
+        {!pending && <div><dt>{active ? 'Membership source' : 'Outcome'}</dt><dd>{active ? sourceNames[membership.source] : membershipStates[membership.state]}</dd></div>}
+        {!pending && <div><dt>Last updated</dt><dd><time datetime={membership.updatedAt}>{membershipTime(membership.updatedAt)}</time></dd></div>}
+        {membership.class === 'employee' && <div><dt>Chamber</dt><dd><a href={chamber}>Employee chamber</a></dd></div>}
+      </dl>
+      {investor && active && !recorded && <div class="panel-footer"><a href={chamber}>Open Investor chamber →</a>
+        <a href={`${path}?review=revoke`}>Review membership revocation</a></div>}
+    </section>}
+    {investor && (pending || revoke) && <section class:list={['panel', { destructive: revoke }]}>
+      <h2>{decisionTitle}</h2>
+      <p class="description">{decline || revoke ? 'Review the holder and record the authorized decision.' : `Apply the authorized admission decision to ${title}’s membership.`}</p>
+      {(decline || revoke) && <dl class="facts">
+        <div><dt>Holder</dt><dd>{title} · {membership.organizationId ? 'Organization' : 'Individual'}</dd></div>
+        <div><dt>Current status</dt><dd>{membershipStates[membership.state]}</dd></div>
+      </dl>}
+      <RecordCommand client:load endpoint={expandPath(apiEndpoint('decideMembership'), { membershipId })}
+        csrf={csrf} input={{ expectedRevision: membership.revision, decision }} next={`${path}?decision=${admissionNext}`}
+        cancel={{ path: decline || revoke ? path : membershipPath, label: 'Back to membership' }}
+        fields={reviewReason} actions={[{ label: decline ? 'Record declined admission' : revoke ? 'Record revocation' : 'Record admission' }]} />
+      {pending && !decline && <a class="alternate" href={`${path}?review=decline`}>Review declined admission</a>}
+    </section>}
+  </div>}
+  {membership.activity && <section class="panel" aria-label={activityDelayed ? 'Last verified activity' : 'Platfolio activity'}>
+    <header><h2>{activityDelayed ? 'Last verified activity' : 'Platfolio activity'}</h2>
+      {activityDelayed && <span class="member-state pending">Awaiting sync</span>}</header>
+    <p class="description">{activityDelayed ? 'Review the activity feed in Platfolio before relying on these totals.' : 'Platfolio activity supplies this membership level.'}</p>
+    <MembershipActivity activity={membership.activity} review={{ effectiveAt: membership.effectiveAt }} />
+    <div class="panel-footer"><a href={activityDelayed ? sitePath('admin-identity') : chamber}>
+      {activityDelayed ? 'View connected provider' : `Open ${classLabel} chamber`} →</a></div>
+    {activityDelayed && manageRepresentation && !showRepresentation && <a class="alternate"
+      href={representationView({ representation: 'manage' })}>Review representation</a>}
+  </section>}
+  {membership.organizationId && showRepresentation && !decline && !revoke && <section class="panel">
+    <header><div><h2>People and representation</h2>
+      <p class="description">{membership.source === 'platfolio' ? 'Organization roles are managed in Platfolio.' : 'Verified organization roles establish affiliation.'}{' '}
+        Teamseed representation applies to this {membership.class} membership.</p></div>
+      {manageRepresentation && !addRepresentation && <a class="secondary-action" href={representationView({ representation: 'add' })}>Add representative</a>}</header>
+    {people.length ? <ul>{people.map((person) => {
+      const record = person.representationId && representationById.get(person.representationId);
+      return <li>
+        <div><strong>{person.displayName}</strong>
+          {person.representationEndedAt && <p class="description">Ended <time datetime={person.representationEndedAt}>{membershipDate(person.representationEndedAt)}</time></p>}
+        </div>
+        <div class="person-actions">
+          <span class:list={['member-state', { active: person.capacity === 'authorized_representative' }]}>{capacityLabel[person.capacity]}</span>
+          {manageRepresentation && record && record.state === 'active' && <a href={representationView({ revokeRepresentative: record.id })}>Revoke representation</a>}
+        </div>
+      </li>;
+    })}</ul> : <p>No representatives are recorded.</p>}
     {representations.nextCursor && <a href={`${path}?${new URLSearchParams({ cursor: representations.nextCursor })}`}>Next page</a>}
-    {membership.state === 'active' && membership.organizationId && <details><summary>Authorize a representative</summary>
-      <RecordCommand client:load endpoint={apiEndpoint('createRepresentation')}
-        csrf={csrf} input={{ membershipId }} next={path} fields={[{ name: 'participantId', label: 'Verified participant', kind: 'lookup',
-          endpoint: expandPath(apiEndpoint('listRepresentativeOptions'), { membershipId }) },
-          { name: 'reason', label: 'Representation reason', kind: 'textarea' }]} actions={[{ label: 'Authorize representative' }]} />
-    </details>}
+    {manageRepresentation && !impact && <p class="impact-link"><a href={representationView({ representation: 'impact' })}>Review representation impact</a> before changing a representative.</p>}
+  </section>}
+  {relatedHoldings.length > 0 && showRepresentation && !decline && !revoke && <section class="panel" aria-label="Other memberships for this organization">
+    <h2>Other memberships for this organization</h2>
+    <ul>{relatedHoldings.map((holding) => <li>
+      <a href={holding.path}>{classNames[holding.class]} membership</a>
+      <span class:list={['member-state', holding.state]}>{membershipStates[holding.state]}</span>
+    </li>)}</ul>
   </section>}
 </WorkspaceLayout>
 
 <style>
-  .panel { margin-top: 16px; background: var(--surface); border: 1px solid var(--divider); border-radius: 10px; padding: clamp(16px, 2.5vw, 24px); }
-  .panel h2 { margin-top: 0; }
-  .panel :global(.record-command) { max-width: 540px; }
-  .panel ul { list-style: none; padding: 0; }
-  .panel li { border-block-start: 1px solid var(--divider); padding: 14px 0; }
-  .panel li span { margin-inline-start: 12px; }
-  .description, .panel li span { color: var(--secondary); }
-  summary { padding: 8px 0; cursor: pointer; color: var(--link); }
+  :global(.workspace main:has(> .membership-heading)) { padding-top: clamp(24px, 3vw, 43px); }
+  .membership-back { display: inline-block; font-size: .875rem; font-weight: 650; }
+  .impacted-ballots { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .membership-heading { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: baseline; margin-block: 12px 19px; gap: 10px 16px; }
+  .membership-heading :is(h1, p), .member-result :is(h2, p), .panel h2 { margin: 0; }
+  .membership-heading h1 { font-size: clamp(2.2rem, 4.3vw, 3.8rem); line-height: 1.14; }
+  .membership-heading p, .member-result p, .description { margin-block: 5px 0; color: var(--secondary); }
+  .member-state { background: var(--subtle); color: var(--secondary); border-radius: 4px; font-size: .8125rem; font-weight: 650; padding: 4px 8px; }
+  .member-state.active { color: var(--primary); }
+  .member-state.active, .member-result { background: var(--positive-tint); }
+  .member-state.pending, .member-result.attention { background: var(--attention-tint); color: var(--attention-text); }
+  .member-result, .panel header, .panel-footer, .person-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+  .member-result { padding: 16px 20px; border-radius: 8px; margin-bottom: 14px; }
+  .panel { background: var(--surface); border: 1px solid var(--divider); border-radius: 9px; padding: clamp(15px, 2vw, 23px); }
+  .panel h2, .member-result h2 { font: 650 clamp(1.4rem, 2.15vw, 2rem)/1.14 var(--heading-font); letter-spacing: -.035em; }
+  .panel + .panel, .membership-review + .panel { margin-top: 14px; }
+  .membership-review.split { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+  .membership-review.split .panel + .panel { margin-top: 0; }
+  .panel :global(.record-command) { margin-top: 12px; }
+  .focused:not(:last-child) { margin-bottom: 14px; }
+  .facts { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px 16px; border-top: 1px solid var(--divider); margin-block: 14px 0; padding-block: 14px 0; }
+  .employment-facts .facts { border-bottom: 1px solid var(--divider); margin-bottom: 12px; padding-bottom: 14px; }
+  .facts.organization-facts { grid-template-columns: repeat(4, minmax(0,1fr)); }
+  .facts dt { color: var(--secondary); font-size: .875rem; font-weight: 650; }
+  .facts dd { margin: 4px 0 0; font-weight: 650; overflow-wrap: anywhere; }
+  .panel-footer { justify-content: start; border-top: 1px solid var(--divider); margin-top: 12px; padding-top: 12px; }
+  .panel ul { list-style: none; padding: 0; margin: 14px 0 0; }
+  .panel li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; border-top: 1px solid var(--divider); padding-block: 13px; }
+  .panel li .description { margin: 0; }
+  .panel a { font-weight: 650; }
+  .impact-link { margin-block: 8px 0; }
+  .alternate { display: inline-block; margin-top: 12px; }
+  .destructive :global(button.primary-action) { background: var(--error-text); color: var(--canvas); }
+  @media (max-width: 740px) {
+    .membership-heading:not(.employee) { flex-direction: column; align-items: start; }
+    .membership-review.split { grid-template-columns: 1fr; }
+    .facts.organization-facts { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .panel li { flex-direction: column; }
+    .person-actions { justify-content: start; }
+  }
 </style>

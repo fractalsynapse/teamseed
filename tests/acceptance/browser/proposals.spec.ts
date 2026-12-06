@@ -1,14 +1,15 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { apiEndpoint } from '../../../apps/web/src/api-client.ts';
 import { expandPath } from '../../../packages/contracts/src/path.ts';
 import { sandboxMcpClient, sponsoredToken } from '../live-clients.ts';
 import { signIn } from './sign-in.ts';
-
+import { captureHome, captureState, expectSponsoredHomeCandidate } from './capture-home.ts';
 const documentId = 'doc_supplier_onboarding';
 const baseVersionId = 'ver_supplier_onboarding_3';
+const reviewAction = /^(Check candidate(?: v\d+)?|Supplier onboarding review)$/;
 
-test('a scoped agent hands the exact candidate to its sponsor and a reviewer returns and opens that candidate', async ({ page, browser, baseURL, isMobile }) => {
+test('a scoped agent hands the exact candidate to its sponsor and a reviewer returns and opens that candidate', async ({ page, browser, baseURL, isMobile }, info) => {
   test.skip(isMobile, 'This end-to-end proof writes with one dedicated sponsored OAuth client.');
   await signIn(page, '/work/account');
   const csrf = await page.locator('input[name="csrf"]').inputValue();
@@ -23,6 +24,9 @@ test('a scoped agent hands the exact candidate to its sponsor and a reviewer ret
   const sponsor = await browser.newPage({ baseURL });
   const reviewer = await browser.newPage({ baseURL });
   const member = await browser.newPage({ baseURL });
+  async function captureAudit(view: Page, state: string) {
+    if (process.env.TEAMSEED_CAPTURE_AUDIT) await captureState(view, info, `audit-${state}`);
+  }
   try {
     await client.connect(transport);
     const edition = await client.callTool({ name: 'teamseed_draft_version', arguments: {
@@ -58,11 +62,13 @@ test('a scoped agent hands the exact candidate to its sponsor and a reviewer ret
     const hit = expect.objectContaining({ target: { type: 'proposal', id: proposal.id }, path: proposal.reviewPath });
     expect((await sponsorSearch.json()).items).toContainEqual(hit);
     expect((await memberSearch.json()).items).not.toContainEqual(expect.objectContaining({ target: { type: 'proposal', id: proposal.id } }));
-    const candidate = sponsor.getByRole('link', { name: 'Supplier onboarding review', exact: true })
+    const candidate = sponsor.getByRole('link', { name: reviewAction })
       .and(sponsor.locator(`a[href="${proposal.reviewPath}"]`));
-    await expect(candidate).toHaveAttribute('href', proposal.reviewPath);
+    await expectSponsoredHomeCandidate(sponsor, member, proposal, saved);
+    await captureHome(sponsor, info, 'agent-draft-ready');
     await candidate.click();
-    await expect(sponsor.getByRole('heading', { name: 'Review proposal' })).toBeVisible();
+    await expect(sponsor.getByRole('heading', { name: 'Check agent draft' })).toBeVisible();
+    await expect(sponsor.getByRole('region', { name: 'Draft provenance' })).toContainText('sponsored-drafter');
     await expect(sponsor.getByRole('heading', { name: 'Application follow-up', exact: true })).toBeVisible();
     await sponsor.getByRole('link', { name: 'Full document' }).click();
     await expect(sponsor.getByText('Confirm receipt within two business days.', { exact: true })).toBeVisible();
@@ -77,10 +83,21 @@ test('a scoped agent hands the exact candidate to its sponsor and a reviewer ret
       onBehalfOfId: 'employee-author', onBehalfOfLabel: 'Morgan Author', targetLabel: `Supplier onboarding · v${saved.number}`,
       target: { kind: 'proposal', id: proposal.id, versionId: saved.id } }));
     await reviewer.goto('/work/admin/audit');
+    await captureAudit(reviewer, 'default');
     const handoffEvent = reviewer.locator('details').filter({ hasText: 'Candidate draft saved' }).filter({ hasText: 'Morgan Author' }).first();
     await handoffEvent.locator('summary').click();
     await expect(handoffEvent.getByRole('link', { name: `Supplier onboarding · v${saved.number}` })).toHaveAttribute('href', proposal.reviewPath);
+    await captureAudit(reviewer, 'event-details');
     await reviewer.goto(proposal.reviewPath);
+    await reviewer.getByRole('link', { name: 'Open handoff audit' }).click();
+    const handoffAudit = reviewer.getByRole('region', { name: 'Handoff audit' });
+    await expect(handoffAudit.getByRole('heading', { name: 'Proposal submitted for review' })).toBeVisible();
+    await expect(handoffAudit.getByRole('heading', { name: 'Private proposal saved' })).toBeVisible();
+    await expect(handoffAudit.getByRole('article')).toHaveCount(2);
+    await expect(handoffAudit.getByRole('link', { name: `Supplier onboarding · Candidate v${saved.number}` }).first()).toHaveAttribute('href', proposal.reviewPath);
+    expect((await member.request.get(reviewer.url())).status()).toBe(404);
+    await captureAudit(reviewer, 'agent-handoff-events');
+    await reviewer.goBack();
     await reviewer.getByText('Request changes', { exact: true }).click();
     await reviewer.getByLabel('Review note').fill('Keep the observation date next to the governing target.');
     await reviewer.getByRole('button', { name: 'Record review note' }).click();
@@ -92,6 +109,7 @@ test('a scoped agent hands the exact candidate to its sponsor and a reviewer ret
     await sponsor.getByLabel('Section to edit').selectOption({ label: '3. Measurement and reporting' });
     await sponsor.getByLabel('Section text').fill('Keep the observation date and the governing target together.');
     await sponsor.getByLabel('Proposal rationale').fill('Clarify what operators retain with each observation.');
+    await sponsor.getByText('Summary and related records', { exact: true }).click();
     await sponsor.getByRole('button', { name: 'Add related record' }).click();
     await sponsor.getByRole('button', { name: 'Related document: Choose a document' }).click();
     await sponsor.getByRole('searchbox', { name: 'Search related document options' }).fill('Fractal Synapse bylaws');
@@ -107,7 +125,7 @@ test('a scoped agent hands the exact candidate to its sponsor and a reviewer ret
       target: { type: 'document', id: 'doc_fractal_synapse_bylaws', versionId: 'ver_fractal_synapse_bylaws_1' } }));
     expect(updated.comparison.baseVersion.id).toBe(baseVersionId);
     await sponsor.goto(proposal.reviewPath);
-    await expect(sponsor.getByRole('heading', { name: 'This link names a different candidate' })).toBeVisible();
+    await expect(sponsor.getByRole('heading', { name: /This link points to candidate v/ })).toBeVisible();
     await expect(sponsor.getByRole('button', { name: 'Send for review' })).toHaveCount(0);
     await expect(sponsor.getByRole('link', { name: /Read earlier candidate v/ })).toHaveAttribute('href', expect.stringMatching(`/${saved.id}$`));
     const archivedReview = await client.callTool({ name: 'teamseed_get_proposal', arguments: { proposalId: proposal.id, candidateVersionId: saved.id } });
@@ -132,8 +150,7 @@ test('a scoped agent hands the exact candidate to its sponsor and a reviewer ret
     await expect(sponsor.getByText('In review', { exact: true })).toBeVisible();
     expect((await member.request.get(versionPath(replacementId))).status()).toBe(404);
     await reviewer.goto('/work');
-    const queueLink = reviewer.getByRole('link', { name: 'Supplier onboarding review', exact: true }).and(reviewer.locator(`a[href="${replacementPath}"]`));
-    await expect(queueLink).toBeVisible();
+    const queueLink = reviewer.getByRole('link', { name: reviewAction }).and(reviewer.locator(`a[href="${replacementPath}"]`));
     await queueLink.click();
     await expect(reviewer).toHaveURL(replacementPath);
     await reviewer.getByRole('button', { name: 'Open deliberation' }).click();
@@ -209,23 +226,23 @@ test('a scoped agent hands the exact candidate to its sponsor and a reviewer ret
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({ actorId: 'governance-operator', event: 'argument.visibility_changed', result: 'restricted', target: { kind: 'argument', versionId: expect.any(String) } });
     expect((await member.request.get(apiEndpoint('listAuditEvents'))).status()).toBe(403);
-    const restorationReason = 'The passage review is complete.';
     await reviewer.setViewportSize({ width: 390, height: 844 });
-    await moderationReader.getByLabel('Reason recorded in Audit').fill(restorationReason);
-    await moderationReader.getByRole('button', { name: 'Restore visibility' }).click();
-    await expect(moderationReader.getByRole('status')).toHaveText('Argument visibility restored.');
-    expect((await (await member.request.get(notesPath)).json()).items).toEqual([{ ...argument, upvoteCount: 1 }]);
-    await moderationReader.getByLabel('Reason recorded in Audit').fill(restriction.reason);
-    await moderationReader.getByRole('button', { name: 'Restrict visibility' }).click();
-    await expect(moderationReader.getByRole('status')).toHaveText('Argument visibility restricted.');
-    expect((await (await member.request.get(notesPath)).json()).items).toHaveLength(0);
-    await moderationReader.getByLabel('Reason recorded in Audit').fill(restorationReason);
-    await moderationReader.getByRole('button', { name: 'Restore visibility' }).click();
-    await expect(moderationReader.getByRole('status')).toHaveText('Argument visibility restored.');
-    expect((await (await member.request.get(notesPath)).json()).items).toEqual([{ ...argument, upvoteCount: 1 }]);
+    const changeVisibility = async (restore: boolean) => {
+      await moderationReader.getByRole('button', { name: restore ? 'Restore visibility' : 'Manage visibility', exact: true }).click();
+      await moderationReader.getByLabel('Reason recorded in Audit').fill(restore ? 'The passage review is complete.' : restriction.reason);
+      await moderationReader.getByRole('button', { name: restore ? 'Restore visibility' : 'Restrict visibility', exact: true }).click();
+      await expect(moderationReader.getByRole('status')).toHaveText(restore ? 'Argument visibility restored.' : 'Argument visibility restricted.');
+      expect((await (await member.request.get(notesPath)).json()).items).toEqual(restore ? [{ ...argument, upvoteCount: 1 }] : []);
+    };
+    for (const restore of [true, false, true]) await changeVisibility(restore);
     await moderationReader.getByRole('link', { name: 'Open Audit' }).click();
-    await reviewer.getByText('Argument visibility restored', { exact: true }).first().click();
-    await expect(reviewer.locator('details[open]').getByText(argument.id, { exact: true })).toBeVisible();
+    await expect(reviewer).toHaveURL(new RegExp(`argumentId=${argument.id}$`));
+    const moderationEvents = reviewer.getByRole('region', { name: 'Moderation events' });
+    await expect(moderationEvents.getByRole('article')).toHaveCount(4);
+    await expect(moderationEvents.getByRole('article').first()).toContainText('Restricted → Visible');
+    await expect(moderationEvents.getByRole('article').nth(1)).toContainText('Visible → Restricted');
+    expect((await member.request.get(reviewer.url())).status()).toBe(404);
+    await captureAudit(reviewer, 'argument-visibility-event');
 
     await member.goto(proposal.path);
     await expect(member.getByRole('heading', { name: 'Review changes' })).toBeVisible();
@@ -262,6 +279,7 @@ test('a scoped agent hands the exact candidate to its sponsor and a reviewer ret
     const editable = currentArguments.find(({ position }: { position: string }) => position === 'support');
     const pageOne = await (await member.request.get(`${notesPath}?limit=1`)).json();
     expect(pageOne.items).toMatchObject([{ id: argument.id }]);
+    expect(pageOne.positionCounts).toEqual({ support: 1, oppose: 1 });
     const nextPage = new URLSearchParams({ limit: '1', cursor: pageOne.nextCursor });
     expect((await (await member.request.get(`${notesPath}?${nextPage}`)).json()).items).toMatchObject([{ id: editable.id }]);
     nextPage.set('position', 'support');
@@ -281,11 +299,14 @@ test('a scoped agent hands the exact candidate to its sponsor and a reviewer ret
     await expect(editableReader.getByText('Revise argument', { exact: true })).toHaveCount(0);
     await editableReader.getByRole('button', { name: 'Close', exact: true }).click();
     await expect(member).toHaveURL(pinnedDiscussion);
-    await member.getByLabel('Search arguments', { exact: true }).fill('weekly email');
-    await member.getByLabel('Position').selectOption('oppose');
+    await member.getByRole('navigation', { name: 'Argument positions' }).getByRole('link', { name: /^Against \(\d+\)$/ }).click();
+    await member.getByRole('searchbox', { name: 'Search arguments', exact: true }).fill('weekly email');
     await member.getByRole('button', { name: 'Search arguments', exact: true }).click();
     await expect(member).toHaveURL(/position=oppose/);
     await expect(against.getByRole('heading', { name: input.title })).toBeVisible();
+    const stances = member.getByRole('navigation', { name: 'Argument positions' });
+    await expect(stances.getByRole('link', { name: 'For (0)', exact: true })).toBeVisible();
+    await expect(stances.getByRole('link', { name: 'Against (1)', exact: true })).toBeVisible();
     await expect(support).toHaveCount(0);
     await member.getByRole('link', { name: 'Clear argument filters' }).click();
     await expect(member).toHaveURL(pinnedDiscussion);
@@ -337,7 +358,7 @@ test('a scoped agent hands the exact candidate to its sponsor and a reviewer ret
     await expect(reader.getByText(commentText, { exact: true })).toBeVisible();
     await reader.getByRole('button', { name: 'Reply', exact: true }).click();
     const replyText = 'Measure how many applicants still use email during the pilot.';
-    await reader.getByLabel('Reply to supplier-delegate').fill(replyText);
+    await reader.getByLabel('Reply to Sam Supplier').fill(replyText);
     await reader.getByRole('button', { name: 'Post reply' }).click();
     await expect(reader.getByText(replyText, { exact: true })).toBeVisible();
     const commentsPath = expandPath(apiEndpoint('listArgumentComments'), { proposalId, argumentId: argument.id });
@@ -431,6 +452,7 @@ test('a scoped agent hands the exact candidate to its sponsor and a reviewer ret
     await sponsor.getByLabel('Section to edit').selectOption({ label: '3. Measurement and reporting' });
     await sponsor.getByLabel('Section text').fill('Report completed observations with the governing target once per quarter.');
     await sponsor.getByLabel('Proposal rationale').fill('Specify the cadence that follows from the discussion.');
+    await sponsor.getByRole('button', { name: 'Review replacement' }).click();
     await sponsor.getByRole('button', { name: 'Save and replace candidate' }).click();
     await expect(sponsor).toHaveURL((url) => {
       const candidateId = url.searchParams.get('candidateVersionId');

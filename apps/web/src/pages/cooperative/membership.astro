@@ -7,18 +7,18 @@ import { loadPublicSite } from '../../public-library.ts';
 const site = await loadPublicSite(Astro.request);
 const descriptions = new Map(site.participation.map(({ path, summary }) => [path, summary]));
 const participation: Record<string, string> = {
-  employees: 'Fractal Synapse sets up your account and manages your membership through the employee system.',
-  customers: 'Your Platfolio account connects your customer activity. Eligible spending and public contributions inform your membership level.',
-  suppliers: 'Your Platfolio account connects your supplier activity. Eligible income and public contributions inform your membership level.',
-  investors: 'If you already have an invitation, use its link to start the membership review process.',
+  employees: 'Fractal Synapse sets up your account and membership after you join as an employee.',
+  customers: 'Your Platfolio account connects your customer activity. Your total spend helps determine your membership level.',
+  suppliers: 'Your Platfolio account connects your supplier activity. Total income and public contributions can count toward your level.',
+  investors: 'If you already have an invitation, use its link.',
 };
 const platfolioSignIn = `${sitePath('sign-in')}?provider=platfolio`;
 ---
-<PublicLayout title="Membership">
+<PublicLayout title="Membership" section={sitePath('cooperative')}>
   <section class="editorial-section membership-intro">
     <a class="editorial-action" href={sitePath('cooperative')}>← Cooperative</a>
     <h1 class="editorial-title">Membership</h1>
-    <p class="editorial-lede">Membership gives eligible participants a voice in the cooperative. Customers and suppliers participate through the work they already do in Platfolio.</p>
+    <p class="editorial-lede">Membership gives you a voice in the cooperative. Customers and suppliers participate through the work they already do in Platfolio.</p>
   </section>
   <section class="editorial-section participation">
     <h2 class="editorial-heading">How you participate</h2>
@@ -31,7 +31,7 @@ const platfolioSignIn = `${sitePath('sign-in')}?provider=platfolio`;
           <p>{participation[chamber.slug]}</p>
           {chamber.slug === 'customers' && <a class="editorial-action" href={platfolioSignIn}>Check customer membership →</a>}
           {chamber.slug === 'suppliers' && <a class="editorial-action" href={platfolioSignIn}>Check supplier membership →</a>}
-          {chamber.slug === 'investors' && <p><strong>Interested in investing?</strong>{' '}
+          {chamber.slug === 'investors' && <p class="investor-next"><strong>Interested in investing?</strong>{' '}
             <a class="editorial-action" href={sitePath('investor-inquiries')}>Learn about investor membership</a>
           </p>}
         </div>
@@ -45,23 +45,26 @@ const platfolioSignIn = `${sitePath('sign-in')}?provider=platfolio`;
         <li><h3>See your membership</h3><p>Check your status, membership level when applicable, and the organization you represent.</p></li>
         <li><h3>Take part when eligible</h3><p>Open your chamber to see available proposals, discussions, and ballots. <a href={sitePath('get-involved')}>Get involved</a>.</p></li>
       </ol>
-      <p>The membership and voting rules determine your access and voting rights.
-        <a class="editorial-action" href={`${sitePath('public-record')}?type=bylaw`}>Find the bylaws</a>
+      <p>The membership and voting rules determine your access and voting rights.{' '}
+        <a href={`${sitePath('public-record')}?type=bylaw`}>Read the bylaws</a>.
       </p>
     </div>
   </section>
 </PublicLayout>
 
 <style>
-  .membership-intro { padding-bottom: clamp(22px, 3vw, 36px); }
+  .membership-intro { padding-block: clamp(22px, 2.8vw, 40px) clamp(18px, 2.4vw, 28px); }
   .participation { padding-top: clamp(22px, 3vw, 36px); }
   .membership-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .membership-grid .editorial-card { display: flex; flex-direction: column; border-top: 2px solid var(--primary); }
   .membership-grid strong { color: var(--primary); }
-  .membership-summary { flex: 1; }
+  .membership-summary { flex: 1; margin-block: 10px 16px; }
   .membership-next { border-top: 1px solid var(--divider); }
   .membership-next p { margin: 12px 0 4px; }
+  .membership-next .investor-next { margin-top: 0; }
+  .investor-next a { display: inline; }
   .new-to-platfolio { color: var(--secondary); }
+  .new-to-platfolio .editorial-action { min-height: 32px; }
   .membership-steps { margin-top: 28px; padding: clamp(16px, 2.4vw, 30px); border-radius: 10px; background: var(--positive-tint); }
   .membership-steps ol { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding: 0; }
   .membership-steps li, .membership-steps > p { border-top: 1px solid var(--divider); padding-top: 10px; }
@@ -69,5 +72,11 @@ const platfolioSignIn = `${sitePath('sign-in')}?provider=platfolio`;
   .membership-steps p { color: var(--secondary); line-height: 1.55; }
   .membership-steps h3 { margin-bottom: 6px; }
   @media (max-width: 970px) { .membership-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @media (max-width: 620px) { .membership-grid, .membership-steps ol { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 620px) {
+    .membership-intro > .editorial-lede { font-size: .9375rem; }
+    .membership-grid, .membership-steps ol { grid-template-columns: minmax(0, 1fr); }
+    .membership-grid .editorial-card { padding: 14px 16px; }
+    .membership-summary { font-size: .9375rem; }
+    .membership-next { font-size: .875rem; }
+  }
 </style>

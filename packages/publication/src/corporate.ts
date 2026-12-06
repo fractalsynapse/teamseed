@@ -7,7 +7,7 @@ export const projects = {
   platfolio: {
     name: 'Platfolio', accent: 'lavender',
     title: 'Run platforms on infrastructure you control.',
-    summary: 'Platfolio is an open, self-hostable project for managing standalone software platforms. It is designed to help teams deploy and manage software in their own infrastructure accounts.',
+    summary: 'Platfolio is an open, self-hostable project for managing standalone software platforms. It’s designed to help a team manage deployments in its own infrastructure account.',
     site: 'https://platfolio.dev/', source: 'https://github.com/fractalsynapse/platfolio',
   },
   teamseed: {
@@ -40,25 +40,26 @@ export const objectives = [
 ];
 
 export const chambers = [
-  { name: 'Employees', slug: 'employees', role: 'Build and maintain', value: 'Shape how we work', summary: 'Bring day-to-day experience into decisions about priorities and working policies.', entry: 'Fractal Synapse account' },
-  { name: 'Customers', slug: 'customers', role: 'Use the software', value: 'Make your needs visible', summary: 'Connect the problems you encounter to decisions about the software you rely on.', entry: 'Platfolio account' },
-  { name: 'Suppliers', slug: 'suppliers', role: 'Provide tools and services', value: 'Improve how we partner', summary: 'Bring evidence from onboarding and delivery into decisions about how we work with suppliers.', entry: 'Platfolio account' },
-  { name: 'Investors', slug: 'investors', role: 'Provide capital', value: 'Follow the direction you back', summary: 'See which strategies are in force, how progress is measured, and where investors can weigh in.', entry: 'By invitation' },
+  { name: 'Employees', slug: 'employees', role: 'Build and maintain', value: 'Shape how we work', summary: 'Bring day-to-day experience into decisions about work priorities and the policies that affect your team.', entry: 'Fractal Synapse account' },
+  { name: 'Customers', slug: 'customers', role: 'Use the software', value: 'Make your needs visible', summary: 'Connect the problems you encounter to proposals and follow the decisions that shape the software you rely on.', entry: 'Platfolio account' },
+  { name: 'Suppliers', slug: 'suppliers', role: 'Provide tools and services', value: 'Improve how we partner', summary: 'Bring evidence from onboarding and delivery into decisions about how the cooperative works with suppliers.', entry: 'Platfolio account' },
+  { name: 'Investors', slug: 'investors', role: 'Provide capital', value: 'Follow the direction you back', summary: 'See which strategies are in force, how progress is measured, and where investor members can weigh in.', entry: 'By invitation' },
 ];
 
 export const governanceSteps = [
   { label: 'Purpose and objectives', text: 'Define why the cooperative exists and what it wants to accomplish.' },
   { label: 'Bylaws', text: 'Set the rules for membership and decisions.' },
   { label: 'Goals', text: 'State what success looks like for each objective.' },
-  { label: 'Strategies and measures', text: 'Choose how to reach a goal and track what happens.' },
+  { label: 'Strategies', text: 'Choose how to reach a goal.' },
+  { label: 'Measures', text: 'Set targets and track results against them.' },
   { label: 'Knowledge export', text: 'Share approved direction with the people and agents doing the work.' },
 ];
 
 export const decisionSteps = [
   { label: 'Propose', text: 'Show the exact revision and explain why it is needed.' },
-  { label: 'Debate', text: 'Read and discuss the arguments for and against.' },
+  { label: 'Debate', text: 'Consider the arguments for and against the revision.' },
   { label: 'Vote', text: 'Eligible members vote under the applicable rules, including class weights.' },
-  { label: 'Record and share', text: 'Record the decision and effective date, then publish or export the approved edition.' },
+  { label: 'Record & share', text: 'Record the decision and effective date. Publish or export the approved edition.' },
 ];
 
 export function publicSite() {

@@ -17,7 +17,7 @@ test('governance document filters restore the selected title by exact ID', async
 
 test('operators can search for people by name and an active representative is excluded', async ({ page }) => {
   await signIn(page, '/work/admin/authority', 'operator');
-  await page.getByText('Add grant', { exact: true }).click();
+  await page.getByRole('link', { name: 'Add grant', exact: true }).click();
   await page.getByRole('button', { name: 'Participant: Choose a person' }).click();
   await page.getByRole('searchbox', { name: 'Search participant options' }).fill('Morgan');
   await page.getByRole('button', { name: 'Morgan Author', exact: true }).click();
@@ -26,8 +26,11 @@ test('operators can search for people by name and an active representative is ex
   const excluded = await page.request.get(`${endpoint}?participantId=supplier-delegate`);
   expect(excluded.status()).toBe(404);
   await page.goto('/work/admin/memberships/mem_fixture_supplier');
-  await page.getByText('Authorize a representative', { exact: true }).click();
+  const representation = page.getByRole('link', { name: 'Review representation', exact: true });
+  if (await representation.isVisible()) await representation.click();
+  await page.getByRole('link', { name: 'Add representative', exact: true }).click();
   await page.getByRole('button', { name: 'Verified participant: Choose a person' }).click();
+  await page.getByRole('searchbox', { name: 'Search verified participant options' }).fill('Sam Supplier');
   await expect(page.getByText('No matching options.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Authorize representative', exact: true })).toBeDisabled();
 });

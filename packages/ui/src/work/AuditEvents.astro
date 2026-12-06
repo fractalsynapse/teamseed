@@ -1,11 +1,10 @@
 ---
 import { membershipTime } from './membership-labels.ts';
-import { sitePath } from '../../../contracts/src/site.ts';
 import type { listAuditEvents } from '../../../governance/src/argument-audit.ts';
 
 type Event = Awaited<ReturnType<typeof listAuditEvents>>['items'][number];
-interface Props { events: Event[] }
-const { events } = Astro.props;
+interface Props { events: Event[]; mode?: 'handoff' | 'moderation' }
+const { events, mode } = Astro.props;
 const moderationLabels = new Map([['argument.visibility_changed', 'Argument'], ['argument_comment.visibility_changed', 'Comment thread']]);
 const eventLabels: Record<string, string> = {
   'proposal.candidate_saved': 'Candidate draft saved', 'proposal.candidate_replaced': 'Candidate replaced',
@@ -16,65 +15,109 @@ const eventLabels: Record<string, string> = {
   'agent_grant.created': 'Agent grant issued', 'agent_grant.revoked': 'Agent grant revoked',
   'authority_grant.created': 'Authority grant issued', 'authority_grant.revoked': 'Authority grant revoked',
   'membership.decided': 'Membership decision recorded', 'identity_connection.changed': 'Identity connection changed',
-  'identity_connection.checked': 'Broker sign-in checked',
 };
-const eventTitle = (event: Event) => moderationLabels.has(event.event)
-  ? `${moderationLabels.get(event.event)} visibility ${event.result === 'restricted' ? 'restricted' : 'restored'}` : eventLabels[event.event] ?? event.event;
-function targetPath({ kind, id, versionId }: Event['target']) {
-  switch (kind) {
-    case 'proposal': return `${sitePath('proposal-review', { proposalId: id })}${versionId ? '?' + new URLSearchParams({ candidateVersionId: versionId }) : ''}`;
-    case 'ballot': return sitePath('ballot', { ballotId: id });
-    case 'decision': return sitePath('decision', { decisionId: id });
-    case 'measure': return sitePath('measure', { measureId: id });
-    case 'membership': return sitePath('admin-member', { membershipId: id });
+function eventTitle(event: Event) {
+  if (moderationLabels.has(event.event)) {
+    return `${moderationLabels.get(event.event)} visibility ${event.result === 'restricted' ? 'restricted' : 'restored'}`;
   }
+  if (event.event === 'identity_connection.checked') return event.result === 'verified' ? 'Broker sign-in verified' : 'Broker sign-in check failed';
+  if (mode === 'handoff') {
+    if (event.event === 'proposal.review_stage_changed') return 'Proposal submitted for review';
+    if (event.event === 'proposal.candidate_saved') return 'Private proposal saved';
+  }
+  return eventLabels[event.event] ?? event.event;
+}
+function resultLabel(event: Event) {
+  if (mode === 'moderation') {
+    const status = event.result === 'restricted' ? 'Restricted' : 'Visible';
+    return event.previousVisibility ? `${event.previousVisibility === 'visible' ? 'Visible' : 'Restricted'} → ${status}` : status;
+  }
+  if (mode === 'handoff') {
+    if (event.result === 'in_review') return 'In review';
+    if (event.result === 'draft') return event.event === 'proposal.candidate_replaced' ? 'Draft replaced' : 'Draft created';
+  }
+  return event.result.split('_').map((part, index) => index === 0 ? part.charAt(0).toUpperCase() + part.slice(1) : part).join(' ');
 }
 ---
-<section class="audit-events" aria-label="Recent events">
+{mode ? <section class="focused-events" aria-label={mode === 'handoff' ? 'Handoff audit' : 'Moderation events'}>
+  {events.length ? events.map((event) => {
+    const path = event.reviewPath;
+    const target = event.targetLabel?.replace(/ · v(\d+)$/, ' · Candidate v$1') ?? event.target.id;
+    return <article class="audit-events focused">
+      <header>
+        <div><h2>{eventTitle(event)}</h2><time datetime={event.occurredAt}>{membershipTime(event.occurredAt)}</time></div>
+        {mode === 'moderation' && <span>Recorded</span>}
+      </header>
+      <dl>
+        {mode === 'moderation' && <div><dt>Event ID</dt><dd>{event.id}</dd></div>}
+        <div><dt>Actor</dt><dd>{event.actorLabel ?? event.actorId}</dd></div>
+        {event.onBehalfOfId && <div><dt>On behalf of</dt><dd>{event.onBehalfOfLabel ?? event.onBehalfOfId}</dd></div>}
+        <div><dt>{mode === 'moderation' ? 'Argument' : 'Record'}</dt><dd>{path ? <a href={path}>{target}</a> : target}</dd></div>
+        {event.candidate && <div><dt>Candidate edition</dt><dd><a href={event.candidate.path}>{event.candidate.title} · Candidate v{event.candidate.number}</a></dd></div>}
+        {mode === 'moderation' && event.target.versionId && <div><dt>Argument revision</dt><dd>{event.target.versionId}</dd></div>}
+        <div><dt>{mode === 'moderation' ? 'Change' : 'Result'}</dt><dd>{resultLabel(event)}</dd></div>
+        {event.reason && <div><dt>Reason</dt><dd>{event.reason}</dd></div>}
+      </dl>
+      {mode === 'handoff' && <details class="stored-event"><summary>Stored event IDs</summary>
+        <p>{event.id} · {event.actorId}{event.onBehalfOfId && ` · ${event.onBehalfOfId}`} · {event.target.id} · {event.target.versionId}</p>
+      </details>}
+    </article>;
+  }) : <p>No events are available.</p>}
+</section> : <section class="audit-events" aria-label="Recent events">
   <h2>Recent events</h2>
   {events.length ? <ul>{events.map((event) => {
-    const path = targetPath(event.target);
+    const path = event.reviewPath;
     const actor = event.actorLabel ?? event.actorId;
     const sponsor = event.onBehalfOfLabel ?? event.onBehalfOfId;
     const target = event.targetLabel ?? event.target.id;
     return <li>
-    <details>
-      <summary>
-        <span class="event-subject"><strong>{eventTitle(event)}</strong><span>{target}</span></span>
-        <span class="event-date"><time datetime={event.occurredAt}>{membershipTime(event.occurredAt)}</time>
-          <span>{actor}{sponsor ? ` · on behalf of ${sponsor}` : ''}</span></span>
-      </summary>
-      <dl>
-        <div><dt>Event ID</dt><dd>{event.id}</dd></div>
-        <div><dt>Result</dt><dd>{event.result}</dd></div>
-        <div><dt>Actor</dt><dd>{actor}{event.actorLabel && <small>{event.actorId}</small>}</dd></div>
-        {sponsor && <div><dt>On behalf of</dt><dd>{sponsor}{event.onBehalfOfLabel && <small>{event.onBehalfOfId}</small>}</dd></div>}
-        <div><dt>Record</dt><dd>{path ? <a href={path}>{target}</a> : target}{event.targetLabel && <small>{event.target.id}</small>}</dd></div>
-        {event.target.versionId && <div><dt>Record revision</dt><dd>{event.target.versionId}</dd></div>}
-        {event.reason && <div><dt>Reason</dt><dd>{event.reason}</dd></div>}
-      </dl>
-    </details>
-  </li>;})}</ul> : <p>No events are available.</p>}
-</section>
-
+      <details>
+        <summary>
+          <span class="event-subject"><strong>{eventTitle(event)}</strong><span>{target}</span></span>
+          <span class="event-date"><time datetime={event.occurredAt}>{membershipTime(event.occurredAt)}</time>
+            <span>{actor}{sponsor ? ` · On behalf of ${sponsor}` : ''}</span></span>
+        </summary>
+        <dl>
+          <div><dt>Event ID</dt><dd>{event.id}</dd></div>
+          <div><dt>Actor</dt><dd>{actor}{event.actorLabel && <small>{event.actorId}</small>}</dd></div>
+          <div><dt>Record</dt><dd>{path ? <a href={path}>{target}</a> : target}{event.targetLabel && <small>{event.target.id}</small>}</dd></div>
+          {event.candidate && <div><dt>Candidate edition</dt><dd><a href={event.candidate.path}>{event.candidate.title} · Candidate v{event.candidate.number}</a></dd></div>}
+          <div><dt>{event.event === 'ballot.finalized' ? 'Outcome' : 'Result'}</dt><dd>{resultLabel(event)}</dd></div>
+          {sponsor && <div><dt>On behalf of</dt><dd>{sponsor}{event.onBehalfOfLabel && <small>{event.onBehalfOfId}</small>}</dd></div>}
+          {event.target.versionId && <div><dt>Record revision</dt><dd>{event.target.versionId}</dd></div>}
+          {event.reason && <div><dt>Reason</dt><dd>{event.reason}</dd></div>}
+        </dl>
+      </details>
+    </li>;
+  })}</ul> : <p>No events are available.</p>}
+</section>}
 <style>
   .audit-events { background: var(--surface); border: 1px solid var(--divider); border-radius: 10px; padding: clamp(16px, 2.5vw, 24px); }
   h2, ul { margin: 0; }
+  h2 { font-size: clamp(1.5rem, 2vw, 1.875rem); }
+  .focused-events { display: grid; gap: 16px; }
+  .focused header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .focused header span { padding: 4px 8px; background: var(--subtle); color: var(--secondary); border-radius: 4px; font-size: .8125rem; font-weight: 650; }
+  .focused header time { display: block; margin-top: 6px; color: var(--secondary); font-size: .9375rem; }
+  .focused dl { margin-block: 14px 0; background: transparent; padding-inline: 0; border-block: 1px solid var(--divider); border-radius: 0; }
+  .stored-event summary { display: inline-flex; align-items: center; min-height: 44px; padding: 0; font-size: .85rem; }
+  .stored-event summary::after { content: '▸'; }
+  .stored-event[open] summary::after { content: '▾'; }
+  .stored-event p { overflow-wrap: anywhere; margin: 0 0 8px; }
   ul { list-style: none; padding: 0; margin-top: 16px; }
   li { border-top: 1px solid var(--divider); }
-  summary { display: grid; grid-template-columns: minmax(0, 1fr) auto 14px; gap: 8px 16px; align-items: center; padding: 14px 0; cursor: pointer; color: var(--link); }
+  summary { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr) 14px; gap: 8px 16px; align-items: center; padding: 14px 0; cursor: pointer; color: var(--link); }
   summary::-webkit-details-marker { display: none; }
-  summary::after { content: '+'; justify-self: end; }
-  details[open] summary::after { content: '−'; }
+  summary::after { content: '▸'; justify-self: end; }
+  details[open] summary::after { content: '▾'; }
   .event-date, .event-subject { display: grid; gap: 4px; overflow-wrap: anywhere; }
-  .event-date, .event-subject span, small { color: var(--secondary); font-size: .9rem; }
+  .event-date span, .event-subject span, small { color: var(--secondary); font-size: .9rem; }
   small { display: block; margin-top: 4px; }
-  dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 0; padding-bottom: 14px; }
+  dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 0 0 12px; padding: 14px; background: var(--subtle); border-radius: 6px; }
   dt { color: var(--secondary); font-size: .85rem; }
-  dd { margin: 6px 0 0; overflow-wrap: anywhere; }
+  dd { margin: 6px 0 0; overflow-wrap: anywhere; font-weight: 650; font-size: .9375rem; }
   @media (max-width: 640px) {
     summary { grid-template-columns: minmax(0, 1fr) 14px; }
     summary::after { grid-row: 1; grid-column: 2; }
-    dl { grid-template-columns: 1fr; }
   }
 </style>

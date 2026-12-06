@@ -6,6 +6,7 @@ import { expandPath } from '../../../packages/contracts/src/path.ts';
 import { sitePath } from '../../../packages/contracts/src/site.ts';
 import { sandboxMcpClient, sponsoredToken } from '../live-clients.ts';
 import { signIn } from './sign-in.ts';
+import { captureHome } from './capture-home.ts';
 
 const operation = (id: string, parameters: Record<string, string>) => expandPath(apiEndpoint(id), parameters);
 
@@ -35,7 +36,7 @@ async function browserTime(page: Page, ahead: number) {
   }, ahead);
 }
 
-test('a supplier casts through the ballot reader, opens a private receipt, and retains it after cancellation', async ({ page, browser, baseURL, isMobile }) => {
+test('a supplier casts through the sandbox ballot reader, opens a private receipt, and retains it after cancellation', async ({ page, browser, baseURL, isMobile }, info) => {
   test.skip(isMobile, 'This exercises one live ballot, with both widths reviewed on its member page.');
   const operator = await browser.newPage({ baseURL });
   const supplier = await browser.newPage({ baseURL });
@@ -62,6 +63,7 @@ test('a supplier casts through the ballot reader, opens a private receipt, and r
     await supplier.goto('/work');
     const homePriority = supplier.getByRole('region', { name: 'Voting open' });
     await expect(homePriority).toContainText('Candidate v1 · Supplier chamber · Northline Systems');
+    await captureHome(supplier, info, 'default');
     await homePriority.getByRole('link', { name: 'Review ballot' }).click();
     await expect(supplier.getByRole('link', { name: '← Proposal', exact: true }))
       .toHaveAttribute('href', sitePath('proposal', { proposalId: proposal.proposalId }));
@@ -71,9 +73,17 @@ test('a supplier casts through the ballot reader, opens a private receipt, and r
     await expect(supplier).toHaveURL(new RegExp(`/versions/${proposal.candidateVersionId}\\?tab=changes$`));
     await expect(supplier.getByRole('region', { name: 'Document changes' })).toContainText(tally);
     await supplier.goBack();
-    await expect(supplier.getByRole('region', { name: 'Your vote' })).toContainText('Northline Systems · 1 weight within chamber');
-    await expect(supplier.getByRole('region', { name: 'Your vote' })).toContainText('Chamber share of the combined result · 40%');
+    const voting = supplier.getByRole('region', { name: 'Your vote' });
+    await expect(voting).toContainText('Representing Northline Systems');
+    await expect(voting.getByText('1 vote', { exact: true })).toBeVisible();
+    await expect(voting.getByText('40%', { exact: true })).toBeVisible();
     await supplier.setViewportSize({ width: 390, height: 844 });
+    const choices = voting.getByRole('group', { name: 'Your choice' });
+    const placements = await choices.getByRole('radio').evaluateAll((options) => options.map((option) => option.getBoundingClientRect().top));
+    expect(placements).toHaveLength(3);
+    expect(placements[0]).toBeLessThan(placements[1]);
+    expect(placements[1]).toBeLessThan(placements[2]);
+    await expect(supplier.getByRole('region', { name: 'Voting rules' })).toContainText('Only approve and reject votes enter the approval rate.');
     await supplier.getByRole('radio', { name: 'Approve v1' }).check();
     await supplier.getByRole('button', { name: 'Cast vote' }).click();
     await expect(supplier.getByRole('status')).toContainText('Vote received');
@@ -81,6 +91,11 @@ test('a supplier casts through the ballot reader, opens a private receipt, and r
     await expect(supplier.getByRole('heading', { name: 'Vote receipt' })).toBeVisible();
     await expect(supplier.getByRole('region', { name: 'Private receipt' })).toContainText('Supplier chamber · Northline Systems');
     const receipt = new URL(supplier.url());
+    await supplier.goto('/work');
+    const received = supplier.getByRole('region', { name: 'Vote received' });
+    await expect(received).toContainText('Candidate v1 · Supplier chamber · Northline Systems');
+    await expect(received.getByRole('link', { name: 'View vote receipt' })).toHaveAttribute('href', receipt.pathname);
+    await captureHome(supplier, info, 'vote-received');
     await supplier.goto('/work/account');
     await expect(priority).toHaveCount(0);
     await supplier.goto(receipt.pathname);
@@ -91,9 +106,11 @@ test('a supplier casts through the ballot reader, opens a private receipt, and r
     expect(own.status()).toBe(200);
     expect(await own.json()).not.toHaveProperty('choice');
     expect((await operator.request.get(receiptEndpoint)).status()).toBe(404);
-    await operator.getByText('Cancel ballot', { exact: true }).click();
+    await operator.getByText('Review cancellation', { exact: true }).click();
     await operator.getByLabel('Reason for cancellation').fill('Check an intervening representation change.');
     await operator.getByRole('button', { name: 'Confirm cancellation' }).click();
+    await expect(operator.getByRole('heading', { name: 'Ballot cancelled' })).toBeVisible();
+    await operator.getByRole('link', { name: 'Open deliberation' }).click();
     await expect(operator.getByText('In deliberation', { exact: true })).toBeVisible();
     await supplier.reload();
     await expect(supplier.getByRole('heading', { name: 'Vote receipt' })).toBeVisible();
@@ -193,9 +210,11 @@ test('Home and Account defer the choice when a participant has multiple voting c
     const ballot = supplier.getByRole('region', { name: 'Your vote' });
     await expect(ballot).toContainText('Customer chamber');
     await expect(ballot).toContainText('Supplier chamber');
-    await operator.getByText('Cancel ballot', { exact: true }).click();
+    await operator.getByText('Review cancellation', { exact: true }).click();
     await operator.getByLabel('Reason for cancellation').fill('Finish the multiple capacity acceptance fixture.');
     await operator.getByRole('button', { name: 'Confirm cancellation' }).click();
+    await expect(operator.getByRole('heading', { name: 'Ballot cancelled' })).toBeVisible();
+    await operator.getByRole('link', { name: 'Open deliberation' }).click();
     await expect(operator.getByText('In deliberation', { exact: true })).toBeVisible();
   } finally {
     sql(`DELETE FROM membership_representations WHERE id = '${representationId}';
