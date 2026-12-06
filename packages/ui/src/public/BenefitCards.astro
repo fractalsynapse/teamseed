@@ -1,12 +1,12 @@
 ---
-import { sitePath } from '../../../contracts/src/site.ts';
-import { objectives } from '../../../publication/src/corporate.ts';
+interface Props { objectives: { title: string; headline: string; summary: string; path?: string }[] }
+const { objectives } = Astro.props;
 ---
 <div class="editorial-grid">
   {objectives.map((item) => <article class="editorial-card benefit-card">
     <h3>{item.headline}</h3>
     <p>{item.summary}</p>
-    <a class="editorial-action" href={sitePath('public-edition', { slug: item.slug })} aria-label={`Learn more about ${item.title.toLowerCase()}`}>Learn more</a>
+    {item.path && <a class="editorial-action" href={item.path} aria-label={`Learn more about ${item.title.toLowerCase()}`}>Learn more</a>}
   </article>)}
 </div>
 

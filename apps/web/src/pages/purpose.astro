@@ -2,7 +2,9 @@
 import PublicLayout from '../../../../packages/ui/src/public/PublicLayout.astro';
 import FlowSteps from '../../../../packages/ui/src/public/FlowSteps.astro';
 import { sitePath } from '../../../../packages/contracts/src/site.ts';
-import { governanceSteps, objectives } from '../../../../packages/publication/src/corporate.ts';
+import { governanceSteps } from '../../../../packages/publication/src/corporate.ts';
+import { publicBenefitObjectives } from '../public-library.ts';
+const objectives = await publicBenefitObjectives(Astro.request);
 ---
 <PublicLayout title="Purpose">
   <section class="editorial-section">
@@ -13,9 +15,9 @@ import { governanceSteps, objectives } from '../../../../packages/publication/sr
     </div>
     <h2 class="editorial-heading">Our public benefit objectives</h2>
     <ul class="objective-list">
-      {objectives.map(({ title, summary, slug }) => <li>
+      {objectives.map(({ title, summary, path }) => <li>
         <div><h3>{title}</h3><p>{summary}</p></div>
-        <a class="editorial-action" href={sitePath('public-edition', { slug })} aria-label={`Read objective on ${title.toLowerCase()}`}>Read objective <span aria-hidden="true"> →</span></a>
+        {path && <a class="editorial-action" href={path} aria-label={`Read objective on ${title.toLowerCase()}`}>Read objective <span aria-hidden="true"> →</span></a>}
       </li>)}
     </ul>
     <a class="editorial-action" href={sitePath('public-edition', { slug: 'purpose' })}>Read our purpose statement</a>

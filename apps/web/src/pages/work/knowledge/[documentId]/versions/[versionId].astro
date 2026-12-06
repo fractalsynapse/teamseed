@@ -1,8 +1,7 @@
 ---
 import BookView from '../../../../../../../../packages/ui/src/work/BookView.astro';
 import ComparisonView from '../../../../../../../../packages/ui/src/work/ComparisonView.astro';
-import { listEditionDiscussions, loadEdition } from '../../../../../knowledge-client.ts';
-import { fetchOperation } from '../../../../../api-client.ts';
+import { listEditionDiscussions, loadEdition, loadEditionComparison } from '../../../../../knowledge-client.ts';
 import { publicationStart } from '../../../../../publication-client.ts';
 import { workspaceEntry } from '../../../../../workspace-entry.ts';
 import { loadProgressReports, loadStrategyMeasures } from '../../../../../progress-client.ts';
@@ -14,10 +13,8 @@ Astro.response.headers.set('Cache-Control', 'private, no-store');
 if (result.signIn) return Astro.redirect(result.signIn);
 if (!result.edition) return Astro.rewrite('/404');
 const tab = Astro.url.searchParams.get('tab');
-const changes = tab === 'changes'
-  ? await fetchOperation(Astro.request, 'compareDocumentVersions', { documentId: result.edition.documentId, versionId: result.edition.id }) : undefined;
-if (changes && !changes.ok) return Astro.rewrite('/404');
-const comparison = changes ? await changes.json() : undefined;
+const comparison = tab === 'changes' ? await loadEditionComparison(Astro.request, result.edition) : undefined;
+if (tab === 'changes' && !comparison) return Astro.rewrite('/404');
 const reportsType = result.type ?? (result.edition.successCriterion ? 'goal' : undefined);
 const showUpdates = !comparison && tab === 'updates' && (reportsType === 'goal' || reportsType === 'strategy') && account?.capabilities.includes('progress:read');
 const reports = showUpdates ? await loadProgressReports(Astro.request, Astro.url, { documentId: result.edition.documentId, versionId: result.edition.id }) : undefined;

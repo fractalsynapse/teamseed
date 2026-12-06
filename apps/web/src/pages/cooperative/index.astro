@@ -4,13 +4,22 @@ import Stakeholders from '../../../../../packages/ui/src/public/Stakeholders.ast
 import FlowSteps from '../../../../../packages/ui/src/public/FlowSteps.astro';
 import { sitePath } from '../../../../../packages/contracts/src/site.ts';
 import { decisionSteps } from '../../../../../packages/publication/src/corporate.ts';
+import type { PublicBooks } from '../../../../../packages/publication/src/public-records.ts';
+import { fetchOperation } from '../../api-client.ts';
+import { loadPublicSite } from '../../public-library.ts';
+
+const [site, publicRecords] = await Promise.all([
+  loadPublicSite(Astro.request),
+  fetchOperation(Astro.request, 'listPublicRecords', {}, new URLSearchParams({ limit: '1' })),
+]);
+const documents: PublicBooks | undefined = publicRecords.ok ? await publicRecords.json() : undefined;
 ---
 <PublicLayout title="Cooperative">
   <section class="editorial-section editorial-split">
     <div>
       <h1 class="editorial-title">Cooperative</h1>
       <p class="cooperative-intro">The people who build, use, supply, and fund our work can help decide where it goes.</p>
-      <p class="editorial-lede">Fractal Synapse is a multi-stakeholder cooperative and Public Benefit Corporation. Our members bring different interests to decisions about the same organization.</p>
+      <p class="editorial-lede">{site.name} is a multi-stakeholder cooperative and Public Benefit Corporation. Our members bring different interests to decisions about the same organization.</p>
       <a class="primary-action" href={sitePath('membership')}>Explore membership <span aria-hidden="true">  →</span></a>
     </div>
     <Stakeholders />
@@ -35,7 +44,7 @@ import { decisionSteps } from '../../../../../packages/publication/src/corporate
       <h2 class="editorial-heading">How members make decisions</h2>
       <p>Members can propose changes, weigh arguments, and vote through their eligible chamber. One cooperative voting policy determines how the different chambers contribute to the decision.</p>
       <FlowSteps steps={decisionSteps} />
-      <a class="editorial-action" href={sitePath('public-record')}>Read governance documents</a>
+      {documents?.items.length ? <a class="editorial-action" href={sitePath('public-record')}>Read governance documents</a> : null}
     </div>
   </section>
 </PublicLayout>

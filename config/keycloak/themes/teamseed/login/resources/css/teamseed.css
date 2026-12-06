@@ -99,6 +99,8 @@ body:has(.teamseed-provider) .pf-v5-c-login__main-body {
 .teamseed-masthead a, .teamseed-provider p a, .teamseed-forgot-password a { color: var(--provider-primary); font-weight: 650; }
 .teamseed-forgot-password { text-align: end; font-size: .875rem; }
 .teamseed-forgot-password a { display: inline-flex; align-items: center; min-height: 32px; }
+[data-platfolio] #kc-form-login { --pf-v5-c-form--GridGap: 12px; row-gap: 12px; }
+[data-platfolio] #kc-form-login .teamseed-forgot-password { margin-block: -6px; }
 .teamseed-provider-name { display: inline-flex; align-items: center; gap: 8px; font-weight: 750; }
 .teamseed-provider-name i {
   width: 25px;

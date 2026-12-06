@@ -66,8 +66,7 @@ test('section editing keeps a revised target in step with the wording and compar
   await expect(page).toHaveURL(/\/versions\/ver_/);
   await expect(page.getByText(/Strategy · Version \d+ · Draft/)).toBeVisible();
   await page.getByRole('link', { name: 'Changes', exact: true }).click();
-  const sectionCounts = page.getByRole('list', { name: 'Section change counts' });
-  await expect(sectionCounts.getByRole('listitem')).toHaveText(['1 changed', '0 added', '0 removed', '0 moved']);
+  await expect(page.getByText('1 section affected · 1 changed · 0 added · 0 removed · 0 moved')).toBeVisible();
   const governingData = page.locator('dl[aria-label="Changes to governing data"]');
   await expect(governingData.getByRole('link', { name: 'Application review time' })).toBeVisible();
   await expect(governingData.getByText('≤ 15 business days → ≤ 10 business days')).toBeVisible();

@@ -130,7 +130,8 @@ test('an authority grant opens only the named team and revocation removes that a
     await filter.getByRole('button', { name: 'Participant: All participants' }).click();
     await filter.getByRole('button', { name: 'Sam Supplier', exact: true }).click();
     await expect(page).toHaveURL(/\?participantId=supplier-delegate$/);
-    const selected = page.getByRole('listitem').filter({ hasText: 'Operations · active' });
+    const scopedRows = page.getByRole('listitem').filter({ has: page.getByText('Operations', { exact: true }) });
+    const selected = scopedRows.filter({ has: page.getByText('active', { exact: true }) });
     await expect(selected.getByText('Sam Supplier', { exact: true })).toBeVisible();
     await supplier.goto('/work/account');
     const csrf = await supplier.locator('input[name="csrf"]').inputValue();
@@ -160,10 +161,10 @@ test('an authority grant opens only the named team and revocation removes that a
     } finally {
       await client.close();
     }
-    await selected.getByText('Revoke authority grant', { exact: true }).click();
+    await selected.getByLabel('Revoke authority grant', { exact: true }).click();
     await selected.getByLabel('Revocation reason').fill('The scoped work is complete.');
     await selected.getByRole('button', { name: 'Revoke grant' }).click();
-    await expect(page.getByText('Operations · revoked')).toBeVisible();
+    await expect(scopedRows.getByText('revoked', { exact: true })).toBeVisible();
     expect((await supplier.request.get(teamPath)).status()).toBe(404);
     await supplier.reload();
     await expect(activeGrants).toContainText('doc_supplier_review_handoff');
@@ -190,10 +191,18 @@ test('an investor invitation needs verified acceptance before an independent adm
   const origin = new URL(page.url()).origin;
   const recipient = await browser.newPage({ baseURL: origin });
   try {
-    await signIn(recipient, (await link.getAttribute('href'))!, 'applicant');
+    const invitationPath = new URL((await link.getAttribute('href'))!, origin).pathname;
+    await signIn(recipient, invitationPath, 'applicant');
     await expect(recipient.getByText('Ready to accept', { exact: true })).toBeVisible();
     await recipient.getByRole('button', { name: 'Accept invitation' }).click();
     await expect(recipient.getByText('Pending admission', { exact: true })).toBeVisible();
+    await recipient.getByRole('link', { name: 'View investor invitations', exact: true }).click();
+    await expect(recipient.getByRole('heading', { name: 'Invitations', exact: true })).toBeVisible();
+    await expect(recipient.getByRole('navigation', { name: 'Account' }).getByRole('link', { name: 'Membership' }))
+      .toHaveAttribute('aria-current', 'page');
+    await recipient.locator(`a[href="${invitationPath}"]`).click();
+    await expect(recipient.getByText('You accepted this invitation.', { exact: false })).toBeVisible();
+    await recipient.getByRole('link', { name: 'View membership', exact: true }).click();
     expect((await recipient.request.get(apiEndpoint('listMemberships'))).status()).toBe(403);
     const queueEndpoint = apiEndpoint('listMemberships');
     expect((await page.request.get(`${queueEndpoint}?order=oldest_pending`)).status()).toBe(400);

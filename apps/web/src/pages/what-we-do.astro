@@ -2,12 +2,17 @@
 import PublicLayout from '../../../../packages/ui/src/public/PublicLayout.astro';
 import ProjectCard from '../../../../packages/ui/src/public/ProjectCard.astro';
 import { sitePath } from '../../../../packages/contracts/src/site.ts';
+import { loadPublicSite } from '../public-library.ts';
+const site = await loadPublicSite(Astro.request);
+const descriptions = new Map(site.offerings.map(({ path, summary }) => [path, summary]));
 ---
 <PublicLayout title="What we do">
   <section class="editorial-section project-section">
     <h1 class="editorial-title">What we do</h1>
     <p class="editorial-lede">We build software that gives people more control over the systems they run and the organizations they take part in.</p>
-    <div class="editorial-split projects"><ProjectCard id="platfolio" /><ProjectCard id="teamseed" /></div>
+    <div class="editorial-split projects">
+      {(['platfolio', 'teamseed'] as const).map((id) => <ProjectCard {id} summary={descriptions.get(`${sitePath('what-we-do')}#${id}`)} />)}
+    </div>
   </section>
   <section class="editorial-section purpose-summary">
     <div><h2 class="editorial-heading">Why we build this way</h2><p class="editorial-lede">Our public benefit objectives guide what we build and how we govern it.</p></div>
@@ -20,6 +25,7 @@ import { sitePath } from '../../../../packages/contracts/src/site.ts';
   .purpose-summary { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px 24px; }
   .purpose-summary p { margin-block: 0; }
   .purpose-summary span { margin-inline-start: 10px; }
+  @media (max-width: 480px) { .projects { margin-top: 22px; } }
   @media (min-width: 761px) {
     .project-section { padding-block: clamp(36px, 3.7vw, 52px); }
     .purpose-summary { padding-block: 32px; }

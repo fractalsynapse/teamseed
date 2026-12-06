@@ -22,7 +22,7 @@ const { account } = entry;
 ---
 <WorkspaceLayout title="Invitations" displayName={account.displayName} capabilities={account.capabilities}>
   <h1>Invitations</h1>
-  <AccountNav agents={account.capabilities.includes('agents:manage')} />
+  <AccountNav agents={account.capabilities.includes('agents:manage')} limited={!account.capabilities.includes('workspace:read')} membershipSelected />
   <RecordRows heading="Your invitations" empty="You have no invitations." items={page.items.map((item) => ({
     title: item.organizationName ?? 'Investor invitation', path: item.path,
     caption: `${item.state === 'pending' ? 'Ready to accept' : item.state} · Expires ${membershipDate(item.expiresAt)}`,

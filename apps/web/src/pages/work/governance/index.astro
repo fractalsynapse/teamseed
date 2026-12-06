@@ -8,7 +8,7 @@ import { outcomeLabels } from '../../../../../../packages/ui/src/work/voting-lab
 import '../../../../../../packages/ui/src/work/proposals.css';
 import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
 import type { listProposals } from '../../../../../../packages/governance/src/proposal-lists.ts';
-import { chamberRegistry } from '../../../../../../packages/governance/src/chambers.ts';
+import type { listChambers } from '../../../../../../packages/governance/src/chambers.ts';
 import type { listBallots } from '../../../../../../packages/governance/src/ballot-records.ts';
 import type { getBallot } from '../../../../../../packages/governance/src/ballot-detail.ts';
 import type { listDecisions } from '../../../../../../packages/governance/src/decision-records.ts';
@@ -20,10 +20,11 @@ Astro.response.headers.set('Cache-Control', 'private, no-store');
 const entry = await workspaceEntry(Astro.request, Astro.url);
 if (entry.redirect) return Astro.redirect(entry.redirect);
 if (!entry.account) return Astro.rewrite('/404');
-const [response, ballotResponse, decisionResponse] = await Promise.all([
+const [response, ballotResponse, decisionResponse, chamberResponse] = await Promise.all([
   fetchOperation(Astro.request, 'listProposals', {}, new URLSearchParams({ state: 'deliberation', limit: '6' })),
   entry.account.capabilities.includes('ballots:read') ? fetchOperation(Astro.request, 'listBallots', {}, new URLSearchParams({ state: 'open', limit: '6' })) : undefined,
   entry.account.capabilities.includes('decisions:read') ? fetchOperation(Astro.request, 'listDecisions', {}, new URLSearchParams({ limit: '4' })) : undefined,
+  entry.account.capabilities.includes('chambers:read') ? fetchOperation(Astro.request, 'listChambers') : undefined,
 ]);
 if (!response.ok) return Astro.rewrite('/404');
 const page: Awaited<ReturnType<typeof listProposals>> = await response.json();
@@ -48,8 +49,8 @@ const [ballotItems, decisionItems] = await Promise.all([
 ballotItems.sort((a, b) => a.order - b.order);
 const priority = ballotItems[0]?.order < 2 ? ballotItems[0] : undefined;
 const otherBallots = priority ? ballotItems.slice(1) : ballotItems;
-const active = new Set(entry.account.memberships.filter(({ state }) => state === 'active').map((membership) => membership.class));
-const chambers = entry.account.capabilities.includes('chambers:read') ? chamberRegistry().filter((chamber) => active.has(chamber.class)) : [];
+const chamberPage: Awaited<ReturnType<typeof listChambers>> | undefined = chamberResponse?.ok ? await chamberResponse.json() : undefined;
+const chambers = chamberPage?.items.filter(({ memberships }) => memberships.some(({ state }) => state === 'active')) ?? [];
 ---
 <ProposalLayout title="Governance" displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="overview">
   <header slot="header" class="proposal-header"><h1>Governance</h1><p>Find what’s open for participation and see what the cooperative decided.</p></header>

@@ -34,6 +34,7 @@ export function AgentGrantForm({ endpoint, documentsEndpoint, path, csrf, capabi
 
   return <form className="record-command agent-grant-form" onSubmit={send}>
     <div className="grant-fields">
+    <h2 id="new-agent-grant">New grant</h2>
     <div className="grant-identity">
       <label>Agent ID<input readOnly value="sponsored-drafter" /></label>
       <label>Expires in your local time<input type="datetime-local" required value={expires} onChange={(event) => setExpires(event.target.value)} /></label>
@@ -59,12 +60,15 @@ export function AgentGrantForm({ endpoint, documentsEndpoint, path, csrf, capabi
     </label>)}</fieldset>
     {(error || expiryError) && <p role="alert">{error || expiryError}</p>}
     </div>
-    <section className="grant-review" aria-label="Review access"><h3>Review access</h3><dl>
+    <section className="grant-review" aria-label="Review access"><h2>Review access</h2><dl>
       <div><dt>Agent</dt><dd>sponsored-drafter</dd></div><div><dt>Sponsor</dt><dd>{sponsor}</dd></div>
       <div><dt>Access</dt><dd>{scope === 'team' ? teamName ?? 'Choose a team' : targets.map(({ label }) => label).join(' · ') || 'Choose documents'}</dd></div>
       <div><dt>Expires (local time)</dt><dd>{expires ? <time dateTime={expires}>{expiryLabel}</time> : expiryLabel}</dd></div>
-      <div><dt>Permissions</dt><dd>{options.filter(({ id }) => permissions.includes(id)).map(({ label }) => label).join(' · ') || 'Choose permissions'}</dd></div>
-    </dl></section>
-    <button className="primary-action" type="submit" disabled={busy || !permissions.length || (scope === 'records' ? !recordIds.length : !team)}>Create grant</button>
+      <div className="grant-review-permissions"><dt>Permissions</dt><dd>{options.filter(({ id }) => permissions.includes(id)).map(({ label }) => label).join(' · ') || 'Choose permissions'}</dd></div>
+    </dl><p className="grant-handoff">A person reviews and sends any proposal the agent prepares.</p></section>
+    <div className="grant-actions">
+      <button className="primary-action" type="submit" disabled={busy || !permissions.length || (scope === 'records' ? !recordIds.length : !team)}>Create grant</button>
+      <a className="grant-cancel" href={path}>Cancel</a>
+    </div>
   </form>;
 }

@@ -103,8 +103,8 @@ export function PublishConfirmation({ csrf, endpoint, digest, fresh, renewed, re
   </>;
 }
 
-export function PublicationEdition({ record, csrf, endpoint }: {
-  record: PublicationListEntry; csrf: string; endpoint?: string;
+export function PublicationEdition({ record, csrf, endpoint, showEditionTitle }: {
+  record: PublicationListEntry; csrf: string; endpoint?: string; showEditionTitle?: boolean;
 }) {
   const request = useBrowserOperation(csrf);
   const [reason, setReason] = useState('');
@@ -124,6 +124,7 @@ export function PublicationEdition({ record, csrf, endpoint }: {
   const published = state === 'published';
   const number = publicEditionLabel(edition.editionNumber);
   const title = [edition.title, number].filter(Boolean).join(' · ');
+  const rowTitle = showEditionTitle ? title : edition.title;
   const date = membershipTime(edition.publishedAt);
   if (reviewing && published && endpoint) return <div className="withdraw-review">
     <p className="withdraw-subtitle">{title}</p>
@@ -162,8 +163,8 @@ export function PublicationEdition({ record, csrf, endpoint }: {
   return <>
     <div className="publication-edition">
       <div>
-        <h3>{published ? <a href={edition.editionPath}>{edition.title}</a> : edition.title}</h3>
-        <p>{publicTypeLabel(edition.documentType)}{number && ` · ${number}`} · {withdrawnAt
+        <h3>{published ? <a href={edition.editionPath}>{rowTitle}</a> : rowTitle}</h3>
+        <p>{!showEditionTitle && <>{publicTypeLabel(edition.documentType)}{number && ` · ${number}`} · </>}{withdrawnAt
           ? <>Withdrawn <time dateTime={withdrawnAt}>{membershipTime(withdrawnAt)}</time></>
           : <>Published <time dateTime={edition.publishedAt}>{date}</time></>}</p>
       </div>

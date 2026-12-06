@@ -68,8 +68,10 @@ test('the operator reviews the same exact edition a visitor reads and withdraws 
     await edition.getByRole('button', { name: 'Withdraw edition', exact: true }).click();
     await edition.getByLabel('Reason for withdrawal').fill('Testing the exact visitor withdrawal path.');
     await edition.getByRole('button', { name: 'Confirm withdrawal' }).click();
-    await expect(page.getByRole('status')).toContainText(`${editionLabel} withdrawn.`);
-    await expect(page.getByRole('link', { name: 'Open official edition' })).toHaveAttribute('href', privatePath);
+    await expect(page.getByRole('status')).toContainText(`Public edition ${fixture.number} withdrawn.`);
+    await expect(page.getByRole('link', { name: `Open official edition v${fixture.number}` })).toHaveAttribute('href', privatePath);
+    const history = page.getByRole('region', { name: 'Publication records' });
+    await expect(history.getByRole('heading', { level: 3 })).toHaveText(`${fixture.title} · ${editionLabel}`);
     await expect(edition.getByRole('link', { name: fixture.title, exact: true })).toHaveCount(0);
     await expect(edition.getByText('Withdrawn', { exact: true })).toBeVisible();
     await page.reload();

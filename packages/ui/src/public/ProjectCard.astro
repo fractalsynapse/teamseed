@@ -3,8 +3,8 @@ import { projects } from '../../../publication/src/corporate.ts';
 import { sitePath } from '../../../contracts/src/site.ts';
 import platfolioWordmark from '../../../../docs/mockups/assets/platfolio-wordmark.png';
 
-interface Props { id: keyof typeof projects; featured?: boolean }
-const { id, featured } = Astro.props;
+interface Props { id: keyof typeof projects; featured?: boolean; summary?: string }
+const { id, featured, summary } = Astro.props;
 const project = projects[id];
 const featuredPlatfolio = id === 'platfolio' && featured;
 ---
@@ -14,7 +14,7 @@ const featuredPlatfolio = id === 'platfolio' && featured;
     ? <img src={platfolioWordmark.src} alt="Platfolio" width="236" />
     : <div class="project-name">{project.name}</div>}
   <h2>{featuredPlatfolio ? 'Manage software platforms on infrastructure you control.' : project.title}</h2>
-  <p>{featuredPlatfolio ? 'Platfolio is an open, self-hostable project designed to help teams deploy and manage software in their own infrastructure accounts.' : project.summary}</p>
+  <p>{featuredPlatfolio ? 'Platfolio is an open, self-hostable project designed to help teams deploy and manage software in their own infrastructure accounts.' : summary ?? project.summary}</p>
   <div class="editorial-actions">
     {'site' in project && <a class="primary-action" href={project.site}>Visit Platfolio <span aria-hidden="true">→</span></a>}
     <a class="editorial-action" href={project.source}>GitHub <span aria-hidden="true">↗</span></a>
@@ -42,4 +42,8 @@ const featuredPlatfolio = id === 'platfolio' && featured;
   .project-card .editorial-actions { margin-top: auto; }
   .project-card .editorial-actions span { margin-inline-start: 8px; }
   .project-card footer { align-self: stretch; border-top: 1px solid var(--project-border); padding-top: 12px; margin-top: 10px; font-size: .875rem; line-height: 1.55; }
+  @media (max-width: 480px) {
+    .project-card:not(.featured) h2 { font-size: clamp(1.25rem, 5.6vw, 1.55rem); text-wrap: balance; }
+    .project-card:not(.featured) img { width: min(100%, 204px); margin-block-start: 4px; }
+  }
 </style>

@@ -1,5 +1,6 @@
 import { proposalDiscussionPath, sitePath } from '../../../packages/contracts/src/site.ts';
 import type { BookEdition } from '../../../packages/knowledge/src/projection.ts';
+import type { compareEditions } from '../../../packages/knowledge/src/history.ts';
 import type { listProposals } from '../../../packages/governance/src/proposal-lists.ts';
 import { fetchOperation } from './api-client.ts';
 
@@ -9,6 +10,11 @@ export type Detail = {
   selectedVersion: BookEdition | null;
   ogsm?: BookEdition['ogsm'];
 };
+
+export async function loadEditionComparison(request: Request, edition: Pick<BookEdition, 'documentId' | 'id'>) {
+  const response = await fetchOperation(request, 'compareDocumentVersions', { documentId: edition.documentId, versionId: edition.id });
+  if (response.ok) return await response.json() as Awaited<ReturnType<typeof compareEditions>>;
+}
 
 export async function loadEdition(request: Request, documentId: string, versionId?: string) {
   const exact = Boolean(versionId);

@@ -91,10 +91,9 @@ const brief = receipt ? [
   {revoked && <section class="grant-panel grant-outcome" role="status">
     <h2>Grant revoked</h2><p>{revoked.agentId} no longer has access through this grant.</p>
   </section>}
-  {creating && <section class="grant-panel" aria-labelledby="new-agent-grant"><h2 id="new-agent-grant">New grant</h2>
+  {creating && <section class="grant-editor" aria-labelledby="new-agent-grant">
     <AgentGrantForm client:load endpoint={apiEndpoint('createAgentGrant')} documentsEndpoint={documentEndpoint} path={path} csrf={csrf} teams={teams.items}
       capabilities={account.capabilities} target={target ? documents.get(target) : undefined} unavailableTarget={Boolean(target && !documents.has(target))} sponsor={account.displayName} />
-    <a class="grant-cancel" href={path}>Cancel</a>
   </section>}
   {['Active grants', 'Previous grants'].map((label, index) => {
     const items = grants.items.filter(({ state }) => (state === 'active') === (index === 0));
@@ -132,7 +131,7 @@ const brief = receipt ? [
   .grant-outcome { background: var(--positive-tint); }
   .grant-revoke[open] { padding: 10px 14px; margin-top: 12px; border-radius: 8px; background: var(--attention-tint); }
   .grant-revoke :global(.primary-action) { background: var(--error-text); }
-  .grant-cancel { display: inline-flex; align-items: center; min-height: 44px; }
+  .grant-editor { margin-bottom: 16px; }
   ul { list-style: none; padding: 0; }
   li { border-block-start: 1px solid var(--divider); padding: 14px 0; }
   p { color: var(--secondary); overflow-wrap: anywhere; }
