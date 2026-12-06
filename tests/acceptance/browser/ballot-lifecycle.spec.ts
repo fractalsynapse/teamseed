@@ -12,9 +12,8 @@ async function deliberation(author: Page, operator: Page, title: string) {
   await author.getByLabel('Document type').selectOption('guide');
   await author.getByLabel('Title', { exact: true }).fill(title);
   await author.getByLabel('Section text').fill('Give new applicants a single point of contact.');
-  await author.getByLabel('Revision summary').fill('Explain the onboarding contact.');
-  await author.getByLabel('Proposal rationale').fill('Let members review this guide.');
-  await author.getByRole('button', { name: 'Review proposal' }).click();
+  await author.getByLabel('Summary', { exact: true }).fill('Explain the onboarding contact.');
+  await author.getByLabel('Why are you proposing this?').fill('Let members review this guide.');
   await author.getByRole('button', { name: 'Send for review' }).click();
   await expect(author.getByText('In review', { exact: true })).toBeVisible();
   const review = new URL(author.url());

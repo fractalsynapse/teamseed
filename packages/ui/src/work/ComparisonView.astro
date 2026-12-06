@@ -2,17 +2,21 @@
 import WorkspaceLayout from './WorkspaceLayout.astro';
 import EditionChanges from './EditionChanges.astro';
 import type { BookEdition } from '../../../knowledge/src/projection.ts';
+import type { Measure } from '../../../progress/src/measures.ts';
 
-interface Props { base: BookEdition | null; candidate: BookEdition }
-const { base, candidate } = Astro.props;
+interface Props {
+  base: BookEdition | null; candidate: BookEdition; measures?: Pick<Measure, 'id' | 'title' | 'unit' | 'path'>[];
+  displayName?: string; capabilities?: string[];
+}
+const { base, candidate, measures, displayName, capabilities } = Astro.props;
 ---
-<WorkspaceLayout title={`Changes to ${candidate.title}`}>
+<WorkspaceLayout title={`Changes to ${candidate.title}`} {displayName} {capabilities}>
   <h1>{candidate.title}</h1>
   <p>{base ? `Version ${base.number} to version ${candidate.number}` : `New document · Version ${candidate.number}`}</p>
   <nav aria-label="Edition view"><a href={candidate.path}>Full document</a> <strong aria-current="page">Changes</strong></nav>
   <section class="change-sheet" aria-labelledby="change-heading">
     <h2 id="change-heading">Document changes</h2>
-    <EditionChanges base={base} candidate={candidate} />
+    <EditionChanges base={base} candidate={candidate} {measures} />
   </section>
 </WorkspaceLayout>
 

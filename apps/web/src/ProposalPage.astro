@@ -17,6 +17,7 @@ import { splitObservationCitations } from '../../../packages/contracts/src/obser
 import { csrfForRequest } from '../../../packages/access/src/browser-sessions.ts';
 import { apiEndpoint } from './api-client.ts';
 import type { proposalEntry } from './proposal-client.ts';
+import { loadStrategyMeasures } from './progress-client.ts';
 
 type Entry = Extract<Awaited<ReturnType<typeof proposalEntry>>, { detail: object }>;
 interface Props { entry: Entry }
@@ -27,6 +28,9 @@ const { proposal, comparison: { baseVersion, candidateVersion }, actions } = det
 const returnedVersion = review ? detail.returnedComparison?.baseVersion : undefined;
 const compareReturned = Boolean(returnedVersion) && !entry.governingBaseView && !full;
 const comparisonBase = compareReturned ? returnedVersion ?? null : baseVersion;
+const measures = !entry.historyView && !displaced && !argumentsView && account.capabilities.includes('progress:read') &&
+  (candidateVersion.measureTargets.length > 0 || comparisonBase?.measureTargets.length)
+  ? (await loadStrategyMeasures(Astro.request, candidateVersion.documentId)).items : undefined;
 const title = review ? 'Review proposal' : proposal.title;
 const csrf = csrfForRequest(Astro.request) ?? '';
 const endpoint = (operation: string) => expandPath(apiEndpoint(operation), { proposalId: proposal.id });
@@ -129,11 +133,11 @@ const handoffEditions = argumentsView && composition ? [readSource(candidateVers
           <a href={candidateVersion.path}>Candidate · v{candidateVersion.number}</a>
         </nav>
         {full ? <>
-          <EditionBody edition={candidateVersion} composition={composition && { ...composition, sourceTitle: `Candidate v${candidateVersion.number}` }} />
+          <EditionBody edition={candidateVersion} {measures} composition={composition && { ...composition, sourceTitle: `Candidate v${candidateVersion.number}` }} />
           {composition && baseVersion && <details><summary>Read and select from governing base v{baseVersion.number}</summary>
-            <EditionBody edition={baseVersion} idPrefix="governing-" composition={{ ...composition, sourceTitle: `Governing base v${baseVersion.number}` }} />
+            <EditionBody edition={baseVersion} {measures} idPrefix="governing-" composition={{ ...composition, sourceTitle: `Governing base v${baseVersion.number}` }} />
           </details>}
-        </> : <EditionChanges base={comparisonBase} candidate={candidateVersion} />}
+        </> : <EditionChanges base={comparisonBase} candidate={candidateVersion} {measures} />}
       </section>}
       {argumentsView && composition && <ArgumentPassageHandoff client:load editions={handoffEditions} {composition} />}
       {showDiscussion && <ArgumentDiscussion page={argumentPage} listPath={discussionPath} overview={!argumentsView}

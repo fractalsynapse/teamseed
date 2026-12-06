@@ -4,9 +4,14 @@ import { renderBookMarkdown } from '../../../knowledge/src/reader-markdown.ts';
 import type { BookEdition } from '../../../knowledge/src/projection.ts';
 import { EditionPassageHandoff, PassageArgumentComposer, type ArgumentComposition, type PassageTarget } from './ArgumentComposer.tsx';
 import VotingPolicySummary from './VotingPolicySummary.astro';
+import type { Measure } from '../../../progress/src/measures.ts';
 
-interface Props { edition: BookEdition; composition?: ArgumentComposition; passageTargets?: PassageTarget[]; idPrefix?: string }
-const { edition, composition, passageTargets, idPrefix = '' } = Astro.props;
+interface Props {
+  edition: BookEdition; composition?: ArgumentComposition; passageTargets?: PassageTarget[]; idPrefix?: string;
+  measures?: Pick<Measure, 'id' | 'title' | 'unit' | 'path'>[];
+}
+const { edition, composition, passageTargets, idPrefix = '', measures = [] } = Astro.props;
+const definitions = new Map(measures.map((measure) => [measure.id, measure]));
 const content = renderBookMarkdown(edition.bodyMarkdown, idPrefix);
 const source = { sourceType: 'document' as const, sourceId: edition.documentId, versionId: edition.id };
 ---
@@ -14,7 +19,11 @@ const source = { sourceType: 'document' as const, sourceId: edition.documentId, 
 {edition.votingRules && <VotingPolicySummary rules={edition.votingRules} title={`Voting rules · v${edition.number}`} stateLabel={edition.status === 'in_force' ? 'In force' : 'Exact edition'} />}
 {edition.measureTargets.length > 0 && <section class="criterion" aria-label="Measure targets">
   <h3>Measure targets</h3>
-  <ul>{edition.measureTargets.map((target) => <li><strong>{targetText(target.target, target.comparison)}</strong> · {target.measureId}</li>)}</ul>
+  <ul>{edition.measureTargets.map((target) => {
+    const measure = definitions.get(target.measureId);
+    return <li><strong>{targetText(target.target, target.comparison, measure?.unit)}</strong>{' · '}
+      {measure ? <a href={measure.path}>{measure.title}</a> : target.measureId}</li>;
+  })}</ul>
 </section>}
 <div class="book-body" data-passage-root={composition || passageTargets?.length ? true : undefined}>
   {content.headings.length > 0 && <details class="contents" open><summary>Contents</summary><nav aria-label="Contents">

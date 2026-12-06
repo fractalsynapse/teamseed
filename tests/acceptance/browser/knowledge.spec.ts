@@ -8,11 +8,16 @@ test('an employee resumes an exact book after signing in', async ({ page }) => {
   await openAsEmployee(page, exact);
   await expect(page.getByRole('heading', { level: 1, name: 'Supplier onboarding' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Onboarding commitment' })).toBeVisible();
-  await expect(page.getByText(/15 business days/)).toBeVisible();
+  await expect(page.getByText(/Review complete supplier applications within 15 business days/)).toBeVisible();
   await expect(page.getByRole('link', { name: 'Improve supplier participation' })).toHaveAttribute('href', /versions\/ver_improve_supplier_participation_1$/);
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByRole('region', { name: 'Measure targets' })).toBeVisible();
+  const targets = page.getByRole('region', { name: 'Measure targets' });
+  await expect(targets.getByText('≤ 15 business days')).toBeVisible();
+  await expect(targets.getByRole('link', { name: 'Application review time' }))
+    .toHaveAttribute('href', '/work/progress/measures/measure_supplier_review_duration');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await page.goto('/work/knowledge/doc_supplier_onboarding');
+  await expect(targets.getByRole('link', { name: 'Application review time' })).toBeVisible();
 });
 
 test('an employee filters a large shelf and follows the parent goal inside a card', async ({ page }) => {
@@ -61,6 +66,10 @@ test('section editing keeps a revised target in step with the wording and compar
   await expect(page).toHaveURL(/\/versions\/ver_/);
   await expect(page.getByText(/Strategy · Version \d+ · Draft/)).toBeVisible();
   await page.getByRole('link', { name: 'Changes', exact: true }).click();
+  const governingData = page.locator('dl[aria-label="Changes to governing data"]');
+  await expect(governingData.getByRole('link', { name: 'Application review time' })).toBeVisible();
+  await expect(governingData.getByText('≤ 15 business days → ≤ 10 business days')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Export', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Onboarding commitment' })).toBeVisible();
   await expect(page.locator('ins').filter({ hasText: '10' })).toBeVisible();
   await expect(page.locator('del').filter({ hasText: '15' })).toBeVisible();
@@ -76,7 +85,7 @@ test('section editing keeps a revised target in step with the wording and compar
     await expect(page).toHaveURL((url) => `${url.pathname}${url.search}` === next);
   }
   await governing.click();
-  await expect(page.getByText(/15 business days/)).toBeVisible();
+  await expect(page.getByText(/Review complete supplier applications within 15 business days/)).toBeVisible();
 });
 
 test('a new goal saves its criterion and exact objective with the first draft', async ({ page, isMobile }) => {
@@ -88,7 +97,7 @@ test('a new goal saves its criterion and exact objective with the first draft', 
   await page.getByLabel('Success criterion').fill('Applicants receive a named point of contact.');
   await page.getByLabel('Section heading').fill('Commitment');
   await page.getByLabel('Section text').fill('Publish an account of assistance for qualified suppliers.');
-  await page.getByLabel('Revision summary').fill('Create the goal and its criterion.');
+  await page.getByLabel('Summary', { exact: true }).fill('Create the goal and its criterion.');
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Success criterion' })).toBeVisible();
@@ -142,19 +151,31 @@ test('the workspace Export opens and downloads an approved snapshot', async ({ p
   await expect(page.getByText('2 selected', { exact: true })).toBeVisible();
 });
 
-test('an employee creates a document and reviews the proposed first edition in one flow', async ({ page }) => {
+test('an employee submits the first edition with an exact governing book link in one flow', async ({ page }) => {
   await openAsEmployee(page, '/work/knowledge/new');
   const title = `Supplier support ${randomUUID().slice(0, 8)}`;
   await page.getByLabel('Document type').selectOption('guide');
   await page.getByLabel('Title').fill(title);
   await page.getByLabel('Section heading').fill('Assistance with applications');
   await page.getByLabel('Section text').fill('Contact the review team for help submitting records.');
-  await page.getByLabel('Revision summary').fill('How suppliers get support.');
-  await page.getByLabel('Proposal rationale').fill('Give suppliers a clear point of contact.');
-  await page.getByRole('button', { name: 'Review proposal' }).click();
+  await page.getByLabel('Summary', { exact: true }).fill('How suppliers get support.');
+  await page.getByLabel('Why are you proposing this?').fill('Give suppliers a clear point of contact.');
+  await page.getByRole('button', { name: 'Add related record' }).click();
+  await page.getByRole('button', { name: 'Related document: Choose a document' }).click();
+  await page.getByRole('searchbox', { name: 'Search related document options' }).fill('Supplier onboarding');
+  await page.getByRole('button', { name: 'Supplier onboarding', exact: true }).click();
+  const governanceLink = '/work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboarding_3';
+  await expect(page.getByRole('link', { name: 'Supplier onboarding', exact: true })).toHaveAttribute('href', governanceLink);
+  await page.getByRole('button', { name: 'Send for review' }).click();
   await expect(page.getByRole('heading', { name: 'Review proposal' })).toBeVisible();
   await expect(page.getByText(title, { exact: false })).toBeVisible();
   await expect(page.getByText('Give suppliers a clear point of contact.', { exact: false })).toBeVisible();
-  await page.getByRole('button', { name: 'Send for review' }).click();
   await expect(page.getByText('In review', { exact: true })).toBeVisible();
+  const proposalId = new URL(page.url()).pathname.split('/').at(-2);
+  const proposal = await (await page.request.get(`/api/v1/proposals/${proposalId}`)).json();
+  const candidate = proposal.comparison.candidateVersion;
+  expect(candidate.links).toContainEqual(expect.objectContaining({ relation: 'governed_by', path: governanceLink }));
+  await page.goto(candidate.path);
+  await expect(page.getByRole('region', { name: 'Related governance books' }).getByRole('link', { name: 'Supplier onboarding' }))
+    .toHaveAttribute('href', governanceLink);
 });

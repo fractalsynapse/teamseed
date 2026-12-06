@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import { sitePath } from '../../contracts/src/site.ts';
+import { ballotParticipationPresent } from '../../governance/src/ballot-records.ts';
 import { commitIntent } from '../../runtime/src/idempotency.ts';
 import { inTransaction } from '../../runtime/src/postgres.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
@@ -70,6 +71,8 @@ function stage(record: CaseRow, proofs: ProofRow[], now: Date): State {
 
 async function impactsFor(db: Executor, workspace: string, record: CaseRow): Promise<Impact[]> {
   if (record.disposition) return record.disposition.impacts;
+  const participants = [record.participant_a, record.participant_b];
+  const ballots = await ballotParticipationPresent(db, workspace, participants);
   const { rows: [presence] } = await db.query<{ memberships: boolean; grants: boolean; documents: boolean }>(`SELECT
     (EXISTS (SELECT 1 FROM memberships WHERE workspace_id = $1 AND participant_id = ANY($2)) OR
      EXISTS (SELECT 1 FROM membership_representations r JOIN memberships m ON m.id = r.membership_id
@@ -77,9 +80,9 @@ async function impactsFor(db: Executor, workspace: string, record: CaseRow): Pro
     (EXISTS (SELECT 1 FROM authority_grants WHERE workspace_id = $1 AND participant_id = ANY($2)) OR
      EXISTS (SELECT 1 FROM agent_grants WHERE workspace_id = $1 AND sponsor_id = ANY($2))) AS grants,
     EXISTS (SELECT 1 FROM governance_editions e JOIN governance_books b ON b.id = e.document_id
-      WHERE b.workspace_id = $1 AND e.author_id = ANY($2)) AS documents`, [workspace, [record.participant_a, record.participant_b]]);
-  const values = [presence.memberships, null, presence.grants, presence.documents];
-  return recoveryKinds.map((kind, index) => ({ kind, state: values[index] === null ? 'unavailable' : values[index] ? 'present' : 'none' }));
+      WHERE b.workspace_id = $1 AND e.author_id = ANY($2)) AS documents`, [workspace, participants]);
+  const values = [presence.memberships, ballots, presence.grants, presence.documents];
+  return recoveryKinds.map((kind, index) => ({ kind, state: values[index] ? 'present' : 'none' }));
 }
 
 export async function accountRecoveries(db: Executor, actor: Principal, now = new Date()) {
@@ -116,8 +119,8 @@ export async function recordRecoveryProof(pool: Pool, actor: Principal, id: stri
 }
 
 async function projectCase(db: Executor, workspace: string, record: CaseRow, now: Date) {
-  const [proofs, impacts] = await Promise.all([proofsFor(db, record.id), impactsFor(db, workspace, record)]);
-  return { id: record.id, state: stage(record, proofs, now), revision: record.revision, impacts,
+  const proofs = await proofsFor(db, record.id);
+  return { id: record.id, state: stage(record, proofs, now), revision: record.revision, impacts: await impactsFor(db, workspace, record),
     proofs: proofs.map((proof) => ({ participantId: proof.participant_id, provider: proof.provider,
       verifiedAt: proof.verified_at?.toISOString() ?? null, expiresAt: proof.expires_at?.toISOString() ?? null })),
     disposition: record.disposition && { decision: record.disposition.decision, actorId: record.disposition.actorId,

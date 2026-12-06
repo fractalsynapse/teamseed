@@ -798,7 +798,7 @@ The catalog, shelf filters, and draft views share this route. Scope options come
 
 **New document** · `/work/knowledge/new` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L286)
 
-New document identity, saved version, proposal creation, and human submission belong to this authoring route.
+An author can save a draft or send the first edition for review from this route. Optional governing or supporting books are pinned to the visible exact edition selected by the author.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -819,7 +819,7 @@ New document identity, saved version, proposal creation, and human submission be
 
 **Official document** · `/work/knowledge/{documentId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L297)
 
-The route covers the edition in force, version history, visible relationships, and the goal’s Updates view with exact report links. [Reporting scope](#progress-reporting-and-actions).
+The route covers the edition in force, version history, visible relationships, and the goal’s Updates view with exact report links. Strategy targets show the authorized measure name and unit alongside the saved value. [Reporting scope](#progress-reporting-and-actions).
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -1485,7 +1485,7 @@ This route configures, tests, and disables provider connections. Editing uses pr
 
 **Identity recovery review** · `/work/admin/identity/recoveries/{recoveryId}` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L507)
 
-Review fresh proof for each account and affected records before recording the disposition. The workflow keeps both existing participant records and their authority independent.
+Review fresh proof for each account and affected records before recording the disposition. Ballot impact shows whether either account has a frozen participation record in the workspace. The review displays only category presence and keeps both participant records and their authority independent.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |

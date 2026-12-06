@@ -9,14 +9,16 @@ import { sitePath } from '../../../contracts/src/site.ts';
 import { progressUpdatesPath } from '../../../contracts/src/progress-links.ts';
 import type { BookEdition } from '../../../knowledge/src/projection.ts';
 import type { ProgressUpdate } from '../../../progress/src/updates.ts';
+import type { Measure } from '../../../progress/src/measures.ts';
 
 interface Props {
   edition: BookEdition; documentType?: string; current?: BookEdition | null; passageTargets?: PassageTarget[];
   publicationPath?: string; displayName?: string; capabilities?: string[];
   exact?: boolean; showUpdates?: boolean;
+  measures?: Pick<Measure, 'id' | 'title' | 'unit' | 'path'>[];
   reports?: { page?: { items: ProgressUpdate[]; nextCursor: string | null }; cited?: ProgressUpdate; missingCitation: boolean };
 }
-const { edition, documentType, current, passageTargets, publicationPath, displayName, capabilities, showUpdates, reports, exact } = Astro.props;
+const { edition, documentType, current, passageTargets, publicationPath, displayName, capabilities, showUpdates, reports, exact, measures } = Astro.props;
 const type = documentType ?? (edition.successCriterion ? 'Goal' : edition.measureTargets.length ? 'Strategy' : 'Governance book');
 const reportType = type.toLowerCase() === 'goal' ? 'goal' : type.toLowerCase() === 'strategy' ? 'strategy' : undefined;
 const updatesPath = reportType && (reportType === 'goal' || exact) && capabilities?.includes('progress:read')
@@ -26,6 +28,9 @@ const latest = !showUpdates && reportType === 'goal' ? reports?.page?.items[0] :
 const label = type[0].toUpperCase() + type.slice(1);
 const status = { in_force: 'In force', historical: 'Historical', adopted: 'Adopted', draft: 'Draft' }[edition.status] ?? edition.status;
 const date = edition.effectiveAt ? new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(edition.effectiveAt)) : null;
+const parent = edition.ogsm?.parent;
+const children = edition.ogsm?.children ?? [];
+const otherLinks = edition.links.filter(({ path }) => path !== parent?.path && !children.some((child) => child.path === path));
 ---
 <WorkspaceLayout title={edition.title} {displayName} {capabilities}>
   <a class="back" href={sitePath('knowledge')}>← Knowledge</a>
@@ -52,13 +57,17 @@ const date = edition.effectiveAt ? new Intl.DateTimeFormat('en-US', { dateStyle:
   <section class="book-surface" aria-label="Document text">
     <h2>{label} text</h2>
     <p class="byline">Version {edition.number}{date && ` · Effective ${date}`}</p>
-    <EditionBody edition={edition} {passageTargets} />
+    <EditionBody edition={edition} {passageTargets} {measures} />
   </section>
   {latest && <aside class="current-edition"><h2>Latest goal update</h2><a href={latest.path}>{latest.title}</a></aside>}
-  {edition.ogsm && (edition.ogsm.parent || edition.ogsm.children.length > 0) && <section class="book-surface related" aria-labelledby="related-heading">
+  {(parent || children.length > 0 || otherLinks.length > 0) && <section class="book-surface related" aria-labelledby="related-heading">
     <h2 id="related-heading">Related governance books</h2>
-    {edition.ogsm.parent && <p>Supports <a href={edition.ogsm.parent.path}>{edition.ogsm.parent.title}</a></p>}
-    {edition.ogsm.children.length > 0 && <ul>{edition.ogsm.children.map((child) => <li><a href={child.path}>{child.title}</a></li>)}</ul>}
+    {parent && <p>Supports <a href={parent.path}>{parent.title}</a></p>}
+    {(children.length > 0 || otherLinks.length > 0) && <ul>
+      {children.map((child) => <li><a href={child.path}>{child.title}</a></li>)}
+      {otherLinks.map(({ relation, path, title }) => <li>{relation === 'governed_by' && 'Governed by '}
+        {relation === 'evidenced_by' && 'Supported by '}<a href={path}>{title}</a></li>)}
+    </ul>}
   </section>}
   </>}
 </WorkspaceLayout>

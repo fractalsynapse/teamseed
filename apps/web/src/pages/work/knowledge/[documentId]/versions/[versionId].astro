@@ -5,7 +5,7 @@ import { listEditionDiscussions, loadEdition } from '../../../../../knowledge-cl
 import { fetchOperation } from '../../../../../api-client.ts';
 import { publicationStart } from '../../../../../publication-client.ts';
 import { workspaceEntry } from '../../../../../workspace-entry.ts';
-import { loadProgressReports } from '../../../../../progress-client.ts';
+import { loadProgressReports, loadStrategyMeasures } from '../../../../../progress-client.ts';
 
 const account = (await workspaceEntry(Astro.request, Astro.url)).account;
 const publisher = account?.capabilities.includes('publication:manage');
@@ -21,10 +21,13 @@ const comparison = changes ? await changes.json() : undefined;
 const reportsType = result.type ?? (result.edition.successCriterion ? 'goal' : undefined);
 const showUpdates = !comparison && tab === 'updates' && (reportsType === 'goal' || reportsType === 'strategy') && account?.capabilities.includes('progress:read');
 const reports = showUpdates ? await loadProgressReports(Astro.request, Astro.url, { documentId: result.edition.documentId, versionId: result.edition.id }) : undefined;
+const measures = !showUpdates && (result.edition.measureTargets.length > 0 || comparison?.baseVersion?.measureTargets.length) && account?.capabilities.includes('progress:read')
+  ? (await loadStrategyMeasures(Astro.request, result.edition.documentId)).items : undefined;
 const passageTargets = comparison ? undefined : await listEditionDiscussions(Astro.request, result.edition, account?.capabilities);
 const publicationPath = publisher && result.visibility === 'organization' && result.edition.effectiveAt
   ? publicationStart({ kind: 'document', documentId: result.edition.documentId, versionId: result.edition.id }) : undefined;
 ---
-{comparison ? <ComparisonView base={comparison.baseVersion} candidate={comparison.candidateVersion} />
-  : <BookView edition={result.edition} documentType={reportsType} current={result.current} {passageTargets} {publicationPath} {showUpdates} {reports}
+{comparison ? <ComparisonView base={comparison.baseVersion} candidate={comparison.candidateVersion} {measures}
+    displayName={account?.displayName} capabilities={account?.capabilities} />
+  : <BookView edition={result.edition} documentType={reportsType} current={result.current} {passageTargets} {publicationPath} {showUpdates} {reports} {measures}
     exact displayName={account?.displayName} capabilities={account?.capabilities} />}

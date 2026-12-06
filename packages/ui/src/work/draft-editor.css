@@ -21,5 +21,10 @@
 .target-field { display: grid; justify-items: start; gap: 10px; margin-top: 12px; }
 .draft-review li { display: flex; justify-content: space-between; gap: 8px; padding: 10px 0; border-top: 1px solid var(--divider); }
 .draft-review li strong { color: var(--link); font-size: .8rem; }
+.draft-related { display: grid; gap: 8px; border-block: 1px solid var(--divider); padding-block: 12px; }
+.draft-related h3 { margin: 0; font: inherit; font-weight: 650; }
+.draft-related h3 span, .draft-related li p { color: var(--secondary); font-weight: 400; }
+.draft-related ul { list-style: none; padding: 0; }
+.draft-related li { align-items: center; }
 @media (max-width: 850px) { .draft-editor { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) { .draft-identity:has(> :nth-child(2)) { grid-template-columns: 1fr; } }

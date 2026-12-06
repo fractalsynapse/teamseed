@@ -5,6 +5,7 @@ import { comparisonLabels, type MeasureTarget, type TargetComparison } from '../
 import { applyEditionTargets } from '../../../knowledge/src/targets.ts';
 import { bookSections, compareSections, joinBookSections, type BookSection } from './book-sections.ts';
 import { DraftVotingSandbox, VotingRuleFields } from './VotingRuleFields.tsx';
+import { DraftRelatedRecords } from './DraftRelatedRecords.tsx';
 
 type ParentOption = { id: string; title: string; effectiveVersionId: string | null; type: string };
 type MeasureOption = { id: string; title: string; unit: string };
@@ -18,9 +19,11 @@ type Props = {
   createPath: string;
   versionPath: string;
   documentPath: string;
+  relatedRecordsPath?: string;
+  exactDocumentPath: string;
   formId?: string;
   policySandbox?: string;
-  proposal?: { createPath: string; initialRationale?: string; replacement?: { proposalId: string; path: string; rationale: string; rebase?: { governing: BookEdition | null } } };
+  proposal?: { createPath: string; submitPath?: string; initialRationale?: string; replacement?: { proposalId: string; path: string; rationale: string; rebase?: { governing: BookEdition | null } } };
 };
 
 class DraftProblem extends Error {
@@ -31,7 +34,8 @@ class DraftProblem extends Error {
   }
 }
 
-export function DraftEditor({ current, candidate, type, parentOptions, measures, csrf, createPath, versionPath, documentPath, proposal, policySandbox, formId }: Props) {
+export function DraftEditor({ current, candidate, type, parentOptions, measures, csrf, createPath, versionPath, documentPath,
+  relatedRecordsPath, exactDocumentPath, proposal, policySandbox, formId }: Props) {
   const starting = candidate ?? current;
   const replacement = proposal?.replacement;
   const [title, setTitle] = useState(starting?.title ?? '');
@@ -43,6 +47,7 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
   const [sections, setSections] = useState<BookSection[]>(() => bookSections(starting?.bodyMarkdown ?? ''));
   const [selected, setSelected] = useState(0);
   const [targets, setTargets] = useState(starting?.measureTargets ?? []);
+  const [related, setRelated] = useState(() => starting?.links.filter(({ relation }) => relation !== 'serves_goal' && relation !== 'serves_objective') ?? []);
   const [rationale, setRationale] = useState(replacement?.rationale ?? proposal?.initialRationale ?? '');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -55,7 +60,7 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
   const comparisonBase = rebase ? rebase.governing : current;
   const changes = comparisonBase ? compareSections(comparisonBase.bodyMarkdown, savedWording) : [];
   const parentType = documentType === 'goal' ? 'objective' : documentType === 'strategy' ? 'goal' : undefined;
-  const summaryField = <label>Revision summary<textarea required rows={3} maxLength={8000} value={summary}
+  const summaryField = <label>{formId ? 'Summary' : 'Revision summary'}<textarea required rows={3} maxLength={8000} value={summary}
     onChange={(event) => setSummary(event.target.value)} /></label>;
 
   function updateSection(values: Partial<BookSection>) {
@@ -117,7 +122,6 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
         setRecordId(id);
       }
 
-      const related = starting?.links.filter((link) => link.relation !== 'serves_goal' && link.relation !== 'serves_objective') ?? [];
       const selectedParent = parentOptions.find((option) => option.id === parent && option.type === parentType);
       const links = selectedParent ? [...related, {
         relation: parentType === 'objective' ? 'serves_objective' : 'serves_goal',
@@ -140,7 +144,11 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
           ...(rebase ? { baseVersionId: rebase.governing?.id ?? null } : {}),
         })
         : await write(proposal.createPath, { documentId: id, baseVersionId: current?.id ?? null, candidateVersionId: result.id, title, rationale });
-      window.location.assign(next.reviewPath);
+      const submitted = proposal.submitPath
+        ? await write(expandPath(proposal.submitPath, { proposalId: next.id }), {
+          candidateVersionId: next.candidateVersionId, expectedRevision: next.revision,
+        }) : next;
+      window.location.assign(submitted.reviewPath);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'The draft could not be saved.');
       if (replacement && recordId && failure instanceof DraftProblem && failure.code === 'version_conflict') {
@@ -193,7 +201,8 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
           }}>Remove section</button>
         </details>
       </div>}
-      <label>Section heading<input value={active.heading} onChange={(event) => updateSection({ heading: event.target.value })} /></label>
+      <label>Section heading<input value={active.heading} placeholder={formId && sections.length === 1 ? 'Name the first section' : undefined}
+        onChange={(event) => updateSection({ heading: event.target.value })} /></label>
       <label>Section text<textarea rows={7} value={active.body} onChange={(event) => updateSection({ body: event.target.value })} /></label>
       {formId && sections.length === 1 && <button className="add-draft-section" type="button" onClick={addSection}>Add section</button>}
       {targets.map((target) => <details className="draft-target" key={target.measureId}>
@@ -212,10 +221,16 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
       {comparisonBase && <><h2>Changes from v{comparisonBase.number}</h2>
         {changes.length ? <ul>{changes.map((item, index) => <li key={index}>{item.label} <strong>{item.kind}</strong></li>)}</ul> : <p>Text changes appear here as you edit.</p>}
       </>}
-      {proposal && <label>Proposal rationale<textarea rows={3} maxLength={8000} value={rationale} onChange={(event) => setRationale(event.target.value)} /></label>}
+      {proposal && <label>{formId ? 'Why are you proposing this?' : 'Proposal rationale'}<textarea rows={3} maxLength={8000} value={rationale}
+        onChange={(event) => setRationale(event.target.value)} /></label>}
+      {relatedRecordsPath && <DraftRelatedRecords records={related} update={setRelated} endpoint={relatedRecordsPath}
+        exactDocumentPath={exactDocumentPath} recordId={recordId} limit={parent ? 99 : 100} />}
+      {proposal?.submitPath && <p>Version 1 will go to an authorized reviewer.</p>}
       {error && <p role="alert">{error}</p>}
       {!replacement && !formId && <button className="secondary-action" type="submit" value="draft">{saving ? 'Saving…' : 'Save draft'}</button>}
-      {proposal && <button className="primary-action" disabled={saving} type="submit" value="review">{replacement ? 'Save and replace candidate' : 'Review proposal'}</button>}
+      {proposal && <button className="primary-action" disabled={saving || Boolean(proposal.submitPath &&
+        (!title.trim() || !documentType || !summary.trim() || !sections.some(({ body }) => body.trim()) || !rationale.trim()))}
+        type="submit" value="review">{replacement ? 'Save and replace candidate' : proposal.submitPath ? 'Send for review' : 'Review proposal'}</button>}
     </fieldset>
   </form>{votingRules && policySandbox && <DraftVotingSandbox rules={votingRules} csrf={csrf} endpoint={policySandbox} />}</>;
 }

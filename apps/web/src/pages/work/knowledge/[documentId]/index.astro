@@ -5,7 +5,7 @@ import { loadEdition } from '../../../../knowledge-client.ts';
 import { fetchOperation } from '../../../../api-client.ts';
 import { publicationStart } from '../../../../publication-client.ts';
 import { workspaceEntry } from '../../../../workspace-entry.ts';
-import { loadProgressReports } from '../../../../progress-client.ts';
+import { loadProgressReports, loadStrategyMeasures } from '../../../../progress-client.ts';
 
 const result = await loadEdition(Astro.request, Astro.params.documentId ?? '');
 Astro.response.headers.set('Cache-Control', 'private, no-store');
@@ -23,8 +23,10 @@ const goal = result.type === 'goal' && account?.capabilities.includes('progress:
 const showUpdates = goal && tab === 'updates';
 const reports = goal ? await loadProgressReports(Astro.request, Astro.url, { documentId: result.edition.documentId,
   ...(!showUpdates ? { versionId: result.edition.id } : {}) }) : undefined;
+const measures = !history && result.edition.measureTargets.length > 0 && account?.capabilities.includes('progress:read')
+  ? (await loadStrategyMeasures(Astro.request, result.edition.documentId)).items : undefined;
 const publicationPath = account?.capabilities.includes('publication:manage') && result.visibility === 'organization' && result.edition.effectiveAt
   ? publicationStart({ kind: 'document', documentId: result.edition.documentId, versionId: result.edition.id }) : undefined;
 ---
 {versions ? <HistoryView edition={result.edition} page={await versions.json()} /> : <BookView edition={result.edition} documentType={result.type}
-  current={result.current} {publicationPath} {showUpdates} {reports} displayName={account?.displayName} capabilities={account?.capabilities} />}
+  current={result.current} {publicationPath} {showUpdates} {reports} {measures} displayName={account?.displayName} capabilities={account?.capabilities} />}

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 
-export type NamedOption = { id: string; label: string };
-type OptionResponse = { items: ({ id: string; title: string } | { id: string; displayName: string })[]; nextCursor: string | null };
+export type NamedOption = { id: string; label: string; versionId?: string };
+type OptionResponse = { items: ({ id: string; title: string; effectiveVersionId?: string | null } | { id: string; displayName: string })[]; nextCursor: string | null };
 
 export function NamedPicker({ name, label, endpoint, selected, placeholder, allowClear = false, submitFilter = false, onSelect }: {
   name: string; label: string; endpoint: string; selected?: NamedOption; placeholder: string;
@@ -36,7 +36,9 @@ export function NamedPicker({ name, label, endpoint, selected, placeholder, allo
         if (!response.ok) throw new Error('Names unavailable');
         const page: OptionResponse = await response.json();
         if (abort.signal.aborted) return;
-        const options = page.items.map((item) => ({ id: item.id, label: 'title' in item ? item.title : item.displayName }));
+        const options = page.items.map((item) => 'title' in item
+          ? { id: item.id, label: item.title, versionId: item.effectiveVersionId ?? undefined }
+          : { id: item.id, label: item.displayName });
         setItems((current) => cursor ? [...current, ...options] : options);
         setNext(page.nextCursor);
       } catch {
