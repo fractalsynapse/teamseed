@@ -67,7 +67,7 @@ navigation:
   sidebar: [workspace, knowledge, governance, progress, administration]
   governance: [proposals, ballots, decisions, chambers]
   progress: [measures]
-  account: [account, invitations, membership-request, notices, agent-grants]
+  account: [account, membership-request, notices, agent-grants]
   administration: [admin-memberships, admin-authority, admin-identity, admin-policies, admin-publications, admin-audit]
   continuation: {operations: [createContinuation], usage: Resume the exact authorized task through SSO}
   search: {operations: [search, listPublicRecords], selection: Open the canonical result in its authorized scope,
@@ -272,6 +272,8 @@ routes:
     role: participant
     access: signed_in
     operations: [listInvitations]
+    roleNotes: Open the investor invitation list from Account Membership. Preserve direct invitation review links.
+    navigation: false
   invitation:
     label: Review invitation
     path: /work/account/invitations/{invitationId}
@@ -290,6 +292,7 @@ routes:
     roleNotes: >-
       A completed verified Platfolio sync with no qualifying holding shows Activity checked and invites the
       participant to explore Platfolio. A first sync still pending shows Membership check.
+      Link to Invitations from Account Membership so recipients can find their existing investor invitations.
   knowledge:
     label: Knowledge
     path: /work/knowledge
@@ -424,10 +427,13 @@ routes:
     parent: ballots
     role: participant
     access: record_policy
-    operations: [getBallot, castVote, cancelBallot, finalizeBallot]
+    operations: [getBallot, compareDocumentVersions, castVote, cancelBallot, finalizeBallot]
     roleNotes: >-
-      Give a visible comparison or its link, eligible capacity, close time and permitted choices. Cast from the
-      same review surface; show the confirmed receipt without an intermediate success page. Authorized managers
+      Use compareDocumentVersions for the exact candidate pinned to this ballot and its declared parent. Show
+      the affected-section total and counts of changed, added, removed, and moved sections using the same
+      section comparison as the proposal. Keep the exact comparison link when either edition is unavailable
+      to the reader. Show the eligible capacity, close time and permitted choices. Cast from the same review
+      surface; show the confirmed receipt without an intermediate success page. Authorized managers
       can read projected eligibility until opening and the frozen electorate afterward. Authorized finalizers
       preview the aggregate and outcome after closing before recording the decision.
   vote-receipt:
