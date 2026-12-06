@@ -153,14 +153,17 @@ test('finalizing a closed sandbox ballot binds the exact read across browser, HT
 test('Home and Account defer the choice when a participant has multiple voting capacities', async ({ page, browser, baseURL, isMobile }) => {
   const project = process.env.TEAMSEED_ACCEPTANCE_PROJECT;
   test.skip(isMobile || !project?.startsWith('teamseed-audit-'), 'A single disposable ballot freezes the added membership.');
-  const membershipId = `mem_parity_${randomUUID()}`;
+  const representationId = `repr_parity_${randomUUID()}`;
   const sql = (command: string) => execFileSync('docker', ['compose', '-p', project!, 'exec', '-T', 'postgres', 'psql', '-U', 'postgres', '-d', 'teamseed',
     '-v', 'ON_ERROR_STOP=1', '-c', command], { timeout: 10_000 });
   const operator = await browser.newPage({ baseURL });
   const supplier = await browser.newPage({ baseURL });
   try {
-    sql(`INSERT INTO memberships (id, workspace_id, participant_id, class, state, source, effective_at)
-      VALUES ('${membershipId}', 'ws_fractal_synapse', 'supplier-delegate', 'employee', 'active', 'employee_system', now() - interval '1 minute')`);
+    sql(`INSERT INTO verified_organization_roles (organization_id, participant_id, evidence_ref, verified_at, verified_source)
+      VALUES ('org_fixture_customer', 'supplier-delegate', '${representationId}', now() - interval '1 minute', 'platfolio');
+      INSERT INTO membership_representations (id, membership_id, organization_id, participant_id, created_by, reason, created_at)
+      VALUES ('${representationId}', 'mem_fixture_customer', 'org_fixture_customer', 'supplier-delegate', 'local-fixtures',
+        'Verify a second eligible capacity.', now() - interval '1 minute')`);
     const title = `Capacity guide ${randomUUID().slice(0, 8)}`;
     const proposal = await deliberation(page, operator, title);
     await operator.goto(proposal.reviewPath);
@@ -177,14 +180,15 @@ test('Home and Account defer the choice when a participant has multiple voting c
     await expect(card).toContainText('Choose your voting capacity on the ballot');
     await card.getByRole('link', { name: 'Review ballot' }).click();
     const ballot = supplier.getByRole('region', { name: 'Your vote' });
-    await expect(ballot).toContainText('Employee chamber');
+    await expect(ballot).toContainText('Customer chamber');
     await expect(ballot).toContainText('Supplier chamber');
     await operator.getByText('Cancel ballot', { exact: true }).click();
     await operator.getByLabel('Reason for cancellation').fill('Finish the multiple capacity acceptance fixture.');
     await operator.getByRole('button', { name: 'Confirm cancellation' }).click();
     await expect(operator.getByText('In deliberation', { exact: true })).toBeVisible();
   } finally {
-    sql(`UPDATE memberships SET state = 'revoked', updated_at = now() WHERE id = '${membershipId}'`);
+    sql(`DELETE FROM membership_representations WHERE id = '${representationId}';
+      DELETE FROM verified_organization_roles WHERE evidence_ref = '${representationId}'`);
     await Promise.all([operator.close(), supplier.close()]);
   }
 });
