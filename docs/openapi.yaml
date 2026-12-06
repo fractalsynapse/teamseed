@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Teamseed product API
-  version: 0.15.0-draft
+  version: 0.16.0-draft
   summary: Target contract for public knowledge, cooperative governance, and scoped work
   description: >-
     Design draft for joint review. Teamseed is greenfield. The contract is a proposed implementation target, pending
@@ -5535,7 +5535,7 @@ components:
     BallotDetail:
       type: object
       additionalProperties: false
-      required: [ballot, candidate, policy, slots, choices]
+      required: [ballot, candidate, policy, policyEditionNumber, slots, choices]
       properties:
         postOpeningRepresentations:
           type: array
@@ -5557,6 +5557,12 @@ components:
         ballot: {$ref: '#/components/schemas/Ballot'}
         candidate: {$ref: '#/components/schemas/DocumentVersion'}
         policy: {$ref: '#/components/schemas/PolicyVersion'}
+        policyEditionNumber:
+          $ref: '#/components/schemas/Revision'
+          description: >-
+            The DocumentVersion.number of the exact voting policy edition identified by ballot.policyVersionId
+            and returned as policy.id. This value remains the same for the ballot across all states and after
+            another edition becomes the cooperative's policy in force.
         slots: {type: array, items: {$ref: '#/components/schemas/ParticipationSlot'}}
         choices: {type: array, items: {$ref: '#/components/schemas/VoteChoice'}}
         electorate:
