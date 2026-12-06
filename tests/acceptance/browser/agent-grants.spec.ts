@@ -61,7 +61,11 @@ test('the grant editor shows record scope and usable controls on compact and wid
   const reviewedExpiry = page.getByRole('region', { name: 'Review access' }).locator('time');
   await expect(reviewedExpiry).toHaveAttribute('datetime', expiry);
   await expect(reviewedExpiry).toContainText('2090');
-  expect(await page.getByRole('navigation', { name: 'Account' }).evaluate((nav) => nav.scrollWidth <= nav.clientWidth)).toBe(true);
+  await expect(page.getByRole('region', { name: 'Review access' })).toContainText('A person reviews and sends any proposal the agent prepares.');
+  const navigation = page.getByRole('navigation', { name: 'Account' });
+  await expect(navigation.getByRole('link')).toHaveText(['Overview', 'Membership', 'Notices', 'Agent grants']);
+  expect(await navigation.evaluate((nav) => nav.scrollWidth <= nav.clientWidth)).toBe(true);
+  expect(await navigation.getByRole('link').evaluateAll((links) => new Set(links.map((link) => link.getBoundingClientRect().top)).size)).toBe(1);
   await page.goto('/work/account/agents?documentId=doc_missing_scope');
   await expect(page.getByText('The requested document is unavailable.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Create grant' })).toBeDisabled();

@@ -4,15 +4,15 @@ import CorporateWordmark from './CorporateWordmark.astro';
 import { sitePath } from '../../../contracts/src/site.ts';
 import './editorial.css';
 
-interface Props { title: string; back?: { href: string; label: string } }
-const { title, back = { href: sitePath('home'), label: 'Public site' } } = Astro.props;
+interface Props { title: string; back?: { href: string; label: string }; signIn?: boolean }
+const { title, back = { href: sitePath('home'), label: 'Public site' }, signIn } = Astro.props;
 ---
 <PageFrame title={title}>
   <header class="auth-header">
     <CorporateWordmark />
     <a href={back.href} class="editorial-action">{back.label}</a>
   </header>
-  <main id="main" class="auth-panel">
+  <main id="main" class:list={['auth-panel', { 'sign-in-panel': signIn }]}>
     <slot />
   </main>
 </PageFrame>
@@ -32,5 +32,7 @@ const { title, back = { href: sitePath('home'), label: 'Public site' } } = Astro
   .auth-panel > :global(.primary-action + .auth-support) { margin-top: 16px; }
   @media (max-width: 600px) {
     .auth-header { min-height: 58px; }
+    .sign-in-panel { margin-block-start: 42px; padding: 22px; }
+    .sign-in-panel :global(.auth-options) { gap: 18px; margin-block: 24px; }
   }
 </style>

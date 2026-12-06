@@ -1,0 +1,16 @@
+---
+import type { BookEdition } from '../../../knowledge/src/projection.ts';
+
+interface Props {
+  path: string; fullPath: string; full: boolean; returned: boolean; governing: boolean;
+  baseVersion: BookEdition | null; candidateVersion: BookEdition;
+}
+const { path, fullPath, full, returned, governing, baseVersion, candidateVersion } = Astro.props;
+---
+<nav class="proposal-views" aria-label="Candidate view">
+  <a href={path} aria-current={!full && !governing ? 'page' : undefined}>{returned ? 'Changes since returned candidate' : 'Changes only'}</a>
+  {returned && <a href={`${path}&tab=base`} aria-current={governing ? 'page' : undefined}>Compare with governing base</a>}
+  <a href={fullPath} aria-current={full ? 'page' : undefined}>Full document</a>
+  {baseVersion && <a href={baseVersion.path}>Base · v{baseVersion.number}</a>}
+  <a href={candidateVersion.path}>Candidate · v{candidateVersion.number}</a>
+</nav>

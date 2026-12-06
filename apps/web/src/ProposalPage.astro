@@ -4,6 +4,7 @@ import EditionBody from '../../../packages/ui/src/work/EditionBody.astro';
 import EditionChanges from '../../../packages/ui/src/work/EditionChanges.astro';
 import ArgumentDiscussion from '../../../packages/ui/src/work/ArgumentDiscussion.astro';
 import CandidateHistory from '../../../packages/ui/src/work/CandidateHistory.astro';
+import CandidateViewNav from '../../../packages/ui/src/work/CandidateViewNav.astro';
 import { RecordCommand } from '../../../packages/ui/src/work/RecordCommand';
 import { ArgumentPassageHandoff, type PassageEdition } from '../../../packages/ui/src/work/ArgumentComposer.tsx';
 import { proposalStates } from '../../../packages/ui/src/work/proposal-labels.ts';
@@ -36,6 +37,7 @@ const csrf = csrfForRequest(Astro.request) ?? '';
 const endpoint = (operation: string) => expandPath(apiEndpoint(operation), { proposalId: proposal.id });
 const transition = { expectedRevision: proposal.revision, candidateVersionId: proposal.candidateVersionId };
 const fullPath = `${path}${path.includes('?') ? '&' : '?'}tab=full`;
+const candidateNav = { path, fullPath, full, returned: Boolean(returnedVersion), governing: entry.governingBaseView, baseVersion, candidateVersion };
 const editPath = `${proposal.reviewPath}&tab=edit`;
 const posting = !earlierDiscussion && proposal.state === 'deliberation' && account.capabilities.includes('arguments:post');
 const moderation = !earlierDiscussion && account.capabilities.includes('arguments:moderate') ? {
@@ -125,19 +127,15 @@ const handoffEditions = argumentsView && composition ? [readSource(candidateVers
       </section>}
       {!argumentsView && <section class="proposal-panel" aria-label={full ? 'Full candidate document' : 'Review changes'}>
         <h2>{full ? 'Proposed document' : 'Review changes'}</h2>
-        <nav class="proposal-views" aria-label="Candidate view">
-          <a href={path} aria-current={!full && !entry.governingBaseView ? 'page' : undefined}>{returnedVersion ? 'Changes since returned candidate' : 'Changes only'}</a>
-          {returnedVersion && <a href={`${path}&tab=base`} aria-current={entry.governingBaseView ? 'page' : undefined}>Compare with governing base</a>}
-          <a href={fullPath} aria-current={full ? 'page' : undefined}>Full document</a>
-          {baseVersion && <a href={baseVersion.path}>Base · v{baseVersion.number}</a>}
-          <a href={candidateVersion.path}>Candidate · v{candidateVersion.number}</a>
-        </nav>
         {full ? <>
+          <CandidateViewNav {...candidateNav} />
           <EditionBody edition={candidateVersion} {measures} composition={composition && { ...composition, sourceTitle: `Candidate v${candidateVersion.number}` }} />
           {composition && baseVersion && <details><summary>Read and select from governing base v{baseVersion.number}</summary>
             <EditionBody edition={baseVersion} {measures} idPrefix="governing-" composition={{ ...composition, sourceTitle: `Governing base v${baseVersion.number}` }} />
           </details>}
-        </> : <EditionChanges base={comparisonBase} candidate={candidateVersion} {measures} />}
+        </> : <EditionChanges base={comparisonBase} candidate={candidateVersion} {measures}>
+          <CandidateViewNav slot="controls" {...candidateNav} />
+        </EditionChanges>}
       </section>}
       {argumentsView && composition && <ArgumentPassageHandoff client:load editions={handoffEditions} {composition} />}
       {showDiscussion && <ArgumentDiscussion page={argumentPage} listPath={discussionPath} overview={!argumentsView}

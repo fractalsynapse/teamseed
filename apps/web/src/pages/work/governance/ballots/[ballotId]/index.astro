@@ -5,6 +5,8 @@ import VotingTallies from '../../../../../../../../packages/ui/src/work/VotingTa
 import ElectorateSummary from '../../../../../../../../packages/ui/src/work/ElectorateSummary.astro';
 import { RecordCommand } from '../../../../../../../../packages/ui/src/work/RecordCommand.tsx';
 import { BallotVote } from '../../../../../../../../packages/ui/src/work/BallotVote.tsx';
+import SectionChangeSummary from '../../../../../../../../packages/ui/src/work/SectionChangeSummary.astro';
+import { compareSections } from '../../../../../../../../packages/ui/src/work/book-sections.ts';
 import { ballotLabels } from '../../../../../../../../packages/ui/src/work/voting-labels.ts';
 import { membershipTime } from '../../../../../../../../packages/ui/src/work/membership-labels.ts';
 import '../../../../../../../../packages/ui/src/work/proposals.css';
@@ -15,6 +17,7 @@ import { csrfForRequest } from '../../../../../../../../packages/access/src/brow
 import type { getBallot } from '../../../../../../../../packages/governance/src/ballot-detail.ts';
 import { workspaceEntry } from '../../../../../workspace-entry.ts';
 import { fetchOperation, apiEndpoint } from '../../../../../api-client.ts';
+import { loadEditionComparison } from '../../../../../knowledge-client.ts';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const entry = await workspaceEntry(Astro.request, Astro.url);
@@ -25,6 +28,10 @@ const response = await fetchOperation(Astro.request, 'getBallot', { ballotId });
 if (!response.ok) return Astro.rewrite('/404');
 const detail: Awaited<ReturnType<typeof getBallot>> = await response.json();
 const { ballot, candidate, policy, electorate, finalizationPreview } = detail;
+const comparison = entry.account.capabilities.includes('knowledge:read') ? await loadEditionComparison(Astro.request, candidate) : undefined;
+const changes = comparison ? compareSections(comparison.baseVersion?.bodyMarkdown ?? '', comparison.candidateVersion.bodyMarkdown) : undefined;
+const compareLabel = changes?.length === 1 ? 'Review the section change'
+  : changes?.length ? `Review all ${changes.length} section changes` : 'Review document changes';
 const csrf = csrfForRequest(Astro.request) ?? '';
 const bind = (operation: string) => expandPath(apiEndpoint(operation), { ballotId });
 const decisionPath = ballot.decisionId ? sitePath('decision', { decisionId: ballot.decisionId }) : undefined;
@@ -34,7 +41,7 @@ const title = finalizationPreview ? 'Review finalization' : managing ? 'Manage b
 ---
 <ProposalLayout {title} displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="ballots">
   <header slot="header" class="proposal-header">
-    <a href={sitePath('ballots')}>← Ballots</a>
+    <a href={proposalPath}>← Proposal</a>
     <h1>{title}</h1>
     <p>{candidate.title} · Candidate v{candidate.number} · {ballot.state === 'scheduled' ? `Opens ${membershipTime(ballot.opensAt)}` : `Closes ${membershipTime(ballot.closesAt)}`}</p>
     <span class="proposal-status">{ballotLabels[ballot.state]}</span>
@@ -43,8 +50,11 @@ const title = finalizationPreview ? 'Review finalization' : managing ? 'Manage b
   <div class="ballot-grid">
     <section class="proposal-panel subject" aria-label={managing ? 'Pinned candidate' : 'What you’re voting on'}>
       <h2>{managing ? 'Pinned candidate' : 'What you’re voting on'}</h2>
-      <div class="candidate"><strong><a href={candidate.path}>{candidate.title} · v{candidate.number}</a></strong><p>{candidate.summary}</p></div>
-      <div class="proposal-views"><a href={`${candidate.path}?tab=changes`}>Review document changes</a>
+      <div class="candidate">
+        <strong><a href={candidate.path}>{candidate.title} · v{candidate.number}</a></strong><p>{candidate.summary}</p>
+        {changes && <SectionChangeSummary {changes} />}
+      </div>
+      <div class="proposal-views"><a href={`${candidate.path}?tab=changes`}>{compareLabel}</a>
         <a href={proposalDiscussionPath(ballot.proposalId, candidate.id)}>Read arguments for and against</a></div>
     </section>
     {managing && electorate && <div class="managed-electorate"><ElectorateSummary {electorate} /></div>}
@@ -79,6 +89,7 @@ const title = finalizationPreview ? 'Review finalization' : managing ? 'Manage b
   h2 { margin-top: 0; }
   .candidate { padding: 14px; background: var(--positive-tint); border-radius: 8px; }
   .candidate p { margin-bottom: 0; }
+  .candidate :global(.section-change-summary) { margin-block: 8px 0; }
   .voting { grid-column: 2; grid-row: span 2; }
   .voting :global(.capacity) { display: flex; padding: 12px; border: 1px solid var(--control-border); border-radius: 6px; margin-top: 8px; align-items: start; }
   .voting :global(.capacity input) { width: auto; min-height: 0; }

@@ -23,6 +23,34 @@ export function sourceFromSearch(query: URLSearchParams): PublicationSource | un
   if (decisionId && query.get('kind') === 'decision') return { kind: 'decision', decisionId };
 }
 
+type PublicationPage = { items: PublicationListEntry[]; nextCursor: string | null };
+
+export async function loadWithdrawalHistory(request: Request, id: string, first?: PublicationPage) {
+  let history: PublicationListEntry[] = [];
+  let published = first;
+  let withdrawal: PublicationListEntry | undefined;
+  let cursor: string | undefined;
+  const sourceKey = (source: PublicationSource) => source.kind === 'document' ? source.documentId : source.decisionId;
+
+  do {
+    if (!published) {
+      const query = new URLSearchParams({ limit: '30', ...(cursor ? { cursor } : {}) });
+      const response = await fetchOperation(request, 'listPublications', {}, query);
+      if (!response.ok) return;
+      published = await response.json() as PublicationPage;
+    }
+    history.push(...published.items);
+    withdrawal ??= published.items.find((record) => record.id === id && record.withdrawnAt);
+    if (withdrawal) {
+      const { source } = withdrawal;
+      history = history.filter((record) => record.source.kind === source.kind && sourceKey(record.source) === sourceKey(source));
+    }
+    cursor = published.nextCursor ?? undefined;
+    published = undefined;
+  } while (cursor);
+  return withdrawal ? { withdrawal, history } : undefined;
+}
+
 type Choice = { source: PublicationSource; label: string; slug: string };
 type DocumentPage = { items: { id: string; title: string; effectiveVersionId: string | null; visibility: string }[]; nextCursor: string | null };
 

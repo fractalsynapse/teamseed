@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { apiEndpoint } from '../../../apps/web/src/api-client.ts';
 import { expandPath } from '../../../packages/contracts/src/path.ts';
+import { sitePath } from '../../../packages/contracts/src/site.ts';
 import { sandboxMcpClient, sponsoredToken } from '../live-clients.ts';
 import { signIn } from './sign-in.ts';
 
@@ -48,6 +49,8 @@ test('a supplier casts through the ballot reader, opens a private receipt, and r
     await operator.getByLabel('Effective if adopted', { exact: true }).fill(await browserTime(operator, 7_200_000));
     await operator.getByRole('button', { name: 'Open ballot', exact: true }).click();
     await expect(operator.getByRole('heading', { name: 'Manage ballot' })).toBeVisible();
+    const tally = '1 section affected · 0 changed · 1 added · 0 removed · 0 moved';
+    await expect(operator.getByRole('region', { name: 'Pinned candidate' })).toContainText(tally);
     const ballot = new URL(operator.url());
     const ballotId = ballot.pathname.split('/').at(-1)!;
     await signIn(supplier, '/work/account', 'supplier');
@@ -60,6 +63,14 @@ test('a supplier casts through the ballot reader, opens a private receipt, and r
     const homePriority = supplier.getByRole('region', { name: 'Voting open' });
     await expect(homePriority).toContainText('Candidate v1 · Supplier chamber · Northline Systems');
     await homePriority.getByRole('link', { name: 'Review ballot' }).click();
+    await expect(supplier.getByRole('link', { name: '← Proposal', exact: true }))
+      .toHaveAttribute('href', sitePath('proposal', { proposalId: proposal.proposalId }));
+    const candidate = supplier.getByRole('region', { name: 'What you’re voting on' });
+    await expect(candidate).toContainText(tally);
+    await candidate.getByRole('link', { name: 'Review the section change', exact: true }).click();
+    await expect(supplier).toHaveURL(new RegExp(`/versions/${proposal.candidateVersionId}\\?tab=changes$`));
+    await expect(supplier.getByRole('region', { name: 'Document changes' })).toContainText(tally);
+    await supplier.goBack();
     await expect(supplier.getByRole('region', { name: 'Your vote' })).toContainText('Northline Systems · 1 weight within chamber');
     await expect(supplier.getByRole('region', { name: 'Your vote' })).toContainText('Chamber share of the combined result · 40%');
     await supplier.setViewportSize({ width: 390, height: 844 });

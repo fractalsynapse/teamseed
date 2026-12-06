@@ -63,10 +63,14 @@ const choices = Object.entries(fields).filter(([capability]) => account.capabili
           { name: 'capabilities', label: 'Capabilities', kind: 'checkboxes', choices }, { name: 'reason', label: 'Grant reason', kind: 'textarea' }]}
         actions={[{ label: 'Grant authority' }]} />
     </details>
-    {grants.items.length ? <ul>{grants.items.map((grant) => <li>
-      <strong>{names.get(grant.participantId)?.label ?? grant.participantId}</strong><p>{teams.items.find(({ id }) => id === grant.teamId)?.name ?? (grant.teamId ?? 'Workspace')} · {grant.state}</p>
-      <p>{grant.capabilities.map((capability) => fields[capability as keyof typeof fields] ?? capability).join(', ')}</p>
-      {grant.state === 'active' && <details><summary>Revoke authority grant</summary>
+    {grants.items.length ? <ul>{grants.items.map((grant) => <li class="authority-row">
+      <div class="authority-person">
+        <strong>{names.get(grant.participantId)?.label ?? grant.participantId}</strong>
+        <p>{teams.items.find(({ id }) => id === grant.teamId)?.name ?? (grant.teamId ?? 'Workspace')}</p>
+      </div>
+      <p class="authority-capabilities">{grant.capabilities.map((capability) => fields[capability as keyof typeof fields] ?? capability).join(', ')}</p>
+      <span class="authority-status" data-state={grant.state}>{grant.state}</span>
+      {grant.state === 'active' && <details><summary aria-label="Revoke authority grant">Revoke</summary>
         <RecordCommand client:load endpoint={expandPath(apiEndpoint('revokeAuthorityGrant'), { grantId: grant.id })} csrf={csrf}
           next={`${path}?saved=1`} input={{ expectedRevision: grant.revision }}
           fields={[{ name: 'reason', label: 'Revocation reason', kind: 'textarea' }]} actions={[{ label: 'Revoke grant' }]} />
@@ -83,9 +87,18 @@ const choices = Object.entries(fields).filter(([capability]) => account.capabili
   .authority-panel ul { list-style: none; padding: 0; }
   .authority-panel li { border-block-start: 1px solid var(--divider); padding: 14px 0; }
   .authority-panel li p { margin: 4px 0; color: var(--secondary); }
+  .authority-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "person status action" "capabilities capabilities capabilities"; align-items: start; gap: 6px 12px; }
+  .authority-person { grid-area: person; }
+  .authority-capabilities { grid-area: capabilities; }
+  .authority-status { grid-area: status; padding: 3px 7px; border-radius: 4px; background: var(--subtle); color: var(--secondary); font-size: .8125rem; font-weight: 650; text-transform: capitalize; }
+  .authority-status[data-state="active"] { background: var(--positive-tint); color: var(--primary); }
+  .authority-row details { grid-area: action; }
+  .authority-row details[open] { grid-area: auto / 1 / auto / -1; }
+  .authority-row summary { padding-block: 3px; font-size: .875rem; font-weight: 650; list-style: none; text-decoration: underline; }
   summary { padding: 8px 0; color: var(--link); cursor: pointer; }
   summary.primary-action { width: fit-content; padding: 8px 14px; color: var(--on-primary); }
   @media (min-width: 760px) {
+    .authority-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) auto minmax(7rem, auto); grid-template-areas: "person capabilities status action"; align-items: baseline; }
     .authority-panel > h2, .authority-panel > p:first-of-type { padding-inline-end: 8rem; }
     .authority-add > summary { position: absolute; inset-block-start: var(--panel-inset); inset-inline-end: var(--panel-inset); }
   }

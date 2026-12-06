@@ -2,7 +2,10 @@
 import PublicLayout from '../../../../../packages/ui/src/public/PublicLayout.astro';
 import { sitePath } from '../../../../../packages/contracts/src/site.ts';
 import { chambers, projects } from '../../../../../packages/publication/src/corporate.ts';
+import { loadPublicSite } from '../../public-library.ts';
 
+const site = await loadPublicSite(Astro.request);
+const descriptions = new Map(site.participation.map(({ path, summary }) => [path, summary]));
 const participation: Record<string, string> = {
   employees: 'Fractal Synapse sets up your account and manages your membership through the employee system.',
   customers: 'Your Platfolio account connects your customer activity. Eligible spending and public contributions inform your membership level.',
@@ -23,7 +26,7 @@ const platfolioSignIn = `${sitePath('sign-in')}?provider=platfolio`;
       {chambers.map((chamber) => <article class="editorial-card" id={chamber.slug}>
         <h3>{chamber.name}</h3>
         <strong>{chamber.value}</strong>
-        <p class="membership-summary">{chamber.summary}</p>
+        <p class="membership-summary">{descriptions.get(`${sitePath('membership')}#${chamber.slug}`) ?? chamber.summary}</p>
         <div class="membership-next">
           <p>{participation[chamber.slug]}</p>
           {chamber.slug === 'customers' && <a class="editorial-action" href={platfolioSignIn}>Check customer membership →</a>}

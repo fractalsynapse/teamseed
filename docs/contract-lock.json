@@ -1,10 +1,10 @@
 {
   "state": "locked",
   "version": "0.13.0-draft",
-  "approvedRevision": "d17da5e846a254f338dd6c35e712169d2c534602",
-  "approval": "The Teamseed maintainer approved this exact sitemap binding revision on December 6, 2026.",
+  "approvedRevision": "3211b92ba9f627a504d55e4cc161207950ffa426",
+  "approval": "The Teamseed maintainer approved this exact ballot and Account sitemap revision on December 6, 2026.",
   "files": {
-    "docs/sitemap.yaml": "d18830c32233765a5858500584c280ace25a31e829fcebe5684c626f7d3db422",
+    "docs/sitemap.yaml": "b67904e8711594167c9e01e1efdf2ff1b03716e0514289409b603f92516a46ab",
     "docs/openapi.yaml": "352bb31bd00dc8d662f5f6c7b219268c9f8b669b18fc1b800e4182102a6f949c",
     "docs/mcp.yaml": "f8d85eb510da60ad54167bdc52260cd0f2f5c068671504e722d1abc051e02579"
   }

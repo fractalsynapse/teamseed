@@ -53,6 +53,7 @@ const labels = {
   {((!firstSync && !checkedWithoutMembership) || account.memberships.length > 0) && <MemberRecordRows heading={delayed ? 'Last verified activity' : 'Your memberships'}
     items={account.memberships} details delayed={delayed} chambers={account.capabilities.includes('chambers:read')} />}
   {sync?.state === 'unlinked' && <p>Use your <a href={sitePath('account')}>sign-in methods</a> to connect a Platfolio account.</p>}
+  <p><a href={sitePath('invitations')}>View investor invitations</a></p>
   {!firstSync && !checkedWithoutMembership && !account.memberships.some(({ class: chamber }) => chamber === 'investor') && <p>Interested in investing? <a href={sitePath('investor-inquiries')}>Learn about investor membership</a></p>}
 </WorkspaceLayout>
 

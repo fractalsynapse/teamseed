@@ -5,12 +5,13 @@ import { compareSections } from './book-sections.ts';
 import type { BookEdition } from '../../../knowledge/src/projection.ts';
 import type { Measure } from '../../../progress/src/measures.ts';
 import VotingPolicySummary from './VotingPolicySummary.astro';
+import SectionChangeSummary from './SectionChangeSummary.astro';
 
-interface Props { base: BookEdition | null; candidate: BookEdition; measures?: Pick<Measure, 'id' | 'title' | 'unit' | 'path'>[] }
+interface Props {
+  base: BookEdition | null; candidate: BookEdition; measures?: Pick<Measure, 'id' | 'title' | 'unit' | 'path'>[];
+}
 const { base, candidate, measures = [] } = Astro.props;
 const changes = compareSections(base?.bodyMarkdown ?? '', candidate.bodyMarkdown);
-const changeCounts = new Map<string, number>();
-for (const { kind } of changes) changeCounts.set(kind, (changeCounts.get(kind) ?? 0) + 1);
 const criterionChanged = (base?.successCriterion ?? null) !== (candidate.successCriterion ?? null);
 const parentBefore = base?.ogsm?.parent;
 const parentAfter = candidate.ogsm?.parent;
@@ -24,11 +25,8 @@ const targets = [...new Set([...priorTargets.keys(), ...proposedTargets.keys()])
 });
 const changedPolicy = candidate.votingRules && JSON.stringify(base?.votingRules) !== JSON.stringify(candidate.votingRules);
 ---
-<div class="comparison-summary">
-  <p class="summary">{changes.length ? `${changes.length} affected ${changes.length === 1 ? 'section' : 'sections'}` : 'No changes to the document text.'}</p>
-  {changes.length > 0 && <ul aria-label="Section change counts">{['Changed', 'Added', 'Removed', 'Moved'].map((kind) =>
-    <li class:list={['change-kind', kind.toLowerCase()]}>{changeCounts.get(kind) ?? 0} {kind.toLowerCase()}</li>)}</ul>}
-</div>
+<SectionChangeSummary {changes} />
+<slot name="controls" />
 {(criterionChanged || parentChanged || targets.length > 0) && <dl class="metadata" aria-label="Changes to governing data">
   {criterionChanged && <div><dt>Success criterion</dt><dd>{base?.successCriterion ?? 'None'} → {candidate.successCriterion ?? 'None'}</dd></div>}
   {parentChanged && <div><dt>Linked parent</dt><dd>
@@ -68,9 +66,7 @@ const changedPolicy = candidate.votingRules && JSON.stringify(base?.votingRules)
 </div>}
 
 <style>
-  .comparison-summary ul { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 0 0 16px; }
-  .comparison-summary p { margin-bottom: 8px; }
-  .summary, .excerpt > span { color: var(--secondary); }
+  .excerpt > span { color: var(--secondary); }
   .metadata { display: flex; flex-wrap: wrap; gap: 16px; }
   .metadata dt, .change-kind { font-size: .875rem; font-weight: 650; }
   .metadata dd { margin: 4px 0 0; }
