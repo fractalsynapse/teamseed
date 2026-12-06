@@ -47,7 +47,8 @@ test('an exact observation opens in context and can be cited in a new proposal',
   await signIn(page, `/work/progress/measures/${measureId}?observationId=${observationId}`);
   const evidence = page.getByRole('article', { name: 'Cited observation' });
   await expect(evidence).toBeFocused();
-  await expect(evidence.getByText('15 business days', { exact: false })).toBeVisible();
+  await expect(evidence.getByRole('link', { name: '≤ 15 business days', exact: true }))
+    .toHaveAttribute('href', '/work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboarding_3');
   await expect(evidence.getByText('Channel unavailable', { exact: true })).toBeVisible();
   await evidence.getByRole('link', { name: 'Use in revision' }).click();
   await expect(page.getByRole('textbox', { name: 'Proposal rationale' })).toHaveValue(new RegExp(citation));
