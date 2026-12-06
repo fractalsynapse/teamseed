@@ -351,11 +351,14 @@ routes:
     parent: document
     role: participant
     access: record_policy
-    operations: [getDocument, listDocuments, listMeasures, createDocumentVersion, createProposal, sendProposalForReview]
+    operations: [getDocument, listDocuments, listMeasures, getObservation, evaluateVotingPolicy,
+      createDocumentVersion, createProposal, sendProposalForReview]
     roleNotes: >-
       Reuse the effective base and its related records. Show inline comparison and preserve saved text when the
       base changes. Edit a measure target as part of the strategy candidate and show the change in the comparison.
       Use the authorized document list for the parent picker. Show changes to the goal criterion or primary parent.
+      Resolve an authorized observation cited from Measure detail with getObservation. Use evaluateVotingPolicy
+      to run a sandbox test of a draft voting policy without changing the policy in force.
     navigation: false
   governance:
     label: Governance
@@ -396,7 +399,7 @@ routes:
     role: participant
     access: record_policy
     operations: [getProposal, getDocument, listDocuments, listProposalCandidates, listMeasures, listProposalReviewNotes, requestProposalChanges, openDeliberation, replaceProposalCandidate,
-      createDocumentVersion, sendProposalForReview, listVotingPolicies, getVotingPolicy, previewBallot, openBallot]
+      createDocumentVersion, sendProposalForReview, listVotingPolicies, getVotingPolicy, evaluateVotingPolicy, previewBallot, openBallot]
     roleNotes: >-
       Use this human handoff for an agent-authored draft. A review or transition identifies the candidate and
       allowed next action. Compare the base and candidate goal criterion and primary parent before deliberation or voting.
@@ -406,6 +409,7 @@ routes:
       see the exact candidate, the one policy edition in force and projected class eligibility before confirming.
       Require renewed confirmation when the expected policy changes. The replacement editor uses getDocument
       for the governing edition and listDocuments for authorized OGSM parents and other exact related records.
+      Use evaluateVotingPolicy for an authorized sandbox test when editing a replacement voting policy candidate.
     navigation: false
   ballots:
     label: Ballots
