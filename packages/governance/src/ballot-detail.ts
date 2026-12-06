@@ -9,7 +9,7 @@ import { freezeBallot, frozenSeats } from './ballot-snapshot.ts';
 import { participationSlots, postOpeningRepresentations, type Choice } from './ballot-participation.ts';
 import { eligibleSeats, projectElectorate } from './electorate.ts';
 import { canWriteProposal, type Executor } from './proposal-records.ts';
-import { getVotingPolicy } from './voting-policy.ts';
+import { getVotingPolicyWithEditionNumber } from './voting-policy.ts';
 import { tallyElectorate } from './voting-tally.ts';
 import { votingTime } from './ballot-writes.ts';
 
@@ -32,7 +32,7 @@ export async function getBallot(pool: Pool, actor: Principal, id: string, at?: D
   return inTransaction(pool, async (transaction) => {
     const { row, snapshot, book, candidate } = await ballotById(transaction, actor, id, 'ballots:read', at ?? new Date(), true);
     const now = await votingTime(transaction, at);
-    const policy = await getVotingPolicy(transaction, actor, row.policy_version_id, now);
+    const { policy, policyEditionNumber } = await getVotingPolicyWithEditionNumber(transaction, actor, row.policy_version_id, now);
     const ballot = projectBallot(row, now);
     const current = ballot.state === 'cancelled' ? row : await freezeBallot(transaction, row, actor.workspaceId, policy.rules, now);
     const slots = await participationSlots(transaction, current, actor, policy.rules, now);
@@ -44,7 +44,7 @@ export async function getBallot(pool: Pool, actor: Principal, id: string, at?: D
       : canManage && ballot.state === 'scheduled' ? projectElectorate(await eligibleSeats(transaction, actor.workspaceId, policy.rules, now), policy.rules, now, 'projected') : undefined;
     const finalizationPreview = ballotState(current, now) === 'closed' && canWriteProposal(actor, book, 'ballots:finalize')
       ? await ballotTally(transaction, id, policy.rules) : undefined;
-    return { ballot, candidate: projectEdition(snapshot, book, candidate), policy, slots, choices,
+    return { ballot, candidate: projectEdition(snapshot, book, candidate), policy, policyEditionNumber, slots, choices,
       ...(postOpening && { postOpeningRepresentations: postOpening }),
       ...(electorate ? { electorate } : {}), ...(finalizationPreview ? { finalizationPreview } : {}) };
   });

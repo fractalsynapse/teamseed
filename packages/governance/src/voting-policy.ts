@@ -39,9 +39,14 @@ export async function listVotingPolicies(db: Executor, actor: Principal, input: 
   });
 }
 
-export async function getVotingPolicy(db: Executor, actor: Principal, policyVersionId: string, now = new Date()) {
+export async function getVotingPolicyWithEditionNumber(db: Executor, actor: Principal, policyVersionId: string, now = new Date()) {
   const { snapshot, editions } = await readVotingPolicies(db, actor, now);
   const edition = editions.find(({ id }) => id === policyVersionId);
   if (!edition) throw unavailableRecord();
-  return projectPolicy(snapshot, edition);
+  return { policy: projectPolicy(snapshot, edition), policyEditionNumber: edition.number };
+}
+
+export async function getVotingPolicy(db: Executor, actor: Principal, policyVersionId: string, now = new Date()) {
+  const { policy } = await getVotingPolicyWithEditionNumber(db, actor, policyVersionId, now);
+  return policy;
 }

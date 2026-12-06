@@ -65,6 +65,7 @@ test('late opening freezes eligibility, competing capacities cast once, and canc
     assert.equal(preview.electorate.classes.find((item) => item.class === 'supplier')?.eligibleSlots, 1);
     const ballot = await openBallot(pool, operator, proposal.id, scenario.input(proposal.candidateVersionId, policy.id), randomUUID(), scenario.before);
     assert.equal(ballot.state, 'scheduled');
+    assert.equal((await getBallot(pool, operator, ballot.id, scenario.before)).policyEditionNumber, policy.number);
     const futureRepresentative = member('late-rep');
     await addRepresentative(pool, operator.workspaceId, futureRepresentative.id, scenario.afterOpen);
     const late = await getBallot(pool, operator, ballot.id, scenario.afterOpen);
@@ -88,6 +89,7 @@ test('late opening freezes eligibility, competing capacities cast once, and canc
     const cancelled = await cancelBallot(pool, operator, ballot.id,
       { candidateVersionId: ballot.candidateVersionId, reason: 'Review verified representation.' }, randomUUID(), scenario.afterOpen);
     assert.equal(cancelled.state, 'cancelled');
+    assert.equal((await getBallot(pool, voter, ballot.id, closing)).policyEditionNumber, policy.number);
     const { key, data } = inputs[winner];
     assert.deepEqual(await castVote(pool, voter, ballot.id, data, key, closing), accepted.value);
     await assert.rejects(castVote(pool, voter, ballot.id, data, randomUUID(), closing), { status: 409 });
@@ -126,11 +128,22 @@ test('a policy amendment pins the old rule and an isolated binding adoption chan
     const previous = await getVotingPolicy(pool, operator, policy.id, closing);
     assert.equal(previous.state, 'effective');
     assert.equal((await getVotingPolicy(pool, operator, policy.id, effectiveAt)).state, 'historical');
-    assert.equal((await getBallot(pool, member('employee-member'), ballot.id, effectiveAt)).policy.id, policy.id);
+    const archived = await getBallot(pool, member('employee-member'), ballot.id, effectiveAt);
+    assert.equal(archived.policy.id, policy.id);
+    assert.equal(archived.policy.path, previous.path);
+    assert.equal(archived.policyEditionNumber, policy.number);
     const books = await readBooks(pool, operator, effectiveAt);
     assert.equal(books.effective(policy.documentId)?.id, amendment.candidateVersionId);
     const subsequent = await scenario.propose('Follow-up document');
     assert.equal((await previewBallot(pool, operator, subsequent.id, subsequent.candidateVersionId, effectiveAt)).policy.id, amendment.candidateVersionId);
+    const nextClose = new Date(effectiveAt.getTime() + 60_000).toISOString();
+    const next = await openBallot(pool, operator, subsequent.id, {
+      ...scenario.input(subsequent.candidateVersionId, amendment.candidateVersionId),
+      opensAt: effectiveAt.toISOString(),
+      closesAt: nextClose,
+      effectiveAtIfAdopted: nextClose,
+    }, randomUUID(), effectiveAt);
+    assert.equal((await getBallot(pool, operator, next.id, effectiveAt)).policyEditionNumber, policy.number + 1);
     assert.equal((await listDecisions(pool, operator, { documentId: policy.documentId }, effectiveAt)).items[0].id, decision.id);
     assert.equal((await getDecision(pool, operator, decision.id)).citationUri, `teamseed://decisions/${decision.id}`);
   } finally { await pool.end(); }
@@ -274,11 +287,11 @@ async function votingScenario() {
   const effectiveAt = new Date(closing.getTime() + 60_000);
   async function seedBook(title: string, type: DocumentType, content: Partial<EditionContent> = {}) {
     const book = await createBook(pool, operator, { title, type }, randomUUID());
-    const { id } = await createEdition(pool, operator, book.id, {
+    const { id, number } = await createEdition(pool, operator, book.id, {
       title, baseVersionId: null, summary: title, bodyMarkdown: title, links: [], ...content,
-    }, randomUUID()) as { id: string };
+    }, randomUUID()) as { id: string; number: number };
     await pool.query('INSERT INTO governance_adoptions VALUES ($1,$2,$3,$4)', [book.id, id, `fixture_${randomUUID()}`, settledAt]);
-    return { documentId: book.id, id };
+    return { documentId: book.id, id, number };
   }
   async function propose(title: string, record?: { id: string; base: string; rules?: EditionContent['votingRules'];
     bodyMarkdown?: string; links?: EditionContent['links'] }) {

@@ -28,6 +28,7 @@ interfaces:
   ballotLifecycle:
     operations: [listBallots, openBallot, getBallot, castVote, getVoteReceipt, cancelBallot, finalizeBallot, listDecisions, getDecision]
     record: Store the exact proposal candidate and policy edition at scheduling. Keep archived ballot state and exact outcomes after cancellation or finalization.
+    detail: Return the pinned policy edition number from the same authorized edition as the rules and exact link.
     freeze: Once eligible, materialize the seat and representative records once from the opening instant. Keep the local gateway in sandbox mode.
     lateRepresentation: After a frozen opening is recorded, show only the reader's own verified current applicable grants made after the opening instant that have no frozen participant slot.
     cancellation: Include the original cancellation instant when recorded. Preserve the private receipt after cancellation.

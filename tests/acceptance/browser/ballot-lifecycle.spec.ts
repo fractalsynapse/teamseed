@@ -51,7 +51,12 @@ test('a supplier casts through the sandbox ballot reader, opens a private receip
     await operator.getByRole('button', { name: 'Open ballot', exact: true }).click();
     await expect(operator.getByRole('heading', { name: 'Manage ballot' })).toBeVisible();
     const tally = '1 section affected · 0 changed · 1 added · 0 removed · 0 moved';
-    await expect(operator.getByRole('region', { name: 'Pinned candidate' })).toContainText(tally);
+    const managedCandidate = operator.getByRole('region', { name: 'Pinned candidate' });
+    await expect(managedCandidate).toContainText(tally);
+    const policyLabel = 'Cooperative voting policy · v1';
+    const policyId = 'ver_cooperative_voting_policy_1';
+    const policyPath = sitePath('document-version', { documentId: 'doc_cooperative_voting_policy', versionId: policyId });
+    await expect(managedCandidate.getByRole('link', { name: policyLabel, exact: true })).toHaveAttribute('href', policyPath);
     const ballot = new URL(operator.url());
     const ballotId = ballot.pathname.split('/').at(-1)!;
     await signIn(supplier, '/work/account', 'supplier');
@@ -59,12 +64,21 @@ test('a supplier casts through the sandbox ballot reader, opens a private receip
     await expect(priority.getByRole('link', { name: 'Review ballot' })).toHaveAttribute('href', ballot.pathname);
     await expect(priority.locator('time')).toBeVisible();
     await expect(priority).toContainText('Supplier chamber · Northline Systems');
+    const read = await supplier.request.get(operation('getBallot', { ballotId }));
+    expect(read.status()).toBe(200);
+    expect(await read.json()).toMatchObject({ ballot: { policyVersionId: policyId }, policy: { id: policyId, path: policyPath }, policyEditionNumber: 1 });
+    await supplier.setViewportSize({ width: 1440, height: 868 });
+    await supplier.goto(ballot.pathname);
+    const rules = supplier.getByRole('region', { name: 'Voting rules' });
+    const policyLink = rules.getByRole('link', { name: policyLabel, exact: true });
+    await expect(policyLink).toHaveAttribute('href', policyPath);
     await supplier.setViewportSize({ width: 390, height: 844 });
     await supplier.goto('/work');
     const homePriority = supplier.getByRole('region', { name: 'Voting open' });
     await expect(homePriority).toContainText('Candidate v1 · Supplier chamber · Northline Systems');
     await captureHome(supplier, info, 'default');
     await homePriority.getByRole('link', { name: 'Review ballot' }).click();
+    await expect(policyLink).toHaveAttribute('href', policyPath);
     await expect(supplier.getByRole('link', { name: '← Proposal', exact: true }))
       .toHaveAttribute('href', sitePath('proposal', { proposalId: proposal.proposalId }));
     const candidate = supplier.getByRole('region', { name: 'What you’re voting on' });
@@ -110,6 +124,8 @@ test('a supplier casts through the sandbox ballot reader, opens a private receip
     await operator.getByLabel('Reason for cancellation').fill('Check an intervening representation change.');
     await operator.getByRole('button', { name: 'Confirm cancellation' }).click();
     await expect(operator.getByRole('heading', { name: 'Ballot cancelled' })).toBeVisible();
+    await expect(operator.getByRole('region', { name: 'Voting rules' }).getByRole('link', { name: policyLabel, exact: true }))
+      .toHaveAttribute('href', policyPath);
     await operator.getByRole('link', { name: 'Open deliberation' }).click();
     await expect(operator.getByText('In deliberation', { exact: true })).toBeVisible();
     await supplier.reload();
@@ -145,7 +161,9 @@ test('finalizing a closed sandbox ballot binds the exact read across browser, HT
     const exactBallot = operation('getBallot', { ballotId: ballot.id });
     await expect.poll(async () => (await (await operator.request.get(exactBallot)).json()).ballot?.state, { timeout: 10_000 }).toBe('closed');
     await operator.goto(ballot.path);
-    await expect(operator.getByRole('region', { name: 'Frozen tally' })).toContainText('No quorum');
+    const frozenTally = operator.getByRole('region', { name: 'Frozen tally' });
+    await expect(frozenTally).toContainText('No quorum');
+    await expect(frozenTally.getByRole('link', { name: 'Cooperative voting policy · v1', exact: true })).toHaveAttribute('href', preview.policy.path);
     await operator.getByRole('button', { name: 'Finalize ballot' }).click();
     await expect(operator.getByRole('region', { name: 'Recorded outcome' })).toContainText('sandbox decision');
     await expect(operator.getByRole('region', { name: 'Vote result' })).toContainText('Below quorum');

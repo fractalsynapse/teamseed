@@ -18,7 +18,7 @@ The service guide supplies [shared journey rules](workflows.md#shared-rules-for-
 
 ### Discovery and access
 
-[Service design section](workflows.md#1-discover-teamseed-and-get-access) · [Sitemap review group](sitemap.yaml#L702)
+[Service design section](workflows.md#1-discover-teamseed-and-get-access) · [Sitemap review group](sitemap.yaml#L704)
 
 | Service workflow | Pages and handoffs | Evidence to verify |
 | --- | --- | --- |
@@ -33,7 +33,7 @@ The service guide supplies [shared journey rules](workflows.md#shared-rules-for-
 
 ### Knowledge and citations
 
-[Service design section](workflows.md#2-find-read-and-cite-official-knowledge) · [Sitemap review group](sitemap.yaml#L703)
+[Service design section](workflows.md#2-find-read-and-cite-official-knowledge) · [Sitemap review group](sitemap.yaml#L705)
 
 | Service workflow | Pages and handoffs | Evidence to verify |
 | --- | --- | --- |
@@ -45,7 +45,7 @@ The service guide supplies [shared journey rules](workflows.md#shared-rules-for-
 
 ### Proposal and deliberation
 
-[Service design section](workflows.md#3-propose-and-deliberate) · [Sitemap review group](sitemap.yaml#L704)
+[Service design section](workflows.md#3-propose-and-deliberate) · [Sitemap review group](sitemap.yaml#L706)
 
 | Service workflow | Pages and handoffs | Evidence to verify |
 | --- | --- | --- |
@@ -57,7 +57,7 @@ The service guide supplies [shared journey rules](workflows.md#shared-rules-for-
 
 ### Ballots and decisions
 
-[Service design section](workflows.md#4-vote-and-record-a-decision) · [Sitemap review group](sitemap.yaml#L705)
+[Service design section](workflows.md#4-vote-and-record-a-decision) · [Sitemap review group](sitemap.yaml#L707)
 
 | Service workflow | Pages and handoffs | Evidence to verify |
 | --- | --- | --- |
@@ -68,7 +68,7 @@ The service guide supplies [shared journey rules](workflows.md#shared-rules-for-
 
 ### Publication and distribution
 
-[Service design section](workflows.md#5-publish-and-distribute-the-record) · [Sitemap review group](sitemap.yaml#L706)
+[Service design section](workflows.md#5-publish-and-distribute-the-record) · [Sitemap review group](sitemap.yaml#L708)
 
 | Service workflow | Pages and handoffs | Evidence to verify |
 | --- | --- | --- |
@@ -78,7 +78,7 @@ The service guide supplies [shared journey rules](workflows.md#shared-rules-for-
 
 ### Measures and progress
 
-[Service design section](workflows.md#6-use-measures-as-governance-evidence) · [Sitemap review group](sitemap.yaml#L707)
+[Service design section](workflows.md#6-use-measures-as-governance-evidence) · [Sitemap review group](sitemap.yaml#L709)
 
 | Service workflow | Pages and handoffs | Evidence to verify |
 | --- | --- | --- |
@@ -88,7 +88,7 @@ The service guide supplies [shared journey rules](workflows.md#shared-rules-for-
 
 ### Membership and authority
 
-[Service design section](workflows.md#7-manage-membership-and-authority) · [Sitemap review group](sitemap.yaml#L708)
+[Service design section](workflows.md#7-manage-membership-and-authority) · [Sitemap review group](sitemap.yaml#L710)
 
 | Service workflow | Pages and handoffs | Evidence to verify |
 | --- | --- | --- |
@@ -101,7 +101,7 @@ The service guide supplies [shared journey rules](workflows.md#shared-rules-for-
 
 ### Return to work and agent delegation
 
-[Service design section](workflows.md#8-repeat-and-automate-work-safely) · [Sitemap review group](sitemap.yaml#L710)
+[Service design section](workflows.md#8-repeat-and-automate-work-safely) · [Sitemap review group](sitemap.yaml#L712)
 
 | Service workflow | Pages and handoffs | Evidence to verify |
 | --- | --- | --- |
@@ -434,7 +434,7 @@ The public download returns the approved PDF from the investor page without sign
 
 **Page not found or unavailable** · `/404` · Sitemap fallback behavior
 
-Use the same generic fallback for unknown or hidden records and unavailable exact public links. [Sitemap fallback](sitemap.yaml#L714) · [OpenAPI read-scope rule](openapi.yaml#L27).
+Use the same generic fallback for unknown or hidden records and unavailable exact public links. [Sitemap fallback](sitemap.yaml#L716) · [OpenAPI read-scope rule](openapi.yaml#L27).
 
 **Related HTTP read** · [`GET /api/v1/public/records/{slug}`](openapi.yaml#L303) · `getPublicRecord`. [Protected records use the same visibility rule](openapi.yaml#L27).
 
@@ -746,7 +746,7 @@ The former representative’s affiliation card shows **View your vN vote receipt
 
 #### agent-grants
 
-**Agent grants** · `/work/account/agents` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L678)
+**Agent grants** · `/work/account/agents` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L680)
 
 A sponsor searches for documents by name and reviews the selected scope before granting access. Saved grants show authorized names and links, with stored IDs available when the document is hidden. Latest tool results appear in [the connected client](#mcp-client), and a saved candidate opens in [proposal review](#proposal-review).
 
@@ -1142,7 +1142,7 @@ Fixture `/work/governance/proposals/pr_supplier_onboarding_v4/review`
 
 **Review ballot** · `/work/governance/ballots/{ballotId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L452)
 
-Member, operator, state, finalization, cancellation, and representation cases use this route. The back link goes to the [proposal](#proposal). The pinned candidate card shows the affected-section total and the counts of changed, added, removed, and moved sections from the same authorized comparison as the proposal. The comparison link opens Changes on the pinned candidate and stays available if the tally cannot be read. The ballot opens only the reader’s exact receipt and an independently readable decision. A late representation shows its recorded authorization and the frozen opening time. Cancellation shows its recorded time. [Cooperative policy selection](#cooperative-voting-policy).
+Member, operator, state, finalization, cancellation, and representation cases use this route. The back link goes to the [proposal](#proposal). The voting policy link shows the pinned title and edition number returned by `getBallot`. The pinned candidate card shows the affected-section total and the counts of changed, added, removed, and moved sections from the same authorized comparison as the proposal. The comparison link opens Changes on the pinned candidate and stays available if the tally cannot be read. The ballot opens only the reader’s exact receipt and an independently readable decision. A late representation shows its recorded authorization and the frozen opening time. Cancellation shows its recorded time. [Cooperative policy selection](#cooperative-voting-policy).
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -1180,7 +1180,7 @@ Fixture `/work/governance/ballots/ballot_supplier_onboarding_v4`
 
 #### vote-receipt
 
-**Vote receipt** · `/work/governance/ballots/{ballotId}/receipts/{receiptId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L470)
+**Vote receipt** · `/work/governance/ballots/{ballotId}/receipts/{receiptId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L472)
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -1198,7 +1198,7 @@ Fixture `/work/governance/ballots/ballot_supplier_onboarding_v4/receipts/rcpt_su
 
 #### decisions
 
-**Decisions** · `/work/governance/decisions` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L478)
+**Decisions** · `/work/governance/decisions` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L480)
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -1216,7 +1216,7 @@ Fixture `/work/governance/ballots/ballot_supplier_onboarding_v4/receipts/rcpt_su
 
 #### decision
 
-**Decision** · `/work/governance/decisions/{decisionId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L488)
+**Decision** · `/work/governance/decisions/{decisionId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L490)
 
 Outcome and effective date belong to the decision. If adoption is pending or the outcome did not adopt an edition, link the authorized exact edition in force. A publisher can start a separate public projection here. Public visitors use the [published record](#public-edition).
 
@@ -1239,7 +1239,7 @@ Fixture `/work/governance/decisions/dec_supplier_onboarding_v4`
 
 #### chambers
 
-**Chambers** · `/work/governance/chambers` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L499)
+**Chambers** · `/work/governance/chambers` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L501)
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -1253,7 +1253,7 @@ Fixture `/work/governance/decisions/dec_supplier_onboarding_v4`
 
 #### chamber
 
-**Chamber** · `/work/governance/chambers/{chamberId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L506)
+**Chamber** · `/work/governance/chambers/{chamberId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L508)
 
 Customer, Supplier, Employee, and Investor use the same route pattern. The membership or representative determines the person’s capacity.
 
@@ -1295,7 +1295,7 @@ Fixture `/work/governance/chambers/chamber_supplier`
 
 #### progress
 
-**Progress** · `/work/progress` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L515)
+**Progress** · `/work/progress` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L517)
 
 The overview displays recent strategy and goal updates and measures to review. The measures request filters actionable results before pagination. Update rows link to the pinned edition and show the original reporting channel. [Reporting scope](#progress-reporting-and-actions).
 
@@ -1312,7 +1312,7 @@ The overview displays recent strategy and goal updates and measures to review. T
 
 #### measures
 
-**Measures** · `/work/progress/measures` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L525)
+**Measures** · `/work/progress/measures` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L527)
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -1328,7 +1328,7 @@ The overview displays recent strategy and goal updates and measures to review. T
 
 #### measure
 
-**Measure** · `/work/progress/measures/{measureId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L538)
+**Measure** · `/work/progress/measures/{measureId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L540)
 
 Compare the current official target with immutable observation evidence. **How it’s measured** shows the registered instructions. Observation history and exact citations show the original reporting channel. Backend reporting writes through the authorized API or MCP binding. An [exact-observation read](#export-and-observation-bindings) opens cited evidence on this page using `observationId`, including when the observation is outside the current page. **Use in revision** carries the exact citation to the proposal rationale.
 
@@ -1358,7 +1358,7 @@ Fixture `/work/progress/measures/measure_supplier_review_duration`
 
 #### strategy-progress
 
-**Strategy progress** · `/work/knowledge/{documentId}/progress` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L556)
+**Strategy progress** · `/work/knowledge/{documentId}/progress` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L558)
 
 Use the strategy document ID as the API strategy ID. Readers see commitments in force, measures, and reports with their exact editions. [Reporting scope](#progress-reporting-and-actions).
 
@@ -1383,7 +1383,7 @@ Fixture `/work/knowledge/doc_supplier_onboarding/progress`
 
 #### administration
 
-**Administration** · `/work/admin` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L569)
+**Administration** · `/work/admin` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L571)
 
 An operator with `membership:admin` sees the oldest pending investor admission above the destination grid when one is available. **Review membership** opens the [exact holding](#admin-member).
 
@@ -1400,7 +1400,7 @@ An operator with `membership:admin` sees the oldest pending investor admission a
 
 #### admin-memberships
 
-**Memberships** · `/work/admin/memberships` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L581)
+**Memberships** · `/work/admin/memberships` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L583)
 
 Memberships and managed investor invitations appear here. A review or representation change for one membership opens the [membership record](#admin-member).
 
@@ -1426,7 +1426,7 @@ Memberships and managed investor invitations appear here. A review or representa
 
 #### admin-member
 
-**Membership review** · `/work/admin/memberships/{membershipId}` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L591)
+**Membership review** · `/work/admin/memberships/{membershipId}` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L593)
 
 This route contains source, membership status and date, authorized admission outcomes, and person-by-person representation. Admission, decline, and revocation have separate review states on the same route. The supplier representation review explains the opening snapshot and links to each independently readable open ballot that contains the holding. Operator grants use [Authority](#admin-authority).
 
@@ -1484,7 +1484,7 @@ Fixture `/work/admin/memberships/mem_northline_supplier`
 
 #### admin-authority
 
-**Authority** · `/work/admin/authority` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L605)
+**Authority** · `/work/admin/authority` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L607)
 
 Manage scoped permissions for people and teams. The add and revoke reviews appear above the filtered grant list and retain its selection. Organization representation is reviewed separately on the [membership record](#admin-member). Delegable choices come from the selected scope. Proposal review is team-scoped and publication management is workspace-scoped.
 
@@ -1507,7 +1507,7 @@ Manage scoped permissions for people and teams. The add and revoke reviews appea
 
 #### admin-identity
 
-**Identity connections** · `/work/admin/identity` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L617)
+**Identity connections** · `/work/admin/identity` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L619)
 
 This route configures, tests, and disables provider connections. Editing uses provisioned issuer, client, and credential choices. The saved revision is checked again on submission. Disable opens a focused review above the provider record. A failed or disabled connection keeps the independent Teamseed sign-in available. The page lists available recovery cases for operator review. [Identity recovery scope](#identity-and-membership-projections)
 
@@ -1533,7 +1533,7 @@ This route configures, tests, and disables provider connections. Editing uses pr
 
 #### admin-identity-recovery
 
-**Identity recovery review** · `/work/admin/identity/recoveries/{recoveryId}` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L627)
+**Identity recovery review** · `/work/admin/identity/recoveries/{recoveryId}` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L629)
 
 Review fresh proof for each account and all four impact categories before recording the disposition. While proof is missing or expired, show the records checklist and each provider’s proof status. Once both proofs are current, ballot impact shows whether either account has a frozen participation record in the workspace. The review displays category presence and keeps both participant records and their authority independent.
 
@@ -1552,7 +1552,7 @@ Only a fresh proof for the exact participant unlocks the account summary. The id
 
 #### admin-policies
 
-**Voting policies** · `/work/admin/policies` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L639)
+**Voting policies** · `/work/admin/policies` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L641)
 
 The product presents one cooperative-wide voting policy and its editions. The heading uses the exact version’s ordinal when the reader can open that edition. Start an amendment in the [policy editor](#document-revision), or evaluate a sample ballot. [Policy selection scope](#cooperative-voting-policy).
 
@@ -1572,7 +1572,7 @@ The product presents one cooperative-wide voting policy and its editions. The he
 
 #### admin-publications
 
-**Publications** · `/work/admin/publications` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L651)
+**Publications** · `/work/admin/publications` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L653)
 
 The default list links directly to citable editions. **Manage publication records** from [Administration](#administration) opens the management view. Operators select the exact source, create a private preview, or review a permitted withdrawal. The review and receipt distinguish the edition being withdrawn, an earlier exact link that remains citable, and the official edition that stays in force. Visitors use [public readers](#public-edition).
 
@@ -1600,7 +1600,7 @@ The default list links directly to citable editions. **Manage publication record
 
 #### publication-preview
 
-**Preview public edition** · `/work/admin/publications/previews/{previewId}` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L662)
+**Preview public edition** · `/work/admin/publications/previews/{previewId}` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L664)
 
 Current, blocked, expired, renewed, and published are states of this route. A document and its adoption decision can each have a distinct publication. Expiry recovers the exact source and reviewed slug. A valid preview reopens and distinguishes the current or earlier public edition after refresh. A document preview shows the exact edition number beside its public address and in the visitor view. The decision preview shows the recorded decision date and typed edition link only while its exact saved relationship is publicly readable.
 
@@ -1636,7 +1636,7 @@ Fixture `/work/admin/publications/previews/preview_supplier_onboarding_v4_renewe
 
 #### admin-audit
 
-**Audit** · `/work/admin/audit` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L692)
+**Audit** · `/work/admin/audit` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L694)
 
 Audit shows permitted actor, sponsor, and target labels with access to the stored IDs. Reviewers can open event details, follow an exact candidate’s agent handoff from [proposal review](#proposal-review), or open an argument’s visibility history from [deliberation](#proposal). These views filter the operator’s authorized audit results.
 
@@ -1769,7 +1769,7 @@ The workspace header reads the participant’s total unread count through `getSe
 
 The design uses one policy for the cooperative and versions its amendments. [Ballot preparation](#proposal-review) presents the version in force, and the [ballot](#ballot) keeps its pinned version. The locked API lists and reads policy versions and checks that the supplied policy is allowed. Treat the organization-wide selection rule as part of the implementation review. [Voting policy editor and ballot states](mockups/README.md#round-15--voting-policy-and-ballot-lifecycle)
 
-The ballot detail mockup includes the policy’s edition number next to its title. The locked ballot response supplies the exact policy identifier, title, rules, and link. Reading the edition number on this page would require an approved change to the ballot response or its page operation bindings. [Ballot page](#ballot)
+The [ballot page](#ballot) links the pinned policy title and edition number to its exact edition. The number comes from the same edition as the rules in `getBallot` and stays pinned when a newer edition takes effect.
 
 ### Source cleanup
 
@@ -1777,7 +1777,7 @@ Some surviving guides still reference the retired `docs/teamseed/` material. Thi
 
 ## Acceptance walkthroughs
 
-Use the [service guide review rubric](workflows.md#walkthroughs-for-review) and the [sitemap acceptance checkpoints](sitemap.yaml#L716). Vary the role, starting link, and viewport. Verify the version, authority, and completion evidence on each page in the path.
+Use the [service guide review rubric](workflows.md#walkthroughs-for-review) and the [sitemap acceptance checkpoints](sitemap.yaml#L718). Vary the role, starting link, and viewport. Verify the version, authority, and completion evidence on each page in the path.
 
 For a parity review, take one indexed page at a time through the [single-stack runner](local-development.md#run-a-single-stack-audit). Compare each linked mockup alongside the live page at the same width, using the role and record state the mockup depicts. Record the interaction result and the paired capture before moving on. If a mockup calls for data or authority outside the locked contracts, record the precise missing binding or field for review.
 

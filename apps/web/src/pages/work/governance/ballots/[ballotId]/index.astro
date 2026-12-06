@@ -29,7 +29,8 @@ const ballotId = Astro.params.ballotId ?? '';
 const response = await fetchOperation(Astro.request, 'getBallot', { ballotId });
 if (!response.ok) return Astro.rewrite('/404');
 const detail: Awaited<ReturnType<typeof getBallot>> = await response.json();
-const { ballot, candidate, policy, electorate, finalizationPreview } = detail;
+const { ballot, candidate, policy, policyEditionNumber, electorate, finalizationPreview } = detail;
+const policyLabel = `${policy.title} · v${policyEditionNumber}`;
 const comparison = entry.account.capabilities.includes('knowledge:read') ? await loadEditionComparison(Astro.request, candidate) : undefined;
 const changes = comparison ? compareSections(comparison.baseVersion?.bodyMarkdown ?? '', comparison.candidateVersion.bodyMarkdown) : undefined;
 const compareLabel = changes?.length === 1 ? 'Review the section change'
@@ -124,13 +125,13 @@ const lifecycle = {
     </dl>)}
   </section>}
   {finalizationPreview ? <div class="finalization-grid">
-    <VotingTallies title="Frozen tally" tally={finalizationPreview} rules={policy.rules} {policy} />
+    <VotingTallies title="Frozen tally" tally={finalizationPreview} rules={policy.rules} policy={{ title: policyLabel, path: policy.path }} />
     <section class="proposal-panel" aria-label="Review finalization">
       <h2>Decision to record</h2>
       <p>The frozen tally determines adoption.</p>
       <dl class="decision-facts">
         <div><dt>Candidate</dt><dd><a href={candidate.path}>{candidate.title} · v{candidate.number}</a></dd></div>
-        <div><dt>Pinned policy</dt><dd><a href={policy.path}>{policy.title}</a></dd></div>
+        <div><dt>Pinned policy</dt><dd><a href={policy.path}>{policyLabel}</a></dd></div>
         <div><dt>Voting closed</dt><dd><time datetime={ballot.closesAt}>{membershipTime(ballot.closesAt)}</time></dd></div>
         {ballot.effectiveAtIfAdopted && <div><dt>Effective if adopted</dt><dd><time datetime={ballot.effectiveAtIfAdopted}>{membershipTime(ballot.effectiveAtIfAdopted)}</time></dd></div>}
       </dl>
@@ -145,7 +146,8 @@ const lifecycle = {
         {changes && <SectionChangeSummary {changes} />}
       </div>
       <div class="proposal-views"><a href={`${candidate.path}?tab=changes`}>{compareLabel}</a>
-        <a href={proposalDiscussionPath(ballot.proposalId, candidate.id)}>Read arguments for and against</a></div>
+        <a href={proposalDiscussionPath(ballot.proposalId, candidate.id)}>Read arguments for and against</a>
+        {managing && <a href={policy.path}>{policyLabel}</a>}</div>
     </section>
     {managing && electorate && <div class="managed-electorate"><ElectorateSummary {electorate} /></div>}
     {voting && <section class="proposal-panel voting" aria-label="Your vote">
@@ -154,7 +156,7 @@ const lifecycle = {
       {decisionPath && <a href={decisionPath}>Read the decision</a>}
     </section>}
     {!managing && <div class="policy" id="how-votes-count"><VotingPolicySummary title="How votes count" rules={policy.rules}
-      stateLabel={policy.title} exactPath={policy.path} sandbox={ballot.mode === 'sandbox'} compact /></div>}
+      stateLabel={policyLabel} exactPath={policy.path} sandbox={ballot.mode === 'sandbox'} compact /></div>}
     {!managing && electorate && <ElectorateSummary {electorate} />}
   </div>}
 </ProposalLayout>
