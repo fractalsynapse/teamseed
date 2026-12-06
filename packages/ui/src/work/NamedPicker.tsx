@@ -1,11 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react';
 
-export type NamedOption = { id: string; label: string; versionId?: string };
-type OptionResponse = { items: ({ id: string; title: string; effectiveVersionId?: string | null } | { id: string; displayName: string })[]; nextCursor: string | null };
+export type NamedOption = { id: string; label: string; versionId?: string; path?: string };
+type OptionResponse = { items: ({ id: string; title: string; effectiveVersionId?: string | null; path?: string } | { id: string; displayName: string })[]; nextCursor: string | null };
 
-export function NamedPicker({ name, label, endpoint, selected, placeholder, allowClear = false, submitFilter = false, onSelect }: {
+export function NamedPicker({ name, label, endpoint, selected, placeholder, allowClear = false, submitFilter = false, resetOnSelect = false, onSelect }: {
   name: string; label: string; endpoint: string; selected?: NamedOption; placeholder: string;
-  allowClear?: boolean; submitFilter?: boolean; onSelect?: (selected: NamedOption | undefined) => void;
+  allowClear?: boolean; submitFilter?: boolean; resetOnSelect?: boolean; onSelect?: (selected: NamedOption | undefined) => void;
 }) {
   const panelId = useId();
   const root = useRef<HTMLDivElement>(null);
@@ -37,7 +37,7 @@ export function NamedPicker({ name, label, endpoint, selected, placeholder, allo
         const page: OptionResponse = await response.json();
         if (abort.signal.aborted) return;
         const options = page.items.map((item) => 'title' in item
-          ? { id: item.id, label: item.title, versionId: item.effectiveVersionId ?? undefined }
+          ? { id: item.id, label: item.title, versionId: item.effectiveVersionId ?? undefined, path: item.path }
           : { id: item.id, label: item.displayName });
         setItems((current) => cursor ? [...current, ...options] : options);
         setNext(page.nextCursor);
@@ -61,7 +61,7 @@ export function NamedPicker({ name, label, endpoint, selected, placeholder, allo
   }, [open]);
 
   function choose(option?: NamedOption) {
-    setValue(option);
+    setValue(resetOnSelect ? undefined : option);
     setOpen(false);
     trigger.current?.focus();
     onSelect?.(option);

@@ -24,3 +24,6 @@ interfaces:
     authority: Active participants post roots or replies on a current visible argument revision during deliberation. Human moderators can restrict or restore an exact root with a reason.
     record: Replies inherit the root's visibility and remain on the parent's revision. Restriction excludes the entire thread before paging, including direct reply reads and replays.
     audit: Store the actor, reason, exact root and argument revision, visibility, and time with the moderation change.
+  auditReads:
+    operationId: listAuditEvents
+    projection: Keep recorded IDs, revision references, and event access. Resolve optional actor and sponsor names from the workspace event, and return target labels only under the target's current read policy. Use the recorded version when present.

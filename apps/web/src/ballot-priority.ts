@@ -1,0 +1,16 @@
+import type { getBallot } from '../../../packages/governance/src/ballot-detail.ts';
+import { classNames } from '../../../packages/ui/src/work/membership-labels.ts';
+import { fetchOperation } from './api-client.ts';
+
+export async function loadBallotPriority(request: Request, task?: { targetId: string; versionId: string | null; dueAt: string | null }) {
+  if (!task?.dueAt) return;
+  const response = await fetchOperation(request, 'getBallot', { ballotId: task.targetId });
+  if (!response.ok) return;
+  const { ballot, candidate, slots }: Awaited<ReturnType<typeof getBallot>> = await response.json();
+  if (ballot.state !== 'open' || candidate.id !== task.versionId) return;
+  const eligible = slots.filter(({ state }) => state === 'eligible');
+  if (eligible.length > 1) return { edition: candidate.number, capacity: 'Choose your voting capacity on the ballot' };
+  const [slot] = eligible;
+  if (slot) return { edition: candidate.number,
+    capacity: `${classNames[slot.class]} chamber${slot.representedName ? ` · ${slot.representedName}` : ''}` };
+}

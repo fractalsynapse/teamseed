@@ -552,15 +552,16 @@ Conditional profile completion or proof of an existing account. Supports [Accoun
 
 #### workspace
 
-**Home** · `/work` · `participant` / `signed_in` · [Sitemap](sitemap.yaml#L205)
+**Home** · `/work` · `participant` / `signed_in` · [Sitemap](sitemap.yaml#L212)
 
-Home has pending membership, agent-draft, open-ballot, and receipt variants. The signed-in header serves [Search](#search), [Notices](#notices), [Account](#account), and [workspace export](#knowledge-export).
+Home has pending membership, agent-draft, open-ballot, and receipt variants. The first open ballot shows the candidate number and the reader’s eligible chamber and represented organization. The ballot handles selection when several capacities are eligible. The signed-in header serves [Search](#search), [Notices](#notices), [Account](#account), and [workspace export](#knowledge-export).
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
 | [`GET /api/v1/me`](openapi.yaml#L348) · `getSession` | Browser only |
 | [`GET /api/v1/work`](openapi.yaml#L587) · `getWorkHome` | Browser only |
 | [`GET /api/v1/teams`](openapi.yaml#L608) · `listTeams` | Browser only |
+| [`GET /api/v1/ballots/{ballotId}`](openapi.yaml#L1973) · `getBallot` | Browser only |
 
 **Mockups**
 
@@ -573,14 +574,15 @@ Home has pending membership, agent-draft, open-ballot, and receipt variants. The
 
 #### team
 
-**Team** · `/work/teams/{teamId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L216)
+**Team** · `/work/teams/{teamId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L226)
 
-Carry the record scope to shared Knowledge and Search. The Operations team path is a fixture.
+Carry the record scope to shared Knowledge and Search. Each row shows the number of its exact edition in force when available. The Operations team path is a fixture.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
 | [`GET /api/v1/teams/{teamId}`](openapi.yaml#L632) · `getTeam` | Browser only |
-| [`GET /api/v1/documents`](openapi.yaml#L788) · `listDocuments` | [`teamseed_search_knowledge`](mcp.yaml#L154) → [Knowledge](#knowledge) |
+| [`GET /api/v1/documents`](openapi.yaml#L842) · `listDocuments` | [`teamseed_search_knowledge`](mcp.yaml#L168) → [Knowledge](#knowledge) |
+| [`GET /api/v1/documents/{documentId}/versions/{versionId}`](openapi.yaml#L1015) · `getDocumentVersion` | [`teamseed_get_document_version`](mcp.yaml#L274) |
 | [`GET /api/v1/search`](openapi.yaml#L655) · `search` | Browser only |
 
 **Mockups**
@@ -614,9 +616,9 @@ Workspace Search is browser-only in the MCP catalog. The MCP knowledge query use
 
 #### account
 
-**Account** · `/work/account` · `participant` / `signed_in` · [Sitemap](sitemap.yaml#L243)
+**Account** · `/work/account` · `participant` / `signed_in` · [Sitemap](sitemap.yaml#L248)
 
-Account owns sign-in links and notice preferences. The first eligible ballot from `getWorkHome` gives the participant its deadline and a direct link to vote. Provider proof follows [Sign in](#sign-in) and [Identity return](#identity-return). [Duplicate recovery scope](#identity-and-membership-projections)
+Account owns sign-in links and notice preferences. The first eligible ballot gives the participant their eligible capacity, deadline, and a direct link to vote. Provider proof follows [Sign in](#sign-in) and [Identity return](#identity-return). [Duplicate recovery scope](#identity-and-membership-projections)
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -627,6 +629,7 @@ Account owns sign-in links and notice preferences. The first eligible ballot fro
 | [`GET /api/v1/account/notice-preferences`](openapi.yaml#L791) · `getNoticePreferences` | Browser only |
 | [`PUT /api/v1/account/notice-preferences`](openapi.yaml#L811) · `saveNoticePreferences` | Browser only |
 | [`GET /api/v1/work`](openapi.yaml#L641) · `getWorkHome` | Browser only |
+| [`GET /api/v1/ballots/{ballotId}`](openapi.yaml#L1973) · `getBallot` | Browser only |
 
 **Mockups**
 
@@ -726,9 +729,9 @@ The product labels this page **Membership**. It shows current roles and capaciti
 
 #### agent-grants
 
-**Agent grants** · `/work/account/agents` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L609)
+**Agent grants** · `/work/account/agents` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L619)
 
-A human sponsor creates and revokes scoped access here. Latest tool results appear in [the connected client](#mcp-client), and a saved candidate opens in [proposal review](#proposal-review).
+A sponsor searches for documents by name and reviews the selected scope before granting access. Saved grants show authorized names and links, with stored IDs available when the document is hidden. Latest tool results appear in [the connected client](#mcp-client), and a saved candidate opens in [proposal review](#proposal-review).
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -736,6 +739,8 @@ A human sponsor creates and revokes scoped access here. Latest tool results appe
 | [`POST /api/v1/agent-grants`](openapi.yaml#L3529) · `createAgentGrant` | Browser only |
 | [`POST /api/v1/agent-grants/{grantId}/revoke`](openapi.yaml#L3563) · `revokeAgentGrant` | Browser only |
 | [`GET /api/v1/teams`](openapi.yaml#L662) · `listTeams` | Browser only |
+| [`GET /api/v1/documents`](openapi.yaml#L842) · `listDocuments` | [`teamseed_search_knowledge`](mcp.yaml#L168) |
+| [`GET /api/v1/documents/{documentId}`](openapi.yaml#L912) · `getDocument` | [`teamseed_get_document`](mcp.yaml#L211) |
 
 **Mockups**
 
@@ -849,13 +854,14 @@ Fixture `/work/knowledge/doc_supplier_onboarding`
 
 #### document-version
 
-**Document edition** · `/work/knowledge/{documentId}/versions/{versionId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L307)
+**Document edition** · `/work/knowledge/{documentId}/versions/{versionId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L333)
 
 Exact citations, version comparisons, and approved public preview entry use this route. The Updates view filters reports to this edition of a goal or strategy. The effective-strategy export shortcut opens the [workspace export preview](#knowledge-export) with that document selected.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
 | [`GET /api/v1/documents/{documentId}/versions/{versionId}`](openapi.yaml#L955) · `getDocumentVersion` | [`teamseed_get_document_version`](mcp.yaml#L260) · [`teamseed://documents/{documentId}/versions/{versionId}`](mcp.yaml#L103) |
+| [`GET /api/v1/documents/{documentId}`](openapi.yaml#L912) · `getDocument` for current-edition context | [`teamseed_get_document`](mcp.yaml#L211) |
 | [`GET /api/v1/documents/{documentId}/versions/{versionId}/comparison`](openapi.yaml#L981) · `compareDocumentVersions` | [`teamseed_compare_versions`](mcp.yaml#L291) |
 | [`GET /api/v1/measures`](openapi.yaml#L2467) · `listMeasures` | — |
 | [`POST /api/v1/publication-previews`](openapi.yaml#L2181) · `createPublicationPreview` | Browser only |
@@ -1033,13 +1039,15 @@ Fixture `/work/governance/proposals/pr_supplier_onboarding_v4`
 
 #### proposal-review
 
-**Review proposal** · `/work/governance/proposals/{proposalId}/review` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L362)
+**Review proposal** · `/work/governance/proposals/{proposalId}/review` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L392)
 
-This page receives the exact agent or human candidate, supports reviewer notes and replacement, and prepares a ballot. `teamseed_draft_proposal` names this as its handoff route. The sitemap binds its HTTP operation `createProposal` to [New document](#document-new) and [Propose revision](#document-revision).
+This page receives the exact agent or human candidate, supports reviewer notes and replacement, and prepares a ballot. The replacement editor reads the governing base and can pin an exact related book. `teamseed_draft_proposal` names this as its handoff route. The sitemap binds its HTTP operation `createProposal` to [New document](#document-new) and [Propose revision](#document-revision).
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
 | [`GET /api/v1/proposals/{proposalId}`](openapi.yaml#L1167) · `getProposal` | [`teamseed_get_proposal`](mcp.yaml#L355) → [Proposal](#proposal) |
+| [`GET /api/v1/documents/{documentId}`](openapi.yaml#L912) · `getDocument` | [`teamseed_get_document`](mcp.yaml#L211) |
+| [`GET /api/v1/documents`](openapi.yaml#L842) · `listDocuments` | [`teamseed_search_knowledge`](mcp.yaml#L168) |
 | [`GET /api/v1/proposals/{proposalId}/candidates`](openapi.yaml#L1197) · `listProposalCandidates` | [`teamseed_list_proposal_candidates`](mcp.yaml#L423) |
 | [`GET /api/v1/measures`](openapi.yaml#L2467) · `listMeasures` | — |
 | [`GET /api/v1/proposals/{proposalId}/review-notes`](openapi.yaml#L1296) · `listProposalReviewNotes` | Browser only |
@@ -1583,13 +1591,13 @@ Fixture `/work/admin/publications/previews/preview_supplier_onboarding_v4_renewe
 
 #### admin-audit
 
-**Audit** · `/work/admin/audit` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L551)
+**Audit** · `/work/admin/audit` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L631)
 
-Audit views show exact records, outcomes, actor and sponsor, and recorded moderation events within the viewer’s authority.
+Audit shows the permitted display names for actors, sponsors, and exact target records. Reviewers can still inspect their stored IDs. When a label is unavailable, the row uses the stored ID.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
-| [`GET /api/v1/admin/audit`](openapi.yaml#L3171) · `listAuditEvents` | Browser only |
+| [`GET /api/v1/admin/audit`](openapi.yaml#L3482) · `listAuditEvents` | Browser only |
 
 **Mockups**
 

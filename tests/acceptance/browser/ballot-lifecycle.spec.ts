@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { apiEndpoint } from '../../../apps/web/src/api-client.ts';
 import { expandPath } from '../../../packages/contracts/src/path.ts';
 import { sandboxMcpClient, sponsoredToken } from '../live-clients.ts';
@@ -53,7 +54,12 @@ test('a supplier casts through the ballot reader, opens a private receipt, and r
     const priority = supplier.getByRole('region', { name: `Vote on the ${title} revision` });
     await expect(priority.getByRole('link', { name: 'Review ballot' })).toHaveAttribute('href', ballot.pathname);
     await expect(priority.locator('time')).toBeVisible();
-    await priority.getByRole('link', { name: 'Review ballot' }).click();
+    await expect(priority).toContainText('Supplier chamber · Northline Systems');
+    await supplier.setViewportSize({ width: 390, height: 844 });
+    await supplier.goto('/work');
+    const homePriority = supplier.getByRole('region', { name: 'Voting open' });
+    await expect(homePriority).toContainText('Candidate v1 · Supplier chamber · Northline Systems');
+    await homePriority.getByRole('link', { name: 'Review ballot' }).click();
     await expect(supplier.getByRole('region', { name: 'Your vote' })).toContainText('Northline Systems · 1 weight within chamber');
     await expect(supplier.getByRole('region', { name: 'Your vote' })).toContainText('Chamber share of the combined result · 40%');
     await supplier.setViewportSize({ width: 390, height: 844 });
@@ -142,4 +148,43 @@ test('finalizing a closed sandbox ballot binds the exact read across browser, HT
         data: { expectedRevision: grant.revision, reason: 'End the decision read fixture.' } });
     }
   } finally { await Promise.all([operator.close(), client.close()]); }
+});
+
+test('Home and Account defer the choice when a participant has multiple voting capacities', async ({ page, browser, baseURL, isMobile }) => {
+  const project = process.env.TEAMSEED_ACCEPTANCE_PROJECT;
+  test.skip(isMobile || !project?.startsWith('teamseed-audit-'), 'A single disposable ballot freezes the added membership.');
+  const membershipId = `mem_parity_${randomUUID()}`;
+  const sql = (command: string) => execFileSync('docker', ['compose', '-p', project!, 'exec', '-T', 'postgres', 'psql', '-U', 'postgres', '-d', 'teamseed',
+    '-v', 'ON_ERROR_STOP=1', '-c', command], { timeout: 10_000 });
+  const operator = await browser.newPage({ baseURL });
+  const supplier = await browser.newPage({ baseURL });
+  try {
+    sql(`INSERT INTO memberships (id, workspace_id, participant_id, class, state, source, effective_at)
+      VALUES ('${membershipId}', 'ws_fractal_synapse', 'supplier-delegate', 'employee', 'active', 'employee_system', now() - interval '1 minute')`);
+    const title = `Capacity guide ${randomUUID().slice(0, 8)}`;
+    const proposal = await deliberation(page, operator, title);
+    await operator.goto(proposal.reviewPath);
+    await operator.getByRole('link', { name: 'Prepare ballot' }).click();
+    await operator.getByRole('radio', { name: 'Open now' }).check();
+    await operator.getByLabel('Voting closes', { exact: true }).fill(await browserTime(operator, 3_600_000));
+    await operator.getByLabel('Effective if adopted', { exact: true }).fill(await browserTime(operator, 7_200_000));
+    await operator.getByRole('button', { name: 'Open ballot', exact: true }).click();
+    await expect(operator.getByRole('heading', { name: 'Manage ballot' })).toBeVisible();
+    await signIn(supplier, '/work/account', 'supplier');
+    await expect(supplier.getByRole('region', { name: `Vote on the ${title} revision` })).toContainText('Choose your voting capacity on the ballot');
+    await supplier.goto('/work');
+    const card = supplier.getByRole('region', { name: 'Voting open' });
+    await expect(card).toContainText('Choose your voting capacity on the ballot');
+    await card.getByRole('link', { name: 'Review ballot' }).click();
+    const ballot = supplier.getByRole('region', { name: 'Your vote' });
+    await expect(ballot).toContainText('Employee chamber');
+    await expect(ballot).toContainText('Supplier chamber');
+    await operator.getByText('Cancel ballot', { exact: true }).click();
+    await operator.getByLabel('Reason for cancellation').fill('Finish the multiple capacity acceptance fixture.');
+    await operator.getByRole('button', { name: 'Confirm cancellation' }).click();
+    await expect(operator.getByText('In deliberation', { exact: true })).toBeVisible();
+  } finally {
+    sql(`UPDATE memberships SET state = 'revoked', updated_at = now() WHERE id = '${membershipId}'`);
+    await Promise.all([operator.close(), supplier.close()]);
+  }
 });

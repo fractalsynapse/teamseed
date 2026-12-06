@@ -146,6 +146,9 @@ test('an authority grant opens only the named team and revocation removes that a
     });
     expect(created.status()).toBe(201);
     const grant = await created.json();
+    await supplier.goto('/work/account/agents');
+    const activeGrants = supplier.getByRole('region', { name: 'Active grants' });
+    await expect(activeGrants.getByRole('link', { name: 'Supplier review handoff' })).toHaveAttribute('href', '/work/knowledge/doc_supplier_review_handoff');
     const token = await sponsoredToken('mcp');
     const { client, transport } = sandboxMcpClient(token);
     try {
@@ -162,6 +165,9 @@ test('an authority grant opens only the named team and revocation removes that a
     await selected.getByRole('button', { name: 'Revoke grant' }).click();
     await expect(page.getByText('Operations · revoked')).toBeVisible();
     expect((await supplier.request.get(teamPath)).status()).toBe(404);
+    await supplier.reload();
+    await expect(activeGrants).toContainText('doc_supplier_review_handoff');
+    await expect(activeGrants.getByRole('link', { name: 'Supplier review handoff' })).toHaveCount(0);
     expect((await fetch(endpoint, { method: 'POST', headers: { Authorization: `Bearer ${token}` } })).status).toBe(401);
     const revokedGrant = await supplier.request.post(expandPath(apiEndpoint('revokeAgentGrant'), { grantId: grant.id }), {
       headers: { 'Idempotency-Key': randomUUID(), 'X-CSRF-Token': csrf }, data: { expectedRevision: grant.revision, reason: 'Complete fixture cleanup.' },

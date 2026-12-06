@@ -2,16 +2,19 @@
 import WorkspaceLayout from '../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
 import AccountNav from '../../../../../../packages/ui/src/work/AccountNav.astro';
 import { AgentGrantForm } from '../../../../../../packages/ui/src/work/AgentGrantForm';
+import type { NamedOption } from '../../../../../../packages/ui/src/work/NamedPicker.tsx';
 import { agentPermissions } from '../../../../../../packages/ui/src/work/agent-permissions.ts';
 import { CopyBrief } from '../../../../../../packages/ui/src/work/CopyBrief';
 import { RecordCommand } from '../../../../../../packages/ui/src/work/RecordCommand';
 import '../../../../../../packages/ui/src/work/record-command.css';
+import '../../../../../../packages/ui/src/work/agent-grant-form.css';
 import { expandPath } from '../../../../../../packages/contracts/src/path.ts';
 import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
 import { csrfForRequest } from '../../../../../../packages/access/src/browser-sessions.ts';
 import type { listAgentGrants } from '../../../../../../packages/access/src/agent-grants.ts';
 import type { pageTeams } from '../../../../../../packages/workspace/src/teams.ts';
 import { workspaceEntry } from '../../../workspace-entry.ts';
+import type { Detail } from '../../../knowledge-client.ts';
 import { apiEndpoint, fetchOperation } from '../../../api-client.ts';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
@@ -30,6 +33,21 @@ const receipt = grants.items.find((grant) => grant.id === Astro.url.searchParams
 const revoked = grants.items.find((grant) => grant.state === 'revoked' && grant.id === Astro.url.searchParams.get('revoked'));
 const target = Astro.url.searchParams.get('documentId') ?? undefined;
 const creating = Boolean(target) || Astro.url.searchParams.get('new') === '1';
+const documents = new Map<string, NamedOption>();
+const canReadDocuments = account.capabilities.includes('knowledge:read');
+const targetIds = [...new Set([...grants.items.flatMap(({ targetIds }) => targetIds), ...(target ? [target] : [])])];
+if (canReadDocuments) {
+  for (let offset = 0; offset < targetIds.length; offset += 8) {
+    await Promise.all(targetIds.slice(offset, offset + 8).map(async (id) => {
+      const response = await fetchOperation(Astro.request, 'getDocument', { documentId: id });
+      if (!response.ok) return;
+      const detail: Detail = await response.json();
+      documents.set(id, { id, label: detail.document.title, path: detail.selectedVersion ? sitePath('document', { documentId: id }) : undefined });
+    }));
+  }
+}
+const teamNames = new Map(teams.items.map(({ id, name }) => [id, name]));
+const documentEndpoint = canReadDocuments ? `${apiEndpoint('listDocuments')}?edition=any` : undefined;
 const csrf = csrfForRequest(Astro.request) ?? '';
 const scopeNames: Record<string, string> = Object.fromEntries(agentPermissions.map(({ id, label }) => [id, label]));
 const expiresAt = (instant: string) => new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/New_York' }).format(new Date(instant));
@@ -37,7 +55,10 @@ const brief = receipt ? [
   `Connect to ${new URL('/mcp', Astro.url.origin)} as ${receipt.agentId}.`,
   `Grant ${receipt.id} expires at ${receipt.expiresAt}.`,
   `Permissions: ${receipt.scopes.map((scope) => scopeNames[scope] ?? scope).join(', ')}.`,
-  `Scope: ${receipt.teamId ?? (receipt.targetIds.join(', ') || 'authorized workspace records')}.`,
+  `Scope: ${[...(receipt.teamId ? [teamNames.get(receipt.teamId) ?? receipt.teamId] : []), ...receipt.targetIds.map((id) => {
+    const document = documents.get(id);
+    return document ? `${document.label} (${id})` : id;
+  })].join(', ') || 'authorized workspace records'}.`,
   'Return exact citations and links to any draft for the sponsor to review.',
 ].join('\n') : '';
 ---
@@ -56,8 +77,8 @@ const brief = receipt ? [
     <h2>Grant revoked</h2><p>{revoked.agentId} no longer has access through this grant.</p>
   </section>}
   {creating && <section class="grant-panel" aria-labelledby="new-agent-grant"><h2 id="new-agent-grant">New grant</h2>
-    <AgentGrantForm client:load endpoint={apiEndpoint('createAgentGrant')} path={path} csrf={csrf} teams={teams.items}
-      capabilities={account.capabilities} target={target} />
+    <AgentGrantForm client:load endpoint={apiEndpoint('createAgentGrant')} documentsEndpoint={documentEndpoint} path={path} csrf={csrf} teams={teams.items}
+      capabilities={account.capabilities} target={target ? documents.get(target) : undefined} unavailableTarget={Boolean(target && !documents.has(target))} sponsor={account.displayName} />
     <a class="grant-cancel" href={path}>Cancel</a>
   </section>}
   {['Active grants', 'Previous grants'].map((label, index) => {
@@ -67,7 +88,13 @@ const brief = receipt ? [
       {items.length ? <ul>{items.map((grant) => <li>
         <strong>{grant.agentId}</strong><span class="state" data-state={grant.state}>{grant.state}</span>
         <p>{grant.scopes.map((scope) => scopeNames[scope] ?? scope).join(' · ')}</p>
-        <p>{grant.teamId ?? (grant.targetIds.join(', ') || 'Authorized workspace records')} · Expires {expiresAt(grant.expiresAt)} ET</p>
+        <p>{grant.teamId && (teamNames.get(grant.teamId) ?? grant.teamId)}
+          {grant.teamId && grant.targetIds.length > 0 && ' · '}
+          {!grant.teamId && grant.targetIds.length === 0 && 'Authorized workspace records'}
+          {grant.targetIds.map((id, index) => {
+            const document = documents.get(id);
+            return <>{index > 0 && ', '}{document?.path ? <a href={document.path}>{document.label}</a> : document?.label ?? id}</>;
+          })} · Expires {expiresAt(grant.expiresAt)} ET</p>
         {grant.state === 'active' && <details class="grant-revoke"><summary>Revoke</summary>
           <p>Revoke access for {grant.agentId}. Saved work remains available according to its record permissions.</p>
           <RecordCommand client:load endpoint={expandPath(apiEndpoint('revokeAgentGrant'), { grantId: grant.id })}
@@ -86,7 +113,7 @@ const brief = receipt ? [
   .grant-heading h1 { margin-bottom: 8px; font-size: clamp(2.15rem, 3.65vw, 3.4rem); letter-spacing: -.04em; }
   .grant-panel { margin-bottom: 16px; background: var(--surface); border: 1px solid var(--divider); border-radius: 10px; padding: clamp(16px, 2.5vw, 24px); }
   .grant-panel h2 { margin-top: 0; }
-  .grant-panel :global(.record-command) { max-width: 640px; }
+  .grant-revoke :global(.record-command) { max-width: 640px; }
   .grant-outcome { background: var(--positive-tint); }
   .grant-revoke[open] { padding: 10px 14px; margin-top: 12px; border-radius: 8px; background: var(--attention-tint); }
   .grant-revoke :global(.primary-action) { background: var(--error-text); }
