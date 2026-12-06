@@ -164,7 +164,7 @@ export function PublicationEdition({ record, csrf, endpoint }: {
       <div>
         <h3>{published ? <a href={edition.editionPath}>{edition.title}</a> : edition.title}</h3>
         <p>{publicTypeLabel(edition.documentType)}{number && ` · ${number}`} · {withdrawnAt
-          ? <>Withdrawn <time dateTime={withdrawnAt}>{withdrawnAt}</time></>
+          ? <>Withdrawn <time dateTime={withdrawnAt}>{membershipTime(withdrawnAt)}</time></>
           : <>Published <time dateTime={edition.publishedAt}>{date}</time></>}</p>
       </div>
       <span className="publication-badge" data-state={record.publicSeriesState}>{published ? addressing ? 'Current public edition' : 'Earlier public edition' : 'Withdrawn'}</span>

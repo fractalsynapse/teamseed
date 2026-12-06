@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 test('a visitor can discover Platfolio and cite an exact public objective', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1, name: 'Build on technology you can own.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Manage software platforms on infrastructure you control.' })).toBeVisible();
   await expect(page.getByText('Teamseed', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Visit Platfolio' })).toHaveAttribute('href', 'https://platfolio.dev/');
   await expect(page.getByRole('link', { name: 'GitHub' })).toHaveAttribute('href', 'https://github.com/fractalsynapse/platfolio');
@@ -17,6 +18,7 @@ test('a visitor can discover Platfolio and cite an exact public objective', asyn
 test('project, cooperative, membership, and participation paths serve different visitor needs', async ({ page }) => {
   await page.goto('/what-we-do');
   await expect(page.getByRole('heading', { name: 'What we do', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Run platforms on infrastructure you control.' })).toBeVisible();
   await expect(page.getByText('Teamseed', { exact: true })).toBeVisible();
   await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Cooperative', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'How members make decisions' })).toBeVisible();

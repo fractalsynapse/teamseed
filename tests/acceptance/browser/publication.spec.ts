@@ -74,6 +74,8 @@ test('the operator reviews the same exact edition a visitor reads and withdraws 
     await expect(edition.getByText('Withdrawn', { exact: true })).toBeVisible();
     await page.reload();
     await expect(edition.locator('time')).toHaveAttribute('datetime', /T.*Z$/);
+    await expect(edition.locator('time')).toHaveText(/^[A-Z][a-z]{2} \d{1,2}, \d{4}.* ET$/);
+    await expect(page.getByRole('status').locator('time')).toHaveText(await edition.locator('time').innerText());
     for (const path of [exactPath, publicPath]) expect((await visitor.goto(path))?.status()).toBe(404);
     await visitor.goto(`/record?q=${encodeURIComponent(fixture.title)}`);
     await expect(visitor.getByRole('status')).toHaveText('No public documents match this search.');

@@ -5,9 +5,6 @@
   <form id="kc-register-form" class="${properties.kcFormClass!}" action="${url.loginAction}" method="post">
     <@buttons.actionGroup>
       <button type="submit" class="${properties.kcButtonPrimaryClass}" name="submitAction" id="linkAccount" value="linkAccount">Verify Teamseed account</button>
-      <#if !hideReviewButton?has_content>
-        <button type="submit" class="${properties.kcButtonSecondaryClass}" name="submitAction" id="updateProfile" value="updateProfile">Review profile</button>
-      </#if>
     </@buttons.actionGroup>
   </form>
 </@theme.page>

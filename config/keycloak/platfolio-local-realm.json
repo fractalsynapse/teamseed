@@ -3,7 +3,9 @@
   "enabled": true,
   "displayName": "Platfolio",
   "registrationAllowed": false,
+  "resetPasswordAllowed": true,
   "loginTheme": "teamseed",
+  "smtpServer": { "host": "mail", "port": "1025", "from": "identity@example.invalid", "fromDisplayName": "Platfolio" },
   "clients": [
     {
       "clientId": "teamseed-broker",

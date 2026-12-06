@@ -7,10 +7,13 @@ const links = [['account', 'Overview'], ['membership-request', 'Membership'],
   ...(!limited ? [['notices', 'Notices'], ['invitations', 'Invitations']] : []), ...(agents ? [['agent-grants', 'Agent grants']] : [])];
 const current = (id: string) => Astro.url.pathname === sitePath(id) || (membershipSelected && id === 'membership-request');
 ---
-<nav class:list={['workspace-tabs', { limited }]} aria-label="Account">
+<nav class:list={['workspace-tabs', 'account-tabs', { limited }]} aria-label="Account">
   {links.map(([id, label]) => <a href={sitePath(id)} aria-current={current(id) ? 'page' : undefined}>{label}</a>)}
 </nav>
 
 <style>
+  @media (max-width: 620px) {
+    .account-tabs { flex-wrap: wrap; column-gap: 12px; row-gap: 0; overflow: visible; }
+  }
   @media (max-width: 620px) { .limited { justify-content: space-between; } }
 </style>
