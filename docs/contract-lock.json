@@ -1,11 +1,11 @@
 {
   "state": "locked",
-  "version": "0.13.0-draft",
-  "approvedRevision": "3211b92ba9f627a504d55e4cc161207950ffa426",
-  "approval": "The Teamseed maintainer approved this exact ballot and Account sitemap revision on December 6, 2026.",
+  "version": "0.14.0-draft",
+  "approvedRevision": "0bf54e24b406fe0c9b466c96b35acb00f2652398",
+  "approval": "The Teamseed maintainer approved this exact mockup parity contract revision on December 6, 2026.",
   "files": {
-    "docs/sitemap.yaml": "b67904e8711594167c9e01e1efdf2ff1b03716e0514289409b603f92516a46ab",
-    "docs/openapi.yaml": "352bb31bd00dc8d662f5f6c7b219268c9f8b669b18fc1b800e4182102a6f949c",
-    "docs/mcp.yaml": "f8d85eb510da60ad54167bdc52260cd0f2f5c068671504e722d1abc051e02579"
+    "docs/sitemap.yaml": "9164e14b40f78690920e8433aff72653b7f02217c556199edf7cfc15c10d2702",
+    "docs/openapi.yaml": "a774b17e3508015aa74033e3642392a8033ad41da231e4621941dc63f8fdc60d",
+    "docs/mcp.yaml": "1a28bfa4fa35566bd11a665fc374efea28076e8d01b9219e862463a8cad00d2e"
   }
 }
