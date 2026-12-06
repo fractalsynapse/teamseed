@@ -4,6 +4,7 @@ interfaces:
   chamberReads:
     operations: [listChambers, getChamber]
     projection: Present the four cooperative classes. Each participant sees their own memberships and verified representations.
+    activity: Show the exact readable candidate number on an authorized ballot, proposal, or decision activity record.
     authority: Roster data also requires workspace membership administration authority.
   sandboxEvaluation:
     operationId: evaluateVotingPolicy
@@ -28,6 +29,9 @@ interfaces:
     operations: [listBallots, openBallot, getBallot, castVote, getVoteReceipt, cancelBallot, finalizeBallot, listDecisions, getDecision]
     record: Store the exact proposal candidate and policy edition at scheduling. Keep archived ballot state and exact outcomes after cancellation or finalization.
     freeze: Once eligible, materialize the seat and representative records once from the opening instant. Keep the local gateway in sandbox mode.
+    lateRepresentation: After a frozen opening is recorded, show only the reader's own verified current applicable grants made after the opening instant that have no frozen participant slot.
+    cancellation: Include the original cancellation instant when recorded. Preserve the private receipt after cancellation.
     cast: Authorize the human subject and verify current representation. Serialize acceptance with the ballot and enforce a unique seat and participant entitlement in PostgreSQL.
     receipt: Show the submitting human their own private receipt. The wire projection omits the choice and other participants.
+    formerRepresentativeReceipt: For each exact former holding, select the latest receipt owned by the current participant at or before representation ended. Require readable ballot and receipt policies and an exact frozen participation match. Return only its canonical path, IDs and pinned candidate number to the browser session.
     adoption: Record the outcome and any authorized adoption in one transaction. Validate the governing base and OGSM parent at effect. The isolated binding test fixture exercises the adoption path.

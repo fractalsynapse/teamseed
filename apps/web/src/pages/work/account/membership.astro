@@ -2,9 +2,14 @@
 import WorkspaceLayout from '../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
 import AccountNav from '../../../../../../packages/ui/src/work/AccountNav.astro';
 import MemberRecordRows from '../../../../../../packages/ui/src/work/MemberRecordRows.astro';
-import { membershipTime } from '../../../../../../packages/ui/src/work/membership-labels.ts';
+import MembershipAffiliations from '../../../../../../packages/ui/src/work/MembershipAffiliations.astro';
+import ParticipationPriority from '../../../../../../packages/ui/src/work/ParticipationPriority.astro';
+import type { getMembershipOutcome } from '../../../../../../packages/access/src/membership/outcomes.ts';
+import { classNames, membershipDate, membershipTime } from '../../../../../../packages/ui/src/work/membership-labels.ts';
 import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
 import { projects } from '../../../../../../packages/publication/src/corporate.ts';
+import { chamberPath } from '../../../../../../packages/governance/src/chambers.ts';
+import { fetchOperation } from '../../../api-client.ts';
 import { workspaceEntry } from '../../../workspace-entry.ts';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
@@ -12,11 +17,35 @@ const entry = await workspaceEntry(Astro.request, Astro.url);
 if (entry.redirect) return Astro.redirect(entry.redirect);
 if (!entry.account) return Astro.rewrite('/404');
 const { account } = entry;
-const awaiting = account.memberships.some((membership) => membership.class === 'investor' && membership.state === 'pending');
+const membershipPath = sitePath('membership-request');
+const outcomeId = Astro.url.searchParams.get('outcomeId');
+const membershipId = Astro.url.searchParams.get('membershipId');
+let outcome: Awaited<ReturnType<typeof getMembershipOutcome>> | undefined;
+if (outcomeId || membershipId) {
+  if (!outcomeId || !membershipId || ![outcomeId, membershipId].every((value) => /^[A-Za-z0-9_-]{1,128}$/.test(value))) return Astro.rewrite('/404');
+  const response = await fetchOperation(Astro.request, 'getMembershipOutcome', { membershipId, outcomeId });
+  if (!response.ok) return Astro.rewrite('/404');
+  outcome = await response.json();
+}
+const capacities = Object.fromEntries(account.membershipParticipation.map(({ membershipId, capacity }) => [membershipId, capacity]));
+const outcomes = Object.fromEntries(account.membershipOutcomeLinks.map(({ membershipId, path }) => [membershipId, path]));
+const endedAffiliation = account.membershipAffiliations.find(({ representationEndedAt }) => representationEndedAt);
+
+const investments = account.memberships.filter(({ class: chamber }) => chamber === 'investor');
+const awaiting = investments.some(({ state }) => state === 'pending');
+const investor = investments.find(({ state }) => state === 'active') ?? investments.find(({ state }) => state === 'pending') ?? investments[0];
+const investorOnly = investor && account.memberships.every(({ class: chamber, state }) => chamber === 'investor' || state !== 'active');
 const sync = account.platfolioActivity;
-const firstSync = sync?.state === 'syncing' && !account.memberships.some(({ activity }) => activity?.asOf);
+const membershipOrder = { customer: 0, supplier: 1, employee: 2, investor: 3 };
+const displayedMemberships = account.memberships.toSorted((a, b) => membershipOrder[a.class] - membershipOrder[b.class]);
+const hasActiveMembership = account.memberships.some(({ state }) => state === 'active');
+const firstSync = !endedAffiliation && sync?.state === 'syncing' && !hasActiveMembership && !account.memberships.some(({ activity }) => activity?.asOf);
 const delayed = sync?.state === 'delayed';
-const checkedWithoutMembership = sync?.state === 'current' && !account.memberships.some(({ source }) => source === 'platfolio');
+const checkedWithoutMembership = !endedAffiliation && sync?.state === 'current' && !account.memberships.some(({ source }) => source === 'platfolio');
+const limited = !account.capabilities.includes('workspace:read') || firstSync || (checkedWithoutMembership && !hasActiveMembership);
+const canReadChambers = account.capabilities.includes('chambers:read');
+const admissionDecision = investor ? outcomes[investor.id] : undefined;
+const activeAdmission = investorOnly && investor.state === 'active' && canReadChambers;
 const labels = {
   syncing: ['Your Platfolio account is connected', 'We’re checking your Platfolio activity for cooperative membership.'],
   current: ['Platfolio activity', 'Your activity sets your membership level under the cooperative’s rules.'],
@@ -24,37 +53,68 @@ const labels = {
   verification_required: ['Platfolio activity needs verification', 'Check your sign-in methods and verify the record in Platfolio.'],
 };
 ---
-<WorkspaceLayout title="Membership" displayName={account.displayName} capabilities={account.capabilities} limited={firstSync || checkedWithoutMembership}>
+<WorkspaceLayout title="Membership" displayName={account.displayName} capabilities={account.capabilities} {limited}>
   <h1>Membership</h1>
-  {sync?.state === 'current' && !checkedWithoutMembership && <p class="membership-intro">See your active roles and the activity behind your Platfolio membership.</p>}
-  <AccountNav agents={account.capabilities.includes('agents:manage') && !firstSync && !checkedWithoutMembership}
-    limited={firstSync || checkedWithoutMembership || !account.capabilities.includes('workspace:read')} />
+  {!limited && !delayed && !investorOnly && !endedAffiliation && <p class="membership-intro">See your active roles and the activity behind your Platfolio membership.</p>}
+  <AccountNav agents={account.capabilities.includes('agents:manage')} {limited} />
+  {outcome && <section class="sync-check" aria-labelledby="membership-decision-heading">
+    <h2 id="membership-decision-heading">Investor membership decision</h2>
+    <dl>
+      <div><dt>Decision</dt><dd>{{ admit: 'Admitted', decline: 'Declined', revoke: 'Revoked' }[outcome.decision]}</dd></div>
+      <div><dt>Recorded</dt><dd><time datetime={outcome.recordedAt}>{membershipDate(outcome.recordedAt)}</time></dd></div>
+    </dl>
+    {outcome.memberSummary && <p>{outcome.memberSummary}</p>}
+    <a href={membershipPath}>Back to membership <span aria-hidden="true">→</span></a>
+  </section>}
+  {!outcome && <>
+  {endedAffiliation && <section class="admission attention" aria-label="Representation status">
+    <h2>{classNames[endedAffiliation.class]} representation changed</h2>
+    <p>You still belong to {endedAffiliation.organizationName}. Your representation of this membership has ended.</p>
+  </section>}
   {awaiting && <section class="admission" aria-label="Admission status">
     <h2>{Astro.url.searchParams.get('accepted') === '1' ? 'Invitation accepted' : 'Awaiting admission'}</h2>
-    <p>Check this page for the investor admission outcome.</p>
+    <p>You can sign in. Investor membership is awaiting an admission decision. Check this page for the outcome.</p>
   </section>}
-  {sync && sync.state !== 'unlinked' && !checkedWithoutMembership && <section class:list={['admission', 'sync', { attention: delayed || sync.state === 'verification_required' }]}>
-    <div><h2>{labels[sync.state][0]}</h2><p>{labels[sync.state][1]}</p></div>
+  {activeAdmission && <div class="admission-priority">
+    <ParticipationPriority title="Investor membership is active" path={chamberPath('investor')} action="Open investor chamber" arrow>
+      <p>Your admission has been recorded. The Investor chamber is available to you.</p>
+    </ParticipationPriority>
+  </div>}
+  {investorOnly && ['declined', 'revoked'].includes(investor.state) && <section class="admission attention sync" aria-label="Admission status">
+    <div><h2>{investor.state === 'revoked' ? 'Investor membership revoked' : 'Investor admission declined'}</h2>
+      <p>Your Teamseed sign-in remains available.{admissionDecision && ' The investor admission record explains this change.'}</p>
+    </div>
+    {admissionDecision && <a class="secondary-action" href={admissionDecision}>Read the decision <span aria-hidden="true">→</span></a>}
+  </section>}
+  {sync && sync.state !== 'unlinked' && !checkedWithoutMembership && !endedAffiliation && <section class:list={['admission', 'sync', { attention: delayed || sync.state === 'verification_required', waiting: sync.state === 'syncing' && !firstSync }]}>
+    <div><h2>{sync.state === 'syncing' && !firstSync ? 'Platfolio activity' : labels[sync.state][0]}</h2><p>{labels[sync.state][1]}</p></div>
+    {sync.state === 'syncing' && !firstSync && <strong class="sync-status pending">Syncing</strong>}
     {sync.state === 'current' && sync.checkedAt && <p>Last synced <time datetime={sync.checkedAt}>{membershipTime(sync.checkedAt)}</time></p>}
   </section>}
   {(firstSync || checkedWithoutMembership) && <section class="sync-check" aria-labelledby="sync-check-heading">
     <header><div><h2 id="sync-check-heading">{firstSync ? 'Membership check' : 'Platfolio membership check'}</h2>
       <p>{firstSync ? 'Platfolio supplies product activity and organization evidence.'
         : 'Customer and supplier membership is based on verified product activity, including eligible spend, income, or public contributions.'}</p></div>
-      <strong class:list={{ pending: firstSync }}>{firstSync ? 'Sync pending' : 'Activity checked'}</strong></header>
+      <strong class:list={['sync-status', { pending: firstSync }]}>{firstSync ? 'Sync pending' : 'Activity checked'}</strong></header>
     <dl><div><dt>Sign-in</dt><dd>Verified with Platfolio</dd></div>
       {firstSync ? <><div><dt>Activity</dt><dd>Waiting for first sync</dd></div>
         <div><dt>Next step</dt><dd>Check back here for the first membership result</dd></div></>
         : <>{sync?.checkedAt && <div><dt>Last synced</dt><dd><time datetime={sync.checkedAt}>{membershipTime(sync.checkedAt)}</time></dd></div>}
           <div><dt>Cooperative membership</dt><dd>No qualifying activity yet</dd></div></>}
     </dl>
-    {checkedWithoutMembership && <a class="secondary-action" href={projects.platfolio.site}>Explore Platfolio</a>}
+    {checkedWithoutMembership && <a class="secondary-action" href={projects.platfolio.site}>Explore Platfolio <span aria-hidden="true">→</span></a>}
   </section>}
-  {((!firstSync && !checkedWithoutMembership) || account.memberships.length > 0) && <MemberRecordRows heading={delayed ? 'Last verified activity' : 'Your memberships'}
-    items={account.memberships} details delayed={delayed} chambers={account.capabilities.includes('chambers:read')} />}
-  {sync?.state === 'unlinked' && <p>Use your <a href={sitePath('account')}>sign-in methods</a> to connect a Platfolio account.</p>}
+  {sync?.state === 'unlinked' && !investorOnly && !endedAffiliation && <section class="sync-check" aria-labelledby="connect-platfolio-heading">
+    <h2 id="connect-platfolio-heading">See your Platfolio membership</h2>
+    <p>Connect your Platfolio account to see customer or supplier membership and the activity behind it.</p>
+    <a class="primary-action" href={sitePath('account') + '#sign-in-methods'}>Link Platfolio</a>
+  </section>}
+  <MembershipAffiliations items={account.membershipAffiliations} />
+  {((!firstSync && !checkedWithoutMembership) || displayedMemberships.length > 0) && <MemberRecordRows heading={delayed ? 'Last verified activity' : 'Your memberships'}
+    items={displayedMemberships} ownName={account.displayName} {capacities} {outcomes} details delayed={delayed} chambers={canReadChambers && !activeAdmission} />}
   <p><a href={sitePath('invitations')}>View investor invitations</a></p>
   {!firstSync && !checkedWithoutMembership && !account.memberships.some(({ class: chamber }) => chamber === 'investor') && <p>Interested in investing? <a href={sitePath('investor-inquiries')}>Learn about investor membership</a></p>}
+  </>}
 </WorkspaceLayout>
 
 <style>
@@ -62,17 +122,29 @@ const labels = {
   .admission h2, .admission p { margin: 0; }
   .admission p { margin-top: 6px; }
   .admission.attention { background: var(--attention-tint); }
+  .admission-priority { margin-bottom: 16px; }
   .sync, .sync-check header { display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: 8px 18px; }
   .membership-intro, .sync > p, .sync-check p, .sync-check dt { color: var(--secondary); }
   .sync > p { font-size: .875rem; margin-top: 0; }
   .sync-check { border: 1px solid var(--divider); border-radius: 10px; padding: clamp(16px, 2.5vw, 24px); background: var(--surface); margin-bottom: 16px; }
-  .sync-check header { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .sync-check header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
   .sync-check header > div { display: contents; }
   .sync-check h2 { grid-column: 1 / -1; }
   .sync-check h2, .sync-check p { margin: 0 0 8px; }
-  .sync-check strong { border-radius: 4px; padding: 4px 8px; background: var(--subtle); color: var(--secondary); font-size: .875rem; }
-  .sync-check strong.pending { background: var(--attention-tint); color: var(--attention-text); }
+  .sync-status { border-radius: 4px; padding: 4px 8px; background: var(--subtle); color: var(--secondary); font-size: .8125rem; }
+  .sync-status.pending { background: var(--attention-tint); color: var(--attention-text); }
+  .sync.waiting { background: var(--surface); border: 1px solid var(--divider); }
   .sync-check dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; border-block: 1px solid var(--divider); padding-block: 14px; }
   .sync-check dt { font-size: .875rem; }
   .sync-check dd { margin: 6px 0 0; font-weight: 650; }
+  .sync-check a { font-size: .875rem; gap: 8px; }
+  @media (max-width: 620px) {
+    .admission { padding: 16px; }
+    .admission h2, .sync-check h2 { font-size: 1.35rem; }
+    .sync-check header { column-gap: 12px; }
+    .sync-check h2 { grid-column: 1; }
+    .sync-status { grid-column: 2; grid-row: 1 / 3; justify-self: end; }
+    .sync-check p, .sync-check dd { font-size: .9375rem; }
+    .sync-check dt { font-weight: 650; }
+  }
 </style>

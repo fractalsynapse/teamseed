@@ -3,30 +3,87 @@ import ProposalPage from '../../../../../ProposalPage.astro';
 import { proposalEntry } from '../../../../../proposal-client.ts';
 import DraftPage from '../../../../../../../../packages/ui/src/work/DraftPage.astro';
 import BallotPreparation from '../../../../../../../../packages/ui/src/work/BallotPreparation.astro';
+import EditionBody from '../../../../../../../../packages/ui/src/work/EditionBody.astro';
 import ProposalLayout from '../../../../../../../../packages/ui/src/work/ProposalLayout.astro';
 import type { previewBallot } from '../../../../../../../../packages/governance/src/ballot-preparation.ts';
 import { loadDraftPage } from '../../../../../draft-page.ts';
 import { apiEndpoint, fetchOperation } from '../../../../../api-client.ts';
 import { expandPath } from '../../../../../../../../packages/contracts/src/path.ts';
+import { sitePath } from '../../../../../../../../packages/contracts/src/site.ts';
+import ParticipationPriority from '../../../../../../../../packages/ui/src/work/ParticipationPriority.astro';
 import { csrfForRequest } from '../../../../../../../../packages/access/src/browser-sessions.ts';
+import type { getBallot } from '../../../../../../../../packages/governance/src/ballot-detail.ts';
+import type { BookEdition } from '../../../../../../../../packages/knowledge/src/projection.ts';
+import type { DraftReviewContext } from '../../../../../../../../packages/knowledge/src/books.ts';
 
 const entry = await proposalEntry(Astro, true);
 if (entry.redirect) return Astro.redirect(entry.redirect);
-if (!entry.detail || !entry.account) return Astro.rewrite('/404');
-const replace = !entry.displaced && Astro.url.searchParams.get('tab') === 'edit' && entry.detail.actions.includes('replaceProposalCandidate');
-const { proposal, comparison } = entry.detail;
+if (!entry.account) return Astro.rewrite('/404');
+if (!entry.detail) Astro.response.status = 404;
+const detail = entry.detail;
+const proposal = detail?.proposal;
+const comparison = detail?.comparison;
+const replacementVersionId = Astro.url.searchParams.get('replacementVersionId');
+const requestedCandidateId = Astro.url.searchParams.get('candidateVersionId') ?? comparison?.candidateVersion.id;
+let saved: BookEdition | undefined;
+if (proposal && comparison && replacementVersionId) {
+  const response = await fetchOperation(Astro.request, 'getDocumentVersion', { documentId: proposal.documentId, versionId: replacementVersionId });
+  if (response.ok) {
+    const edition: BookEdition & { draftReviewContext?: DraftReviewContext } = await response.json();
+    if (edition.id === replacementVersionId && edition.documentId === proposal.documentId && edition.authorId === entry.account.participantId
+      && edition.status === 'draft' && edition.draftReviewContext?.proposalId === proposal.id
+      && edition.draftReviewContext.candidateVersionId === requestedCandidateId) saved = edition;
+  }
+}
+if (replacementVersionId !== null && !saved) return Astro.rewrite('/404');
+const editing = Astro.url.searchParams.get('tab') === 'edit' || Boolean(saved);
+const replace = editing && detail?.actions.includes('replaceProposalCandidate');
+const ballotResponse = editing && proposal?.ballotId && await fetchOperation(Astro.request, 'getBallot', { ballotId: proposal.ballotId });
+const pinned: Awaited<ReturnType<typeof getBallot>> | undefined = ballotResponse && ballotResponse.ok ? await ballotResponse.json() : undefined;
+const ballot = pinned?.candidate.id === comparison?.candidateVersion.id ? pinned?.ballot : undefined;
+const readOnlyDraft = entry.displaced || !replace || ballot ? saved : undefined;
+const pinnedBaseId = comparison?.baseVersion?.id ?? null;
+const readSavedBase = saved?.parentVersionId && saved.parentVersionId !== pinnedBaseId && !readOnlyDraft && proposal
+  ? await fetchOperation(Astro.request, 'getDocumentVersion', { documentId: proposal.documentId, versionId: saved.parentVersionId }) : undefined;
+if (readSavedBase && !readSavedBase.ok) return Astro.rewrite('/404');
+const savedBase: BookEdition | null = readSavedBase ? await readSavedBase.json() : null;
 const preparing = !entry.displaced && Astro.url.searchParams.get('tab') === 'ballot' && entry.account.capabilities.includes('ballots:manage');
-const projected = preparing ? await fetchOperation(Astro.request, 'previewBallot', { proposalId: proposal.id },
+const projected = preparing && proposal && comparison ? await fetchOperation(Astro.request, 'previewBallot', { proposalId: proposal.id },
   new URLSearchParams({ candidateVersionId: comparison.candidateVersion.id })) : undefined;
 const preview: Awaited<ReturnType<typeof previewBallot>> | undefined = projected?.ok ? await projected.json() : undefined;
 const failure = projected?.status === 409 ? (await projected.json()).message : undefined;
-const draft = replace ? await loadDraftPage(Astro.request, proposal.documentId, {
-  proposalId: proposal.id, candidate: comparison.candidateVersion, base: comparison.baseVersion, rationale: proposal.rationale,
+const note = entry.notes?.find(({ candidateVersionId }) => candidateVersionId === comparison?.candidateVersion.id);
+const draft = replace && !readOnlyDraft && !entry.displaced && proposal && comparison ? await loadDraftPage(Astro.request, proposal.documentId, {
+  proposalId: proposal.id, candidate: comparison.candidateVersion,
+  base: saved && saved.parentVersionId !== pinnedBaseId ? savedBase : comparison.baseVersion, rationale: proposal.rationale,
+  deliberationPath: proposal.state === 'deliberation' ? proposal.path : undefined,
+  reviewNote: note ? { text: note.notes, author: note.authorId, date: note.createdAt } : undefined, saved,
 }) : undefined;
 ---
-{draft?.editor?.proposal?.replacement ? <DraftPage title="Revise candidate" editor={draft.editor} account={draft.account} back={{ path: proposal.reviewPath,
+{!detail || !proposal || !comparison ? <ProposalLayout title="Review link unavailable" displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="proposals">
+    <h1 slot="header">Review link unavailable</h1>
+    <ParticipationPriority tone="attention" title="This link is unavailable" path={sitePath('workspace')} action="Return to Home" arrow>
+      <p>Return to Home to find the work you can access.</p>
+    </ParticipationPriority>
+  </ProposalLayout> : readOnlyDraft || (editing && ballot) ? <ProposalLayout title="Revise candidate"
+    displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="proposals">
+    <header slot="header" class="proposal-header proposal-directory-header">
+      <a href={proposal.path}>← Proposal</a><h1>Revise candidate</h1>
+      <p>{proposal.title} · Candidate v{comparison.candidateVersion.number}</p>
+    </header>
+    {ballot ? <ParticipationPriority tone="attention" title={`The ballot pins v${comparison.candidateVersion.number}`}
+      path={ballot.path} action="View ballot">
+      <p>{ballot.state === 'scheduled' ? 'Voting is scheduled for this exact candidate.' : ballot.state === 'open' ? 'Voting is open on this exact candidate.' : 'Voting has ended for this exact candidate.'}</p>
+    </ParticipationPriority> : <ParticipationPriority tone="attention" title="This draft is read-only"
+      path={proposal.reviewPath} action="Open current candidate"><p>The review now pins v{comparison.candidateVersion.number}.</p></ParticipationPriority>}
+    <section class="proposal-panel" aria-label="Saved candidate">
+      <h2>{readOnlyDraft ? 'Saved replacement' : 'Saved candidate'}</h2>
+      <a href={(readOnlyDraft ?? comparison.candidateVersion).path}>Read v{(readOnlyDraft ?? comparison.candidateVersion).number}</a>
+      {readOnlyDraft && <EditionBody edition={readOnlyDraft} />}
+    </section>
+  </ProposalLayout> : draft?.editor?.proposal?.replacement ? <DraftPage title="Revise candidate" editor={draft.editor} account={draft.account} back={{ path: proposal.reviewPath,
   label: `Review candidate v${comparison.candidateVersion.number}` }} />
   : preparing ? <ProposalLayout title="Prepare ballot" displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="proposals">
-    <div class="proposal-detail"><BallotPreparation detail={entry.detail} {preview} {failure}
+    <div class="proposal-detail"><BallotPreparation {detail} {preview} {failure}
       csrf={csrfForRequest(Astro.request) ?? ''} endpoint={expandPath(apiEndpoint('openBallot'), { proposalId: proposal.id })} /></div>
   </ProposalLayout> : <ProposalPage {entry} />}

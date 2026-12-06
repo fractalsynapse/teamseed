@@ -20,7 +20,7 @@ test('an operator reads the local policy edition and evaluates the mockup sample
   await page.getByRole('button', { name: 'Test policy', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('Quorum was not met in this test');
   await page.getByRole('link', { name: 'Read exact policy edition' }).click();
-  await expect(page.getByRole('heading', { name: 'Cooperative voting policy' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Cooperative voting policy', level: 1, exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Voting rules' })).toContainText('60% combined approval');
 });
 
@@ -30,11 +30,20 @@ test('a policy amendment uses the policy already in force and previews only aggr
   await page.getByRole('link', { name: 'Draft an amendment' }).click();
   await expect(page.getByRole('heading', { name: 'Draft a voting policy amendment' })).toBeVisible();
   await page.getByLabel('Combined approval (%)', { exact: true }).fill('65');
+  await expect(page.getByRole('heading', { name: 'Raise the threshold to 65%' })).toBeVisible();
+  await page.getByRole('button', { name: 'Chamber-consent example' }).click();
+  await expect(page.getByRole('group', { name: 'Required chambers' }).getByLabel('Supplier')).toBeChecked();
+  await page.getByRole('button', { name: 'Weighted-share example' }).click();
+  await expect(page.getByLabel('Combined approval (%)', { exact: true })).toHaveValue('65');
+  await page.getByText('Policy document text', { exact: true }).click();
   await page.getByLabel('Revision summary').fill('Require broader support.');
-  await page.getByLabel('Proposal rationale').fill('Use a 65% weighted threshold.');
-  await page.getByRole('button', { name: 'Review proposal', exact: true }).click();
+  await page.getByLabel('Why propose this change?').fill('Use a 65% weighted threshold.');
+  await page.getByRole('button', { name: 'Test draft with sample votes' }).click();
+  const sandbox = page.getByRole('region', { name: 'Draft policy sandbox' });
+  await expect(sandbox.getByRole('status')).toContainText('72.5% weighted approval');
+  await sandbox.getByRole('button', { name: 'Send for review' }).click();
+  await page.getByRole('link', { name: 'View review' }).click();
   await expect(page.getByLabel('Voting rule changes')).toContainText('65% combined approval');
-  await page.getByRole('button', { name: 'Send for review' }).click();
   await page.getByRole('button', { name: 'Open deliberation' }).click();
   await expect(page.getByText('In deliberation', { exact: true })).toBeVisible();
   const overview = new URL(page.url());
@@ -45,7 +54,10 @@ test('a policy amendment uses the policy already in force and previews only aggr
   await page.goto(proposal.reviewPath);
   await page.getByRole('link', { name: 'Prepare ballot', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Prepare ballot', exact: true })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Policy in force' })).toContainText('60% combined approval');
+  const pinned = page.getByRole('region', { name: 'Policy in force' });
+  await expect(pinned).toContainText('60% combined approval');
+  await expect(pinned.getByRole('link', { name: 'Read exact policy edition' }))
+    .toHaveAttribute('href', '/work/knowledge/doc_cooperative_voting_policy/versions/ver_cooperative_voting_policy_1');
   const region = page.getByRole('region', { name: 'Electorate preview' });
   await expect(region).toContainText('Supplier');
   await expect(region).not.toContainText('Northline Systems');

@@ -11,6 +11,7 @@ import { readBooks, type Book, type BookSnapshot, type DocumentType, type Editio
 import { projectEdition } from './projection.ts';
 import { applyEditionTargets, inheritComparison, invalidDraft } from './targets.ts';
 import { designatedPolicyId } from './cooperative-policy.ts';
+import type { AuthorizeDraftReview } from './draft-review.ts';
 
 type NewBook = { title: string; type: DocumentType; teamId?: string; visibility?: Book['visibility'] };
 type DraftVersion = Omit<EditionContent, 'measureTargets'> & { baseVersionId: string | null; measureTargetChanges?: MeasureTarget[] };
@@ -63,8 +64,11 @@ export async function createBook(pool: Pool, principal: Principal, input: NewBoo
   });
 }
 
-export async function createEdition(pool: Pool, principal: Principal, documentId: string, input: DraftVersion, idempotencyKey: string) {
+export async function createEdition(pool: Pool, principal: Principal, documentId: string, input: DraftVersion, idempotencyKey: string,
+  authorizeDraftReview?: AuthorizeDraftReview) {
   const title = input.title.trim();
+  const { draftReviewContext } = input;
+  if (draftReviewContext && (!authorizeDraftReview || principal.kind !== 'human')) throw unavailableRecord();
   return commitIntent(pool, {
     workspaceId: principal.workspaceId, actorId: principal.id, operationId: 'createDocumentVersion', targetId: documentId,
     idempotencyKey, async normalizedInput(transaction) {
@@ -83,6 +87,8 @@ export async function createEdition(pool: Pool, principal: Principal, documentId
       `, [documentId, principal.workspaceId, principal.teamIds]);
       if (!target || !scopedCapability(principal, 'knowledge:draft', target.team_id)) throw unavailableRecord();
       await requireActiveGrant(transaction, principal, selectRecordAuthority(principal, 'knowledge:draft', documentId, target.team_id, target.visibility));
+      if (draftReviewContext && authorizeDraftReview)
+        await authorizeDraftReview(transaction, principal, documentId, draftReviewContext, replay ? 'read' : 'save');
       if (replay && typeof replay === 'object' && !Array.isArray(replay) && typeof replay.id === 'string') {
         const current = await readBooks(transaction, principal, new Date());
         const edition = current.exact(documentId, replay.id);
@@ -116,6 +122,7 @@ export async function createEdition(pool: Pool, principal: Principal, documentId
         title, summary: input.summary, links, ...targets,
         ...(input.successCriterion ? { successCriterion: input.successCriterion } : {}),
         ...(input.votingRules ? { votingRules: input.votingRules } : {}),
+        ...(draftReviewContext && { draftReviewContext }),
       };
       const { rows: [{ number }] } = await transaction.query<{ number: number }>(`SELECT COALESCE(MAX(number), 0) + 1 AS number
         FROM governance_editions WHERE document_id = $1`, [documentId]);
@@ -125,7 +132,8 @@ export async function createEdition(pool: Pool, principal: Principal, documentId
         INSERT INTO governance_editions (id, document_id, number, parent_version_id, author_id, created_at, content, grant_id, sponsor_id)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *
       `, [id, documentId, number, input.baseVersionId, principal.id, now, content, grant?.id ?? null, grant?.sponsorId ?? null]);
-      return projectEdition(snapshot, book, { ...entry, effectiveAt: null, decisionId: null }) as Json;
+      return { ...projectEdition(snapshot, book, { ...entry, effectiveAt: null, decisionId: null }),
+        ...(draftReviewContext && { draftReviewContext }) } as Json;
     },
   });
 }

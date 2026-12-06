@@ -616,20 +616,24 @@ Workspace Search is browser-only in the MCP catalog. The MCP knowledge query use
 
 #### account
 
-**Account** · `/work/account` · `participant` / `signed_in` · [Sitemap](sitemap.yaml#L248)
+**Account** · `/work/account` · `participant` / `signed_in` · [Sitemap](sitemap.yaml#L251)
 
 Account owns sign-in links and notice preferences. The first eligible ballot gives the participant their eligible capacity, deadline, and a direct link to vote. Provider proof follows [Sign in](#sign-in) and [Identity return](#identity-return). [Duplicate recovery scope](#identity-and-membership-projections)
 
+The Platfolio link starts in Sign-in methods and opens the focused proof screen. A failed connection can show an inline message. A verified duplicate-account conflict opens the focused retry state with its recovery steps. On wide screens, unlink the second Platfolio method from the inline confirmation or open its focused review with **Review details**. Compact screens go straight to the focused review. Both confirmations use the same protected unlink action.
+
+**Review sign-in protection** opens the focused recovery guidance when Platfolio is the only method. **Overview** returns to the normal membership and sign-in controls from that view or from a completed link or unlink.
+
 | OpenAPI operation | MCP binding |
 | --- | --- |
-| [`GET /api/v1/me`](openapi.yaml#L365) · `getSession` | Browser only |
-| [`POST /api/v1/account/identity-links`](openapi.yaml#L427) · `beginIdentityLink` | Browser only |
-| [`POST /api/v1/account/identity-links/{identityId}/unlink`](openapi.yaml#L461) · `unlinkIdentity` | Browser only |
-| [`POST /api/v1/account/identity-recoveries/{recoveryId}/proof`](openapi.yaml#L488) · `beginIdentityRecoveryProof` | Browser only |
-| [`GET /api/v1/account/notice-preferences`](openapi.yaml#L790) · `getNoticePreferences` | Browser only |
-| [`PUT /api/v1/account/notice-preferences`](openapi.yaml#L810) · `saveNoticePreferences` | Browser only |
-| [`GET /api/v1/work`](openapi.yaml#L640) · `getWorkHome` | Browser only |
-| [`GET /api/v1/ballots/{ballotId}`](openapi.yaml#L1972) · `getBallot` | Browser only |
+| [`GET /api/v1/me`](openapi.yaml#L383) · `getSession` | Browser only |
+| [`POST /api/v1/account/identity-links`](openapi.yaml#L445) · `beginIdentityLink` | Browser only |
+| [`POST /api/v1/account/identity-links/{identityId}/unlink`](openapi.yaml#L479) · `unlinkIdentity` | Browser only |
+| [`POST /api/v1/account/identity-recoveries/{recoveryId}/proof`](openapi.yaml#L506) · `beginIdentityRecoveryProof` | Browser only |
+| [`GET /api/v1/account/notice-preferences`](openapi.yaml#L839) · `getNoticePreferences` | Browser only |
+| [`PUT /api/v1/account/notice-preferences`](openapi.yaml#L859) · `saveNoticePreferences` | Browser only |
+| [`GET /api/v1/work`](openapi.yaml#L689) · `getWorkHome` | Browser only |
+| [`GET /api/v1/ballots/{ballotId}`](openapi.yaml#L2025) · `getBallot` | Browser only |
 
 **Mockups**
 
@@ -701,14 +705,17 @@ Fixture `/work/account/invitations/inv_maya_investor`
 
 #### membership-request
 
-**Membership request** · `/work/account/membership` · `participant` / `signed_in` · [Sitemap](sitemap.yaml#L285)
+**Membership request** · `/work/account/membership` · `participant` / `signed_in` · [Sitemap](sitemap.yaml#L292)
 
-The product labels this page **Membership**. It shows current roles and capacities, including Platfolio activity and investor status. [Source-managed membership scope](#identity-and-membership-projections).
+The product labels this page **Membership**. It shows current roles and capacities, including Platfolio activity and investor status. Verified affiliations appear separately, and affected investors can open their exact member-facing outcome. [Source-managed membership scope](#identity-and-membership-projections).
+
+The former representative’s affiliation card shows **View your vN vote receipt** when the browser session can still read the exact receipt and ballot. Authorized Platfolio totals use the same currency, level, and cutoff formatting as the current holding. [Private receipt reader](#vote-receipt) · [Representation workflow](workflows.md#review-membership-and-representation)
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
-| [`GET /api/v1/me`](openapi.yaml#L365) · `getSession` | Browser only |
-| [`POST /api/v1/account/membership-requests`](openapi.yaml#L606) · `requestMembership` | Browser only |
+| [`GET /api/v1/me`](openapi.yaml#L383) · `getSession` | Browser only |
+| [`GET /api/v1/account/memberships/{membershipId}/outcomes/{outcomeId}`](openapi.yaml#L624) · `getMembershipOutcome` | Browser only |
+| [`POST /api/v1/account/membership-requests`](openapi.yaml#L655) · `requestMembership` | Browser only |
 
 **Mockups**
 
@@ -898,20 +905,26 @@ Fixture `/work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboardin
 
 #### document-revision
 
-**Propose revision** · `/work/knowledge/{documentId}/revise` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L351)
+**Propose revision** · `/work/knowledge/{documentId}/revise` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L365)
 
-The strategy and cooperative voting-policy editors use the same route pattern. A revision saves candidate content, including structured strategy target changes, before handoff.
+The strategy and cooperative voting-policy editors use the same route pattern. A revision saves candidate content, including structured strategy target changes, before handoff. The author can reopen the private wording by `draftVersionId` and the recorded handoff by adding `proposalId`. These reads never repeat the write.
+
+When the governing base changes, the recovery screen shows the original base, the edition in force, and the author’s wording side by side on wide screens. A saved draft links to its exact private edition. **Compare official** opens the edition in force against the original base in the [exact edition reader](#document-version).
+
+The policy editor shows the current policy citation and the proposed rule, with separate panels for the decision rule, participation and disclosure, and chamber rules. Switching between weighted shares and chamber consent keeps the in-session settings for both methods. **Test draft with sample votes** evaluates the draft in the sandbox. **Send for review** saves the exact edition and opens its review handoff. The policy in force still governs the amendment ballot.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
-| [`GET /api/v1/documents/{documentId}`](openapi.yaml#L911) · `getDocument` | [`teamseed_get_document`](mcp.yaml#L211) → [Official document](#document) |
-| [`GET /api/v1/documents`](openapi.yaml#L841) · `listDocuments` | [`teamseed_search_knowledge`](mcp.yaml#L168) → [Knowledge](#knowledge) |
-| [`GET /api/v1/measures`](openapi.yaml#L2489) · `listMeasures` | — |
-| [`POST /api/v1/documents/{documentId}/versions`](openapi.yaml#L966) · `createDocumentVersion` | [`teamseed_draft_version`](mcp.yaml#L702) |
-| [`POST /api/v1/proposals`](openapi.yaml#L1194) · `createProposal` | [`teamseed_draft_proposal`](mcp.yaml#L750) → [Review proposal](#proposal-review) |
-| [`POST /api/v1/proposals/{proposalId}/review`](openapi.yaml#L1357) · `sendProposalForReview` | Browser only |
-| [`GET /api/v1/measures/{measureId}/observations/{observationId}`](openapi.yaml#L2657) · `getObservation` | [`teamseed://measures/{measureId}/observations/{observationId}`](mcp.yaml#L143) → [Measure](#measure) |
-| [`POST /api/v1/voting-policy-evaluations`](openapi.yaml#L1913) · `evaluateVotingPolicy` | Browser only |
+| [`GET /api/v1/documents/{documentId}`](openapi.yaml#L960) · `getDocument` | [`teamseed_get_document`](mcp.yaml#L216) → [Official document](#document) |
+| [`GET /api/v1/documents/{documentId}/versions/{versionId}`](openapi.yaml#L1067) · `getDocumentVersion` | [`teamseed://documents/{documentId}/versions/{versionId}`](mcp.yaml#L120) → [Exact document edition](#document-version) |
+| [`GET /api/v1/proposals/{proposalId}`](openapi.yaml#L1313) · `getProposal` | [`teamseed_get_proposal`](mcp.yaml#L374) → [Proposal](#proposal) |
+| [`GET /api/v1/documents`](openapi.yaml#L890) · `listDocuments` | [`teamseed_search_knowledge`](mcp.yaml#L173) → [Knowledge](#knowledge) |
+| [`GET /api/v1/measures`](openapi.yaml#L2542) · `listMeasures` | — |
+| [`POST /api/v1/documents/{documentId}/versions`](openapi.yaml#L1015) · `createDocumentVersion` | [`teamseed_draft_version`](mcp.yaml#L707) |
+| [`POST /api/v1/proposals`](openapi.yaml#L1247) · `createProposal` | [`teamseed_draft_proposal`](mcp.yaml#L755) → [Review proposal](#proposal-review) |
+| [`POST /api/v1/proposals/{proposalId}/review`](openapi.yaml#L1410) · `sendProposalForReview` | Browser only |
+| [`GET /api/v1/measures/{measureId}/observations/{observationId}`](openapi.yaml#L2714) · `getObservation` | [`teamseed://measures/{measureId}/observations/{observationId}`](mcp.yaml#L147) → [Measure](#measure) |
+| [`POST /api/v1/voting-policy-evaluations`](openapi.yaml#L1966) · `evaluateVotingPolicy` | Browser only |
 
 **Mockups**
 
@@ -1148,12 +1161,12 @@ Fixture `/work/governance/ballots/ballot_supplier_onboarding_v4`
 
 #### vote-receipt
 
-**Vote receipt** · `/work/governance/ballots/{ballotId}/receipts/{receiptId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L439)
+**Vote receipt** · `/work/governance/ballots/{ballotId}/receipts/{receiptId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L470)
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
-| [`GET /api/v1/ballots/{ballotId}/receipts/{receiptId}`](openapi.yaml#L2102) · `getVoteReceipt` | Browser only |
-| [`GET /api/v1/ballots/{ballotId}`](openapi.yaml#L1972) · `getBallot` | Browser only |
+| [`GET /api/v1/ballots/{ballotId}/receipts/{receiptId}`](openapi.yaml#L2155) · `getVoteReceipt` | Browser only |
+| [`GET /api/v1/ballots/{ballotId}`](openapi.yaml#L2025) · `getBallot` | Browser only |
 
 **Mockups**
 

@@ -29,6 +29,7 @@ function decode(request: Request, path: Record<string, string>, method: Contract
     const values = parameters.getAll(name);
     const kind = method.queryTypes.get(name);
     const input = values.length > 1 || kind === 'array' ? values : values[0];
+    if (kind === 'boolean' && (input === 'true' || input === 'false')) return [name, input === 'true'];
     const numeric = (kind === 'integer' || kind === 'number') && typeof input === 'string' && decimal.test(input);
     return [name, numeric ? Number(input) : input];
   }));
@@ -49,6 +50,7 @@ export const apiGateway = {
   apply(ctx: Context) {
     const app = new Hono().basePath(apiPrefix);
     app.use('/public/knowledge-export', noStoreRecords);
+    app.use('/public/knowledge-export/preview', noStoreRecords);
     app.use('/public/records', noStoreRecords);
     app.use('/public/records/*', noStoreRecords);
     app.use('/publications/*', noStoreRecords);

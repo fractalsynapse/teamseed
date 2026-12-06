@@ -1,6 +1,6 @@
 # Design draft. Teamseed MCP catalog bound to the reviewed OpenAPI operations.
 contract: teamseed.mcp
-version: 0.13.0-draft
+version: 0.15.0-draft
 governanceRef: sitemap.yaml#/governance
 sources: [design.md, workflows.md]
 specification: {protocolVersion: '2026-07-28', tools: 'https://modelcontextprotocol.io/specification/2026-07-28/server/tools',
@@ -55,12 +55,16 @@ bindings:
     beginIdentityRecoveryProof, listIdentityRecoveryCases, getIdentityRecoveryCase, recordIdentityRecoveryDisposition,
     listAuditEvents, listAgentGrants, createAgentGrant, revokeAgentGrant, submitPublicInquiry,
     listProposalDocumentOptions, listDecisionDocumentOptions, listAuthorityParticipantOptions, listRepresentativeOptions,
-    listIdentityConnectionOptions]
+    listIdentityConnectionOptions, previewPublicKnowledgeExport, getMembershipOutcome, listInvitationOrganizationOptions,
+    getAuthorityDelegationOptions]
+  affiliationPrivacy: >-
+    The former-representative activity and private receipt shortcut are getSession browser projections.
+    An agent grant does not expose them. No tool or resource binds to these fields or to getVoteReceipt.
   publicPresentation: >-
     The Administration admission priority reads listMemberships through the authorized browser session.
     Public edition numbers are part of the public HTTP publication projections. Workspace document versions
     continue to expose their existing number. Publication preview recovery and identity settings choices are
-    protected browser operations. No new MCP tool or resource template is introduced by these presentation changes.
+    protected browser operations. The anonymous manifest preview is a website operation with no MCP binding.
   measureRegistration: >-
     The shared Measure result includes registeredVia on create and read. MCP registration records mcp
     only on the first successful commit. A replay returns the persisted channel, including an API first write.
@@ -152,6 +156,7 @@ resources:
   progress_update:
     uriTemplate: teamseed://documents/{documentId}/progress-updates/{updateId}
     name: Teamseed goal or strategy progress update
+    description: An exact progress update with its recorded channel and authorized reporter attribution
     mimeType: application/json
     operationId: getProgressUpdate
     argumentBindings: {documentId: 'path:documentId', updateId: 'path:updateId'}
@@ -166,7 +171,7 @@ resourcePolicy: >-
   named schema. Avoid reusable caches for protected resource contents.
 tools:
   teamseed_search_knowledge:
-    description: Find documents and their edition references by text, document type, objective, or goal
+    description: Find documents and their exact listed editions by text, document type, objective, or goal
     audience: product
     operationId: listDocuments
     phase: knowledge
@@ -398,7 +403,7 @@ tools:
           problem: {$ref: openapi.yaml#/components/schemas/Problem}
     uiRoute: proposal
   teamseed_list_arguments:
-    description: Read visible support and opposition on one candidate
+    description: List visible arguments with authorized author labels and visible stance counts
     audience: product
     operationId: listArguments
     phase: deliberation
@@ -467,7 +472,7 @@ tools:
           problem: {$ref: openapi.yaml#/components/schemas/Problem}
     uiRoute: proposal-review
   teamseed_get_argument:
-    description: Read an exact argument revision and its authorized discussion context
+    description: Read an exact argument revision with its authorized author label and discussion context
     audience: product
     operationId: getArgument
     phase: deliberation
@@ -499,7 +504,7 @@ tools:
           problem: {$ref: openapi.yaml#/components/schemas/Problem}
     uiRoute: proposal
   teamseed_list_argument_revisions:
-    description: Read retained revisions of one argument
+    description: Read retained revisions of one argument with authorized author labels
     audience: product
     operationId: listArgumentRevisions
     phase: deliberation
@@ -532,7 +537,7 @@ tools:
           problem: {$ref: openapi.yaml#/components/schemas/Problem}
     uiRoute: proposal
   teamseed_list_argument_comments:
-    description: Read comments or the immediate replies to one comment on an exact argument revision
+    description: Read comments or immediate replies on an exact argument revision with authorized author labels
     audience: product
     operationId: listArgumentComments
     phase: deliberation
@@ -1042,7 +1047,7 @@ tools:
           problem: {$ref: openapi.yaml#/components/schemas/Problem}
     uiRoute: strategy-progress
   teamseed_list_progress_updates:
-    description: List visible goal and strategy updates with optional exact edition filtering
+    description: List visible progress updates with optional exact edition filtering, saved recording channel and authorized attribution
     audience: product
     operationId: listProgressUpdates
     phase: progress
@@ -1074,7 +1079,9 @@ tools:
           problem: {$ref: openapi.yaml#/components/schemas/Problem}
     uiRoute: progress
   teamseed_record_progress_update:
-    description: Record narrative evidence against an exact goal or strategy edition
+    description: >-
+      Record narrative evidence against an exact goal or strategy edition. The gateway records mcp as the trusted
+      ingress on creation. An equivalent replay preserves the channel of the original successful write.
     audience: product
     operationId: recordProgressUpdate
     phase: progress

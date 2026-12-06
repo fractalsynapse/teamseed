@@ -1,5 +1,6 @@
-import { scopedCapability } from '../../access/src/authority.ts';
+import { canReadProposalReview, scopedCapability } from '../../access/src/authority.ts';
 import { selectRecordAuthority } from '../../access/src/agent-grants.ts';
+import { participantName } from '../../access/src/local-accounts.ts';
 import type { Principal } from '../../access/src/principal.ts';
 import { sitePath } from '../../contracts/src/site.ts';
 import { readBooks, type Book, type BookSnapshot, type Edition } from '../../knowledge/src/books.ts';
@@ -12,6 +13,7 @@ export type ProposalRow = {
   id: string; document_id: string; base_version_id: string | null; candidate_version_id: string; title: string;
   rationale: string; state: ProposalState; created_by: string; sponsor_id: string | null; grant_id: string | null;
   revision: number; ballot_id: string | null; decision_id: string | null; previously_reviewed?: boolean;
+  ballot_closes_at?: Date | null; decision_decided_at?: Date | null;
 };
 
 export function proposalReviewPath(proposalId: string, candidateVersionId: string) {
@@ -23,6 +25,18 @@ export function projectProposal(row: ProposalRow) {
     title: row.title, rationale: row.rationale, state: row.state, createdBy: row.created_by, revision: row.revision,
     ballotId: row.ballot_id, decisionId: row.decision_id, path: sitePath('proposal', { proposalId: row.id }),
     reviewPath: proposalReviewPath(row.id, row.candidate_version_id) };
+}
+
+export function projectReadableProposal(row: ProposalRow, snapshot: BookSnapshot, book: Book, actor: Principal) {
+  const candidate = snapshot.exact(book.id, row.candidate_version_id);
+  const creatorLabel = candidate && participantName(row.created_by);
+  const closesAt = candidate && actor.kind === 'human' && scopedCapability(actor, 'ballots:read', book.team_id) ? row.ballot_closes_at : null;
+  const canReadDecision = scopedCapability(actor, 'decisions:read', book.team_id) && (actor.kind === 'human'
+    || Boolean(selectRecordAuthority(actor, 'decisions:read', book.id, book.team_id, book.visibility)));
+  const decidedAt = canReadDecision ? row.decision_decided_at : null;
+  return { ...projectProposal(row), documentType: book.document_type, ...(candidate && { candidateNumber: candidate.number }),
+    ...(creatorLabel && { creatorLabel }), ...(closesAt && { closesAt: closesAt.toISOString() }),
+    ...(decidedAt && { decidedAt: decidedAt.toISOString() }) };
 }
 
 export function canWriteProposal(actor: Principal, book: Book, capability: string) {
@@ -38,12 +52,18 @@ export function isProposalAuthor(actor: Principal, row: ProposalRow, book: Book,
 export function canReadProposal(actor: Principal, book: Book, row: ProposalRow) {
   const author = isProposalAuthor(actor, row, book, 'proposals:read');
   if (row.state === 'draft' && !row.previously_reviewed) return author;
-  if (row.state === 'draft' || row.state === 'in_review') return author || (actor.kind === 'human' && canWriteProposal(actor, book, 'proposals:review'));
+  if (row.state === 'draft' || row.state === 'in_review') return author || canReadProposalReview(actor, book.team_id);
   return canWriteProposal(actor, book, 'proposals:read');
 }
 
 export const selectProposals = `SELECT p.*, EXISTS (SELECT 1 FROM proposal_review_notes n WHERE n.proposal_id = p.id
   AND n.candidate_version_id = p.candidate_version_id) AS previously_reviewed FROM proposals p`;
+
+export const selectReadableProposals = `SELECT p.*,
+  (SELECT b.closes_at FROM ballots b WHERE b.id = p.ballot_id AND b.proposal_id = p.id AND b.candidate_version_id = p.candidate_version_id) AS ballot_closes_at,
+  (SELECT d.decided_at FROM governance_decisions d JOIN ballots b ON b.id = d.ballot_id
+    WHERE d.id = p.decision_id AND b.proposal_id = p.id) AS decision_decided_at
+  FROM (${selectProposals}) p`;
 
 export async function proposalById(db: Executor, workspace: string, id: string, lock = false) {
   const { rows: [row] } = await db.query<ProposalRow>(`${selectProposals} WHERE p.workspace_id = $1 AND p.id = $2 ${lock ? 'FOR UPDATE OF p' : ''}`, [workspace, id]);
@@ -51,8 +71,11 @@ export async function proposalById(db: Executor, workspace: string, id: string, 
   return row;
 }
 
-export async function readProposalContext(db: Executor, actor: Principal, id: string, now = new Date()) {
-  const row = await proposalById(db, actor.workspaceId, id);
+export async function readProposalContext(db: Executor, actor: Principal, id: string, now = new Date(), metadata = false) {
+  const row = metadata
+    ? (await db.query<ProposalRow>(`${selectReadableProposals} WHERE p.workspace_id = $1 AND p.id = $2`, [actor.workspaceId, id])).rows[0]
+    : await proposalById(db, actor.workspaceId, id);
+  if (!row) throw unavailableRecord();
   const snapshot = await readBooks(db, actor, now);
   const book = snapshot.book(row.document_id);
   if (!canReadProposal(actor, book, row)) throw unavailableRecord();
@@ -64,7 +87,7 @@ function comparisonFor(snapshot: BookSnapshot, book: Book, base: Edition | undef
 }
 
 export async function getProposal(db: Executor, actor: Principal, id: string, versionId?: string, now = new Date()) {
-  const { row, snapshot, book } = await readProposalContext(db, actor, id, now);
+  const { row, snapshot, book } = await readProposalContext(db, actor, id, now, true);
   const active = !versionId || versionId === row.candidate_version_id;
   const candidate = snapshot.exact(book.id, active ? row.candidate_version_id : versionId);
   if (!candidate) throw unavailableRecord();
@@ -76,7 +99,7 @@ export async function getProposal(db: Executor, actor: Principal, id: string, ve
   if (candidate.parent_version_id && !base) throw unavailableRecord();
   const comparison = comparisonFor(snapshot, book, base, candidate);
   const actions: string[] = [];
-  const proposal = projectProposal(row);
+  const proposal = projectReadableProposal(row, snapshot, book, actor);
   if (!active) return { proposal, comparison, actions };
   const context = actor.kind === 'human' && isProposalAuthor(actor, row, book);
   if (row.state === 'draft' && context && canWriteProposal(actor, book, 'proposals:submit')) actions.push('sendProposalForReview');

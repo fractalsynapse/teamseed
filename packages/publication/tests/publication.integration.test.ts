@@ -102,13 +102,15 @@ test('publication pins exact text and requires fresh review after effectiveness,
     const [saved, replay] = await Promise.all([publishEdition(pool, actor, reviewed.id, input, key, at(12)),
       publishEdition(pool, actor, reviewed.id, input, key, at(12))]);
     assert.deepEqual(saved, replay);
-    assert.deepEqual(await getPublicationPreview(pool, actor, reviewed.id, at(12)), { ...reviewed, canPublish: false, publication: saved });
+    assert.deepEqual(await getPublicationPreview(pool, actor, reviewed.id, at(12)), { ...reviewed, canPublish: false, publication: saved, publicSeriesState: 'current' });
     const series = (await listPublications(pool, actor, {})).items.filter((record) => record.edition.slug === slug);
     assert.deepEqual(series.map((record) => [record.publicSeriesState, record.withdrawnAt]), [['current', null], ['earlier', null]]);
     const result = await openPublicRecord(pool, workspaceId, slug, v4.versionId);
     assert.deepEqual({ ...result, publishedAt: null }, reviewed.edition);
     assert.equal((await openPublicRecord(pool, workspaceId, slug)).versionId, v4.versionId);
-    assert.equal((await openPublicRecord(pool, workspaceId, slug)).editionNumber, 4);
+    const current = await openPublicRecord(pool, workspaceId, slug);
+    assert.equal(current.editionNumber, 4);
+    assert.ok(current.links.some(({ path, title }) => path === `/record/${slug}/versions/${v3.versionId}` && title === 'Read earlier edition 3'));
     assert.equal((await openPublicRecord(pool, workspaceId, slug, v3.versionId)).editionNumber, 3);
     assert.equal((await openPublicRecord(pool, workspaceId, 'supplier-goal')).successCriterion, 'Complete reviews on time');
     const page = await listPublicRecords(pool, workspaceId, { type: 'strategy', objectiveSlug: 'supplier-participation', goalSlug: 'supplier-goal' }, 'fixtures');
@@ -127,6 +129,10 @@ test('publication pins exact text and requires fresh review after effectiveness,
     assert.equal(withdrawn.state, 'withdrawn');
     assert.equal(withdrawn.withdrawnAt, at(15).toISOString());
     assert.deepEqual(await withdrawEdition(pool, actor, saved.id, withdrawal, withdrawKey, at(15)), withdrawn);
+    const reread = await getPublicationPreview(pool, actor, reviewed.id, at(16));
+    assert.equal(reread.publication, null);
+    assert.equal(reread.publicSeriesState, undefined);
+    assert.equal(reread.canPublish, false);
     const duplicate = await createPublicationPreview(pool, actor, { source: v4, slug }, randomUUID(), at(16));
     assert.equal(duplicate.canPublish, false);
     assert.match(duplicate.blockers.join(' '), /already has a publication record/);
@@ -179,7 +185,7 @@ test('older publication metadata recovers only the exact source ordinal and pres
     await db.query("UPDATE idempotent_writes SET result = result #- '{edition,editionNumber}' WHERE workspace_id = $1", [workspaceId]);
     await db.query(await readFile(new URL('../../../config/postgres/migrations/039_public_edition_numbers.sql', import.meta.url), 'utf8'));
 
-    assert.deepEqual(await getPublicationPreview(db, actor, preview.id, at(2)), { ...preview, canPublish: false, publication: published });
+    assert.deepEqual(await getPublicationPreview(db, actor, preview.id, at(2)), { ...preview, canPublish: false, publication: published, publicSeriesState: 'current' });
     assert.deepEqual(await openPublicRecord(db, workspaceId, slug), published.edition);
     assert.equal((await openPublicRecord(db, workspaceId, 'missing-source')).editionNumber, null);
     const { rows } = await db.query('SELECT result FROM idempotent_writes WHERE idempotency_key = ANY($1) ORDER BY operation_id', [[previewKey, publishKey]]);

@@ -9,7 +9,7 @@ const teams = [
   { id: 'team_supplier_operations', name: 'Supplier Operations', description: 'Supplier participation and coordination.' },
 ];
 
-function availableTeams(principal: Principal) {
+export function availableTeams(principal: Principal) {
   return teams.filter(({ id }) => principal.teamIds.includes(id)).map((team) => ({ ...team, path: sitePath('team', { teamId: team.id }) }));
 }
 

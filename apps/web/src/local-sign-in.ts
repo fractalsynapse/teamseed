@@ -155,7 +155,7 @@ export const localSignInGateway = {
           }
           const linked = claims && await completeIdentityLink(ctx.teamseedPool, current.participantId, intent.provider, config.issuer.href, claims);
           if (linked && tokens.id_token) await sessions.updateProviderLogoutHint(c.req.raw, tokens.id_token);
-          return c.redirect(`${accountPath}?${linked ? 'connected=1' : 'issue=link'}`, 303);
+          return c.redirect(`${accountPath}?${linked ? `connected=${intent.provider}` : 'issue=link'}`, 303);
         }
         const identity = claims ? await linkLocalSubject(ctx.teamseedPool, intent.provider, config.issuer.href, claims) : null;
         if (!identity || !tokens.id_token) return c.redirect(`${signInPath}?issue=account`, 303);

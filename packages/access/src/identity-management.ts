@@ -27,6 +27,19 @@ export async function readAccount(pool: Pick<Pool, 'query'>, principal: Principa
   };
 }
 
+export async function identityOrganizationLabel(db: Pick<Pool, 'query'>, actor: Principal, identityId: string) {
+  // The product source attests the current linked identity. Earlier evidence is insufficient after relinking.
+  const { rows } = await db.query<{ name: string }>(`
+    SELECT DISTINCT o.id, o.name FROM participant_identities i
+    JOIN verified_organization_roles v ON v.participant_id = i.participant_id
+      AND v.revoked_at IS NULL AND v.verified_source = 'platfolio' AND v.verified_at >= i.linked_at
+    JOIN membership_organizations o ON o.id = v.organization_id
+    WHERE i.id = $1 AND i.participant_id = $2 AND i.provider = 'platfolio' AND i.revoked_at IS NULL
+      AND o.workspace_id = $3
+    LIMIT 2`, [identityId, actor.id, actor.workspaceId]);
+  return rows.length === 1 ? rows[0].name : undefined;
+}
+
 const identityConflict = (message: string) => new OperationProblem(409, 'transition_conflict', message);
 const accountPath = sitePath('account');
 

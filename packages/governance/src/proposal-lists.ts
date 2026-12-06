@@ -1,22 +1,23 @@
 import type { Principal } from '../../access/src/principal.ts';
+import { canReadProposalReview, scopedCapability } from '../../access/src/authority.ts';
 import { selectRecordAuthority } from '../../access/src/agent-grants.ts';
 import { membershipPage, type PageInput } from '../../access/src/membership/records.ts';
 import { proposalDiscussionPath } from '../../contracts/src/site.ts';
 import { documentChoice, namedChoices, type ChoiceQuery } from '../../access/src/named-choices.ts';
 import { bookTitle, readBooks, type BookSnapshot } from '../../knowledge/src/books.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
-import { canReadProposal, canWriteProposal, isProposalAuthor, projectProposal, readProposalContext, proposalReviewPath, selectProposals,
+import { canReadProposal, canWriteProposal, isProposalAuthor, projectProposal, projectReadableProposal, readProposalContext, proposalReviewPath, selectProposals, selectReadableProposals,
   type Executor, type ProposalRow, type ProposalState } from './proposal-records.ts';
 
 export async function listProposals(db: Executor, actor: Principal, input: PageInput & { state?: ProposalState; documentId?: string }, now = new Date()) {
   const snapshot = await readBooks(db, actor, now);
   if (input.documentId) snapshot.book(input.documentId);
   return membershipPage(db, actor, input, ['proposals', input.state ?? null, input.documentId ?? null], async (after, limit) => {
-    const visible: ReturnType<typeof projectProposal>[] = [];
+    const visible: ReturnType<typeof projectReadableProposal>[] = [];
     const bookIds = Array.from(snapshot.books.keys());
     // Fill the page after policy checks, including when many preliminary drafts are private.
     while (visible.length < limit && bookIds.length) {
-      const { rows } = await db.query<ProposalRow>(`${selectProposals}
+      const { rows } = await db.query<ProposalRow>(`${selectReadableProposals}
         LEFT JOIN proposals previous ON previous.workspace_id = $1 AND previous.id = $3
         WHERE p.workspace_id = $1 AND p.document_id = ANY($2::text[])
         AND (previous.id IS NULL OR (p.created_at, p.id COLLATE "C") < (previous.created_at, previous.id COLLATE "C"))
@@ -24,7 +25,8 @@ export async function listProposals(db: Executor, actor: Principal, input: PageI
         ORDER BY p.created_at DESC, p.id COLLATE "C" DESC LIMIT 100`,
       [actor.workspaceId, bookIds, after, input.state ?? null, input.documentId ?? null]);
       for (const row of rows) {
-        if (canReadProposal(actor, snapshot.book(row.document_id), row)) visible.push(projectProposal(row));
+        const book = snapshot.book(row.document_id);
+        if (canReadProposal(actor, book, row)) visible.push(projectReadableProposal(row, snapshot, book, actor));
       }
       if (rows.length < 100) break;
       after = rows.at(-1)!.id;
@@ -55,6 +57,29 @@ export async function listSponsoredDrafts(db: Executor, actor: Principal, snapsh
   return rows.filter((row) => snapshot.exact(row.document_id, row.candidate_version_id)).map(projectProposal);
 }
 
+export async function retainedGrantReviews(db: Executor, sponsor: Principal, grantIds: string[], now: Date) {
+  const links = new Map<string, { proposalId: string; candidateVersionId: string; candidateNumber: number; title: string; path: string }[]>();
+  if (!grantIds.length) return links;
+  const snapshot = await readBooks(db, sponsor, now);
+  const { rows } = await db.query<ProposalRow & { candidate_id: string; candidate_grant_id: string }>(`
+    SELECT proposal.*, candidate.version_id AS candidate_id, candidate.grant_id AS candidate_grant_id
+    FROM (${selectProposals} WHERE p.workspace_id = $1) proposal
+    JOIN proposal_candidates candidate ON candidate.proposal_id = proposal.id
+    WHERE candidate.grant_id = ANY($2::text[]) AND candidate.sponsor_id = $3
+    ORDER BY candidate.saved_at DESC, candidate.revision DESC, candidate.proposal_id`, [sponsor.workspaceId, grantIds, sponsor.id]);
+  for (const row of rows) {
+    const book = snapshot.books.get(row.document_id);
+    if (!book || !scopedCapability(sponsor, 'proposals:read', book.team_id) || !canReadProposal(sponsor, book, row)) continue;
+    const version = snapshot.exact(book.id, row.candidate_id);
+    if (!version || (version.parent_version_id && !snapshot.exact(book.id, version.parent_version_id))) continue;
+    const linked = links.get(row.candidate_grant_id) ?? [];
+    linked.push({ proposalId: row.id, candidateVersionId: version.id, candidateNumber: version.number,
+      title: version.content.title, path: proposalReviewPath(row.id, version.id) });
+    links.set(row.candidate_grant_id, linked);
+  }
+  return links;
+}
+
 type NoteRow = { id: string; candidate_version_id: string; author_id: string; notes: string; created_at: Date };
 
 type CandidateRow = { version_id: string; actor_id: string; sponsor_id: string | null; saved_at: Date; discussion_opened_at: Date | null };
@@ -83,7 +108,7 @@ export async function listProposalCandidates(db: Executor, actor: Principal, id:
 
 export async function listReviewNotes(db: Executor, actor: Principal, id: string, input: PageInput, now = new Date()) {
   const { row, book } = await readProposalContext(db, actor, id, now);
-  if (!(isProposalAuthor(actor, row, book) || canWriteProposal(actor, book, 'proposals:review'))) throw unavailableRecord();
+  if (!(isProposalAuthor(actor, row, book) || canReadProposalReview(actor, book.team_id))) throw unavailableRecord();
   return membershipPage(db, actor, input, ['proposal-review-notes', id], async (after, limit) => {
     const { rows } = await db.query<NoteRow>(`SELECT * FROM proposal_review_notes WHERE proposal_id = $1
       AND id COLLATE "C" > $2 ORDER BY id COLLATE "C" LIMIT $3`, [id, after, limit]);

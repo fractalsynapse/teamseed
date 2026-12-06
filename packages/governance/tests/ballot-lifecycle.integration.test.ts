@@ -9,6 +9,7 @@ import { createPool } from '../../runtime/src/postgres.ts';
 import { createPublicationPreview, publishEdition } from '../../publication/src/publication-writes.ts';
 import { openPublicRecord } from '../../publication/src/public-records.ts';
 import { getBallot } from '../src/ballot-detail.ts';
+import { formerRepresentativeReceipts } from '../src/former-representative-receipts.ts';
 import { finalizeBallot } from '../src/ballot-finalization.ts';
 import { castVote, getVoteReceipt } from '../src/ballot-participation.ts';
 import { previewBallot } from '../src/ballot-preparation.ts';
@@ -17,6 +18,42 @@ import { cancelBallot, openBallot } from '../src/ballot-writes.ts';
 import { getDecision, listDecisions } from '../src/decision-records.ts';
 import { createProposal, reviewProposal } from '../src/proposal-writes.ts';
 import { getVotingPolicy } from '../src/voting-policy.ts';
+
+test('former representatives get the latest readable receipt for the exact holding at its recorded end', async () => {
+  const scenario = await votingScenario();
+  const { pool, operator, policy, member, afterOpen, before, closing } = scenario;
+  const voter = member('multi-member');
+  const holding = `supplier_membership_${operator.workspaceId}`;
+  try {
+    const receipts = [];
+    for (const [index, title] of ['Earlier supplier ballot', 'Later supplier ballot'].entries()) {
+      const proposal = await scenario.propose(title);
+      const ballot = await openBallot(pool, operator, proposal.id, scenario.input(proposal.candidateVersionId, policy.id), randomUUID(), before);
+      const detail = await getBallot(pool, voter, ballot.id, afterOpen);
+      const slot = detail.slots.find(({ class: chamber }) => chamber === 'supplier');
+      assert.ok(slot);
+      const vote = await castVote(pool, voter, ballot.id, { candidateVersionId: ballot.candidateVersionId, participationId: slot.id, choice: 'approve' },
+        randomUUID(), new Date(afterOpen.getTime() + index + 1));
+      receipts.push({ vote, candidateNumber: detail.candidate.number, documentId: detail.candidate.documentId });
+    }
+    const [earlier, later] = receipts;
+    const endAt = (when: Date) => pool.query(`UPDATE membership_representations SET revoked_at = $3
+      WHERE membership_id = $1 AND participant_id = $2`, [holding, voter.id, when]);
+    const shortcuts = () => formerRepresentativeReceipts(pool, voter, [holding], closing);
+    assert.equal((await shortcuts()).size, 0);
+    // PostgreSQL compares the receipt and end time at their full stored precision.
+    await endAt(new Date(afterOpen.getTime() + 1));
+    assert.equal((await shortcuts()).get(holding)?.receiptId, earlier.vote.id);
+    await endAt(closing);
+    assert.deepEqual((await shortcuts()).get(holding), { ballotId: later.vote.ballotId, receiptId: later.vote.id,
+      candidateNumber: later.candidateNumber, path: later.vote.path });
+    await pool.query("UPDATE governance_books SET visibility = 'team', team_id = 'unrelated-team' WHERE id = $1", [later.documentId]);
+    assert.equal((await shortcuts()).get(holding)?.receiptId, earlier.vote.id);
+    await assert.rejects(getVoteReceipt(pool, voter, later.vote.ballotId, later.vote.id, closing), { status: 404 });
+    assert.equal((await formerRepresentativeReceipts(pool, member('supplier-rep'), [holding], closing)).size, 0);
+    assert.equal((await formerRepresentativeReceipts(pool, { ...voter, capabilities: ['ballots:cast'] }, [holding], closing)).size, 0);
+  } finally { await pool.end(); }
+});
 
 test('late opening freezes eligibility, competing capacities cast once, and cancellation preserves private receipts', async () => {
   const scenario = await votingScenario();
@@ -169,7 +206,9 @@ test('a sandbox decision records the tally under its pinned rule and leaves the 
     const publicDecision = await publishEdition(pool, operator, decisionPreview.id, { digest: decisionPreview.digest }, randomUUID(), effective);
     assert.equal(publicDecision.edition.versionId, null);
     assert.equal(publicDecision.edition.editionNumber, null);
-    assert.match(publicDecision.edition.bodyMarkdown, /Outcome: Adopted/);
+    assert.ok(publicDecision.edition.bodyMarkdown.startsWith(
+      `## Outcome\n\nFractal Synapse adopted ${inForce!.content.title} version ${inForce!.number} on `));
+    assert.match(publicDecision.edition.bodyMarkdown, /## Effective date\n\nThe adopted edition took effect on /);
     assert.doesNotMatch(publicDecision.edition.bodyMarkdown, /classTallies|employee-member|multi-member/);
     const document = await createPublicationPreview(pool, operator, { source: { kind: 'document', documentId: strategy.documentId, versionId: candidateVersionId },
       slug: 'supplier-onboarding' }, randomUUID(), effective);

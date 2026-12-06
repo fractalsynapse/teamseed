@@ -1,7 +1,7 @@
 import type { Principal } from '../../access/src/principal.ts';
 import { membershipPage, type PageInput } from '../../access/src/membership/records.ts';
 import { sitePath } from '../../contracts/src/site.ts';
-import { readBooks } from '../../knowledge/src/books.ts';
+import { readBooks, type BookSnapshot } from '../../knowledge/src/books.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
 import { canWriteProposal, type Executor } from './proposal-records.ts';
 
@@ -10,16 +10,18 @@ export type BallotRow = {
   id: string; document_id: string; proposal_id: string; candidate_version_id: string; policy_version_id: string;
   opens_at: Date; closes_at: Date; effective_at_if_adopted: Date | null; terminal_state: 'finalized' | 'cancelled' | null;
   snapshot_recorded_at: Date | null; mode: 'sandbox' | 'binding'; created_at: Date; decision_id: string | null;
+  cancelled_at?: Date | null;
 };
 
-export function ballotState(row: BallotRow, at: Date): BallotState {
+export function ballotState(row: Pick<BallotRow, 'terminal_state' | 'opens_at' | 'closes_at'>, at: Date): BallotState {
   return row.terminal_state ?? (at < row.opens_at ? 'scheduled' : at < row.closes_at ? 'open' : 'closed');
 }
 
 export function projectBallot(row: BallotRow, at: Date) {
   return { id: row.id, proposalId: row.proposal_id, candidateVersionId: row.candidate_version_id, policyVersionId: row.policy_version_id,
     opensAt: row.opens_at.toISOString(), closesAt: row.closes_at.toISOString(), effectiveAtIfAdopted: row.effective_at_if_adopted?.toISOString() ?? null,
-    state: ballotState(row, at), decisionId: row.decision_id, path: sitePath('ballot', { ballotId: row.id }), mode: row.mode };
+    state: ballotState(row, at), decisionId: row.decision_id, path: sitePath('ballot', { ballotId: row.id }), mode: row.mode,
+    ...(row.terminal_state === 'cancelled' && row.cancelled_at ? { cancelledAt: row.cancelled_at.toISOString() } : {}) };
 }
 
 export async function ballotParticipationPresent(db: Executor, workspaceId: string, participantIds: string[]) {
@@ -39,10 +41,17 @@ export async function ballotById(db: Executor, actor: Principal, id: string, cap
     WHERE b.id = $1 AND document.workspace_id = $2 ${lock ? 'FOR UPDATE OF b' : ''}`, [id, actor.workspaceId]);
   if (!row) throw unavailableRecord();
   const snapshot = await readBooks(db, actor, at);
-  const book = snapshot.book(row.document_id);
+  const readable = readableBallotCandidate(snapshot, actor, row, capability);
+  if (!readable) throw unavailableRecord();
+  return { row, snapshot, ...readable };
+}
+
+export function readableBallotCandidate(snapshot: BookSnapshot, actor: Principal,
+  row: Pick<BallotRow, 'document_id' | 'candidate_version_id'>, ...capabilities: string[]) {
+  const book = snapshot.books.get(row.document_id);
   const candidate = snapshot.exact(row.document_id, row.candidate_version_id);
-  if (!candidate || !canWriteProposal(actor, book, capability)) throw unavailableRecord();
-  return { row, snapshot, book, candidate };
+  if (actor.kind !== 'human' || !book || !candidate || !capabilities.every((capability) => canWriteProposal(actor, book, capability))) return undefined;
+  return { book, candidate };
 }
 
 export async function listBallots(db: Executor, actor: Principal, input: PageInput & { state?: BallotState }, at = new Date()) {

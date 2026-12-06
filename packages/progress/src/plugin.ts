@@ -28,6 +28,7 @@ export const progressPlugin = {
       recordObservation(pool, actor, String(path.measureId), body as Parameters<typeof recordObservation>[3], key, new Date(), channel));
     register('listProgressUpdates', ({ query }, actor) => listProgressUpdates(pool, actor, query));
     register('getProgressUpdate', ({ path }, actor) => getProgressUpdate(pool, actor, String(path.documentId), String(path.updateId)));
-    register('recordProgressUpdate', ({ body, path }, actor, key) => recordProgressUpdate(pool, actor, String(path.documentId), body as Parameters<typeof recordProgressUpdate>[3], key));
+    register('recordProgressUpdate', ({ body, path }, actor, key, channel) =>
+      recordProgressUpdate(pool, actor, String(path.documentId), body as Parameters<typeof recordProgressUpdate>[3], key, new Date(), channel));
   },
 };

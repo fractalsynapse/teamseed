@@ -2,7 +2,7 @@ import type { Pool } from 'pg';
 import type { Principal } from '../../access/src/principal.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
 import { selectRecordAuthority } from '../../access/src/agent-grants.ts';
-import { scopedCapability } from '../../access/src/authority.ts';
+import { canReadProposalReview } from '../../access/src/authority.ts';
 import type { VotingRules } from '../../contracts/src/voting-rules.ts';
 
 export type DocumentType = 'purpose' | 'objective' | 'goal' | 'bylaw' | 'strategy' | 'policy' | 'guide' | 'report';
@@ -14,6 +14,7 @@ export type DocumentLink = {
   title?: string;
   path?: string;
 };
+export type DraftReviewContext = { proposalId: string; candidateVersionId: string };
 export type EditionContent = {
   title: string;
   summary: string;
@@ -22,6 +23,7 @@ export type EditionContent = {
   measureTargets: MeasureTarget[];
   successCriterion?: string;
   votingRules?: VotingRules;
+  draftReviewContext?: DraftReviewContext;
 };
 export type Book = {
   id: string;
@@ -75,7 +77,7 @@ export async function readBooks(pool: Pick<Pool, 'query'>, principal: Principal,
     const owner = principal.kind === 'human' ? [edition.author_id, edition.sponsor_id].includes(principal.id)
       : (edition.author_id === principal.id || edition.author_id === principal.legacyAuthorId)
         && (!principal.grants || Boolean(selectRecordAuthority(principal, capability, book.id, book.team_id, book.visibility, edition.sponsor_id)));
-    const reviewer = principal.kind === 'human' && edition.review_visible && scopedCapability(principal, 'proposals:review', book.team_id);
+    const reviewer = edition.review_visible && canReadProposalReview(principal, book.team_id);
     if (!row.effective_at && !edition.participant_visible && !owner && !reviewer) continue;
     const history = editions.get(book.id) ?? [];
     const entry = { ...row.edition, effectiveAt: row.effective_at, decisionId: row.decision_id };

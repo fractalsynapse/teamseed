@@ -11,6 +11,7 @@ import { freezeBallot } from './ballot-snapshot.ts';
 import { votingTime } from './ballot-writes.ts';
 import type { Executor } from './proposal-records.ts';
 import { getVotingPolicy } from './voting-policy.ts';
+import { eligibleSeats } from './electorate.ts';
 
 export type Choice = 'approve' | 'reject' | 'abstain';
 type Cast = { candidateVersionId: string; participationId: string; choice: Choice };
@@ -54,6 +55,28 @@ export async function participationSlots(db: Executor, row: BallotRow, actor: Pr
     receiptId: slot.own_receipt, state: slot.own_receipt ? 'accepted' as const
       : state === 'open' && slot.entitled && !slot.seat_cast && !slot.shared_cast ? 'eligible' as const : 'unavailable' as const,
   }));
+}
+
+export async function postOpeningRepresentations(db: Executor, row: BallotRow, actor: Principal, rules: VotingRules, at: Date) {
+  // The frozen record proves this ballot opened. Its electorate was evaluated at opens_at,
+  // which can precede the transaction that materialized the snapshot.
+  if (!row.snapshot_recorded_at || actor.kind !== 'human') return undefined;
+  const seats = await eligibleSeats(db, actor.workspaceId, rules, at);
+  const held = seats.filter(({ representedName, participants }) => representedName && participants.includes(actor.id));
+  if (!held.length) return [];
+  const { rows } = await db.query<{ membership_id: string; name: string; class: ChamberClass; created_at: Date }>(`
+    SELECT r.membership_id, org.name, m.class, r.created_at
+    FROM membership_representations r
+    JOIN verified_organization_roles verified ON verified.participant_id = r.participant_id AND verified.organization_id = r.organization_id
+    JOIN memberships m ON m.workspace_id = $6 AND m.id = r.membership_id AND m.organization_id = r.organization_id
+    JOIN membership_organizations org ON org.id = m.organization_id
+    WHERE r.participant_id = $2 AND r.membership_id = ANY($3::text[])
+      AND r.created_at > $4 AND r.created_at <= $5 AND r.revoked_at IS NULL
+      AND verified.verified_at <= $5 AND verified.revoked_at IS NULL
+      AND NOT EXISTS (SELECT 1 FROM ballot_participation frozen
+        WHERE frozen.ballot_id = $1 AND frozen.participant_id = $2 AND frozen.membership_id = r.membership_id)
+    ORDER BY m.class, org.name, m.id`, [row.id, actor.id, held.map(({ membershipId }) => membershipId), row.opens_at, at, actor.workspaceId]);
+  return rows.map((item) => ({ membershipId: item.membership_id, organizationName: item.name, class: item.class, grantedAt: item.created_at.toISOString() }));
 }
 
 export async function getVoteReceipt(db: Executor, actor: Principal, id: string, receiptId: string, at = new Date()) {

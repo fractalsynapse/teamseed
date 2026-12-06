@@ -1,19 +1,12 @@
 ---
 import WorkspaceLayout from './WorkspaceLayout.astro';
-import './workspace-tabs.css';
-import { sitePath } from '../../../contracts/src/site.ts';
+import GovernanceNav from './GovernanceNav.astro';
 
 interface Props { title: string; displayName: string; capabilities: string[]; section: 'overview' | 'proposals' | 'chambers' | 'ballots' | 'decisions' }
 const { title, displayName, capabilities, section } = Astro.props;
 ---
 <WorkspaceLayout {title} {displayName} {capabilities}>
   <slot name="header" />
-  <nav class="workspace-tabs" aria-label="Governance">
-    <a href={sitePath('governance')} aria-current={section === 'overview' ? 'page' : undefined}>Overview</a>
-    <a href={sitePath('proposals')} aria-current={section === 'proposals' ? 'page' : undefined}>Proposals</a>
-    {capabilities.includes('ballots:read') && <a href={sitePath('ballots')} aria-current={section === 'ballots' ? 'page' : undefined}>Ballots</a>}
-    {capabilities.includes('decisions:read') && <a href={sitePath('decisions')} aria-current={section === 'decisions' ? 'page' : undefined}>Decisions</a>}
-    {capabilities.includes('chambers:read') && <a href={sitePath('chambers')} aria-current={section === 'chambers' ? 'page' : undefined}>Chambers</a>}
-  </nav>
+  <GovernanceNav {capabilities} {section} />
   <slot />
 </WorkspaceLayout>

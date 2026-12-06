@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { evaluateVotingPolicy } from '../../../governance/src/policy-evaluation.ts';
 import type { VotingRules } from '../../../governance/src/voting-tally.ts';
+import { displayApproval } from '../../../governance/src/voting-tally.ts';
 import { classNames } from './membership-labels.ts';
 import { useBrowserOperation } from './useBrowserOperation.ts';
 
@@ -13,9 +14,17 @@ const samples = {
   investor: { eligible: '6', approve: '3', reject: '1', abstain: '1' },
 };
 
-export function VotingSandbox({ endpoint, csrf, rules }: { endpoint: string; csrf: string; rules: VotingRules }) {
+export function VotingSandbox({ endpoint, csrf, rules, compactResult = false, runSample = false }: {
+  endpoint: string; csrf: string; rules: VotingRules; compactResult?: boolean; runSample?: boolean;
+}) {
+  const form = useRef<HTMLFormElement>(null);
   const { submit, busy, error } = useBrowserOperation(csrf);
   const [result, setResult] = useState<Result>();
+  const [approval, setApproval] = useState<ReturnType<typeof displayApproval>>();
+  const [editingSample, setEditingSample] = useState(false);
+  const percent = new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 2 });
+  useEffect(() => { if (runSample) form.current?.requestSubmit(); }, [runSample]);
+  const combined = approval?.combined == null ? null : `${percent.format(approval.combined)} weighted approval`;
   function evaluate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setResult(undefined);
@@ -29,17 +38,32 @@ export function VotingSandbox({ endpoint, csrf, rules }: { endpoint: string; csr
         eligibleWeight: equalWeight ? String(eligibleSlots) : field('weight'),
         castSlots: equalWeight ? Number(approve) + Number(reject) + Number(abstain) : Number(field('cast')) };
     });
-    void submit<Result>(endpoint, { rules, chambers }, setResult);
+    void submit<Result>(endpoint, { rules, chambers }, (evaluated) => {
+      setResult(evaluated);
+      setApproval(displayApproval(rules, chambers));
+      if (compactResult) setEditingSample(false);
+    });
   }
 
   return <>
     {result && <div className="sandbox-result" role="status">
-      <h3>{outcomes[result.outcome]}</h3>
+      <h3>{compactResult && combined ? combined : outcomes[result.outcome]}</h3>
+      {compactResult && <p>{combined && `${outcomes[result.outcome]}. `}{result.classTallies.every(({ quorumMet }) => quorumMet)
+        ? 'All chambers meet quorum.' : 'One or more chambers missed quorum.'}</p>}
+      {!compactResult && <p className="sample-summary">
+        {approval?.combined != null && <><strong>{percent.format(approval.combined)} {rules.aggregation.method === 'weighted_class_share' ? 'weighted' : 'combined'} approval</strong> · </>}
+        {result.classTallies.every((row) => row.quorumMet)
+          ? result.classTallies.length === 4 ? 'Quorum met in all four chambers' : 'Quorum met in every chamber'
+          : 'One or more chambers missed quorum'}
+      </p>}
       <ul>{result.classTallies.map((row) => <li key={row.class}>
-        <strong>{classNames[row.class]}</strong> · {row.castSlots} of {row.eligibleSlots} voted · {row.quorumMet ? 'Quorum met' : 'Below quorum'}
+        <strong>{classNames[row.class]}</strong>
+        <span>{approval?.individual.get(row.class) != null && `${percent.format(approval.individual.get(row.class)!)} approval · `}
+          {row.castSlots} of {row.eligibleSlots} voted{!row.quorumMet && ' · Below quorum'}</span>
       </li>)}</ul>
     </div>}
-    <form className="record-command sandbox-form" onSubmit={evaluate}>
+    {compactResult && result && !editingSample && <button type="button" className="secondary-action" onClick={() => setEditingSample(true)}>Edit sample votes</button>}
+    <form ref={form} className="record-command sandbox-form" onSubmit={evaluate} hidden={compactResult && Boolean(result) && !editingSample}>
       {rules.chambers.map(({ class: chamber, weightBy }) => {
         const capital = weightBy === 'eligible_capital_interest';
         const entry = samples[chamber];

@@ -22,6 +22,12 @@ test('search only returns visible editions and cannot replay a cursor under diff
     assert.deepEqual(await searchWorkspace(pool, supplier, { q: 'handoff procedure' }, at), { items: [], nextCursor: null });
     const measure = await searchWorkspace(pool, employee, { q: 'Application review time', kind: 'measure', edition: 'draft' }, at);
     assert.equal(measure.items[0].target.id, 'measure_supplier_review_duration');
+    const strategyMeasures = await searchWorkspace(pool, employee, { q: 'Supplier onboarding', kind: 'measure' }, at);
+    assert.ok(strategyMeasures.items.some(({ target }) => target.id === measure.items[0].target.id));
+    const versions = await searchWorkspace(pool, employee, { q: 'Supplier onboarding', kind: 'document', edition: 'any', limit: 100 }, at);
+    assert.deepEqual(versions.items.filter(({ target }) => target.id === 'doc_supplier_onboarding' &&
+      (target.versionId === 'ver_supplier_onboarding_3' || target.versionId === 'ver_supplier_onboarding_2'))
+      .map(({ target }) => target.versionId), ['ver_supplier_onboarding_3', 'ver_supplier_onboarding_2']);
     const { nextCursor } = await searchWorkspace(pool, employee, { q: 'supplier', limit: 1 }, at);
     assert.ok(nextCursor);
     await assert.rejects(searchWorkspace(pool, supplier, { q: 'supplier', cursor: nextCursor, limit: 1 }, at), { status: 400 });

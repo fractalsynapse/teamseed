@@ -15,3 +15,6 @@ interfaces:
     input: Resolved grant set, operation capability, record ID, and record scope
     result: An applicable active grant for a permitted record, else hidden or denied
     evidence: Persist the grant and sponsor used for an attributed write. Keep existing authorship after revocation.
+retainedWork:
+  result: Exact candidate review links from revoked grants and their recorded revocation time.
+  visibility: Include a proposal candidate only while the human sponsor may independently read the proposal and exact comparison.

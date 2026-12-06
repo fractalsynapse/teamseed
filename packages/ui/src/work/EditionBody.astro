@@ -9,14 +9,17 @@ import type { Measure } from '../../../progress/src/measures.ts';
 interface Props {
   edition: BookEdition; composition?: ArgumentComposition; passageTargets?: PassageTarget[]; idPrefix?: string;
   measures?: Pick<Measure, 'id' | 'title' | 'unit' | 'path'>[];
+  omitCriterion?: boolean;
+  omitVotingRules?: boolean;
+  numbered?: boolean;
 }
-const { edition, composition, passageTargets, idPrefix = '', measures = [] } = Astro.props;
+const { edition, composition, passageTargets, idPrefix = '', measures = [], omitCriterion, omitVotingRules, numbered } = Astro.props;
 const definitions = new Map(measures.map((measure) => [measure.id, measure]));
 const content = renderBookMarkdown(edition.bodyMarkdown, idPrefix);
 const source = { sourceType: 'document' as const, sourceId: edition.documentId, versionId: edition.id };
 ---
-{edition.successCriterion && <section class="criterion"><h3>Success criterion</h3><p>{edition.successCriterion}</p></section>}
-{edition.votingRules && <VotingPolicySummary rules={edition.votingRules} title={`Voting rules · v${edition.number}`} stateLabel={edition.status === 'in_force' ? 'In force' : 'Exact edition'} />}
+{edition.successCriterion && !omitCriterion && <section class="criterion"><h3>Success criterion</h3><p>{edition.successCriterion}</p></section>}
+{edition.votingRules && !omitVotingRules && <VotingPolicySummary rules={edition.votingRules} title={`Voting rules · v${edition.number}`} stateLabel={edition.status === 'in_force' ? 'In force' : 'Exact edition'} />}
 {edition.measureTargets.length > 0 && <section class="criterion" aria-label="Measure targets">
   <h3>Measure targets</h3>
   <ul>{edition.measureTargets.map((target) => {
@@ -25,8 +28,8 @@ const source = { sourceType: 'document' as const, sourceId: edition.documentId, 
       {measure ? <a href={measure.path}>{measure.title}</a> : target.measureId}</li>;
   })}</ul>
 </section>}
-<div class="book-body" data-passage-root={composition || passageTargets?.length ? true : undefined}>
-  {content.headings.length > 0 && <details class="contents" open><summary>Contents</summary><nav aria-label="Contents">
+<div class:list={['book-body', { numbered }]} data-passage-root={composition || passageTargets?.length ? true : undefined}>
+  {content.headings.length > 0 && <details class="contents" data-edition-contents open><summary>Contents</summary><nav aria-label="Contents">
     {content.headings.map((item) => <a href={`#${idPrefix}${item.id}`}>{item.title}</a>)}
   </nav></details>}
   <article class="edition-markdown" data-passage-content set:html={content.html} />
@@ -34,6 +37,15 @@ const source = { sourceType: 'document' as const, sourceId: edition.documentId, 
   {passageTargets && passageTargets.length > 0 && content.passages.length > 0 && <EditionPassageHandoff client:load {source}
     sections={content.passages} targets={passageTargets} label={`Version ${edition.number}`} />}
 </div>
+
+<script>
+  const compact = window.matchMedia('(max-width: 800px)');
+  function updateContents() {
+    for (const contents of document.querySelectorAll<HTMLDetailsElement>('[data-edition-contents]')) contents.open = !compact.matches;
+  }
+  updateContents();
+  compact.addEventListener('change', updateContents);
+</script>
 
 <style>
   .criterion { padding: 12px; border-radius: 6px; margin-bottom: 18px; background: var(--positive-tint); overflow-wrap: anywhere; }
@@ -48,6 +60,9 @@ const source = { sourceType: 'document' as const, sourceId: edition.documentId, 
   .edition-markdown :global(h2) { font-size: 1.35rem; margin: 18px 0 0; padding-top: 15px; border-top: 1px solid var(--divider); }
   .edition-markdown :global(h2:first-child) { margin-top: 0; padding: 0; border: 0; }
   .edition-markdown :global(p) { margin-block: 8px 14px; }
+  .numbered :is(.contents nav, .edition-markdown) { counter-reset: sections; }
+  .numbered .contents nav a, .numbered .edition-markdown :global(h2) { counter-increment: sections; }
+  .numbered .contents nav a::before, .numbered .edition-markdown :global(h2)::before { content: counter(sections) ". " / ""; }
   .book-body :global(.passage-composer) { grid-column: 2; }
   .book-body :global(.passage-composer blockquote) { margin: 12px 0; padding: 12px; background: var(--subtle); border-inline-start: 3px solid var(--link); }
   @media (max-width: 800px) { .book-body { display: block; } .contents { margin-bottom: 16px; } }

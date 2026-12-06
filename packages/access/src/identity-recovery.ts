@@ -5,9 +5,12 @@ import { ballotParticipationPresent } from '../../governance/src/ballot-records.
 import { commitIntent } from '../../runtime/src/idempotency.ts';
 import { inTransaction } from '../../runtime/src/postgres.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
-import { verifiedSubject, type IdentityProof, type IdentityProvider } from './local-accounts.ts';
+import { participantName, verifiedSubject, type IdentityProof, type IdentityProvider } from './local-accounts.ts';
 import { checkRevision, conflict, invalid, lockHolder, membershipPage, requireReason, type Executor, type PageInput } from './membership/records.ts';
 import type { Principal } from './principal.ts';
+import { scopedCapability } from './authority.ts';
+import { accountMemberships } from './membership/memberships.ts';
+import { accountMembershipParticipation } from './membership/participation.ts';
 
 type Subject = { id: string; participantId: string };
 type Choice = 'keep_separate' | 'refer_to_source';
@@ -21,7 +24,7 @@ type State = 'proof_required' | 'review_ready' | 'resolved';
 const proofLifetime = 15 * 60_000;
 
 function isFresh(proof: ProofRow, now: Date) {
-  return !proof.revoked_at && proof.expires_at !== null && proof.expires_at > now;
+  return !proof.revoked_at && proof.verified_at !== null && proof.verified_at <= now && proof.expires_at !== null && proof.expires_at > now;
 }
 
 export function freshAuthentication(authTime: unknown, issuedAt: Date, now: Date) {
@@ -60,7 +63,7 @@ async function caseById(db: Executor, workspace: string, id: string, lock = fals
 async function proofsFor(db: Executor, id: string, lock = false) {
   const { rows } = await db.query<ProofRow>(`SELECT p.participant_id, i.provider, p.verified_at, p.expires_at, i.revoked_at
     FROM identity_recovery_proofs p JOIN participant_identities i ON i.id = p.identity_id
-    WHERE p.recovery_id = $1 ORDER BY p.participant_id ${lock ? 'FOR SHARE OF i' : ''}`, [id]);
+    WHERE p.recovery_id = $1 AND i.participant_id = p.participant_id ORDER BY p.participant_id ${lock ? 'FOR SHARE OF i' : ''}`, [id]);
   return rows;
 }
 
@@ -118,18 +121,41 @@ export async function recordRecoveryProof(pool: Pool, actor: Principal, id: stri
   });
 }
 
-async function projectCase(db: Executor, workspace: string, record: CaseRow, now: Date) {
+async function projectProvenAccount(db: Executor, viewer: Principal, proof: ProofRow) {
+  const displayName = participantName(proof.participant_id);
+  if (!scopedCapability(viewer, 'membership:admin', null)) return displayName ? { displayName } : undefined;
+  const holder = { ...viewer, id: proof.participant_id };
+  const memberships = await accountMemberships(db, holder);
+  const { membershipParticipation, membershipAffiliations } = await accountMembershipParticipation(db, holder, memberships);
+  const capacities = new Map(membershipParticipation.map(({ membershipId, capacity }) => [membershipId, capacity]));
+  const holdings = memberships.flatMap((membership) => {
+    const capacity = capacities.get(membership.id);
+    return capacity ? [{ class: membership.class, state: membership.state, capacity,
+      ...(membership.organizationName && { organizationName: membership.organizationName }) }] : [];
+  });
+  for (const affiliation of membershipAffiliations) holdings.push({ class: affiliation.class, state: 'active',
+    capacity: 'affiliation_only', organizationName: affiliation.organizationName });
+  return { ...(displayName && { displayName }), holdings };
+}
+
+async function projectCase(db: Executor, workspace: string, record: CaseRow, now: Date, viewer?: Principal) {
   const proofs = await proofsFor(db, record.id);
+  const presented = await Promise.all(proofs.map(async (proof) => {
+    const accountSummary = viewer && isFresh(proof, now) ? await projectProvenAccount(db, viewer, proof) : undefined;
+    return { participantId: proof.participant_id, provider: proof.provider,
+      verifiedAt: proof.verified_at?.toISOString() ?? null, expiresAt: proof.expires_at?.toISOString() ?? null,
+      ...(accountSummary && { accountSummary }) };
+  }));
   return { id: record.id, state: stage(record, proofs, now), revision: record.revision, impacts: await impactsFor(db, workspace, record),
-    proofs: proofs.map((proof) => ({ participantId: proof.participant_id, provider: proof.provider,
-      verifiedAt: proof.verified_at?.toISOString() ?? null, expiresAt: proof.expires_at?.toISOString() ?? null })),
+    proofs: presented,
     disposition: record.disposition && { decision: record.disposition.decision, actorId: record.disposition.actorId,
       reason: record.disposition.reason, recordedAt: record.disposition.recordedAt },
     path: sitePath('admin-identity-recovery', { recoveryId: record.id }) };
 }
 
 export async function getIdentityRecovery(db: Executor, actor: Principal, id: string, now = new Date()) {
-  return projectCase(db, actor.workspaceId, await caseById(db, actor.workspaceId, id), now);
+  if (actor.kind !== 'human' || !scopedCapability(actor, 'identity:admin', null)) throw unavailableRecord();
+  return projectCase(db, actor.workspaceId, await caseById(db, actor.workspaceId, id), now, actor);
 }
 
 export async function listIdentityRecoveries(db: Executor, actor: Principal, input: PageInput, now = new Date()) {

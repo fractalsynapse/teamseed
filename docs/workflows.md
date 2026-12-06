@@ -190,6 +190,8 @@ A membership administrator opens the record for the holder and class. **Member s
 
 On an organization’s membership record, open **People and representation**. Review each person’s verified organization role and the representation status for this class. For a representation change, review the named participant, organization, class, and reason together. Review affected ballots using their frozen eligibility snapshots. A person appointed after a ballot opens can read that ballot if authorized. That appointment is evaluated for future snapshots. When a correction is needed on an open ballot, review it under the governing policy and preserve the frozen record and private receipts. [Representation mockups](mockups/README.md#organization-representation)
 
+On **Account → Membership**, a former representative with ongoing source-verified affiliation can reopen their latest readable receipt for that exact holding. Show the pinned candidate number in the link. Show the dated activity totals when the source separately authorizes their disclosure. When activity sync is delayed, label the cutoff of the last verified snapshot. [Former representative mockups](design-index.md#membership-request)
+
 Use **Authority** when granting Teamseed work permissions. Select the participant, scope, and delegated permissions, then record the reason. Verify the resulting grant or revocation against the person and scope shown in the confirmation.
 
 ### Link, recover, or revoke access

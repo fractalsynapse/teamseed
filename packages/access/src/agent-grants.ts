@@ -17,6 +17,7 @@ export type GrantAuthority = {
 const project = (row: GrantRow, now: Date) => ({ id: row.id, agentId: row.agent_id, sponsorId: row.sponsor_id, scopes: row.scopes,
   teamId: row.team_id, targetIds: row.target_ids, expiresAt: row.expires_at.toISOString(), revision: row.revision,
   state: row.revoked_at ? 'revoked' : row.expires_at <= now ? 'expired' : 'active',
+  ...(row.revoked_at && { revokedAt: row.revoked_at.toISOString() }),
 });
 
 export function selectRecordAuthority(actor: Principal, capability: string, recordId: string, teamId: string | null, visibility: 'team' | 'organization', sponsorId?: string | null) {

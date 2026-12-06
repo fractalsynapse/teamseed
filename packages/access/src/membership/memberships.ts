@@ -101,13 +101,14 @@ export async function pendingInvestor(transaction: PoolClient, workspace: string
   return projectMembership({ ...row, organization_name: name });
 }
 
-type DecisionInput = ReasonedRevision & { decision: 'admit' | 'decline' | 'revoke' };
+type DecisionInput = ReasonedRevision & { decision: 'admit' | 'decline' | 'revoke'; memberSummary?: string };
 
 export async function decideMembership(pool: Pool, actor: Principal, id: string, input: DecisionInput, key: string) {
   const reason = requireReason(input.reason);
+  const memberSummary = input.memberSummary?.trim() || null;
   return commitIntent(pool, {
     workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'decideMembership', targetId: id, idempotencyKey: key,
-    normalizedInput: { ...input, reason },
+    normalizedInput: { decision: input.decision, expectedRevision: input.expectedRevision, reason, ...(memberSummary ? { memberSummary } : {}) },
   }, {
     async authorize(transaction) {
       const row = await membershipById(transaction, actor.workspaceId, id, true);
@@ -126,8 +127,8 @@ export async function decideMembership(pool: Pool, actor: Principal, id: string,
       const state = { admit: 'active', decline: 'declined', revoke: 'revoked' }[input.decision];
       const { rows: [result] } = await transaction.query<MembershipRow>(`UPDATE memberships SET state = $2, revision = revision + 1, updated_at = now(),
         effective_at = CASE WHEN $2 = 'active' THEN COALESCE(effective_at, now()) ELSE effective_at END WHERE id = $1 RETURNING *`, [id, state]);
-      await transaction.query(`INSERT INTO membership_decisions (membership_id, revision, actor_id, decision, reason, recorded_at)
-        VALUES ($1,$2,$3,$4,$5,$6)`, [id, result.revision, actor.id, input.decision, reason, result.updated_at]);
+      await transaction.query(`INSERT INTO membership_decisions (membership_id, revision, actor_id, decision, reason, recorded_at, member_summary)
+        VALUES ($1,$2,$3,$4,$5,$6,$7)`, [id, result.revision, actor.id, input.decision, reason, result.updated_at, memberSummary]);
       return projectMembership({ ...result, organization_name: row.organization_name });
     },
     workEvent: (membership) => ({ event: 'membership.decided', result: membership.state,

@@ -33,10 +33,11 @@ export function joinBookSections(sections: BookSection[]) {
 function namedSections(source: string) {
   if (!source) return [];
   const occurrences = new Map<string, number>();
+  let number = 0;
   return bookSections(source).map((section) => {
     const count = (occurrences.get(section.heading) ?? 0) + 1;
     occurrences.set(section.heading, count);
-    return { ...section, id: JSON.stringify([section.heading, count]), label: section.heading || 'Introduction' };
+    return { ...section, number: section.heading ? ++number : undefined, id: JSON.stringify([section.heading, count]), label: section.heading || 'Introduction' };
   });
 }
 
@@ -49,13 +50,15 @@ export function compareSections(base: string, candidate: string) {
   let commonPosition = 0;
   const changes = after.flatMap((section) => {
     const previous = byId.get(section.id);
-    if (!previous) return [{ label: section.label, kind: 'Added', before: '', after: section.body }];
+    if (!previous) return [{ label: section.label, kind: 'Added', before: '', after: section.body, beforeNumber: undefined, afterNumber: section.number }];
     const moved = priorOrder.get(section.id) !== commonPosition++;
     if (previous.body === section.body && !moved) return [];
-    return [{ label: section.label, kind: previous.body === section.body ? 'Moved' : 'Changed', before: previous.body, after: section.body }];
+    return [{ label: section.label, kind: previous.body === section.body ? 'Moved' : 'Changed', before: previous.body, after: section.body,
+      beforeNumber: previous.number, afterNumber: section.number }];
   });
   for (const section of before) {
-    if (!nextIds.has(section.id)) changes.push({ label: section.label, kind: 'Removed', before: section.body, after: '' });
+    if (!nextIds.has(section.id)) changes.push({ label: section.label, kind: 'Removed', before: section.body, after: '',
+      beforeNumber: section.number, afterNumber: undefined });
   }
   return changes;
 }

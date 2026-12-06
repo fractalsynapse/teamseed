@@ -17,6 +17,7 @@
 .named-picker-panel ul { list-style: none; max-height: min(38vh, 17rem); overflow: auto; margin: 8px 0 0; padding: 0; }
 .named-picker-panel button { min-height: 44px; padding: 6px 8px; font: inherit; text-align: start; }
 .named-picker-panel li button { width: 100%; border: 0; border-radius: 4px; background: transparent; color: var(--text); cursor: pointer; }
+.named-picker-panel li small { display: block; color: var(--secondary); overflow-wrap: anywhere; }
 .named-picker-panel li button:hover, .named-picker-panel li button:focus-visible { background: var(--positive-tint); }
 .named-picker-panel p { margin: 6px 0; font-size: .875rem; }
 .picker-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 16px; margin-block: 16px 24px; }

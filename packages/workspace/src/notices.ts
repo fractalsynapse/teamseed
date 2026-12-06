@@ -12,11 +12,19 @@ import { commitIntent } from '../../runtime/src/idempotency.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 import { noticeTopics, type NoticeTopic } from '../../runtime/src/work-events.ts';
 
+import { agentDraftAttribution } from './agent-draft.ts';
+
 type NoticeRow = { id: string; notice_topic: NoticeTopic; notice_title: string; notice_path: string; occurred_at: Date;
   target_id: string; document_id: string | null; version_id: string | null; recipient_capability: string | null; read_at: Date | null };
 export type NoticePreferences = { enabledTopics: NoticeTopic[] };
-const project = (row: NoticeRow) => ({ id: row.id, topic: row.notice_topic, title: row.notice_title, path: row.notice_path,
-  createdAt: row.occurred_at.toISOString(), readAt: row.read_at?.toISOString() ?? null });
+function project(row: NoticeRow, books: BookSnapshot) {
+  const candidate = row.document_id && row.version_id && ['proposal', 'ballot', 'decision'].includes(row.notice_topic)
+    ? books.exact(row.document_id, row.version_id) : undefined;
+  const agentDraft = candidate && row.notice_topic === 'proposal' ? agentDraftAttribution(candidate) : undefined;
+  return { id: row.id, topic: row.notice_topic, title: row.notice_title, path: row.notice_path,
+    createdAt: row.occurred_at.toISOString(), readAt: row.read_at?.toISOString() ?? null,
+    ...(candidate ? { candidateNumber: candidate.number } : {}), ...(agentDraft ? { agentDraft } : {}) };
+}
 
 export async function getNoticePreferences(db: Executor, actor: Principal): Promise<NoticePreferences> {
   const { rows: [row] } = await db.query<{ enabled_topics: NoticeTopic[] }>(`SELECT enabled_topics FROM notice_preferences
@@ -76,7 +84,7 @@ async function noticeReader(db: Executor, actor: Principal) {
         WHERE ${noticeScope} AND (NOT $6::boolean OR r.read_at IS NULL) AND (previous.id IS NULL OR (e.occurred_at, e.id COLLATE "C") < (previous.occurred_at, previous.id COLLATE "C"))
         ORDER BY e.occurred_at DESC, e.id COLLATE "C" DESC LIMIT $5`, [actor.workspaceId, actor.id, enabledTopics, after, limit, unreadOnly]);
       for (const row of rows) {
-        if (await permittedNotice(db, actor, row, books)) items.push(project(row));
+        if (await permittedNotice(db, actor, row, books)) items.push(project(row, books));
         if (items.length === limit) break;
       }
       if (rows.length < limit) break;
@@ -112,6 +120,7 @@ export async function unreadNoticeCount(db: Executor, actor: Principal) {
 
 export function markNoticeRead(pool: Pool, actor: Principal, id: string, key: string) {
   let notice: NoticeRow;
+  let books: BookSnapshot;
   return commitIntent(pool, {
     workspaceId: actor.workspaceId, actorId: actor.id, targetId: id, operationId: 'markNoticeRead', normalizedInput: {}, idempotencyKey: key,
   }, {
@@ -119,13 +128,15 @@ export function markNoticeRead(pool: Pool, actor: Principal, id: string, key: st
       const { enabledTopics } = await getNoticePreferences(transaction, actor);
       const { rows: [row] } = await transaction.query<NoticeRow>(`${noticeSelect} WHERE ${noticeScope} AND e.id = $4`,
         [actor.workspaceId, actor.id, enabledTopics, id]);
-      if (!row || !await permittedNotice(transaction, actor, row, await readBooks(transaction, actor, new Date()))) throw unavailableRecord();
+      if (!row) throw unavailableRecord();
+      books = await readBooks(transaction, actor, new Date());
+      if (!await permittedNotice(transaction, actor, row, books)) throw unavailableRecord();
       notice = row;
     },
     async execute(transaction) {
       const { rows: [read] } = await transaction.query<{ read_at: Date }>(`INSERT INTO notice_reads (event_id, participant_id) VALUES ($1,$2)
         ON CONFLICT (event_id, participant_id) DO UPDATE SET read_at = notice_reads.read_at RETURNING read_at`, [id, actor.id]);
-      return project({ ...notice, read_at: read.read_at });
+      return project({ ...notice, read_at: read.read_at }, books);
     },
   });
 }

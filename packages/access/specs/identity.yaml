@@ -14,6 +14,9 @@ interfaces:
     input: Teamseed database pool and clock
     result: Issue, resolve, and revoke opaque time-limited browser credentials
     effects: Store the session identifier digest and derive a separate request-bound CSRF token.
+  sessionIdentityDetails:
+    result: The active browser-session identity ID and each sign-in method's unambiguous organization label when verified by the source.
+    checks: Only return the session identity if it remains linked. Use current Platfolio organization evidence verified on or after the identity link, within the same participant and workspace.
   issueBrowserIntent:
     input: Browser proof cookie, matching CSRF proof, approved route, and idempotency key
     result: Expiring opaque reference to the approved route
@@ -45,7 +48,8 @@ interfaces:
     cases: Deduplicate an open case for the same workspace and unordered pair. Only the two participants can initiate proof. Only an authorized identity operator reads the full review.
     proof: Consume a browser-bound, one-use provider intent. Require fresh signed authentication time, the exact previously bound issuer and subject, the recorded sign-in provider, and the issuing participant session. Both proofs expire fifteen minutes after successful verification.
     review: Record the current case revision, all reviewed category states, reason, disposition, actor, and time after both proofs. Keep each participant and related record distinct.
-    impact: Return only record-category presence. Ask governance whether a participant has a ballot eligibility record in this workspace. Receipt references, votes, and choices stay private. Preserve the impact recorded with a completed disposition.
+    accountLabels: Exact case reads may disclose a registered display name after that participant’s fresh proof. Only an independently authorized membership operator sees source-backed holdings.
+    impact: The impact checklist returns only record-category presence. Ask governance whether a participant has a ballot eligibility record in this workspace. Receipt references, votes, and choices stay private. Preserve the impact recorded with a completed disposition.
   unlinkIdentity:
     input: Current participant, owned identity, and idempotency key
     result: Revoke the link and its sessions while keeping a usable sign-in method

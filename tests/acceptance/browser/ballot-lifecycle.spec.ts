@@ -203,3 +203,118 @@ test('Home and Account defer the choice when a participant has multiple voting c
     await Promise.all([operator.close(), supplier.close()]);
   }
 });
+
+test('a former representative reopens their exact receipt and only independently authorized activity', async ({ page, browser, baseURL, isMobile }, info) => {
+  const project = process.env.TEAMSEED_ACCEPTANCE_PROJECT;
+  test.skip(isMobile || !/^teamseed-audit-\d+$/.test(project ?? '') || project !== process.env.TEAMSEED_AUDIT_PROJECT,
+    'One disposable ballot verifies the former representative at both viewport widths.');
+  const operator = await browser.newPage({ baseURL });
+  const otherMember = await browser.newPage({ baseURL });
+  const holdingId = 'mem_fixture_supplier';
+  const affiliationPath = sitePath('membership-request');
+  const sql = (statement: string) => execFileSync('docker', ['compose', '-p', project!, 'exec', '-T', 'postgres', 'psql', '-U',
+    'postgres', '-d', 'teamseed', '-v', 'ON_ERROR_STOP=1', '-c', statement], { timeout: 10000 });
+  const account = async (view: Page) => {
+    const response = await view.request.get(apiEndpoint('getSession'));
+    expect(response.status()).toBe(200);
+    expect(response.headers()['cache-control']).toBe('private, no-store');
+    return response.json();
+  };
+  try {
+    sql(`INSERT INTO verified_organization_roles (organization_id, participant_id, evidence_ref, verified_at, verified_source)
+      VALUES ('org_fixture_supplier', 'employee-author', 'former_representative_audit', now(), 'platfolio')`);
+    const proposal = await deliberation(page, operator, `Supplier receipt ${randomUUID().slice(0, 8)}`);
+    await operator.goto('/work/account');
+    const csrf = await operator.locator('input[name="csrf"]').inputValue();
+    const operatorHeaders = () => ({ 'Idempotency-Key': randomUUID(), 'X-CSRF-Token': csrf });
+    const createRepresentation = await operator.request.post(apiEndpoint('createRepresentation'), { headers: operatorHeaders(), data: {
+      membershipId: holdingId, participantId: 'employee-author', reason: 'Prepare the disposable representation walkthrough.',
+    } });
+    expect(createRepresentation.status()).toBe(201);
+    const representation = await createRepresentation.json();
+
+    const proposalPath = { proposalId: proposal.proposalId };
+    const preview = await operator.request.get(`${operation('previewBallot', proposalPath)}?${new URLSearchParams({ candidateVersionId: proposal.candidateVersionId })}`);
+    expect(preview.status()).toBe(200);
+    const { policy } = await preview.json();
+    const opensAt = new Date().toISOString();
+    const closesAt = new Date(Date.now() + 3600000).toISOString();
+    const opened = await operator.request.post(operation('openBallot', proposalPath), { headers: operatorHeaders(), data: {
+      candidateVersionId: proposal.candidateVersionId, policyVersionId: policy.id, opensAt, closesAt, effectiveAtIfAdopted: closesAt,
+    } });
+    expect(opened.status()).toBe(201);
+    const ballot = await opened.json();
+    const ballotPath = { ballotId: ballot.id };
+    const detail = await (await page.request.get(operation('getBallot', ballotPath))).json();
+    const slot = detail.slots.find((slot: { class: string }) => slot.class === 'supplier');
+    expect(slot?.state).toBe('eligible');
+    await page.goto('/work/account');
+    const cast = await page.request.post(operation('castVote', ballotPath), {
+      headers: { 'Idempotency-Key': randomUUID(), 'X-CSRF-Token': await page.locator('input[name="csrf"]').inputValue() },
+      data: { candidateVersionId: proposal.candidateVersionId, participationId: slot.id, choice: 'approve' },
+    });
+    expect(cast.status()).toBe(200);
+    const receipt = await cast.json();
+    const endpoint = operation('getVoteReceipt', { ballotId: ballot.id, receiptId: receipt.id });
+    const withdrawn = await operator.request.post(operation('revokeRepresentation', { representationId: representation.id }), {
+      headers: operatorHeaders(), data: { expectedRevision: representation.revision, reason: 'End voting representation while affiliation continues.' },
+    });
+    expect(withdrawn.status()).toBe(200);
+
+    const affiliation = async () => (await account(page)).membershipAffiliations.find((item: { membershipId: string }) => item.membershipId === holdingId);
+    expect(await affiliation()).toEqual({ membershipId: holdingId, class: 'supplier', organizationName: 'Northline Systems',
+      representationEndedAt: expect.any(String), priorVoteReceipt: { ballotId: ballot.id, receiptId: receipt.id,
+        candidateNumber: detail.candidate.number, path: receipt.path } });
+    await signIn(otherMember, affiliationPath, 'supplier');
+    expect((await otherMember.request.get(endpoint)).status()).toBe(404);
+    expect((await operator.request.get(endpoint)).status()).toBe(404);
+    expect((await account(otherMember)).membershipAffiliations).not.toContainEqual(expect.objectContaining({ membershipId: holdingId }));
+
+    sql(`INSERT INTO platfolio_activity_authorizations (membership_id, participant_id, authorized, checked_at, evidence_ref)
+      VALUES ('mem_fixture_customer', 'employee-author', TRUE, clock_timestamp(), 'audit_other_holding'),
+        ('mem_fixture_supplier', 'customer-delegate', TRUE, clock_timestamp(), 'audit_other_participant')`);
+    expect(await affiliation()).not.toHaveProperty('platfolioActivity');
+    sql(`INSERT INTO platfolio_activity_authorizations (membership_id, participant_id, authorized, checked_at, evidence_ref)
+      VALUES ('mem_fixture_supplier', 'employee-author', TRUE, clock_timestamp(), 'audit_independent_source_consent')`);
+    expect((await affiliation()).platfolioActivity).toMatchObject({ sync: { state: 'delayed', checkedAt: '2026-12-04T16:00:00.000Z' },
+      asOf: '2026-12-04T14:10:00.000Z', periodStart: '2026-01-01T05:00:00.000Z', netSpend: null,
+      netIncome: [{ amount: '6120.00', currency: 'USD' }], publicContributions: 12, level: { label: 'Sample Level 2' } });
+    expect((await account(page)).memberships).not.toContainEqual(expect.objectContaining({ id: holdingId }));
+    for (const viewport of [{ width: 1440, height: 868 }, { width: 390, height: 844 }]) {
+      await page.setViewportSize(viewport);
+      await page.goto(affiliationPath);
+      const card = page.getByRole('region', { name: 'Organization affiliations' });
+      await expect(card).toContainText('Affiliation only');
+      await expect(card).toContainText('$6,120');
+      await expect(card).toContainText('Public contributions');
+      await expect(card.locator('time[datetime="2026-12-04T14:10:00.000Z"]')).toBeVisible();
+      const link = card.getByRole('link', { name: `View your v${detail.candidate.number} vote receipt` });
+      await expect(link).toHaveAttribute('href', receipt.path);
+      await expect(page.getByRole('link', { name: 'Open supplier chamber' })).toHaveCount(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
+      if (process.env.TEAMSEED_CAPTURE_AFFILIATION) await page.screenshot({ path: info.outputPath(`representation-changed-${viewport.width}.png`), fullPage: true });
+      await link.click();
+      await expect(page.getByRole('region', { name: 'Private receipt' })).toContainText('Supplier chamber · Northline Systems');
+      expect(await (await page.request.get(endpoint)).json()).not.toHaveProperty('choice');
+    }
+    sql(`UPDATE platfolio_activity_authorizations SET authorized = FALSE, checked_at = clock_timestamp()
+      WHERE membership_id = 'mem_fixture_supplier' AND participant_id = 'employee-author'`);
+    const revoked = await affiliation();
+    expect(revoked).not.toHaveProperty('platfolioActivity');
+    expect(revoked.priorVoteReceipt.path).toBe(receipt.path);
+    await page.goto(affiliationPath);
+    await expect(page.getByRole('region', { name: 'Organization affiliations' })).not.toContainText('$6,120');
+    await expect(page.getByRole('link', { name: `View your v${detail.candidate.number} vote receipt` })).toBeVisible();
+    sql(`UPDATE verified_organization_roles SET revoked_at = clock_timestamp() WHERE organization_id = 'org_fixture_supplier'
+      AND participant_id = 'employee-author' AND evidence_ref = 'former_representative_audit'`);
+    expect(await affiliation()).toBeUndefined();
+    expect((await page.request.get(endpoint)).status()).toBe(200);
+  } finally {
+    sql(`DELETE FROM membership_representations WHERE membership_id = 'mem_fixture_supplier' AND participant_id = 'employee-author';
+      DELETE FROM verified_organization_roles WHERE evidence_ref = 'former_representative_audit';
+      DO $$ BEGIN IF to_regclass('platfolio_activity_authorizations') IS NOT NULL THEN
+        DELETE FROM platfolio_activity_authorizations WHERE evidence_ref IN ('audit_independent_source_consent', 'audit_other_holding', 'audit_other_participant');
+      END IF; END $$;`);
+    await Promise.all([operator.close(), otherMember.close()]);
+  }
+});

@@ -11,6 +11,10 @@ import { publicEditionPaths, type PreviewSourceDetails, type ProjectionInput, ty
 
 const markdown = new MarkdownIt({ html: false, linkify: false });
 const titles = { adopted: 'Adopted', rejected: 'Rejected', no_quorum: 'No quorum' };
+const decisionDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'America/New_York' });
+const effectiveTime = new Intl.DateTimeFormat('en-US', {
+  dateStyle: 'long', timeStyle: 'short', timeZone: 'America/New_York',
+});
 
 export function hasWorkspaceMarkdownLinks(text: string) {
   return markdown.parse(text, {}).some((block) => block.children?.some((token) => {
@@ -38,10 +42,18 @@ export async function renderPublicationSource(db: Executor, actor: Principal, in
     const { book, row, candidate } = await readAuthorizedDecision(db, actor, source.decisionId, now);
     if (book.visibility !== 'organization') throw unavailableRecord();
     if (row.mode !== 'binding') blockers.push('A sandbox decision cannot be published.');
-    const title = `${candidate.content.title.slice(0, 218)} decision`;
-    const summary = `Outcome: ${titles[row.outcome]}.`;
-    const body = [`## Outcome\n\n${summary}`, `## Dates\n\nRecorded ${row.decided_at.toISOString()}.`];
-    if (row.effective_at) body.push(`## Effective date\n\n${row.effective_at.toISOString()}.`);
+    const bookTitle = candidate.content.title.slice(0, 185);
+    const adopted = row.outcome === 'adopted';
+    const title = `${bookTitle} v${candidate.number} ${adopted ? 'adoption' : 'decision'}`;
+    const summary = adopted ? `The adoption decision for ${bookTitle}.` : `Outcome: ${titles[row.outcome]}.`;
+    const edition = `${bookTitle} version ${candidate.number}`;
+    const outcome = adopted ? `Fractal Synapse adopted ${edition} on ${decisionDate.format(row.decided_at)}.`
+      : `${summary} Recorded ${decisionDate.format(row.decided_at)}.`;
+    const body = [`## Outcome\n\n${outcome}`];
+    if (row.effective_at) {
+      const timing = row.effective_at <= now ? 'took effect' : 'takes effect';
+      body.push(`## Effective date\n\nThe adopted edition ${timing} on ${effectiveTime.format(row.effective_at)} ET.`);
+    }
     // The preview includes public-safe decision facts. Chamber tallies remain in the authorized decision reader.
     const projection: ProjectionInput = {
       source, edition: { kind: 'decision', slug, versionId: null, editionNumber: null, documentType: null, title, summary,
@@ -49,7 +61,7 @@ export async function renderPublicationSource(db: Executor, actor: Principal, in
       targets: row.adopted_version_id ? [{ kind: 'document', id: row.document_id, versionId: row.adopted_version_id }] : [],
     };
     const sourceDetails: PreviewSourceDetails = { path: sitePath('decision', { decisionId: row.id }),
-      effectiveAt: row.effective_at?.toISOString() ?? null, adoptionDecision: null };
+      effectiveAt: row.effective_at?.toISOString() ?? null, adoptionDecision: null, decisionRecordedAt: row.decided_at.toISOString() };
     return { projection, blockers, sourceDetails };
   }
 

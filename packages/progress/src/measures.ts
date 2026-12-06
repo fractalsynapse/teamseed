@@ -66,15 +66,24 @@ export async function listMeasureStrategyOptions(db: Executor, actor: Principal,
   });
 }
 
-export async function listMeasures(db: Executor, actor: Principal, input: PageInput & { strategyId?: string }, at = new Date()) {
+export async function listMeasures(db: Executor, actor: Principal, input: PageInput & { strategyId?: string; needsReview?: boolean }, at = new Date()) {
   const books = await progressBooks(db, actor, 'progress:read', at);
   const visible = input.strategyId
     ? [progressStrategy(books, actor, input.strategyId, 'progress:read').id]
     : visibleStrategies(books, actor).map(({ id }) => id);
-  return membershipPage(db, actor, input, ['measures', input.strategyId ?? null, visible], async (after, limit) => {
-    const { rows } = await db.query<MeasureRow>(`SELECT * FROM strategy_measures
-      WHERE document_id = ANY($1::text[]) AND id COLLATE "C" > $2 ORDER BY id COLLATE "C" LIMIT $3`, [visible, after, limit]);
-    return projectMeasures(db, actor, rows, books);
+  const needsReview = input.needsReview === true;
+  return membershipPage(db, actor, input, ['measures', input.strategyId ?? null, visible, needsReview], async (after, limit) => {
+    const matches: Measure[] = [];
+    const batchSize = needsReview ? Math.max(limit, 100) : limit;
+    while (matches.length < limit) {
+      const { rows } = await db.query<MeasureRow>(`SELECT * FROM strategy_measures
+        WHERE document_id = ANY($1::text[]) AND id COLLATE "C" > $2 ORDER BY id COLLATE "C" LIMIT $3`, [visible, after, batchSize]);
+      const projected = await projectMeasures(db, actor, rows, books);
+      matches.push(...(needsReview ? projected.filter(({ comparisonStatus }) => comparisonStatus !== 'within_target') : projected));
+      if (rows.length < batchSize) break;
+      after = rows[rows.length - 1].id;
+    }
+    return matches.slice(0, limit);
   });
 }
 

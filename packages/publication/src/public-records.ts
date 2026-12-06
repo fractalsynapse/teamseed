@@ -49,7 +49,17 @@ export async function openPublicRecord(db: Executor, workspace: string, slug: st
   if (!entry || entry.withdrawn) throw unavailableRecord();
   const { bodyMarkdown } = entry.edition;
   if (bodyMarkdown === undefined) throw new Error('Published edition text is missing.');
-  return { ...snapshot.project(entry, Boolean(versionId)), bodyMarkdown, publishedAt: entry.publishedAt };
+  const projection = snapshot.project(entry, Boolean(versionId));
+  if (!versionId && entry.edition.kind === 'document') {
+    const earlier = snapshot.eligible.find((candidate) =>
+      candidate.id !== entry.id && candidate.edition.slug === slug && candidate.edition.versionId);
+    if (earlier && !projection.links.some(({ path }) => path === earlier.edition.editionPath)) {
+      const { editionNumber, editionPath } = earlier.edition;
+      projection.links.push({ path: editionPath,
+        title: editionNumber === null ? 'Read an earlier edition' : `Read earlier edition ${editionNumber}` });
+    }
+  }
+  return { ...projection, bodyMarkdown, publishedAt: entry.publishedAt };
 }
 
 export async function listPublicRecords(db: Executor, workspace: string, query: Record<string, unknown>, key: string) {

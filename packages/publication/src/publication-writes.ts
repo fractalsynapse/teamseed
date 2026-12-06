@@ -9,7 +9,7 @@ import { ExpiredRecord, OperationProblem, unavailableRecord, type PublicationRev
 import { inTransaction } from '../../runtime/src/postgres.ts';
 import { appendWorkEvent } from '../../runtime/src/work-events.ts';
 import { type ExpiredPublicationPreview, type PreviewSourceDetails, type ProjectionInput, type PublicationCandidate, type PublicationListEntry,
-  type PublicationPreview, type PublicationWithdrawalReceipt, type PublishedRecord, type SavedPublicationPreview, sourceTarget } from './editions.ts';
+  type PublicationPreview, type PublicationWithdrawalReceipt, type PublishedRecord, type PublicTarget, type SavedPublicationPreview, sourceTarget } from './editions.ts';
 import { readPublicSnapshot, reservedPublicSlugs } from './public-records.ts';
 import { renderPublicationSource } from './projection.ts';
 
@@ -25,6 +25,14 @@ function allowPublisher(actor: Principal, capability: Capability) {
 
 function reviewConflict(reason: PublicationReviewReason, message: string) {
   return new OperationProblem(409, 'transition_conflict', message, { publicationReviewReason: reason });
+}
+
+function projectSourceDetails(details: PreviewSourceDetails, snapshot: Snapshot, edition: SavedPublicationPreview['edition'], adopted?: PublicTarget) {
+  const linked = details.decisionRecordedAt && adopted && snapshot.resolve(adopted, true);
+  if (!linked || !linked.edition.documentType || !linked.edition.editionNumber
+    || !edition.links.some(({ path }) => path === linked.edition.editionPath)) return details;
+  return { ...details, adoptedPublicEdition: { documentType: linked.edition.documentType,
+    editionNumber: linked.edition.editionNumber, path: linked.edition.editionPath } };
 }
 
 async function lockPublication(db: PoolClient, actor: Principal) {
@@ -58,7 +66,7 @@ async function review(db: Executor, actor: Principal, input: PublicationCandidat
   const snapshot = await readPublicSnapshot(db, actor.workspaceId);
   const edition = { ...snapshot.project(projection, true), publishedAt: null };
   const digest = `sha256:${digestJson({ projection, edition, blockers } as Json)}`;
-  return { projection, edition, digest, blockers, sourceDetails };
+  return { projection, edition, digest, blockers, sourceDetails: projectSourceDetails(sourceDetails, snapshot, edition, projection.targets[0]) };
 }
 
 async function savedPreview(db: Executor, actor: Principal, id: string) {
@@ -72,8 +80,8 @@ async function savedPreview(db: Executor, actor: Principal, id: string) {
 async function resolvePreview(db: Executor, actor: Principal, id: string, at?: Date) {
   const row = await savedPreview(db, actor, id);
   const now = await transactionTime(db, at);
-  const { sourceDetails } = await renderPublicationSource(db, actor, { slug: row.preview.edition.slug, source: row.preview.source }, now, true);
-  return { ...row, sourceDetails, expired: row.expires_at <= now };
+  const { sourceDetails, projection } = await renderPublicationSource(db, actor, { slug: row.preview.edition.slug, source: row.preview.source }, now, true);
+  return { ...row, sourceDetails, adopted: projection.source.kind === 'decision' ? projection.targets[0] : undefined, expired: row.expires_at <= now };
 }
 
 async function publishedFromPreview(db: Executor, workspace: string, previewId: string) {
@@ -82,19 +90,25 @@ async function publishedFromPreview(db: Executor, workspace: string, previewId: 
   return row ? projectRecord(await readPublicSnapshot(db, workspace), row) : null;
 }
 
-async function projectPreview(db: Executor, workspace: string, preview: SavedPublicationPreview, sourceDetails: PreviewSourceDetails): Promise<PublicationPreview> {
-  const publication = await publishedFromPreview(db, workspace, preview.id);
-  return { ...preview, sourceDetails, publication, canPublish: !publication && preview.canPublish };
+async function projectPreview(db: Executor, workspace: string, { preview, sourceDetails, adopted }: Awaited<ReturnType<typeof resolvePreview>>): Promise<PublicationPreview> {
+  const { rows: [row] } = await db.query<PublicationRow>(`SELECT * FROM publications
+    WHERE workspace_id = $1 AND preview_id = $2`, [workspace, preview.id]);
+  const snapshot = await readPublicSnapshot(db, workspace);
+  const publication = row && !row.withdrawn_at && snapshot.eligible.some(({ id }) => id === row.id) ? projectRecord(snapshot, row) : null;
+  const publicSeriesState = publication ? (snapshot.current.get(publication.edition.slug)?.id === publication.id ? 'current' as const : 'earlier' as const) : undefined;
+  return { ...preview, sourceDetails: projectSourceDetails(sourceDetails, snapshot, preview.edition, adopted), publication,
+    ...(publicSeriesState && { publicSeriesState }), canPublish: !row && preview.canPublish,
+    blockers: row?.withdrawn_at ? [...preview.blockers, 'This exact edition was withdrawn.'] : preview.blockers };
 }
 
 export async function getPublicationPreview(db: Executor, actor: Principal, id: string, at?: Date) {
-  const { preview, sourceDetails, expired } = await resolvePreview(db, actor, id, at);
-  if (expired) {
-    const { source, expiresAt, edition: { title, editionNumber, slug, editionPath } } = preview;
-    const recovery: ExpiredPublicationPreview = { id, source, expiresAt, title, editionNumber, slug, editionPath, sourceDetails };
+  const resolved = await resolvePreview(db, actor, id, at);
+  if (resolved.expired) {
+    const { source, expiresAt, edition: { title, editionNumber, slug, editionPath } } = resolved.preview;
+    const recovery: ExpiredPublicationPreview = { id, source, expiresAt, title, editionNumber, slug, editionPath, sourceDetails: resolved.sourceDetails };
     throw new ExpiredRecord(recovery);
   }
-  return projectPreview(db, actor.workspaceId, preview, sourceDetails);
+  return projectPreview(db, actor.workspaceId, resolved);
 }
 
 export function createPublicationPreview(pool: Pool, actor: Principal, input: PublicationCandidate, key: string, at?: Date) {
@@ -104,9 +118,9 @@ export function createPublicationPreview(pool: Pool, actor: Principal, input: Pu
   }, {
     async authorize() { allowPublisher(actor, 'publication:manage'); },
     async replay(db, result) {
-      const { preview, sourceDetails, expired } = await resolvePreview(db, actor, result.id, at);
-      if (expired) throw reviewConflict('preview_expired', 'This preview expired. Create a fresh preview to review the edition.');
-      return projectPreview(db, actor.workspaceId, preview, sourceDetails);
+      const resolved = await resolvePreview(db, actor, result.id, at);
+      if (resolved.expired) throw reviewConflict('preview_expired', 'This preview expired. Create a fresh preview to review the edition.');
+      return projectPreview(db, actor.workspaceId, resolved);
     },
     async execute(db) {
       await lockPublication(db, actor);

@@ -1,3 +1,4 @@
+import type { Principal } from '../principal.ts';
 import type { Executor } from './records.ts';
 
 export type Money = { amount: string; currency: string };
@@ -24,6 +25,35 @@ export async function recordPlatfolioActivity(db: Executor, workspaceId: string,
     WHERE EXCLUDED.checked_at > recorded.checked_at
       AND (EXCLUDED.as_of IS NULL OR recorded.as_of IS NULL OR EXCLUDED.as_of >= recorded.as_of)`,
   [membershipId, workspaceId, attempt.state, attempt.checkedAt, verified?.asOf ?? null, verified ? JSON.stringify(verified.snapshot) : null]);
+}
+
+type SourceAuthorization = { participantId: string; authorized: boolean; checkedAt: string; evidenceRef: string };
+
+export async function recordPlatfolioActivityAuthorization(db: Executor, workspaceId: string, membershipId: string, authorization: SourceAuthorization) {
+  await db.query(`INSERT INTO platfolio_activity_authorizations AS recorded
+      (membership_id, participant_id, authorized, checked_at, evidence_ref)
+    SELECT id, $3, $4, $5, $6 FROM memberships WHERE id = $1 AND workspace_id = $2
+      AND source = 'platfolio' AND class IN ('customer', 'supplier') AND organization_id IS NOT NULL
+    ON CONFLICT (membership_id, participant_id) DO UPDATE SET authorized = EXCLUDED.authorized,
+      checked_at = EXCLUDED.checked_at, evidence_ref = EXCLUDED.evidence_ref
+    WHERE EXCLUDED.checked_at > recorded.checked_at`,
+  [membershipId, workspaceId, authorization.participantId, authorization.authorized, authorization.checkedAt, authorization.evidenceRef]);
+}
+
+export async function authorizedAffiliationActivity(db: Executor, actor: Principal, holdingIds: string[]) {
+  if (actor.kind !== 'human' || !holdingIds.length) return new Map<string, Activity>();
+  const { rows } = await db.query<ActivityRow & { membership_id: string; class: 'customer' | 'supplier' }>(`
+    SELECT m.id AS membership_id, m.class, a.sync_state, a.checked_at, a.as_of, a.snapshot
+    FROM memberships m JOIN platfolio_membership_activity a ON a.membership_id = m.id
+    JOIN platfolio_activity_authorizations access ON access.membership_id = m.id AND access.participant_id = $2
+    WHERE m.workspace_id = $1 AND m.id = ANY($3::text[]) AND m.source = 'platfolio' AND m.class IN ('customer', 'supplier')
+      AND access.authorized AND access.checked_at <= CURRENT_TIMESTAMP AND a.as_of <= CURRENT_TIMESTAMP AND a.snapshot IS NOT NULL`,
+  [actor.workspaceId, actor.id, holdingIds]);
+  return new Map(rows.map((row) => {
+    const activity = projectActivity(row);
+    return [row.membership_id, row.class === 'supplier' ? { ...activity, netSpend: null }
+      : { ...activity, netIncome: null, publicContributions: null }];
+  }));
 }
 
 type AccountCheck = { state: Exclude<SyncState, 'unlinked'>; checkedAt: string };
