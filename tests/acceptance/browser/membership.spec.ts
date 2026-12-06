@@ -10,7 +10,8 @@ test('an admitted investor sees their organization membership in Account and Mem
   await expect(page.getByRole('region', { name: 'Memberships' }).getByText('Juniper Capital')).toBeVisible();
   await page.getByRole('link', { name: 'View membership' }).click();
   await expect(page.getByRole('heading', { name: 'Membership', exact: true })).toBeVisible();
-  await expect(page.getByText('Juniper Capital', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Your memberships' })
+    .getByText('Juniper Capital · Organization', { exact: true })).toBeVisible();
   await expect(page.getByText('Active', { exact: true })).toBeVisible();
 });
 

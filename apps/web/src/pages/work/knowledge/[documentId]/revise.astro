@@ -6,7 +6,8 @@ import { sitePath } from '../../../../../../../packages/contracts/src/site.ts';
 const result = await loadDraftPage(Astro.request, Astro.params.documentId);
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 if (result.signIn) return Astro.redirect(result.signIn);
-if (!result.editor?.current) return Astro.rewrite('/404');
+if (!result.editor || (!result.editor.current && !result.editor.candidate)) return Astro.rewrite('/404');
+const votingRules = (result.editor.candidate ?? result.editor.current)?.votingRules;
 ---
-<DraftPage title={result.editor.current.votingRules ? 'Draft a voting policy amendment' : 'Propose revision'} editor={result.editor} account={result.account}
-  back={result.editor.current.votingRules && result.editor.policySandbox ? { path: sitePath('admin-policies'), label: 'Voting policy' } : undefined} />
+<DraftPage title={votingRules ? 'Draft a voting policy amendment' : 'Propose revision'} editor={result.editor} account={result.account}
+  back={votingRules && result.editor.policySandbox ? { path: sitePath('admin-policies'), label: 'Voting policy' } : undefined} />

@@ -14,7 +14,7 @@ function projectPolicy(snapshot: BookSnapshot, edition: Edition) {
     path: sitePath('document-version', { documentId: edition.document_id, versionId: edition.id }) };
 }
 
-async function readPolicies(db: Executor, actor: Principal, now: Date) {
+export async function readVotingPolicies(db: Executor, actor: Principal, now: Date) {
   const documentId = await designatedPolicyId(db, actor.workspaceId);
   const snapshot = await readBooks(db, actor, now);
   const eligibleId = documentId && snapshot.books.get(documentId)?.document_type === 'policy' ? documentId : undefined;
@@ -26,13 +26,13 @@ async function readPolicies(db: Executor, actor: Principal, now: Date) {
 }
 
 export async function effectiveVotingPolicy(db: Executor, actor: Principal, now: Date) {
-  const { snapshot, editions, effectiveId } = await readPolicies(db, actor, now);
+  const { snapshot, editions, effectiveId } = await readVotingPolicies(db, actor, now);
   const current = editions.find(({ id }) => id === effectiveId);
   return current ? projectPolicy(snapshot, current) : undefined;
 }
 
 export async function listVotingPolicies(db: Executor, actor: Principal, input: PageInput, now = new Date()) {
-  const { snapshot, editions } = await readPolicies(db, actor, now);
+  const { snapshot, editions } = await readVotingPolicies(db, actor, now);
   return membershipPage(db, actor, input, ['voting-policies'], async (after, limit) => {
     const from = editions.findIndex(({ id }) => id === after) + 1;
     return editions.slice(from, from + limit).map((edition) => projectPolicy(snapshot, edition));
@@ -40,7 +40,7 @@ export async function listVotingPolicies(db: Executor, actor: Principal, input: 
 }
 
 export async function getVotingPolicy(db: Executor, actor: Principal, policyVersionId: string, now = new Date()) {
-  const { snapshot, editions } = await readPolicies(db, actor, now);
+  const { snapshot, editions } = await readVotingPolicies(db, actor, now);
   const edition = editions.find(({ id }) => id === policyVersionId);
   if (!edition) throw unavailableRecord();
   return projectPolicy(snapshot, edition);

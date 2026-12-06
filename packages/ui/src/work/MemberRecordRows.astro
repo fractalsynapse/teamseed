@@ -6,28 +6,52 @@ import { classNames, membershipDate, membershipSources, membershipStates, source
 import MembershipActivity from './MembershipActivity.astro';
 
 type Holding = ReturnType<typeof projectMembership> & { holderDisplayName?: string };
-interface Props { items: Holding[]; heading: string; admin?: boolean; details?: boolean; chambers?: boolean; delayed?: boolean }
-const { items, heading, admin = false, details = false, chambers = false, delayed = false } = Astro.props;
+const capacityLabels = { individual: 'Individual membership', authorized_representative: 'Authorized representative', affiliation_only: 'Affiliation only' };
+interface Props {
+  items: Holding[]; heading: string; admin?: boolean; details?: boolean; chambers?: boolean; delayed?: boolean; ownName?: string; summary?: boolean;
+  capacities?: Record<string, keyof typeof capacityLabels>; outcomes?: Record<string, string>;
+}
+const { items, heading, admin = false, details = false, chambers = false, delayed = false, ownName, summary = false,
+  capacities = {}, outcomes = {} } = Astro.props;
 ---
 <section class:list={['member-records', { 'record-cards': details, delayed }]} aria-label={heading}>
   <h2 class:list={{ 'visually-hidden': details && !delayed && items.length > 0 }}>{heading}</h2>
   {delayed && <p class="sync-description">Verify current eligibility on the ballot before voting.</p>}
   {items.length ? <ul class:list={{ cards: details }}>{items.map((item) => {
-    const holder = item.holderDisplayName ?? item.organizationName ?? item.participantId;
+    const holder = item.holderDisplayName ?? item.organizationName ?? ownName ?? item.participantId;
     const date = item.pendingSince ?? item.effectiveAt;
+    const capacity = capacities[item.id];
+    const compactActivity = Boolean(details && !delayed && item.activity?.asOf && item.activity?.sync.state === 'current');
+    const employeeSummary = details && item.class === 'employee';
+    const investment = details && item.class === 'investor';
+    const investorSummary = investment && items.length > 1 && item.state === 'active';
+    const compact = compactActivity || employeeSummary || investorSummary;
+    const pending = item.state === 'pending';
+    const statusChanged = details && item.state === 'revoked';
     return <li>
-      <div class="holder">{details && <h3>{classNames[item.class]}</h3>}
-        {admin ? <a href={sitePath('admin-member', { membershipId: item.id })}>{holder}</a> : <strong>{holder}</strong>}
-        {!details && <span>{item.organizationId ? 'Organization' : 'Individual'} · {classNames[item.class]}</span>}</div>
-      <span class="source">{sourceNames[item.source] ?? membershipSources[item.class]}</span>
-      <div class="time"><span>{item.state === 'pending' ? 'Pending since' : 'Member since'}</span>
-        {date ? <time datetime={date}>{membershipDate(date)}</time> : <span>Unavailable</span>}</div>
+      <div class="holder">{summary ? <><strong>{classNames[item.class]}</strong>
+        <span>{item.class === 'employee' ? 'Fractal Synapse' : holder}{item.activity?.level?.label && ` · ${item.activity.level.label}`}</span></> : <>
+        {details && <h3>{classNames[item.class]}</h3>}
+        {admin ? <a href={sitePath('admin-member', { membershipId: item.id })}>{holder}</a>
+          : compact ? <span>{employeeSummary ? 'Fractal Synapse' : investorSummary && !item.organizationId ? 'Individual membership' : holder}{item.activity?.level?.label && ` · ${item.activity.level.label}`}</span>
+          : !investment && <strong>{holder}</strong>}
+        {!details && <span>{item.organizationId ? 'Organization' : 'Individual'} · {classNames[item.class]}</span>}</>}</div>
+      {!compact && investment && <div class="fact investment-holder"><span>Holder</span><strong>{holder} · {item.organizationId ? 'Organization' : 'Individual'}</strong></div>}
+      {!compact && !investment && <span class="source">{sourceNames[item.source] ?? membershipSources[item.class]}</span>}
+      {!compact && <div class="time"><span>{pending ? 'Pending since' : statusChanged ? 'Status changed' : 'Member since'}</span>
+        {statusChanged ? <time datetime={item.updatedAt}>{membershipDate(item.updatedAt)}</time> : date ? <time datetime={date}>{membershipDate(date)}</time> : <span>Unavailable</span>}</div>}
+      {!compact && investment && !statusChanged && <div class="fact investment-source">
+        <span>{pending ? 'Next step' : 'Membership source'}</span>
+        <strong>{pending ? 'Check this page for the admission outcome' : 'Fractal Synapse admission'}</strong>
+      </div>}
       <span class:list={['badge', item.state, { 'awaiting-sync': details && delayed && item.activity?.sync.state === 'delayed' }]}>
         {details && delayed && item.activity?.sync.state === 'delayed' ? 'Awaiting sync' : membershipStates[item.state]}
       </span>
-      {details && item.activity && <div class="card-activity"><MembershipActivity activity={item.activity} /></div>}
+      {details && capacity && capacity !== 'individual' && <div class="card-activity fact"><span>Your role</span><strong>{capacityLabels[capacity]}</strong></div>}
+      {details && outcomes[item.id] && item.state === 'active' && <a class="card-activity chamber-link" href={outcomes[item.id]}>Read admission decision</a>}
+      {details && item.activity && <div class="card-activity"><MembershipActivity activity={item.activity} compact={compactActivity} /></div>}
       {details && item.class === 'employee' && <p class="card-activity employment">Fractal Synapse manages this membership in its employee system.</p>}
-      {chambers && item.state === 'active' && <a class="card-activity chamber-link" href={chamberPath(item.class)}>Open {item.class} chamber</a>}
+      {chambers && item.state === 'active' && capacity !== 'affiliation_only' && <a class="card-activity chamber-link" href={chamberPath(item.class)}>Open {item.class} chamber <span aria-hidden="true">→</span></a>}
     </li>;
   })}</ul> : <p>No membership records to show.</p>}
   <slot />
@@ -38,8 +62,8 @@ const { items, heading, admin = false, details = false, chambers = false, delaye
   h2 { margin: 0 0 14px; }
   ul { list-style: none; padding: 0; margin: 0; }
   li { display: grid; grid-template-columns: minmax(130px, 1.6fr) minmax(100px, 1fr) minmax(110px, .8fr) auto; gap: 8px 16px; align-items: center; border-top: 1px solid var(--divider); padding: 14px 0; }
-  .holder, .time { display: grid; gap: 4px; overflow-wrap: anywhere; }
-  .holder > span, .source, .time > span { color: var(--secondary); font-size: .875rem; }
+  .holder, .time, .fact { display: grid; gap: 4px; overflow-wrap: anywhere; }
+  .holder > span, .source, .time > span, .fact > span { color: var(--secondary); font-size: .875rem; }
   .holder a, time { font-weight: 650; }
   .badge { justify-self: end; padding: 4px 8px; border-radius: 4px; background: var(--subtle); font-size: .8rem; font-weight: 650; }
   .badge.active { color: var(--primary); background: var(--positive-tint); }
@@ -50,13 +74,16 @@ const { items, heading, admin = false, details = false, chambers = false, delaye
   .sync-description, .employment { color: var(--secondary); margin: 0; }
   .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
   .cards > li { grid-template-columns: minmax(0, 1fr) auto; align-items: start; border: 1px solid var(--divider); border-radius: 8px; padding: 16px; background: var(--surface); }
-  .cards > li:only-child, .cards > li:has(.employment), .delayed .cards > li { grid-column: 1 / -1; }
+  .cards > li:only-child, .cards > li:last-child:nth-child(odd), .delayed .cards > li { grid-column: 1 / -1; }
   .delayed .cards > li { border-inline: 0; border-bottom: 0; border-radius: 0; padding-inline: 0; margin-top: 14px; }
   .delayed .card-activity :global(.activity-facts) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .employment { border-top: 1px solid var(--divider); padding-top: 12px; }
   .cards .holder h3 { margin: 0; }
   .cards .badge { grid-row: 1; grid-column: 2; }
   .cards .source, .cards .time { grid-row: 2; }
+  .cards > li:has(.investment-holder) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .investment-holder { grid-row: 2; grid-column: 1; }
+  .investment-source { grid-row: 3; grid-column: 1; }
   .card-activity { grid-column: 1 / -1; }
   .chamber-link { justify-self: start; display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; }
   @media (max-width: 740px) {

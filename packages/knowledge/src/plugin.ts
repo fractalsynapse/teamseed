@@ -9,9 +9,10 @@ import { compareEditions, readHistory } from './history.ts';
 import { localArtifacts } from './artifacts.ts';
 import { createExports } from './exports.ts';
 import { projectBook, projectEdition, projectRelationships } from './projection.ts';
+import { readableDraftReview } from './draft-review.ts';
 
 export const knowledgePlugin = {
-  inject: ['teamseedOperations', 'teamseedPool'],
+  inject: ['teamseedOperations', 'teamseedPool', 'teamseedAuthorizeDraftReview'],
   async apply(ctx: Context) {
     const operations = ctx.teamseedOperations;
     const pool = ctx.teamseedPool;
@@ -24,9 +25,9 @@ export const knowledgePlugin = {
       downloadPath: `/api/v1${expandPath(download.path, { exportId })}`,
       resourceUri: expandPath(template, { exportId }),
     }));
-    ctx.effect(() => operations.register('createKnowledgeExport', async ({ body, header }, principal) => {
+    ctx.effect(() => operations.register('createKnowledgeExport', async ({ body, header }, principal, channel) => {
       if (!principal) throw unavailableRecord();
-      return exports.create(principal, (body as { documentIds?: string[] }).documentIds, String(header['Idempotency-Key']));
+      return exports.create(principal, (body as { documentIds?: string[] }).documentIds, String(header['Idempotency-Key']), channel);
     }));
     ctx.effect(() => operations.register('getKnowledgeExport', async ({ path }, principal) => {
       if (!principal) throw unavailableRecord();
@@ -46,7 +47,8 @@ export const knowledgePlugin = {
     }));
     ctx.effect(() => operations.register('createDocumentVersion', async ({ path, body, header }, principal) => {
       if (!principal) throw unavailableRecord();
-      return createEdition(pool, principal, String(path.documentId), body as Parameters<typeof createEdition>[3], String(header['Idempotency-Key']));
+      return createEdition(pool, principal, String(path.documentId), body as Parameters<typeof createEdition>[3], String(header['Idempotency-Key']),
+        ctx.teamseedAuthorizeDraftReview);
     }));
     ctx.effect(() => operations.register('listDocumentVersions', async ({ path, query }, principal) => {
       if (!principal) throw unavailableRecord();
@@ -62,7 +64,8 @@ export const knowledgePlugin = {
       const book = snapshot.book(String(path.documentId));
       const edition = snapshot.exact(book.id, String(path.versionId));
       if (!edition) throw unavailableRecord();
-      return projectEdition(snapshot, book, edition);
+      const draftReviewContext = await readableDraftReview(pool, principal, edition, ctx.teamseedAuthorizeDraftReview);
+      return { ...projectEdition(snapshot, book, edition), ...(draftReviewContext && { draftReviewContext }) };
     }));
     ctx.effect(() => operations.register('getDocument', async ({ path, query }, principal) => {
       if (!principal) throw unavailableRecord();

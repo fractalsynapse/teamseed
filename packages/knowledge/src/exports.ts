@@ -3,6 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 import type { Principal } from '../../access/src/principal.ts';
 import { targetText } from '../../contracts/src/measure-target.ts';
 import { sitePath } from '../../contracts/src/site.ts';
+import type { OperationChannel } from '../../runtime/src/operations.ts';
 import { commitIntent } from '../../runtime/src/idempotency.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 import type { ArtifactStore } from './artifacts.ts';
@@ -11,7 +12,7 @@ import { authoredParent, projectEditionSummary } from './projection.ts';
 
 type EditionEntry = { documentId: string; versionId: string; title: string; effectiveAt: string; citationUri: string };
 export type ExportReceipt = { exportId: string; asOf: string; documentCount: number; filename: string; sha256: string;
-  previewPath: string; downloadPath: string; resourceUri: string };
+  previewPath: string; downloadPath: string; resourceUri: string; selection?: 'all_authorized' | 'selected_documents'; origin?: OperationChannel };
 type StoredExport = { receipt: ExportReceipt; editions: EditionEntry[] };
 export type KnowledgeExport = StoredExport & { markdown: string };
 
@@ -85,7 +86,7 @@ function* markdown(snapshot: BookSnapshot, entries: { entry: EditionEntry; editi
 
 export function createExports(pool: Pool, artifacts: ArtifactStore, locations: (id: string) => Pick<ExportReceipt, 'downloadPath' | 'resourceUri'>) {
   return {
-    create(principal: Principal, selected: string[] | undefined, idempotencyKey: string) {
+    create(principal: Principal, selected: string[] | undefined, idempotencyKey: string, origin?: OperationChannel) {
       const selection = selected ? [...selected].sort() : undefined;
       return commitIntent<ExportReceipt>(pool, {
         workspaceId: principal.workspaceId, actorId: principal.id, operationId: 'createKnowledgeExport', targetId: principal.workspaceId,
@@ -109,8 +110,9 @@ export function createExports(pool: Pool, artifacts: ArtifactStore, locations: (
             'SELECT id, title, unit FROM strategy_measures WHERE id = ANY($1::text[]) AND document_id = ANY($2::text[])',
             [ids, editions.map(({ documentId }) => documentId)]);
           const sha256 = await artifacts.write(exportId, markdown(snapshot, eligible, new Map(definitions.map((measure) => [measure.id, measure]))));
-          const receipt = {
+          const receipt: ExportReceipt = {
             exportId, asOf, documentCount: editions.length, filename: `fractalsynapse-knowledge-${asOf.slice(0, 10)}.md`, sha256,
+            selection: selection ? 'selected_documents' : 'all_authorized', ...(origin ? { origin } : {}),
             previewPath: `${sitePath('knowledge')}?${new URLSearchParams({ export: exportId })}`, ...locations(exportId),
           };
           // A receipt becomes addressable only after the immutable artifact is durable and the database commits.

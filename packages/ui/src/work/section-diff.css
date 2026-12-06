@@ -1,0 +1,22 @@
+.section-change-summary { margin: 0 0 12px; color: var(--secondary); font-size: .875rem; line-height: 1.5; }
+.section-change-summary strong { color: var(--text); }
+.edition-diff { display: grid; grid-template-columns: minmax(145px, 235px) minmax(0, 1fr); align-items: start; gap: 18px; }
+.edition-diff details { padding: 12px; background: var(--subtle); border: 1px solid var(--divider); border-radius: 8px; }
+.edition-diff summary { color: var(--link); cursor: pointer; font-weight: 650; }
+.edition-diff details a { display: flex; justify-content: space-between; align-items: start; gap: 8px; padding: 8px 0; font-size: .875rem; }
+.edition-diff details a span { flex-shrink: 0; font-size: .75rem; }
+.edition-change { border-top: 1px solid var(--divider); padding: 16px 0; }
+.edition-change header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.edition-change h3 { margin: 0 0 6px; }
+.edition-position { margin: 0 0 10px; color: var(--secondary); font-size: .8rem; }
+.section-kind { padding: 4px 7px; border-radius: 4px; background: var(--subtle); font-size: .875rem; font-weight: 650; }
+.section-kind.moved { background: var(--attention-tint); color: var(--attention-text); }
+.section-kind.added, .edition-diff ins { background: var(--positive-tint); color: var(--primary); }
+.section-kind.removed, .edition-diff del { background: #fbe8e9; color: var(--error-text); }
+.edition-columns.paired { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.edition-excerpt { background: var(--subtle); border-radius: 6px; padding: 12px; overflow-wrap: anywhere; }
+.edition-change[data-kind='added'] .edition-excerpt { background: var(--positive-tint); border-inline-start: 3px solid var(--primary); }
+.edition-change[data-kind='removed'] .edition-excerpt { background: #fbe8e9; border-inline-start: 3px solid var(--error-text); }
+.edition-excerpt > span { color: var(--secondary); font-size: .875rem; font-weight: 650; }
+.edition-excerpt p { margin: 6px 0 0; white-space: pre-wrap; line-height: 1.6; }
+@media (max-width: 900px) { .edition-diff, .edition-columns.paired { grid-template-columns: 1fr; } }

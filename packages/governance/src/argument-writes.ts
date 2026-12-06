@@ -135,8 +135,9 @@ export async function moderateArgument(pool: Pool, actor: Principal, proposalId:
       if (record.visibility === input.visibility) throw new OperationProblem(409, 'transition_conflict', 'The argument already has that visibility.');
       const at = new Date();
       await transaction.query('UPDATE proposal_arguments SET visibility = $2 WHERE id = $1', [argumentId, input.visibility]);
-      await transaction.query(`INSERT INTO proposal_argument_moderation (id, argument_id, argument_revision_id, actor_id, visibility, reason, recorded_at)
-        VALUES ($1,$2,$3,$4,$5,$6,$7)`, [`audit_${randomUUID()}`, argumentId, record.revision_id, actor.id, input.visibility, reason, at]);
+      await transaction.query(`INSERT INTO proposal_argument_moderation
+        (id, argument_id, argument_revision_id, actor_id, visibility, reason, recorded_at, previous_visibility)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, [`audit_${randomUUID()}`, argumentId, record.revision_id, actor.id, input.visibility, reason, at, record.visibility]);
       return { argumentId, visibility: input.visibility, recordedAt: at.toISOString() };
     },
   });

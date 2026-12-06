@@ -6,9 +6,9 @@ import { checkRevision, conflict, membershipPage, requireReason, type Executor, 
 import { namedChoices, namedChoice, type ChoiceQuery } from './named-choices.ts';
 import { localAccounts, participantName } from './local-accounts.ts';
 import type { Principal } from './principal.ts';
+import { teamGrantCapabilities, workspaceGrantCapabilities } from './authority-capabilities.ts';
+import { getTeam } from '../../workspace/src/teams.ts';
 
-const teamCapabilities = new Set(['knowledge:read', 'knowledge:draft', 'workspace:read', 'search:read']);
-const workspaceCapabilities = new Set([...teamCapabilities, 'knowledge:export', 'membership:admin', 'identity:admin', 'authority:admin']);
 type AuthorityRow = { id: string; participant_id: string; team_id: string | null; capabilities: string[]; revision: number; revoked_at: Date | null };
 const project = (row: AuthorityRow) => ({ id: row.id, participantId: row.participant_id, teamId: row.team_id, capabilities: row.capabilities,
   revision: row.revision, state: row.revoked_at ? 'revoked' : 'active' });
@@ -16,6 +16,18 @@ const project = (row: AuthorityRow) => ({ id: row.id, participantId: row.partici
 export function scopedCapability(actor: Principal, capability: string, teamId: string | null) {
   const global = actor.workspaceCapabilities ?? actor.capabilities;
   return global.includes(capability) || (teamId !== null && actor.teamCapabilities?.[teamId]?.includes(capability) === true);
+}
+
+export function canReadProposalReview(actor: Principal, teamId: string | null) {
+  return actor.kind === 'human' && (scopedCapability(actor, 'proposals:review', teamId)
+    || (teamId !== null && actor.teamCapabilities?.[teamId]?.includes('proposals:read_review') === true));
+}
+
+export function authorityDelegationOptions(actor: Principal, teamId: string | null) {
+  if (actor.kind !== 'human' || !scopedCapability(actor, 'authority:admin', null)) throw unavailableRecord();
+  if (teamId) getTeam(actor, teamId);
+  const supported = teamId ? teamGrantCapabilities : workspaceGrantCapabilities;
+  return { capabilities: [...supported].filter((capability) => scopedCapability(actor, capability, teamId)).sort() };
 }
 
 export async function effectiveAuthority(db: Executor, principal: Principal) {
@@ -62,14 +74,14 @@ export async function createAuthorityGrant(pool: Pool, actor: Principal, input: 
   const teamId = input.teamId ?? null;
   const reason = requireReason(input.reason);
   const capabilities = [...input.capabilities].sort();
-  const allowed = teamId ? teamCapabilities : workspaceCapabilities;
   return commitIntent(pool, {
     workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'createAuthorityGrant', targetId: input.participantId, idempotencyKey: key,
     normalizedInput: { ...input, teamId, capabilities, reason },
   }, {
     async authorize() {
-      if (!participantName(input.participantId) || (teamId && !actor.teamIds.includes(teamId))) throw unavailableRecord();
-      if (capabilities.some((capability) => !allowed.has(capability) || !scopedCapability(actor, capability, teamId))) {
+      if (!participantName(input.participantId)) throw unavailableRecord();
+      const allowed = authorityDelegationOptions(actor, teamId).capabilities;
+      if (capabilities.some((capability) => !allowed.includes(capability))) {
         throw new OperationProblem(403, 'not_authorized', 'This operator cannot delegate the selected capabilities in this scope.');
       }
     },

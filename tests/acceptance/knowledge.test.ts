@@ -63,5 +63,5 @@ test('visible OGSM filters apply before paging and a cursor stays bound to those
   const hidden = new URL('/api/v1/documents?objectiveId=doc_restricted_objective', origin);
   assert.equal((await fetch(hidden, { headers })).status, 404);
   const intersection = new URL('/api/v1/documents?types=strategy&objectiveId=doc_public_benefit&goalId=doc_improve_supplier_participation', origin);
-  assert.deepEqual(await (await fetch(intersection, { headers })).json(), { items: [], nextCursor: null });
+  assert.deepEqual(await (await fetch(intersection, { headers })).json(), { items: [], nextCursor: null, total: 0 });
 });

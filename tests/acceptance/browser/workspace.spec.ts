@@ -77,12 +77,19 @@ test('Account keeps the last usable sign-in method and signs out to the corporat
   const session = await (await page.request.get(apiEndpoint('getSession'))).json();
   expect(session.participantId).toBe('customer-delegate');
   expect(session.identities).toHaveLength(1);
+  expect(session.sessionIdentityId).toBe(session.identities[0].id);
+  await expect(page.getByRole('region', { name: 'Sign-in methods' }).getByText('In use')).toBeVisible();
   const csrf = await page.locator('input[name="csrf"]').inputValue();
   const rejected = await page.request.post(expandPath(apiEndpoint('unlinkIdentity'), { identityId: session.identities[0].id }), {
     headers: { 'Idempotency-Key': randomUUID(), 'X-CSRF-Token': csrf },
   });
   expect(rejected.status()).toBe(409);
   await expect(page.getByText('Keep one sign-in method connected so you can return to your account.')).toBeVisible();
+  const overview = page.getByRole('navigation', { name: 'Account' }).getByRole('link', { name: 'Overview' });
+  await page.getByRole('link', { name: 'Review sign-in protection' }).click();
+  await expect(page.getByRole('heading', { name: 'Platfolio is your only sign-in method' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Memberships', exact: true })).toBeHidden();
+  await overview.click();
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/$/);
   expect((await page.request.get(apiEndpoint('getSession'))).status()).toBe(401);
@@ -92,13 +99,23 @@ test('a freshly verified Platfolio sign-in can open the existing participant unt
   test.skip(isMobile, 'The link and unlink test shares one dedicated local secondary identity.');
   await signIn(page, '/work/account');
   const confirm = async () => {
-    await page.getByRole('button', { name: 'Unlink Platfolio', exact: true }).click();
+    const unlink = page.getByRole('button', { name: 'Unlink Platfolio', exact: true });
+    await unlink.click();
+    await expect(page.getByRole('heading', { name: 'Unlink Platfolio?', exact: true })).toBeFocused();
+    await expect(page.getByRole('region', { name: 'Memberships', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Review details' }).click();
+    await expect(page.getByRole('heading', { name: 'Remove Platfolio sign-in?' })).toBeFocused();
+    await expect(page.getByRole('region', { name: 'Memberships', exact: true })).toBeHidden();
+    await page.getByRole('button', { name: 'Keep Platfolio linked' }).click();
+    await expect(unlink).toBeFocused();
+    await unlink.click();
     await expect(page.getByText('You can still sign in with Fractal Synapse.')).toBeVisible();
     await page.getByRole('button', { name: 'Confirm unlink' }).click();
-    await expect(page.getByRole('status')).toHaveText('Sign-in method removed.');
+    await expect(page.getByRole('status')).toContainText('Platfolio sign-in removed');
   };
   if (await page.getByRole('button', { name: 'Unlink Platfolio', exact: true }).isVisible()) await confirm();
   await page.getByRole('button', { name: 'Link Platfolio', exact: true }).click();
+  await page.getByRole('button', { name: 'Continue with Platfolio' }).click();
   await expect(page).toHaveURL(/\/realms\/platfolio-local\//);
   async function fillSecondary(target: typeof page) {
     await target.getByLabel('Username or email').fill('secondary-fixture');
@@ -106,7 +123,7 @@ test('a freshly verified Platfolio sign-in can open the existing participant unt
     await target.getByRole('button', { name: 'Sign In' }).click();
   }
   await fillSecondary(page);
-  await expect(page.getByRole('status')).toHaveText('Sign-in method connected.');
+  await expect(page.getByRole('status')).toContainText('Platfolio is linked');
   const other = await browser.newPage();
   try {
     const origin = new URL(page.url()).origin;
@@ -115,8 +132,11 @@ test('a freshly verified Platfolio sign-in can open the existing participant unt
     await fillSecondary(other);
     await expect(other.getByRole('heading', { name: 'Account', exact: true })).toBeVisible();
     await expect(other.getByText('Morgan Author · Fractal Synapse')).toBeVisible();
+    const overview = page.getByRole('navigation', { name: 'Account' }).getByRole('link', { name: 'Overview' });
+    await overview.click();
     await confirm();
     expect((await other.request.get(`${origin}${apiEndpoint('getSession')}`)).status()).toBe(401);
+    await overview.click();
     await expect(page.getByRole('button', { name: 'Link Platfolio', exact: true })).toBeVisible();
   } finally {
     await other.close();

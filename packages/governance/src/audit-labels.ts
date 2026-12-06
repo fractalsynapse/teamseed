@@ -3,8 +3,9 @@ import { participantName } from '../../access/src/local-accounts.ts';
 import type { Principal } from '../../access/src/principal.ts';
 import type { BookSnapshot } from '../../knowledge/src/books.ts';
 import { hasProgressAccess } from '../../progress/src/records.ts';
+import { proposalDiscussionPath, sitePath } from '../../contracts/src/site.ts';
 import type { AuditRow } from './argument-audit.ts';
-import { canReadProposal } from './proposal-records.ts';
+import { canReadProposal, proposalReviewPath } from './proposal-records.ts';
 
 function shortLabel(label?: string | null) {
   const chars = [...(label?.trim() ?? '')];
@@ -50,5 +51,28 @@ export function auditLabels(actor: Principal, snapshot: BookSnapshot, row: Audit
   const actorLabel = shortLabel(participantName(row.actor_id));
   const onBehalfOfLabel = row.sponsor_id && shortLabel(participantName(row.sponsor_id));
   const targetLabel = shortLabel(targetName(actor, snapshot, row));
-  return { ...(actorLabel ? { actorLabel } : {}), ...(onBehalfOfLabel ? { onBehalfOfLabel } : {}), ...(targetLabel ? { targetLabel } : {}) };
+  const book = row.document_id ? snapshot.books.get(row.document_id) : undefined;
+  const edition = book && row.candidate_version_id && scopedCapability(actor, 'knowledge:read', book.team_id)
+    ? snapshot.exact(book.id, row.candidate_version_id) : undefined;
+  const candidate = edition ? { versionId: edition.id, number: edition.number, title: edition.content.title,
+    path: sitePath('document-version', { documentId: edition.document_id, versionId: edition.id }) } : undefined;
+  const reviewPath = targetLabel ? sourceReviewPath(row, candidate) : undefined;
+  return { ...(actorLabel ? { actorLabel } : {}), ...(onBehalfOfLabel ? { onBehalfOfLabel } : {}), ...(targetLabel ? { targetLabel } : {}),
+    ...(candidate && { candidate }), ...(reviewPath && { reviewPath }) };
+}
+
+function sourceReviewPath(row: AuditRow, candidate?: { versionId: string }) {
+  switch (row.target_kind) {
+    case 'proposal': return candidate && proposalReviewPath(row.target_id, candidate.versionId);
+    case 'argument':
+    case 'argument_comment':
+      if (row.proposal && row.argument_id && row.version_id && candidate && row.discussion_opened
+        && ['deliberation', 'voting', 'decided'].includes(row.proposal.state))
+        return `${proposalDiscussionPath(row.proposal.id, candidate.versionId)}&${new URLSearchParams({ argumentId: row.argument_id, argumentRevisionId: row.version_id })}`;
+      return;
+    case 'ballot': return candidate && sitePath('ballot', { ballotId: row.target_id });
+    case 'decision': return candidate && sitePath('decision', { decisionId: row.target_id });
+    case 'measure': return sitePath('measure', { measureId: row.target_id });
+    case 'membership': return sitePath('admin-member', { membershipId: row.target_id });
+  }
 }

@@ -5,7 +5,7 @@ import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.t
 import { sitePath } from '../../contracts/src/site.ts';
 import { readBooks, type Book, type BookSnapshot, type DocumentType, type Edition } from './books.ts';
 import { listCursor, type PagePosition } from './cursors.ts';
-import { authoredParent, projectBook } from './projection.ts';
+import { authoredParent, projectBook, projectEditionSummary } from './projection.ts';
 
 export type BookQuery = { q?: string; types?: DocumentType[]; edition?: 'effective' | 'draft' | 'historical' | 'any';
   teamId?: string; objectiveId?: string; goalId?: string; cursor?: string; limit?: number };
@@ -32,7 +32,7 @@ function editionMatches(snapshot: BookSnapshot, book: Book, edition: Edition, qu
   return Boolean(goal && authoredParent(goal)?.id === query.objectiveId);
 }
 
-function selectBooks(snapshot: BookSnapshot, principal: Principal, query: BookQuery) {
+function* selectBooks(snapshot: BookSnapshot, principal: Principal, query: BookQuery, everyEdition = false) {
   for (const [type, id] of [['objective', query.objectiveId], ['goal', query.goalId]] as const) {
     if (id && snapshot.books.get(id)?.document_type !== type) throw unavailableRecord();
   }
@@ -40,7 +40,6 @@ function selectBooks(snapshot: BookSnapshot, principal: Principal, query: BookQu
 
   const filter = query.edition ?? 'effective';
   const current = filter === 'effective';
-  const books = [];
   for (const book of snapshot.books.values()) {
     if (query.types && !query.types.includes(book.document_type)) continue;
     if (query.teamId && query.teamId !== book.team_id) continue;
@@ -50,10 +49,12 @@ function selectBooks(snapshot: BookSnapshot, principal: Principal, query: BookQu
       if (filter === 'historical') return version.effectiveAt && version.effectiveAt <= snapshot.at && version.id !== effective?.id;
       return true;
     });
-    const selected = matches.find((version) => editionMatches(snapshot, book, version, query, current));
-    if (selected) books.push({ book, selected });
+    for (const selected of matches) {
+      if (!editionMatches(snapshot, book, selected, query, current)) continue;
+      yield { book, selected };
+      if (!everyEdition) break;
+    }
   }
-  return books;
 }
 
 export async function pageResults<T extends PagePosition>(pool: Pool, principal: Principal, query: BookQuery, books: T[], scopeName: string) {
@@ -75,22 +76,33 @@ export async function pageResults<T extends PagePosition>(pool: Pool, principal:
 export async function pageBooks(pool: Pool, principal: Principal, query: BookQuery, now: Date) {
   const snapshot = await readBooks(pool, principal, now);
   const current = !query.edition || query.edition === 'effective';
-  const books = selectBooks(snapshot, principal, query).map(({ book, selected }) => {
+  const books = Array.from(selectBooks(snapshot, principal, query), ({ book, selected }) => {
     const projection = projectBook(snapshot, book, selected, current ? 'current' : 'exact');
-    return current ? projection : { ...projection, path: sitePath('document-version', { documentId: book.id, versionId: selected.id }) };
+    const { number, status } = projectEditionSummary(snapshot, book, selected);
+    return { ...projection, listedEdition: { versionId: selected.id, number, status },
+      path: current ? projection.path : sitePath('document-version', { documentId: book.id, versionId: selected.id }) };
   });
-  return pageResults(pool, principal, query, books, 'title-id');
+  return { ...await pageResults(pool, principal, query, books, 'title-id'), total: books.length };
 }
 
 export function matchingBookHits(snapshot: BookSnapshot, principal: Principal, query: BookQuery) {
-  return selectBooks(snapshot, principal, query).filter(({ book }) => scopedCapability(principal, 'knowledge:read', book.team_id)).map(({ book, selected }) => {
-    const status = !selected.effectiveAt ? 'Draft' : selected.effectiveAt > snapshot.at ? 'Adopted'
-      : snapshot.effective(book.id)?.id === selected.id ? 'In force' : 'Earlier edition';
-    return {
-      id: book.id, title: selected.content.title, target: { type: 'document' as const, id: book.id, versionId: selected.id },
-      path: sitePath('document-version', { documentId: book.id, versionId: selected.id }), stateLabel: `Version ${selected.number} · ${status}`,
-    };
-  });
+  const multiple = query.edition !== undefined && query.edition !== 'effective';
+  return Array.from(selectBooks(snapshot, principal, query, multiple))
+    .filter(({ book }) => scopedCapability(principal, 'knowledge:read', book.team_id))
+    .map(({ book, selected }) => {
+      const status = !selected.effectiveAt ? 'Draft' : selected.effectiveAt > snapshot.at ? 'Adopted'
+        : snapshot.effective(book.id)?.id === selected.id ? 'In force' : 'Earlier edition';
+      const type = book.document_type[0].toUpperCase() + book.document_type.slice(1);
+      // A fixed-width descending version number gives identical titles a stable page position.
+      const editionOrder = String(Number.MAX_SAFE_INTEGER - selected.number).padStart(16, '0');
+      return {
+        id: multiple ? `${book.id}:${editionOrder}:${selected.id}` : book.id,
+        title: selected.content.title, target: { type: 'document' as const, id: book.id, versionId: selected.id },
+        path: sitePath('document-version', { documentId: book.id, versionId: selected.id }), stateLabel: `${type} · v${selected.number} · ${status}`,
+        documentType: book.document_type, editionNumber: selected.number,
+        ...(selected.effectiveAt ? { effectiveAt: selected.effectiveAt.toISOString() } : {}),
+      };
+    });
 }
 
 export type LibraryPage = Awaited<ReturnType<typeof pageBooks>>;

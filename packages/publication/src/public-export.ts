@@ -1,38 +1,62 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { type PublishedEntry } from './editions.ts';
 import { readPublicSnapshot, readPublishedBody } from './public-records.ts';
 import { publicShelves, type PublicShelf } from './shelves.ts';
 
 const oneLine = (title: string) => title.replace(/[\r\n]+/g, ' ');
 
-async function* publicMarkdown(pool: Pool, workspace: string, origin: URL, shelves?: readonly PublicShelf[]) {
+async function readSelection(client: PoolClient, workspace: string, shelves?: readonly PublicShelf[]) {
+  const { rows: [clock] } = await client.query<{ cutoff: Date }>('SELECT statement_timestamp() AS cutoff');
+  const snapshot = await readPublicSnapshot(client, workspace);
+  const entries = [...snapshot.current.values()].filter((entry) => !entry.withdrawn);
+  const byType = new Map<string, PublishedEntry[]>();
+  for (const entry of entries) {
+    const { kind, documentType, versionId } = entry.edition;
+    if (kind !== 'document' || !documentType || !versionId) continue;
+    const books = byType.get(documentType) ?? [];
+    books.push(entry);
+    byType.set(documentType, books);
+  }
+  const groups = publicShelves.filter(({ id }) => !shelves || shelves.includes(id))
+    .map((shelf) => ({ shelf, books: shelf.types.flatMap((type) => byType.get(type) ?? [])
+      .sort((left, right) => left.edition.slug.localeCompare(right.edition.slug, 'en')) }));
+  return { asOf: clock.cutoff.toISOString(), snapshot, entries, groups };
+}
+
+// Keep one read snapshot open for selection, citations and streamed text.
+async function* publicExportRead(pool: Pool, workspace: string, shelves?: readonly PublicShelf[]) {
   const client = await pool.connect();
   let transactionError: Error | undefined;
   try {
     await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
-    const { rows: [clock] } = await client.query<{ cutoff: Date }>('SELECT statement_timestamp() AS cutoff');
-    const snapshot = await readPublicSnapshot(client, workspace);
-    const byType = new Map<string, PublishedEntry[]>();
-    const exactPaths = new Map<string, string>();
-    for (const entry of snapshot.current.values()) {
-      if (entry.withdrawn) continue;
-      const { kind, documentType, publicPath, editionPath } = entry.edition;
-      exactPaths.set(publicPath, editionPath);
-      if (kind !== 'document' || !documentType) continue;
-      const books = byType.get(documentType) ?? [];
-      books.push(entry);
-      byType.set(documentType, books);
-    }
+    yield { client, ...await readSelection(client, workspace, shelves) };
+  } finally {
+    try { await client.query('ROLLBACK'); }
+    catch (error) { transactionError = error instanceof Error ? error : new Error(String(error)); }
+    finally { client.release(transactionError); }
+  }
+}
 
-    yield `# Fractal Synapse public knowledge pack\n\nCurrent public editions as of ${clock.cutoff.toISOString()}.\n\n`;
-    let included = false;
-    for (const shelf of publicShelves) {
-      if (shelves && !shelves.includes(shelf.id)) continue;
-      const books = shelf.types.flatMap((type) => byType.get(type) ?? []);
+export async function previewPublicKnowledgeExport(pool: Pool, workspace: string, shelves?: readonly PublicShelf[]) {
+  for await (const { asOf, groups } of publicExportRead(pool, workspace, shelves)) {
+    const editions = groups.flatMap(({ books }) => books.map(({ edition, publishedAt }) => {
+      const { bodyMarkdown: _text, successCriterion: _criterion, ...summary } = edition;
+      return { ...summary, publishedAt };
+    }));
+    return { asOf, shelves: groups.map(({ shelf }) => shelf.id), documentCount: editions.length, editions };
+  }
+  throw new Error('Public export selection is unavailable.');
+}
+
+export type PublicKnowledgeExportManifest = Awaited<ReturnType<typeof previewPublicKnowledgeExport>>;
+
+async function* publicMarkdown(pool: Pool, workspace: string, origin: URL, shelves?: readonly PublicShelf[]) {
+  for await (const { client, asOf, snapshot, entries, groups } of publicExportRead(pool, workspace, shelves)) {
+    const exactPaths = new Map(entries.map(({ edition }) => [edition.publicPath, edition.editionPath]));
+    yield `# Fractal Synapse public knowledge pack\n\nCurrent public editions as of ${asOf}.\n\n`;
+    for (const { shelf, books } of groups) {
       if (!books.length) continue;
-      included = true;
       yield `## ${shelf.title}\n\n`;
-      books.sort((left, right) => left.edition.slug.localeCompare(right.edition.slug, 'en'));
       for (const entry of books) {
         const book = snapshot.project(entry, true);
         const related = new Map<string, string>();
@@ -51,11 +75,7 @@ async function* publicMarkdown(pool: Pool, workspace: string, origin: URL, shelv
         yield '\n\n---\n\n';
       }
     }
-    if (!included) yield 'No public books in the selected shelves at this cutoff.\n';
-  } finally {
-    try { await client.query('ROLLBACK'); }
-    catch (error) { transactionError = error instanceof Error ? error : new Error(String(error)); }
-    finally { client.release(transactionError); }
+    if (groups.every(({ books }) => books.length === 0)) yield 'No public books in the selected shelves at this cutoff.\n';
   }
 }
 

@@ -1,17 +1,9 @@
 ---
 import type { compareSections } from './book-sections.ts';
+import { SectionChangeCount } from './SectionDiff.tsx';
+import './section-diff.css';
 
 interface Props { changes: ReturnType<typeof compareSections> }
 const { changes } = Astro.props;
-const counts = new Map<string, number>();
-for (const { kind } of changes) counts.set(kind, (counts.get(kind) ?? 0) + 1);
 ---
-{changes.length ? <p class="section-change-summary">
-  <strong>{changes.length} {changes.length === 1 ? 'section' : 'sections'} affected</strong>
-  {' · '}{['Changed', 'Added', 'Removed', 'Moved'].map((kind) => `${counts.get(kind) ?? 0} ${kind.toLowerCase()}`).join(' · ')}
-</p> : <p class="section-change-summary">No changes to the document text.</p>}
-
-<style>
-  .section-change-summary { margin: 0 0 12px; color: var(--secondary); font-size: .875rem; line-height: 1.5; }
-  strong { color: var(--text); }
-</style>
+<SectionChangeCount {changes} />

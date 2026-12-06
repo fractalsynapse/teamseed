@@ -1,55 +1,103 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useBrowserOperation } from './useBrowserOperation.ts';
 
-export function AccountLinks({ methods, linkEndpoint, unlinkEndpoints, csrf, editable }: {
-  methods: { id: string; provider: 'teamseed' | 'platfolio'; label: string }[];
+type Provider = 'teamseed' | 'platfolio';
+type Method = { id: string; provider: Provider; organizationLabel?: string };
+const providers = { teamseed: 'Teamseed', platfolio: 'Platfolio' };
+type Review = { kind: 'link'; provider: Provider } | { kind: 'unlink'; method: Method };
+
+export function AccountLinks({ methods, sessionIdentityId, displayName, linkEndpoint, unlinkEndpoints, csrf, editable, result, conflict, recoveryPath, protectionPath, protectedView }: {
+  methods: Method[]; sessionIdentityId?: string; displayName: string;
   linkEndpoint: string; unlinkEndpoints: Record<string, string>; csrf: string; editable: boolean;
+  result?: 'linked' | 'unlinked';
+  conflict?: 'inline' | 'focused'; recoveryPath: string; protectionPath?: string; protectedView: boolean;
 }) {
-  const available = [
-    { provider: 'teamseed', label: 'Fractal Synapse' },
-    { provider: 'platfolio', label: 'Platfolio' },
-  ].filter(({ provider }) => !methods.some((method) => method.provider === provider));
-  const [review, setReview] = useState<string | null>(null);
-  const [status, setStatus] = useState('');
-  const [busy, setBusy] = useState(false);
-  const keys = useRef(new Map<string, string>());
+  const [review, setReview] = useState<Review>();
+  const [inline, setInline] = useState(false);
+  const reviewHeading = useRef<HTMLHeadingElement>(null);
+  const returnFocus = useRef<string | undefined>(undefined);
+  const { submit, busy, error } = useBrowserOperation(csrf);
+  const available = (Object.keys(providers) as Provider[]).filter((provider) => !methods.some((method) => method.provider === provider));
+  const missingProvider = available.length === 1 ? available[0] : undefined;
+  const unlink = review?.kind === 'unlink' ? review.method : undefined;
+  const link = review?.kind === 'link' ? providers[review.provider] : undefined;
+  const retained = unlink && methods.find(({ id }) => id !== unlink.id);
+  const focused = Boolean((review && !inline) || result || protectedView || conflict === 'focused');
+  const ordered = (Object.keys(providers) as Provider[]).flatMap((provider) => methods.filter((method) => method.provider === provider));
 
-  async function submit(endpoint: string, provider?: string) {
-    if (busy) return;
-    setStatus('');
-    setBusy(true);
-    const signature = `${endpoint}:${provider ?? ''}`;
-    const key = keys.current.get(signature) ?? crypto.randomUUID();
-    keys.current.set(signature, key);
-    try {
-      const response = await fetch(endpoint, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key, 'X-CSRF-Token': csrf },
-        ...(provider ? { body: JSON.stringify({ provider }) } : {}),
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.message ?? 'The sign-in method could not be changed.');
-      if (provider) window.location.assign(result.nextPath);
-      else window.location.assign(`${result.nextPath}?unlinked=1`);
-    } catch (error) {
-      setStatus(error instanceof Error ? error.message : 'Try again to change this sign-in method.');
-      setBusy(false);
+  useEffect(() => {
+    if (review) reviewHeading.current?.focus();
+    else if (returnFocus.current) {
+      document.getElementById(returnFocus.current)?.focus();
+      returnFocus.current = undefined;
     }
+  }, [inline, review]);
+
+  function openReview(next: Review, triggerId: string) {
+    returnFocus.current = triggerId;
+    setInline(next.kind === 'unlink' && next.method.provider === 'platfolio' && window.matchMedia('(min-width: 881px)').matches);
+    setReview(next);
   }
 
-  return <section className="account-panel" aria-labelledby="sign-in-methods">
-    <h2 id="sign-in-methods">Sign-in methods</h2>
-    <ul>{methods.map((method) => <li key={method.id}>
-      <div className="method-row"><span>{method.label}</span>{editable && methods.length > 1 &&
-        <button type="button" className="text-button" aria-expanded={review === method.id} disabled={busy}
-          onClick={() => setReview(review === method.id ? null : method.id)}>Unlink {method.label}</button>}</div>
-      {review === method.id && <div className="unlink-review">
-        <p>You can still sign in with {methods.find((other) => other.id !== method.id)?.label}.</p>
-        <button className="secondary-action" type="button" disabled={busy} onClick={() => void submit(unlinkEndpoints[method.id])}>Confirm unlink</button>
-        <button type="button" className="text-button" disabled={busy} onClick={() => setReview(null)}>Cancel</button>
-      </div>}
-    </li>)}</ul>
-    {methods.length === 1 && <p>Keep one sign-in method connected so you can return to your account.</p>}
-    {editable && available.map(({ provider, label }) => <button key={provider} className="secondary-action" type="button" disabled={busy}
-      onClick={() => void submit(linkEndpoint, provider)}>Link {label}</button>)}
-    {status && <p role="alert">{status}</p>}
-  </section>;
+  function confirm() {
+    if (!review) return;
+    const linking = review.kind === 'link';
+    const endpoint = linking ? linkEndpoint : unlinkEndpoints[review.method.id];
+    void submit<{ nextPath: string }>(endpoint, linking ? { provider: review.provider } : undefined, ({ nextPath }) => {
+      window.location.assign(linking ? nextPath : `${nextPath}?unlinked=${review.method.provider}`);
+    });
+  }
+
+  const failure = <div className="method-conflict" role="status">
+    <div><h2>{missingProvider ? providers[missingProvider] : 'This sign-in'} couldn’t be linked</h2><p>{conflict === 'focused' && missingProvider === 'platfolio'
+      ? 'Try again with the Platfolio account you use for your organization. If you already have two accounts, ask for account recovery.'
+      : 'This sign-in could not be linked. Try a different sign-in or get help with account access.'}</p></div>
+    {conflict === 'focused' && editable && missingProvider && <button id={`retry-${missingProvider}`} type="button" className="primary-action"
+      onClick={(event) => openReview({ kind: 'link', provider: missingProvider }, event.currentTarget.id)}>Try linking again</button>}
+  </div>;
+  const confirmation = review && <section className={inline ? 'inline-sign-in-review' : 'account-panel sign-in-review'} aria-labelledby="sign-in-review-title">
+      <h2 id="sign-in-review-title" tabIndex={-1} ref={reviewHeading}>{link ? `Verify your ${link} sign-in` : inline ? 'Unlink Platfolio?' : `Remove ${providers[unlink!.provider]} sign-in?`}</h2>
+      {link ? <p>Sign in to {link} to link it to your current {displayName} account.</p>
+        : <>{!inline && <p className="method-caption">{displayName}{unlink?.organizationLabel && ` · ${unlink.organizationLabel}`}</p>}
+          <p>You can still sign in with {retained?.provider === 'teamseed' ? 'Fractal Synapse' : 'Platfolio'}. Check Membership for the status of your roles after unlinking.</p></>}
+      <div className="method-actions">
+        <button type="button" className={link ? 'primary-action' : 'unlink-action'} disabled={busy} onClick={confirm}
+          aria-label={link ? undefined : 'Confirm unlink'}>{link ? `Continue with ${link}` : `Unlink ${providers[unlink!.provider]}`}</button>
+        <button type="button" className="text-button" disabled={busy} onClick={() => setReview(undefined)}>{link ? 'Back to Account' : inline ? 'Cancel' : `Keep ${providers[unlink!.provider]} linked`}</button>
+        {inline && <button type="button" className="text-button" disabled={busy} onClick={() => setInline(false)}>Review details</button>}
+      </div>
+      {error && <p role="alert">{error}</p>}
+    </section>;
+  return <div className="account-methods">
+    {!inline && confirmation}
+    {!review && conflict === 'focused' && failure}
+    <section className="account-panel" aria-labelledby="sign-in-methods">
+      <h2 id="sign-in-methods">Sign-in methods</h2>
+      <ul>{ordered.map((method) => {
+        const inUse = method.id === sessionIdentityId;
+        const canUnlink = editable && methods.length > 1 && !review && !focused;
+        return <li className="method-row" key={method.id}>
+          <div><strong>{providers[method.provider]}</strong>
+            <span className="method-caption">{displayName}{method.organizationLabel && ` · ${method.organizationLabel}`}</span>
+          </div>
+          <div className="method-controls">
+            {(inUse || !canUnlink) && <span className="method-state">{inUse ? 'In use' : focused && method.provider === 'teamseed' ? 'Available' : 'Connected'}</span>}
+            {canUnlink && <button id={`unlink-${method.id}`} type="button" className="text-button" aria-label={`Unlink ${providers[method.provider]}`}
+              onClick={(event) => openReview({ kind: 'unlink', method }, event.currentTarget.id)}>Unlink</button>}
+          </div>
+        </li>;
+      })}</ul>
+      {methods.length === 1 && !focused && <p className="method-caption">Keep one sign-in method connected so you can return to your account.
+        {protectionPath && <> <a href={protectionPath}>Review sign-in protection</a></>}</p>}
+      {editable && !protectedView && available.map((provider) => <div key={provider} className="method-row method-available">
+        <div><strong>{providers[provider]}</strong><span className="method-caption">{focused ? `Verify a ${providers[provider]} account to connect it.` : `Verify your ${providers[provider]} account to add it as a sign-in method.`}</span></div>
+        {focused ? <span className="method-state method-not-linked">Not linked</span>
+          : <button id={`link-${provider}`} className="text-button" type="button"
+            onClick={(event) => openReview({ kind: 'link', provider }, event.currentTarget.id)}>Link {providers[provider]}</button>}
+      </div>)}
+      {inline && confirmation}
+      {!review && conflict === 'inline' && <>{failure}<a className="method-help" href={recoveryPath}>Get help with account access</a></>}
+    </section>
+    {!review && conflict === 'focused' && <a className="method-help" href={recoveryPath}>Get help with account access</a>}
+  </div>;
 }

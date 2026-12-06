@@ -8,39 +8,71 @@ import { workspaceEntry } from './workspace-entry.ts';
 import type { Measure } from '../../../packages/progress/src/measures.ts';
 import { loadExactObservation, loadStrategyMeasures } from './progress-client.ts';
 import { observationCitation } from '../../../packages/contracts/src/observation-links.ts';
+import type { getProposal } from '../../../packages/governance/src/proposal-records.ts';
+import { proposalReviewPath } from '../../../packages/governance/src/proposal-records.ts';
 
-type Replacement = { proposalId: string; candidate: BookEdition; rationale: string; base: BookEdition | null };
+type Replacement = {
+  proposalId: string; candidate: BookEdition; rationale: string; base: BookEdition | null; deliberationPath?: string;
+  reviewNote?: { text: string; author: string; date: string }; saved?: BookEdition;
+};
 
 export async function loadDraftPage(request: Request, documentId?: string, replacement?: Replacement) {
-  const response = documentId
-    ? await fetchOperation(request, 'getDocument', { documentId })
-    : await fetchOperation(request, 'listDocuments', {}, new URLSearchParams({ limit: '1' }));
+  const session = await workspaceEntry(request, new URL(request.url));
   const csrf = csrfForRequest(request);
-  if (response.status === 401 || !csrf) {
+  if (session.redirect || !csrf) {
     const resume = documentId ? sitePath('document-revision', { documentId }) + new URL(request.url).search : sitePath('document-new');
     return { signIn: `${sitePath('sign-in')}?${new URLSearchParams({ continue: resume })}` };
   }
-  if (!response.ok) return { unavailable: true };
-  const detail: Detail | undefined = documentId ? await response.json() : undefined;
+  if (!session.account?.capabilities.includes('knowledge:draft')) return { unavailable: true };
   const parents = new URLSearchParams({ limit: '100' });
   parents.append('types', 'objective');
   parents.append('types', 'goal');
-  const [parentResponse, session] = await Promise.all([
-    fetchOperation(request, 'listDocuments', {}, parents), workspaceEntry(request, new URL(request.url)),
+  const [parentResponse, documentResponse] = await Promise.all([
+    fetchOperation(request, 'listDocuments', {}, parents),
+    documentId ? fetchOperation(request, 'getDocument', { documentId }) : null,
   ]);
-  if (!parentResponse.ok) return { unavailable: true };
+  if (!parentResponse.ok || (documentResponse && !documentResponse.ok)) return { unavailable: true };
+  const detail: Detail | undefined = documentResponse ? await documentResponse.json() : undefined;
   const parentPage: LibraryPage = await parentResponse.json();
   const governing = detail?.effectiveVersion ?? null;
+  const url = new URL(request.url);
+  const draftVersionId = url.searchParams.get('draftVersionId');
+  const proposalId = url.searchParams.get('proposalId');
+  let saved: BookEdition | undefined;
+  let savedBase: BookEdition | undefined;
+  let receipt: { reviewPath: string; reviewLink: string; candidate: BookEdition } | undefined;
   let measures: Measure[] = [];
   let initialRationale: string | undefined;
+  if (!replacement && documentId && (draftVersionId !== null || proposalId !== null)) {
+    if (!draftVersionId || proposalId === '') return { unavailable: true };
+    const read = await fetchOperation(request, 'getDocumentVersion', { documentId, versionId: draftVersionId });
+    if (!read.ok) return { unavailable: true };
+    saved = await read.json() as BookEdition;
+    if (saved.documentId !== documentId || saved.id !== draftVersionId || saved.authorId !== session.account?.participantId) return { unavailable: true };
+    if (proposalId) {
+      const proposalRead = await fetchOperation(request, 'getProposal', { proposalId }, new URLSearchParams({ candidateVersionId: draftVersionId }));
+      if (!proposalRead.ok) return { unavailable: true };
+      const { proposal, comparison }: Awaited<ReturnType<typeof getProposal>> = await proposalRead.json();
+      if (proposal.id !== proposalId || proposal.documentId !== documentId || comparison.candidateVersion.id !== draftVersionId
+        || (saved.status === 'draft' && (proposal.candidateVersionId !== draftVersionId || proposal.state === 'draft'))) return { unavailable: true };
+      const reviewPath = proposalReviewPath(proposalId, draftVersionId);
+      receipt = { reviewPath, reviewLink: new URL(reviewPath, url.origin).href, candidate: saved };
+      if (proposal.candidateVersionId === draftVersionId) initialRationale = proposal.rationale;
+    } else if (saved.status !== 'draft') return { unavailable: true };
+    if (saved.parentVersionId) {
+      const readBase = await fetchOperation(request, 'getDocumentVersion', { documentId, versionId: saved.parentVersionId });
+      if (!readBase.ok) return { unavailable: true };
+      savedBase = await readBase.json() as BookEdition;
+    }
+  }
   if (documentId && detail?.document.type === 'strategy') {
     const page = await loadStrategyMeasures(request, documentId);
     if (page.status !== 200 && page.status !== 403) return { unavailable: true };
     measures = page.items;
-    const search = new URL(request.url).searchParams;
+    const search = url.searchParams;
     const selectedMeasure = search.get('measureId');
     const selectedObservation = search.get('observationId');
-    if (!replacement && selectedMeasure && selectedObservation) {
+    if (!replacement && !saved && selectedMeasure && selectedObservation) {
       const measure = measures.find(({ id }) => id === selectedMeasure);
       const observation = measure ? await loadExactObservation(request, selectedMeasure, selectedObservation) : undefined;
       if (!measure || !observation) return { unavailable: true };
@@ -49,8 +81,10 @@ export async function loadDraftPage(request: Request, documentId?: string, repla
   }
 
   return { account: session.account, editor: {
-    current: replacement ? replacement.base ?? undefined : detail?.effectiveVersion ?? undefined,
-    candidate: replacement?.candidate, type: detail?.document.type, parentOptions: parentPage.items,
+    current: replacement ? replacement.base ?? undefined : saved ? savedBase : governing ?? undefined,
+    candidate: replacement?.candidate ?? saved, type: detail?.document.type, parentOptions: parentPage.items,
+    initialReceipt: receipt,
+    savedRebase: saved && !receipt && (governing?.id ?? null) !== saved.parentVersionId ? { governing } : undefined,
     measures,
     csrf, createPath: apiEndpoint('createDocument'), versionPath: apiEndpoint('createDocumentVersion'), documentPath: apiEndpoint('getDocument'),
     relatedRecordsPath: apiEndpoint('listDocuments'), exactDocumentPath: decodeURI(sitePath('document-version', {
@@ -59,9 +93,11 @@ export async function loadDraftPage(request: Request, documentId?: string, repla
     policySandbox: session.account?.capabilities.includes('policies:evaluate') ? apiEndpoint('evaluateVotingPolicy') : undefined,
     proposal: session.account?.capabilities.includes('proposals:draft') ? {
       createPath: apiEndpoint('createProposal'), initialRationale,
-      submitPath: !documentId && session.account.capabilities.includes('proposals:submit') ? apiEndpoint('sendProposalForReview') : undefined,
+      submitPath: !replacement && session.account.capabilities.includes('proposals:submit')
+        ? apiEndpoint('sendProposalForReview') : undefined,
       replacement: replacement && {
-        proposalId: replacement.proposalId, path: apiEndpoint('replaceProposalCandidate'), rationale: replacement.rationale,
+        proposalId: replacement.proposalId, path: apiEndpoint('replaceProposalCandidate'), rationale: replacement.rationale, saved: replacement.saved,
+        deliberationPath: replacement.deliberationPath, reviewNote: replacement.reviewNote,
         ...(governing?.id !== replacement.base?.id ? { rebase: { governing } } : {}),
       },
     } : undefined,

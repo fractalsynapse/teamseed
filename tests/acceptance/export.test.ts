@@ -21,6 +21,8 @@ test('selected exports replay, stream, and reopen the same complete artifact thr
   assert.deepEqual(await (await create([...ids].reverse())).json(), receipt);
   assert.equal((await create(ids.slice(0, 1))).status, 409);
   assert.equal(receipt.documentCount, 2);
+  assert.equal(receipt.selection, 'selected_documents');
+  assert.equal(receipt.origin, 'api');
 
   const snapshotResponse = await fetch(new URL(`/api/v1/knowledge-exports/${receipt.exportId}`, origin), { headers: authorization });
   assert.equal(snapshotResponse.status, 200);
@@ -56,9 +58,11 @@ test('the MCP export tool can select all approved books without a page limit', a
   try {
     await client.connect(transport);
     const tool = await client.callTool({ name: 'teamseed_export_knowledge', arguments: { idempotencyKey: randomUUID() } });
-    const data = tool.structuredContent as { ok: boolean; result: { documentCount: number; resourceUri: string; sha256: string } };
+    const data = tool.structuredContent as { ok: boolean; result: { documentCount: number; resourceUri: string; sha256: string; origin: string; selection: string } };
     assert.equal(data.ok, true);
     assert.ok(data.result.documentCount > 30);
+    assert.equal(data.result.origin, 'mcp');
+    assert.equal(data.result.selection, 'all_authorized');
     const resource = await client.readResource({ uri: data.result.resourceUri });
     const content = resource.contents[0];
     assert.ok('text' in content && typeof content.text === 'string');

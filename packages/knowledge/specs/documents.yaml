@@ -16,6 +16,7 @@ entries:
     operationId: getDocumentVersion
     result: The requested visible edition, its saved parent, and qualifying visible children.
     errors: An unknown or inaccessible book or edition produces the same unavailable result.
+    privateReview: Disclose draft review context only to the human author of a private replacement who can still read the original proposal and candidate.
   LibraryPage:
     operationId: listDocuments
     result: A title-ordered page of authorized cards with the relevant parent inside each card.
@@ -27,6 +28,7 @@ entries:
     operationId: createDocumentVersion
     result: Immutable candidate from the approved base, committed with its idempotency receipt.
     checks: Validate parent scope and edition pins. Resolve structured strategy targets and their linked wording together.
+    privateReview: Validate the exact proposal and prior candidate through the governance authorizer in the draft transaction. Preserve the immutable replacement context without changing the pinned candidate.
   VersionHistory:
     bindings: [listDocumentVersions, compareDocumentVersions]
     result: Authorized exact editions ordered newest first, or the selected comparison pair.

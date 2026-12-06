@@ -100,6 +100,9 @@ test('API and MCP reopen the same version-pinned goal update and find it through
   const saved = await response.json();
   assert.equal(saved.versionId, versionId);
   assert.equal(saved.documentType, 'goal');
+  assert.equal(saved.editionNumber, 1);
+  assert.equal(saved.documentTitle, 'Improve supplier participation');
+  assert.equal(saved.recordedVia, 'api');
   assert.equal(saved.actorId, 'sandbox-drafter');
   assert.equal(saved.sponsorId, null);
   assert.deepEqual(saved.evidence, payload.evidence);

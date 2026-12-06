@@ -26,4 +26,18 @@ interfaces:
     accountCheck: The source adapter records the latest check per workspace and participant independently of holdings. A completed verified check can return current with zero qualifying holdings. Sign-in alone leaves the account awaiting its first check.
     level: Evaluate deterministic local totals under fixture_membership_mapping_v1. This sample mapping carries no binding voting authority.
     retention: Equivalent or older attempts leave the saved result in place. A newer failed check advances check time and retains the verified snapshot.
+    affiliationAuthorization: The trusted Platfolio adapter records allow or revoke evidence per holding and participant through recordPlatfolioActivityAuthorization. Only a newer source check replaces it. An affiliation or former grant supplies no permission to read totals.
+    formerRepresentative: A browser session reads the independently authorized last verified snapshot for that former representative’s exact Platfolio holding. Restrict totals to the holding class and omit source evidence references.
     responses: Use the approved Membership and PlatfolioActivityStatus schemas in docs/openapi.yaml.
+memberOutcome:
+  reads: Resolve one immutable decision by membership and outcome IDs for the individual investor or verified current representative.
+  disclosure: Return the member-facing summary when supplied, without returning the private operator reason.
+  session: Keep affiliation-only holdings separate from current memberships, and return the latest readable investor decision link.
+
+managedInvitationReview:
+  organizationChoices: Verify a current organization affiliation source in this workspace before returning a name or issuing its investor invitation.
+  recipientLabel: Store the operator-entered display label separately from the recipient address. Expose the label only in managed operations.
+operatorMembershipReview:
+  affiliations: Return verified affiliations, active and former representation, and independent holdings of the same organization.
+  ballotImpact: Return only readable open ballots with the exact holding in the recorded opening snapshot.
+  admissionEvidence: Read an explicitly verified link to a binding decision through its existing authorization. The admissions source supplies the association.

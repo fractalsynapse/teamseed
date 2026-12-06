@@ -25,12 +25,15 @@ export type ProspectiveEdition = Edition & Projection & { publishedAt: null };
 export type PreviewSourceDetails = {
   path: string | null; effectiveAt: string | null;
   adoptionDecision: { id: string; path: string; decidedAt: string } | null;
+  decisionRecordedAt?: string;
+  adoptedPublicEdition?: { documentType: DocumentType; editionNumber: number; path: string };
 };
 export type SavedPublicationPreview = {
   id: string; source: PublicationSource; edition: ProspectiveEdition;
   digest: string; createdAt: string; expiresAt: string; canPublish: boolean; blockers: string[];
 };
-export type PublicationPreview = SavedPublicationPreview & { sourceDetails: PreviewSourceDetails; publication: PublishedRecord | null };
+export type PublicationPreview = SavedPublicationPreview & { sourceDetails: PreviewSourceDetails; publication: PublishedRecord | null;
+  publicSeriesState?: 'current' | 'earlier' };
 export type ExpiredPublicationPreview = Pick<PublicationPreview, 'id' | 'source' | 'expiresAt' | 'sourceDetails'> &
   Pick<ProspectiveEdition, 'title' | 'editionNumber' | 'slug' | 'editionPath'>;
 export type PublishedRecord = { id: string; source: PublicationSource; edition: PublicBook; state: 'published' | 'withdrawn' };

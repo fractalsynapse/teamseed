@@ -1,0 +1,37 @@
+---
+import type { workspaceSession } from '../../../workspace/src/plugin.ts';
+import MembershipActivity from './MembershipActivity.astro';
+import { classNames, membershipDate } from './membership-labels.ts';
+
+interface Props { items: Awaited<ReturnType<typeof workspaceSession>>['membershipAffiliations'] }
+const { items } = Astro.props;
+---
+{items.length > 0 && <section aria-labelledby="membership-affiliation-heading">
+  <h2 id="membership-affiliation-heading" class="visually-hidden">Organization affiliations</h2>
+  <ul>{items.map(({ class: chamber, organizationName, representationEndedAt, platfolioActivity, priorVoteReceipt }) => <li>
+    <header><h3>{classNames[chamber]}</h3><span>Active · Organization</span></header>
+    <dl class="identity-facts">
+      <div><dt>Membership holder</dt><dd>{organizationName}</dd></div>
+      <div><dt>Your role</dt><dd>Affiliation only</dd></div>
+      {representationEndedAt && <div><dt>Representation ended</dt><dd><time datetime={representationEndedAt}>{membershipDate(representationEndedAt)}</time></dd></div>}
+    </dl>
+    {platfolioActivity && <MembershipActivity activity={platfolioActivity} affiliation />}
+    {priorVoteReceipt && <footer><a class="secondary-action" href={priorVoteReceipt.path}>View your v{priorVoteReceipt.candidateNumber} vote receipt</a></footer>}
+  </li>)}</ul>
+</section>}
+
+<style>
+  .visually-hidden { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+  ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; list-style: none; padding: 0; margin: 0 0 16px; }
+  li { background: var(--surface); border: 1px solid var(--divider); border-radius: 8px; padding: clamp(15px, 2vw, 22px); }
+  li:only-child { grid-column: 1 / -1; }
+  header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 8px; border-bottom: 1px solid var(--divider); padding-bottom: 12px; }
+  h3 { margin: 0; }
+  header span { border-radius: 4px; padding: 4px 8px; background: var(--positive-tint); color: var(--primary); font-size: .8125rem; font-weight: 650; }
+  .identity-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+  dt { color: var(--secondary); font-size: .875rem; }
+  dd { margin: 4px 0 0; font-weight: 650; overflow-wrap: anywhere; }
+  footer { border-top: 1px solid var(--divider); padding-top: 16px; margin-top: 16px; }
+  footer a { font-size: .875rem; }
+  @media (max-width: 740px) { ul { grid-template-columns: 1fr; } }
+</style>

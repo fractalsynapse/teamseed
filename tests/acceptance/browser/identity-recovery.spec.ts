@@ -10,10 +10,13 @@ test('two existing participants verify provider control and an operator records 
   const operator = await browser.newPage({ baseURL });
   try {
     await signIn(secondary, '/work/account', 'customer');
+    const secondaryBefore = await (await secondary.request.get(apiEndpoint('getSession'))).json();
+    expect(secondaryBefore.memberships).toContainEqual(expect.objectContaining({ class: 'customer', state: 'active' }));
     await signIn(page, '/work/account', 'investor');
     const original = async () => (await page.request.get(apiEndpoint('getSession'))).json();
     const prior = await original();
     await page.getByRole('button', { name: 'Link Platfolio', exact: true }).click();
+    await page.getByRole('button', { name: 'Continue with Platfolio' }).click();
     await expect(page).toHaveURL(/\/realms\/platfolio-local\//);
     await submitProvider(page, 'customer');
     await expect(page.getByRole('heading', { name: 'Identity recovery' })).toBeVisible();
@@ -67,7 +70,8 @@ test('two existing participants verify provider control and an operator records 
     expect(primary.identityRecoveries).toContainEqual({ id, state: 'resolved', proofRequired: false });
     const after = await (await secondary.request.get(apiEndpoint('getSession'))).json();
     expect(after.participantId).toBe('customer-delegate');
-    expect(after.memberships.map(({ class: chamber }: { class: string }) => chamber)).toEqual(['customer']);
+    expect(after.memberships).toEqual(secondaryBefore.memberships);
+    expect(after.identities).toEqual(secondaryBefore.identities);
   } finally {
     await Promise.all([secondary.close(), operator.close()]);
   }

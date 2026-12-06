@@ -1,6 +1,10 @@
 title: Teamseed workspace service
 interfaces:
+  getSession:
+    input: Verified browser participant and current authority
+    affiliations: Compose source-authorized activity and the latest readable private receipt into the exact former holding. Read both in the account snapshot and keep the affiliation separate from current memberships and voting eligibility.
   getWorkHome:
+    candidate: Include the exact visible edition number on draft and review tasks. Show agent and sponsor attribution from the candidate provenance only after checking access.
     input: Verified participant and current authority
     result: Available personal work and newest exact resume path
     visibility: Apply team and record policy before selecting tasks.
@@ -13,5 +17,6 @@ interfaces:
   search:
     input: Verified participant, query, record kind, team, edition mode, and paging
     result: Authorized documents, proposals, decisions, and measures with record paths and state labels
+    resultMetadata: Exact readable document type, edition, candidate, effective date, team, or strategy and target edition as applicable.
     visibility: Match and paginate after applying record visibility. A hidden scope returns the same result as an unknown scope.
     edition: Apply the edition filter to document results. Other record kinds retain their own lifecycle.

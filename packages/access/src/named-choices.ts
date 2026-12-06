@@ -7,7 +7,7 @@ export type ChoiceQuery = PageInput & { q?: string };
 type Choice<T> = { id: string; name: string; item: T };
 
 export async function namedChoices<T>(db: Executor, actor: Principal, query: ChoiceQuery, scope: unknown[],
-  exactId: string | undefined, load: () => Promise<Choice<T>[]>) {
+  exactId: string | undefined, load: () => Promise<Choice<T>[]>, { emptyExact = false } = {}) {
   if (exactId !== undefined && (query.q !== undefined || query.cursor !== undefined || query.limit !== undefined)) {
     throw new OperationProblem(400, 'invalid_request', 'Use a name search or an exact ID.');
   }
@@ -16,6 +16,7 @@ export async function namedChoices<T>(db: Executor, actor: Principal, query: Cho
   const choices = new Map((await load()).map((choice) => [choice.id, choice]));
   if (exactId !== undefined) {
     const choice = choices.get(exactId);
+    if (!choice && emptyExact) return { items: [], nextCursor: null };
     if (!choice) throw unavailableRecord();
     return { items: [choice.item], nextCursor: null };
   }

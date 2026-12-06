@@ -1,29 +1,66 @@
 ---
 import WorkspaceLayout from './WorkspaceLayout.astro';
 import EditionChanges from './EditionChanges.astro';
+import type { readHistory } from '../../../knowledge/src/history.ts';
+import { membershipDate } from './membership-labels.ts';
 import type { BookEdition } from '../../../knowledge/src/projection.ts';
 import type { Measure } from '../../../progress/src/measures.ts';
+import { sitePath } from '../../../contracts/src/site.ts';
+import './book-actions.css';
 
 interface Props {
   base: BookEdition | null; candidate: BookEdition; measures?: Pick<Measure, 'id' | 'title' | 'unit' | 'path'>[];
-  displayName?: string; capabilities?: string[];
+  displayName?: string; capabilities?: string[]; documentType?: string; history?: Awaited<ReturnType<typeof readHistory>>;
 }
-const { base, candidate, measures, displayName, capabilities } = Astro.props;
+const { base, candidate, measures, displayName, capabilities, documentType, history } = Astro.props;
+const choices = history?.items.filter(({ number }) => number < candidate.number) ?? [];
+if (base && base.id !== candidate.id && !choices.some(({ id }) => id === base.id)) choices.unshift(base);
+const next = history?.nextCursor ? new URLSearchParams({ tab: 'changes', historyCursor: history.nextCursor,
+  ...(base ? { baseVersionId: base.id } : {}) }) : undefined;
+const status = candidate.status === 'in_force' ? 'In force' : candidate.status[0].toUpperCase() + candidate.status.slice(1);
 ---
 <WorkspaceLayout title={`Changes to ${candidate.title}`} {displayName} {capabilities}>
+  <a class="back" href={sitePath('knowledge')}>← Knowledge</a>
   <h1>{candidate.title}</h1>
-  <p>{base ? `Version ${base.number} to version ${candidate.number}` : `New document · Version ${candidate.number}`}</p>
-  <nav aria-label="Edition view"><a href={candidate.path}>Full document</a> <strong aria-current="page">Changes</strong></nav>
+  <p class="edition-label">{documentType && `${documentType} · `}Version {candidate.number} · {status}</p>
+  <nav class="book-actions" aria-label="Edition view"><a href={candidate.path}>Full document</a><strong aria-current="page">Changes</strong>
+    <a href={`${sitePath('document', { documentId: candidate.documentId })}?tab=versions`}>Versions</a>
+    {documentType === 'strategy' && capabilities?.includes('progress:read') && <a href={sitePath('strategy-progress', { documentId: candidate.documentId })}>Progress</a>}
+  </nav>
   <section class="change-sheet" aria-labelledby="change-heading">
-    <h2 id="change-heading">Document changes</h2>
-    <EditionChanges base={base} candidate={candidate} {measures} />
+    <h2 id="change-heading">{base ? `Changes from v${base.number} to v${candidate.number}` : 'Document changes'}</h2>
+    <EditionChanges base={base} candidate={candidate} {measures}>
+      <div slot="controls" class="source-editions">
+        {choices.length > 0 && <form action={candidate.path} class="compare-base">
+          <input type="hidden" name="tab" value="changes" />
+          <label>Compare with
+            <select name="baseVersionId" required>
+              {choices.map(({ id, number, effectiveAt, createdAt }) =>
+                <option value={id} selected={base?.id === id}>Version {number} · {membershipDate(effectiveAt ?? createdAt)}</option>)}
+            </select>
+          </label>
+          <button class="secondary-action" type="submit">Compare</button>
+        </form>}
+        {next && <a href={`${candidate.path}?${next}`}>More comparison editions</a>}
+        {base && <a href={base.path}>Read version {base.number}</a>}
+        <a href={candidate.path}>Read version {candidate.number}</a>
+        {candidate.decisionId && capabilities?.includes('decisions:read') && <a href={sitePath('decision', { decisionId: candidate.decisionId })}>View adoption decision</a>}
+      </div>
+    </EditionChanges>
   </section>
 </WorkspaceLayout>
 
 <style>
-  h1 { margin: 0 0 6px; font-size: clamp(2.25rem, 4.2vw, 3.75rem); letter-spacing: -.04em; }
+  .back { font-size: .875rem; font-weight: 650; }
+  h1 { margin: 16px 0 6px; font-size: clamp(2.25rem, 4.2vw, 3.75rem); letter-spacing: -.04em; }
   p { color: var(--secondary); }
-  nav { display: flex; gap: 14px; align-items: center; margin: 18px 0; }
+  .edition-label::first-letter { text-transform: uppercase; }
+  .source-editions { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 16px; padding-block: 8px 16px; font-size: .875rem; font-weight: 650; }
+  .compare-base { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; }
+  .compare-base label { display: grid; gap: 6px; }
+  .compare-base select { min-height: 44px; border: 1px solid var(--control-border); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; padding: 0 10px; }
+  .compare-base button { font: inherit; font-weight: 650; cursor: pointer; }
+  .source-editions > a { align-self: end; padding-block: 10px; }
   .change-sheet { background: var(--surface); border: 1px solid var(--divider); padding: clamp(16px, 2.2vw, 24px); border-radius: 10px; }
   .change-sheet h2 { margin-block: 0 8px; }
 </style>

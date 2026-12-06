@@ -8,6 +8,10 @@ operations:
   getPublicRecord:
     result: Current or exact edition with readable relationships and a goal criterion when applicable.
     errors: An unavailable edition or mismatched version returns the generic unavailable result.
+  previewPublicKnowledgeExport:
+    result: The cutoff, selected shelves, and exact edition manifest for the current public export selection.
+    consistency: Use the same shelf grouping and authorization as downloadPublicKnowledgeExport in a fresh read snapshot.
+    retention: The manifest is transient. A later download takes its own cutoff.
   downloadPublicKnowledgeExport:
     result: A UTF-8 Markdown attachment of whole current public books from all or selected document shelves.
     cutoff: A read-only repeatable-read snapshot covers book selection, exact citations, related links, and text.
@@ -18,7 +22,8 @@ operations:
   createPublicationPreview:
     result: The exact visitor projection, digest, expiry, authorized source metadata, and publication blockers for one operator.
   getPublicationPreview:
-    result: The reviewed projection and any still-published result of the preview.
+    result: The reviewed projection and any still-published result of the preview, classified as current or earlier in the same public snapshot.
+    adoptedEdition: Include a decision’s recorded time and the type and ordinal of an exact saved adopted link while the link remains publicly readable.
     recovery: Recheck the creator and current access to the exact source. An expired preview returns private recovery metadata with no digest or visitor content.
   publishEdition:
     result: An audited public edition after exact digest, source, address, audience, and effective-version checks.

@@ -10,7 +10,7 @@ const skip = process.env.TEAMSEED_ISOLATED_ACCEPTANCE !== '1';
 test('concurrent recovery requests reuse one case and resolution preserves both identities', { skip }, async () => {
   const pool = createPool();
   const workspaceId = `recovery_test_${randomUUID()}`;
-  const actor = (id: string): Principal => ({ id, workspaceId, kind: 'human', teamIds: [], capabilities: [] });
+  const actor = (id: string): Principal => ({ id, workspaceId, kind: 'human', teamIds: [], capabilities: id === 'operator' ? ['identity:admin'] : [] });
   const first = { id: `${workspaceId}_1`, participantId: `${workspaceId}_first` };
   const second = { id: `${workspaceId}_2`, participantId: `${workspaceId}_second` };
   const issuer = 'https://teamseed.example.invalid/realms/teamseed';
@@ -22,6 +22,7 @@ test('concurrent recovery requests reuse one case and resolution preserves both 
     id = cases[0];
     assert.equal(cases[1], id);
     const before = await getIdentityRecovery(pool, actor('operator'), id);
+    await assert.rejects(getIdentityRecovery(pool, actor('unrelated'), id), { status: 404 });
     assert.deepEqual(await accountRecoveries(pool, actor('unrelated')), []);
     assert.equal(before.state, 'proof_required');
     assert.deepEqual(before.impacts.find(({ kind }) => kind === 'ballot_eligibility_and_receipts'),

@@ -14,3 +14,7 @@ interfaces:
   effectiveAuthority:
     input: Base authority, active grants, current workspace, and role eligibility
     result: Current authority with whole-workspace and team-scoped capabilities recorded separately
+  getAuthorityDelegationOptions:
+    input: Authorized authority operator and optional authorized team
+    result: Sorted intersection of held capabilities and the selected scope's grant rules, reused on issuance
+    scopes: Proposal review grants require a named team. Publication management is delegated only at workspace scope.

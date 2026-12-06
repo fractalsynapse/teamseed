@@ -1,8 +1,14 @@
 title: Teamseed candidate discussion and argument visibility
+audit:
+  filters: Apply the authorized proposal, exact handoff candidate, or argument filter before selecting each page. Bind the cursor to that scope.
+  visibility: Record the original and resulting visibility together for a successful moderation. Preserve unknown prior visibility on old records.
+  source: Resolve the exact readable candidate and argument revision from the audited event's original discussion.
 baseline: ../../../docs/openapi.yaml
 interfaces:
   list:
     scope: Apply current workspace, book, candidate and grant policy before paging. A candidate must have been opened for discussion. Earlier opened candidates keep their discussion after replacement.
+    counts: Return authorized For and Against counts after candidate, search, and passage filtering and before stance and pagination.
+    authorLabel: Return the registered display name on visible arguments, visible revisions, and comments in visible threads.
     visibility: Restricted arguments are available only to authorized human moderators in the proposal scope. The same record policy applies to the agent read through MCP.
     order: Apply stance and text filters before ordering by revision upvotes descending, creation time ascending, and ID ascending. Bind the cursor to the exact candidate and filters.
   post:

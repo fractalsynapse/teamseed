@@ -7,11 +7,45 @@ import type { Principal } from '../src/principal.ts';
 import { acceptInvitation, createInvitation, getInvitation, revokeInvitation } from '../src/membership/invitations.ts';
 import { accountMemberships, listMemberships } from '../src/membership/memberships.ts';
 import { createRepresentation, listRepresentativeOptions, listRepresentations } from '../src/membership/representations.ts';
-import { recordPlatfolioActivity } from '../src/membership/activity.ts';
+import { authorizedAffiliationActivity, recordPlatfolioActivity, recordPlatfolioActivityAuthorization } from '../src/membership/activity.ts';
 
 const skip = process.env.TEAMSEED_ISOLATED_ACCEPTANCE !== '1';
 const operator: Principal = { id: 'governance-operator', workspaceId: supplierFixture().workspace, kind: 'human', teamIds: [], capabilities: ['membership:admin'] };
 const customer = { ...operator, id: 'customer-delegate', capabilities: ['account:read', 'account:write'] };
+
+test('a source activity authorization is specific to the holding and participant and a stale replay cannot restore it', { skip }, async () => {
+  const pool = createPool();
+  const db = await pool.connect();
+  const holding = 'mem_fixture_supplier';
+  const actor = { ...customer, id: 'source-authorization-test' };
+  const revokeAt = new Date(Date.now() - 1000).toISOString();
+  const grant = { participantId: actor.id, authorized: true, checkedAt: new Date(Date.now() - 2000).toISOString(), evidenceRef: 'source-grant' };
+  const read = () => authorizedAffiliationActivity(db, actor, [holding]);
+  try {
+    await db.query('BEGIN');
+    assert.equal((await read()).size, 0);
+    await recordPlatfolioActivityAuthorization(db, actor.workspaceId, 'mem_fixture_customer', grant);
+    await recordPlatfolioActivityAuthorization(db, actor.workspaceId, holding, { ...grant, participantId: 'other-source-participant' });
+    await recordPlatfolioActivityAuthorization(db, 'another-workspace', holding, grant);
+    assert.equal((await read()).size, 0);
+    await recordPlatfolioActivityAuthorization(db, actor.workspaceId, holding, grant);
+    await db.query(`UPDATE platfolio_membership_activity SET snapshot = jsonb_set(snapshot, '{netSpend}',
+      '[{"amount":"9999.00","currency":"USD"}]') WHERE membership_id = $1`, [holding]);
+    const activity = (await read()).get(holding);
+    assert.equal(activity?.asOf, '2026-12-04T14:10:00.000Z');
+    assert.equal(activity?.sync.state, 'delayed');
+    assert.equal(activity?.netSpend, null);
+    assert.deepEqual(activity?.netIncome, [{ amount: '6120.00', currency: 'USD' }]);
+    assert.equal((await authorizedAffiliationActivity(db, { ...actor, kind: 'agent' }, [holding])).size, 0);
+    await recordPlatfolioActivityAuthorization(db, actor.workspaceId, holding, { ...grant, authorized: false, checkedAt: revokeAt, evidenceRef: 'source-revocation' });
+    await recordPlatfolioActivityAuthorization(db, actor.workspaceId, holding, grant);
+    assert.equal((await read()).size, 0);
+  } finally {
+    await db.query('ROLLBACK');
+    db.release();
+    await pool.end();
+  }
+});
 
 test('investor invitations are hidden from other participants and reject expiry and revocation', { skip }, async () => {
   const pool = createPool();

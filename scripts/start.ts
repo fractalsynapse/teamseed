@@ -18,6 +18,8 @@ import { publicSitePlugin } from '../packages/publication/src/plugin.ts';
 import { progressPlugin } from '../packages/progress/src/plugin.ts';
 import { inquiryPlugin } from '../packages/inquiries/src/plugin.ts';
 import { governancePlugin } from '../packages/governance/src/plugin.ts';
+import { authorizeDraftReview } from '../packages/governance/src/draft-review.ts';
+import type { AuthorizeDraftReview } from '../packages/knowledge/src/draft-review.ts';
 import { readLocalConfig, type LocalConfig } from '../packages/runtime/src/local-config.ts';
 import { workspacePlugin } from '../packages/workspace/src/plugin.ts';
 import { membershipPlugin } from '../packages/access/src/membership/plugin.ts';
@@ -31,6 +33,7 @@ declare module 'cordis' {
     teamseedPool: Pool;
     teamseedOperations: Operations;
     teamseedPrincipals: SandboxPrincipals;
+    teamseedAuthorizeDraftReview: AuthorizeDraftReview;
   }
 }
 
@@ -54,6 +57,7 @@ const localServices = {
     ctx.provide('teamseedMounts', mounts);
     ctx.provide('teamseedPool', pool);
     ctx.provide('teamseedOperations', createOperations(loadContracts()));
+    ctx.provide('teamseedAuthorizeDraftReview', authorizeDraftReview);
     ctx.provide('teamseedPrincipals', createSandboxPrincipals(config, identity, createBrowserSessions(pool), workspaceId, pool));
     ctx.effect(() => mounts.register('/readyz', async (request) => {
       if (new URL(request.url).pathname !== '/readyz') return new Response(null, { status: 404 });

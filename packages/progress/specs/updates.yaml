@@ -10,3 +10,6 @@ authority:
 consistency:
   - Later adoptions and public publication changes leave the saved narrative and edition intact.
   - Equivalent writes replay the same record under current authority and a changed intent conflicts.
+attribution:
+  origin: Save the authoritative API or MCP channel on the first successful write and preserve it on replay. Omit the channel when older reports have no verified origin.
+  record: Show authorized reporter and sponsor display names and the title and number of the exact pinned edition.

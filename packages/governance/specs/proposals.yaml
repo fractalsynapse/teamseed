@@ -3,6 +3,7 @@ baseline: ../../../docs/openapi.yaml
 interfaces:
   listAndRead:
     access: Apply document visibility and proposal authority before paging. Private drafts are visible to the author and their current sponsor. Reviewers see submitted proposals and their review notes within their authority.
+    metadata: Return the exact readable candidate number, authorized document type, registered creator label, and linked ballot close and decision timestamps when those records are independently readable.
     exact: The review link names the proposed candidate. Check the candidate and revision before allowing a formal transition. Keep superseded candidates and their own review notes.
     history: Page visible candidate records newest first. Exact historical reads use the edition's recorded parent as their governing base and offer no transition actions. Only expose a returned comparison when the caller can read its exact returned edition.
   saveAndReplace:

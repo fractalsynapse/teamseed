@@ -16,6 +16,7 @@ export type Principal = {
   workspaceCapabilities?: string[];
   teamCapabilities?: Record<string, string[]>;
   csrfToken?: string;
+  sessionIdentityId?: string;
   grants?: GrantAuthority[];
   operationCapability?: string;
   legacyAuthorId?: string;
@@ -65,7 +66,7 @@ export function createSandboxPrincipals(config: LocalConfig, identity: LocalIden
       if (request.headers.has('authorization')) return grantFor(request, 'api');
       const session = await sessions.resolve(request.headers.get('cookie'));
       const principal = session ? await resolveHuman(session.participantId) : null;
-      return principal && session ? { ...principal, csrfToken: session.csrfToken } : null;
+      return principal && session ? { ...principal, csrfToken: session.csrfToken, sessionIdentityId: session.identityId } : null;
     },
     mcp: (request: Request) => grantFor(request, 'mcp'),
   };

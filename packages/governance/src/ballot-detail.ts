@@ -6,7 +6,7 @@ import { projectEdition } from '../../knowledge/src/projection.ts';
 import { inTransaction } from '../../runtime/src/postgres.ts';
 import { ballotById, ballotState, projectBallot } from './ballot-records.ts';
 import { freezeBallot, frozenSeats } from './ballot-snapshot.ts';
-import { participationSlots, type Choice } from './ballot-participation.ts';
+import { participationSlots, postOpeningRepresentations, type Choice } from './ballot-participation.ts';
 import { eligibleSeats, projectElectorate } from './electorate.ts';
 import { canWriteProposal, type Executor } from './proposal-records.ts';
 import { getVotingPolicy } from './voting-policy.ts';
@@ -36,6 +36,7 @@ export async function getBallot(pool: Pool, actor: Principal, id: string, at?: D
     const ballot = projectBallot(row, now);
     const current = ballot.state === 'cancelled' ? row : await freezeBallot(transaction, row, actor.workspaceId, policy.rules, now);
     const slots = await participationSlots(transaction, current, actor, policy.rules, now);
+    const postOpening = await postOpeningRepresentations(transaction, current, actor, policy.rules, now);
     const choices: Choice[] = ballot.state === 'open' && slots.some((slot) => slot.state === 'eligible')
       ? ['approve', 'reject', ...(policy.rules.allowAbstention ? ['abstain' as const] : [])] : [];
     const canManage = canWriteProposal(actor, book, 'ballots:manage');
@@ -44,6 +45,7 @@ export async function getBallot(pool: Pool, actor: Principal, id: string, at?: D
     const finalizationPreview = ballotState(current, now) === 'closed' && canWriteProposal(actor, book, 'ballots:finalize')
       ? await ballotTally(transaction, id, policy.rules) : undefined;
     return { ballot, candidate: projectEdition(snapshot, book, candidate), policy, slots, choices,
+      ...(postOpening && { postOpeningRepresentations: postOpening }),
       ...(electorate ? { electorate } : {}), ...(finalizationPreview ? { finalizationPreview } : {}) };
   });
 }

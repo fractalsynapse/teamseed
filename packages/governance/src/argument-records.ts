@@ -1,7 +1,7 @@
 import type { Principal } from '../../access/src/principal.ts';
 import { selectRecordAuthority } from '../../access/src/agent-grants.ts';
 import { scopedCapability } from '../../access/src/authority.ts';
-import { localAccounts } from '../../access/src/local-accounts.ts';
+import { localAccounts, participantName } from '../../access/src/local-accounts.ts';
 import { accountMemberships } from '../../access/src/membership/memberships.ts';
 import { membershipPage, scopedPageCursor, type ChamberClass, type PageInput } from '../../access/src/membership/records.ts';
 import { proposalDiscussionPath } from '../../contracts/src/site.ts';
@@ -84,8 +84,10 @@ export async function filterEvidence(db: Executor, actor: Principal, evidence: E
 }
 
 export function projectArgument(row: ArgumentRow, evidence = row.evidence, anchor = row.anchor) {
+  const authorLabel = row.visibility === 'visible' ? participantName(row.author_id) : undefined;
   return { id: row.id, proposalId: row.proposal_id, candidateVersionId: row.candidate_version_id, position: row.position,
     title: row.title, bodyMarkdown: row.body_markdown, evidence, authorId: row.author_id, authorClass: row.author_class,
+    ...(authorLabel && { authorLabel }),
     createdAt: row.created_at.toISOString(), argumentRevisionId: row.revision_id, revision: row.revision, revisedAt: row.revised_at.toISOString(),
     upvoteCount: row.upvote_count, ...(anchor ? { anchor } : {}),
     path: `${proposalDiscussionPath(row.proposal_id, row.candidate_version_id)}&${new URLSearchParams({ argumentId: row.id, argumentRevisionId: row.revision_id })}` };
@@ -159,18 +161,29 @@ export async function listArguments(db: Executor, actor: Principal, proposalId: 
   const { limit, cursor } = await scopedPageCursor<ArgumentCursor>(db, actor, input,
     ['ranked-arguments', proposalId, candidate, moderator, actor.grants ?? [], input.position ?? null, query, input.sectionId ?? null, sourceIds]);
   const after = input.cursor ? cursor.decode(input.cursor) : undefined;
-  const { rows } = await db.query<ArgumentRow>(`WITH filtered AS (${argumentSelect()} WHERE a.proposal_id = $1 AND a.candidate_version_id = $2
-    AND ($3::boolean OR a.visibility = 'visible') AND ($4::text IS NULL OR a.position = $4)
-    AND ($5::text IS NULL OR strpos(lower(r.title || E'\\n' || r.body_markdown || E'\\n' || a.author_id), $5) > 0 OR a.author_id = ANY($6::text[]))
-    AND ($7::text IS NULL OR (a.anchor ->> 'versionId' = ANY($8::text[]) AND a.anchor ->> 'sectionId' = $7)))
-    SELECT * FROM filtered WHERE $9::int IS NULL OR (-upvote_count, created_at, id COLLATE "C") > (-$9, $10::timestamptz, $11::text COLLATE "C")
-    ORDER BY upvote_count DESC, created_at ASC, id COLLATE "C" ASC LIMIT $12`,
+  const { rows: results } = await db.query<ArgumentRow & { support_count: number; oppose_count: number }>(
+    `WITH filtered AS (${argumentSelect()} WHERE a.proposal_id = $1 AND a.candidate_version_id = $2
+      AND ($3::boolean OR a.visibility = 'visible')
+      AND ($5::text IS NULL OR strpos(lower(r.title || E'\\n' || r.body_markdown || E'\\n' || a.author_id), $5) > 0
+        OR (a.visibility = 'visible' AND a.author_id = ANY($6::text[])))
+      AND ($7::text IS NULL OR (a.anchor ->> 'versionId' = ANY($8::text[]) AND a.anchor ->> 'sectionId' = $7))),
+    counts AS (SELECT
+      (count(*) FILTER (WHERE position = 'support'))::int AS support_count,
+      (count(*) FILTER (WHERE position = 'oppose'))::int AS oppose_count FROM filtered),
+    ranked AS (SELECT * FROM filtered WHERE ($4::text IS NULL OR position = $4)
+      AND ($9::int IS NULL OR (-upvote_count, created_at, id COLLATE "C") > (-$9, $10::timestamptz, $11::text COLLATE "C"))
+      ORDER BY upvote_count DESC, created_at ASC, id COLLATE "C" ASC LIMIT $12)
+    SELECT ranked.*, counts.* FROM counts LEFT JOIN ranked ON true
+    ORDER BY ranked.upvote_count DESC, ranked.created_at ASC, ranked.id COLLATE "C" ASC`,
   [proposalId, candidate, moderator, input.position ?? null, query, authors, input.sectionId ?? null, sourceIds,
     after?.upvotes ?? null, after?.date ?? null, after?.id ?? null, limit + 1]);
+  const rows = results.filter(({ id }) => id !== null);
+  const [counts] = results;
   const entries = rows.slice(0, limit);
   const books = entries.some(({ evidence, anchor }) => evidence.length || anchor)
     ? await readBooks(db, { ...actor, operationCapability: 'knowledge:read' }, new Date()) : undefined;
   const last = entries.at(-1);
   return { items: await Promise.all(entries.map((row) => visibleArgument(db, actor, row, book.id, books))),
+    positionCounts: { support: counts.support_count, oppose: counts.oppose_count },
     nextCursor: rows.length > limit && last ? cursor.encode({ id: last.id, upvotes: last.upvote_count, date: last.cursor_date }) : null };
 }

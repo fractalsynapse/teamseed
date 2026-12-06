@@ -1,7 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react';
 
-export type NamedOption = { id: string; label: string; versionId?: string; path?: string };
-type OptionResponse = { items: ({ id: string; title: string; effectiveVersionId?: string | null; path?: string } | { id: string; displayName: string })[]; nextCursor: string | null };
+export type NamedOption = { id: string; label: string; versionId?: string; editionNumber?: number; path?: string };
+type OptionResponse = {
+  items: ({ id: string; title: string; effectiveVersionId?: string | null; listedEdition?: { versionId: string; number: number }; path?: string }
+    | { id: string; displayName: string } | { id: string; name: string })[];
+  nextCursor: string | null;
+};
 
 export function NamedPicker({ name, label, endpoint, selected, placeholder, allowClear = false, submitFilter = false, resetOnSelect = false, onSelect }: {
   name: string; label: string; endpoint: string; selected?: NamedOption; placeholder: string;
@@ -21,6 +25,8 @@ export function NamedPicker({ name, label, endpoint, selected, placeholder, allo
   const [retry, setRetry] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
+  const labelCounts = new Map<string, number>();
+  for (const { label: itemLabel } of items) labelCounts.set(itemLabel, (labelCounts.get(itemLabel) ?? 0) + 1);
 
   useEffect(() => {
     if (!open) return;
@@ -37,8 +43,9 @@ export function NamedPicker({ name, label, endpoint, selected, placeholder, allo
         const page: OptionResponse = await response.json();
         if (abort.signal.aborted) return;
         const options = page.items.map((item) => 'title' in item
-          ? { id: item.id, label: item.title, versionId: item.effectiveVersionId ?? undefined, path: item.path }
-          : { id: item.id, label: item.displayName });
+          ? { id: item.id, label: item.title, versionId: item.effectiveVersionId ?? undefined, path: item.path,
+            ...(item.listedEdition && item.listedEdition.versionId === item.effectiveVersionId ? { editionNumber: item.listedEdition.number } : {}) }
+          : { id: item.id, label: 'displayName' in item ? item.displayName : item.name });
         setItems((current) => cursor ? [...current, ...options] : options);
         setNext(page.nextCursor);
       } catch {
@@ -124,7 +131,9 @@ export function NamedPicker({ name, label, endpoint, selected, placeholder, allo
         }} />
       <ul aria-label={`${label} options`}>
         {allowClear && <li><button type="button" onClick={() => choose()}>{placeholder}</button></li>}
-        {items.map((option) => <li key={option.id}><button type="button" onClick={() => choose(option)}>{option.label}</button></li>)}
+        {items.map((option) => <li key={option.id}><button type="button" onClick={() => choose(option)}>{option.label}
+          {(labelCounts.get(option.label) ?? 0) > 1 && <small>{option.id}</small>}
+        </button></li>)}
       </ul>
       {error ? <p role="alert">Names are unavailable. <button type="button" onClick={() => setRetry(retry + 1)}>Retry</button></p> :
         loading ? <p role="status">Loading options…</p> : items.length === 0 ? <p role="status">No matching options.</p> : null}
