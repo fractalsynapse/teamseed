@@ -7,7 +7,9 @@ import { signIn } from './sign-in.ts';
 
 test('a member follows progress into the current measure and its strategy edition', async ({ page }) => {
   await signIn(page, '/work/progress');
+  await page.goto('/work/progress?strategyId=doc_without_measures');
   await expect(page.getByRole('heading', { name: 'Progress', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Application review time' })).toBeVisible();
   await page.getByRole('main').getByRole('link', { name: 'Measures', exact: true }).click();
   await page.getByRole('link', { name: 'Application review time' }).click();
   await expect(page.getByRole('heading', { name: 'Application review time', exact: true })).toBeVisible();

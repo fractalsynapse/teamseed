@@ -40,7 +40,7 @@ const previewLink = sitePath('publication-preview', { previewId: 'preview-placeh
   <h1 class="publication-heading">Publications</h1>
   {withdrawal?.withdrawnAt && !choosing ? <section class="preview-status ready" role="status">
     <div><h2>{publicEditionLabel(withdrawal.edition.editionNumber) ?? 'Public edition'} withdrawn.</h2>
-      <p>Recorded <time datetime={withdrawal.withdrawnAt}>{withdrawal.withdrawnAt}</time>. The exact public link is unavailable.</p></div>
+      <p>Recorded <time datetime={withdrawal.withdrawnAt}>{membershipTime(withdrawal.withdrawnAt)}</time>. The exact public link is unavailable.</p></div>
     <a class="secondary-action" href={publicationSourcePath(withdrawal.source)}>{withdrawal.source.kind === 'document' ? 'Open official edition' : 'Open official decision'}</a>
   </section> : priority ? <div class="publication-priority">
     <ParticipationPriority title={`${priority.edition.title} v${priority.edition.number} is ready for public review`}

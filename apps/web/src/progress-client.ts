@@ -20,11 +20,11 @@ export async function loadStrategyMeasures(request: Request, strategyId: string)
   }
 }
 
-export async function loadMeasureCollection(request: Request, url: URL) {
+export async function loadMeasureCollection(request: Request, url: URL, section: 'progress' | 'measures') {
   const entry = await workspaceEntry(request, url);
   if (entry.redirect || !entry.account?.capabilities.includes('progress:read')) return { entry };
   const query = new URLSearchParams();
-  for (const key of ['strategyId', 'cursor']) {
+  for (const key of section === 'measures' ? ['strategyId', 'cursor'] : ['cursor']) {
     const value = url.searchParams.get(key);
     if (value) query.set(key, value);
   }

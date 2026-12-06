@@ -67,6 +67,7 @@ const summary = response.ok ? (await response.json()).summary : corporateSummary
   .governance-flow { color: var(--surface); background: linear-gradient(130deg, #172e24, #204131); border-radius: 12px; padding: clamp(20px, 4vw, 48px); margin-bottom: 24px; }
   .governance-flow h3 { font-size: 1.5rem; }
   .feedback { padding: 16px; border: 1px solid #7ca793; border-radius: 6px; background: #254738; }
+  @media (min-width: 761px) { .home-hero { padding-block: clamp(38px, 4vw, 56px); } }
   @media (max-width: 760px) {
     .home-hero, .stakeholder-row { grid-template-columns: minmax(0, 1fr); }
     .home-hero { row-gap: 28px; }

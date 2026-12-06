@@ -56,10 +56,42 @@ test('the grant editor shows record scope and usable controls on compact and wid
     .toHaveAttribute('href', '/work/knowledge/doc_supplier_onboarding');
   await expect(page.getByRole('region', { name: 'Review access' })).toContainText('Supplier onboarding');
   await expect(page.getByLabel('Read documents')).toBeChecked();
-  await expect(page.getByLabel('Expires in your local time')).toBeVisible();
+  const expiry = '2090-12-12T17:00';
+  await page.getByLabel('Expires in your local time').fill(expiry);
+  const reviewedExpiry = page.getByRole('region', { name: 'Review access' }).locator('time');
+  await expect(reviewedExpiry).toHaveAttribute('datetime', expiry);
+  await expect(reviewedExpiry).toContainText('2090');
+  expect(await page.getByRole('navigation', { name: 'Account' }).evaluate((nav) => nav.scrollWidth <= nav.clientWidth)).toBe(true);
   await page.goto('/work/account/agents?documentId=doc_missing_scope');
   await expect(page.getByText('The requested document is unavailable.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Create grant' })).toBeDisabled();
+});
+
+test('a saved grant links a readable draft-only document to its exact edition', async ({ page }) => {
+  await signIn(page, '/work/account');
+  const csrf = await page.locator('input[name="csrf"]').inputValue();
+  async function post(operation: string, data: object, path: Record<string, string> = {}) {
+    const response = await page.request.post(expandPath(apiEndpoint(operation), path), {
+      data, headers: { 'Idempotency-Key': randomUUID(), 'X-CSRF-Token': csrf },
+    });
+    expect(response.ok()).toBe(true);
+    return response.json();
+  }
+  const title = `Draft scope ${randomUUID()}`;
+  const book = await post('createDocument', { title, type: 'guide' });
+  const edition = await post('createDocumentVersion', { baseVersionId: null, title, summary: 'Draft scope fixture.',
+    bodyMarkdown: '## Scope\n\nThis draft has no effective edition.', links: [] }, { documentId: book.id });
+  const grant = await post('createAgentGrant', { agentId: 'sponsored-drafter', scopes: ['knowledge:read'], targetIds: [book.id],
+    expiresAt: new Date(Date.now() + 120_000).toISOString() });
+  try {
+    await page.goto('/work/account/agents');
+    const link = page.getByRole('region', { name: 'Active grants' }).getByRole('link', { name: title, exact: true });
+    await expect(link).toHaveAttribute('href', edition.path);
+    await link.click();
+    await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+  } finally {
+    await post('revokeAgentGrant', { expectedRevision: grant.revision, reason: 'Draft scope acceptance is complete.' }, { grantId: grant.id });
+  }
 });
 
 test('the sponsor’s grant controls the same exact record on the live API and MCP and can be revoked', async ({ page, isMobile }) => {

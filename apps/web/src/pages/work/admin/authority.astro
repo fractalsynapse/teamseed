@@ -55,7 +55,7 @@ const choices = Object.entries(fields).filter(([capability]) => account.capabili
   <section class="authority-panel">
     <h2>Human authority grants</h2>
     <p>These grants cover Teamseed work. Manage organization representatives under <a href={sitePath('admin-memberships')}>Memberships</a>.</p>
-    <details><summary class="primary-action">Add grant</summary>
+    <details class="authority-add"><summary class="primary-action">Add grant</summary>
       <h3>Add authority grant</h3>
       <RecordCommand client:load endpoint={apiEndpoint('createAuthorityGrant')} csrf={csrf} next={`${path}?saved=1`}
         fields={[{ name: 'participantId', label: 'Participant', kind: 'lookup', endpoint: `${optionPath}?purpose=grant` }, { name: 'teamId', label: 'Scope', kind: 'select', required: false,
@@ -77,7 +77,7 @@ const choices = Object.entries(fields).filter(([capability]) => account.capabili
 </WorkspaceLayout>
 
 <style>
-  .authority-panel { background: var(--surface); border: 1px solid var(--divider); border-radius: 10px; padding: clamp(16px, 2.5vw, 24px); }
+  .authority-panel { --panel-inset: clamp(16px, 2.5vw, 24px); position: relative; background: var(--surface); border: 1px solid var(--divider); border-radius: 10px; padding: var(--panel-inset); }
   .authority-panel h2 { margin-top: 0; }
   .authority-panel :global(.record-command) { max-width: 540px; }
   .authority-panel ul { list-style: none; padding: 0; }
@@ -85,4 +85,8 @@ const choices = Object.entries(fields).filter(([capability]) => account.capabili
   .authority-panel li p { margin: 4px 0; color: var(--secondary); }
   summary { padding: 8px 0; color: var(--link); cursor: pointer; }
   summary.primary-action { width: fit-content; padding: 8px 14px; color: var(--on-primary); }
+  @media (min-width: 760px) {
+    .authority-panel > h2, .authority-panel > p:first-of-type { padding-inline-end: 8rem; }
+    .authority-add > summary { position: absolute; inset-block-start: var(--panel-inset); inset-inline-end: var(--panel-inset); }
+  }
 </style>

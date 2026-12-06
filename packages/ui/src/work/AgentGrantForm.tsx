@@ -17,13 +17,16 @@ export function AgentGrantForm({ endpoint, documentsEndpoint, path, csrf, capabi
   const options = agentPermissions.filter(({ id }) => capabilities.includes(id));
   const recordIds = targets.map(({ id }) => id);
   const teamName = teams.find(({ id }) => id === team)?.name;
+  const expiry = new Date(expires);
+  const expiryLabel = Number.isFinite(expiry.getTime())
+    ? new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(expiry)
+    : 'Choose an expiry';
 
   function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const timestamp = new Date(expires);
-    if (!Number.isFinite(timestamp.getTime()) || timestamp <= new Date()) return setExpiryError('Choose a future grant expiry.');
+    if (!Number.isFinite(expiry.getTime()) || expiry <= new Date()) return setExpiryError('Choose a future grant expiry.');
     setExpiryError('');
-    void submit<{ id: string }>(endpoint, { agentId: 'sponsored-drafter', scopes: permissions, expiresAt: timestamp.toISOString(),
+    void submit<{ id: string }>(endpoint, { agentId: 'sponsored-drafter', scopes: permissions, expiresAt: expiry.toISOString(),
       ...(scope === 'records' ? { targetIds: recordIds } : { teamId: team }) }, (grant) => {
       window.location.assign(`${path}?${new URLSearchParams({ grant: grant.id })}`);
     });
@@ -31,8 +34,10 @@ export function AgentGrantForm({ endpoint, documentsEndpoint, path, csrf, capabi
 
   return <form className="record-command agent-grant-form" onSubmit={send}>
     <div className="grant-fields">
-    <label>Agent ID<input readOnly value="sponsored-drafter" /></label>
-    <label>Expires in your local time<input type="datetime-local" required value={expires} onChange={(event) => setExpires(event.target.value)} /></label>
+    <div className="grant-identity">
+      <label>Agent ID<input readOnly value="sponsored-drafter" /></label>
+      <label>Expires in your local time<input type="datetime-local" required value={expires} onChange={(event) => setExpires(event.target.value)} /></label>
+    </div>
     <fieldset><legend>Scope</legend>
       <label className="check-option"><input type="radio" name="scope" checked={scope === 'records'} onChange={() => setScope('records')} />Specific records</label>
       {teams.length > 0 && <label className="check-option"><input type="radio" name="scope" checked={scope === 'team'} onChange={() => setScope('team')} />Team</label>}
@@ -53,12 +58,13 @@ export function AgentGrantForm({ endpoint, documentsEndpoint, path, csrf, capabi
       <input type="checkbox" checked={permissions.includes(id)} onChange={(event) => setPermissions(event.target.checked ? [...permissions, id] : permissions.filter((item) => item !== id))} />{label}
     </label>)}</fieldset>
     {(error || expiryError) && <p role="alert">{error || expiryError}</p>}
-    <button className="primary-action" type="submit" disabled={busy || !permissions.length || (scope === 'records' ? !recordIds.length : !team)}>Create grant</button>
     </div>
     <section className="grant-review" aria-label="Review access"><h3>Review access</h3><dl>
       <div><dt>Agent</dt><dd>sponsored-drafter</dd></div><div><dt>Sponsor</dt><dd>{sponsor}</dd></div>
       <div><dt>Access</dt><dd>{scope === 'team' ? teamName ?? 'Choose a team' : targets.map(({ label }) => label).join(' · ') || 'Choose documents'}</dd></div>
+      <div><dt>Expires (local time)</dt><dd>{expires ? <time dateTime={expires}>{expiryLabel}</time> : expiryLabel}</dd></div>
       <div><dt>Permissions</dt><dd>{options.filter(({ id }) => permissions.includes(id)).map(({ label }) => label).join(' · ') || 'Choose permissions'}</dd></div>
     </dl></section>
+    <button className="primary-action" type="submit" disabled={busy || !permissions.length || (scope === 'records' ? !recordIds.length : !team)}>Create grant</button>
   </form>;
 }
