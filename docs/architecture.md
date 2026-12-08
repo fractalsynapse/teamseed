@@ -109,6 +109,12 @@ Teamseed’s app origin and optional external reader origin come from the deploy
 
 The bundled Keycloak adapter reconciles the saved name with the realm display name. The neutral realm is installed by default. Enable the Fractal Synapse fixture or compatibility profile explicitly when its broker and corporate routes apply. [Keycloak realm administration](https://www.keycloak.org/docs-api/latest/rest-api/index.html#_realm_admin_resource) · [Local run profiles](local-development.md#start-and-inspect-the-stack)
 
+### Chambers, enrollment, and admission
+
+Access owns the workspace chamber registry, verified invitations, admission evidence, and representative grants. The Keycloak delivery plugin reads a durable outbox for first-account verification. Membership admission uses the rule saved with the pending holding. Where that rule requires a governance decision, verify the exact decision through Governance’s authorized reader in the membership transaction. Give an organization representative authority only through a separate verified grant. [Chamber and admission specification](../packages/access/specs/chamber-registry.yaml) · [Phase 2 workflows](workflows.md#custom-chambers-and-admission-for-review)
+
+Serialize chamber archival with invitations and membership changes that could create blockers, and with adoption of a policy that references the chamber. Knowledge stores chamber names on each policy edition as saved. Governance resolves the ballot’s opening labels from chamber revisions at the same instant as the frozen electorate and carries them through receipts and tallies. Current registry labels can change independently of saved evidence. [Phase 2 migration inventory](split-phase-2-review.md#phase-2-data-migration-inventory)
+
 ## Durable state and exact records
 
 Start with one transactional record-store adapter behind the package interfaces. Add an immutable streaming artifact adapter with workspace export. Feature packages own the persistence rules and migrations for their records. Use one transaction boundary for related writes across feature services. Search, notices, and dashboards are projections of those records. Build them from the same authority rules so a link, snippet, count, or history row follows visibility of the underlying record. [First adapter decisions](#implementation-decisions)

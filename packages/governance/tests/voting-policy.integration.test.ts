@@ -38,3 +38,34 @@ test('sample evaluation retries preserve the same outcome without writing a poli
     await pool.end();
   }
 });
+
+test('both voting models use custom chamber names and archive invalidates new use', async () => {
+  if (process.env.TEAMSEED_ISOLATED_ACCEPTANCE !== '1') throw new Error('Run in the isolated Compose project.');
+  const { createChamber, updateChamber } = await import('../../access/src/membership/chamber-registry.ts');
+  const { chamberLabelsAt } = await import('../../access/src/membership/chamber-labels.ts');
+  const pool = createPool();
+  const fixture = supplierFixture();
+  const operator: Principal = { id: 'governance-operator', workspaceId: fixture.workspace, kind: 'human', teamIds: [],
+    capabilities: ['policies:read', 'policies:evaluate', 'authority:admin'] };
+  const before = new Date('2026-12-07T14:00:00Z');
+  const after = new Date('2026-12-07T15:00:00Z');
+  try {
+    const created = await createChamber(pool, operator, { name: 'Cold chain partners', admissionMode: 'administrator_review' }, randomUUID(), before);
+    const base = fixture.documents.votingPolicy.rules;
+    const classes = [...base.chambers, { ...base.chambers[0], class: created.class }];
+    const ballots = classes.map(entry => ({ class: entry.class, eligibleSlots: 0, castSlots: 0, eligibleWeight: '0',
+      approve: '0', reject: '0', abstain: '0' }));
+    const renamed = await updateChamber(pool, operator, created.id, { expectedRevision: 1, name: 'Distribution partners' }, randomUUID(), after);
+    assert.deepEqual(await chamberLabelsAt(pool, operator.workspaceId, [created.class], before), [{ class: created.class, name: created.name }]);
+    const weighted = { method: 'weighted_class_share' as const, classWeights: classes.map(entry => ({ class: entry.class, weight: '1' })),
+      approval: base.chambers[0].approval, requireAllClassQuorums: true };
+    const consent = { method: 'chamber_consent' as const, requiredClasses: classes.map(entry => entry.class) };
+    for (const aggregation of [weighted, consent]) {
+      const result = await evaluateVotingPolicy(pool, operator, { rules: { ...base, chambers: classes, aggregation }, chambers: ballots }, randomUUID());
+      assert.equal(result.outcome, 'no_quorum');
+      assert.equal(result.classTallies.find(entry => entry.class === created.class)?.chamberName, renamed.name);
+    }
+    await updateChamber(pool, operator, created.id, { expectedRevision: 2, state: 'archived' }, randomUUID());
+    await assert.rejects(evaluateVotingPolicy(pool, operator, { rules: { ...base, chambers: classes, aggregation: consent }, chambers: ballots }, randomUUID()), { status: 422 });
+  } finally { await pool.end(); }
+});

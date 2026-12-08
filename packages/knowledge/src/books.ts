@@ -4,6 +4,7 @@ import { unavailableRecord } from '../../runtime/src/problem.ts';
 import { selectRecordAuthority } from '../../access/src/agent-grants.ts';
 import { canReadProposalReview } from '../../access/src/authority.ts';
 import type { VotingRules } from '../../contracts/src/voting-rules.ts';
+import type { ChamberLabel } from '../../access/src/membership/chamber-labels.ts';
 
 export type DocumentType = 'purpose' | 'objective' | 'goal' | 'bylaw' | 'strategy' | 'policy' | 'guide' | 'report';
 export type { MeasureTarget } from '../../contracts/src/measure-target.ts';
@@ -43,6 +44,7 @@ export type Edition = {
   participant_visible: boolean;
   created_at: string;
   content: EditionContent;
+  chamber_labels?: ChamberLabel[] | null;
   effectiveAt: Date | null;
   decisionId: string | null;
 };

@@ -11,6 +11,7 @@ function projectPolicy(snapshot: BookSnapshot, edition: Edition) {
     : edition.effectiveAt ? 'historical' as const : 'sandbox' as const;
   return { id: edition.id, documentId: edition.document_id, title: edition.content.title,
     state, rules: edition.content.votingRules!,
+    ...(edition.chamber_labels && { chamberLabels: edition.chamber_labels }),
     path: sitePath('document-version', { documentId: edition.document_id, versionId: edition.id }) };
 }
 

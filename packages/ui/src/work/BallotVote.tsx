@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import type { getBallot } from '../../../governance/src/ballot-detail.ts';
 import type { Choice, getVoteReceipt } from '../../../governance/src/ballot-participation.ts';
-import { classNames, membershipDeadline } from './membership-labels.ts';
+import { chamberLabel, membershipDeadline } from './membership-labels.ts';
 import { useBrowserOperation } from './useBrowserOperation.ts';
 
 type Detail = Awaited<ReturnType<typeof getBallot>>;
@@ -13,7 +13,8 @@ export function ReceiptFacts({ receipt, link, capacity, candidate, mode, candida
   mode?: Detail['ballot']['mode']; candidatePath?: string; linkLabel?: string;
 }) {
   const candidateLabel = candidate && `${candidate.title} · v${candidate.number}`;
-  const capacityLabel = capacity && `${classNames[capacity.class]} chamber${capacity.representedName ? ` · ${capacity.representedName}` : ''}`;
+  const chamber = receipt.class ?? capacity?.class;
+  const capacityLabel = chamber && `${chamberLabel(chamber, receipt.chamberName ?? capacity?.chamberName, true)}${capacity?.representedName ? ` · ${capacity.representedName}` : ''}`;
   return <div className="vote-receipt">
     <h2>Vote received</h2>
     <p>{mode === 'sandbox' ? 'Your vote was recorded for this sandbox ballot.' : candidate ? `Your vote on v${candidate.number} was recorded.` : 'Your vote was recorded.'}</p>
@@ -58,7 +59,7 @@ export function BallotVote({ detail, endpoint, csrf, receipts }: { detail: Detai
       const slot = detail.slots.find(({ id }) => id === entry.participationId);
       return <div role={index >= receipts.length ? 'status' : undefined} key={entry.id}>
         <ReceiptFacts receipt={entry} link candidate={detail.candidate} candidatePath={detail.candidate.path} mode={detail.ballot.mode}
-          capacity={slot} linkLabel={confirmed.length > 1 && slot ? `Open ${classNames[slot.class].toLowerCase()} vote receipt` : undefined} />
+          capacity={slot} linkLabel={confirmed.length > 1 && slot ? `Open ${chamberLabel(slot.class, slot.chamberName).toLowerCase()} vote receipt` : undefined} />
       </div>;
     })}
     {active.length > 0 ? <form className="record-command" onSubmit={cast}>
@@ -68,14 +69,14 @@ export function BallotVote({ detail, endpoint, csrf, receipts }: { detail: Detai
           ? 'You have one vote on this ballot. Choose the capacity you want to use.'
           : 'Choose an eligible capacity to cast a vote in that chamber.'}</p>}
         <div className="capacity-options">{active.map((slot) => {
-          const chamberLabel = `${classNames[slot.class]} chamber`;
+          const capacityChamber = chamberLabel(slot.class, slot.chamberName, true);
           const share = shares.find((item) => item.class === slot.class);
           const capital = detail.policy.rules.chambers.some((chamber) => chamber.class === slot.class && chamber.weightBy === 'eligible_capital_interest');
           const weight = `${slot.weight} ${capital ? 'voting weight' : slot.weight === '1' ? 'vote' : 'votes'}`;
           const chamberShare = share && total > 0 && new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 2 }).format(Number(share.weight) / total);
           const consent = aggregation.method === 'chamber_consent' && aggregation.requiredClasses.includes(slot.class);
           return singleCapacity ? <div className="capacity" key={slot.id}>
-            <span className="capacity-heading"><strong>{chamberLabel}</strong><small>Eligible</small></span>
+            <span className="capacity-heading"><strong>{capacityChamber}</strong><small>Eligible</small></span>
             <p>{slot.representedName ? `Representing ${slot.representedName}` : 'Individual membership'}</p>
             <dl className="capacity-facts">
               <div><dt>Your weight in this chamber</dt><dd>{weight}</dd></div>
@@ -84,7 +85,7 @@ export function BallotVote({ detail, endpoint, csrf, receipts }: { detail: Detai
             {consent && <p>Consent from this chamber is required</p>}
           </div>
             : <label className="capacity" key={slot.id}><input type="radio" name="capacity" checked={capacity === slot.id}
-              onChange={() => setCapacity(slot.id)} /><span><strong>{chamberLabel}</strong>
+              onChange={() => setCapacity(slot.id)} /><span><strong>{capacityChamber}</strong>
                 <span>{`${slot.representedName ?? 'Individual membership'} · ${weight} within chamber`}</span>
                 {chamberShare && <span>{`Chamber share of the combined result · ${chamberShare}`}</span>}
                 {consent && <span>Consent from this chamber is required</span>}

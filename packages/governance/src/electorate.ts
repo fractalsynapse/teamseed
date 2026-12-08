@@ -8,11 +8,11 @@ export type EligibleSeat = { membershipId: string; class: ChamberClass; represen
 export async function eligibleSeats(db: Executor, workspaceId: string, rules: VotingRules, at: Date): Promise<EligibleSeat[]> {
   const { rows } = await db.query<EligibleMember>(`SELECT m.id, m.class, org.name AS organization_name,
     CASE WHEN m.organization_id IS NULL THEN ARRAY[m.participant_id] ELSE ARRAY(
-      SELECT DISTINCT r.participant_id FROM membership_representations r JOIN verified_organization_roles v
+      SELECT DISTINCT r.participant_id FROM membership_representations r JOIN organization_affiliation_evidence v
         ON v.organization_id = r.organization_id AND v.participant_id = r.participant_id
       WHERE r.membership_id = m.id AND r.organization_id = m.organization_id
         AND r.created_at <= $2 AND (r.revoked_at IS NULL OR r.revoked_at > $2)
-        AND v.verified_at <= $2 AND (v.revoked_at IS NULL OR v.revoked_at > $2)
+        AND v.verified_source = m.source AND v.verified_at <= $2 AND (v.revoked_at IS NULL OR v.revoked_at > $2)
       ORDER BY r.participant_id) END AS participants,
     (SELECT weight::text FROM membership_capital_interests interest WHERE interest.membership_id = m.id
       AND interest.effective_at <= $2 ORDER BY interest.effective_at DESC LIMIT 1) AS capital_weight

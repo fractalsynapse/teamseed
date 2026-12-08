@@ -3,6 +3,7 @@ import WorkspaceLayout from '../../../../../../packages/ui/src/work/WorkspaceLay
 import ParticipationPriority from '../../../../../../packages/ui/src/work/ParticipationPriority.astro';
 import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
 import type { listMemberships } from '../../../../../../packages/access/src/membership/memberships.ts';
+import type { WebLocals } from '../../../server.ts';
 import { fetchOperation } from '../../../api-client.ts';
 import { workspaceEntry } from '../../../workspace-entry.ts';
 
@@ -11,6 +12,7 @@ const entry = await workspaceEntry(Astro.request, Astro.url);
 if (entry.redirect) return Astro.redirect(entry.redirect);
 if (!entry.account) return Astro.rewrite('/404');
 const { account } = entry;
+const legacy = (Astro.locals as WebLocals).fractalSynapseCompatibility !== false;
 const sections = [
   { title: 'Memberships', id: 'admin-memberships', capability: 'membership:admin', caption: 'Review membership sources, admission decisions, and representatives.' },
   { title: 'Authority', id: 'admin-authority', capability: 'authority:admin', caption: 'Review and delegate specific permissions for people and teams.' },
@@ -22,12 +24,15 @@ const sections = [
 const visible = sections.filter((section) => account.capabilities.includes(section.capability));
 if (account.capabilities.includes('authority:admin')) {
   const settings = await fetchOperation(Astro.request, 'getOrganizationSettings').catch(() => undefined);
-  if (settings?.ok) visible.push({ title: 'Organization settings', id: 'admin-organization', capability: 'authority:admin', caption: 'Set the cooperative name and public reader.' });
+  if (settings?.ok) {
+    visible.push({ title: 'Organization settings', id: 'admin-organization', capability: 'authority:admin', caption: 'Set the cooperative name and public reader.' });
+    visible.push({ title: 'Chambers', id: 'admin-chambers', capability: 'authority:admin', caption: 'Configure chamber names, admission rules, and archival.' });
+  }
 }
 if (!visible.length) return Astro.rewrite('/404');
 let pending: Awaited<ReturnType<typeof listMemberships>>['items'][number] | undefined;
 if (account.capabilities.includes('membership:admin')) {
-  const query = new URLSearchParams({ class: 'investor', state: 'pending', order: 'oldest_pending', limit: '1' });
+  const query = new URLSearchParams({ ...(legacy && { class: 'investor' }), state: 'pending', order: 'oldest_pending', limit: '1' });
   const response = await fetchOperation(Astro.request, 'listMemberships', {}, query).catch(() => undefined);
   if (response?.ok) {
     const queue: Awaited<ReturnType<typeof listMemberships>> = await response.json();
@@ -39,8 +44,8 @@ if (account.capabilities.includes('membership:admin')) {
   <h1 class="admin-index-title">Administration</h1>
   <p class="summary">Manage memberships, access, and governance operations.</p>
   {pending && <div class="admission-priority">
-    <ParticipationPriority title="Investor admission to review" path={sitePath('admin-member', { membershipId: pending.id })} action="Review membership" layout="directory" arrow>
-      <p>{pending.holderDisplayName} · Pending admission</p>
+    <ParticipationPriority title={legacy ? 'Investor admission to review' : 'Admission to review'} path={sitePath('admin-member', { membershipId: pending.id })} action="Review membership" layout="directory" arrow>
+      <p>{pending.holderDisplayName}{!legacy && pending.chamberName && ` · ${pending.chamberName}`} · Pending admission</p>
     </ParticipationPriority>
   </div>}
   <nav aria-label="Cooperative administration">

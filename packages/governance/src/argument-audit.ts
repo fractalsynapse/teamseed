@@ -12,7 +12,7 @@ export type AuditRow = { id: string; target_kind: WorkEvent['target']['kind'] | 
   actor_id: string; sponsor_id: string | null; event: string; result: string; recorded_at: Date; reason: string | null;
   document_id: string | null; proposal: ProposalRow | null; label: string | null; restricted: boolean;
   target_participant: string | null; target_sponsor: string | null; target_team: string | null;
-  publication_slug: string | null; publication_withdrawn: boolean;
+  publication_slug: string | null; publication_withdrawn: boolean; chamber_name: string | null;
   argument_id: string | null; candidate_version_id: string | null; previous_visibility: Visibility | null; discussion_opened: boolean };
 type AuditFilter = PageInput & { proposalId?: string; candidateVersionId?: string; argumentId?: string };
 
@@ -56,19 +56,21 @@ export async function listAuditEvents(db: Executor, actor: Principal, input: Aud
         SELECT m.id, m.target_kind, m.target_id, m.argument_revision_id AS version_id, m.actor_id, NULL::text AS sponsor_id, m.recorded_at, m.reason,
           m.target_kind || '.visibility_changed' AS event, m.visibility AS result, p.document_id, p.id AS proposal_id,
           r.title AS argument_title, a.visibility = 'restricted' AS restricted,
-          a.id AS argument_id, a.candidate_version_id, m.previous_visibility, c.discussion_opened_at IS NOT NULL AS discussion_opened
+          a.id AS argument_id, a.candidate_version_id, m.previous_visibility, c.discussion_opened_at IS NOT NULL AS discussion_opened,
+          CASE WHEN m.target_kind = 'argument_comment' THEN comment.author_chamber_name ELSE a.author_chamber_name END AS chamber_name
         FROM moderation m JOIN proposal_argument_revisions r ON r.id = m.argument_revision_id
         JOIN proposal_arguments a ON a.id = r.argument_id JOIN proposals p ON p.id = a.proposal_id
         JOIN proposal_candidates c ON c.proposal_id = p.id AND c.version_id = a.candidate_version_id
+        LEFT JOIN proposal_argument_comments comment ON m.target_kind = 'argument_comment' AND comment.id = m.target_id
         WHERE p.workspace_id = $1 AND p.document_id = ANY($2::text[])
         UNION ALL
         SELECT e.id, 'publication', p.id, p.version_id, e.actor_id, NULL, e.recorded_at, e.reason, 'publication.' || e.operation, e.operation,
-          NULL, NULL, NULL, false, NULL, NULL, NULL, false
+          NULL, NULL, NULL, false, NULL, NULL, NULL, false, NULL
         FROM publication_audit e JOIN publications p ON p.id = e.publication_id WHERE p.workspace_id = $1 AND $5::boolean
         UNION ALL
         SELECT w.id, w.target_kind, w.target_id, w.version_id, w.actor_id, w.sponsor_id, w.occurred_at, NULL, w.event, w.result,
           w.document_id, CASE WHEN w.target_kind = 'proposal' THEN w.target_id ELSE b.proposal_id END, NULL, false,
-          NULL, CASE WHEN w.target_kind IN ('proposal','ballot','decision') THEN w.version_id END, NULL, false
+          NULL, CASE WHEN w.target_kind IN ('proposal','ballot','decision') THEN w.version_id END, NULL, false, w.chamber_name
         FROM work_events w
         LEFT JOIN governance_decisions d ON w.target_kind = 'decision' AND d.id = w.target_id
         LEFT JOIN ballots b ON b.id = (CASE WHEN w.target_kind = 'ballot' THEN w.target_id ELSE d.ballot_id END)
@@ -106,10 +108,15 @@ export async function listAuditEvents(db: Executor, actor: Principal, input: Aud
       LEFT JOIN identity_connections connection ON e.target_kind = 'identity_connection' AND connection.id = e.target_id AND connection.workspace_id = $1
       ORDER BY e.recorded_at DESC, e.id COLLATE "C" DESC`,
     [actor.workspaceId, bookIds, after, limit, publicationScope, proposalId ?? null, candidateVersionId ?? null, argumentId ?? null]);
-    return rows.map((row) => ({ id: row.id, event: row.event, result: row.result,
+    return rows.map((row) => {
+      const document = row.document_id ? books.books.get(row.document_id) : undefined;
+      const mayReadChamber = !row.argument_id || (document && canWriteProposal(actor, document, 'arguments:moderate'));
+      return { id: row.id, event: row.event, result: row.result,
       target: { kind: row.target_kind, id: row.target_id, ...(row.version_id ? { versionId: row.version_id } : {}) },
       actorId: row.actor_id, ...(row.reason ? { reason: row.reason } : {}),
       onBehalfOfId: row.sponsor_id, occurredAt: row.recorded_at.toISOString(),
-      ...(row.previous_visibility && { previousVisibility: row.previous_visibility }), ...auditLabels(actor, books, row) }));
+      ...(row.chamber_name && mayReadChamber && { chamberName: row.chamber_name }),
+      ...(row.previous_visibility && { previousVisibility: row.previous_visibility }), ...auditLabels(actor, books, row) };
+    });
   });
 }

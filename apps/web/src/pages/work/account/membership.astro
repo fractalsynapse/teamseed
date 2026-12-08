@@ -4,9 +4,10 @@ import AccountNav from '../../../../../../packages/ui/src/work/AccountNav.astro'
 import MemberRecordRows from '../../../../../../packages/ui/src/work/MemberRecordRows.astro';
 import MembershipAffiliations from '../../../../../../packages/ui/src/work/MembershipAffiliations.astro';
 import ParticipationPriority from '../../../../../../packages/ui/src/work/ParticipationPriority.astro';
+import { CopyText } from '../../../../../../packages/ui/src/work/CopyCitation.tsx';
 import '../../../../../../packages/ui/src/work/record-facts.css';
 import type { getMembershipOutcome } from '../../../../../../packages/access/src/membership/outcomes.ts';
-import { classNames, membershipDate, membershipDeadline } from '../../../../../../packages/ui/src/work/membership-labels.ts';
+import { chamberLabel, membershipDate, membershipDeadline } from '../../../../../../packages/ui/src/work/membership-labels.ts';
 import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
 import { projects } from '../../../../../../packages/publication/src/corporate.ts';
 import { chamberPath } from '../../../../../../packages/governance/src/chambers.ts';
@@ -30,6 +31,9 @@ if (outcomeId || membershipId) {
 }
 const capacities = Object.fromEntries(account.membershipParticipation.map(({ membershipId, capacity }) => [membershipId, capacity]));
 const outcomes = Object.fromEntries(account.membershipOutcomeLinks.map(({ membershipId, path }) => [membershipId, path]));
+const legacy = Astro.locals.fractalSynapseCompatibility !== false;
+const outcomeHolding = outcome && account.memberships.find(holding => holding.id === outcome?.membershipId);
+const managedOutcome = outcome && (!legacy || outcomeHolding?.source === 'teamseed_invitation');
 const endedAffiliation = account.membershipAffiliations.find(({ representationEndedAt }) => representationEndedAt);
 
 const investments = account.memberships.filter(({ class: chamber }) => chamber === 'investor');
@@ -38,7 +42,9 @@ const investor = investments.find(({ state }) => state === 'active') ?? investme
 const investorOnly = investor && account.memberships.every(({ class: chamber, state }) => chamber === 'investor' || state !== 'active');
 const sync = account.platfolioActivity;
 const membershipOrder = { customer: 0, supplier: 1, employee: 2, investor: 3 };
-const displayedMemberships = account.memberships.toSorted((a, b) => membershipOrder[a.class] - membershipOrder[b.class]);
+const managedPending = account.memberships.filter(holding => holding.source === 'teamseed_invitation' && holding.state === 'pending');
+const displayedMemberships = account.memberships.filter(holding => !managedPending.includes(holding)).toSorted((a, b) =>
+  (membershipOrder[a.class as keyof typeof membershipOrder] ?? 4) - (membershipOrder[b.class as keyof typeof membershipOrder] ?? 4));
 const pairAffiliation = account.membershipAffiliations.length === 1 && Boolean(endedAffiliation?.platfolioActivity?.asOf)
   && displayedMemberships.length === 2 && displayedMemberships[1].class === 'employee';
 const hasActiveMembership = account.memberships.some(({ state }) => state === 'active');
@@ -59,21 +65,34 @@ const labels = {
 <WorkspaceLayout title="Membership" displayName={account.displayName} capabilities={account.capabilities} {limited}>
   <header class="membership-heading">
     <h1>Membership</h1>
-    {!limited && !delayed && !investorOnly && !endedAffiliation && <p class="membership-intro">See your active roles and the activity behind your Platfolio membership.</p>}
+    {!legacy ? <p class="membership-intro">Your holdings, organization affiliations, and outcomes.</p>
+      : !limited && !delayed && !investorOnly && !endedAffiliation && <p class="membership-intro">See your active roles and the activity behind your Platfolio membership.</p>}
   </header>
   <AccountNav agents={account.capabilities.includes('agents:manage')} {limited} />
   {outcome && <section class="sync-check" aria-labelledby="membership-decision-heading">
-    <h2 id="membership-decision-heading">Investor membership decision</h2>
+    <h2 id="membership-decision-heading">{managedOutcome ? 'Admission outcome' : 'Investor membership decision'}</h2>
     <dl class="record-facts">
-      <div><dt>Decision</dt><dd>{{ admit: 'Admitted', decline: 'Declined', revoke: 'Revoked' }[outcome.decision]}</dd></div>
-      <div><dt>Recorded</dt><dd><time datetime={outcome.recordedAt}>{membershipDate(outcome.recordedAt)}</time></dd></div>
+      {managedOutcome && outcome.chamberName && <div><dt>Membership</dt><dd>{outcomeHolding?.organizationName && `${outcomeHolding.organizationName} · `}{outcome.chamberName}</dd></div>}
+      <div><dt>{managedOutcome ? 'Outcome' : 'Decision'}</dt><dd>{{ admit: 'Admitted', decline: 'Declined', revoke: 'Revoked' }[outcome.decision]}</dd></div>
+      <div><dt>Recorded</dt><dd><time datetime={outcome.recordedAt}>{managedOutcome ? membershipDeadline(outcome.recordedAt)
+        : membershipDate(outcome.recordedAt)}</time></dd></div>
     </dl>
     {outcome.memberSummary && <p>{outcome.memberSummary}</p>}
+    {managedOutcome && <CopyText client:load text={outcome.path} label="Copy exact outcome link" confirmation="Outcome link copied." resolveLocalPath />}
     <a href={membershipPath}>Back to membership <span aria-hidden="true">→</span></a>
   </section>}
   {!outcome && <>
+  {managedPending.map(holding => <section class="sync-check" aria-label="Pending managed membership">
+    <h2>{holding.organizationName ?? account.displayName}</h2>
+    <dl class="record-facts">
+      <div><dt>Chamber</dt><dd>{chamberLabel(holding.class, holding.chamberName)}</dd></div>
+      <div><dt>Membership status</dt><dd>Pending admission</dd></div>
+      {holding.organizationId && <div><dt>Affiliation</dt><dd>Verified</dd></div>}
+    </dl>
+    <p>The membership administrator will record the cooperative’s decision.{holding.organizationId && ' Your representative authority is reviewed separately.'}</p>
+  </section>)}
   {endedAffiliation && <section class="admission attention representation-status" aria-label="Representation status">
-    <div><h2>{classNames[endedAffiliation.class]} representation changed</h2>
+    <div><h2>{chamberLabel(endedAffiliation.class)} representation changed</h2>
       <p>You still belong to {endedAffiliation.organizationName}. Your representation of this membership has ended.</p></div>
   </section>}
   {awaiting && <section class="admission" aria-label="Admission status">
@@ -119,14 +138,14 @@ const labels = {
   </section>}
   <div class:list={['membership-panels', { 'paired-affiliation': pairAffiliation }]}>
     <MembershipAffiliations items={account.membershipAffiliations} />
-    {((!firstSync && !checkedWithoutMembership) || displayedMemberships.length > 0) && <MemberRecordRows heading={delayed ? 'Last verified activity' : 'Your memberships'}
+    {((managedPending.length === 0 && !firstSync && !checkedWithoutMembership) || displayedMemberships.length > 0) && <MemberRecordRows heading={delayed ? 'Last verified activity' : 'Your memberships'}
       items={displayedMemberships} ownName={account.displayName} {capacities} outcomes={activeAdmission ? {} : outcomes}
       membershipFacts={Boolean(endedAffiliation)} details delayed={delayed} chambers={canReadChambers && !activeAdmission} />}
-    {!firstSync && !checkedWithoutMembership && !delayed && !endedAffiliation && investments.length === 0 && <p class="investor-interest">Interested in investing? <a href={sitePath('investor-inquiries')}>Learn about investor membership <span aria-hidden="true">→</span></a></p>}
+    {legacy && !firstSync && !checkedWithoutMembership && !delayed && !endedAffiliation && investments.length === 0 && <p class="investor-interest">Interested in investing? <a href={sitePath('investor-inquiries')}>Learn about investor membership <span aria-hidden="true">→</span></a></p>}
   </div>
   <div class="membership-links">
     {activeAdmission && admissionDecision && <a href={admissionDecision}>Read admission decision</a>}
-    <a href={sitePath('invitations')}>View investor invitations</a>
+    <a href={sitePath('invitations')}>{legacy ? 'View investor invitations' : 'View invitations'}</a>
   </div>
   </>}
 </WorkspaceLayout>

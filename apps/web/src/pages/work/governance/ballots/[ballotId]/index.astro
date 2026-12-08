@@ -9,7 +9,7 @@ import { BallotVote } from '../../../../../../../../packages/ui/src/work/BallotV
 import CandidateSummary from '../../../../../../../../packages/ui/src/work/CandidateSummary.astro';
 import { compareSections } from '../../../../../../../../packages/ui/src/work/book-sections.ts';
 import { ballotLabels } from '../../../../../../../../packages/ui/src/work/voting-labels.ts';
-import { classNames, membershipDate, membershipDeadline, membershipShortDate } from '../../../../../../../../packages/ui/src/work/membership-labels.ts';
+import { chamberLabel, membershipDate, membershipDeadline, membershipShortDate } from '../../../../../../../../packages/ui/src/work/membership-labels.ts';
 import '../../../../../../../../packages/ui/src/work/proposals.css';
 import '../../../../../../../../packages/ui/src/work/record-command.css';
 import '../../../../../../../../packages/ui/src/work/record-facts.css';
@@ -60,12 +60,13 @@ const receiptPath = receipts.find(Boolean)?.path;
 const allowedReceipts = new Set(receipts.flatMap((receipt) => receipt ? [receipt.id] : []));
 const votingDetail = { ...detail, slots: detail.slots.map((slot) =>
   slot.receiptId && !allowedReceipts.has(slot.receiptId) ? { ...slot, receiptId: null, state: 'unavailable' as const } : slot) };
-const belowQuorum = matchingDecision?.classTallies?.filter(({ quorumMet }) => !quorumMet).map(({ class: chamber }) => classNames[chamber]) ?? [];
+const belowQuorum = matchingDecision?.classTallies?.filter(({ quorumMet }) => !quorumMet)
+  .map(row => chamberLabel(row.class, row.chamberName, true)) ?? [];
 const decisionSummary = !matchingDecision ? 'Voting has ended.'
   : matchingDecision.outcome === 'adopted' ? matchingDecision.mode === 'sandbox' ? `The sandbox vote approved version ${candidate.number}.`
     : `Version ${candidate.number} was adopted${matchingDecision.effectiveAt
       ? ` and ${Date.parse(matchingDecision.effectiveAt) <= (visualReferenceTime()?.getTime() ?? Date.now()) ? 'took' : 'takes'} effect ${membershipDate(matchingDecision.effectiveAt)}` : ''}.`
-  : matchingDecision.outcome === 'no_quorum' ? belowQuorum.length === 1 ? `The ${belowQuorum[0]} chamber fell short of quorum.` : 'The ballot did not reach quorum.'
+  : matchingDecision.outcome === 'no_quorum' ? belowQuorum.length === 1 ? `The ${belowQuorum[0]} fell short of quorum.` : 'The ballot did not reach quorum.'
   : policy.rules.aggregation.method === 'weighted_class_share' ? 'The weighted approval rate fell below the adoption threshold.'
     : 'The ballot did not receive the required chamber consent.';
 const lateRepresentations = detail.postOpeningRepresentations ?? [];
@@ -78,7 +79,7 @@ const lifecycle = {
     : [`Voting starts ${membershipShortDate(ballot.opensAt)}`, `Voting opens on ${membershipDeadline(ballot.opensAt)}. Eligibility is determined when voting opens.`],
   open: managing ? ['Voting is open', `Closes ${membershipDeadline(ballot.closesAt)}`]
     : lateOnly ? ['You can read this ballot', lateRepresentations.length === 1
-      ? `Your ${lateRepresentations[0].organizationName} ${classNames[lateRepresentations[0].class]} authorization began after this ballot opened. This ballot uses its opening eligibility snapshot.`
+      ? `Your ${lateRepresentations[0].organizationName} ${chamberLabel(lateRepresentations[0].class, lateRepresentations[0].chamberName)} authorization began after this ballot opened. This ballot uses its opening eligibility snapshot.`
       : 'Your current authorizations began after this ballot opened. This ballot uses its opening eligibility snapshot.']
     : !voter ? ['View-only ballot', 'Voting is limited to members with an eligible slot in its opening snapshot.'] : undefined,
   closed: ['Voting closed', 'The governance operator will review the frozen tally before the decision is recorded.'],
@@ -121,7 +122,7 @@ const lifecycle = {
     <header class="representation-heading"><h2>{candidate.title} v{candidate.number}</h2>{lateOnly && <span class="proposal-status">View only</span>}</header>
     {lateRepresentations.map((holding) => <dl class="record-facts representation-facts">
       <div><dt>Organization</dt><dd>{holding.organizationName}</dd></div>
-      <div><dt>Chamber</dt><dd>{classNames[holding.class]}</dd></div>
+      <div><dt>Chamber</dt><dd>{chamberLabel(holding.class, holding.chamberName)}</dd></div>
       <div><dt>Voting opened</dt><dd><time datetime={ballot.opensAt}>{membershipDeadline(ballot.opensAt)}</time></dd></div>
       <div><dt>Authorized</dt><dd><time datetime={holding.grantedAt}>{membershipDeadline(holding.grantedAt)}</time></dd></div>
     </dl>)}
@@ -155,7 +156,7 @@ const lifecycle = {
       <BallotVote client:load detail={votingDetail} endpoint={bind('castVote')} {csrf} receipts={receipts.filter((receipt) => !!receipt)} />
       {decisionPath && <a href={decisionPath}>Read the decision</a>}
     </section>}
-    {!managing && <div class="policy" id="how-votes-count"><VotingPolicySummary title="How votes count" rules={policy.rules}
+    {!managing && <div class="policy" id="how-votes-count"><VotingPolicySummary title="How votes count" rules={policy.rules} chamberLabels={policy.chamberLabels}
       stateLabel={policyLabel} exactPath={policy.path} sandbox={ballot.mode === 'sandbox'} compact editorial /></div>}
     {!managing && electorate && <ElectorateSummary {electorate} />}
   </div>}

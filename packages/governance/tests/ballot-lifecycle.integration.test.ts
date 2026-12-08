@@ -264,7 +264,7 @@ type Pool = ReturnType<typeof createPool>;
 
 async function addRepresentative(pool: Pool, workspace: string, identity: string, since: Date) {
   const organization = `supplier_${workspace}`;
-  await pool.query('INSERT INTO verified_organization_roles (organization_id, participant_id, evidence_ref, verified_at) VALUES ($1,$2,$3,$4)',
+  await pool.query("INSERT INTO verified_organization_roles (organization_id, participant_id, evidence_ref, verified_at, verified_source) VALUES ($1,$2,$3,$4,'platfolio')",
     [organization, identity, 'verified fixture', since]);
   await pool.query(`INSERT INTO membership_representations (id, membership_id, organization_id, participant_id, created_by, reason, created_at)
     VALUES ($1,$2,$3,$4,'fixture','Verified fixture',$5)`, [randomUUID(), `supplier_membership_${workspace}`, organization, identity, since]);
@@ -309,6 +309,7 @@ async function votingScenario() {
   }
   await pool.query(`INSERT INTO workspaces (id, name) VALUES ($1, 'Acceptance cooperative')`, [workspace]);
   await pool.query('INSERT INTO library_cursor_keys (workspace_id) VALUES ($1)', [workspace]);
+  await pool.query('SELECT initialize_legacy_chambers($1)', [workspace]);
   const policy = await seedBook('Cooperative voting policy', 'policy', { votingRules: rules });
   await pool.query('INSERT INTO cooperative_voting_policies (workspace_id, document_id) VALUES ($1,$2)', [workspace, policy.documentId]);
   const organization = `supplier_${workspace}`;
@@ -335,3 +336,76 @@ async function approveAll(scenario: Awaited<ReturnType<typeof votingScenario>>, 
       randomUUID(), scenario.afterOpen);
   }
 }
+
+test('a lazily opened ballot keeps its opening chamber name while its policy keeps its saved name', async () => {
+  const { getManagedChamber, updateChamber } = await import('../../access/src/membership/chamber-registry.ts');
+  const scenario = await votingScenario();
+  const { pool, operator, policy, propose, input, before, opening, afterOpen, closing, member } = scenario;
+  operator.capabilities.push('authority:admin');
+  try {
+    const proposal = await propose('Opening labels test');
+    const ballot = await openBallot(pool, operator, proposal.id, input(proposal.candidateVersionId!, policy.id), randomUUID(), before);
+    const original = await getManagedChamber(pool, operator, 'chamber_supplier', before);
+    await updateChamber(pool, operator, original.id, { name: 'Opening suppliers', expectedRevision: original.revision }, randomUUID(),
+      new Date(opening.getTime() - 500));
+    await updateChamber(pool, operator, original.id, { name: 'Current suppliers', expectedRevision: original.revision + 1 }, randomUUID(),
+      new Date(opening.getTime() + 500));
+    const detail = await getBallot(pool, operator, ballot.id, afterOpen);
+    assert.equal(detail.policy.chamberLabels?.find(entry => entry.class === 'supplier')?.name, 'Supplier chamber');
+    assert.equal(detail.electorate?.classes.find(entry => entry.class === 'supplier')?.chamberName, 'Opening suppliers');
+    const voter = member('supplier-rep');
+    const eligible = (await getBallot(pool, voter, ballot.id, afterOpen)).slots.find(slot => slot.class === 'supplier');
+    assert.ok(eligible);
+    const result = await castVote(pool, voter, ballot.id, { candidateVersionId: ballot.candidateVersionId,
+      participationId: eligible.id, choice: 'approve' }, randomUUID(), afterOpen);
+    assert.equal(result.chamberName, 'Opening suppliers');
+    assert.equal((await getVoteReceipt(pool, voter, ballot.id, result.id, closing)).chamberName, 'Opening suppliers');
+    const decision = await finalizeBallot(pool, operator, ballot.id, {
+      candidateVersionId: ballot.candidateVersionId, policyVersionId: ballot.policyVersionId,
+    }, randomUUID(), closing);
+    assert.equal(decision.classTallies?.find(entry => entry.class === 'supplier')?.chamberName, 'Opening suppliers');
+  } finally { await pool.end(); }
+});
+
+test('a recorded binding decision authorizes only its attested admission outcome', async () => {
+  const { createChamber } = await import('../../access/src/membership/chamber-registry.ts');
+  const { recordMembershipAdmissionEvidence } = await import('../../access/src/membership/managed-admission.ts');
+  const { decideMembership } = await import('../../access/src/membership/memberships.ts');
+  const { getMembershipOutcome, latestMembershipOutcomes } = await import('../../access/src/membership/outcomes.ts');
+  const scenario = await votingScenario();
+  const { pool, operator, policy, propose, input, before, closing, effectiveAt, member } = scenario;
+  operator.capabilities.push('authority:admin', 'membership:admin');
+  try {
+    const opened = await propose('Admit the regional steward');
+    const ballot = await openBallot(pool, operator, opened.id, input(opened.candidateVersionId!, policy.id), randomUUID(), before);
+    await pool.query("UPDATE ballots SET mode = 'binding' WHERE id = $1", [ballot.id]);
+    await approveAll(scenario, ballot);
+    const decision = await finalizeBallot(pool, operator, ballot.id, {
+      candidateVersionId: ballot.candidateVersionId, policyVersionId: ballot.policyVersionId,
+    }, randomUUID(), closing);
+    assert.equal(decision.outcome, 'adopted');
+
+    const recipient = member('regional-steward');
+    const chamber = await createChamber(pool, operator, { name:'Local stewards', admissionMode:'recorded_governance_decision' }, randomUUID(), before);
+    const id = 'mem_' + randomUUID();
+    await pool.query(`INSERT INTO memberships (id,workspace_id,participant_id,class,state,source,admission_mode,pending_since)
+      VALUES ($1,$2,$3,$4,'pending','teamseed_invitation','recorded_governance_decision',$5)`, [id, operator.workspaceId, recipient.id, chamber.class, before]);
+    const reason = 'Verified the rule and exact holder.';
+    const record = { decisionId: decision.id, authorizedOutcome:'admit' as const, verificationStatement:reason, expectedRevision:1 };
+    await assert.rejects(recordMembershipAdmissionEvidence(pool, operator, id, record, randomUUID(), closing), {status:409});
+    await assert.rejects(decideMembership(pool, operator, id, {decision:'admit',reason,expectedRevision:1}, randomUUID(), effectiveAt), {status:409});
+    const request = randomUUID();
+    const verified = await recordMembershipAdmissionEvidence(pool, operator, id, record, request, effectiveAt);
+    assert.equal(verified.state, 'pending');
+    assert.equal(verified.revision, 2);
+    assert.deepEqual(await recordMembershipAdmissionEvidence(pool, operator, id, record, request, effectiveAt), verified);
+    await assert.rejects(decideMembership(pool, operator, id, {decision:'decline',reason,expectedRevision:2}, randomUUID(), effectiveAt), {status:409});
+    const admitted = await decideMembership(pool, operator, id, {decision:'admit',reason,expectedRevision:2,memberSummary:'Welcome.'}, randomUUID(), effectiveAt);
+    assert.equal(admitted.state, 'active');
+    const [reference] = await latestMembershipOutcomes(pool, recipient);
+    const outcome = await getMembershipOutcome(pool, recipient, id, reference.outcomeId);
+    assert.equal(outcome.memberSummary, 'Welcome.');
+    assert.equal(outcome.chamberName, 'Local stewards');
+    assert.ok(!JSON.stringify(outcome).includes(reason));
+  } finally { await pool.end(); }
+});

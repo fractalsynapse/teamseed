@@ -5,7 +5,8 @@ import { createPool } from '../../runtime/src/postgres.ts';
 import { supplierFixture } from '../../knowledge/src/fixtures.ts';
 import type { Principal } from '../src/principal.ts';
 import { acceptInvitation, createInvitation, getInvitation, revokeInvitation } from '../src/membership/invitations.ts';
-import { accountMemberships, listMemberships } from '../src/membership/memberships.ts';
+import { accountMemberships, decideMembership, listMemberships } from '../src/membership/memberships.ts';
+import { createChamber, updateChamber } from '../src/membership/chamber-registry.ts';
 import { createRepresentation, listRepresentativeOptions, listRepresentations } from '../src/membership/representations.ts';
 import { authorizedAffiliationActivity, recordPlatfolioActivity, recordPlatfolioActivityAuthorization } from '../src/membership/activity.ts';
 
@@ -120,11 +121,34 @@ test('the pending investor queue preserves exact ordering and binds its cursor t
     assert.equal(fourth.items[0].id, 'a-undated');
     assert.equal(fourth.nextCursor, null);
     await assert.rejects(listMemberships(db, operator, { ...filters, order: undefined, cursor: first.nextCursor }), { status: 400 });
-    await assert.rejects(listMemberships(db, operator, { ...filters, class: 'supplier' }), { status: 400 });
+    await assert.rejects(listMemberships(db, operator, { ...filters, state: 'active' }), { status: 400 });
+    assert.deepEqual((await listMemberships(db, operator, { ...filters, class: 'supplier' })).items, []);
     assert.equal((await listMemberships(db, operator, { ...filters, order: undefined })).items[0].id, 'a-elsewhere');
   } finally {
     await db.query('ROLLBACK');
     db.release();
+    await pool.end();
+  }
+});
+
+test('an accepted invitation cannot introduce an active holding after its chamber is archived', { skip }, async () => {
+  const pool = createPool();
+  const authority = { ...operator, capabilities: [...operator.capabilities, 'authority:admin'] };
+  try {
+    const now = new Date();
+    const chamber = await createChamber(pool, authority, { name: `Archive admission ${randomUUID()}`,
+      admissionMode: 'administrator_review' }, randomUUID(), now);
+    const holding = `mem_${randomUUID()}`;
+    await pool.query(`INSERT INTO memberships (id, workspace_id, participant_id, class, state, source, admission_mode, pending_since)
+      VALUES ($1,$2,'investor-applicant',$3,'pending','teamseed_invitation','administrator_review',$4)`,
+    [holding, operator.workspaceId, chamber.class, now]);
+    await updateChamber(pool, authority, chamber.id, { expectedRevision: chamber.revision, state: 'archived' }, randomUUID(), now);
+    const input = { expectedRevision: 1, reason: 'Review the previously accepted invitation.' };
+    await assert.rejects(decideMembership(pool, operator, holding, { ...input, decision: 'admit' }, randomUUID(), now),
+      { status: 409, message: 'This chamber no longer accepts new members.' });
+    const outcome = await decideMembership(pool, operator, holding, { ...input, decision: 'decline' }, randomUUID(), now);
+    assert.equal(outcome.state, 'declined');
+  } finally {
     await pool.end();
   }
 });

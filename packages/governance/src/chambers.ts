@@ -1,6 +1,7 @@
 import type { Principal } from '../../access/src/principal.ts';
 import { scopedCapability } from '../../access/src/authority.ts';
 import { accountMemberships, listMemberships, type projectMembership } from '../../access/src/membership/memberships.ts';
+import { chamberRows } from '../../access/src/membership/chamber-registry.ts';
 import { membershipPage, type ChamberClass, type PageInput } from '../../access/src/membership/records.ts';
 import { sitePath } from '../../contracts/src/site.ts';
 import { readBooks } from '../../knowledge/src/books.ts';
@@ -11,26 +12,19 @@ import { effectiveVotingPolicy } from './voting-policy.ts';
 
 export type ChamberMembership = ReturnType<typeof projectMembership>;
 type ChamberActivity = { target: { type: string; id: string; versionId?: string }; title: string; stateLabel: string; path: string; candidateNumber?: number };
-const classes: ChamberClass[] = ['employee', 'customer', 'supplier', 'investor'];
 const chamberId = (chamber: ChamberClass) => `chamber_${chamber}`;
 
 export function chamberPath(chamber: ChamberClass) {
   return sitePath('chamber', { chamberId: chamberId(chamber) });
 }
 
-export function chamberRegistry() {
-  return classes.map((chamberClass) => {
-    return { id: chamberId(chamberClass), class: chamberClass,
-      name: `${chamberClass[0].toUpperCase()}${chamberClass.slice(1)} chamber`, path: chamberPath(chamberClass) };
-  });
+async function actorChambers(db: Executor, actor: Principal, includeArchived = false) {
+  const [chambers, memberships] = await Promise.all([chamberRows(db, actor.workspaceId, includeArchived), accountMemberships(db, actor)]);
+  return chambers.map(chamber => ({ id: chamber.id, class: chamber.class, name: chamber.name, state: chamber.state,
+    path: sitePath('chamber', { chamberId: chamber.id }), memberships: memberships.filter(membership => membership.class === chamber.class) }));
 }
 
-type Chamber = ReturnType<typeof chamberRegistry>[number] & { memberships: ChamberMembership[] };
-
-async function actorChambers(db: Executor, actor: Principal) {
-  const memberships = await accountMemberships(db, actor);
-  return chamberRegistry().map((chamber) => ({ ...chamber, memberships: memberships.filter((membership) => membership.class === chamber.class) }));
-}
+type Chamber = Awaited<ReturnType<typeof actorChambers>>[number];
 
 export async function listChambers(db: Executor, actor: Principal, input: PageInput) {
   const chambers = await actorChambers(db, actor);
@@ -92,7 +86,7 @@ async function chamberActivity(db: Executor, actor: Principal, chamber: ChamberC
 export async function getChamber(db: Executor, actor: Principal, chamberId: string): Promise<{
   chamber: Chamber; visibleActivity: ChamberActivity[]; roster?: ChamberMembership[];
 }> {
-  const chamber = (await actorChambers(db, actor)).find(({ id }) => id === chamberId);
+  const chamber = (await actorChambers(db, actor, true)).find(({ id }) => id === chamberId);
   if (!chamber) throw unavailableRecord();
   const [visibleActivity, roster] = await Promise.all([chamberActivity(db, actor, chamber.class),
     scopedCapability(actor, 'membership:admin', null) ? activeRoster(db, actor, chamber.class) : undefined]);

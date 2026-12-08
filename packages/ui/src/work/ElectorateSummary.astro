@@ -1,8 +1,9 @@
 ---
 import type { projectElectorate } from '../../../governance/src/electorate.ts';
-import { classNames, membershipDeadline, membershipTime } from './membership-labels.ts';
+import { chamberLabel, membershipDeadline, membershipTime } from './membership-labels.ts';
 
-interface Props { electorate: ReturnType<typeof projectElectorate>; editorial?: boolean }
+type Electorate = ReturnType<typeof projectElectorate>;
+interface Props { electorate: Omit<Electorate, 'classes'> & { classes: (Electorate['classes'][number] & { chamberName?: string })[] }; editorial?: boolean }
 const { electorate, editorial } = Astro.props;
 const projected = electorate.status === 'projected';
 const summary = projected || editorial;
@@ -18,7 +19,7 @@ const classes = summary ? [...electorate.classes].sort((left, right) =>
       : 'Eligible slots and weights at ballot opening.'}</p>
   <dl>
     {classes.map((entry) => <div>
-      <dt>{classNames[entry.class]}</dt>
+      <dt>{chamberLabel(entry.class, entry.chamberName)}</dt>
       <dd title={summary ? `${entry.eligibleWeight} total weight` : undefined}>{entry.eligibleSlots} {entry.eligibleSlots === 1 ? 'eligible slot' : 'eligible slots'}
         {!summary && ` · ${entry.eligibleWeight} total weight`}</dd>
     </div>)}

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { expandPath } from '../../../contracts/src/path.ts';
 import type { BookEdition } from '../../../knowledge/src/projection.ts';
+import type { ChamberLabel } from '../../../access/src/membership/chamber-labels.ts';
 import type { MeasureTarget } from '../../../contracts/src/measure-target.ts';
 import { applyEditionTargets, linkedTargetWordingStart, rebaseDraftTargets } from '../../../knowledge/src/targets.ts';
 import { bookSections, compareSections, joinBookSections, type BookSection } from './book-sections.ts';
@@ -29,6 +30,7 @@ type Props = {
   exactDocumentPath: string;
   formId?: string;
   policySandbox?: string;
+  availableChambers?: ChamberLabel[];
   savedRebase?: { governing: BookEdition | null };
   initialReceipt?: { reviewPath: string; reviewLink: string; candidate: BookEdition };
   proposal?: { createPath: string; submitPath?: string; initialRationale?: string; replacement?: {
@@ -38,7 +40,6 @@ type Props = {
     saved?: BookEdition;
   } };
 };
-
 class DraftProblem extends Error {
   readonly code?: string;
   constructor(message: string, code?: string) {
@@ -46,9 +47,8 @@ class DraftProblem extends Error {
     this.code = code;
   }
 }
-
 export function DraftEditor({ current, candidate, type, parentOptions, measures, csrf, createPath, versionPath, documentPath,
-  relatedRecordsPath, exactDocumentPath, proposal, policySandbox, formId, initialReceipt, savedRebase }: Props) {
+  relatedRecordsPath, exactDocumentPath, proposal, policySandbox, availableChambers, formId, initialReceipt, savedRebase }: Props) {
   const replacement = proposal?.replacement;
   const starting = replacement?.saved ?? candidate ?? current;
   const deliberationPath = replacement?.deliberationPath;
@@ -364,7 +364,8 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
     <DraftPanel className="draft-fields" disabled={saving || Boolean(reviewRecoveryPath)} hidden={editorHidden} asSection={newDocument || strategyRevision || Boolean(focusedReplacement)}>
       {newDocument && <h2>Document</h2>}
       {!strategyRevision && !votingRules && !focusedReplacement && editorMetadata}
-      {votingRules && <VotingRuleFields rules={votingRules} update={setVotingRules} setMethod={setVotingMethod} />}
+      {votingRules && <VotingRuleFields rules={votingRules} update={setVotingRules} setMethod={setVotingMethod} availableChambers={availableChambers}
+        savedLabels={starting?.votingChamberLabels} />}
       <TextGroup className="draft-wording">
       {votingRules ? <summary>Policy document text</summary> : !newDocument && (focusedReplacement
         ? <header><h2>Revise the wording</h2>
@@ -451,18 +452,17 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
         {votingRules && policySandbox && <button ref={sampleTrigger} className="add-draft-section" type="button" onClick={() => setSampleView(true)}>Test draft with sample votes</button>}</>}
     </DraftPanel>}
   </form>{votingRules && policySandbox && sampleView && <DraftVotingSandbox rules={votingRules} csrf={csrf} endpoint={policySandbox} edition={candidate?.number}
+    chamberLabels={candidate?.votingChamberLabels ?? availableChambers}
     close={() => { setSampleView(false); requestAnimationFrame(() => sampleTrigger.current?.focus()); }}
     action={policyAmendment && proposal?.submitPath && formId && <button form={formId} className="primary-action editorial-button" type="submit" value="review"
       disabled={saving || incomplete}>Send for review</button>} />}</>;
 }
-
 function DraftPanel({ className, disabled, hidden, asSection, children }: {
   className: string; disabled: boolean; hidden: boolean; asSection: boolean; children: ReactNode;
 }) {
   const fields = <fieldset className={asSection ? 'draft-panel-fields' : className} disabled={disabled} hidden={hidden}>{children}</fieldset>;
   return asSection ? <section className={className} hidden={hidden}>{fields}</section> : fields;
 }
-
 function StaleRevision({ base, governing, saved, active, continueDraft, strategy }: {
   base?: BookEdition; governing: BookEdition | null; saved?: BookEdition; active: BookSection; continueDraft: () => void; strategy: boolean;
 }) {

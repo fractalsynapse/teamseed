@@ -3,7 +3,7 @@ import WorkspaceLayout from '../../../../../../../packages/ui/src/work/Workspace
 import AccountNav from '../../../../../../../packages/ui/src/work/AccountNav.astro';
 import CollectionPager from '../../../../../../../packages/ui/src/work/CollectionPager.astro';
 import RecordRows from '../../../../../../../packages/ui/src/work/RecordRows.astro';
-import { classNames, membershipDate } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
+import { chamberLabel, membershipDate } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
 import { sitePath } from '../../../../../../../packages/contracts/src/site.ts';
 import type { listInvitations } from '../../../../../../../packages/access/src/membership/invitations.ts';
 import { workspaceEntry } from '../../../../workspace-entry.ts';
@@ -27,8 +27,8 @@ const states = {
   expired: { label: 'Expired' },
   revoked: { label: 'Revoked' },
 } as const;
-const items = page.items.map(({ class: chamber, expiresAt, organizationName, path, state }) => ({
-  title: organizationName ? `${organizationName} · ${classNames[chamber]} invitation` : `${classNames[chamber]} invitation`,
+const items = page.items.map(({ class: chamber, chamberName, expiresAt, organizationName, path, state }) => ({
+  title: organizationName ? `${organizationName} · ${chamberLabel(chamber, chamberName)} invitation` : `${chamberLabel(chamber, chamberName)} invitation`,
   path,
   caption: `${organizationName ? 'Organization' : 'Individual'} · ${state === 'pending' ? 'Expires' : 'Expiry'} ${membershipDate(expiresAt)}`,
   status: states[state],

@@ -10,12 +10,14 @@ type OutcomeRow = {
   decision: 'admit' | 'decline' | 'revoke';
   recorded_at: Date;
   member_summary: string | null;
+  chamber_name: string | null;
 };
 
-const readableInvestorOutcomes = `FROM membership_decisions d JOIN memberships m ON d.membership_id = m.id
-  WHERE m.workspace_id = $1 AND m.class = 'investor' AND m.source = 'investor_admission' AND (
-    (m.organization_id IS NULL AND m.participant_id = $2) OR EXISTS (
-      SELECT 1 FROM membership_representations r JOIN verified_organization_roles v USING (organization_id, participant_id)
+const readableOutcomes = `FROM membership_decisions d JOIN memberships m ON d.membership_id = m.id
+  WHERE m.workspace_id = $1 AND m.source IN ('investor_admission', 'teamseed_invitation') AND (
+    (m.organization_id IS NULL AND m.participant_id = $2) OR
+    EXISTS (
+      SELECT 1 FROM membership_representations r JOIN organization_affiliation_evidence v USING (organization_id, participant_id)
       WHERE r.membership_id = m.id AND r.participant_id = $2 AND r.revoked_at IS NULL AND v.revoked_at IS NULL
         AND v.verified_source = m.source
     )
@@ -28,16 +30,17 @@ function outcomeLink({ membership_id: membershipId, revision }: Pick<OutcomeRow,
 
 export async function latestMembershipOutcomes(db: Executor, actor: Principal) {
   const { rows } = await db.query<OutcomeRow>(`SELECT DISTINCT ON (d.membership_id) d.membership_id, d.revision
-    ${readableInvestorOutcomes} ORDER BY d.membership_id, d.revision DESC`, [actor.workspaceId, actor.id]);
+    ${readableOutcomes} ORDER BY d.membership_id, d.revision DESC`, [actor.workspaceId, actor.id]);
   return rows.map(outcomeLink);
 }
 
 export async function getMembershipOutcome(db: Executor, actor: Principal, membershipId: string, outcomeId: string) {
-  const { rows } = await db.query<OutcomeRow>(`SELECT d.membership_id, d.revision, d.decision, d.recorded_at, d.member_summary
-    ${readableInvestorOutcomes} AND m.id = $3`, [actor.workspaceId, actor.id, membershipId]);
+  const { rows } = await db.query<OutcomeRow>(`SELECT d.membership_id, d.revision, d.decision, d.recorded_at, d.member_summary, d.chamber_name
+    ${readableOutcomes} AND m.id = $3`, [actor.workspaceId, actor.id, membershipId]);
   const outcome = rows.find((row) => outcomeLink(row).outcomeId === outcomeId);
   if (!outcome) throw unavailableRecord();
   return { id: outcomeId, membershipId, path: outcomeLink(outcome).path,
     decision: outcome.decision, recordedAt: outcome.recorded_at.toISOString(),
+    ...(outcome.chamber_name && { chamberName: outcome.chamber_name }),
     ...(outcome.member_summary ? { memberSummary: outcome.member_summary } : {}) };
 }

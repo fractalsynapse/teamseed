@@ -29,8 +29,15 @@ export async function readCatalog() {
     for (const screen of page.screens) Object.assign(screen, await readReference(screen.file));
   }
   const indexed = new Set(pages.flatMap(({ screens }) => screens.map(({ file }) => file)));
-  const unindexed = (await readdir('docs/mockups', { recursive: true })).filter((file) =>
-    file.endsWith('.png') && !file.startsWith('archive/') && !file.startsWith('assets/') && !indexed.has('docs/mockups/' + file));
+  const roots = ['docs/mockups', 'docs/split-mockups/phase-2'];
+  const unindexed = (await Promise.all(roots.map(async (root) => {
+    const files = await readdir(root, { recursive: true }).catch(error => {
+      if (error.code === 'ENOENT' && root.endsWith('/phase-2')) return [];
+      throw error;
+    });
+    return files.filter(file => file.endsWith('.png') && !file.startsWith('archive/') && !file.startsWith('assets/'))
+      .map(file => root + '/' + file).filter(file => !indexed.has(file));
+  }))).flat();
   if (unindexed.length) throw new Error('Active mockups are missing from the design index: ' + unindexed.join(', '));
   return pages;
 }

@@ -45,7 +45,13 @@ export function createSandboxPrincipals(config: LocalConfig, identity: LocalIden
       const { rows: [participant] } = await pool.query<{ display_name: string }>(
         'SELECT display_name FROM workspace_participants WHERE id = $1 AND workspace_id = $2', [id, workspaceId]);
       if (!participant) return null;
-      return effectiveAuthority(pool, { id, workspaceId, kind: 'human', displayName: participant.display_name, teamIds: [], capabilities: accountCapabilities });
+      const actor: Principal = { id, workspaceId, kind: 'human', displayName: participant.display_name, teamIds: [], capabilities: [...accountCapabilities] };
+      const memberships = await accountMemberships(pool, actor);
+      if (memberships.some(membership => membership.state === 'active' && membership.effectiveAt && new Date(membership.effectiveAt) <= new Date())) {
+        actor.capabilities.push('knowledge:read', 'knowledge:export', 'workspace:read', 'search:read', 'proposals:read',
+          'arguments:read', 'arguments:post', 'chambers:read', 'ballots:read', 'ballots:cast', 'decisions:read', 'progress:read');
+      }
+      return effectiveAuthority(pool, actor);
     }
     if (localAccounts[id].chamber === 'investor') {
       const memberships = await accountMemberships(pool, principal);

@@ -9,7 +9,8 @@ import { beginConnectionCheck, brokerAvailable, reportConnectionCheck } from '..
 import { completeIdentityLink, consumeLinkIntent } from '../../../packages/access/src/identity-management.ts';
 import { freshAuthentication, openIdentityRecovery, recordRecoveryProof } from '../../../packages/access/src/identity-recovery.ts';
 import { consumeBrowserIntent, readBrowserCookie } from '../../../packages/access/src/browser-intents.ts';
-import { safeResume } from '../../../packages/access/src/return-paths.ts';
+import { identifyResume, safeResume } from '../../../packages/access/src/return-paths.ts';
+import { recordVerifiedInvitationIdentity } from '../../../packages/access/src/membership/invited-identity.ts';
 import { sitePath } from '../../../packages/contracts/src/site.ts';
 import type { LocalConfig } from '../../../packages/runtime/src/local-config.ts';
 import { fractalSynapseWorkspaceId } from '../../../packages/runtime/src/installation.ts';
@@ -165,7 +166,12 @@ export const localSignInGateway = {
           if (linked && tokens.id_token) await sessions.updateProviderLogoutHint(c.req.raw, tokens.id_token);
           return c.redirect(`${accountPath}?${linked ? `connected=${intent.provider}` : 'issue=link'}`, 303);
         }
-        const identity = claims ? await linkLocalSubject(ctx.teamseedPool, intent.provider, config.issuer.href, claims, useLegacyAccounts) : null;
+        const existing = claims ? await linkLocalSubject(ctx.teamseedPool, intent.provider, config.issuer.href, claims, useLegacyAccounts) : null;
+        const resume = identifyResume(new URL(intent.destination, config.origin).pathname);
+        const identity = claims ? await recordVerifiedInvitationIdentity(ctx.teamseedPool, {
+          workspaceId: ctx.teamseedInstallation.workspaceId, invitationId: resume?.routeId === 'invitation' ? resume.params.invitationId : undefined,
+          existing, provider: intent.provider, issuer: config.issuer.href, claims,
+        }) : null;
         if (!identity || !tokens.id_token) return c.redirect(`${signInPath}?issue=account`, 303);
         const session = await sessions.issue(identity.participantId, new Date(Date.now() + 8 * 60 * 60 * 1000), { id: identity.id, logoutHint: tokens.id_token });
         setCookie(c, sessionCookie, session.identifier, { ...cookies, expires: session.expiresAt });

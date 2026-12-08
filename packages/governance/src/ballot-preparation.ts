@@ -1,4 +1,5 @@
 import type { Principal } from '../../access/src/principal.ts';
+import { chamberLabelsAt, withChamberLabels } from '../../access/src/membership/chamber-labels.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 import { canWriteProposal, readProposalContext, type Executor } from './proposal-records.ts';
 import { eligibleSeats, projectElectorate } from './electorate.ts';
@@ -22,7 +23,9 @@ export async function ballotPreparationContext(db: Executor, actor: Principal, p
 
 export async function previewBallot(db: Executor, actor: Principal, proposalId: string, candidateVersionId: string, now = new Date()) {
   const { row, policy } = await ballotPreparationContext(db, actor, proposalId, candidateVersionId, now);
-  const seats = await eligibleSeats(db, actor.workspaceId, policy.rules, now);
+  const [seats, labels] = await Promise.all([eligibleSeats(db, actor.workspaceId, policy.rules, now),
+    chamberLabelsAt(db, actor.workspaceId, policy.rules.chambers.map(rule => rule.class), now)]);
+  const electorate = projectElectorate(seats, policy.rules, now, 'projected');
   return { proposalId, candidateVersionId, baseVersionId: row.base_version_id, policy,
-    electorate: projectElectorate(seats, policy.rules, now, 'projected') };
+    electorate: { ...electorate, classes: withChamberLabels(electorate.classes, labels) } };
 }

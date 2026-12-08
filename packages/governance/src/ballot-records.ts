@@ -1,4 +1,5 @@
 import type { Principal } from '../../access/src/principal.ts';
+import type { ChamberLabel } from '../../access/src/membership/chamber-labels.ts';
 import { membershipPage, type PageInput } from '../../access/src/membership/records.ts';
 import { sitePath } from '../../contracts/src/site.ts';
 import { readBooks, type BookSnapshot } from '../../knowledge/src/books.ts';
@@ -11,6 +12,7 @@ export type BallotRow = {
   opens_at: Date; closes_at: Date; effective_at_if_adopted: Date | null; terminal_state: 'finalized' | 'cancelled' | null;
   snapshot_recorded_at: Date | null; mode: 'sandbox' | 'binding'; created_at: Date; decision_id: string | null;
   cancelled_at?: Date | null;
+  chamber_labels?: ChamberLabel[] | null;
 };
 
 export function ballotState(row: Pick<BallotRow, 'terminal_state' | 'opens_at' | 'closes_at'>, at: Date): BallotState {

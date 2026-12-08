@@ -24,6 +24,7 @@ import { readLocalConfig, type LocalConfig } from '../packages/runtime/src/local
 import { loadInstallation, type Installation } from '../packages/runtime/src/installation.ts';
 import { workspacePlugin } from '../packages/workspace/src/plugin.ts';
 import { membershipPlugin } from '../packages/access/src/membership/plugin.ts';
+import { invitationDeliveryPlugin } from '../packages/access/src/membership/invitation-delivery.ts';
 import { createMounts, requireServices, type GatewayMounts } from '../packages/runtime/src/mounts.ts';
 import { createPool } from '../packages/runtime/src/postgres.ts';
 import { createOperations, type Operations } from '../packages/runtime/src/operations.ts';
@@ -78,7 +79,7 @@ const root = new Context();
 
 try {
   await root.use(localServices, config);
-  for (const feature of [bundledIdentityBrand, knowledgePlugin, accountPlugin, workspacePlugin, membershipPlugin, governancePlugin, progressPlugin]) {
+  for (const feature of [bundledIdentityBrand, invitationDeliveryPlugin, knowledgePlugin, accountPlugin, workspacePlugin, membershipPlugin, governancePlugin, progressPlugin]) {
     requireServices(root, feature.inject);
     await root.use(feature, config);
   }

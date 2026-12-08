@@ -56,6 +56,7 @@ function resultLabel(event: Event) {
         {mode === 'handoff' && <div><dt>Record</dt><dd>{path ? <a href={path}>{target}</a> : target}</dd></div>}
         {event.candidate && <div><dt>Candidate edition</dt><dd><a href={event.candidate.path}>{event.candidate.title} · Candidate v{event.candidate.number}</a></dd></div>}
         {mode === 'moderation' && <div><dt>{event.target.kind === 'argument_comment' ? 'Comment thread' : 'Argument'}</dt><dd>{path ? <a href={path}>{target}</a> : target}</dd></div>}
+        {event.chamberName && <div><dt>Recorded chamber</dt><dd>{event.chamberName}</dd></div>}
         {mode === 'moderation' && event.target.versionId && <div><dt>Argument revision</dt><dd>{event.target.versionId}</dd></div>}
         <div><dt>{mode === 'moderation' ? 'Change' : 'Result'}</dt><dd>{resultLabel(event)}</dd></div>
         {event.reason && <div><dt>Reason</dt><dd>{event.reason}</dd></div>}

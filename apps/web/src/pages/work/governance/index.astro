@@ -3,7 +3,7 @@ import ProposalLayout from '../../../../../../packages/ui/src/work/ProposalLayou
 import ProposalRows from '../../../../../../packages/ui/src/work/ProposalRows.astro';
 import RecordRows from '../../../../../../packages/ui/src/work/RecordRows.astro';
 import ParticipationPriority from '../../../../../../packages/ui/src/work/ParticipationPriority.astro';
-import { classNames, membershipDate, membershipDeadline } from '../../../../../../packages/ui/src/work/membership-labels.ts';
+import { chamberLabel, membershipDate, membershipDeadline } from '../../../../../../packages/ui/src/work/membership-labels.ts';
 import { outcomeLabels } from '../../../../../../packages/ui/src/work/voting-labels.ts';
 import '../../../../../../packages/ui/src/work/proposals.css';
 import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
@@ -71,9 +71,9 @@ const chambers = chamberPage?.items.filter(({ memberships }) => memberships.some
         state={priority.order === 0 ? 'Voting open' : 'Your vote is recorded'} action={priority.order === 0 ? 'Review ballot' : 'View vote receipt'}
         tone={priority.order === 0 ? 'positive' : 'neutral'} layout="ballot" arrow>
         <p><time datetime={priority.record.ballot.closesAt}>{`Candidate v${priority.record.candidate.number} · Closes ${membershipDeadline(priority.record.ballot.closesAt)}`}</time></p>
-        {votingSlots.length === 1 && <p>{`You can vote in the ${classNames[votingSlots[0].class]} chamber.`}</p>}
+        {votingSlots.length === 1 && <p>{`You can vote in the ${chamberLabel(votingSlots[0].class, votingSlots[0].chamberName, true)}.`}</p>}
         {votingSlots.length > 1 && <p>Choose your voting capacity on the ballot.</p>}
-        {priority.order === 1 && recordedSlot && <p>{`Recorded in the ${classNames[recordedSlot.class]} chamber`}</p>}
+        {priority.order === 1 && recordedSlot && <p>{`Recorded in the ${chamberLabel(recordedSlot.class, recordedSlot.chamberName, true)}`}</p>}
       </ParticipationPriority>}
       {otherBallots.length > 0 && <div class="other-ballots"><RecordRows heading="Open ballots" items={otherBallots} action={{ label: 'All ballots', href: sitePath('ballots') }} /></div>}
       <ProposalRows records={page.items} title="Open for discussion" empty="There are no proposals open for discussion." editorial
@@ -83,7 +83,7 @@ const chambers = chamberPage?.items.filter(({ memberships }) => memberships.some
       {decisionItems.length > 0 && <RecordRows heading="Recent decisions" items={decisionItems} action={{ label: 'All decisions', href: sitePath('decisions'), arrow: true }} layout="documents" stackStatus />}
       {chambers.length > 0 && <section class="proposal-panel your-chambers" aria-label="Your chambers">
         <h2>Your chambers</h2>
-        <ul>{chambers.map((chamber) => <li><a href={chamber.path} aria-label={chamber.name}>{classNames[chamber.class]}</a></li>)}</ul>
+        <ul>{chambers.map((chamber) => <li><a href={chamber.path} aria-label={chamber.name}>{chamberLabel(chamber.class, chamber.name)}</a></li>)}</ul>
       </section>}
     </div>}
   </div>

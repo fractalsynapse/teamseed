@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { evaluateVotingPolicy } from '../../../governance/src/policy-evaluation.ts';
 import type { VotingRules } from '../../../governance/src/voting-tally.ts';
+import type { ChamberLabel } from '../../../access/src/membership/chamber-labels.ts';
 import { displayApproval } from '../../../governance/src/voting-tally.ts';
-import { classNames } from './membership-labels.ts';
+import { chamberLabel } from './membership-labels.ts';
 import { useBrowserOperation } from './useBrowserOperation.ts';
 
 type Result = Awaited<ReturnType<typeof evaluateVotingPolicy>>;
@@ -13,9 +14,10 @@ const samples = {
   employee: { eligible: '15', approve: '6', reject: '4', abstain: '0' },
   investor: { eligible: '6', approve: '3', reject: '1', abstain: '1' },
 };
+const emptySample = { eligible: '0', approve: '0', reject: '0', abstain: '0' };
 
-export function VotingSandbox({ endpoint, csrf, rules, compactResult = false, runSample = false, editorial = false }: {
-  endpoint: string; csrf: string; rules: VotingRules; compactResult?: boolean; runSample?: boolean; editorial?: boolean;
+export function VotingSandbox({ endpoint, csrf, rules, chamberLabels, compactResult = false, runSample = false, editorial = false }: {
+  endpoint: string; csrf: string; rules: VotingRules; chamberLabels?: ChamberLabel[]; compactResult?: boolean; runSample?: boolean; editorial?: boolean;
 }) {
   const form = useRef<HTMLFormElement>(null);
   const { submit, busy, error } = useBrowserOperation(csrf);
@@ -63,7 +65,7 @@ export function VotingSandbox({ endpoint, csrf, rules, compactResult = false, ru
         const rate = chamberApproval == null ? '' : `${percent.format(chamberApproval)} approval · `;
         const tally = [rate, row.castSlots, ' of ', row.eligibleSlots, ' voted', row.quorumMet ? '' : ' · Below quorum'];
         return <li key={row.class}>
-          <strong>{classNames[row.class]}</strong>
+          <strong>{chamberLabel(row.class, row.chamberName)}</strong>
           <span>{compactResult ? tally : tally.join('')}</span>
         </li>;
       })}</ul>
@@ -72,7 +74,7 @@ export function VotingSandbox({ endpoint, csrf, rules, compactResult = false, ru
     <form ref={form} className="record-command sandbox-form" onSubmit={evaluate} hidden={compactResult && Boolean(result) && !editingSample}>
       {rules.chambers.map(({ class: chamber, weightBy }) => {
         const capital = weightBy === 'eligible_capital_interest';
-        const entry = samples[chamber];
+        const entry = Object.hasOwn(samples, chamber) ? samples[chamber as keyof typeof samples] : emptySample;
         const choices = rules.allowAbstention ? ['approve', 'reject', 'abstain'] as const : ['approve', 'reject'] as const;
         const fields = [{ key: 'eligible', label: 'Eligible slots', value: entry.eligible, integer: true },
           ...(capital ? [{ key: 'weight', label: 'Eligible weight', value: '0', integer: false },
@@ -81,7 +83,7 @@ export function VotingSandbox({ endpoint, csrf, rules, compactResult = false, ru
             key, label: `${key[0].toUpperCase()}${key.slice(1)}`, value: capital ? '0' : entry[key], integer: !capital,
           }))];
         return <fieldset key={chamber}>
-          <legend>{classNames[chamber]}</legend>
+          <legend>{chamberLabel(chamber, chamberLabels?.find(item => item.class === chamber)?.name)}</legend>
           <div className="sample-fields">{fields.map(({ key, label, value, integer }) => <label key={key}>{label}
             <input name={`${chamber}-${key}`} type="text" inputMode={integer ? 'numeric' : 'decimal'} required
               pattern={integer ? '(0|[1-9][0-9]{0,14})' : '(0|[1-9][0-9]{0,17})(\\.[0-9]{1,9})?'} defaultValue={value} />

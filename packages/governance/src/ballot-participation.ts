@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import type { Principal } from '../../access/src/principal.ts';
 import { conflict, invalid, type ChamberClass } from '../../access/src/membership/records.ts';
+import { labelByClass } from '../../access/src/membership/chamber-labels.ts';
 import { sitePath } from '../../contracts/src/site.ts';
 import { weightText, weightUnits, type VotingRules } from '../../contracts/src/voting-rules.ts';
 import { commitIntent } from '../../runtime/src/idempotency.ts';
@@ -19,9 +20,11 @@ type Receipt = { id: string; ballot_id: string; participation_id: string; receiv
 type Slot = { id: string; membership_id: string; class: ChamberClass; represented_name: string | null; weight: string;
   entitled: boolean; own_receipt: string | null; seat_cast: boolean; shared_cast: boolean };
 
-function receipt(row: BallotRow, vote: Receipt) {
+function receipt(row: BallotRow, vote: Receipt, chamberClass: string) {
+  const chamberName = labelByClass(row.chamber_labels, chamberClass);
   return { id: vote.id, ballotId: row.id, candidateVersionId: row.candidate_version_id, participationId: vote.participation_id,
-    receivedAt: vote.received_at.toISOString(), path: sitePath('vote-receipt', { ballotId: row.id, receiptId: vote.id }) };
+    class: chamberClass, ...(chamberName && { chamberName }), receivedAt: vote.received_at.toISOString(),
+    path: sitePath('vote-receipt', { ballotId: row.id, receiptId: vote.id }) };
 }
 
 function voteEntitlement(rules: VotingRules, chamber: ChamberClass) {
@@ -33,10 +36,10 @@ async function actorSlots(db: Executor, id: string, actor: Principal, rules: Vot
     seat_vote.id IS NOT NULL AS seat_cast, entitlement_vote.id IS NOT NULL AS shared_cast,
     CASE WHEN seat_vote.participant_id = p.participant_id THEN seat_vote.id ELSE NULL END AS own_receipt,
     m.state = 'active' AND m.effective_at <= $4 AND (m.organization_id IS NULL OR EXISTS (
-      SELECT 1 FROM membership_representations r JOIN verified_organization_roles v
+      SELECT 1 FROM membership_representations r JOIN organization_affiliation_evidence v
         ON v.organization_id = r.organization_id AND v.participant_id = r.participant_id
       WHERE r.membership_id = m.id AND r.organization_id = m.organization_id AND r.participant_id = p.participant_id
-        AND r.created_at <= $4 AND r.revoked_at IS NULL AND v.verified_at <= $4 AND v.revoked_at IS NULL
+        AND r.created_at <= $4 AND r.revoked_at IS NULL AND v.verified_source = m.source AND v.verified_at <= $4 AND v.revoked_at IS NULL
     )) AS entitled
     FROM ballot_participation p JOIN ballot_seats s USING (ballot_id, membership_id) JOIN memberships m ON m.id = p.membership_id
     LEFT JOIN ballot_votes seat_vote USING (ballot_id, membership_id)
@@ -50,11 +53,15 @@ async function actorSlots(db: Executor, id: string, actor: Principal, rules: Vot
 export async function participationSlots(db: Executor, row: BallotRow, actor: Principal, rules: VotingRules, at: Date) {
   const state = ballotState(row, at);
   const slots = await actorSlots(db, row.id, actor, rules, at);
-  return slots.map((slot) => ({
+  return slots.map((slot) => {
+    const chamberName = labelByClass(row.chamber_labels, slot.class);
+    return {
     id: slot.id, class: slot.class, representedName: slot.represented_name, weight: weightText(weightUnits(slot.weight)),
+    ...(chamberName && { chamberName }),
     receiptId: slot.own_receipt, state: slot.own_receipt ? 'accepted' as const
       : state === 'open' && slot.entitled && !slot.seat_cast && !slot.shared_cast ? 'eligible' as const : 'unavailable' as const,
-  }));
+    };
+  });
 }
 
 export async function postOpeningRepresentations(db: Executor, row: BallotRow, actor: Principal, rules: VotingRules, at: Date) {
@@ -67,32 +74,36 @@ export async function postOpeningRepresentations(db: Executor, row: BallotRow, a
   const { rows } = await db.query<{ membership_id: string; name: string; class: ChamberClass; created_at: Date }>(`
     SELECT r.membership_id, org.name, m.class, r.created_at
     FROM membership_representations r
-    JOIN verified_organization_roles verified ON verified.participant_id = r.participant_id AND verified.organization_id = r.organization_id
+    JOIN organization_affiliation_evidence verified ON verified.participant_id = r.participant_id AND verified.organization_id = r.organization_id
     JOIN memberships m ON m.workspace_id = $6 AND m.id = r.membership_id AND m.organization_id = r.organization_id
     JOIN membership_organizations org ON org.id = m.organization_id
     WHERE r.participant_id = $2 AND r.membership_id = ANY($3::text[])
       AND r.created_at > $4 AND r.created_at <= $5 AND r.revoked_at IS NULL
-      AND verified.verified_at <= $5 AND verified.revoked_at IS NULL
+      AND verified.verified_source = m.source AND verified.verified_at <= $5 AND verified.revoked_at IS NULL
       AND NOT EXISTS (SELECT 1 FROM ballot_participation frozen
         WHERE frozen.ballot_id = $1 AND frozen.participant_id = $2 AND frozen.membership_id = r.membership_id)
     ORDER BY m.class, org.name, m.id`, [row.id, actor.id, held.map(({ membershipId }) => membershipId), row.opens_at, at, actor.workspaceId]);
-  return rows.map((item) => ({ membershipId: item.membership_id, organizationName: item.name, class: item.class, grantedAt: item.created_at.toISOString() }));
+  return rows.map(item => {
+    const chamberName = labelByClass(row.chamber_labels, item.class);
+    return { membershipId: item.membership_id, organizationName: item.name, class: item.class, grantedAt: item.created_at.toISOString(),
+      ...(chamberName && { chamberName }) };
+  });
 }
 
 export async function getVoteReceipt(db: Executor, actor: Principal, id: string, receiptId: string, at = new Date()) {
   const { row } = await ballotById(db, actor, id, 'ballots:cast', at);
-  const { rows: [vote] } = await db.query<Receipt>(`SELECT id, ballot_id, participation_id, received_at FROM ballot_votes
-    WHERE id = $1 AND ballot_id = $2 AND participant_id = $3`, [receiptId, id, actor.id]);
+  const { rows: [vote] } = await db.query<Receipt & { class: string }>(`SELECT v.id, v.ballot_id, v.participation_id, v.received_at, s.class
+    FROM ballot_votes v JOIN ballot_seats s USING (ballot_id, membership_id)
+    WHERE v.id = $1 AND v.ballot_id = $2 AND v.participant_id = $3`, [receiptId, id, actor.id]);
   if (!vote) throw unavailableRecord();
-  return receipt(row, vote);
+  return receipt(row, vote, vote.class);
 }
 
 export async function castVote(pool: Pool, actor: Principal, id: string, input: Cast, key: string, at?: Date) {
   return commitIntent<ReturnType<typeof receipt>>(pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'castVote',
     targetId: id, idempotencyKey: key, normalizedInput: input }, {
-    async authorize(transaction, replay) {
+    async authorize(transaction) {
       await ballotById(transaction, actor, id, 'ballots:cast', at ?? new Date());
-      if (replay) await getVoteReceipt(transaction, actor, id, replay.id, at);
     },
     async execute(transaction) {
       const { row } = await ballotById(transaction, actor, id, 'ballots:cast', at ?? new Date(), true);
@@ -102,7 +113,7 @@ export async function castVote(pool: Pool, actor: Principal, id: string, input: 
       }
       const { rules } = await getVotingPolicy(transaction, actor, row.policy_version_id, now);
       if (input.choice === 'abstain' && !rules.allowAbstention) throw invalid('This ballot does not offer abstention.');
-      await freezeBallot(transaction, row, actor.workspaceId, rules, now);
+      const frozen = await freezeBallot(transaction, row, actor.workspaceId, rules, now);
       const { rows: [membership] } = await transaction.query<{ id: string }>(`SELECT m.id FROM memberships m
         JOIN ballot_participation p ON p.membership_id = m.id WHERE p.id = $1 AND p.ballot_id = $2 AND p.participant_id = $3
         FOR SHARE OF m`, [input.participationId, id, actor.id]);
@@ -121,7 +132,8 @@ export async function castVote(pool: Pool, actor: Principal, id: string, input: 
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING RETURNING id, ballot_id, participation_id, received_at`,
       [`receipt_${randomUUID()}`, id, slot.membership_id, actor.id, slot.id, voteEntitlement(rules, slot.class), input.choice, acceptedAt]);
       if (!vote) throw conflict('A vote has already been accepted for this voting entitlement.');
-      return receipt(row, vote);
+      return receipt(frozen, vote, slot.class);
     },
+    replay: (transaction, prior) => getVoteReceipt(transaction, actor, id, prior.id, at),
   });
 }

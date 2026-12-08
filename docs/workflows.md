@@ -35,6 +35,36 @@ A verified founding administrator claims an uninitialized installation using its
 
 An authorized operator opens Memberships to invite an individual or an organization representative into a selected chamber. The recipient verifies their account and accepts the invitation. The chamber’s admission rule determines whether the operator can approve it or must record a governing decision. A representative gets capacity through separate verified authority. **Done when** the member sees the admitted holding and the next eligible ballot explains their chamber and capacity.
 
+## Custom chambers and admission for review
+
+The maintainer approved these Phase 2 workflows. Riverbend Cooperative uses **Delivery partners** to exercise a custom chamber beyond the four legacy identifiers. [Review packet and contract revision](split-phase-2-review.md)
+
+### Set up a chamber
+
+An operator with workspace-wide `authority:admin` opens **Administration → Chambers → New chamber**. Enter a display name and choose **Administrator review** or **Recorded governance decision**. Teamseed assigns the stable identifier on save. The new chamber can receive invitations. It becomes eligible for a ballot when the cooperative’s adopted policy covers it. The same detail page lets the operator rename the chamber or change its admission rule. If another operator saved first, show the current record beside the unsaved changes before allowing a retry. The saved revision and the policy-in-force link give the operator evidence of completion.
+
+The member directory shows active chambers by name. The Fractal Synapse compatibility profile keeps the released order of its four legacy entries. Other entries are ordered by name, with the stable key to break ties.
+
+### Archive a chamber
+
+From the chamber detail, select **Review archive**. Show blockers for active holdings, unexpired pending invitations, and any current or future-effective voting policy that names the chamber. Link to the permitted records or lists that resolve each blocker. The operator can return without saving. Retry after resolving the blockers and reviewing the current revision. After archival, existing addresses and historical evidence still open. The chamber drops out of new invitation and voting-policy choices.
+
+### Invite an individual or organization representative
+
+A workspace-wide membership administrator opens **Memberships → New invitation**, selects a Teamseed-managed chamber, and enters the intended recipient’s email. For an organization holding, select the existing organization or record a new organization in the same workflow. Enter an independently checked affiliation reference if the recipient has no current verified affiliation. Show the destination, expiry, selected chamber, and separate affiliation requirements before issuance. Copy the saved invitation link. A retry returns the same issued invitation for the same intent.
+
+For an eligible first-time recipient, the issued invitation queues a bundled Keycloak email to verify the destination address and set a password. The issuer can see the delivery state and retry from the saved invitation if delivery needs review. The recipient resumes the exact invitation after sign-in and verification. A wrong account can switch accounts, an expired or revoked invitation offers a return to the inviter, and an unverified organization affiliation remains unresolved. Accept the invitation to create or reopen the pending holding. Its receipt links to Membership. For organizations, verified affiliation records who belongs to the organization. A separate grant from the membership administrator determines who can act for the holding.
+
+### Record an admission outcome
+
+A membership administrator opens the exact pending holding from Memberships. The record shows the rule saved when the pending holding was created. A later chamber rule change applies to new holdings. For **Administrator review**, record the admit or decline outcome, private reason, and optional member-facing explanation. For **Recorded governance decision**, open and verify the exact adopted decision that authorizes the outcome for this holding, then attach it and record the outcome. The applicant can see the pending state. The individual holder or a verified current representative of an organization holding can reopen the immutable member-facing outcome. Held or unreadable decision evidence leaves the request pending. An organization’s representative authority requires a separate grant. A changed revision requires the operator to review the current state before trying again.
+
+Fractal Synapse keeps Platfolio customer and supplier activity, externally provisioned employee holdings, and its investor admission workflow. Existing member links, proof sources, exact outcomes, and the investor review shortcut remain usable.
+
+### Adopt a policy that includes a chamber
+
+An authorized editor opens the single cooperative voting policy, proposes its next edition, and selects active registry entries for the chamber rules. Either existing aggregation model can include custom chambers. Test the draft with sample votes for the selected chambers and inspect the exact rules. Submit the amendment through normal human deliberation and voting under the existing policy. The adopted edition governs subsequent eligible ballots at its effective time. A scheduled ballot shows the pinned rules and projected electorate. At opening, freeze the labels, eligible slots, and weights for every chamber in that ballot, including chambers with zero eligible slots. A later rename changes the current directory and leaves the opened ballot, receipt, decision, and recorded moderation or audit attribution readable under their saved labels.
+
 ## What the service must make easy
 
 A visitor can tell what Fractal Synapse does and how to participate. A member can see which version is in force, how to influence the next version, and what their vote applies to. A team can export its governing strategy and cite the approved direction in its project issue tracker. A publisher can expose the authorized public edition of the same record. Agents can export, read, and cite approved knowledge and prepare proposals for human review.

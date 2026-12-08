@@ -10,6 +10,8 @@ import { loadExactObservation, loadStrategyMeasures } from './progress-client.ts
 import { observationCitation } from '../../../packages/contracts/src/observation-links.ts';
 import type { getProposal } from '../../../packages/governance/src/proposal-records.ts';
 import { proposalReviewPath } from '../../../packages/governance/src/proposal-records.ts';
+import type { listChambers } from '../../../packages/governance/src/chambers.ts';
+import type { ChamberLabel } from '../../../packages/access/src/membership/chamber-labels.ts';
 
 type Replacement = {
   proposalId: string; candidate: BookEdition; rationale: string; base: BookEdition | null; deliberationPath?: string;
@@ -80,6 +82,19 @@ export async function loadDraftPage(request: Request, documentId?: string, repla
     }
   }
 
+  const availableChambers: ChamberLabel[] = [];
+  if (detail?.document.type === 'policy' && !replacement && session.account.capabilities.includes('chambers:read')) {
+    let cursor: string | null = null;
+    do {
+      const query = new URLSearchParams({ limit: '100', ...(cursor && { cursor }) });
+      const response = await fetchOperation(request, 'listChambers', {}, query);
+      if (!response.ok) return { unavailable: true };
+      const page: Awaited<ReturnType<typeof listChambers>> = await response.json();
+      availableChambers.push(...page.items.map(({ class: key, name }) => ({ class: key, name })));
+      cursor = page.nextCursor;
+    } while (cursor);
+  }
+
   return { account: session.account, editor: {
     current: replacement ? replacement.base ?? undefined : saved ? savedBase : governing ?? undefined,
     candidate: replacement?.candidate ?? saved, type: detail?.document.type, parentOptions: parentPage.items,
@@ -91,6 +106,7 @@ export async function loadDraftPage(request: Request, documentId?: string, repla
       documentId: '{documentId}', versionId: '{versionId}',
     })),
     policySandbox: session.account?.capabilities.includes('policies:evaluate') ? apiEndpoint('evaluateVotingPolicy') : undefined,
+    availableChambers,
     proposal: session.account?.capabilities.includes('proposals:draft') ? {
       createPath: apiEndpoint('createProposal'), initialRationale,
       submitPath: (!replacement || (replacement.reviewNote && !replacement.deliberationPath)) && session.account.capabilities.includes('proposals:submit')

@@ -2,7 +2,8 @@ type ProblemCode = 'invalid_request' | 'invalid_input' | 'unauthenticated' | 'no
   'version_conflict' | 'transition_conflict' | 'idempotency_conflict' | 'rate_limited' | 'unavailable';
 
 export type PublicationReviewReason = 'projection_changed' | 'preview_expired' | 'review_required';
-type ProblemDetails = { currentVersionId?: string; publicationReviewReason?: PublicationReviewReason };
+export type ChamberArchiveBlocker = { kind: 'active_holdings' | 'pending_invitations' | 'governing_policy' | 'future_policy'; count: number; path?: string };
+type ProblemDetails = { currentVersionId?: string; publicationReviewReason?: PublicationReviewReason; chamberArchiveBlockers?: ChamberArchiveBlocker[] };
 
 export class OperationProblem extends Error {
   constructor(status: number, code: ProblemCode, message: string, details?: ProblemDetails, headers?: Record<string, string>) {

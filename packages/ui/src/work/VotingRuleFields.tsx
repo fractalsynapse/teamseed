@@ -1,7 +1,8 @@
 import type { ChamberRule, Threshold, VotingRules } from '../../../contracts/src/voting-rules.ts';
 import { useEffect, useRef, type ReactNode } from 'react';
 import type { BookEdition } from '../../../knowledge/src/projection.ts';
-import { classNames } from './membership-labels.ts';
+import type { ChamberLabel } from '../../../access/src/membership/chamber-labels.ts';
+import { chamberLabel, classNames } from './membership-labels.ts';
 import { VotingSandbox } from './VotingSandbox.tsx';
 
 function ThresholdFields({ label, value, update }: { label: string; value: Threshold; update: (value: Threshold) => void }) {
@@ -21,7 +22,12 @@ export function useVotingRuleMethod(rules: VotingRules | undefined, update: (rul
     const { aggregation } = rules;
     previous.current.set(aggregation.method, aggregation);
     const saved = previous.current.get(method);
-    if (saved) return update({ ...rules, aggregation: saved });
+    if (saved?.method === 'weighted_class_share') return update({ ...rules, aggregation: { ...saved,
+      classWeights: rules.chambers.map(rule => saved.classWeights.find(entry => entry.class === rule.class) ?? { class: rule.class, weight: '0.10' }) } });
+    if (saved?.method === 'chamber_consent') {
+      const required = saved.requiredClasses.filter(key => rules.chambers.some(rule => rule.class === key));
+      return update({ ...rules, aggregation: { ...saved, requiredClasses: required.length ? required : [rules.chambers[0].class] } });
+    }
     update({ ...rules, aggregation: method === 'chamber_consent'
       ? { method, requiredClasses: rules.chambers.map((rule) => rule.class) }
       : { method, classWeights: rules.chambers.map((rule) => ({ class: rule.class, weight: '1' })),
@@ -57,14 +63,34 @@ export function PolicyAmendmentHeading({ base, edition, rules, toggle }: {
   </div>;
 }
 
-export function VotingRuleFields({ rules, update, setMethod }: {
+export function VotingRuleFields({ rules, update, setMethod, availableChambers, savedLabels }: {
   rules: VotingRules; update: (rules: VotingRules) => void; setMethod: (method: VotingRules['aggregation']['method']) => void;
+  availableChambers?: ChamberLabel[]; savedLabels?: ChamberLabel[];
 }) {
   const { aggregation } = rules;
   const totalWeight = aggregation.method === 'weighted_class_share' ? aggregation.classWeights.reduce((total, { weight }) => total + Number(weight), 0) : 0;
   const share = new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 2 });
   const replaceChamber = (index: number, patch: Partial<ChamberRule>) =>
     update({ ...rules, chambers: rules.chambers.map((rule, position) => position === index ? { ...rule, ...patch } : rule) });
+  const label = (key: string) => chamberLabel(key, availableChambers?.find(entry => entry.class === key)?.name
+    ?? savedLabels?.find(entry => entry.class === key)?.name);
+  const remaining = availableChambers?.filter(entry => rules.chambers.every(rule => rule.class !== entry.class)) ?? [];
+  const canRemove = rules.chambers.length > 1 && availableChambers?.some(entry => !Object.hasOwn(classNames, entry.class));
+  function addChamber(key: string) {
+    if (!remaining.some(chamber => chamber.class === key)) return;
+    const approval = { basisPoints: 6000, comparison: 'at_least' as const };
+    const rule: ChamberRule = { class: key, weightBy: 'eligible_member', approval,
+      quorum: { basisPoints: 5000, comparison: 'at_least' }, quorumBy: 'eligible_slots', approvalDenominator: 'all_cast_weight' };
+    update({ ...rules, chambers: [...rules.chambers, rule], aggregation: aggregation.method === 'weighted_class_share'
+      ? { ...aggregation, classWeights: [...aggregation.classWeights, { class: key, weight: '0.10' }] } : aggregation });
+  }
+  function removeChamber(key: string) {
+    if (rules.chambers.length === 1) return;
+    update({ ...rules, chambers: rules.chambers.filter(rule => rule.class !== key),
+      aggregation: aggregation.method === 'weighted_class_share'
+        ? { ...aggregation, classWeights: aggregation.classWeights.filter(entry => entry.class !== key) }
+        : { ...aggregation, requiredClasses: aggregation.requiredClasses.filter(entry => entry !== key) } });
+  }
   return <div className="voting-rule-editor">
     <div className="voting-rule-panel">
     <h2>Decision rule</h2>
@@ -84,7 +110,7 @@ export function VotingRuleFields({ rules, update, setMethod }: {
         <input type="checkbox" checked={aggregation.requiredClasses.includes(chamber)} onChange={(event) =>
           update({ ...rules, aggregation: { ...aggregation, requiredClasses: event.target.checked
             ? [...aggregation.requiredClasses, chamber] : aggregation.requiredClasses.filter((entry) => entry !== chamber) } })} />
-        {classNames[chamber]}</label>)}</div>
+        {label(chamber)}</label>)}</div>
     </fieldset>}
     </div>
     <div className="voting-rule-panel">
@@ -108,12 +134,16 @@ export function VotingRuleFields({ rules, update, setMethod }: {
     </div>
     <section className="voting-rule-panel chamber-rules">
     <header><h2>Chamber rules</h2><p>Review vote weight and quorum within each chamber.</p></header>
+    {remaining.length > 0 && <label>Add active chamber<select value="" onChange={event => addChamber(event.target.value)}>
+      <option value="">Choose a chamber</option>
+      {remaining.map(entry => <option key={entry.class} value={entry.class}>{entry.name}</option>)}
+    </select></label>}
     {rules.chambers.map((rule, index) => {
       const weight = aggregation.method === 'weighted_class_share' ? aggregation.classWeights.find((entry) => entry.class === rule.class)?.weight ?? '0' : undefined;
       const classSummary = aggregation.method === 'weighted_class_share' && totalWeight > 0 ? `${share.format(Number(weight) / totalWeight)} of result` :
         aggregation.method === 'chamber_consent' && aggregation.requiredClasses.includes(rule.class) ? 'Consent required' : '';
       return <details key={`${aggregation.method}-${rule.class}`} open={rule.class === 'investor' || aggregation.method === 'chamber_consent' && rule.class === 'supplier'}>
-      <summary><strong>{classNames[rule.class]}</strong><span>{classSummary && `${classSummary} · `}{rule.quorum.basisPoints / 100}% quorum</span></summary>
+      <summary><strong>{label(rule.class)}</strong><span>{classSummary && `${classSummary} · `}{rule.quorum.basisPoints / 100}% quorum</span></summary>
       <div className="policy-field-grid">
       <label>Weight within chamber<select value={rule.weightBy} onChange={(event) => replaceChamber(index, { weightBy: event.target.value as ChamberRule['weightBy'] })}>
         <option value="eligible_member">Equal by eligible member</option><option value="eligible_capital_interest">Eligible capital interest</option>
@@ -135,19 +165,22 @@ export function VotingRuleFields({ rules, update, setMethod }: {
       <ThresholdFields label="Quorum" value={rule.quorum} update={(quorum) => replaceChamber(index, { quorum })} />
       {aggregation.method === 'chamber_consent' && <ThresholdFields label="Chamber approval" value={rule.approval}
         update={(approval) => replaceChamber(index, { approval })} />}
+      {canRemove ?
+        <button className="secondary-action" type="button" onClick={() => removeChamber(rule.class)}>Remove {label(rule.class)}</button> : null}
     </details>})}
     </section>
   </div>;
 }
 
-export function DraftVotingSandbox({ rules, csrf, endpoint, close, action, edition }: {
-  rules: VotingRules; csrf: string; endpoint: string; close: () => void; action?: ReactNode; edition?: number;
+export function DraftVotingSandbox({ rules, csrf, endpoint, close, action, edition, chamberLabels }: {
+  rules: VotingRules; csrf: string; endpoint: string; close: () => void; action?: ReactNode; edition?: number; chamberLabels?: ChamberLabel[];
 }) {
   const panel = useRef<HTMLElement>(null);
   useEffect(() => { panel.current?.querySelector('h2')?.focus(); }, []);
   return <section ref={panel} className="draft-review amendment-sandbox" aria-label="Draft policy sandbox">
     <div className="draft-stage"><div><h2 tabIndex={-1}>{edition ? `Test draft v${edition}` : 'Test draft rules'}</h2><p>Use sample votes to evaluate the proposed rule.</p></div><strong>Sandbox</strong></div>
-    <VotingSandbox rules={rules} csrf={csrf} endpoint={endpoint} compactResult runSample={rules.chambers.every(({ weightBy }) => weightBy === 'eligible_member')} />
+    <VotingSandbox rules={rules} csrf={csrf} endpoint={endpoint} chamberLabels={chamberLabels} compactResult
+      runSample={rules.chambers.every(({ weightBy }) => weightBy === 'eligible_member')} />
     <div className="draft-stage-actions"><button type="button" className="secondary-action editorial-button" onClick={close}>Edit draft rules</button>{action}</div>
   </section>;
 }

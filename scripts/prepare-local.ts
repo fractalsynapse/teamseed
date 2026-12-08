@@ -16,6 +16,7 @@ try {
     if (config.fixtureProfile !== 'fractal_synapse') return;
     const fixture = supplierFixture();
     if (fixture.workspace !== workspace.id) throw new Error('The fixture does not match the installed workspace.');
+    await transaction.query('SELECT initialize_legacy_chambers($1)', [workspace.id]);
     await transaction.query(`INSERT INTO local_fixture_manifests (workspace_id, manifest) VALUES ($1, $2)
       ON CONFLICT (workspace_id) DO UPDATE SET manifest = EXCLUDED.manifest
       WHERE local_fixture_manifests.manifest IS DISTINCT FROM EXCLUDED.manifest`, [fixture.workspace, fixture]);

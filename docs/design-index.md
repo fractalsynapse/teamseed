@@ -8,13 +8,15 @@ Design reference for architecture, implementation, and acceptance testing. The [
 
 The workflow map links to page entries. Each contracted page entry identifies its sitemap route, HTTP operations, MCP bindings, and tracked mockups. HTTP addresses include the `/api/v1` prefix. An arrow in the MCP column points to the tool or resource’s declared `uiRoute` when that differs from the current page. **Browser only** comes from the MCP catalog. A dash indicates an absent binding or image for that column. Concrete IDs and slugs in mockup paths are fixtures. Proposed, native, and external surfaces have their own labels.
 
-Coverage includes 37 named workflows, 54 contracted routes, 118 HTTP operations, 27 MCP tools, and [five MCP resource templates](#mcp-resource-templates). The approved references include the combined release and the Phase 1 profile states. See [Shared design assets](#shared-design-assets) for wordmarks and investor material.
+The locked contracts cover 56 routes, 127 HTTP operations, 27 MCP tools, and [five MCP resource templates](#mcp-resource-templates). The approved references include the combined release and the Phase 1 and Phase 2 split states. See [Shared design assets](#shared-design-assets) for wordmarks and investor material.
 
 [HTTP authorization and compatibility](openapi.yaml#L25) · [MCP authority and human handoffs](mcp.yaml#L38) · [Route continuations](sitemap.yaml#L50)
 
 ## Repository split review
 
 The [Phase 1 image review](split-review.md#phase-1-image-review) maps the approved organization profile, reader settings, and sign-in references to their visual gate page, fixture, viewport, and required interaction. The [exact contract revision](split-review.md#phase-1-candidate-revision) governs the split acceptance work.
+
+The [Phase 2 workflow and operation map](split-phase-2-review.md#workflow-page-and-contract-map) covers approved custom chambers, invitations, admission, and pinned voting evidence. Its [visual references](split-phase-2-review.md#visual-references) identify each affected route, role, fixture, viewport, and interaction. [Locked Phase 2 revision](split-phase-2-review.md#candidate-revision)
 
 ## Workflow map
 
@@ -742,6 +744,12 @@ The visual gate renders the limited applicant workspace with pending, accepted o
 
 Individual records open in [Review invitation](#invitation). Staff manage invitations in [Admin Memberships](#admin-memberships).
 
+[Phase 2 role, fixture, and interaction](split-phase-2-review.md#visual-references)
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Verified recipient · `mixed-managed-invitations` | [Desktop](split-mockups/phase-2/work/account/invitations/recipient-invitations.png) | [Mobile](split-mockups/phase-2/work/account/invitations/recipient-invitations-mobile.png) |
+
 #### invitation
 
 **Review invitation** · `/work/account/invitations/{invitationId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L307)
@@ -763,6 +771,15 @@ Fixture `/work/account/invitations/inv_maya_investor`
 | --- | --- | --- |
 | Expired investor invitation | [Desktop](mockups/work/account/invitations/inv_maya_investor/expired-investor-invitation.png) | [Mobile](mockups/work/account/invitations/inv_maya_investor/expired-investor-invitation-mobile.png) |
 | Verified investor invitation | [Desktop](mockups/work/account/invitations/inv_maya_investor/verified-investor-invitation.png) | [Mobile](mockups/work/account/invitations/inv_maya_investor/verified-investor-invitation-mobile.png) |
+
+[Phase 2 role, fixture, and interaction](split-phase-2-review.md#visual-references)
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Verified recipient · `organization-invitation` | [Desktop](split-mockups/phase-2/work/account/invitations/inv_delivery_northline/invite-review.png) | [Mobile](split-mockups/phase-2/work/account/invitations/inv_delivery_northline/invite-review-mobile.png) |
+| Verified recipient · `accepted-managed-invite` | [Desktop](split-mockups/phase-2/work/account/invitations/inv_delivery_northline/invite-accepted.png) | [Mobile](split-mockups/phase-2/work/account/invitations/inv_delivery_northline/invite-accepted-mobile.png) |
+| Verified recipient · `expired-managed-invite` | [Desktop](split-mockups/phase-2/work/account/invitations/inv_delivery_northline/invite-expired.png) | [Mobile](split-mockups/phase-2/work/account/invitations/inv_delivery_northline/invite-expired-mobile.png) |
+| Different verified account · `hidden-invite` | [Desktop](split-mockups/phase-2/work/account/invitations/inv_delivery_northline/invite-unavailable.png) | [Mobile](split-mockups/phase-2/work/account/invitations/inv_delivery_northline/invite-unavailable-mobile.png) |
 
 #### membership-request
 
@@ -796,6 +813,13 @@ The former representative’s affiliation card shows **View your vN vote receipt
 | Platfolio not linked | [Desktop](mockups/work/account/membership/platfolio-not-linked.png) | — |
 | Platfolio syncing | [Desktop](mockups/work/account/membership/platfolio-syncing.png) | — |
 | Representation changed | [Desktop](mockups/work/account/membership/representation-changed.png) | [Mobile](mockups/work/account/membership/representation-changed-mobile.png) |
+
+[Phase 2 role, fixture, and interaction](split-phase-2-review.md#visual-references)
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Verified applicant · `pending-managed-holding` | [Desktop](split-mockups/phase-2/work/account/membership/member-pending.png) | [Mobile](split-mockups/phase-2/work/account/membership/member-pending-mobile.png) |
+| Organization representative · `admitted-managed-holding` | [Desktop](split-mockups/phase-2/work/account/membership/member-outcome.png) | [Mobile](split-mockups/phase-2/work/account/membership/member-outcome-mobile.png) |
 
 #### agent-grants
 
@@ -987,6 +1011,12 @@ Fixture `/work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboardin
 | --- | --- | --- |
 | Candidate reader | [Desktop](mockups/work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboarding_5/candidate-reader.png) | [Mobile](mockups/work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboarding_5/candidate-reader-mobile.png) |
 
+[Phase 2 role, fixture, and interaction](split-phase-2-review.md#visual-references)
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Authorized member · `policy-edition-after-rename` | [Desktop](split-mockups/phase-2/work/knowledge/doc_riverbend_voting_policy/versions/ver_riverbend_policy_2/policy-exact.png) | [Mobile](split-mockups/phase-2/work/knowledge/doc_riverbend_voting_policy/versions/ver_riverbend_policy_2/policy-exact-mobile.png) |
+
 #### document-revision
 
 **Propose revision** · `/work/knowledge/{documentId}/revise` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L392)
@@ -1039,6 +1069,13 @@ Fixture `/work/knowledge/doc_supplier_onboarding/revise`
 | Edit target | [Desktop](mockups/work/knowledge/doc_supplier_onboarding/revise/edit-target.png) | [Mobile](mockups/work/knowledge/doc_supplier_onboarding/revise/edit-target-mobile.png) |
 | In review | [Desktop](mockups/work/knowledge/doc_supplier_onboarding/revise/in-review.png) | [Mobile](mockups/work/knowledge/doc_supplier_onboarding/revise/in-review-mobile.png) |
 | Stale base | [Desktop](mockups/work/knowledge/doc_supplier_onboarding/revise/stale-base.png) | [Mobile](mockups/work/knowledge/doc_supplier_onboarding/revise/stale-base-mobile.png) |
+
+[Phase 2 role, fixture, and interaction](split-phase-2-review.md#visual-references)
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Policy editor · `five-weighted-chambers` | [Desktop](split-mockups/phase-2/work/knowledge/doc_riverbend_voting_policy/revise/policy-weighted.png) | [Mobile](split-mockups/phase-2/work/knowledge/doc_riverbend_voting_policy/revise/policy-weighted-mobile.png) |
+| Policy editor · `five-consent-chambers` | [Desktop](split-mockups/phase-2/work/knowledge/doc_riverbend_voting_policy/revise/policy-consent.png) | [Mobile](split-mockups/phase-2/work/knowledge/doc_riverbend_voting_policy/revise/policy-consent-mobile.png) |
 
 ### Governance pages
 
@@ -1176,6 +1213,12 @@ Fixture `/work/governance/proposals/pr_supplier_onboarding_v4`
 | Restrict argument | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/restrict-argument.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/restrict-argument-mobile.png) |
 | Restrict comment thread | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/restrict-comment-thread.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/restrict-comment-thread-mobile.png) |
 
+[Phase 2 role, fixture, and interaction](split-phase-2-review.md#visual-references)
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Moderator · `argument-after-rename` | [Desktop](split-mockups/phase-2/work/governance/proposals/prop_delivery/moderation.png) | [Mobile](split-mockups/phase-2/work/governance/proposals/prop_delivery/moderation-mobile.png) |
+
 #### proposal-review
 
 **Review proposal** · `/work/governance/proposals/{proposalId}/review` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L444)
@@ -1305,6 +1348,14 @@ Fixture `/work/governance/ballots/ballot_supplier_onboarding_v4`
 | Scheduled operator | [Desktop](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/scheduled-operator.png) | [Mobile](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/scheduled-operator-mobile.png) |
 | Vote received | [Desktop](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/vote-received.png) | [Mobile](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/vote-received-mobile.png) |
 
+[Phase 2 role, fixture, and interaction](split-phase-2-review.md#visual-references)
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Ballot operator · `scheduled-five-chamber-ballot` | [Desktop](split-mockups/phase-2/work/governance/ballots/ballot_delivery/ballot-scheduled.png) | [Mobile](split-mockups/phase-2/work/governance/ballots/ballot_delivery/ballot-scheduled-mobile.png) |
+| Ballot operator · `frozen-five-chamber-ballot` | [Desktop](split-mockups/phase-2/work/governance/ballots/ballot_delivery/ballot-manage.png) | [Mobile](split-mockups/phase-2/work/governance/ballots/ballot_delivery/ballot-manage-mobile.png) |
+| Representative · `frozen-five-chamber-ballot` | [Desktop](split-mockups/phase-2/work/governance/ballots/ballot_delivery/ballot-open.png) | [Mobile](split-mockups/phase-2/work/governance/ballots/ballot_delivery/ballot-open-mobile.png) |
+
 #### vote-receipt
 
 **Vote receipt** · `/work/governance/ballots/{ballotId}/receipts/{receiptId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L495)
@@ -1324,6 +1375,12 @@ Fixture `/work/governance/ballots/ballot_supplier_onboarding_v4/receipts/rcpt_su
 | --- | --- | --- |
 | Default | [Desktop](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/receipts/rcpt_supplier_v4_avery/index.png) | [Mobile](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/receipts/rcpt_supplier_v4_avery/mobile.png) |
 | Binding vote | [Desktop](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/receipts/rcpt_supplier_v4_avery/binding-vote.png) | [Mobile](mockups/work/governance/ballots/ballot_supplier_onboarding_v4/receipts/rcpt_supplier_v4_avery/binding-vote-mobile.png) |
+
+[Phase 2 role, fixture, and interaction](split-phase-2-review.md#visual-references)
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Voter · `receipt-after-rename` | [Desktop](split-mockups/phase-2/work/governance/ballots/ballot_delivery/receipts/vote_delivery_maya/historic-receipt.png) | [Mobile](split-mockups/phase-2/work/governance/ballots/ballot_delivery/receipts/vote_delivery_maya/historic-receipt-mobile.png) |
 
 #### decisions
 
@@ -1370,6 +1427,12 @@ Fixture `/work/governance/decisions/dec_supplier_onboarding_v4`
 | No quorum | [Desktop](mockups/work/governance/decisions/dec_supplier_onboarding_v4/no-quorum.png) | [Mobile](mockups/work/governance/decisions/dec_supplier_onboarding_v4/no-quorum-mobile.png) |
 | Rejected | [Desktop](mockups/work/governance/decisions/dec_supplier_onboarding_v4/rejected.png) | [Mobile](mockups/work/governance/decisions/dec_supplier_onboarding_v4/rejected-mobile.png) |
 
+[Phase 2 role, fixture, and interaction](split-phase-2-review.md#visual-references)
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Authorized member · `decision-after-rename` | [Desktop](split-mockups/phase-2/work/governance/decisions/dec_delivery/historic-decision.png) | [Mobile](split-mockups/phase-2/work/governance/decisions/dec_delivery/historic-decision-mobile.png) |
+
 #### chambers
 
 **Chambers** · `/work/governance/chambers` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L524)
@@ -1385,6 +1448,12 @@ The desktop and mobile references pin an employee with a personal investor membe
 | State | Desktop | Mobile |
 | --- | --- | --- |
 | Default | [Desktop](mockups/work/governance/chambers/index.png) | [Mobile](mockups/work/governance/chambers/mobile.png) |
+
+[Phase 2 role, fixture, and interaction](split-phase-2-review.md#visual-references)
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Representative · `renamed-chamber` | [Desktop](split-mockups/phase-2/work/governance/chambers/member-directory.png) | [Mobile](split-mockups/phase-2/work/governance/chambers/member-directory-mobile.png) |
 
 #### chamber
 
@@ -1423,6 +1492,13 @@ Fixture `/work/governance/chambers/chamber_supplier`
 | State | Desktop | Mobile |
 | --- | --- | --- |
 | Default | [Desktop](mockups/work/governance/chambers/chamber_supplier/index.png) | [Mobile](mockups/work/governance/chambers/chamber_supplier/mobile.png) |
+
+[Phase 2 role, fixture, and interaction](split-phase-2-review.md#visual-references)
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Representative · `renamed-chamber` | [Desktop](split-mockups/phase-2/work/governance/chambers/chamber_delivery-partners/member-chamber.png) | [Mobile](split-mockups/phase-2/work/governance/chambers/chamber_delivery-partners/member-chamber-mobile.png) |
+| Representative · `archived-launch` | [Desktop](split-mockups/phase-2/work/governance/chambers/chamber_launch/member-archived.png) | [Mobile](split-mockups/phase-2/work/governance/chambers/chamber_launch/member-archived-mobile.png) |
 
 ### Progress pages
 
@@ -1546,6 +1622,13 @@ The operator comparison pins Maya Ortiz as the earlier of two pending applicatio
 
 The [Phase 1 visual matrix](split-review.md#phase-1-image-review) also covers the neutral Riverbend operator. The [combined release artwork](mockups/archive/combined-release/work/admin/index.png) preserves the historical Administration reference.
 
+[Phase 2 role, fixture, and interaction](split-phase-2-review.md#visual-references)
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Operator · `riverbend` | [Desktop](split-mockups/phase-2/work/admin/admin-neutral.png) | [Mobile](split-mockups/phase-2/work/admin/admin-neutral-mobile.png) |
+| Operator · `fractal` | [Desktop](split-mockups/phase-2/work/admin/admin-legacy.png) | [Mobile](split-mockups/phase-2/work/admin/admin-legacy-mobile.png) |
+
 #### admin-organization
 
 **Organization settings** · `/work/admin/organization` · Workspace-wide authority administrator · [Sitemap](sitemap.yaml#L606)
@@ -1558,6 +1641,45 @@ Edit the saved cooperative name and reader choice. Display the deployed origins 
 | [`PUT /api/v1/admin/organization`](openapi.yaml#L2918) · `saveOrganizationSettings` | Browser only |
 
 The [Phase 1 visual matrix](split-review.md#phase-1-image-review) pins the built-in, saved external, unavailable external origin, concurrent update, and retryable save states at both widths.
+
+#### admin-chambers
+
+**Chambers** · `/work/admin/chambers` · Workspace-wide authority administrator · [Sitemap route](sitemap.yaml#L635)
+
+Open registered active and archived chambers. Create a chamber with an admission rule and follow the saved stable address. Creation does not enable ballot eligibility until the governing policy includes the chamber. [Set up a chamber](workflows.md#set-up-a-chamber)
+
+| HTTP operation | MCP binding |
+| --- | --- |
+| `GET /api/v1/admin/chambers` · `listManagedChambers` | Browser only |
+| `POST /api/v1/admin/chambers` · `createChamber` | Browser only |
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Active and archived chambers | [Desktop](split-mockups/phase-2/work/admin/chambers/registry.png) | [Mobile](split-mockups/phase-2/work/admin/chambers/registry-mobile.png) |
+| New chamber | [Desktop](split-mockups/phase-2/work/admin/chambers/create.png) | [Mobile](split-mockups/phase-2/work/admin/chambers/create-mobile.png) |
+| Missing name | [Desktop](split-mockups/phase-2/work/admin/chambers/validation.png) | [Mobile](split-mockups/phase-2/work/admin/chambers/validation-mobile.png) |
+
+#### admin-chamber
+
+**Chamber settings** · `/work/admin/chambers/{chamberId}` · Workspace-wide authority administrator · [Sitemap route](sitemap.yaml#L645)
+
+Review the saved settings, rename the chamber, or update the admission rule for new holdings. Review the impact before archiving. An archived chamber remains readable at its existing address. [Archive a chamber](workflows.md#archive-a-chamber)
+
+| HTTP operation | MCP binding |
+| --- | --- |
+| `GET /api/v1/admin/chambers/{chamberId}` · `getManagedChamber` | Browser only |
+| `PATCH /api/v1/admin/chambers/{chamberId}` · `updateChamber` | Browser only |
+| `GET /api/v1/voting-policies` · `listVotingPolicies` | Browser only |
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Created | [Desktop](split-mockups/phase-2/work/admin/chambers/chamber_delivery-partners/created.png) | [Mobile](split-mockups/phase-2/work/admin/chambers/chamber_delivery-partners/created-mobile.png) |
+| Settings | [Desktop](split-mockups/phase-2/work/admin/chambers/chamber_delivery-partners/settings.png) | [Mobile](split-mockups/phase-2/work/admin/chambers/chamber_delivery-partners/settings-mobile.png) |
+| Concurrent update | [Desktop](split-mockups/phase-2/work/admin/chambers/chamber_delivery-partners/stale.png) | [Mobile](split-mockups/phase-2/work/admin/chambers/chamber_delivery-partners/stale-mobile.png) |
+| Saved rename | [Desktop](split-mockups/phase-2/work/admin/chambers/chamber_delivery-partners/saved.png) | [Mobile](split-mockups/phase-2/work/admin/chambers/chamber_delivery-partners/saved-mobile.png) |
+| Archive blockers | [Desktop](split-mockups/phase-2/work/admin/chambers/chamber_delivery-partners/archive-blocked.png) | [Mobile](split-mockups/phase-2/work/admin/chambers/chamber_delivery-partners/archive-blocked-mobile.png) |
+| Confirm archive | [Desktop](split-mockups/phase-2/work/admin/chambers/chamber_launch/archive-ready.png) | [Mobile](split-mockups/phase-2/work/admin/chambers/chamber_launch/archive-ready-mobile.png) |
+| Archived | [Desktop](split-mockups/phase-2/work/admin/chambers/chamber_launch/archived.png) | [Mobile](split-mockups/phase-2/work/admin/chambers/chamber_launch/archived-mobile.png) |
 
 #### admin-memberships
 
@@ -1586,6 +1708,17 @@ Memberships and managed investor invitations appear here. A review or representa
 | Revoke investor invitation | [Desktop](mockups/work/admin/memberships/revoke-investor-invitation.png) | [Mobile](mockups/work/admin/memberships/revoke-investor-invitation-mobile.png) |
 
 The default and invitation-entry references use the same operator, record set, and layout. The browser checks both entry destinations, searches available organizations, copies the exact invitation link, and checks the saved revocation against the named recipient.
+
+[Phase 2 role, fixture, and interaction](split-phase-2-review.md#visual-references)
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Membership administrator · `managed-holdings` | [Desktop](split-mockups/phase-2/work/admin/memberships/memberships.png) | [Mobile](split-mockups/phase-2/work/admin/memberships/memberships-mobile.png) |
+| Membership administrator · `individual-recipient` | [Desktop](split-mockups/phase-2/work/admin/memberships/invite-individual.png) | [Mobile](split-mockups/phase-2/work/admin/memberships/invite-individual-mobile.png) |
+| Membership administrator · `organization-recipient` | [Desktop](split-mockups/phase-2/work/admin/memberships/invite-organization.png) | [Mobile](split-mockups/phase-2/work/admin/memberships/invite-organization-mobile.png) |
+| Membership administrator · `new-organization` | [Desktop](split-mockups/phase-2/work/admin/memberships/register-organization.png) | [Mobile](split-mockups/phase-2/work/admin/memberships/register-organization-mobile.png) |
+| Membership administrator · `setup-email-sent` | [Desktop](split-mockups/phase-2/work/admin/memberships/invite-sent.png) | [Mobile](split-mockups/phase-2/work/admin/memberships/invite-sent-mobile.png) |
+| Membership administrator · `setup-needs-review` | [Desktop](split-mockups/phase-2/work/admin/memberships/invite-retry.png) | [Mobile](split-mockups/phase-2/work/admin/memberships/invite-retry-mobile.png) |
 
 #### admin-member
 
@@ -1646,6 +1779,18 @@ Fixture `/work/admin/memberships/mem_northline_supplier`
 | Source sync exception | [Desktop](mockups/work/admin/memberships/mem_northline_supplier/source-sync-exception.png) | [Mobile](mockups/work/admin/memberships/mem_northline_supplier/source-sync-exception-mobile.png) |
 
 The operator comparisons use source-linked decisions for Maya Ortiz’s admission and Juniper Circuit Fund. The separate decline fixture has no returned decision link. Northline’s supplier and customer records use the same organization and separate holdings. In the supplier sequence, the browser pins the open ballot at v4, checks that granting Robin leaves Avery authorized, then verifies a separate revocation. Delayed activity retains its last verified totals and an independent path to review representation.
+
+[Phase 2 role, fixture, and interaction](split-phase-2-review.md#visual-references)
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Membership administrator · `administrator-review` | [Desktop](split-mockups/phase-2/work/admin/memberships/mem_delivery_robin/admin-admission.png) | [Mobile](split-mockups/phase-2/work/admin/memberships/mem_delivery_robin/admin-admission-mobile.png) |
+| Membership administrator · `missing-decision` | [Desktop](split-mockups/phase-2/work/admin/memberships/mem_delivery_northline/governance-evidence.png) | [Mobile](split-mockups/phase-2/work/admin/memberships/mem_delivery_northline/governance-evidence-mobile.png) |
+| Membership administrator · `recorded-decision` | [Desktop](split-mockups/phase-2/work/admin/memberships/mem_delivery_northline/governance-admission.png) | [Mobile](split-mockups/phase-2/work/admin/memberships/mem_delivery_northline/governance-admission-mobile.png) |
+| Membership administrator · `admitted-managed-holding` | [Desktop](split-mockups/phase-2/work/admin/memberships/mem_delivery_northline/admission-saved.png) | [Mobile](split-mockups/phase-2/work/admin/memberships/mem_delivery_northline/admission-saved-mobile.png) |
+| Membership administrator · `additional-affiliate` | [Desktop](split-mockups/phase-2/work/admin/memberships/mem_delivery_northline/verify-affiliation.png) | [Mobile](split-mockups/phase-2/work/admin/memberships/mem_delivery_northline/verify-affiliation-mobile.png) |
+| Membership administrator · `verified-affiliate` | [Desktop](split-mockups/phase-2/work/admin/memberships/mem_delivery_northline/grant-representation.png) | [Mobile](split-mockups/phase-2/work/admin/memberships/mem_delivery_northline/grant-representation-mobile.png) |
+| Membership administrator · `granted-managed-holding` | [Desktop](split-mockups/phase-2/work/admin/memberships/mem_delivery_northline/representative-granted.png) | [Mobile](split-mockups/phase-2/work/admin/memberships/mem_delivery_northline/representative-granted-mobile.png) |
 
 #### admin-authority
 
@@ -1743,6 +1888,13 @@ The product presents one cooperative-wide voting policy and its editions. The he
 
 The visual fixture pins the operator to the designated policy's first edition and shows its inclusive approval and quorum thresholds. The browser tests the sample with all four chambers and exercises the rejected and below-quorum outcomes. Each evaluation preserves the exact stored edition.
 
+[Phase 2 role, fixture, and interaction](split-phase-2-review.md#visual-references)
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Policy operator · `adopted-five-chamber-policy` | [Desktop](split-mockups/phase-2/work/admin/policies/policy-current.png) | [Mobile](split-mockups/phase-2/work/admin/policies/policy-current-mobile.png) |
+| Policy operator · `five-chamber-sample` | [Desktop](split-mockups/phase-2/work/admin/policies/policy-sandbox.png) | [Mobile](split-mockups/phase-2/work/admin/policies/policy-sandbox-mobile.png) |
+
 #### admin-publications
 
 **Publications** · `/work/admin/publications` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L689)
@@ -1839,6 +1991,12 @@ The visual fixture pins the recent event order, the expanded decision, two hando
 | Agent handoff events | [Desktop](mockups/work/admin/audit/agent-handoff-events.png) | [Mobile](mockups/work/admin/audit/agent-handoff-events-mobile.png) |
 | Argument visibility event | [Desktop](mockups/work/admin/audit/argument-visibility-event.png) | [Mobile](mockups/work/admin/audit/argument-visibility-event-mobile.png) |
 | Event details | [Desktop](mockups/work/admin/audit/event-details.png) | [Mobile](mockups/work/admin/audit/event-details-mobile.png) |
+
+[Phase 2 role, fixture, and interaction](split-phase-2-review.md#visual-references)
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Audit operator · `moderation-after-rename` | [Desktop](split-mockups/phase-2/work/admin/audit/audit.png) | [Mobile](split-mockups/phase-2/work/admin/audit/audit-mobile.png) |
 
 ### Connected and external surfaces
 

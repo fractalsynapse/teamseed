@@ -158,3 +158,13 @@ docker compose -p teamseed-restored up --wait
 ```
 
 Open `/readyz`, sign in, then reopen a saved knowledge pack and compare its SHA-256 with the original receipt. Check an exact publication and observation link using the restored role and compare the pack and observation against their MCP resources. Stop the isolated restore with `docker compose -p teamseed-restored down` before starting the original. Run `npm run audit -- export-recovery` to exercise restoration and authorization on a disposable stack. [PostgreSQL restore](https://www.postgresql.org/docs/18/app-pgrestore.html)
+
+## Verify the Phase 2 chamber and admission slice
+
+Use the existing single-stack runner. The focused functional run exercises the Fractal Synapse operator profile, bundled Keycloak enrollment in the disposable mailbox, and the released chamber directory after test data is closed. The visual run compares Riverbend’s registry and settings with the approved wide and compact references. Run the released-data rehearsal independently so it can restart the stack from its baseline image. [Phase 2 visual matrix](split-phase-2-review.md#visual-references)
+
+```sh
+npm run audit -- sh -c 'node --test --test-concurrency=1 tests/acceptance/chambers.test.ts tests/acceptance/managed-admissions.test.ts && npm run test:acceptance:browser -- --workers=1 chambers.spec.ts'
+npm run audit -- neutral-visual node tests/visual/scenarios/chamber-administration.mjs
+npm run audit -- phase-1-upgrade
+```

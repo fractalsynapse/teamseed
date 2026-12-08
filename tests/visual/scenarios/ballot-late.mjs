@@ -23,7 +23,8 @@ try {
     if(!prior) sql(`UPDATE membership_representations SET created_at='2026-12-04T16:45:00Z' WHERE id='${grant.id}'`);
     await withReferenceTime('2026-12-04T17:00:00Z',async()=>{
       const details=await observer.read('getBallot',{ballotId:viewOnly.id});
-      expect(details.postOpeningRepresentations).toEqual([{membershipId:'mem_fixture_supplier',class:'supplier',organizationName:'Northline Systems',grantedAt:new Date(sql(`SELECT created_at::text FROM membership_representations WHERE id='${grant.id}'`)).toISOString()}]);
+      expect(details.postOpeningRepresentations).toEqual([{membershipId:'mem_fixture_supplier',class:'supplier',chamberName:'Supplier chamber',
+        organizationName:'Northline Systems',grantedAt:new Date(sql(`SELECT created_at::text FROM membership_representations WHERE id='${grant.id}'`)).toISOString()}]);
       expect(details.slots).toEqual([]);
       expect((await operator.read('getBallot',{ballotId:viewOnly.id})).postOpeningRepresentations).toEqual([]);
       const refs='docs/mockups/work/governance/ballots/ballot_supplier_onboarding_v4/new-representative-ballot';

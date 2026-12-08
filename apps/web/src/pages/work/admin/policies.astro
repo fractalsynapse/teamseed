@@ -30,18 +30,20 @@ const policyTitle = current && (exact?.id === current.id && exact.documentId ===
 const csrf = csrfForRequest(Astro.request);
 const canEvaluate = Boolean(csrf && entry.account.capabilities.includes('policies:evaluate'));
 const path = sitePath('admin-policies');
+const organization = Astro.locals.publicProfile?.name ?? 'the cooperative';
 ---
 <WorkspaceLayout title="Voting policy" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
   <a class="book-back" href={sitePath('administration')}>← Administration</a>
   <h1 class="book-heading">Voting policy</h1>
-  <p class="book-context">Review the voting rules in force for Fractal Synapse.</p>
+  <p class="book-context">Review the voting rules in force for {organization}.</p>
   <div class="policy-grid">
-    {current && policyTitle && <VotingPolicySummary title={policyTitle} rules={current.rules} stateLabel="Fractal Synapse’s single voting policy applies to every new ballot." exactPath={current.path} inForce editorial sandboxPath={canEvaluate ? '#sample-electorate' : undefined}
+    {current && policyTitle && <VotingPolicySummary title={policyTitle} rules={current.rules} chamberLabels={current.chamberLabels}
+      stateLabel={`${organization === 'the cooperative' ? 'The cooperative' : organization}’s single voting policy applies to every new ballot.`} exactPath={current.path} inForce editorial sandboxPath={canEvaluate ? '#sample-electorate' : undefined}
       amendmentPath={entry.account.capabilities.includes('knowledge:draft') ? sitePath('document-revision', { documentId: current.documentId }) : undefined} />}
     {current && csrf && canEvaluate && <section id="sample-electorate" class="proposal-panel" aria-label="Test a sample electorate">
       <header class="sample-heading"><div><h2>Test a sample electorate</h2>
         <p>Use sample vote counts to see how this rule behaves.</p></div><span>Sandbox</span></header>
-      <VotingSandbox client:load endpoint={apiEndpoint('evaluateVotingPolicy')} rules={current.rules} {csrf} editorial />
+      <VotingSandbox client:load endpoint={apiEndpoint('evaluateVotingPolicy')} rules={current.rules} chamberLabels={current.chamberLabels} {csrf} editorial />
     </section>}
   </div>
   {(history.length > 0 || cursor || page.nextCursor) && <section class="proposal-panel policy-history" aria-label="Policy history">

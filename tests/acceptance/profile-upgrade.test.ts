@@ -34,7 +34,8 @@ test('Phase 1 preserves the released workspace, published editions, identities, 
       assert.equal(response.status(), 200);
       const { participantId, sessionIdentityId, memberships, membershipParticipation } = await response.json();
       assert.ok(sessionIdentityId);
-      return { participantId, sessionIdentityId, memberships, membershipParticipation };
+      return { participantId, sessionIdentityId, membershipParticipation,
+        memberships: memberships.map(({ chamberName: _label, ...membership }: Record<string, unknown>) => membership) };
     } finally { await browser.close(); }
   };
   const publicBooks = async () => Promise.all([legacyEditions.purpose, ...legacyEditions.objectives].map(async ({ slug, versionId, markdownSha256 }) => {

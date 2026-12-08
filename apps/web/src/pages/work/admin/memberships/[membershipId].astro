@@ -2,7 +2,8 @@
 import { participantName } from '../../../../../../../packages/access/src/local-accounts.ts';
 import WorkspaceLayout from '../../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
 import MembershipActivity from '../../../../../../../packages/ui/src/work/MembershipActivity.astro';
-import { classNames, membershipDate, membershipDeadline, membershipStates, sourceNames } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
+import { chamberLabel, membershipDate, membershipDeadline, membershipStates, sourceNames } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
+import { admissionModes } from '../../../../../../../packages/ui/src/work/ChamberSettings.tsx';
 import { providerLabels } from '../../../../../../../packages/ui/src/work/recovery-labels.ts';
 import { RecordCommand } from '../../../../../../../packages/ui/src/work/RecordCommand';
 import '../../../../../../../packages/ui/src/work/record-command.css';
@@ -31,18 +32,19 @@ const [membershipResponse, representationResponse] = await Promise.all([
 if (!membershipResponse.ok || !representationResponse.ok) return Astro.rewrite('/404');
 const membership: Awaited<ReturnType<typeof getMembershipReview>> = await membershipResponse.json();
 const representations: Awaited<ReturnType<typeof listRepresentations>> = await representationResponse.json();
-const { people = [], relatedHoldings = [], openBallotImpact = [], sourceDecision } = membership.reviewContext;
+const { people = [], relatedHoldings = [], openBallotImpact = [], sourceDecision, admissionMode } = membership.reviewContext;
 const representationById = new Map(representations.items.map((record) => [record.id, record]));
 const capacityLabel = { authorized_representative: 'Authorized representative', affiliation_only: 'Verified affiliation only',
   former_representative: 'Representation revoked' };
-const title = membership.organizationName ?? participantName(membership.participantId) ?? membership.participantId;
-const classLabel = classNames[membership.class];
+const title = membership.organizationName ?? membership.holderDisplayName ?? participantName(membership.participantId) ?? membership.participantId;
+const classLabel = chamberLabel(membership.class, membership.chamberName);
 const params = Astro.url.searchParams;
 const pending = membership.state === 'pending';
 const active = membership.state === 'active';
-const investor = membership.class === 'investor';
-const decline = investor && pending && params.get('review') === 'decline';
-const revoke = investor && active && params.get('review') === 'revoke';
+const investor = membership.source === 'investor_admission';
+const managed = membership.source === 'teamseed_invitation';
+const decline = (investor || managed) && pending && params.get('review') === 'decline';
+const revoke = (investor || managed) && active && params.get('review') === 'revoke';
 const activityDelayed = membership.activity?.sync.state === 'delayed' || membership.activity?.sync.state === 'verification_required';
 const manageRepresentation = Boolean(membership.organizationId && active);
 const addRepresentation = manageRepresentation && params.get('representation') === 'add';
@@ -54,7 +56,8 @@ const savedRepresentation = representationSaved ? representationById.get(params.
 const savedRepresentative = savedRepresentation && people.find(({ representationId }) => representationId === savedRepresentation.id);
 const showRepresentation = !activityDelayed || addRepresentation || representationToRevoke || impact ||
   representationSaved || (manageRepresentation && params.get('representation') === 'manage');
-const recorded = investor && !pending && params.get('decision') === membership.state;
+const verifyAffiliation = managed && membership.organizationId && params.get('representation') === 'verify';
+const recorded = (investor || managed) && !pending && params.get('decision') === membership.state;
 const showAdmissionEvidence = investor && (pending || recorded && active);
 const holderKind = membership.organizationId ? 'Organization' : 'Individual';
 const subtitle = investor && membership.organizationId ? `Organization · ${classLabel} membership`
@@ -65,7 +68,14 @@ const representationPath = cursor ? `${path}?${new URLSearchParams({ cursor })}`
 const representationView = (view: Record<string, string>) => `${path}?${new URLSearchParams({ ...(cursor ? { cursor } : {}), ...view })}`;
 const decision = decline ? 'decline' : revoke ? 'revoke' : 'admit';
 const admissionNext = { admit: 'active', decline: 'declined', revoke: 'revoked' }[decision];
-const decisionTitle = decline ? 'Record the authorized decision' : revoke ? 'Record investor membership revocation' : 'Record investor admission';
+const decisionTitle = managed ? revoke ? 'Record membership revocation' : 'Admission outcome'
+  : decline ? 'Record the authorized decision' : revoke ? 'Record investor membership revocation' : 'Record investor admission';
+const needsEvidence = managed && pending && admissionMode === 'recorded_governance_decision';
+const authorizedOutcome = sourceDecision && 'authorizedOutcome' in sourceDecision ? sourceDecision.authorizedOutcome : undefined;
+const evidenceResponse = needsEvidence && !authorizedOutcome ? await fetchOperation(Astro.request, 'listDecisions') : undefined;
+const decisions = evidenceResponse?.ok ? (await evidenceResponse.json()).items.filter((item: {
+  mode: string; outcome: string; effectiveAt: string | null; adoptedVersionId: string | null;
+}) => item.mode === 'binding' && item.outcome === 'adopted' && item.adoptedVersionId && item.effectiveAt && Date.parse(item.effectiveAt) <= Date.now()) : [];
 const membershipPath = sitePath('admin-memberships');
 const chamber = chamberPath(membership.class);
 const reviewReason = [{ name: 'reason', label: 'Reason for the record', kind: 'textarea' as const, rows: decline || revoke ? 2 : 3 },
@@ -78,9 +88,9 @@ const reviewReason = [{ name: 'reason', label: 'Reason for the record', kind: 't
       <span class:list={['member-state', membership.state]}>{pending ? 'Pending' : membershipStates[membership.state]}</span>}
   </header>
   {recorded && <section class="member-result" role="status">
-    <div><h2>{active ? 'Admission recorded' : membership.state === 'revoked' ? 'Investor membership revoked' : 'Admission outcome recorded'}</h2>
+    <div><h2>{active ? 'Admission recorded' : membership.state === 'revoked' ? managed ? 'Membership revoked' : 'Investor membership revoked' : 'Admission outcome recorded'}</h2>
       <p>{active ? `${title} · Active investor membership` : `${title}’s investor membership was ${membership.state}.`}</p></div>
-    <a class="secondary-action editorial-button" href={active ? chamber : membershipPath}>{active ? 'Open Investor chamber' : 'Back to memberships'} <span aria-hidden="true">→</span></a>
+    <a class="secondary-action editorial-button" href={active ? chamber : membershipPath}>{active ? managed ? 'Open chamber' : 'Open Investor chamber' : 'Back to memberships'} <span aria-hidden="true">→</span></a>
   </section>}
   {representationSaved && <section class="member-result" role="status"><div><h2>{classLabel} representation updated</h2>
     <p>{savedRepresentative && (savedRepresentation?.state === 'active'
@@ -141,10 +151,23 @@ const reviewReason = [{ name: 'reason', label: 'Reason for the record', kind: 't
       </dl>
       {investor && active && !recorded && <div class="panel-footer"><a href={chamber}>Open Investor chamber <span aria-hidden="true">→</span></a>
         <a href={`${path}?review=revoke`}>Review membership revocation</a></div>}
+      {managed && active && !recorded && <div class="panel-footer"><a href={chamber}>Open chamber <span aria-hidden="true">→</span></a>
+        <a href={`${path}?review=revoke`}>Review membership revocation</a></div>}
     </section>}
-    {investor && (pending || revoke) && <section class:list={['panel', { destructive: revoke }]}>
+    {needsEvidence && !authorizedOutcome && <section class="panel" aria-label="Verify the governing decision">
+      <h2>Verify the governing decision</h2><p>Admission requires an effective decision for this exact holding.</p>
+      {decisions.length ? <RecordCommand client:load editorial endpoint={expandPath(apiEndpoint('recordMembershipAdmissionEvidence'), { membershipId })}
+        {csrf} input={{ expectedRevision: membership.revision }} next={path} fields={[
+          { name: 'decisionId', kind: 'select', label: 'Exact governing decision', choices: decisions.map((item: { id: string; decidedAt: string }) =>
+            ({ value: item.id, label: `${membershipDate(item.decidedAt)} · ${item.id}` })) },
+          { name: 'authorizedOutcome', kind: 'select', label: 'Outcome authorized by this decision', choices: [
+            {value:'admit',label:'Admit'},{value:'decline',label:'Decline'}] },
+          { name: 'verificationStatement', kind: 'textarea', rows: 2, label: 'How this decision applies' },
+        ]} actions={[{ label: 'Record verified decision' }]} /> : <p>No readable effective decisions are available.</p>}
+    </section>}
+    {(investor || managed) && (pending || revoke) && (!needsEvidence || authorizedOutcome) && <section class:list={['panel', { destructive: revoke }]}>
       <h2>{decisionTitle}</h2>
-      <p class="description">{decline ? 'Record the outcome on file for this investor membership.'
+      <p class="description">{managed ? admissionMode ? admissionModes[admissionMode].title : '' : decline ? 'Record the outcome on file for this investor membership.'
         : revoke ? 'Check the decision and the exact membership before applying the access change.'
         : `Apply the existing admission decision to ${title}’s membership.`}</p>
       {(decline || revoke) && <dl class="record-facts">
@@ -153,12 +176,23 @@ const reviewReason = [{ name: 'reason', label: 'Reason for the record', kind: 't
         {sourceDecision && <div><dt>Source decision</dt><dd><a href={sourceDecision.path}>Read source decision</a></dd></div>}
       </dl>}
       <RecordCommand client:load editorial endpoint={expandPath(apiEndpoint('decideMembership'), { membershipId })}
-        csrf={csrf} input={{ expectedRevision: membership.revision, decision }} next={`${path}?decision=${admissionNext}`}
+        csrf={csrf} input={{ expectedRevision: membership.revision, decision: authorizedOutcome && !revoke ? authorizedOutcome : decision }}
+        next={`${path}?decision=${authorizedOutcome && !revoke ? authorizedOutcome === 'admit' ? 'active' : 'declined' : admissionNext}`}
         cancel={{ path: decline || revoke ? path : membershipPath, label: decline || revoke ? 'Back to membership' : 'Back to memberships' }}
-        fields={reviewReason} actions={[{ label: decline ? 'Record declined admission' : revoke ? 'Record revocation' : 'Record admission' }]} />
-      {pending && !decline && <a class="alternate" href={`${path}?review=decline`}>Review declined admission</a>}
+        fields={managed ? [{ name: 'reason', label: 'Private reason', kind: 'textarea', rows: 2 },
+          { name: 'memberSummary', label: 'Member-facing explanation (optional)', kind: 'textarea', rows: 2, required: false }] : reviewReason}
+        actions={[{ label: managed && !revoke ? 'Record admission outcome' : decline ? 'Record declined admission' : revoke ? 'Record revocation' : 'Record admission' }]} />
+      {pending && !needsEvidence && !decline && <a class="alternate" href={`${path}?review=decline`}>Review declined admission</a>}
     </section>}
   </div>}
+  {managed && membership.organizationId && <section class="panel" aria-label="Organization affiliation">
+    <h2>Verify organization affiliation</h2>
+    {verifyAffiliation ? <RecordCommand client:load editorial endpoint={expandPath(apiEndpoint('recordOrganizationAffiliation'), { organizationId: membership.organizationId })}
+      {csrf} next={path} fields={[{ name: 'email', label: 'Verified Teamseed email', kind: 'email' },
+        { name: 'evidenceReference', label: 'Checked affiliation reference', kind: 'textarea', rows: 2, maxLength: 8000 }]}
+      actions={[{ label: 'Record affiliation' }]} cancel={{path,label:'Cancel'}} /> :
+      <p><a href={representationView({representation:'verify'})}>Record a verified affiliation</a> before granting authority for this holding.</p>}
+  </section>}
   {membership.activity && <section class:list={['panel', 'activity-panel', { 'activity-delayed': activityDelayed }]} aria-label={activityDelayed ? 'Last verified activity' : 'Platfolio activity'}>
     <header><div><h2>{activityDelayed ? 'Last verified activity' : 'Platfolio activity'}</h2>
       <p class="description">{activityDelayed ? 'Review the activity feed in Platfolio. The sign-in connection has its own verification status.' : 'Platfolio activity supplies this membership level.'}</p></div>
@@ -195,7 +229,7 @@ const reviewReason = [{ name: 'reason', label: 'Reason for the record', kind: 't
   {relatedHoldings.length > 0 && showRepresentation && !decline && !revoke && <section class="panel" aria-label="Other memberships for this organization">
     <h2>Other memberships for this organization</h2>
     <ul>{relatedHoldings.map((holding) => <li>
-      <a href={holding.path}>{classNames[holding.class]} membership</a>
+      <a href={holding.path}>{chamberLabel(holding.class)} membership</a>
       <span class:list={['member-state', holding.state]}>{membershipStates[holding.state]}</span>
     </li>)}</ul>
   </section>}

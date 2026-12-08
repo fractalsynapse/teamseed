@@ -70,8 +70,8 @@ const exportStrategy = exact && reportType === 'strategy' && edition.status === 
     </div>}
   </header>
   {effectivePolicy ? <>
-    <VotingPolicySummary title={`${edition.title} · v${edition.number}`} rules={effectivePolicy} inForce editorial
-      stateLabel="Fractal Synapse’s single voting policy applies to every new ballot."
+    <VotingPolicySummary title={`${edition.title} · v${edition.number}`} rules={effectivePolicy} chamberLabels={edition.votingChamberLabels} inForce editorial
+      stateLabel={`${Astro.locals.publicProfile?.name ?? 'The cooperative'}’s single voting policy applies to every new ballot.`}
       amendmentPath={capabilities?.includes('knowledge:draft') ? sitePath('document-revision', { documentId: edition.documentId }) : undefined}
       sandboxPath={canReadPolicyAdmin && capabilities?.includes('policies:evaluate') ? `${sitePath('admin-policies')}#sample-electorate` : undefined} />
     <details class="book-surface goal-text">

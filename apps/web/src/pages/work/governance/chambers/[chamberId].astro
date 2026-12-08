@@ -19,7 +19,7 @@ const record: Awaited<ReturnType<typeof getChamber>> = await response.json();
 const { chamber } = record;
 ---
 <ProposalLayout title={chamber.name} displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="chambers">
-  <ProposalHeader slot="header" title={chamber.name} caption={chamberDescriptions[chamber.class]}
+  <ProposalHeader slot="header" title={chamber.name} caption={chamber.state === 'archived' ? 'Archived chamber' : chamberDescriptions[chamber.class]}
     back={{ path: sitePath('chambers'), label: 'All chambers' }} />
   <ChamberDetail {record} />
 </ProposalLayout>

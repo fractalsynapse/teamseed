@@ -14,7 +14,8 @@ import { getDecision } from './decision-records.ts';
 export type Visibility = 'visible' | 'restricted';
 export type Evidence = DocumentLink['target'];
 export type ArgumentRow = { id: string; proposal_id: string; candidate_version_id: string; position: 'support' | 'oppose';
-  author_id: string; author_class: ChamberClass | null; created_at: Date; revision_id: string; visibility: Visibility;
+  author_id: string; author_class: ChamberClass | null; author_chamber_name: string | null; author_display_name: string | null;
+  created_at: Date; revision_id: string; visibility: Visibility;
   title: string; body_markdown: string; evidence: Evidence[]; revision: number; revised_at: Date; current_revision_id: string;
   upvote_count: number; cursor_date: string; anchor: PassageAnchor | null };
 
@@ -22,9 +23,10 @@ function argumentSelect(exact = false) {
   const latest = 'SELECT * FROM proposal_argument_revisions WHERE argument_id = a.id ORDER BY revision DESC LIMIT 1';
   const join = exact ? 'JOIN proposal_argument_revisions r ON r.argument_id = a.id' : `JOIN LATERAL (${latest}) r ON true`;
   const current = exact ? `(SELECT id FROM (${latest}) current)` : 'r.id';
-  return `SELECT a.*, a.created_at::text AS cursor_date, r.id AS revision_id, r.title, r.body_markdown, r.evidence, r.revision, r.created_at AS revised_at,
+  return `SELECT a.*, participant.display_name AS author_display_name, a.created_at::text AS cursor_date,
+    r.id AS revision_id, r.title, r.body_markdown, r.evidence, r.revision, r.created_at AS revised_at,
     ${current} AS current_revision_id, (SELECT count(*)::int FROM proposal_argument_upvotes u WHERE u.argument_revision_id = r.id) AS upvote_count
-    FROM proposal_arguments a ${join}`;
+    FROM proposal_arguments a ${join} LEFT JOIN workspace_participants participant ON participant.id = a.author_id`;
 }
 
 export async function proposalDiscussion(db: Executor, actor: Principal, proposalId: string, capability: string, lock = false) {
@@ -45,8 +47,10 @@ export async function argumentById(db: Executor, proposalId: string, argumentId:
 }
 
 export async function activeArgumentMember(db: Executor, actor: Principal) {
-  const classes = actor.kind === 'human' ? activeChamberClasses(await accountMemberships(db, actor)) : [];
-  return classes.length ? { authorClass: classes.length === 1 ? classes[0] : null } : undefined;
+  const holdings = actor.kind === 'human' ? await accountMemberships(db, actor) : [];
+  const classes = activeChamberClasses(holdings);
+  const chamber = classes.length === 1 ? holdings.find(holding => holding.class === classes[0]) : undefined;
+  return classes.length ? { authorClass: chamber?.class ?? null, authorChamberName: chamber?.chamberName ?? null } : undefined;
 }
 
 async function visibleEvidence(db: Executor, actor: Principal, record: Evidence, snapshot: BookSnapshot, progress?: BookSnapshot) {
@@ -83,10 +87,11 @@ export async function filterEvidence(db: Executor, actor: Principal, evidence: E
 }
 
 export function projectArgument(row: ArgumentRow, evidence = row.evidence, anchor = row.anchor) {
-  const authorLabel = row.visibility === 'visible' ? participantName(row.author_id) : undefined;
+  const authorLabel = row.visibility === 'visible' ? row.author_display_name ?? participantName(row.author_id) : undefined;
   return { id: row.id, proposalId: row.proposal_id, candidateVersionId: row.candidate_version_id, position: row.position,
     title: row.title, bodyMarkdown: row.body_markdown, evidence, authorId: row.author_id, authorClass: row.author_class,
     ...(authorLabel && { authorLabel }),
+    ...(row.visibility === 'visible' && row.author_chamber_name && { authorChamberName: row.author_chamber_name }),
     createdAt: row.created_at.toISOString(), argumentRevisionId: row.revision_id, revision: row.revision, revisedAt: row.revised_at.toISOString(),
     upvoteCount: row.upvote_count, ...(anchor ? { anchor } : {}),
     path: `${proposalDiscussionPath(row.proposal_id, row.candidate_version_id)}&${new URLSearchParams({ argumentId: row.id, argumentRevisionId: row.revision_id })}` };

@@ -80,6 +80,7 @@ export function projectEdition(snapshot: BookSnapshot, book: Book, edition: Edit
     bodyMarkdown: edition.content.bodyMarkdown, links, measureTargets: edition.content.measureTargets,
     ...(edition.content.successCriterion ? { successCriterion: edition.content.successCriterion } : {}),
     ...(edition.content.votingRules ? { votingRules: edition.content.votingRules } : {}),
+    ...(edition.chamber_labels && { votingChamberLabels: edition.chamber_labels }),
     ...(['objective', 'goal', 'strategy'].includes(book.document_type) ? { ogsm: projectRelationships(snapshot, edition, 'exact') } : {}),
   };
 }

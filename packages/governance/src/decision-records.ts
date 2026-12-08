@@ -1,6 +1,7 @@
 import type { Principal } from '../../access/src/principal.ts';
 import { selectRecordAuthority } from '../../access/src/agent-grants.ts';
 import { accountMemberships } from '../../access/src/membership/memberships.ts';
+import { withChamberLabels, type ChamberLabel } from '../../access/src/membership/chamber-labels.ts';
 import { membershipPage, type PageInput } from '../../access/src/membership/records.ts';
 import { sitePath } from '../../contracts/src/site.ts';
 import type { VotingRules } from '../../contracts/src/voting-rules.ts';
@@ -15,9 +16,10 @@ export type DecisionRow = {
   id: string; ballot_id: string; proposal_id: string; document_id: string; candidate_version_id: string; policy_version_id: string;
   mode: 'sandbox' | 'binding'; outcome: Tally['outcome']; class_tallies: Tally['classTallies']; tally_visibility: VotingRules['tallyVisibility'];
   decided_at: Date; effective_at: Date | null; adopted_version_id: string | null;
+  chamber_labels: ChamberLabel[] | null;
 };
 
-const selectDecision = `SELECT d.*, b.proposal_id, b.document_id, b.candidate_version_id, b.policy_version_id, b.mode,
+const selectDecision = `SELECT d.*, b.proposal_id, b.document_id, b.candidate_version_id, b.policy_version_id, b.mode, b.chamber_labels,
   rule.content -> 'votingRules' ->> 'tallyVisibility' AS tally_visibility
   FROM governance_decisions d JOIN ballots b ON b.id = d.ballot_id JOIN governance_editions rule ON rule.id = b.policy_version_id`;
 
@@ -34,7 +36,7 @@ async function projectDecision(db: Executor, actor: Principal, book: Book, row: 
   return { id: row.id, ballotId: row.ballot_id, proposalId: row.proposal_id, documentId: row.document_id,
     candidateVersionId: row.candidate_version_id, policyVersionId: row.policy_version_id, mode: row.mode, outcome: row.outcome,
     decidedAt: row.decided_at.toISOString(), effectiveAt: row.effective_at?.toISOString() ?? null, adoptedVersionId: row.adopted_version_id,
-    ...(operator || member ? { classTallies: row.class_tallies } : {}),
+    ...(operator || member ? { classTallies: withChamberLabels(row.class_tallies, row.chamber_labels) } : {}),
     path: sitePath('decision', { decisionId: row.id }), citationUri: `teamseed://decisions/${row.id}` };
 }
 

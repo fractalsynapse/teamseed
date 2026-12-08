@@ -5,7 +5,7 @@ import ParticipationPriority from '../../../../../../../packages/ui/src/work/Par
 import VotingTallies from '../../../../../../../packages/ui/src/work/VotingTallies.astro';
 import { CopyText } from '../../../../../../../packages/ui/src/work/CopyCitation.tsx';
 import { outcomeLabels, thresholdLabel } from '../../../../../../../packages/ui/src/work/voting-labels.ts';
-import { classNames, membershipDate, membershipShortDate } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
+import { chamberLabel, membershipDate, membershipShortDate } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
 import { publicTypes } from '../../../../../../../packages/ui/src/public/public-record-labels.ts';
 import '../../../../../../../packages/ui/src/work/proposals.css';
 import { sitePath } from '../../../../../../../packages/contracts/src/site.ts';
@@ -47,7 +47,7 @@ const previewEdition = previewPath && decision.adoptedVersionId
 const governingAction = inForce ? `Read version ${inForce.number} in force` : decision.adoptedVersionId ? 'Read adopted edition' : 'Read the governance book';
 const actionPath = previewEdition ?? inForce?.path ?? (decision.adoptedVersionId ? editionPath : documentPath);
 const action = previewEdition ? 'Preview public edition' : governingAction;
-const missed = (decision.classTallies ?? []).filter((row) => !row.quorumMet).map((row) => classNames[row.class]);
+const missed = (decision.classTallies ?? []).filter((row) => !row.quorumMet).map(row => chamberLabel(row.class, row.chamberName));
 const aggregation = ballot?.policy.rules.aggregation;
 const approvalThreshold = aggregation?.method === 'weighted_class_share' ? aggregation.approval : undefined;
 const rejectionReason = approvalThreshold && (approvalThreshold.comparison === 'at_least'

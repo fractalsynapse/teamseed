@@ -6,6 +6,7 @@ import { participantName } from '../local-accounts.ts';
 import { namedChoice, namedChoices, type ChoiceQuery } from '../named-choices.ts';
 import type { Principal } from '../principal.ts';
 import { membershipById, type MembershipRow } from './memberships.ts';
+import { lockChamberRegistry } from './chamber-registry.ts';
 import { checkRevision, conflict, lockHolder, membershipPage, requireReason, type Executor, type PageInput, type ReasonedRevision } from './records.ts';
 
 type Representation = { id: string; membership_id: string; organization_id: string; participant_id: string; revision: number; revoked_at: Date | null };
@@ -17,8 +18,8 @@ const projection = (row: RepresentationEvidence) => ({
 });
 
 const joined = `SELECT r.*, m.source, v.verified_at, v.revoked_at AS role_revoked_at FROM membership_representations r
-  JOIN memberships m ON m.id = r.membership_id JOIN verified_organization_roles v
-    ON v.organization_id = r.organization_id AND v.participant_id = r.participant_id`;
+  JOIN memberships m ON m.id = r.membership_id JOIN organization_affiliation_evidence v
+    ON v.organization_id = r.organization_id AND v.participant_id = r.participant_id AND v.verified_source = m.source`;
 
 export async function listRepresentations(db: Executor, actor: Principal, input: PageInput & { membershipId?: string }) {
   if (input.membershipId) await membershipById(db, actor.workspaceId, input.membershipId);
@@ -30,8 +31,10 @@ export async function listRepresentations(db: Executor, actor: Principal, input:
 }
 
 async function requireVerifiedSource(db: Executor, member: MembershipRow, participantId?: string) {
+  if (member.source === 'teamseed_invitation') return;
   const { rowCount } = await db.query(`SELECT 1 FROM verified_organization_roles WHERE organization_id = $1
-    AND ($2::text IS NULL OR participant_id = $2) AND revoked_at IS NULL AND verified_source IS NULL LIMIT 1`,
+    AND ($2::text IS NULL OR participant_id = $2) AND revoked_at IS NULL AND verified_source IS NULL
+    AND evidence_ref <> 'managed-affiliation-key' LIMIT 1`,
   [member.organization_id, participantId ?? null]);
   if (rowCount) throw new OperationProblem(503, 'unavailable', 'The current organization role source is unavailable.');
 }
@@ -41,14 +44,14 @@ export function listRepresentativeOptions(db: Executor, actor: Principal, member
   return namedChoices(db, actor, input, ['representatives', membershipId], input.participantId, async () => {
     const member = await membershipById(db, actor.workspaceId, membershipId);
     if (!member.organization_id || member.state !== 'active') return [];
-    if (input.participantId && !participantName(input.participantId)) return [];
     await requireVerifiedSource(db, member, input.participantId);
-    const { rows } = await db.query<{ participant_id: string }>(`SELECT v.participant_id FROM verified_organization_roles v
+    const { rows } = await db.query<{ participant_id: string; display_name: string | null }>(`SELECT v.participant_id, person.display_name
+      FROM organization_affiliation_evidence v LEFT JOIN workspace_participants person ON person.id = v.participant_id AND person.workspace_id = $4
       WHERE v.organization_id = $1 AND v.verified_source = $3 AND v.revoked_at IS NULL AND NOT EXISTS (
         SELECT 1 FROM membership_representations r WHERE r.membership_id = $2 AND r.participant_id = v.participant_id AND r.revoked_at IS NULL
-      )`, [member.organization_id, membershipId, member.source]);
-    return rows.flatMap(({ participant_id: id }) => {
-      const displayName = participantName(id);
+      )`, [member.organization_id, membershipId, member.source, actor.workspaceId]);
+    return rows.flatMap(({ participant_id: id, display_name }) => {
+      const displayName = display_name ?? participantName(id);
       return displayName ? [namedChoice(id, displayName, { id, displayName })] : [];
     });
   });
@@ -63,13 +66,20 @@ export async function createRepresentation(pool: Pool, actor: Principal, input: 
     normalizedInput: { ...input, reason },
   }, {
     async authorize(transaction) {
+      await lockChamberRegistry(transaction, actor.workspaceId);
       const member = await membershipById(transaction, actor.workspaceId, input.membershipId, true);
-      if (!participantName(input.participantId)) throw unavailableRecord();
+      if (!participantName(input.participantId)) {
+        const { rowCount } = await transaction.query('SELECT 1 FROM workspace_participants WHERE workspace_id = $1 AND id = $2',
+          [actor.workspaceId, input.participantId]);
+        if (!rowCount) throw unavailableRecord();
+      }
       if (!member.organization_id || member.state !== 'active') throw conflict('Only active organization memberships can have a representative.');
       await requireVerifiedSource(transaction, member, input.participantId);
-      const { rowCount } = await transaction.query(`SELECT 1 FROM verified_organization_roles WHERE organization_id = $1
-        AND participant_id = $2 AND verified_source = $3 AND revoked_at IS NULL FOR SHARE`,
-        [member.organization_id, input.participantId, member.source]);
+      const managed = member.source === 'teamseed_invitation';
+      const { rowCount } = await transaction.query(managed
+        ? `SELECT 1 FROM managed_organization_affiliations WHERE organization_id = $1 AND participant_id = $2 AND revoked_at IS NULL FOR SHARE`
+        : `SELECT 1 FROM verified_organization_roles WHERE organization_id = $1 AND participant_id = $2 AND verified_source = $3 AND revoked_at IS NULL FOR SHARE`,
+      [member.organization_id, input.participantId, ...(managed ? [] : [member.source])]);
       if (!rowCount) throw conflict('The person’s role in this organization must be verified first.');
     },
     async execute(transaction) {

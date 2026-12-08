@@ -2,6 +2,7 @@ import type { PoolClient } from 'pg';
 import { readFileSync } from 'node:fs';
 import { compareTarget, type TargetComparison } from '../../contracts/src/measure-target.ts';
 import type { DocumentType, EditionContent } from './books.ts';
+import { chamberLabelsAt } from '../../access/src/membership/chamber-labels.ts';
 
 type SourceBook = { id: string; title: string; versionId: string };
 export type SupplierFixture = {
@@ -26,14 +27,16 @@ export async function seedSupplierBooks(client: PoolClient, fixture: SupplierFix
   async function seed(book: { id: string; title: string; teamId?: string }, version: { id: string; number: number; effectiveAt: string; parentVersionId?: string },
     type: DocumentType, data: Omit<EditionContent, 'title' | 'measureTargets'> & { measureTargets?: EditionContent['measureTargets'] }) {
     const content: EditionContent = { title: book.title, measureTargets: [], ...data };
+    const labels = content.votingRules && await chamberLabelsAt(client, fixture.workspace,
+      content.votingRules.chambers.map(rule => rule.class), new Date(version.effectiveAt));
     await client.query(`
       INSERT INTO governance_books (id, workspace_id, document_type, title, team_id, visibility)
       VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (id) DO NOTHING
     `, [book.id, fixture.workspace, type, book.title, book.teamId ?? null, book.teamId ? 'team' : 'organization']);
     await client.query(`
-      INSERT INTO governance_editions (id, document_id, number, parent_version_id, author_id, created_at, content)
-      VALUES ($1, $2, $3, $4, 'employee-author', $5, $6) ON CONFLICT (id) DO NOTHING
-    `, [version.id, book.id, version.number, version.parentVersionId ?? null, version.effectiveAt, content]);
+      INSERT INTO governance_editions (id, document_id, number, parent_version_id, author_id, created_at, content, chamber_labels)
+      VALUES ($1, $2, $3, $4, 'employee-author', $5, $6, $7) ON CONFLICT (id) DO NOTHING
+    `, [version.id, book.id, version.number, version.parentVersionId ?? null, version.effectiveAt, content, labels ? JSON.stringify(labels) : null]);
     await client.query(`
       INSERT INTO governance_adoptions (document_id, version_id, decision_id, effective_at)
       VALUES ($1, $2, $3, $4) ON CONFLICT (version_id) DO NOTHING

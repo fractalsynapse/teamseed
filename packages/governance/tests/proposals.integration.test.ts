@@ -131,13 +131,15 @@ test('moderation preserves the immutable argument and earlier candidates keep th
     const hidden = await listArguments(pool, author, proposal.id, { candidateVersionId });
     assert.deepEqual(hidden.items, []);
     assert.deepEqual(hidden.positionCounts, { support: 0, oppose: 0 });
-    const { authorLabel, ...withoutAuthorLabel } = argument;
+    const { authorLabel, authorChamberName, ...withoutAuthorLabel } = argument;
     assert.equal(authorLabel, 'Morgan Author');
+    assert.equal(authorChamberName, 'Employee chamber');
     const moderated = await listArguments(pool, operator, proposal.id, { candidateVersionId });
     assert.deepEqual(moderated.items, [withoutAuthorLabel]);
     const audit = await listAuditEvents(pool, operator, { limit: 100 });
     const event = audit.items.find(({ target }) => target.id === argument.id);
     assert.ok(event?.target.versionId);
+    assert.equal(event.chamberName, 'Employee chamber');
     const { rows: [persisted] } = await pool.query('SELECT reason FROM proposal_argument_moderation WHERE id = $1', [event.id]);
     assert.equal(persisted.reason, restrict.reason);
     await moderateArgument(pool, operator, proposal.id, argument.id, { reason: 'Wording checked.', visibility: 'visible' }, randomUUID());

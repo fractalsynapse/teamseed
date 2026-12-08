@@ -16,6 +16,16 @@ The maintainer approved the Riverbend Cooperative references for installation-sp
 
 The [Phase 1 visual boundary](split-review.md#phase-1-visual-boundary) identifies changed states and approved references that carry forward.
 
+## Phase 2 chambers and admission design proposal
+
+The maintainer approved the Phase 2 design and references. The page gate tracks the Riverbend states alongside the Fractal Synapse compatibility references. [Approved revision and visual fixtures](split-phase-2-review.md)
+
+- **Chamber administration.** Put Chambers in the existing Administration directory. Use the shared list, form, and review layouts. Show the active and archived groups and the current policy coverage. Let operators edit a name or admission rule in place. Archive through a separate confirmation that lists the applicable blockers and links to authorized records. A revision conflict keeps the operator’s edits visible.
+- **Verified invitations.** Keep issuance and invitation management under Memberships. Ask for the chamber, holder type, and recipient email. Reveal organization search and separate affiliation evidence only for an organization holding. Use the saved invitation receipt for the exact link, expiry, and account setup status. The recipient can resume the exact invitation through bundled sign-in and reopen the pending holding from Membership.
+- **Admission and representation.** Show the rule recorded with the pending holding. Put governing decision evidence beside the admission review where required. Keep the private reason separate from the optional member-facing explanation. Show verified affiliation and representative authority as separate states, with grants scoped to the exact holding.
+- **Voting and evidence.** Use named chambers through policy editing, sample votes, ballot management, and the voter’s capacity. Use stable addresses in both the current and historical views. Distinguish current registry names from the names recorded in policy editions, ballots, receipts, decisions, and authorized moderation or audit records.
+- **Responsive states.** Keep the approved workspace shell, type, palette, and native controls. Use the shared compact menu and stack review panels on compact screens in task order. Keep the Fractal Synapse investor priority and existing provider screens. [Review states and their fixtures](split-phase-2-review.md#visual-references)
+
 ## Evidence and design decisions
 
 Use the same review sequence as Platfolio. Start with the service journeys, test them in representative screens, then review the UI, API, and MCP as three ways to complete the same work. Teamseed supplies the greenfield comparison for this method. Its visual language and vocabulary come from the cooperative and its documents.

@@ -9,12 +9,15 @@ import type { Principal } from '../principal.ts';
 import { authorityDelegationOptions, createAuthorityGrant, listAuthorityGrants, listAuthorityParticipantOptions, revokeAuthorityGrant } from '../authority.ts';
 import { changeIdentityConnection, listIdentityConnections, listIdentityConnectionOptions } from '../identity-connections.ts';
 import { createAgentGrant, listAgentGrants, revokeAgentGrant } from '../agent-grants.ts';
-import { acceptInvitation, createInvitation, getInvitation, listInvitationOrganizationOptions, listInvitations, revokeInvitation } from './invitations.ts';
+import { acceptInvitation, createInvitation, getInvitation, listInvitationOrganizationOptions, listInvitations, retryInvitationAccountSetup, revokeInvitation } from './invitations.ts';
 import { decideMembership, listMemberships } from './memberships.ts';
 import { getMembershipReview } from './review.ts';
 import { createRepresentation, listRepresentations, listRepresentativeOptions, revokeRepresentation } from './representations.ts';
 import { getMembershipOutcome } from './outcomes.ts';
 import { requestMembership } from './requests.ts';
+import { createChamber, getManagedChamber, listInvitationChambers, listManagedChambers, updateChamber } from './chamber-registry.ts';
+import { createMembershipOrganization, recordMembershipAdmissionEvidence } from './managed-admission.ts';
+import { recordOrganizationAffiliation } from './managed-affiliations.ts';
 
 export const membershipPlugin = {
   inject: ['teamseedOperations', 'teamseedPool'],
@@ -28,6 +31,12 @@ export const membershipPlugin = {
       }));
     }
 
+    register('listManagedChambers', ({ query }, actor, now) => listManagedChambers(pool, actor, query, referenceTime(now)));
+    register('createChamber', ({ body }, actor, now, key) => createChamber(pool, actor, body as Parameters<typeof createChamber>[2], key, referenceTime(now)));
+    register('getManagedChamber', ({ path }, actor, now) => getManagedChamber(pool, actor, String(path.chamberId), referenceTime(now)));
+    register('updateChamber', ({ path, body }, actor, now, key) =>
+      updateChamber(pool, actor, String(path.chamberId), body as Parameters<typeof updateChamber>[3], key, referenceTime(now)));
+    register('listInvitationChambers', ({ query }, actor) => listInvitationChambers(pool, actor, query));
     register('listInvitations', ({ query }, actor, now) => listInvitations(pool, actor, query, referenceTime(now), false));
     register('getInvitation', ({ path }, actor, now) => getInvitation(pool, actor, String(path.invitationId), referenceTime(now)));
     register('acceptInvitation', ({ path, body }, actor, now, key) =>
@@ -38,7 +47,15 @@ export const membershipPlugin = {
     register('listInvitationOrganizationOptions', ({ query }, actor, now) => listInvitationOrganizationOptions(pool, actor, query, referenceTime(now)));
     register('createInvitation', ({ body }, actor, now, key) => createInvitation(pool, actor, body as Parameters<typeof createInvitation>[2], key, referenceTime(now)));
     register('revokeInvitation', ({ path, body }, actor, now, key) => revokeInvitation(pool, actor, String(path.invitationId), body as Parameters<typeof revokeInvitation>[3], key, referenceTime(now)));
+    register('retryInvitationAccountSetup', ({ path, body }, actor, now, key) =>
+      retryInvitationAccountSetup(pool, actor, String(path.invitationId), body as Parameters<typeof retryInvitationAccountSetup>[3], key, referenceTime(now)));
     register('listMemberships', ({ query }, actor) => listMemberships(pool, actor, query));
+    register('createMembershipOrganization', ({ body }, actor, _now, key) =>
+      createMembershipOrganization(pool, actor, body as Parameters<typeof createMembershipOrganization>[2], key));
+    register('recordOrganizationAffiliation', ({ path, body }, actor, now, key) => recordOrganizationAffiliation(pool, actor,
+      String(path.organizationId), body as Parameters<typeof recordOrganizationAffiliation>[3], key, referenceTime(now)));
+    register('recordMembershipAdmissionEvidence', ({ path, body }, actor, now, key) => recordMembershipAdmissionEvidence(pool, actor,
+      String(path.membershipId), body as Parameters<typeof recordMembershipAdmissionEvidence>[3], key, referenceTime(now)));
     register('getMembership', ({ path }, actor, now) => getMembershipReview(pool, actor, String(path.membershipId), now));
     register('decideMembership', ({ path, body }, actor, _now, key) => decideMembership(pool, actor, String(path.membershipId), body as Parameters<typeof decideMembership>[3], key, visualReferenceTime()));
     register('listRepresentativeOptions', ({ query, path }, actor) => listRepresentativeOptions(pool, actor, String(path.membershipId), query));

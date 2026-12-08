@@ -11,7 +11,7 @@ export async function accountMembershipParticipation(db: Executor, actor: Princi
     has_representation: boolean; ended_at: Date | null;
   }>(`SELECT m.id, m.class, m.state, o.name, COALESCE(grants.active, false) AS has_representation, grants.ended_at
     FROM memberships m JOIN membership_organizations o ON o.id = m.organization_id AND o.workspace_id = m.workspace_id
-    JOIN verified_organization_roles v ON v.organization_id = o.id AND v.participant_id = $2
+    JOIN organization_affiliation_evidence v ON v.organization_id = o.id AND v.participant_id = $2
       AND v.verified_source = m.source AND v.verified_at <= CURRENT_TIMESTAMP AND v.revoked_at IS NULL
     LEFT JOIN LATERAL (
       SELECT bool_or(r.revoked_at IS NULL) AS active, max(r.revoked_at) AS ended_at FROM membership_representations r
