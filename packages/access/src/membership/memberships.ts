@@ -103,7 +103,7 @@ export async function pendingInvestor(transaction: PoolClient, workspace: string
 
 type DecisionInput = ReasonedRevision & { decision: 'admit' | 'decline' | 'revoke'; memberSummary?: string };
 
-export async function decideMembership(pool: Pool, actor: Principal, id: string, input: DecisionInput, key: string) {
+export async function decideMembership(pool: Pool, actor: Principal, id: string, input: DecisionInput, key: string, at?: Date) {
   const reason = requireReason(input.reason);
   const memberSummary = input.memberSummary?.trim() || null;
   return commitIntent(pool, {
@@ -125,8 +125,9 @@ export async function decideMembership(pool: Pool, actor: Principal, id: string,
         if (!rowCount) throw conflict('Verify the recipient’s organization role before admitting this holder.');
       }
       const state = { admit: 'active', decline: 'declined', revoke: 'revoked' }[input.decision];
-      const { rows: [result] } = await transaction.query<MembershipRow>(`UPDATE memberships SET state = $2, revision = revision + 1, updated_at = now(),
-        effective_at = CASE WHEN $2 = 'active' THEN COALESCE(effective_at, now()) ELSE effective_at END WHERE id = $1 RETURNING *`, [id, state]);
+      const { rows: [result] } = await transaction.query<MembershipRow>(`UPDATE memberships SET state = $2, revision = revision + 1,
+        updated_at = COALESCE($3, now()), effective_at = CASE WHEN $2 = 'active' THEN COALESCE(effective_at, $3, now()) ELSE effective_at END
+        WHERE id = $1 RETURNING *`, [id, state, at ?? null]);
       await transaction.query(`INSERT INTO membership_decisions (membership_id, revision, actor_id, decision, reason, recorded_at, member_summary)
         VALUES ($1,$2,$3,$4,$5,$6,$7)`, [id, result.revision, actor.id, input.decision, reason, result.updated_at, memberSummary]);
       return projectMembership({ ...result, organization_name: row.organization_name });

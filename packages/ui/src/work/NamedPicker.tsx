@@ -7,9 +7,9 @@ type OptionResponse = {
   nextCursor: string | null;
 };
 
-export function NamedPicker({ name, label, endpoint, selected, placeholder, allowClear = false, submitFilter = false, resetOnSelect = false, onSelect }: {
+export function NamedPicker({ name, label, endpoint, selected, placeholder, allowClear = false, submitFilter = false, resetOnSelect = false, appearance, onSelect }: {
   name: string; label: string; endpoint: string; selected?: NamedOption; placeholder: string;
-  allowClear?: boolean; submitFilter?: boolean; resetOnSelect?: boolean; onSelect?: (selected: NamedOption | undefined) => void;
+  allowClear?: boolean; submitFilter?: boolean; resetOnSelect?: boolean; appearance?: 'select'; onSelect?: (selected: NamedOption | undefined) => void;
 }) {
   const panelId = useId();
   const root = useRef<HTMLDivElement>(null);
@@ -25,6 +25,7 @@ export function NamedPicker({ name, label, endpoint, selected, placeholder, allo
   const [retry, setRetry] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
+  const displayLabel = value?.label ?? placeholder;
   const labelCounts = new Map<string, number>();
   for (const { label: itemLabel } of items) labelCounts.set(itemLabel, (labelCounts.get(itemLabel) ?? 0) + 1);
 
@@ -115,9 +116,14 @@ export function NamedPicker({ name, label, endpoint, selected, placeholder, allo
   }}>
     <span className="named-picker-label">{label}</span>
     <input ref={field} type="hidden" name={name} value={value?.id ?? ''} />
-    <button ref={trigger} type="button" className="named-picker-trigger" aria-expanded={open} aria-controls={panelId}
-      aria-label={`${label}: ${value?.label ?? placeholder}`} onClick={toggle}>
-      {value?.label ?? placeholder}
+    <button ref={trigger} type="button" className="named-picker-trigger" data-appearance={appearance} aria-expanded={open} aria-controls={panelId}
+      aria-label={`${label}: ${displayLabel}`} onClick={toggle}>
+      {appearance === 'select' ? <>
+        <span className="named-picker-value">{displayLabel}</span>
+        <svg className="named-picker-indicator" aria-hidden="true" width="10" height="7" viewBox="0 0 10 7">
+          <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="2" />
+        </svg>
+      </> : displayLabel}
     </button>
     {open && <div className="named-picker-panel" id={panelId}>
       <input ref={search} aria-label={`Search ${label.toLowerCase()} options`} type="search" maxLength={200} placeholder="Search by name"

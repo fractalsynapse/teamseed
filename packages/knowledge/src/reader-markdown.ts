@@ -8,13 +8,15 @@ markdown.renderer.rules.hardbreak = () => '<br>';
 export type PassageAnchor = { sourceType: 'document' | 'argument'; sourceId: string; versionId: string;
   sectionId: string; start: number; end: number; quote: string };
 
-function passageBlock(sectionId: string, start: number, html: string, id?: string) {
-  return `<span${id ? ` id="${markdown.utils.escapeHtml(id)}"` : ''} data-reader-section="${markdown.utils.escapeHtml(sectionId)}" data-reader-start="${start}">${html}</span>`;
+function passageBlock(sectionId: string, start: number, html: string, id?: string, prefix = '') {
+  const prefixLength = prefix ? ` data-reader-prefix-length="${prefix.length}"` : '';
+  return `<span${id ? ` id="${markdown.utils.escapeHtml(id)}"` : ''} data-reader-section="${markdown.utils.escapeHtml(sectionId)}" data-reader-start="${start}"${prefixLength}>${prefix}${html}</span>`;
 }
 
-export function renderBookMarkdown(text: string, idPrefix = '') {
+export function renderBookMarkdown(text: string, idPrefix = '', options: { sectionNumbers?: boolean } = {}) {
   const tokens = markdown.parse(text, {});
   const headings: { id: string; title: string }[] = [];
+  const displayPrefixes = new Map<number, string>();
   const repeats = new Map<string, number>();
   const used = new Set<string>();
   for (const [index, token] of tokens.entries()) {
@@ -31,6 +33,7 @@ export function renderBookMarkdown(text: string, idPrefix = '') {
     repeats.set(key, count);
     token.attrSet('id', id);
     headings.push({ id, title });
+    if (options.sectionNumbers) displayPrefixes.set(index + 1, `${headings.length}. `);
   }
   let current = 'start';
   while (used.has(current)) current = `-${current}`;
@@ -57,7 +60,7 @@ export function renderBookMarkdown(text: string, idPrefix = '') {
     if (token.type === 'inline') {
       const inline = renderInline(token.children ?? [], markdown.options, {});
       const anchor = position?.id === initialId && position.start === 0 ? `${idPrefix}${initialId}` : undefined;
-      return position ? passageBlock(position.id, position.start, inline, anchor) : inline;
+      return position ? passageBlock(position.id, position.start, inline, anchor, displayPrefixes.get(index)) : inline;
     }
     if (position) {
       const code = passageBlock(position.id, position.start, markdown.utils.escapeHtml(position.text));

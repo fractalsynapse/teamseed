@@ -1,5 +1,5 @@
 import { csrfForRequest } from '../../../packages/access/src/browser-sessions.ts';
-import { sitePath } from '../../../packages/contracts/src/site.ts';
+import { proposalDiscussionPath, sitePath } from '../../../packages/contracts/src/site.ts';
 import type { LibraryPage } from '../../../packages/knowledge/src/library.ts';
 import type { Detail } from './knowledge-client.ts';
 import { fetchOperation, apiEndpoint } from './api-client.ts';
@@ -93,11 +93,15 @@ export async function loadDraftPage(request: Request, documentId?: string, repla
     policySandbox: session.account?.capabilities.includes('policies:evaluate') ? apiEndpoint('evaluateVotingPolicy') : undefined,
     proposal: session.account?.capabilities.includes('proposals:draft') ? {
       createPath: apiEndpoint('createProposal'), initialRationale,
-      submitPath: !replacement && session.account.capabilities.includes('proposals:submit')
+      submitPath: (!replacement || (replacement.reviewNote && !replacement.deliberationPath)) && session.account.capabilities.includes('proposals:submit')
         ? apiEndpoint('sendProposalForReview') : undefined,
       replacement: replacement && {
         proposalId: replacement.proposalId, path: apiEndpoint('replaceProposalCandidate'), rationale: replacement.rationale, saved: replacement.saved,
-        deliberationPath: replacement.deliberationPath, reviewNote: replacement.reviewNote,
+        deliberationPath: replacement.deliberationPath,
+        discussionPath: replacement.deliberationPath && proposalDiscussionPath(replacement.proposalId, replacement.candidate.id),
+        reviewNote: replacement.reviewNote && {
+          ...replacement.reviewNote, path: `${proposalReviewPath(replacement.proposalId, replacement.candidate.id)}#review-notes`,
+        },
         ...(governing?.id !== replacement.base?.id ? { rebase: { governing } } : {}),
       },
     } : undefined,

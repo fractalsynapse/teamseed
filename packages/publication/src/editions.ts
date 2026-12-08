@@ -96,19 +96,26 @@ export function publicationSnapshot(entries: PublishedEntry[]) {
   function project<E extends EditionMetadata>(input: ProjectionInput<E>, exact: boolean): E & Projection {
     function reference(entry: PublishedEntry): PublicEditionRef | null {
       const { slug, title, publicPath, editionPath, documentType, versionId } = entry.edition;
-      return documentType && versionId ? { slug, title, path: exact ? editionPath : publicPath, documentType, versionId } : null;
+      return (documentType === 'objective' || documentType === 'goal' || documentType === 'strategy') && versionId
+        ? { slug, title, path: exact ? editionPath : publicPath, documentType, versionId } : null;
     }
 
     const own = sourceTarget(input.source);
     const children = exact ? [...(exactChildren.get(byEdition(own))?.values() ?? [])] : currentChildren.get(bySource(own)) ?? [];
     const parent = input.parent && resolve(input.parent, exact);
     const { documentType } = input.edition;
-    const ogsm = documentType && ['objective', 'goal', 'strategy'].includes(documentType) ? {
+    const ogsm = documentType && ['purpose', 'objective', 'goal', 'strategy'].includes(documentType) ? {
       parent: parent ? reference(parent) : null,
       children: children.map(reference).filter((child) => child !== null).sort((a, b) => a.title.localeCompare(b.title) || a.slug.localeCompare(b.slug)),
     } : undefined;
 
     const links = new Map<string, { title: string; path: string }>();
+    // The public OGSM book link covers objectives, goals, and strategies. Purpose uses the general public link.
+    if (parent?.edition.documentType === 'purpose') {
+      const { title, editionPath, publicPath } = parent.edition;
+      const path = exact ? editionPath : publicPath;
+      links.set(path, { title, path });
+    }
     for (const target of input.targets) {
       if (input.parent && byEdition(target) === byEdition(input.parent)) continue;
       const entry = target.versionId || target.kind === 'decision' ? resolve(target, true) : resolve(target, false);

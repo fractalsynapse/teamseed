@@ -11,7 +11,7 @@
     <#elseif section == "form">
       <div class="teamseed-provider"<#if !managed> data-platfolio</#if>>
         <div class="teamseed-masthead">
-          <span class="teamseed-provider-name"><#if managed><i aria-hidden="true"></i>Teamseed<#else>Platfolio</#if></span>
+          <a class="teamseed-provider-name" href="${signIn}"><#if managed><span class="teamseed-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Teamseed<#else>Platfolio</#if></a>
           <a href="${signIn}"><#if backLabel?has_content>${backLabel}<#elseif managed>Back to sign-in options<#else>Back to Teamseed</#if></a>
         </div>
         <#if intro?has_content><p class="teamseed-intro">${intro}</p></#if>
@@ -28,6 +28,6 @@
 <#macro expiredResetPage resetUrl>
   <@page title="Reset link expired" intro="This password reset link is no longer valid. Request a fresh link for your Teamseed account."
     backLabel="Back to Teamseed sign-in" displayMessage=false>
-    <@action href=resetUrl label="Request a new link" />
+    <div class="teamseed-reset-expired"><@action href=resetUrl label="Request a new link" /></div>
   </@page>
 </#macro>

@@ -119,7 +119,7 @@ export async function reviseArgument(pool: Pool, actor: Principal, proposalId: s
   });
 }
 
-export async function moderateArgument(pool: Pool, actor: Principal, proposalId: string, argumentId: string, input: { reason: string; visibility: Visibility }, key: string) {
+export async function moderateArgument(pool: Pool, actor: Principal, proposalId: string, argumentId: string, input: { reason: string; visibility: Visibility }, key: string, at?: Date) {
   const reason = requireReason(input.reason);
   return commitIntent(pool, {
     workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'moderateArgument', targetId: argumentId, idempotencyKey: key,
@@ -133,12 +133,12 @@ export async function moderateArgument(pool: Pool, actor: Principal, proposalId:
     async execute(transaction) {
       const record = await argumentById(transaction, proposalId, argumentId, true);
       if (record.visibility === input.visibility) throw new OperationProblem(409, 'transition_conflict', 'The argument already has that visibility.');
-      const at = new Date();
+      const recordedAt = at ?? new Date();
       await transaction.query('UPDATE proposal_arguments SET visibility = $2 WHERE id = $1', [argumentId, input.visibility]);
       await transaction.query(`INSERT INTO proposal_argument_moderation
         (id, argument_id, argument_revision_id, actor_id, visibility, reason, recorded_at, previous_visibility)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, [`audit_${randomUUID()}`, argumentId, record.revision_id, actor.id, input.visibility, reason, at, record.visibility]);
-      return { argumentId, visibility: input.visibility, recordedAt: at.toISOString() };
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, [`audit_${randomUUID()}`, argumentId, record.revision_id, actor.id, input.visibility, reason, recordedAt, record.visibility]);
+      return { argumentId, visibility: input.visibility, recordedAt: recordedAt.toISOString() };
     },
   });
 }

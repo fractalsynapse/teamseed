@@ -34,11 +34,11 @@ const items = page.items.map(({ class: chamber, expiresAt, organizationName, pat
   status: states[state],
 }));
 ---
-<WorkspaceLayout title="Invitations" displayName={account.displayName} capabilities={account.capabilities} {limited}>
+<WorkspaceLayout title="Invitations" displayName={account.displayName} capabilities={account.capabilities} {limited} admission={limited}>
   <a class="back-to-membership" href={sitePath('membership-request')}>← Membership</a>
   <h1>Invitations</h1>
   <p class="invitation-intro">Review invitations sent to your verified account.</p>
-  <AccountNav agents={account.capabilities.includes('agents:manage')} {limited} membershipSelected />
+  <AccountNav agents={account.capabilities.includes('agents:manage')} {limited} admission={limited} membershipSelected />
   <RecordRows heading="Your invitations" empty="You have no invitations. An invitation sent to this account will appear here." {items} />
   <CollectionPager path={sitePath('invitations')} filter={new URLSearchParams()} {cursor} nextCursor={page.nextCursor} label="Invitation pages" />
 </WorkspaceLayout>

@@ -1,15 +1,9 @@
 import { sitePath } from '../../../packages/contracts/src/site.ts';
 import type { LibraryPage } from '../../../packages/knowledge/src/library.ts';
+import { knowledgeShelves as shelves } from '../../../packages/knowledge/src/shelves.ts';
 import type { pageTeams } from '../../../packages/workspace/src/teams.ts';
 import { fetchOperation } from './api-client.ts';
-
-export const shelves = [
-  { label: 'Bylaws', types: ['bylaw'] },
-  { label: 'Purpose and objectives', types: ['purpose', 'objective'] },
-  { label: 'Goals', types: ['goal'] },
-  { label: 'Strategies', types: ['strategy'] },
-  { label: 'Policies and guides', types: ['policy', 'guide', 'report'] },
-];
+import type { Detail } from './knowledge-client.ts';
 
 const knowledgePath = sitePath('knowledge');
 const allowedFilters = new Set(['q', 'types', 'teamId', 'edition', 'objectiveId', 'goalId', 'cursor']);
@@ -32,6 +26,33 @@ function typeQuery(types: string[], limit: number) {
   const query = new URLSearchParams({ limit: String(limit) });
   for (const type of types) query.append('types', type);
   return query;
+}
+
+export async function loadGuideGovernance(request: Request, items: LibraryPage['items']) {
+  const details = new Map<string, Promise<Detail | undefined>>();
+  function read(id: string, versionId?: string) {
+    const key = `${id}/${versionId ?? ''}`;
+    const existing = details.get(key);
+    if (existing) return existing;
+    const query = versionId ? new URLSearchParams({ versionId }) : undefined;
+    const pending = fetchOperation(request, 'getDocument', { documentId: id }, query).then(async (response) =>
+      response.ok ? await response.json() as Detail : undefined).catch(() => undefined);
+    details.set(key, pending);
+    return pending;
+  }
+  const governing = new Map<string, { label: string; title: string; path: string }>();
+  const guides = items.filter((item) => item.type === 'guide' && item.listedEdition);
+  await Promise.all(guides.map(async (item) => {
+    const detail = await read(item.id, item.listedEdition?.versionId);
+    if (detail?.selectedVersion?.id !== item.listedEdition?.versionId) return;
+    const relation = detail?.selectedVersion?.links.find((link) => link.relation === 'governed_by');
+    if (!relation) return;
+    const target = await read(relation.target.id, relation.target.versionId);
+    if (!target) return;
+    governing.set(item.id, { label: target.document.type === 'strategy' ? 'Governing strategy' : 'Governed by',
+      title: relation.title, path: relation.path });
+  }));
+  return governing;
 }
 
 export async function loadLibraryPage(request: Request) {

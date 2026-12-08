@@ -5,6 +5,7 @@ operations:
     result: Public corporate name, offering descriptions, and participation paths.
   listPublicRecords:
     result: Current visible editions with public parent references, filtered before pagination.
+    order: Bylaws, purpose and objectives, goals, strategies, then other records. Order records in each shelf by slug.
   getPublicRecord:
     result: Current or exact edition with readable relationships and a goal criterion when applicable.
     errors: An unavailable edition or mismatched version returns the generic unavailable result.

@@ -1,21 +1,36 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { membershipDeadline } from './membership-labels.ts';
 import { useBrowserOperation } from './useBrowserOperation.ts';
 import { argumentVisibilityChanged } from './proposal-labels.ts';
+import { VisibilityReview, type ArgumentVisibility as Visibility } from './VisibilityReview.tsx';
 
-type Visibility = 'visible' | 'restricted';
-
-export function ArgumentModeration({ endpoint, detailEndpoint, csrf, auditPath, initialVisibility }: {
-  endpoint: string; detailEndpoint: string; csrf: string; auditPath?: string; initialVisibility?: Visibility;
+export function ArgumentModeration({ endpoint, detailEndpoint, csrf, actorLabel, auditPath, initialVisibility }: {
+  endpoint: string; detailEndpoint: string; csrf: string; actorLabel?: string; auditPath?: string; initialVisibility?: Visibility;
 }) {
   const root = useRef<HTMLDivElement>(null);
+  const control = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
+  const [controlSlot, setControlSlot] = useState<Element | null>(null);
   const { submit, busy, error } = useBrowserOperation(csrf);
   const [visibility, setVisibility] = useState(initialVisibility);
   const [editing, setEditing] = useState(false);
   const [loading, setLoading] = useState(false);
   const [readError, setReadError] = useState('');
-  const [reason, setReason] = useState('');
-  const [recorded, setRecorded] = useState<{ visibility: Visibility; reason: string }>();
+  const [recorded, setRecorded] = useState<{ visibility: Visibility; reason: string; recordedAt: string }>();
   const restricted = visibility === 'restricted';
+  const nextVisibility = restricted ? 'visible' : 'restricted';
+
+  useEffect(() => {
+    setControlSlot(root.current?.closest('dialog')?.querySelector('[data-moderation-control]') ?? null);
+  }, []);
+
+  useEffect(() => {
+    if (!editing && restoreFocus.current) {
+      control.current?.focus({ preventScroll: true });
+      restoreFocus.current = false;
+    }
+  }, [editing]);
 
   async function review() {
     setLoading(true);
@@ -34,41 +49,36 @@ export function ArgumentModeration({ endpoint, detailEndpoint, csrf, auditPath, 
     }
   }
 
-  function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const explanation = reason.trim();
-    if (!visibility || !explanation) return;
-    void submit<{ visibility: Visibility }>(endpoint, { visibility: restricted ? 'visible' : 'restricted', reason: explanation }, (result) => {
+  function closeEditor() {
+    restoreFocus.current = true;
+    setEditing(false);
+  }
+
+  function save(explanation: string) {
+    if (!visibility) return;
+    void submit<{ visibility: Visibility; recordedAt: string }>(endpoint, { visibility: nextVisibility, reason: explanation }, (result) => {
       setVisibility(result.visibility);
-      setRecorded({ visibility: result.visibility, reason: explanation });
-      setEditing(false);
-      setReason('');
+      setRecorded({ ...result, reason: explanation });
+      closeEditor();
       root.current?.closest('dialog')?.dispatchEvent(new Event(argumentVisibilityChanged));
     });
   }
 
   return <div ref={root} className="argument-visibility">
-    {!editing && <button type="button" className="secondary-action" disabled={loading} onClick={() => void review()}>
+    {controlSlot && !editing && createPortal(<button ref={control} type="button" className="secondary-action editorial-button" disabled={loading} onClick={() => void review()}>
       {restricted ? 'Restore visibility' : 'Manage visibility'}
-    </button>}
+    </button>, controlSlot)}
     {readError && <p role="alert">{readError}</p>}
     {recorded && !editing && <section className="visibility-receipt" data-visibility={recorded.visibility}>
-      <strong role="status">{recorded.visibility === 'restricted' ? 'Argument visibility restricted.' : 'Argument visibility restored.'}</strong>
+      <h3><span role="status">{recorded.visibility === 'restricted' ? 'Restricted visibility' : 'Visibility restored'}</span></h3>
       <p>{recorded.reason}</p>
-      {auditPath && <a href={auditPath}>Open Audit</a>}
+      <p className="moderation-recorded">{actorLabel ? `Recorded by ${actorLabel} · ` : 'Recorded '}<time dateTime={recorded.recordedAt}>{membershipDeadline(recorded.recordedAt)}</time></p>
+      {auditPath && <a href={auditPath}>View argument audit history</a>}
     </section>}
-    {editing && <form className="record-command visibility-form" data-visibility={restricted ? 'visible' : 'restricted'} onSubmit={save}>
-      <strong>{restricted ? 'Restore visibility for this argument?' : 'Restrict visibility for this argument?'}</strong>
-      <p>{restricted ? 'Return this argument to the member discussion.' : 'Hide this argument from the member list, search, and reading view.'}</p>
-      <label>Reason recorded in Audit<textarea name="reason" rows={3} maxLength={8000} required
-        value={reason} onChange={(event) => setReason(event.target.value)} /></label>
-      <div className="command-actions">
-        <button className="primary-action" type="submit" disabled={busy || !reason.trim()}>{restricted ? 'Restore visibility' : 'Restrict visibility'}</button>
-        <button className="secondary-action" type="button" disabled={busy} onClick={() => { setEditing(false); setReason(''); }}>
-          {restricted ? 'Keep restricted' : 'Keep visible'}
-        </button>
-      </div>
-      {error && <p role="alert">{error}</p>}
-    </form>}
+    {editing && <VisibilityReview title={restricted ? 'Restore visibility for this argument?' : 'Restrict visibility for this argument?'}
+      description={restricted ? 'Return this argument to the member discussion and rank it using its existing upvotes.'
+        : 'Hide this argument from the member list, search, and leading arguments. Authorized reviewers can access its text and discussion.'}
+      visibility={nextVisibility} confirmLabel={restricted ? 'Restore visibility' : 'Restrict visibility'}
+      cancelLabel={restricted ? 'Keep restricted' : 'Keep visible'} busy={busy} error={error} onConfirm={save} onCancel={closeEditor} />}
   </div>;
 }

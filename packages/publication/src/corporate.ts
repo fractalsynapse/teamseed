@@ -13,7 +13,7 @@ export const projects = {
   teamseed: {
     name: 'Teamseed', accent: 'pine',
     title: 'Govern a cooperative through shared documents and decisions.',
-    summary: 'Teamseed powers our member portal. Members propose, debate, and vote on changes to bylaws and strategies. Approved documents can be exported as knowledge.',
+    summary: 'Teamseed powers our member portal. Members propose, debate, and vote on changes to bylaws and strategies. The approved documents can be exported as knowledge.',
     source: 'https://github.com/fractalsynapse/teamseed',
   },
 } as const;

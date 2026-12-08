@@ -52,15 +52,17 @@ const strategyCount = filters && response?.ok && selectedGoal && query.get('type
   ? `${listing.items.length} ${listing.items.length === 1 ? 'strategy' : 'strategies'} for ${selectedGoal.title}${hadCursor || listing.nextCursor ? ' on this page' : ''}` : undefined;
 const purposeOrder = new Map(['purpose', ...corporateObjectives.map(({ slug }) => slug)].map((slug, rank) => [slug, rank]));
 const purposeRank = (book: PublicBooks['items'][number]) => purposeOrder.get(book.slug) ?? purposeOrder.size;
+const isLibrary = manifest === undefined;
 ---
-<PublicLayout title={manifest !== undefined ? "Export knowledge" : "Governance documents"}>
-  <section class="editorial-section public-library">
+<PublicLayout title={isLibrary ? 'Governance documents' : 'Export knowledge'} editorial={isLibrary}
+    mainClass={isLibrary ? 'editorial-study' : undefined}>
+  <section class={isLibrary ? 'public-library' : 'editorial-section public-preview'}>
     <PublicExport {...exportProps} initiallyOpen={exportState === 'choose'} {manifest}>
-      <h1 class="editorial-title">Governance documents</h1>
-      <p class="editorial-lede">Read our bylaws and follow our public benefit objectives through goals, strategies, and measures.</p>
+      <h1>Governance documents</h1>
+      <p>Read our bylaws and follow our public benefit objectives through goals, strategies, and measures.</p>
     </PublicExport>
-    {manifest === undefined && <>
-    <form class="public-search" action={root}>
+    {isLibrary && <>
+    <form class="public-search" action={root} role="search" aria-label="Governance library">
       <div class="search-book"><label for="record-search">Find a book</label>
         <input id="record-search" type="search" name="q" maxlength="200" value={query.get('q') ?? ''} placeholder="Search by title or keyword" />
       </div>
@@ -77,7 +79,7 @@ const purposeRank = (book: PublicBooks['items'][number]) => purposeOrder.get(boo
           hidden={Boolean(objective && book.ogsmParent?.slug !== objective)}>{book.title}</option>)}
       </select></div>
       {query.has('kind') && <input type="hidden" name="kind" value={query.get('kind') ?? ''} />}
-      <button class="primary-action" type="submit">Search</button>
+      <button class="primary-action editorial-button" type="submit">Search</button>
     </form>
     {filters && <div class="filter-summary">
       {strategyCount && <p>{strategyCount}</p>}
@@ -111,19 +113,36 @@ const purposeRank = (book: PublicBooks['items'][number]) => purposeOrder.get(boo
 </script>
 
 <style>
-  .public-library { padding-top: clamp(32px, 3.6vw, 52px); }
-  .public-library .editorial-lede { max-width: 59ch; }
-  .public-search { display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)) auto; align-items: end; gap: 12px; margin-block: 24px 12px; padding: 16px; border: 1px solid var(--divider); border-radius: 8px; background: var(--subtle); }
-  .public-search > div { display: grid; gap: 6px; font-size: .875rem; font-weight: 650; min-width: 0; }
-  .public-search :is(input, select) { min-height: 44px; width: 100%; min-width: 0; border: 1px solid var(--control-border); border-radius: 6px; background: var(--surface); color: var(--text); padding: 0 10px; font: inherit; font-weight: 400; }
-  .public-search button { border: 0; cursor: pointer; font: inherit; font-weight: 650; }
-  .filter-summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; color: var(--secondary); }
-  .filter-summary p { margin: 0; font-size: .875rem; }
-  .filter-summary a { grid-column: 2; font-size: .875rem; }
+  .public-library { padding-bottom: 51px; }
+  .public-preview { padding-top: clamp(32px, 3.6vw, 52px); }
+  .public-search {
+    display: grid; grid-template-columns: minmax(0, 1.45fr) repeat(3, minmax(0, .85fr)) auto;
+    align-items: end; gap: 12px; padding: 19px;
+    border: 1px solid var(--divider); border-radius: 9px; background: var(--subtle);
+  }
+  .public-search > div { display: grid; gap: 6px; min-width: 0; }
+  .public-search label { font-size: 14px; font-weight: 660; }
+  .public-search :is(input, select) {
+    min-height: 45px; width: 100%; min-width: 0; border: 1px solid var(--control-border);
+    border-radius: 6px; background: var(--surface); color: var(--text); font: inherit;
+  }
+  .public-search input { padding: 9px 11px; }
+  .public-search select { padding: 8px 9px; }
+  .public-search button { min-height: 45px; cursor: pointer; }
+  .filter-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 20px;
+    margin: 16px 0 12px; color: var(--secondary); font-size: 13px; }
+  .filter-summary p { margin: 0; }
+  .filter-summary a { text-underline-offset: 4px; }
+  .filter-summary a:only-child { margin-inline-start: auto; }
   .public-pages { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 24px; }
-  @media (max-width: 800px) {
+  .public-search + :global(.book-shelf) { margin-top: 24px; }
+  @media (max-width: 900px) {
     .public-search { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .search-book { grid-column: 1 / -1; }
     .public-search button { justify-self: end; }
+  }
+  @media (max-width: 680px) {
+    .public-search { padding: 13px; }
+    #record-goal { padding-block: 7px 9px; }
   }
 </style>

@@ -6,10 +6,11 @@ import AgentGrantDetails from '../../../../../../packages/ui/src/work/AgentGrant
 import RevokeAgentGrant from '../../../../../../packages/ui/src/work/RevokeAgentGrant.astro';
 import type { NamedOption } from '../../../../../../packages/ui/src/work/NamedPicker.tsx';
 import { agentPermissions } from '../../../../../../packages/ui/src/work/agent-permissions.ts';
-import { membershipTime } from '../../../../../../packages/ui/src/work/membership-labels.ts';
+import { membershipDeadline } from '../../../../../../packages/ui/src/work/membership-labels.ts';
 import { CopyBrief } from '../../../../../../packages/ui/src/work/CopyBrief';
 import '../../../../../../packages/ui/src/work/record-command.css';
 import '../../../../../../packages/ui/src/work/agent-grant-form.css';
+import '../../../../../../packages/ui/src/work/record-facts.css';
 import { expandPath } from '../../../../../../packages/contracts/src/path.ts';
 import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
 import { csrfForRequest } from '../../../../../../packages/access/src/browser-sessions.ts';
@@ -18,6 +19,7 @@ import type { LibraryPage } from '../../../../../../packages/knowledge/src/libra
 import type { pageTeams } from '../../../../../../packages/workspace/src/teams.ts';
 import { workspaceEntry } from '../../../workspace-entry.ts';
 import type { Detail } from '../../../knowledge-client.ts';
+import type { WebLocals } from '../../../server.ts';
 import { apiEndpoint, fetchOperation } from '../../../api-client.ts';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
@@ -84,28 +86,32 @@ const access = (grant: Grant) => [...(grant.teamId ? [{ id: grant.teamId, label:
   ...grant.targetIds.map((id) => documents.get(id) ?? { id, label: id })];
 const permissionLabels = (grant: Grant) => grant.scopes.map((scope) => scopeNames[scope] ?? scope);
 const revokePath = (grant: Grant) => expandPath(apiEndpoint('revokeAgentGrant'), { grantId: grant.id });
+const grantTimestamp = (grant: Grant, history: boolean) => {
+  const date = grant.revokedAt ?? grant.expiresAt;
+  const event = grant.revokedAt ? 'Revoked' : grant.state === 'expired' ? 'Expired' : 'Expires';
+  const sponsor = grant.sponsorLabel ?? account.displayName;
+  return { date, text: `${history ? 'Sponsored' : 'Authorized'} by ${sponsor} · ${event} ${membershipDeadline(date)}` };
+};
+const { mcpEndpoint } = Astro.locals as WebLocals;
 const brief = receipt ? [
-  `Connect to ${new URL('/mcp', Astro.url.origin)} as ${receipt.agentId}.`,
+  `Connect to ${mcpEndpoint} as ${receipt.agentId}.`,
   `Grant ${receipt.id} expires at ${receipt.expiresAt}.`,
-  `Permissions: ${receipt.scopes.map((scope) => scopeNames[scope] ?? scope).join(', ')}.`,
-  `Scope: ${[...(receipt.teamId ? [teamNames.get(receipt.teamId) ?? receipt.teamId] : []), ...receipt.targetIds.map((id) => {
-    const document = documents.get(id);
-    return document ? `${document.label} (${id})` : id;
-  })].join(', ') || 'authorized workspace records'}.`,
+  `Permissions: ${permissionLabels(receipt).join(', ')}.`,
+  `Scope: ${access(receipt).map(({ id, label }) => id === label || id === receipt.teamId ? label : `${label} (${id})`).join(', ') || 'authorized workspace records'}.`,
   'Return exact citations and links to any draft for the sponsor to review.',
 ].join('\n') : '';
 ---
 <WorkspaceLayout title="Agent grants" displayName={account.displayName} capabilities={account.capabilities}>
   <header class="grant-heading">
-    <div><h1>Agent grants</h1><p>Manage what agents can access and do on your behalf.</p></div>
-    {!creating && !focused && <a class="primary-action" href={`${path}?new=1`}>New grant</a>}
+    <div><h1>Agent grants</h1><p>{target || focused ? 'Manage what agents can do on your behalf.' : 'Manage what agents can access and do on your behalf.'}</p></div>
+    {!creating && !focused && <a class="primary-action grant-primary new-grant" href={`${path}?new=1`}>New grant</a>}
   </header>
   <AccountNav agents />
   {receipt && <>
     <section class="grant-panel grant-outcome" aria-label="Grant created">
       <div><h2>Grant created</h2>
-        <p>{receipt.agentId} has access under this grant until <time datetime={receipt.expiresAt}>{membershipTime(receipt.expiresAt)}</time>.</p></div>
-      {!handoff && <a class="secondary-action" href={grantView('grant', receipt.id, true)}>View agent brief</a>}
+        <p><time datetime={receipt.expiresAt}>{`${receipt.agentLabel ?? receipt.agentId} has access under this grant until ${membershipDeadline(receipt.expiresAt)}.`}</time></p></div>
+      {!handoff && <a class="secondary-action editorial-button" href={grantView('grant', receipt.id, true)}>View agent brief</a>}
     </section>
     {handoff && <div class="grant-briefing">
       <section class="grant-panel" aria-label="Agent brief"><CopyBrief client:load brief={brief} /></section>
@@ -119,8 +125,10 @@ const brief = receipt ? [
     <AgentGrantDetails grant={revoking} sponsor={account.displayName} access={access(revoking)} permissions={permissionLabels(revoking)} />
   </div>}
   {revoked && <section class="grant-panel grant-outcome" role="status">
-    <div><h2>Grant revoked</h2><p>The agent’s saved work is available to people with access to those records.</p></div>
-    {revoked.retainedProposalReviews?.[0] && <a class="secondary-action" href={revoked.retainedProposalReviews[0].path}>
+    <div><h2>Grant revoked</h2><p>{revoked.retainedProposalReviews?.length
+      ? 'The assistant’s saved work is available to people with access to the proposal.'
+      : 'The agent’s saved work is available to people with access to those records.'}</p></div>
+    {revoked.retainedProposalReviews?.[0] && <a class="secondary-action editorial-button" href={revoked.retainedProposalReviews[0].path}>
       Open saved proposal <span aria-hidden="true">→</span></a>}
   </section>}
   {creating && <section class="grant-editor" aria-labelledby="new-agent-grant">
@@ -132,59 +140,77 @@ const brief = receipt ? [
     const items = grants.items.filter(({ state }) => (state === 'active') === active);
     return <section class="grant-panel" aria-label={label}>
       <h2>{label}</h2>
-      {items.length ? <ul>{items.map((grant) => <li class="grant-row" data-grant-id={grant.id}>
+      {items.length ? <ul>{items.map((grant) => {
+        const timestamp = grantTimestamp(grant, history);
+        return <li class="grant-row" data-grant-id={grant.id}>
         <div class="grant-meta"><strong>{grant.agentLabel ?? grant.agentId}</strong>
-        <p>{permissionLabels(grant).join(' · ')}</p>
-        <p>{grant.teamId && (teamNames.get(grant.teamId) ?? grant.teamId)}
+        <p>{permissionLabels(grant).join(' · ')} · {grant.teamId && (teamNames.get(grant.teamId) ?? grant.teamId)}
           {grant.teamId && grant.targetIds.length > 0 && ' · '}
           {!grant.teamId && grant.targetIds.length === 0 && 'Authorized workspace records'}
           {grant.targetIds.map((id, index) => {
             const document = documents.get(id);
             return <>{index > 0 && ', '}{document?.path ? <a href={document.path}>{document.label}</a> : document?.label ?? id}</>;
           })}</p>
-        <p>Sponsored by {grant.sponsorLabel ?? account.displayName} · {grant.revokedAt
-          ? <>Revoked <time datetime={grant.revokedAt}>{membershipTime(grant.revokedAt)}</time></>
-          : <>{grant.state === 'expired' ? 'Expired' : 'Expires'} <time datetime={grant.expiresAt}>{membershipTime(grant.expiresAt)}</time></>}</p>
+        <p><time datetime={timestamp.date}>{timestamp.text}</time></p>
         {grant.retainedProposalReviews?.slice(grant.id === revoked?.id ? 1 : 0).map((review) => <p><a href={review.path}>{review.title} · Candidate v{review.candidateNumber}</a></p>)}</div>
         <span class="state" data-state={grant.state}>{grant.state}</span>
         {grant.state === 'active' && <details class="grant-revoke"><summary>Revoke</summary>
           <RevokeAgentGrant agent={grant.agentId} endpoint={revokePath(grant)} revision={grant.revision} {csrf}
             cancelPath={path} donePath={grantView('revoked', grant.id)} />
         </details>}
-      </li>)}</ul> : <p>{active ? 'No active grants.' : 'No previous grants.'}</p>}
+      </li>;
+      })}</ul> : <p>{active ? 'No active grants.' : 'No previous grants.'}</p>}
     </section>;
   })}
   {grants.nextCursor && <p><a href={`${path}?${new URLSearchParams({ cursor: grants.nextCursor })}`}>Next page</a></p>}
 </WorkspaceLayout>
 
 <style>
-  .grant-heading { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between; }
+  .grant-heading { display: flex; flex-wrap: wrap; gap: 13px 20px; align-items: center; justify-content: space-between; margin-bottom: 17px; }
   .grant-heading h1, .grant-heading p { margin: 0; }
-  .grant-heading h1 { margin-bottom: 8px; font-size: clamp(2.15rem, 3.65vw, 3.4rem); letter-spacing: -.04em; }
-  .grant-panel { margin-bottom: 16px; background: var(--surface); border: 1px solid var(--divider); border-radius: 10px; padding: clamp(16px, 2.5vw, 24px); }
-  .grant-panel h2 { margin-top: 0; }
-  .grant-outcome { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; background: var(--positive-tint); }
+  .grant-heading p { margin-top: 8px; font-size: 16px; }
+  :global(.grant-primary) { padding: 10px 16px; border: 1px solid var(--primary); font-family: inherit;
+    font-size: 14px; font-weight: 680; line-height: 1.35; cursor: pointer; }
+  .grant-panel { margin-bottom: 15px; background: var(--surface); border: 1px solid var(--divider); border-radius: 9px; padding: 20px 22px; }
+  .grant-panel h2, .grant-panel :global(.agent-brief h2) { margin: 0 0 13px; font-size: clamp(23px, 2.15vw, 31px); font-weight: 650; letter-spacing: -.038em; }
+  .grant-outcome { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px;
+    background: var(--positive-tint); padding: 17px 21px; border: 0; border-radius: 6px; }
   .grant-outcome :is(h2, p) { margin: 0; }
+  .grant-outcome h2 { font-size: clamp(22px, 2vw, 28px); }
   .grant-outcome p { margin-top: 6px; }
-  .grant-briefing { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; gap: 16px; }
-  .grant-briefing :global(.agent-brief-title) { font-family: var(--heading-font); font-size: 1.5rem; }
-  .grant-briefing :global(.agent-brief-text) { border: 0; border-inline-start: 3px solid var(--primary); border-radius: 0; background: var(--subtle); line-height: 1.5; }
-  .grant-briefing :global(.record-command > p) { margin: 0; color: var(--secondary); font-size: .875rem; }
-  .grant-briefing :global(.record-command > button) { justify-self: start; }
-  .grant-editor { margin-bottom: 16px; }
-  ul { list-style: none; padding: 0; }
-  li { border-block-start: 1px solid var(--divider); padding: 14px 0; }
+  .grant-briefing { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; gap: 15px; }
+  .grant-panel :global(.agent-brief textarea) { display: block; width: 100%; padding: 9px 10px; border: 0; border-inline-start: 3px solid var(--primary);
+    border-radius: 0; background: var(--subtle); color: var(--text); font: inherit; line-height: 1.5; resize: vertical; }
+  .grant-panel :global(.agent-brief-help) { margin: 8px 0; color: var(--secondary); font-size: 14px; }
+  .grant-panel :global(.agent-brief-actions) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 13px; }
+  .grant-editor { margin-bottom: 15px; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { border-block-start: 1px solid var(--divider); padding: 11px 0 0; }
+  li + li { margin-top: 11px; }
   p { color: var(--secondary); overflow-wrap: anywhere; }
-  li p { margin: 4px 0; }
-  .grant-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 0 12px; }
-  .grant-revoke[open] { grid-column: 1 / -1; margin-top: 8px; }
-  summary { padding: 8px 0; cursor: pointer; color: var(--link); font-weight: 650; }
-  .state { justify-self: start; background: var(--subtle); border-radius: 4px; padding: 3px 8px; font-size: .85rem; text-transform: capitalize; }
+  li p { margin: 3px 0 0; font-size: 14px; }
+  .grant-meta strong { font-weight: 680; }
+  .grant-meta a { display: inline-flex; max-width: 100%; font-weight: 650; text-underline-offset: 4px; }
+  .grant-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 6px 14px; }
+  .grant-row:not(:has(.grant-revoke)), .grant-row:has(.grant-revoke[open]) { grid-template-columns: minmax(0, 1fr) auto; }
+  .grant-row:has(.grant-revoke[open]) { row-gap: 0; }
+  .grant-revoke[open] { grid-column: 1 / -1; margin-top: 13px; }
+  .grant-revoke[open] summary:not(:focus-visible) { position: absolute; width: 1px; min-height: 1px; height: 1px; padding: 0;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .grant-heading:has(~ .grant-panel .grant-revoke[open]) .new-grant { display: none; }
+  summary { display: flex; min-height: 44px; align-items: center; padding: 8px 4px; list-style: none; cursor: pointer;
+    color: var(--link); font-size: 14px; font-weight: 680; line-height: 1.35; text-decoration: underline; text-underline-offset: 4px; }
+  .state { display: inline-flex; align-items: center; justify-self: start; min-height: 26px; background: var(--subtle);
+    color: var(--secondary); border-radius: 4px; padding: 3px 8px; font-size: 13px; font-weight: 660; text-transform: capitalize; }
   .state[data-state='active'] { background: var(--positive-tint); color: var(--primary); }
-  @media (max-width: 700px) {
-    .grant-briefing { grid-template-columns: 1fr; gap: 12px; }
+  @media (max-width: 760px) {
+    .grant-heading { margin-bottom: 13px; }
+    .grant-heading p { font-size: 15px; }
+    .grant-panel { padding: 16px 15px; }
+    .grant-outcome { padding: 15px; }
+    .grant-briefing { grid-template-columns: 1fr; }
     .grant-briefing .grant-panel { margin-bottom: 0; }
-    .grant-row { grid-template-columns: auto minmax(0, 1fr); }
-    .grant-meta { grid-column: 1 / -1; }
+    .grant-row:has(.grant-revoke) { grid-template-columns: auto minmax(0, 1fr); row-gap: 10px; }
+    .grant-row:has(.grant-revoke) .grant-meta { grid-column: 1 / -1; }
   }
 </style>

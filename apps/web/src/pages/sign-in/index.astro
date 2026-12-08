@@ -25,16 +25,12 @@ const recovery = new URLSearchParams(resume ? { continue: resume } : {});
 if (brokerUnavailable) recovery.set('linked', '1');
 const recoveryPath = `${sitePath('account-recovery')}${recovery.size ? `?${recovery}` : ''}`;
 ---
-<AuthLayout title="Sign in" signIn={!brokerUnavailable}>
+<AuthLayout title="Sign in">
     {issue && !brokerUnavailable && <p class="auth-warning" role="status">{issue === 'account' ? 'This sign-in does not match a Teamseed account.' : issue === 'expired'
       ? 'Your sign-in link expired. To resume your task, reopen the page you were trying to access.' : 'That sign-in provider is unavailable. Choose another route or try again.'}</p>}
-    <h1>{brokerUnavailable ? 'Platfolio sign-in is unavailable' : <>Sign in to <span class="teamseed-heading-name">Teamseed</span></>}</h1>
-    <p>{brokerUnavailable ? 'If you usually sign in with Platfolio, return when it’s available or use account recovery.' : 'Access the cooperative’s documents, proposals, and decisions.'}</p>
+    <h1>{brokerUnavailable ? 'Platfolio sign-in is unavailable' : 'Sign in to Teamseed'}</h1>
+    <p class="auth-intro">{brokerUnavailable ? 'If you usually sign in with Platfolio, return when it’s available or use account recovery.' : 'Access the cooperative’s documents, proposals, and decisions.'}</p>
     <SignInChoices client:load signInPath={sitePath('sign-in')} resume={resume} intent={intent} csrf={browserCsrf(proof)} endpoint={apiEndpoint('createContinuation')}
       {platfolio} showCaptions={!brokerUnavailable} />
-    <div class="auth-support"><a class="editorial-action" href={recoveryPath}>{brokerUnavailable ? 'Get help with account access' : 'Trouble signing in?'}</a></div>
+    <div class="auth-support"><a href={recoveryPath}>{brokerUnavailable ? 'Get help with account access' : 'Trouble signing in?'}</a></div>
 </AuthLayout>
-
-<style>
-  @media (max-width: 520px) { .teamseed-heading-name { display: block; } }
-</style>

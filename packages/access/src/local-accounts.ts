@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import type { Pool } from 'pg';
 import { inTransaction } from '../../runtime/src/postgres.ts';
 
@@ -44,6 +45,34 @@ export async function linkLocalSubject(pool: Pool, provider: IdentityProvider, i
   });
 }
 
-export function participantName(id: string) {
-  return Object.hasOwn(localAccounts, id) ? localAccounts[id].displayName : undefined;
+function sandboxProfiles(): Record<string, unknown> {
+  const profileFile = process.env.TEAMSEED_SANDBOX_PROFILE_NAMES;
+  return profileFile ? JSON.parse(readFileSync(profileFile, 'utf8')) : {};
+}
+
+function sandboxProfile(id: string, profiles = sandboxProfiles()) {
+  if (!Object.hasOwn(profiles, id)) return;
+  const profile = profiles[id];
+  if (typeof profile === 'string') return { displayName: profile };
+  if (profile && typeof profile === 'object') return profile as { displayName?: unknown; teamIds?: unknown };
+}
+
+export function sandboxDisplayName(id: string, profiles = sandboxProfiles()) {
+  const name = sandboxProfile(id, profiles)?.displayName;
+  if (typeof name === 'string' && name.trim()) return name.trim();
+}
+
+export function participantName(id: string, profiles = sandboxProfiles()) {
+  return sandboxDisplayName(id, profiles) ?? (Object.hasOwn(localAccounts, id) ? localAccounts[id].displayName : undefined);
+}
+
+export function participantsNamed(query: string) {
+  const profiles = sandboxProfiles();
+  const ids = new Set([...Object.keys(localAccounts), ...Object.keys(profiles)]);
+  return [...ids].filter((id) => participantName(id, profiles)?.toLocaleLowerCase('en-US').includes(query));
+}
+
+export function sandboxTeamIds(account: LocalAccount) {
+  const assigned = sandboxProfile(account.username)?.teamIds;
+  return Array.isArray(assigned) ? account.teamIds.filter((id) => assigned.includes(id)) : account.teamIds;
 }

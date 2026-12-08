@@ -46,6 +46,7 @@ if [ "$mode" = export-recovery ]; then
   check_project_available "$TEAMSEED_AUDIT_PROJECT-restored"
 fi
 COMPOSE_FILE="$PWD/compose.yaml"
+fixture_dir=
 COMPOSE_PROJECT_NAME=$TEAMSEED_AUDIT_PROJECT
 TEAMSEED_PORT=${TEAMSEED_AUDIT_PORT:-14324}
 TEAMSEED_IDENTITY_PORT=${TEAMSEED_AUDIT_IDENTITY_PORT:-18087}
@@ -67,6 +68,11 @@ cleanup() {
     docker compose -p "$TEAMSEED_AUDIT_PROJECT-restored" down --volumes --remove-orphans || result=1
   fi
   stack down --volumes --remove-orphans || result=1
+  if [ -n "$fixture_dir" ]; then
+    rm -f "$fixture_dir/compose.json" "$fixture_dir/profile-names.json" "$fixture_dir/profile-names.next" \
+      "$fixture_dir/reference-time.txt" "$fixture_dir/reference-time.next"
+    rmdir "$fixture_dir" || result=1
+  fi
   exit "$result"
 }
 trap cleanup EXIT
@@ -74,8 +80,35 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
 
+if [ "$mode" = visual ]; then
+  mkdir -p .teamseed
+  fixture_dir=$(mktemp -d "$PWD/.teamseed/audit-fixtures.XXXXXX")
+  chmod 755 "$fixture_dir"
+  printf '{}\n' > "$fixture_dir/profile-names.json"
+  touch "$fixture_dir/reference-time.txt"
+  chmod 644 "$fixture_dir/profile-names.json" "$fixture_dir/reference-time.txt"
+  node - "$fixture_dir" > "$fixture_dir/compose.json" <<'JS'
+const source = process.argv[2];
+const app = {
+  environment: {
+    TEAMSEED_SANDBOX_PROFILE_NAMES: '/audit-fixtures/profile-names.json',
+    TEAMSEED_AUDIT_REFERENCE_TIME_FILE: '/audit-fixtures/reference-time.txt',
+  },
+  volumes: [{ type: 'bind', source, target: '/audit-fixtures', read_only: true }],
+};
+console.log(JSON.stringify({ services: { app } }));
+JS
+  COMPOSE_FILE="$COMPOSE_FILE:$fixture_dir/compose.json"
+  export TEAMSEED_AUDIT_PROFILE_DIR="$fixture_dir"
+fi
+
 stack build app
 case "$mode" in
+  visual)
+    shift
+    stack up --wait --wait-timeout 150
+    node tests/visual/run.mjs "$@"
+    ;;
   lifecycle)
     sh tests/acceptance/compose-lifecycle.sh
     ;;

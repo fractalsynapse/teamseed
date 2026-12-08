@@ -15,11 +15,9 @@
 .publication-edition, .publication-actions, .preview-status { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .publication-edition, .preview-status { justify-content: space-between; }
 .publication-edition p { margin: 0; }
-.publication-heading { margin: 12px 0 8px; font-size: clamp(2rem, 4.4vw, 3.6rem); letter-spacing: -.04em; }
 .publication-badge { padding: 4px 8px; border-radius: 4px; background: var(--subtle); font-size: .875rem; font-weight: 650; }
 .publication-badge:is([data-state='published'], [data-state='current']) { background: var(--positive-tint); color: var(--primary); }
 .withdraw-review { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: start; }
-.withdraw-subtitle { grid-column: 1 / -1; margin: 0; color: var(--secondary); }
 .withdraw-review .publication-review { margin-block: 0; }
 .withdrawal-effect { grid-column: 2; grid-row: 2; }
 .withdrawal-form-panel { grid-column: 1; grid-row: 2; }
@@ -38,7 +36,6 @@
   .withdrawal-effect, .withdrawal-form-panel { grid-area: auto; }
 }
 @media (max-width: 460px) { .publication-facts { gap: 12px; } }
-.publication-form .withdraw-action { min-height: 44px; padding: 0 14px; border: 0; border-radius: 6px; color: var(--on-primary); background: var(--error-text); }
 .preview-status { border-radius: 8px; padding: 16px 18px; }
 .preview-status.ready { background: var(--positive-tint); }
 .preview-status.waiting { background: var(--attention-tint); }
@@ -47,7 +44,5 @@
 .preview-status p, .preview-status ul { margin: 8px 0 0; }
 .preview-status .publication-form { margin: 0; }
 .preview-status a > span[aria-hidden] { margin-inline-start: 10px; }
-.preview-review-required + .publication-review { margin-block: 16px; }
-.preview-review-required + .publication-review dd { font-size: .875rem; }
 .preview-status button:disabled { opacity: .65; cursor: not-allowed; }
 .preview-status[role='status'] { margin-bottom: 16px; }

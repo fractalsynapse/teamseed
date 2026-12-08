@@ -56,6 +56,9 @@ test('the grant editor shows record scope and usable controls on compact and wid
     .toHaveAttribute('href', '/work/knowledge/doc_supplier_onboarding');
   await expect(page.getByRole('region', { name: 'Review access' })).toContainText('Supplier onboarding');
   await expect(page.getByLabel('Read documents')).toBeChecked();
+  await expect(page.getByRole('button', { name: 'Create grant' })).toBeDisabled();
+  await page.getByLabel('Agent ID').fill('sponsored-drafter');
+  await expect(page.getByRole('region', { name: 'Review access' })).toContainText('sponsored-drafter');
   const expiry = '2090-12-12T17:00';
   await page.getByLabel('Expires in your local time').fill(expiry);
   const reviewedExpiry = page.getByRole('region', { name: 'Review access' }).locator('time');
@@ -102,6 +105,7 @@ test('the sponsor’s grant controls the same exact record on the live API and M
   test.skip(isMobile, 'This proof creates an active grant for one dedicated OAuth agent.');
   await signIn(page, '/work/account/agents');
   await page.getByText('New grant', { exact: true }).click();
+  await page.getByLabel('Agent ID').fill('sponsored-drafter');
   const instant = new Date(Date.now() + 70 * 60 * 1000);
   const local = new Date(instant.getTime() - instant.getTimezoneOffset() * 60_000);
   await page.getByLabel('Expires in your local time').fill(local.toISOString().slice(0, 16));
@@ -117,6 +121,9 @@ test('the sponsor’s grant controls the same exact record on the live API and M
   await page.getByRole('button', { name: 'Create grant', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Grant created' })).toBeVisible();
   const grantId = new URL(page.url()).searchParams.get('grant')!;
+  const created = (await (await page.request.get(apiEndpoint('listAgentGrants'))).json()).items
+    .find(({ id }: { id: string }) => id === grantId);
+  expect(created?.agentId).toBe('sponsored-drafter');
   await expect(page.getByRole('region', { name: 'Active grants' }).getByRole('link', { name: 'Supplier onboarding' }))
     .toHaveAttribute('href', '/work/knowledge/doc_supplier_onboarding');
   await page.getByRole('link', { name: 'View agent brief' }).click();
@@ -152,7 +159,7 @@ test('the sponsor’s grant controls the same exact record on the live API and M
   } finally {
     await client.close();
     await page.getByRole('link', { name: 'Revoke access', exact: true }).click();
-    await page.getByLabel('Revocation reason').fill('The scoped acceptance work is complete.');
+    await page.getByLabel('Reason for revoking').fill('The scoped acceptance work is complete.');
     await page.getByRole('button', { name: 'Revoke grant', exact: true }).click();
     await expect(page.getByRole('region', { name: 'Past grants' }).getByText('revoked', { exact: true }).first()).toBeVisible();
   }

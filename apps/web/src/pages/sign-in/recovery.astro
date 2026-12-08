@@ -14,15 +14,15 @@ const back = { href: resume ? `${signIn}?${new URLSearchParams(continuation)}` :
 const recoveryPath = (query: URLSearchParams) => `${sitePath('account-recovery')}${query.size ? `?${query}` : ''}`;
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 ---
-<AuthLayout title={linked ? 'Recover access to a linked account' : 'Recover sign-in'} {back}>
+<AuthLayout title={linked ? 'Recover access to a linked account' : 'Recover sign-in'} {back} recoveryOptions={!linked}>
   {linked ? <>
-    <h1 class="linked-heading">Recover access to a linked account</h1>
-    <p>If you have two accounts or lost access to your only sign-in method, we’ll help you verify control before changing a link.</p>
-    <a href={`${sitePath('get-involved')}?topic=account_access#contact`} class="primary-action linked-contact">Contact Fractal Synapse <span aria-hidden="true">→</span></a>
-    <div class="auth-support"><a href={recoveryPath(new URLSearchParams(continuation))} class="editorial-action">Reset a password instead</a></div>
+    <h1>Recover access to a linked account</h1>
+    <p class="auth-intro">If you have two accounts or lost access to your only sign-in method, we’ll help you verify control before changing a link.</p>
+    <a href={`${sitePath('get-involved')}?topic=account_access#contact`} class="primary-action editorial-button">Contact Fractal Synapse <span aria-hidden="true">→</span></a>
+    <div class="auth-support"><a href={recoveryPath(new URLSearchParams(continuation))}>Reset a password instead</a></div>
   </> : <>
   <h1>Recover sign-in</h1>
-  <p>Choose the account you normally use.</p>
+  <p class="auth-intro">Choose the account you normally use.</p>
   <div class="auth-options">
     <div class="auth-option">
       <a class="primary-action" href={recoverTeamseed}>Recover a Teamseed account <span aria-hidden="true">→</span></a>
@@ -33,12 +33,6 @@ Astro.response.headers.set('Cache-Control', 'private, no-store');
       <p>Manage your Platfolio sign-in with Platfolio.</p>
     </div>}
   </div>
-  <div class="auth-support"><a href={recoveryPath(new URLSearchParams({ ...continuation, linked: '1' }))} class="editorial-action">Recover a linked account</a></div>
+  <div class="auth-support"><a class="editorial-action" href={recoveryPath(new URLSearchParams({ ...continuation, linked: '1' }))}>Recover a linked account</a></div>
   </>}
 </AuthLayout>
-
-<style>
-  .linked-heading { line-height: 1.12; }
-  .linked-contact { gap: 14px; font-size: .875rem; margin-block-start: 4px; }
-  @media (max-width: 600px) { .linked-heading { max-inline-size: 18rem; } }
-</style>

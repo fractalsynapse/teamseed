@@ -4,7 +4,7 @@ Use this guide to choose reusable layouts and components before building a page.
 
 ## Mockup coverage
 
-The design index includes **577 screen PNGs** across **60 illustrated entries**, including companion mobile layouts, workflow variants, provider screens, and the external MCP studies. Use the [page catalog](design-index.md#page-catalog) as the image inventory. The two wordmarks are shared assets. The investor prospectus and its copy are content for the investor page. The page recipes identify entries without dedicated screens. [Shared assets](design-index.md#shared-design-assets) · [Mockup review rounds](mockups/README.md)
+Use the [page catalog](design-index.md#page-catalog) as the active screen inventory. It includes companion mobile layouts, workflow variants, provider screens, and external MCP studies. The two wordmarks are shared assets. The investor prospectus and its copy are content for the investor page. The page recipes identify entries without dedicated screens. [Shared assets](design-index.md#shared-design-assets) · [Mockup review rounds](mockups/README.md)
 
 | Design-index group | Screens reviewed |
 | --- | ---: |
@@ -122,7 +122,7 @@ Each row links to the full image list and contract status for the indexed entry.
 | [Search](design-index.md#search) | 10 | Workspace · Collection | Scope, record type and edition filters, grouped linked results and no-results recovery. |
 | [Account](design-index.md#account) | 19 | Workspace · Record detail and Edit and review | Account navigation, membership summary, notice preferences, linked provider proof, conflicts, last sign-in protection and unlink review. |
 | [Notices](design-index.md#notices) | 5 | Workspace · Collection | Grouped record rows with unread state and exact links, including agent handoff and no unread items. |
-| [Invitations](design-index.md#invitations) | 4 | Workspace · Collection pattern | Verified account’s invitations with state and expiry, links to the exact review, pagination, and an empty state. |
+| [Invitations](design-index.md#invitations) | 4 | Workspace · Collection pattern | Verified account’s invitations with state and expiry, links to the exact review, pagination, and an empty state. Use the admission layout when the account has limited workspace access. |
 | [Review invitation](design-index.md#invitation) | 4 | Workspace · Record detail or Result | Verified invitation, exact subject and permitted acceptance, plus expired state. |
 | [Account Membership](design-index.md#membership-request) | 22 | Workspace · Record detail | Chamber and capacity cards, membership level and effective dates, first/activity sync, pending, active and revoked admission states. |
 | [Agent grants](design-index.md#agent-grants) | 15 | Workspace · Collection and Edit and review | Active and previous grants, scoped creation and review, handoff brief, revocation and outcome. |

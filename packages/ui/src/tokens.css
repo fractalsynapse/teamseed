@@ -66,3 +66,8 @@ h1, h2, h3 { font-family: var(--heading-font); line-height: 1.08; }
   font: inherit;
   font-weight: 650;
 }
+
+.editorial-button:is(.primary-action, .secondary-action) { justify-content: center; gap: 12px; padding: 10px 17px; font-family: inherit; font-size: 14px; font-weight: 700; line-height: 1.45; }
+.editorial-button.primary-action { border: 1px solid var(--button-fill, var(--primary)); background: var(--button-fill, var(--primary)); color: var(--on-primary); }
+.editorial-button.primary-action:hover { background: var(--button-hover, var(--primary-hover)); }
+.editorial-button.secondary-action:hover { background: var(--positive-tint); }

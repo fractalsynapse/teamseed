@@ -2,6 +2,7 @@
 import WorkspaceLayout from '../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
 import AuditEvents from '../../../../../../packages/ui/src/work/AuditEvents.astro';
 import CollectionPager from '../../../../../../packages/ui/src/work/CollectionPager.astro';
+import '../../../../../../packages/ui/src/work/book-actions.css';
 import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
 import type { listAuditEvents } from '../../../../../../packages/governance/src/argument-audit.ts';
 import { fetchOperation } from '../../../api-client.ts';
@@ -34,22 +35,15 @@ const caption = mode === 'moderation' ? 'Moderation record' : mode === 'handoff'
 const path = sitePath('admin-audit');
 ---
 <WorkspaceLayout title="Audit" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
-  <header class="audit-header">
-    <a href={sitePath('administration')}>← Administration</a>
-    <h1>Audit</h1>
-    <p>{caption}</p>
-  </header>
-  <AuditEvents events={page.items} {mode} />
-  <CollectionPager {path} {cursor} {filter} {nextCursor} label="Audit pages" />
+  <a class="book-back" href={sitePath('administration')}>← Administration</a>
+  <h1 class="book-heading">Audit</h1>
+  <p class="book-context">{caption}</p>
+  <div class="audit-content">
+    <AuditEvents events={page.items} {mode} />
+    <CollectionPager {path} {cursor} {filter} {nextCursor} label="Audit pages" appearance="governance" />
+  </div>
 </WorkspaceLayout>
 
 <style>
-  .audit-header { margin-bottom: 16px; }
-  .audit-header a { font-size: .875rem; font-weight: 650; }
-  .audit-header h1 { margin: 12px 0 8px; }
-  .audit-header p { color: var(--secondary); margin: 0; }
-  @media (max-width: 800px) {
-    .audit-header { padding-top: 8px; }
-    .audit-header h1 { margin-top: 17px; font-size: 2.25rem; }
-  }
+  .audit-content { display: grid; gap: 15px; }
 </style>

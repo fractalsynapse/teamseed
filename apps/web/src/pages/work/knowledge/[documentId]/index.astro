@@ -23,7 +23,7 @@ if (history && !versions?.ok) return Astro.rewrite('/404');
 const versionPage: Awaited<ReturnType<typeof readHistory>> | undefined = versions?.ok ? await versions.json() : undefined;
 const proposed = versionPage?.items.find(({ status, number }) => status === 'proposed' && number > edition.number);
 const account = (await workspaceEntry(Astro.request, Astro.url)).account;
-const openBallot = !history && account?.capabilities.includes('proposals:read') && account.capabilities.includes('ballots:read')
+const openBallot = account?.capabilities.includes('proposals:read') && account.capabilities.includes('ballots:read')
   ? await loadOpenBookBallot(Astro.request, edition.documentId) : undefined;
 const goal = result.type === 'goal' && account?.capabilities.includes('progress:read');
 const showUpdates = goal && tab === 'updates';
@@ -34,5 +34,5 @@ const measures = !history && result.edition.measureTargets.length > 0 && account
 const publicationPath = account?.capabilities.includes('publication:manage') && result.visibility === 'organization' && result.edition.effectiveAt
   ? publicationStart({ kind: 'document', documentId: result.edition.documentId, versionId: result.edition.id }) : undefined;
 ---
-{history && versionPage ? <HistoryView edition={result.edition} documentType={result.type} page={versionPage} capabilities={account?.capabilities} /> : <BookView edition={result.edition} documentType={result.type}
+{history && versionPage ? <HistoryView edition={result.edition} documentType={result.type} page={versionPage} capabilities={account?.capabilities} {openBallot} /> : <BookView edition={result.edition} documentType={result.type}
   current={result.current} {publicationPath} {showUpdates} {reports} {measures} {proposed} {openBallot} displayName={account?.displayName} capabilities={account?.capabilities} />}

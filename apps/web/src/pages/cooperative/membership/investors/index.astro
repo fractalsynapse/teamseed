@@ -18,43 +18,46 @@ const inquiryName = 'Start an investor conversation';
 const inquiryText = pageSections.trim().split('\n\n').find((paragraph) => paragraph.startsWith('Ask us about')) ?? '';
 const markdown = new MarkdownIt({ html: false });
 ---
-<PublicLayout title={title} section={sitePath('cooperative')}>
-  <section class="editorial-section investor-lead">
-    <a class="editorial-action" href={sitePath('membership')}>← Membership</a>
-    <h1 class="editorial-title">{title}</h1>
-    <div class="editorial-lede" set:html={markdown.render(description)} />
-    <div class="editorial-actions">
-      <a class="primary-action" href={sitePath('investor-prospectus')}>Download mini prospectus (PDF)</a>
-      <a class="editorial-action inquiry-jump" href="#inquiry">Jump to inquiry <span aria-hidden="true">↓</span></a>
-    </div>
-  </section>
+<PublicLayout title={title} section={sitePath('cooperative')} editorial mainClass="editorial-study investor-page">
+  <nav class="investor-breadcrumb" aria-label="Page navigation">
+    <a class="editorial-action" href={sitePath('membership')}><span aria-hidden="true">←</span> Membership</a>
+  </nav>
+  <header class="editorial-intro investor-overview">
+    <h1>{title}</h1>
+    <Fragment set:html={markdown.render(description)} />
+    <a class="primary-action editorial-button" href={sitePath('investor-prospectus')} download>Download mini prospectus (PDF)</a><a class="editorial-action inquiry-jump" href="#inquiry">Jump to inquiry <span aria-hidden="true">↓</span></a>
+  </header>
   <div class="investor-layout">
-    <div>{sections.map((section) => <section class="editorial-section investor-section" set:html={markdown.render(`## ${section.trim()}`)} />)}</div>
-    <section id="inquiry" tabindex="-1" class="investor-inquiry">
-      <h2>{inquiryName}</h2>
-      <p>{inquiryText}</p>
-      <InquiryForm client:load title={inquiryName} endpoint={apiEndpoint('submitPublicInquiry')} csrf={csrf} topic="investor" />
-    </section>
+    <div>{sections.map((section) => <section class="investor-section" set:html={markdown.render(`## ${section.trim()}`)} />)}</div>
+    <div id="inquiry">
+      <InquiryForm client:load title={inquiryName} intro={inquiryText} endpoint={apiEndpoint('submitPublicInquiry')} csrf={csrf} topic="investor" />
+    </div>
   </div>
 </PublicLayout>
 
 <style>
-  .investor-lead { padding-block: clamp(25px, 3.35vw, 48px) 26px; }
-  .investor-lead h1 { margin-top: 12px; }
-  .investor-lead .primary-action { font-size: .875rem; }
+  :global(.investor-page) { padding-bottom: 48px; }
+  .investor-breadcrumb { display: flex; margin-block: -12px 12px; }
+  .investor-breadcrumb a { gap: 6px; font-weight: 600; }
+  .investor-breadcrumb a, .inquiry-jump { text-underline-offset: 4px; }
+  .investor-overview :global(p) { max-width: 70ch; }
+  .investor-overview :global(strong) { color: var(--text); }
+  .investor-overview .editorial-button { margin-top: 16px; }
   .inquiry-jump { display: none; }
-  .investor-layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: clamp(20px, 4vw, 56px); align-items: start; margin-bottom: 48px; }
-  .investor-section { border-top: 1px solid var(--divider); padding-block: 16px; }
-  .investor-section :global(h2), .investor-inquiry h2 { margin: 0; font-size: clamp(1.45rem, 4vw, 2rem); }
-  .investor-section :global(p), .investor-inquiry p { color: var(--secondary); }
-  .investor-inquiry { background: var(--surface); border: 1px solid var(--divider); border-radius: 10px; padding: clamp(16px, 3vw, 24px); }
-  .investor-inquiry :global(.inquiry-form) { padding: 0; border: 0; }
-  .investor-inquiry :global(.inquiry-form button) { font-size: .875rem; }
-  .investor-inquiry :global(.inquiry-confirmed) { padding: 16px; }
-  .investor-inquiry:has(:global(.inquiry-confirmed)) { padding: 0; border: 0; background: transparent; }
-  .investor-inquiry:has(:global(.inquiry-confirmed)) > :is(h2, p) { display: none; }
-  @media (max-width: 760px) {
-    .investor-layout { grid-template-columns: 1fr; gap: 8px; }
-    .inquiry-jump { display: inline-flex; gap: 5px; font-size: .875rem; }
+  .investor-layout { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: clamp(20px, 4vw, 56px); align-items: start; margin-top: 30px; }
+  .investor-section { border-top: 1px solid var(--divider); padding-top: 17px; }
+  .investor-section + .investor-section { margin-top: 23px; }
+  .investor-section :global(h2) { margin: 0; font-size: clamp(25px, 2.65vw, 35px); font-weight: 650; letter-spacing: -.038em; }
+  .investor-section :global(p) { max-width: 70ch; margin: 10px 0 0; color: var(--secondary); font-size: 16px; }
+  #inquiry { scroll-margin-top: 19px; }
+  @media (max-width: 890px) {
+    .inquiry-jump { display: inline-flex; gap: 5px; margin: 9px 12px 0; }
+  }
+  @media (max-width: 740px) {
+    .investor-layout { grid-template-columns: 1fr; margin-top: 22px; }
+  }
+  @media (max-width: 680px) {
+    :global(.investor-page) { padding-bottom: 32px; }
+    .investor-breadcrumb { margin-top: -10px; }
   }
 </style>

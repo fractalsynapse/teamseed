@@ -18,8 +18,8 @@ export function NoticePreferences({ endpoint, csrf, initial }: { endpoint: strin
     }, 'PUT');
   }
 
-  return <form className="record-command" onSubmit={save}>
-    <fieldset disabled={busy}><legend>Choose which updates appear in your Notices.</legend>
+  return <form className="notice-preference-form" onSubmit={save}>
+    <fieldset disabled={busy}><legend className="notice-topic-legend">Notice topics</legend>
       {noticeOptions.map(([topic, label]) => <label className="check-option" key={topic}>
         <input type="checkbox" checked={enabled.includes(topic)} onChange={(event) => {
           setEnabled(event.target.checked ? [...enabled, topic] : enabled.filter((value) => value !== topic));
@@ -28,7 +28,7 @@ export function NoticePreferences({ endpoint, csrf, initial }: { endpoint: strin
       </label>)}
     </fieldset>
     <div className="command-actions">
-      <button type="submit" className="secondary-action" disabled={busy}>Save preferences</button>
+      <button type="submit" className="secondary-action editorial-button" disabled={busy}>Save preferences</button>
       {saved && <span role="status">Preferences saved.</span>}
     </div>
     {error && <p role="alert">{error}</p>}

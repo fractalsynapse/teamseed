@@ -14,3 +14,13 @@ test('reader passage offsets follow rendered Unicode text within one stable sect
   assert.equal(matchesReaderPassage(source, { sectionId: initialId, start: 6, end: 8, quote: '😁' }), false);
   assert.equal(matchesReaderPassage(source, { sectionId: initialId, start: 6, end: 7, quote: '😃' }), false);
 });
+
+test('inline section numbers do not change the saved wording or passage offsets', () => {
+  const source = '## Scope\n\nEach member can read the policy.\n\n## Reporting';
+  const original = renderBookMarkdown(source);
+  const numbered = renderBookMarkdown(source, 'edition-', { sectionNumbers: true });
+  assert.deepEqual(numbered.headings, original.headings);
+  assert.deepEqual(numbered.passages, original.passages);
+  assert.match(numbered.html, /id="edition-scope"><span [^>]*data-reader-start="0" data-reader-prefix-length="3">1\. Scope<\/span>/);
+  assert.match(numbered.html, /id="edition-reporting"><span [^>]*data-reader-start="0" data-reader-prefix-length="3">2\. Reporting<\/span>/);
+});

@@ -20,8 +20,16 @@ test('a visitor can discover Platfolio and cite an exact public objective', asyn
   expect(customerBox!.x).toBeGreaterThan(employeeBox!.x);
   await page.getByRole('link', { name: 'Learn more about individual ownership' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Individual ownership' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Parent purpose' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Why we exist' })).toHaveAttribute('href', '/record/purpose');
   await page.getByRole('link', { name: 'Read exact edition' }).click();
   await expect(page).toHaveURL(/\/record\/individual-ownership\/versions\/ver_individual_ownership_1$/);
+  const exactPurpose = page.getByRole('link', { name: 'Why we exist' });
+  await expect(exactPurpose).toHaveAttribute('href', '/record/purpose/versions/ver_public_purpose_1');
+  await exactPurpose.click();
+  await expect(page.getByRole('heading', { name: 'Objectives', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Individual ownership', exact: true }))
+    .toHaveAttribute('href', '/record/individual-ownership/versions/ver_individual_ownership_1');
 });
 
 test('project, cooperative, membership, and participation paths serve different visitor needs', async ({ page }) => {

@@ -3,7 +3,7 @@ import type { compareSections } from './book-sections.ts';
 import { SectionChangeCount } from './SectionDiff.tsx';
 import './section-diff.css';
 
-interface Props { changes: ReturnType<typeof compareSections> }
-const { changes } = Astro.props;
+interface Props { changes: ReturnType<typeof compareSections>; omitZero?: boolean }
+const { changes, omitZero } = Astro.props;
 ---
-<SectionChangeCount {changes} />
+<SectionChangeCount {changes} {omitZero} />

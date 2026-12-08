@@ -271,25 +271,25 @@ test('public pack streams complete text beyond the current library page and omit
   const pool = createPool();
   try {
     const { workspaceId, book, version, publish } = await scenario(pool);
-    let firstDecisionId = '';
+    const decisionId = `decision_${workspaceId}`;
     const marker = 'Long public governance evidence. ';
     const editionSize = 80_000;
     for (let index = 1; index <= 31; index++) {
       const slug = `public-guide-${String(index).padStart(2, '0')}`;
       const document = await book(slug, 'guide');
       const content = marker.repeat(Math.ceil(editionSize / marker.length)) + `END ${slug}`;
-      const edition = await version(document, 1, { title: slug, bodyMarkdown: content }, at(-10));
-      if (index === 1) firstDecisionId = `decision_${edition.versionId}`;
+      const links = index === 1 ? [{ relation: 'decided_by', target: { type: 'decision', id: decisionId } }] : [];
+      const edition = await version(document, 1, { title: slug, bodyMarkdown: content, links }, at(-10));
       await publish(edition, slug);
     }
     await pool.query(`INSERT INTO publication_series (workspace_id, slug, source_kind, source_id)
-      VALUES ($1,'test-decision','decision',$2)`, [workspaceId, firstDecisionId]);
+      VALUES ($1,'test-decision','decision',$2)`, [workspaceId, decisionId]);
     await pool.query(`INSERT INTO publication_previews (id, workspace_id, creator_id, expires_at, preview)
       VALUES ($1,$2,'fixture',now(),'{}'::jsonb)`, [`preview_${workspaceId}`, workspaceId]);
     const decision = {
-      source: { kind: 'decision', decisionId: firstDecisionId },
+      source: { kind: 'decision', decisionId: decisionId },
       edition: { kind: 'decision', documentType: null, slug: 'test-decision', title: 'Decision fixture',
-        versionId: null, summary: 'Fixture decision.', ...publicEditionPaths('test-decision', null), bodyMarkdown: 'DECISION BODY OUTSIDE THE PACK' },
+        versionId: null, editionNumber: null, summary: 'Fixture decision.', ...publicEditionPaths('test-decision', null), bodyMarkdown: 'DECISION BODY OUTSIDE THE PACK' },
       targets: [],
     };
     await pool.query(`INSERT INTO publications (id, workspace_id, slug, preview_id, payload, created_at)
@@ -301,7 +301,8 @@ test('public pack streams complete text beyond the current library page and omit
     assert.equal(markdown.match(/^### public-guide-/gm)?.length, 31);
     assert.match(markdown, /END public-guide-31/);
     assert.doesNotMatch(markdown, /DECISION BODY OUTSIDE THE PACK/);
-    assert.match(markdown, /https:\/\/fractal\.example\/record\/test-decision/);
+    assert.ok(markdown.includes('- Decision fixture · <https://fractal.example/record/test-decision>'),
+      'The exported guide includes the independently published decision as a citation.');
     assert.ok(markdown.indexOf('### public-guide-01') < markdown.indexOf('### public-guide-31'));
   } finally {
     await pool.end();

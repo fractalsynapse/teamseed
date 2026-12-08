@@ -57,11 +57,11 @@ test('section editing keeps a revised target in step with the wording and compar
   const strategy = '/work/knowledge/doc_supplier_onboarding';
   await openAsEmployee(page, `${strategy}/revise`);
   await page.getByRole('combobox', { name: /Section to edit/ }).selectOption('1');
-  await page.getByText('Change draft target for Application review time', { exact: true }).click();
-  const target = page.locator('details[open]').filter({ hasText: 'Change draft target for Application review time' });
+  await page.getByRole('button', { name: 'Edit Application review time target, 15 business days' }).click();
+  const target = page.getByRole('region', { name: 'Change draft target' });
   await target.getByLabel('Proposed target in business days').fill('10');
   await target.getByRole('button', { name: 'Apply to draft' }).click();
-  await expect(page.getByLabel('Section text')).toHaveValue(/10 business days/);
+  await expect(page.getByRole('textbox', { name: 'Section text', exact: true })).toHaveText(/10 business days/);
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page).toHaveURL(/\/versions\/ver_/);
   await expect(page.getByText(/Strategy · Version \d+ · Draft/)).toBeVisible();
@@ -70,7 +70,7 @@ test('section editing keeps a revised target in step with the wording and compar
   await expect(page).toHaveURL(/\/revise\?draftVersionId=ver_/);
   await page.reload();
   await page.getByRole('combobox', { name: /Section to edit/ }).selectOption('1');
-  await expect(page.getByLabel('Section text')).toHaveValue(/10 business days/);
+  await expect(page.getByRole('textbox', { name: 'Section text', exact: true })).toHaveText(/10 business days/);
   await page.goto(exactDraft);
   await page.getByRole('link', { name: 'Changes', exact: true }).click();
   await expect(page.getByText('1 section affected · 1 changed · 0 added · 0 removed · 0 moved')).toBeVisible();
@@ -113,7 +113,9 @@ test('a new goal saves its criterion and exact objective with the first draft', 
   const exact = new URL(page.url()).pathname;
   if (isMobile) await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('navigation', { name: 'Workspace' }).getByRole('link', { name: 'Home', exact: true }).click();
-  const draft = page.getByRole('region', { name: 'Your drafts' }).getByRole('link', { name: title, exact: true });
+  const row = page.getByRole('region', { name: 'Your drafts' }).getByRole('listitem')
+    .filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+  const draft = row.getByRole('link', { name: 'Resume draft', exact: true });
   await expect(draft).toHaveAttribute('href', exact);
   await draft.click();
   await expect(page).toHaveURL((url) => url.pathname === exact);
@@ -176,8 +178,8 @@ test('an employee submits the first edition with an exact governing book link in
   await page.getByRole('button', { name: 'Supplier onboarding', exact: true })
     .or(page.getByRole('button', { name: 'Supplier onboarding doc_supplier_onboarding', exact: true })).click();
   const governanceLink = '/work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboarding_3';
-  await expect(page.getByRole('link', { name: 'Supplier onboarding', exact: true })).toHaveAttribute('href', governanceLink);
-  await expect(page.getByRole('region', { name: 'Related records' }).getByText('· v3', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Related records' }).getByRole('link', { name: 'Supplier onboarding · v3', exact: true }))
+    .toHaveAttribute('href', governanceLink);
   await page.getByRole('button', { name: 'Send for review' }).click();
   await expect(page.getByRole('heading', { name: 'Review proposal' })).toBeVisible();
   await expect(page.getByText(title, { exact: false })).toBeVisible();

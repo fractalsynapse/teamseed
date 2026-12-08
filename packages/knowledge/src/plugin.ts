@@ -2,6 +2,7 @@ import type { Context } from 'cordis';
 import { mkdir } from 'node:fs/promises';
 import { expandPath } from '../../contracts/src/path.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
+import { visualReferenceTime } from '../../runtime/src/visual-reference-time.ts';
 import { readBooks } from './books.ts';
 import { pageBooks } from './library.ts';
 import { createBook, createEdition } from './drafting.ts';
@@ -39,7 +40,7 @@ export const knowledgePlugin = {
     }));
     ctx.effect(() => operations.register('listDocuments', async ({ query }, principal) => {
       if (!principal) throw unavailableRecord();
-      return pageBooks(pool, principal, query, new Date());
+      return pageBooks(pool, principal, query, visualReferenceTime() ?? new Date());
     }));
     ctx.effect(() => operations.register('createDocument', async ({ body, header }, principal) => {
       if (!principal) throw unavailableRecord();
@@ -60,7 +61,7 @@ export const knowledgePlugin = {
     }));
     ctx.effect(() => operations.register('getDocumentVersion', async ({ path }, principal) => {
       if (!principal) throw unavailableRecord();
-      const snapshot = await readBooks(pool, principal, new Date());
+      const snapshot = await readBooks(pool, principal, visualReferenceTime() ?? new Date());
       const book = snapshot.book(String(path.documentId));
       const edition = snapshot.exact(book.id, String(path.versionId));
       if (!edition) throw unavailableRecord();
@@ -69,7 +70,7 @@ export const knowledgePlugin = {
     }));
     ctx.effect(() => operations.register('getDocument', async ({ path, query }, principal) => {
       if (!principal) throw unavailableRecord();
-      const snapshot = await readBooks(pool, principal, new Date());
+      const snapshot = await readBooks(pool, principal, visualReferenceTime() ?? new Date());
       const book = snapshot.book(String(path.documentId));
       const effective = snapshot.effective(book.id);
       const requested = query.versionId ? snapshot.exact(book.id, String(query.versionId)) : undefined;

@@ -13,6 +13,11 @@ const [site, publicRecords] = await Promise.all([
   fetchOperation(Astro.request, 'listPublicRecords', {}, new URLSearchParams({ limit: '1' })),
 ]);
 const documents: PublicBooks | undefined = publicRecords.ok ? await publicRecords.json() : undefined;
+const editorialStepCopy: Record<string, string> = {
+  Propose: 'Show the exact revision and explain why it’s needed.',
+  'Record & share': 'Record the result and effective date. Publish or export the approved edition.',
+};
+const cooperativeSteps = decisionSteps.map((step) => ({ ...step, text: editorialStepCopy[step.label] ?? step.text }));
 const milestones = [
   { year: 2023, title: 'Fractal Synapse is founded', detail: 'We form a cooperative and Public Benefit Corporation.' },
   { year: 2024, title: 'Explore software people can run themselves', detail: 'Find ways to help teams keep control of where their software runs.' },
@@ -20,73 +25,75 @@ const milestones = [
   { year: 2026, title: 'Connect the projects and the cooperative', detail: 'Use Platfolio and the governance portal to show how owning your infrastructure and having a voice in the organization can fit together.' },
 ];
 ---
-<PublicLayout title="Cooperative">
-  <section class="editorial-section editorial-split cooperative-hero">
-    <div>
-      <h1 class="editorial-title">Cooperative</h1>
-      <p class="cooperative-intro">The people who build, use, supply, and fund our work can help decide where it goes.</p>
-      <p class="editorial-lede">{site.name} is a multi-stakeholder cooperative and Public Benefit Corporation. Our members bring different interests to decisions about the same organization.</p>
-      <a class="primary-action" href={sitePath('membership')}>Explore membership <span aria-hidden="true">  →</span></a>
-    </div>
+<PublicLayout title="Cooperative" editorial mainClass="editorial-study">
+  <section class="cooperative-hero" aria-labelledby="cooperative-title">
+    <header class="editorial-intro">
+      <h1 id="cooperative-title">Cooperative</h1>
+      <p class="participation-lead">The people who build, use, supply, and fund our work can help decide where it goes.</p>
+      <p>{site.name} is a multi-stakeholder cooperative and Public Benefit Corporation. Our members bring different interests to decisions about the same organization.</p>
+      <a class="primary-action editorial-button" href={sitePath('membership')}>Explore membership <span aria-hidden="true">→</span></a>
+    </header>
     <Stakeholders />
   </section>
-  <section class="editorial-section editorial-split story">
-    <div>
-      <h2 class="editorial-heading">Our story</h2>
-      <p class="cooperative-intro">Who gets to decide how the technology we rely on is built and run?</p>
-      <p class="editorial-lede">Fractal Synapse began with that question. We chose a cooperative so the people who build, use, supply, and fund our work could help answer it together.</p>
-      <p class="editorial-lede">Our projects help teams run software on infrastructure they control. Our cooperative gives eligible members a way to shape what we build and how we operate.</p>
+  <section class="cooperative-story" aria-labelledby="story-title">
+    <div class="story-copy">
+      <h2 id="story-title">Our story</h2>
+      <p class="story-lead">Who gets to decide how the technology we rely on is built and run?</p>
+      <p>Fractal Synapse began with that question. We chose a cooperative so the people who build, use, supply, and fund our work could help answer it together.</p>
+      <p>Our projects help teams run software on infrastructure they control. Our cooperative gives eligible members a way to shape what we build and how we operate.</p>
     </div>
-    <div>
-      <h3>Milestones since our founding</h3>
+    <div class="story-timeline" aria-labelledby="timeline-title">
+      <h3 id="timeline-title">Milestones since our founding</h3>
       <p class="milestone-note">Milestones after 2023 are illustrative.</p>
-      <ol class="timeline">
+      <ol role="list">
         {milestones.map(({ year, title, detail }) => <li>
-          <time datetime={String(year)}>{year}</time><div><strong>{title}</strong><p>{detail}</p></div>
+          <time datetime={String(year)}>{year}</time><div><h4>{title}</h4><p>{detail}</p></div>
         </li>)}
       </ol>
     </div>
   </section>
-  <section class="editorial-section cooperative-decisions">
-    <div class="editorial-banner">
-      <h2 class="editorial-heading">How members make decisions</h2>
-      <p>Members review the exact proposed change before voting. The applicable rule sets who can vote, how votes are weighted across member classes, and what is required for a decision.</p>
-      <FlowSteps steps={decisionSteps} />
-    </div>
+  <section class="cooperative-decisions" aria-labelledby="decisions-title">
+    <h2 id="decisions-title">How members make decisions</h2>
+    <p>Members review the exact proposed change before voting. The applicable rule sets who can vote, how votes are weighted across member classes, and what is required for a decision.</p>
+    <FlowSteps steps={cooperativeSteps} editorial />
   </section>
-  <section class="editorial-section cooperative-documents">
-    <div><h2 class="editorial-heading">Read the rules and official decisions</h2>
-      <p class="editorial-lede">The bylaws explain how the cooperative operates. {documents?.items.length ? 'Find the bylaws and the decisions, goals, and strategies Fractal Synapse publishes in its governance library.' : 'Published bylaws, goals, strategies, and decisions appear in the governance library as they become available.'}</p></div>
-    <a class="secondary-action" href={sitePath('public-record')}>Browse governance documents <span aria-hidden="true">→</span></a>
+  <section class="editorial-next" aria-labelledby="cooperative-rules">
+    <div><h2 id="cooperative-rules">Read the rules and official decisions</h2>
+      <p>The bylaws explain how the cooperative operates. {documents?.items.length ? 'Find the bylaws and the decisions, goals, and strategies Fractal Synapse publishes in its governance library.' : 'Published bylaws, goals, strategies, and decisions appear in the governance library as they become available.'}</p></div>
+    <a class="secondary-action editorial-button" href={sitePath('public-record')}>Browse governance documents <span aria-hidden="true">→</span></a>
   </section>
 </PublicLayout>
 
 <style>
-  .cooperative-intro { font-family: var(--heading-font); font-size: clamp(1.45rem, 3vw, 2.3rem); font-weight: 650; line-height: 1.13; letter-spacing: -.025em; margin-block: 0 12px; }
-  .cooperative-hero { align-items: center; }
-  .story { align-items: start; padding-bottom: 32px; }
-  .story .editorial-lede { font-size: 1.0625rem; }
-  .story > div:first-child > p:last-child { margin-block-end: 0; }
-  .story h3 { margin: 0; font-size: clamp(1.25rem, 2.6vw, 2.1rem); }
-  .milestone-note { color: var(--secondary); font-size: .875rem; margin: 6px 0 0; }
-  .timeline { border-inline-start: 1px solid var(--control-border); display: grid; gap: 20px; padding: 0 0 0 14px; margin-block: 22px 0; list-style: none; }
-  .timeline li { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
-  .timeline li::before { content: ''; position: absolute; inset-inline-start: -19px; top: 8px; width: 8px; height: 8px; transform: rotate(45deg); background: var(--primary); }
-  .timeline time { color: var(--link); font-weight: 650; font-size: .9375rem; }
-  .timeline strong { font-family: var(--heading-font); font-size: 1.125rem; line-height: 1.2; }
-  .timeline p { color: var(--secondary); line-height: 1.55; margin: 4px 0 0; }
-  .editorial-section.cooperative-decisions { padding-block: 0 30px; border-top: 0; }
-  .editorial-banner { --flow-line: var(--control-border); --flow-marker: var(--primary); --flow-description: var(--secondary); }
-  .editorial-banner > p { max-width: 72ch; color: var(--secondary); line-height: 1.55; }
-  .cooperative-documents { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px; }
-  .cooperative-documents p { max-width: 54ch; margin-block: 6px 0; }
-  .cooperative-documents a span { margin-inline-start: 8px; }
-  @media (min-width: 761px) {
-    .cooperative-hero { grid-template-columns: minmax(0, 9fr) minmax(0, 10fr); }
-    .cooperative-documents { padding-block: 28px; }
-  }
-  @media (max-width: 760px) {
-    .cooperative-hero { row-gap: 24px; --stakeholder-node-height: 84px; }
-    .story h3 { font-size: 1.4rem; }
+  .cooperative-hero { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); align-items: center; gap: 44px; padding-bottom: 45px; }
+  .cooperative-hero .editorial-intro { margin: 0; }
+  .cooperative-hero .participation-lead { max-width: 29ch; margin-top: 21px; color: var(--text); font: 600 clamp(25px, 2.5vw, 36px)/1.15 var(--heading-font); letter-spacing: -.035em; }
+  .cooperative-hero .editorial-intro > p + p { max-width: 45ch; }
+  .cooperative-hero a.editorial-button { margin-top: 21px; }
+  .cooperative-story { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); align-items: start; gap: 39px; padding-block: 46px; border-top: 1px solid var(--divider); }
+  .story-copy h2, .story-timeline h3, .cooperative-decisions h2 { margin: 0; font-weight: 650; letter-spacing: -.038em; }
+  .story-copy h2 { font-size: clamp(30px, 3.6vw, 51px); }
+  .story-copy p { max-width: 46ch; margin: 16px 0 0; color: var(--secondary); font-size: 17px; }
+  .story-copy .story-lead { max-width: 29ch; color: var(--text); font: 600 clamp(24px, 2.4vw, 34px)/1.2 var(--heading-font); letter-spacing: -.035em; }
+  .story-timeline h3 { font-size: clamp(25px, 2.6vw, 37px); }
+  .milestone-note { margin: 6px 0 0; color: var(--secondary); font-size: 14px; }
+  .story-timeline ol { margin: 21px 0 0 4px; padding: 0; list-style: none; }
+  .story-timeline li { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 10px; position: relative; padding: 0 0 20px 15px; border-left: 1px solid #87b29a; }
+  .story-timeline li:last-child { border-left-color: transparent; padding-bottom: 0; }
+  .story-timeline li::before { content: ''; position: absolute; left: -5px; top: 6px; width: 9px; height: 9px; border-radius: 1px; transform: rotate(45deg); background: var(--primary); }
+  .story-timeline time { color: var(--link); font-weight: 680; font-variant-numeric: tabular-nums; }
+  .story-timeline h4 { margin: 0; font: 650 21px/1.17 var(--heading-font); letter-spacing: -.025em; }
+  .story-timeline li p { margin: 4px 0 0; color: var(--secondary); }
+  .cooperative-decisions { --flow-line: #678d79; --flow-marker: var(--primary); --flow-description: var(--secondary); margin-bottom: 40px; padding: 48px 45px 45px; border-radius: 12px; color: var(--text); background: var(--positive-tint); }
+  .cooperative-decisions h2 { font-size: clamp(34px, 3.8vw, 53px); }
+  .cooperative-decisions > p { max-width: 66ch; margin: 11px 0 0; color: var(--secondary); font-size: 17px; }
+  @media (max-width: 900px) { .cooperative-hero { gap: 25px; } }
+  @media (max-width: 680px) {
+    .cooperative-hero, .cooperative-story { grid-template-columns: minmax(0, 1fr); }
+    .cooperative-hero { padding-bottom: 30px; }
+    .cooperative-story { gap: 23px; padding-block: 30px; }
+    .story-timeline li { grid-template-columns: 39px minmax(0, 1fr); gap: 7px; padding-left: 13px; }
+    .cooperative-decisions { margin-bottom: 30px; padding: 25px 20px; }
+    .cooperative-decisions > p { font-size: 15px; }
   }
 </style>

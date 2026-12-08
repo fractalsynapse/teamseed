@@ -19,7 +19,7 @@ export function IdentityConnectionSettings({ options, current, expectedRevision,
     const { issuer, clientId, credentialRef } = option;
     void submit(endpoint, { issuer, clientId, credentialRef, expectedRevision }, () => window.location.assign(`${cancel}?saved=1`), 'PUT');
   }}>
-    <label>Approved issuer <select value={option.issuer} onChange={(event) => {
+    <label>Approved issuer <select name="issuer" value={option.issuer} onChange={(event) => {
       const issuer = event.target.value;
       setSelected(options.findIndex((item) => item.issuer === issuer));
     }}>
@@ -33,8 +33,8 @@ export function IdentityConnectionSettings({ options, current, expectedRevision,
     </select></label>
     {error && <p role="alert">{error}</p>}
     <div className="command-actions">
-      <button className="primary-action" type="submit" disabled={busy}>Save configuration</button>
-      <a href={cancel}>Cancel</a>
+      <button className="primary-action editorial-button" type="submit" disabled={busy}>Save configuration</button>
+      <a className="command-cancel" href={cancel}>Cancel</a>
     </div>
   </form>;
 }

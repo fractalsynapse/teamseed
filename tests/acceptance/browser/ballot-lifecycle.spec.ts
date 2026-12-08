@@ -7,6 +7,12 @@ import { sitePath } from '../../../packages/contracts/src/site.ts';
 import { sandboxMcpClient, sponsoredToken } from '../live-clients.ts';
 import { signIn } from './sign-in.ts';
 import { captureHome } from './capture-home.ts';
+import { withProfileNames } from '../../visual/profile-names.ts';
+import { formerRepresentative } from '../../visual/scenarios/former-representative.mjs';
+
+if (process.env.TEAMSEED_CAPTURE_AFFILIATION === '1') {
+  test.use({ channel: 'chromium', launchOptions: { args: ['--hide-scrollbars', '--disable-gpu'] } });
+}
 
 const operation = (id: string, parameters: Record<string, string>) => expandPath(apiEndpoint(id), parameters);
 
@@ -101,6 +107,9 @@ test('a supplier casts through the sandbox ballot reader, opens a private receip
     await supplier.getByRole('radio', { name: 'Approve v1' }).check();
     await supplier.getByRole('button', { name: 'Cast vote' }).click();
     await expect(supplier.getByRole('status')).toContainText('Vote received');
+    await supplier.reload();
+    await expect(voting).toContainText('Vote received');
+    await expect(voting.locator('time')).toBeVisible();
     await supplier.getByRole('link', { name: 'Open vote receipt' }).click();
     await expect(supplier.getByRole('heading', { name: 'Vote receipt' })).toBeVisible();
     await expect(supplier.getByRole('region', { name: 'Private receipt' })).toContainText('Supplier chamber · Northline Systems');
@@ -122,7 +131,7 @@ test('a supplier casts through the sandbox ballot reader, opens a private receip
     expect((await operator.request.get(receiptEndpoint)).status()).toBe(404);
     await operator.getByText('Review cancellation', { exact: true }).click();
     await operator.getByLabel('Reason for cancellation').fill('Check an intervening representation change.');
-    await operator.getByRole('button', { name: 'Confirm cancellation' }).click();
+    await operator.getByRole('button', { name: 'Cancel ballot', exact: true }).click();
     await expect(operator.getByRole('heading', { name: 'Ballot cancelled' })).toBeVisible();
     await expect(operator.getByRole('region', { name: 'Voting rules' }).getByRole('link', { name: policyLabel, exact: true }))
       .toHaveAttribute('href', policyPath);
@@ -163,11 +172,11 @@ test('finalizing a closed sandbox ballot binds the exact read across browser, HT
     await operator.goto(ballot.path);
     const frozenTally = operator.getByRole('region', { name: 'Frozen tally' });
     await expect(frozenTally).toContainText('No quorum');
-    await expect(frozenTally.getByRole('link', { name: 'Cooperative voting policy · v1', exact: true })).toHaveAttribute('href', preview.policy.path);
+    await expect(operator.getByRole('region', { name: 'Review finalization' }).getByRole('link', { name: 'Cooperative voting policy · v1', exact: true })).toHaveAttribute('href', preview.policy.path);
     await operator.getByRole('button', { name: 'Finalize ballot' }).click();
-    await expect(operator.getByRole('region', { name: 'Recorded outcome' })).toContainText('sandbox decision');
-    await expect(operator.getByRole('region', { name: 'Vote result' })).toContainText('Below quorum');
-    await expect(operator.getByRole('region', { name: 'Decision record' }).getByRole('link', { name: 'Proposal and changes' }))
+    await expect(operator.getByRole('main').getByText('This is a sandbox decision.', { exact: true })).toBeVisible();
+    await expect(operator.getByRole('region', { name: 'Vote result' })).toContainText('Quorum missed in Supplier, Customer, Employee, and Investor.');
+    await expect(operator.getByRole('region', { name: 'Decision record' }).getByRole('link', { name: 'Review proposal and changes', exact: true }))
       .toHaveAttribute('href', new RegExp(`${proposal.proposalId}\\?candidateVersionId=${proposal.candidateVersionId}$`));
     const decisionId = new URL(operator.url()).pathname.split('/').at(-1)!;
     const decision = await (await operator.request.get(operation('getDecision', { decisionId }))).json();
@@ -230,7 +239,7 @@ test('Home and Account defer the choice when a participant has multiple voting c
     await expect(ballot).toContainText('Supplier chamber');
     await operator.getByText('Review cancellation', { exact: true }).click();
     await operator.getByLabel('Reason for cancellation').fill('Finish the multiple capacity acceptance fixture.');
-    await operator.getByRole('button', { name: 'Confirm cancellation' }).click();
+    await operator.getByRole('button', { name: 'Cancel ballot', exact: true }).click();
     await expect(operator.getByRole('heading', { name: 'Ballot cancelled' })).toBeVisible();
     await operator.getByRole('link', { name: 'Open deliberation' }).click();
     await expect(operator.getByText('In deliberation', { exact: true })).toBeVisible();
@@ -249,6 +258,9 @@ test('a former representative reopens their exact receipt and only independently
   const otherMember = await browser.newPage({ baseURL });
   const holdingId = 'mem_fixture_supplier';
   const affiliationPath = sitePath('membership-request');
+  const capture = process.env.TEAMSEED_CAPTURE_AFFILIATION === '1';
+  const fixture = formerRepresentative;
+  const atReference = <T>(time: string, operation: () => Promise<T>) => capture ? fixture.withTime(time, operation) : operation();
   const sql = (statement: string) => execFileSync('docker', ['compose', '-p', project!, 'exec', '-T', 'postgres', 'psql', '-U',
     'postgres', '-d', 'teamseed', '-v', 'ON_ERROR_STOP=1', '-c', statement], { timeout: 10000 });
   const account = async (view: Page) => {
@@ -259,8 +271,10 @@ test('a former representative reopens their exact receipt and only independently
   };
   try {
     sql(`INSERT INTO verified_organization_roles (organization_id, participant_id, evidence_ref, verified_at, verified_source)
-      VALUES ('org_fixture_supplier', 'employee-author', 'former_representative_audit', now(), 'platfolio')`);
-    const proposal = await deliberation(page, operator, `Supplier receipt ${randomUUID().slice(0, 8)}`);
+      VALUES ('org_fixture_supplier', 'employee-author', 'former_representative_audit',
+        ${capture ? "'2026-12-04T13:50:00Z'" : 'now()'}, 'platfolio')`);
+    const proposal = capture ? await fixture.prepareCandidate(browser, page, operator)
+      : await deliberation(page, operator, `Supplier receipt ${randomUUID().slice(0, 8)}`);
     await operator.goto('/work/account');
     const csrf = await operator.locator('input[name="csrf"]').inputValue();
     const operatorHeaders = () => ({ 'Idempotency-Key': randomUUID(), 'X-CSRF-Token': csrf });
@@ -269,27 +283,29 @@ test('a former representative reopens their exact receipt and only independently
     } });
     expect(createRepresentation.status()).toBe(201);
     const representation = await createRepresentation.json();
+    if (capture) sql(`UPDATE membership_representations SET created_at = '2026-12-04T13:55:00Z' WHERE id = '${representation.id}'`);
 
     const proposalPath = { proposalId: proposal.proposalId };
     const preview = await operator.request.get(`${operation('previewBallot', proposalPath)}?${new URLSearchParams({ candidateVersionId: proposal.candidateVersionId })}`);
     expect(preview.status()).toBe(200);
     const { policy } = await preview.json();
-    const opensAt = new Date().toISOString();
-    const closesAt = new Date(Date.now() + 3600000).toISOString();
-    const opened = await operator.request.post(operation('openBallot', proposalPath), { headers: operatorHeaders(), data: {
+    const opensAt = capture ? fixture.opensAt : new Date().toISOString();
+    const closesAt = capture ? fixture.closesAt : new Date(Date.now() + 3600000).toISOString();
+    const opened = await atReference(fixture.opensAt, () => operator.request.post(operation('openBallot', proposalPath), { headers: operatorHeaders(), data: {
       candidateVersionId: proposal.candidateVersionId, policyVersionId: policy.id, opensAt, closesAt, effectiveAtIfAdopted: closesAt,
-    } });
+    } }));
     expect(opened.status()).toBe(201);
     const ballot = await opened.json();
     const ballotPath = { ballotId: ballot.id };
-    const detail = await (await page.request.get(operation('getBallot', ballotPath))).json();
+    const detail = await atReference(fixture.votesAt, async () => (await page.request.get(operation('getBallot', ballotPath))).json());
     const slot = detail.slots.find((slot: { class: string }) => slot.class === 'supplier');
     expect(slot?.state).toBe('eligible');
     await page.goto('/work/account');
-    const cast = await page.request.post(operation('castVote', ballotPath), {
-      headers: { 'Idempotency-Key': randomUUID(), 'X-CSRF-Token': await page.locator('input[name="csrf"]').inputValue() },
+    const authorToken = await page.locator('input[name="csrf"]').inputValue();
+    const cast = await atReference(fixture.votesAt, () => page.request.post(operation('castVote', ballotPath), {
+      headers: { 'Idempotency-Key': randomUUID(), 'X-CSRF-Token': authorToken },
       data: { candidateVersionId: proposal.candidateVersionId, participationId: slot.id, choice: 'approve' },
-    });
+    }));
     expect(cast.status()).toBe(200);
     const receipt = await cast.json();
     const endpoint = operation('getVoteReceipt', { ballotId: ballot.id, receiptId: receipt.id });
@@ -317,23 +333,40 @@ test('a former representative reopens their exact receipt and only independently
       asOf: '2026-12-04T14:10:00.000Z', periodStart: '2026-01-01T05:00:00.000Z', netSpend: null,
       netIncome: [{ amount: '6120.00', currency: 'USD' }], publicContributions: 12, level: { label: 'Sample Level 2' } });
     expect((await account(page)).memberships).not.toContainEqual(expect.objectContaining({ id: holdingId }));
-    for (const viewport of [{ width: 1440, height: 868 }, { width: 390, height: 844 }]) {
-      await page.setViewportSize(viewport);
-      await page.goto(affiliationPath);
-      const card = page.getByRole('region', { name: 'Organization affiliations' });
-      await expect(card).toContainText('Affiliation only');
-      await expect(card).toContainText('$6,120');
-      await expect(card).toContainText('Public contributions');
-      await expect(card.locator('time[datetime="2026-12-04T14:10:00.000Z"]')).toBeVisible();
-      const link = card.getByRole('link', { name: `View your v${detail.candidate.number} vote receipt` });
-      await expect(link).toHaveAttribute('href', receipt.path);
-      await expect(page.getByRole('link', { name: 'Open supplier chamber' })).toHaveCount(0);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
-      if (process.env.TEAMSEED_CAPTURE_AFFILIATION) await page.screenshot({ path: info.outputPath(`representation-changed-${viewport.width}.png`), fullPage: true });
-      await link.click();
-      await expect(page.getByRole('region', { name: 'Private receipt' })).toContainText('Supplier chamber · Northline Systems');
-      expect(await (await page.request.get(endpoint)).json()).not.toHaveProperty('choice');
+    if (capture) {
+      sql(`UPDATE membership_representations SET revoked_at = '${fixture.authorityEndedAt}' WHERE id = '${representation.id}'`);
+      fixture.stageCurrentMembership();
     }
+    const endedAt = (await affiliation()).representationEndedAt;
+    const reviewAffiliation = async () => {
+      const viewports = capture ? await fixture.viewports() : [{ width: 1440, height: 868 }, { width: 390, height: 844 }];
+      for (const viewport of viewports) {
+        await page.setViewportSize(viewport);
+        await page.goto(affiliationPath);
+        const card = page.getByRole('region', { name: 'Organization affiliations' });
+        await expect(card).toContainText('Affiliation only');
+        await expect(card).toContainText('Representation ended');
+        await expect(card.locator(`time[datetime="${endedAt}"]`)).toBeVisible();
+        await expect(card.getByText('Member since', { exact: true })).toHaveCount(0);
+        await expect(card).toContainText('$6,120');
+        await expect(card).toContainText('Public contributions');
+        await expect(card.locator('time[datetime="2026-12-04T14:10:00.000Z"]')).toBeVisible();
+        const link = card.getByRole('link', { name: `View your v${detail.candidate.number} vote receipt` });
+        await expect(link).toHaveAttribute('href', receipt.path);
+        await expect(page.getByRole('link', { name: 'Open supplier chamber' })).toHaveCount(0);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
+        if (capture) {
+          await expect(page.getByRole('link', { name: 'Account for Avery Chen' })).toBeVisible();
+          await page.evaluate(() => document.fonts.ready);
+          await page.screenshot({ path: info.outputPath(`representation-changed-${viewport.width}.png`), animations: 'disabled', scale: 'css' });
+        }
+        await link.click();
+        await expect(page.getByRole('region', { name: 'Private receipt' })).toContainText('Supplier chamber · Northline Systems');
+        expect(await (await page.request.get(endpoint)).json()).not.toHaveProperty('choice');
+      }
+    };
+    if (capture) await atReference(fixture.authorityEndedAt, () => withProfileNames({ 'employee-author': 'Avery Chen' }, reviewAffiliation));
+    else await reviewAffiliation();
     sql(`UPDATE platfolio_activity_authorizations SET authorized = FALSE, checked_at = clock_timestamp()
       WHERE membership_id = 'mem_fixture_supplier' AND participant_id = 'employee-author'`);
     const revoked = await affiliation();
@@ -347,6 +380,7 @@ test('a former representative reopens their exact receipt and only independently
     expect(await affiliation()).toBeUndefined();
     expect((await page.request.get(endpoint)).status()).toBe(200);
   } finally {
+    if (capture) fixture.restoreCurrentMembership();
     sql(`DELETE FROM membership_representations WHERE membership_id = 'mem_fixture_supplier' AND participant_id = 'employee-author';
       DELETE FROM verified_organization_roles WHERE evidence_ref = 'former_representative_audit';
       DO $$ BEGIN IF to_regclass('platfolio_activity_authorizations') IS NOT NULL THEN

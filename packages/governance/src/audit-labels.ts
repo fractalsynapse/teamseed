@@ -63,6 +63,13 @@ export function auditLabels(actor: Principal, snapshot: BookSnapshot, row: Audit
 
 function sourceReviewPath(row: AuditRow, candidate?: { versionId: string }) {
   switch (row.target_kind) {
+    case 'publication':
+      if (!row.publication_slug) return;
+      if (row.publication_withdrawn) return `${sitePath('admin-publications')}?${new URLSearchParams({ record: row.target_id })}`;
+      return row.version_id
+        ? sitePath('public-version', { slug: row.publication_slug, versionId: row.version_id })
+        : sitePath('public-edition', { slug: row.publication_slug });
+    case 'identity_connection': return sitePath('admin-identity');
     case 'proposal': return candidate && proposalReviewPath(row.target_id, candidate.versionId);
     case 'argument':
     case 'argument_comment':

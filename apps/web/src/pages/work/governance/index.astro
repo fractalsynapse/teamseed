@@ -3,7 +3,7 @@ import ProposalLayout from '../../../../../../packages/ui/src/work/ProposalLayou
 import ProposalRows from '../../../../../../packages/ui/src/work/ProposalRows.astro';
 import RecordRows from '../../../../../../packages/ui/src/work/RecordRows.astro';
 import ParticipationPriority from '../../../../../../packages/ui/src/work/ParticipationPriority.astro';
-import { classNames, membershipDate, membershipTime } from '../../../../../../packages/ui/src/work/membership-labels.ts';
+import { classNames, membershipDate, membershipDeadline } from '../../../../../../packages/ui/src/work/membership-labels.ts';
 import { outcomeLabels } from '../../../../../../packages/ui/src/work/voting-labels.ts';
 import '../../../../../../packages/ui/src/work/proposals.css';
 import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
@@ -63,24 +63,24 @@ const otherBallots = priority ? ballotItems.slice(1) : ballotItems;
 const chamberPage: Awaited<ReturnType<typeof listChambers>> | undefined = chamberResponse?.ok ? await chamberResponse.json() : undefined;
 const chambers = chamberPage?.items.filter(({ memberships }) => memberships.some(({ state }) => state === 'active')) ?? [];
 ---
-<ProposalLayout title="Governance" displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="overview">
-  <header slot="header" class="proposal-header proposal-directory-header"><h1>Governance</h1><p>Find what’s open for participation and see what the cooperative decided.</p></header>
+<ProposalLayout title="Governance" intro="Find what’s open for participation and see what the cooperative decided."
+  displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="overview">
   <div class="governance-overview">
     <div>
       {priority?.record && <ParticipationPriority title={priority.title} path={priority.path}
         state={priority.order === 0 ? 'Voting open' : 'Your vote is recorded'} action={priority.order === 0 ? 'Review ballot' : 'View vote receipt'}
-        tone={priority.order === 0 ? 'positive' : 'neutral'} arrow>
-        <p>Candidate v{priority.record.candidate.number} · Closes <time datetime={priority.record.ballot.closesAt}>{membershipTime(priority.record.ballot.closesAt)}</time></p>
-        {votingSlots.length === 1 && <p>You can vote in the {classNames[votingSlots[0].class]} chamber.</p>}
+        tone={priority.order === 0 ? 'positive' : 'neutral'} layout="ballot" arrow>
+        <p><time datetime={priority.record.ballot.closesAt}>{`Candidate v${priority.record.candidate.number} · Closes ${membershipDeadline(priority.record.ballot.closesAt)}`}</time></p>
+        {votingSlots.length === 1 && <p>{`You can vote in the ${classNames[votingSlots[0].class]} chamber.`}</p>}
         {votingSlots.length > 1 && <p>Choose your voting capacity on the ballot.</p>}
-        {priority.order === 1 && recordedSlot && <p>Recorded in the {classNames[recordedSlot.class]} chamber.</p>}
+        {priority.order === 1 && recordedSlot && <p>{`Recorded in the ${classNames[recordedSlot.class]} chamber`}</p>}
       </ParticipationPriority>}
       {otherBallots.length > 0 && <div class="other-ballots"><RecordRows heading="Open ballots" items={otherBallots} action={{ label: 'All ballots', href: sitePath('ballots') }} /></div>}
-      <ProposalRows records={page.items} title="Open for discussion" empty="There are no proposals open for discussion."
+      <ProposalRows records={page.items} title="Open for discussion" empty="There are no proposals open for discussion." editorial
         action={{ label: 'All proposals', href: sitePath('proposals'), arrow: true }} />
     </div>
     {(decisionItems.length > 0 || chambers.length > 0) && <div>
-      {decisionItems.length > 0 && <RecordRows heading="Recent decisions" items={decisionItems} action={{ label: 'All decisions', href: sitePath('decisions'), arrow: true }} stackStatus />}
+      {decisionItems.length > 0 && <RecordRows heading="Recent decisions" items={decisionItems} action={{ label: 'All decisions', href: sitePath('decisions'), arrow: true }} layout="documents" stackStatus />}
       {chambers.length > 0 && <section class="proposal-panel your-chambers" aria-label="Your chambers">
         <h2>Your chambers</h2>
         <ul>{chambers.map((chamber) => <li><a href={chamber.path} aria-label={chamber.name}>{classNames[chamber.class]}</a></li>)}</ul>
@@ -90,19 +90,28 @@ const chambers = chamberPage?.items.filter(({ memberships }) => memberships.some
 </ProposalLayout>
 
 <style>
-  .governance-overview { display: grid; gap: 16px; }
-  .governance-overview > div { display: grid; align-content: start; gap: 16px; min-width: 0; }
+  .governance-overview { display: grid; gap: 15px; }
+  .governance-overview > div { display: grid; align-content: start; gap: 15px; min-width: 0; }
   .governance-overview > div > :global(:is(.proposal-panel, .record-panel)) { margin-block: 0; }
-  .your-chambers h2 { margin-block-start: 0; }
-  .your-chambers ul { display: flex; flex-wrap: wrap; gap: 8px 16px; list-style: none; padding: 0; margin-bottom: 0; }
-  .your-chambers a { font-size: .875rem; font-weight: 650; }
-  @media (max-width: 700px) {
-    .governance-overview :global(:is(.record-panel, .proposal-panel) h2) { font-size: 1.3rem; letter-spacing: -.035em; }
-    .governance-overview :global(:is(.record-panel, .proposal-panel) header > a) { font-size: .875rem; white-space: nowrap; }
-    .governance-overview :global(:is(.record-panel, .proposal-panel) header) { gap: 8px; }
-    .governance-overview :global(.participation-priority p) { font-size: .875rem; }
+  .governance-overview :global(:is(.record-panel, .proposal-panel)) { padding: 20px 22px; border-radius: 9px; }
+  .governance-overview :global(:is(.record-panel, .proposal-panel) h2) { font-size: clamp(23px, 2.15vw, 31px); font-weight: 650; letter-spacing: -.038em; }
+  .governance-overview :global(:is(.record-panel, .proposal-panel) header) { align-items: center; gap: 2px 12px; }
+  .governance-overview :global(:is(.record-panel, .proposal-panel) header > a) { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 14px; text-underline-offset: 4px; }
+  .governance-overview :global(.record-panel .with-status) { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 5px 18px; }
+  .governance-overview :global(.record-panel li) { padding-block: 13px; }
+  .governance-overview :global(.record-panel.documents li p) { margin-top: 4px; }
+  .governance-overview :global(.record-panel h3 a) { display: inline-flex; }
+  .governance-overview :global(.record-panel .record-status) { display: inline-flex; align-items: center; align-self: center; min-height: 26px; padding: 3px 8px; font-size: 13px; font-weight: 660; }
+  .governance-overview :global(.record-panel li:last-child) { padding-bottom: 3px; }
+  .your-chambers h2 { margin: 0 0 13px; }
+  .your-chambers ul { display: flex; flex-wrap: wrap; gap: 5px 16px; list-style: none; padding: 0; margin: 0; }
+  .your-chambers a { display: inline-flex; align-items: center; min-height: 44px; font-size: .875rem; font-weight: 650; text-underline-offset: 4px; }
+  @media (max-width: 760px) {
+    .governance-overview :global(:is(.record-panel, .proposal-panel)) { padding: 16px 15px; }
+    .governance-overview :global(.record-panel .with-status) { align-items: flex-start; flex-direction: column; gap: 8px; }
+    .governance-overview :global(.record-panel .record-status) { align-self: flex-start; }
   }
-  @media (min-width: 1040px) {
-    .governance-overview:has(> :nth-child(2)) { grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr); }
+  @media (min-width: 921px) {
+    .governance-overview:has(> :nth-child(2)) { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
   }
 </style>

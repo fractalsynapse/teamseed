@@ -39,6 +39,26 @@ The default audit runs live HTTP and MCP tests, desktop and mobile Playwright te
 
 The lifecycle audit verifies volume retention through restart, then removes its working database before running the deliberately failing migration. The export recovery audit checks a pack over 2 MiB and brings down the source stack before starting the restore. Both run under the same host lock. [Implementation evidence](checklist.md#evidence-and-handoffs)
 
+## Verify mockup parity
+
+Run `npm run audit -- visual` from the repository root. The gate walks the [design index](design-index.md#page-catalog) in order. A failed scenario, missing reference, missing capture, unapproved difference, or failed check for an approved exception makes the command exit nonzero. A focused run such as `npm run audit -- visual document-new` checks the selected page and any pages needed to prepare its fixtures.
+
+Open the report in the fresh run directory printed by the command. Each capture records its role, fixture scenario, viewport, interaction, and linked mockup. The gate compares the full image dimensions and decoded pixels with the artwork. It saves the rendered image and highlights differences. Unvisited states stay open if the run stops early.
+
+Each page report links to its acceptance command logs and records their exit statuses. Use those logs to verify behavior without a capture, including live MCP checks for approved external-client references.
+
+Visual scenarios can set fictional display names and restrict a sandbox account's default teams in a temporary fixture. The existing identities and access checks still apply. A scenario that needs additional team authority grants it through the live API. The runner removes the fixture directory when it tears down the stack.
+
+Each page starts from the seeded database or from the saved state of its declared prerequisite. Cases on the same page can share records as they move through a workflow. A different page inherits those records only through its declared prerequisite. This keeps temporary grants, draft records, and consumed edition numbers out of unrelated cases while using one Compose stack. The Playwright logs and captures stay in the run report. [Fixture plan](../tests/visual/plan.mjs) · [Snapshot options](https://www.postgresql.org/docs/18/app-pgdump.html) · [Restore transaction](https://www.postgresql.org/docs/18/app-psql.html)
+
+Date-sensitive scenarios can use the reference instant mounted by the visual runner or store the approved dates in disposable fixture records. This lets the browser verify the dates supplied by the running application. Each scenario restores the previous clock setting before the runner moves to the next page.
+
+The public editorial cases use full Chromium and follow the source mockups’ wide-to-compact render sequence. Cases whose artwork was rendered after another page first visit the public homepage in the same browser context so shared images rasterize consistently. The homepage gate checks the complete desktop and mobile images, including the approved Goals panel, and also checks the panel by itself. [Public page references](design-index.md#public-site-and-sign-in)
+
+Proposal detail, Proposal review, and Document revision captures disable Chromium partial raster. The capture report records that setting with the browser version. [Chromium renderer switches](https://chromium.googlesource.com/chromium/src.git/+/refs/heads/main/third_party/blink/common/switches.cc)
+
+Refresh artwork only after the maintainer approves the exact design change. The public export preview verifies the manifest and streamed file against the fixture cutoff. The external MCP client exceptions are tied to the exact reference images and still require their live protocol checks. A rendering exception requires the approved reference, an exact decoded capture, its recorded browser scenario, and passing interactions. The report retains the capture, diff, and approval for review. [Approved exceptions](../tests/visual/exceptions.json)
+
 ## Verify scoped administration
 
 Run the authority and identity mutation checks sequentially in one disposable project. They temporarily change the supplier’s team access and Platfolio sign-in availability.

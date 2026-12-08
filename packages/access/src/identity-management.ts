@@ -4,21 +4,21 @@ import { sitePath } from '../../contracts/src/site.ts';
 import { commitIntent } from '../../runtime/src/idempotency.ts';
 import { inTransaction } from '../../runtime/src/postgres.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
-import { localAccounts, verifiedSubject, type IdentityProof, type IdentityProvider } from './local-accounts.ts';
+import { localAccounts, participantName, verifiedSubject, type IdentityProof, type IdentityProvider } from './local-accounts.ts';
 import type { Principal } from './principal.ts';
 import { accountMemberships } from './membership/memberships.ts';
 import { readAccountActivity } from './membership/activity.ts';
 import { accountRecoveries, mayProveRecovery } from './identity-recovery.ts';
 
 export async function readAccount(pool: Pick<Pool, 'query'>, principal: Principal) {
-  if (!Object.hasOwn(localAccounts, principal.id)) throw unavailableRecord();
-  const account = localAccounts[principal.id];
+  const displayName = participantName(principal.id);
+  if (!displayName) throw unavailableRecord();
   const query = await pool.query<{ id: string; provider: IdentityProvider; linked_at: Date }>(`
     SELECT id, provider, linked_at FROM participant_identities WHERE participant_id = $1 AND revoked_at IS NULL ORDER BY provider, id
   `, [principal.id]);
   const memberships = await accountMemberships(pool, principal);
   return {
-    participantId: principal.id, displayName: account.displayName, capabilities: principal.capabilities,
+    participantId: principal.id, displayName, capabilities: principal.capabilities,
     identities: query.rows.map((item) => ({ id: item.id, provider: item.provider, label: item.provider === 'platfolio' ? 'Platfolio' : 'Fractal Synapse', linkedAt: item.linked_at.toISOString() })),
     memberships, nextPath: sitePath('workspace'),
     platfolioActivity: await readAccountActivity(pool, principal.workspaceId, principal.id,

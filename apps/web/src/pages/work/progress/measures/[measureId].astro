@@ -5,8 +5,9 @@ import ProgressLayout from '../../../../../../../packages/ui/src/work/ProgressLa
 import ObservationCard from '../../../../../../../packages/ui/src/work/ObservationCard.astro';
 import MeasureChart from '../../../../../../../packages/ui/src/work/MeasureChart.astro';
 import CollectionPager from '../../../../../../../packages/ui/src/work/CollectionPager.astro';
+import '../../../../../../../packages/ui/src/work/record-facts.css';
 import { sitePath } from '../../../../../../../packages/contracts/src/site.ts';
-import { membershipDate, membershipTime } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
+import { membershipDate, membershipDeadline, membershipShortDate } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
 import type { Measure } from '../../../../../../../packages/progress/src/measures.ts';
 import type { Observation } from '../../../../../../../packages/progress/src/observations.ts';
 import { workspaceEntry } from '../../../../workspace-entry.ts';
@@ -41,61 +42,75 @@ const strategies = Object.fromEntries(await Promise.all(history.map(async (versi
   return [versionId, detail] as const;
 })));
 const strategyNumber = measure.strategyVersionId ? strategies[measure.strategyVersionId]?.number : undefined;
+const unit = measure.unit === '%' ? 'Percent' : measure.unit.charAt(0).toUpperCase() + measure.unit.slice(1);
+const evidenceEditions = [...page.items, ...(cited ? [cited] : [])].flatMap(({ evidence }) => evidence)
+  .filter(({ type, versionId }) => type === 'document' && versionId);
+const evidenceTitles = Object.fromEntries(await Promise.all([...new Map(evidenceEditions.map(ref => [ref.versionId!, ref])).values()]
+  .map(async ({ id: documentId, versionId }) => {
+    const response = await fetchOperation(Astro.request, 'getDocumentVersion', { documentId, versionId: versionId! });
+    const record = response.ok ? await response.json() as { title: string } : null;
+    return [versionId, record?.title] as const;
+  })));
 ---
 <ProgressLayout title={measure.title} section="measures" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
   <a slot="before" class="measure-back" href={sitePath('measures')}>← Measures</a>
-  <p slot="summary" class="subtle">{measure.strategyTitle && `${measure.strategyTitle} · `}{measure.unit} · <a href={strategyPath}>Strategy progress</a></p>
-  {cited && <ObservationCard observation={cited} {strategyId} {canDraft} editionNumber={strategies[cited.strategyVersionId]?.number} cited />}
+  <p slot="summary" class="subtle">{measure.strategyTitle && `${measure.strategyTitle} · `}{cited ? 'Observation source' : unit}</p>
+  {cited && <ObservationCard observation={cited} {strategyId} {canDraft} {evidenceTitles} editionNumber={strategies[cited.strategyVersionId]?.number} cited />}
   <section class="progress-panel" aria-labelledby="current-performance">
     <header class="measure-heading">
       <h2 id="current-performance">{pending ? 'Measure registered' : 'Current performance'}</h2>
       <MeasureStatus status={measure.comparisonStatus} />
     </header>
-    <dl class="progress-facts">
+    <dl class="record-facts">
       {pending ? <>
         <div><dt>Strategy</dt><dd><a href={exactStrategy ?? strategyPath}>{measure.strategyTitle}{strategyNumber && ` v${strategyNumber}`}</a></dd></div>
-        <div><dt>Unit</dt><dd>{measure.unit === '%' ? 'Percent' : measure.unit}</dd></div>
+        <div><dt>Unit</dt><dd>{unit}</dd></div>
       </> : <>
         <div><dt>Latest observation</dt><dd>{measure.latestObservation
-          ? <>{measureValue(measure.latestObservation.value, measure.latestObservation.unit)} · <time datetime={measure.latestObservation.observedAt}>{membershipDate(measure.latestObservation.observedAt)}</time></>
+          ? <>{measureValue(measure.latestObservation.value, measure.latestObservation.unit)} · <time datetime={measure.latestObservation.observedAt} title={membershipDate(measure.latestObservation.observedAt)}>{membershipShortDate(measure.latestObservation.observedAt)}</time></>
           : 'First report pending'}</dd></div>
-        <div><dt>Current target</dt><dd><strong>{measure.target !== null ? targetText(measure.target, measure.targetComparison, measure.unit) : 'Target pending'}</strong>
+        <div><dt>Current target</dt><dd>{measure.target !== null ? targetText(measure.target, measure.targetComparison, measure.unit) : 'Target pending'}
           {exactStrategy && <><span aria-hidden="true"> · </span><a href={exactStrategy} aria-label="Read exact strategy">{strategyNumber ? `Strategy v${strategyNumber}` : 'Read exact strategy'}</a></>}</dd></div>
       </>}
-      {(measure.reportingSourceLabel || (pending && measure.registeredVia)) && <div><dt>{pending ? 'Definition source' : 'Reporting source'}</dt>
-        <dd>{measure.reportingSourceLabel}{pending && measure.registeredVia && <>{measure.reportingSourceLabel && ' · '}
-          <span class="definition-channel">{measure.registeredVia.toUpperCase()}</span></>}</dd></div>}
+      {(measure.reportingSourceLabel || measure.registeredVia) && <div><dt>{pending ? 'Definition source' : 'Reporting source'}</dt>
+        <dd>{[measure.reportingSourceLabel, measure.registeredVia?.toUpperCase()].filter(Boolean).join(' · ')}</dd></div>}
       {pending && <div><dt>Observations</dt><dd>First report pending</dd></div>}
-      {measure.latestObservation && <div><dt>Latest received</dt><dd>{membershipTime(measure.latestObservation.recordedAt)}
-        {measure.latestObservation.recordedVia && ` · ${measure.latestObservation.recordedVia.toUpperCase()}`}</dd></div>}
+      {measure.latestObservation && <div><dt>Latest received</dt><dd><time datetime={measure.latestObservation.recordedAt}>{membershipDeadline(measure.latestObservation.recordedAt, ' · ')}</time>
+        {' · '}{measure.latestObservation.recordedVia?.toUpperCase() ?? 'Channel unavailable'}</dd></div>}
     </dl>
     {pending && <p class="measure-note">The reporting system registered this measure. A target comes from an approved strategy edition.</p>}
   </section>
   {!pending && <>
   <MeasureChart observations={page.items} editions={strategies} {strategyId} title={measure.unit === 'business days' ? 'Review times and targets' : undefined} />
   <section class="progress-panel" aria-labelledby="observation-history">
-    <h2 id="observation-history">Observation history</h2>
-    <p>Each entry keeps the target and strategy edition from the observed date.</p>
-    {page.items.length ? <ul class="progress-rows">{page.items.map((observation) =>
-      <li><ObservationCard {observation} {strategyId} {canDraft} editionNumber={strategies[observation.strategyVersionId]?.number} /></li>)}</ul> : <p>No observations have been reported.</p>}
+    <header class="measure-section-heading">
+      <h2 id="observation-history">Observation history</h2>
+      <p>Each entry keeps the target and strategy edition from the observed date.</p>
+    </header>
+    {page.items.length ? <ul class="progress-rows observation-history">{page.items.map((observation) =>
+      <li><ObservationCard {observation} {strategyId} {canDraft} {evidenceTitles} editionNumber={strategies[observation.strategyVersionId]?.number} /></li>)}</ul> : <p>No observations have been reported.</p>}
     <CollectionPager path={measure.path} filter={new URLSearchParams(observationId ? { observationId } : {})} {cursor} nextCursor={page.nextCursor} label="Observation pages" />
   </section>
   </>}
   {(!pending || measure.measurementInstructions) && <section class="progress-panel" aria-labelledby="measurement-method">
-    <h2 id="measurement-method">How it’s measured</h2>
+    <header class="measure-section-heading"><h2 id="measurement-method">How it’s measured</h2></header>
     {measure.measurementInstructions
       ? <p class="measurement-instructions">{measure.measurementInstructions}</p>
-      : <p>Reported in {measure.unit === '%' ? 'percent' : measure.unit}.
+      : <p class="measurement-instructions">Reported in {measure.unit === '%' ? 'percent' : measure.unit}.
           {exactStrategy && <> See the <a href={exactStrategy}>governing strategy</a> for the commitment.</>}
         </p>}
   </section>}
 </ProgressLayout>
 
 <style>
-  .measure-back { display: inline-block; padding-top: 8px; margin-bottom: 12px; font-size: .875rem; font-weight: 650; }
-  .measure-heading { display: flex; align-items: start; justify-content: space-between; gap: 12px; padding-bottom: 8px; margin-bottom: 12px; border-bottom: 1px solid var(--divider); }
-  .measure-heading h2 { margin: 0; }
-  .measurement-instructions { white-space: pre-wrap; overflow-wrap: anywhere; }
-  .definition-channel { color: var(--secondary); font-weight: 700; }
-  .measure-note { color: var(--secondary); border-top: 1px solid var(--divider); margin: 16px 0 0; padding-top: 12px; }
+  .measure-back { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: 5px; font-size: 14px; font-weight: 650; text-underline-offset: 4px; }
+  .measure-heading { display: flex; align-items: start; justify-content: space-between; gap: 13px 20px; margin-bottom: 13px; }
+  .measure-heading :global(.measure-status) { align-self: center; flex: 0 0 auto; display: inline-flex; align-items: center; min-height: 26px; padding: 3px 8px; font-weight: 660; }
+  .record-facts a { display: inline-flex; align-items: center; font-size: 14px; font-weight: 650; text-underline-offset: 4px; }
+  .measure-section-heading { margin-bottom: 13px; }
+  .measure-section-heading p { margin: 6px 0 0; color: var(--secondary); }
+  .measurement-instructions { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .observation-history { margin: 0; }
+  .observation-history > li { padding-block: 12px; }
+  .measure-note { color: var(--secondary); margin: 0; }
 </style>

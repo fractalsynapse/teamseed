@@ -14,14 +14,16 @@ export function DraftRelatedRecords({ records, update, endpoint, exactDocumentPa
   const [editionNumbers, setEditionNumbers] = useState<Record<string, number>>({});
   return <section className="draft-related" aria-label="Related records">
     <h3>Related records <span>(optional)</span></h3>
-    {records.length > 0 && <ul>{records.map(({ relation, target, title, path }, index) => <li key={JSON.stringify([relation, target])}>
-      <div><p>{relation === 'governed_by' ? 'Governed by' : relation === 'evidenced_by' ? 'Supported by' : 'Related book'}</p>
-        <a href={path} target="_blank" rel="noreferrer">{title}</a>
-        {target.versionId && editionNumbers[target.versionId] !== undefined && <span className="related-edition"> · v{editionNumbers[target.versionId]}</span>}
-      </div>
-      <button type="button" className="add-draft-section" aria-label={`Remove ${title}`}
-        onClick={() => update(records.filter((_, item) => index !== item))}>Remove</button>
-    </li>)}</ul>}
+    {records.length > 0 && <ul>{records.map(({ relation, target, title, path }, index) => {
+      const number = target.versionId ? editionNumbers[target.versionId] : undefined;
+      return <li key={JSON.stringify([relation, target])}>
+        <div><p>{relation === 'governed_by' ? 'Governed by' : relation === 'evidenced_by' ? 'Supported by' : 'Related book'}</p>
+          <a href={path} target="_blank" rel="noreferrer">{number === undefined ? title : `${title} · v${number}`}</a>
+        </div>
+        <button type="button" className="add-draft-section" aria-label={`Remove ${title}`}
+          onClick={() => update(records.filter((_, item) => index !== item))}>Remove</button>
+      </li>;
+    })}</ul>}
     {adding ? <>
       <label>Relationship <select value={relation} onChange={(event) => setRelation(event.target.value)}>
         <option value="governed_by">Governed by</option><option value="evidenced_by">Supported by</option>

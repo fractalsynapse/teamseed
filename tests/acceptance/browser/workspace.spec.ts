@@ -57,7 +57,7 @@ test('Home opens Operations and preserves the team when entering Search and Know
   await page.getByRole('link', { name: 'Search Operations' }).click();
   await expect(page.getByRole('heading', { name: 'Search', exact: true })).toHaveCSS('font-size', homeHeadingSize);
   await expect(page.getByLabel('Scope')).toHaveValue('team_operations');
-  await page.getByLabel('Search workspace').fill('supplier review handoff');
+  await page.getByRole('searchbox', { name: 'Search workspace' }).fill('supplier review handoff');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   const hit = page.getByRole('link', { name: 'Supplier review handoff' });
   await expect(hit).toHaveAttribute('href', /versions\/ver_supplier_review_handoff_1$/);
@@ -65,7 +65,7 @@ test('Home opens Operations and preserves the team when entering Search and Know
   await expect(page.getByRole('heading', { name: 'Handoff procedure' })).toBeVisible();
   await page.goBack();
   await expect(page.getByLabel('Scope')).toHaveValue('team_operations');
-  await expect(page.getByLabel('Search workspace')).toHaveValue('supplier review handoff');
+  await expect(page.getByRole('searchbox', { name: 'Search workspace' })).toHaveValue('supplier review handoff');
   await page.goto('/work/teams/team_operations');
   await page.getByRole('link', { name: 'Browse in Knowledge' }).click();
   await expect(page).toHaveURL(/teamId=team_operations/);
@@ -84,7 +84,7 @@ test('Account keeps the last usable sign-in method and signs out to the corporat
     headers: { 'Idempotency-Key': randomUUID(), 'X-CSRF-Token': csrf },
   });
   expect(rejected.status()).toBe(409);
-  await expect(page.getByText('Keep one sign-in method connected so you can return to your account.')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Sign-in methods' }).getByRole('button', { name: 'Unlink Platfolio' })).toHaveCount(0);
   const overview = page.getByRole('navigation', { name: 'Account' }).getByRole('link', { name: 'Overview' });
   await page.getByRole('link', { name: 'Review sign-in protection' }).click();
   await expect(page.getByRole('heading', { name: 'Platfolio is your only sign-in method' })).toBeVisible();
@@ -109,7 +109,7 @@ test('a freshly verified Platfolio sign-in can open the existing participant unt
     await page.getByRole('button', { name: 'Keep Platfolio linked' }).click();
     await expect(unlink).toBeFocused();
     await unlink.click();
-    await expect(page.getByText('You can still sign in with Fractal Synapse.')).toBeVisible();
+    await expect(page.getByText("You'll use Teamseed to sign in to this account.", { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Confirm unlink' }).click();
     await expect(page.getByRole('status')).toContainText('Platfolio sign-in removed');
   };
@@ -145,7 +145,7 @@ test('a freshly verified Platfolio sign-in can open the existing participant unt
 
 test('Search and team details apply the same visibility for a supplier', async ({ page }) => {
   await signIn(page, '/work/search', 'supplier');
-  await page.getByLabel('Search workspace').fill('supplier review handoff');
+  await page.getByRole('searchbox', { name: 'Search workspace' }).fill('supplier review handoff');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'No results match this search' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Supplier review handoff' })).toHaveCount(0);

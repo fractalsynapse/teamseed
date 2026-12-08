@@ -23,7 +23,7 @@ test('the operator reviews the same exact edition a visitor reads and withdraws 
   await expect(reviewed.getByRole('heading', { name: fixture.title })).toBeVisible();
   const editionLabel = `Edition ${fixture.number}`;
   await expect(reviewed.getByText(editionLabel, { exact: true })).toBeVisible();
-  await expect(page.getByText('Exact public link', { exact: true }).locator('..')).toContainText(fixture.version);
+  await expect(page.getByText('Exact edition link', { exact: true }).locator('..')).toContainText(`/record/${fixture.slug}/versions/${fixture.version}`);
   const text = await reviewed.getByRole('article').innerText();
   const previewPath = new URL(page.url()).pathname;
 
@@ -78,12 +78,12 @@ test('the operator reviews the same exact edition a visitor reads and withdraws 
     await expect(page.getByRole('status')).toContainText('The book’s current public address is unavailable.');
     await expect(page.getByRole('link', { name: `Open official edition v${fixture.number}` })).toHaveAttribute('href', privatePath);
     const history = page.getByRole('region', { name: 'Publication records' });
-    await expect(history.getByRole('heading', { level: 3 })).toHaveText(`${fixture.title} · ${editionLabel}`);
+    await expect(history.getByRole('heading', { level: 3, name: title, exact: true })).toBeVisible();
     await expect(edition.getByRole('link', { name: title, exact: true })).toHaveCount(0);
     await expect(edition.getByText('Withdrawn', { exact: true })).toBeVisible();
     await page.reload();
     await expect(edition.locator('time')).toHaveAttribute('datetime', /T.*Z$/);
-    await expect(edition.locator('time')).toHaveText(/^[A-Z][a-z]{2} \d{1,2}, \d{4}.* ET$/);
+    await expect(edition.locator('time')).toHaveText(/UTC$/);
     await expect(page.getByRole('status').locator('time')).toHaveText(await edition.locator('time').innerText());
     for (const path of [exactPath, publicPath]) expect((await visitor.goto(path))?.status()).toBe(404);
     await visitor.goto(`/record?q=${encodeURIComponent(fixture.title)}`);

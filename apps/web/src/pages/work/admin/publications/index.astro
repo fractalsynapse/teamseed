@@ -2,9 +2,13 @@
 import WorkspaceLayout from '../../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
 import { PublicationSourceForm, WithdrawPublication } from '../../../../../../../packages/ui/src/work/PublicationControls.tsx';
 import PublicationRecords from '../../../../../../../packages/ui/src/work/PublicationRecords.astro';
-import { membershipTime } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
+import { membershipDeadline } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
+import { publicationWithdrawalTime } from '../../../../../../../packages/ui/src/work/publication-labels.ts';
+import { publicEditionLabel } from '../../../../../../../packages/ui/src/public/public-record-labels.ts';
 import ParticipationPriority from '../../../../../../../packages/ui/src/work/ParticipationPriority.astro';
+import '../../../../../../../packages/ui/src/work/book-actions.css';
 import '../../../../../../../packages/ui/src/work/publication-controls.css';
+import '../../../../../../../packages/ui/src/work/publication-admin.css';
 import { sitePath } from '../../../../../../../packages/contracts/src/site.ts';
 import { expandPath } from '../../../../../../../packages/contracts/src/path.ts';
 import { csrfForRequest } from '../../../../../../../packages/access/src/browser-sessions.ts';
@@ -61,26 +65,26 @@ const previewLink = sitePath('publication-preview', { previewId: 'preview-placeh
   (pinned && (review === 'again' || review === 'projection') ? `?review=${review}` : '');
 const publicPaths = { decision: sitePath('public-edition', { slug: 'slug-placeholder' }),
   document: sitePath('public-version', { slug: 'slug-placeholder', versionId: 'version-placeholder' }) };
+const summary = withdrawing && selected ? [selected.edition.title, publicEditionLabel(selected.edition.editionNumber)].filter(Boolean).join(' · ')
+  : !choosing && !selected && !manage && !priority ? 'See which editions are available on the public site.' : undefined;
 ---
 <WorkspaceLayout title="Publications" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
-  <header class="list-header">
-    <a href={sitePath('administration')}>← Administration</a>
-    <h1 class="publication-heading">Publications</h1>
-  </header>
-  {withdrawal?.withdrawnAt && !choosing ? <section class="preview-status ready" role="status">
-    <div><h2>Public edition{withdrawalNumber == null ? '' : ` ${withdrawalNumber}`} withdrawn</h2>
-      <p>Recorded <time datetime={withdrawal.withdrawnAt}>{membershipTime(withdrawal.withdrawnAt)}</time>. {currentAddressUnavailable ? 'The book’s current public address is unavailable.' : 'The exact public link is unavailable.'}</p></div>
-    <a class="secondary-action" href={publicationSourcePath(withdrawal.source)}>
-      {withdrawal.source.kind === 'document' ? `Open official edition${withdrawalNumber == null ? '' : ` v${withdrawalNumber}`}` : 'Open official decision'}
-      <span aria-hidden="true">→</span>
-    </a>
-  </section> : priority ? <div class="publication-priority">
-    <ParticipationPriority title={`${priority.edition.title} v${priority.edition.number} is ready for public review`}
-      path={priority.path} action="Preview public edition" arrow>
-      <p>In force since <time datetime={priority.edition.effectiveAt}>{membershipTime(priority.edition.effectiveAt)}</time>.
-        {priority.previousNumber !== null && ` The current public edition is v${priority.previousNumber}.`}</p>
+  <a class="book-back" href={sitePath('administration')}>← Administration</a>
+  <h1 class="book-heading">Publications</h1>
+  {summary && <p class="book-context">{summary}</p>}
+  <div class="publication-admin">
+  {withdrawal?.withdrawnAt && !choosing ? <div role="status">
+    <ParticipationPriority title={`Public edition${withdrawalNumber == null ? '' : ` ${withdrawalNumber}`} withdrawn`}
+      path={publicationSourcePath(withdrawal.source)} layout="callout" outline arrow
+      action={withdrawal.source.kind === 'document' ? `Open official edition${withdrawalNumber == null ? '' : ` v${withdrawalNumber}`}` : 'Open official decision'}>
+      <p>Recorded <time datetime={withdrawal.withdrawnAt}>{publicationWithdrawalTime(withdrawal.withdrawnAt)}</time>. {currentAddressUnavailable ? 'The book’s current public address is unavailable.' : 'The exact public link is unavailable.'}</p>
     </ParticipationPriority>
-  </div> : !choosing && !selected && !manage && <p class="publication-summary">See which editions are available on the public site.</p>}
+  </div> : priority &&
+    <ParticipationPriority title={`${priority.edition.title} v${priority.edition.number} is ready for public review`}
+      path={priority.path} action="Preview public edition" layout="callout" arrow>
+      <p>In force since <time datetime={priority.edition.effectiveAt}>{membershipDeadline(priority.edition.effectiveAt)}</time>.
+        {priority.previousNumber !== null && ` The current public edition is v${priority.previousNumber}.`}</p>
+    </ParticipationPriority>}
   {choosing ? <PublicationSourceForm client:load {csrf} {choices} {pinned} {sourceKind} {root} {publicPaths}
     nextPath={nextCursor ? `${root}?${new URLSearchParams({ source: sourceKind, sourceCursor: nextCursor })}` : undefined}
     endpoint={apiEndpoint('createPublicationPreview')} {previewLink} />
@@ -89,17 +93,5 @@ const publicPaths = { decision: sitePath('public-edition', { slug: 'slug-placeho
     keepPath={`${root}?${new URLSearchParams({ record: selected.id })}`} {earlier} {official} />
   : <PublicationRecords {records} {selected} {root} {manage} {canWithdraw} {cursor} nextCursor={publications.nextCursor}
     showPreview={Boolean(selected || priority || manage)} />}
+  </div>
 </WorkspaceLayout>
-
-<style>
-  .list-header { margin-bottom: 22px; }
-  .list-header a { font-size: .875rem; font-weight: 650; }
-  .list-header h1 { margin: 12px 0 0; }
-  .publication-summary { margin: -5px 0 16px; color: var(--secondary); font-size: .9375rem; }
-  .publication-priority { margin-bottom: 16px; }
-  .preview-status > .secondary-action { gap: 12px; }
-  @media (max-width: 800px) {
-    .list-header { margin-bottom: 14px; padding-top: 8px; }
-    .list-header h1 { margin-top: 19px; font-size: 2.25rem; }
-  }
-</style>

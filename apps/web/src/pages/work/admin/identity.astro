@@ -4,8 +4,10 @@ import { RecordCommand } from '../../../../../../packages/ui/src/work/RecordComm
 import { IdentityConnectionSettings } from '../../../../../../packages/ui/src/work/IdentityConnectionSettings.tsx';
 import '../../../../../../packages/ui/src/work/record-command.css';
 import '../../../../../../packages/ui/src/work/recovery-panel.css';
+import '../../../../../../packages/ui/src/work/record-facts.css';
+import '../../../../../../packages/ui/src/work/book-actions.css';
 import { recoveryStates } from '../../../../../../packages/ui/src/work/recovery-labels.ts';
-import { membershipTime } from '../../../../../../packages/ui/src/work/membership-labels.ts';
+import { membershipDeadline } from '../../../../../../packages/ui/src/work/membership-labels.ts';
 import { expandPath } from '../../../../../../packages/contracts/src/path.ts';
 import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
 import { csrfForRequest } from '../../../../../../packages/access/src/browser-sessions.ts';
@@ -42,9 +44,10 @@ const warning = editSettings || disabling ? '' : broker?.state === 'disabled' ? 
   : test === 'failed' || broker?.state === 'failed' ? 'Broker test sign-in failed' : '';
 ---
 <WorkspaceLayout title="Identity connections" displayName={account.displayName} capabilities={account.capabilities}>
-  {!warning && <a class="identity-back" href={sitePath('administration')}>← Administration</a>}
-  <h1 class="identity-heading">Identity connections</h1>
+  {!warning && <a class="book-back" href={sitePath('administration')}>← Administration</a>}
+  <h1 class="book-heading">Identity connections</h1>
   {!warning && <p class="identity-description">Manage the providers people use to sign in to Fractal Synapse.</p>}
+  <div class:list={['identity-content', { 'identity-focused': warning }]}>
   {editSettings && broker ? <section class="provider-panel" id="broker-settings">
     <h2>Edit Platfolio connection</h2>
     <p>Select the issuer and credential provisioned for this deployment.</p>
@@ -55,15 +58,15 @@ const warning = editSettings || disabling ? '' : broker?.state === 'disabled' ? 
     {disabling && <section class="provider-panel disable-connection" aria-label="Disable connection">
       <h2>Disable Platfolio sign-in?</h2>
       <p>This removes Platfolio as a sign-in option for customers and suppliers.</p>
-      <RecordCommand client:load endpoint={expandPath(apiEndpoint('disableIdentityConnection'), { connectionId: broker.id })}
+      <RecordCommand client:load editorial endpoint={expandPath(apiEndpoint('disableIdentityConnection'), { connectionId: broker.id })}
         csrf={csrf} next={path} input={{ expectedRevision: broker.revision }} cancel={{ path, label: 'Cancel' }}
-        fields={[{ name: 'reason', label: 'Reason for disabling', kind: 'textarea' }]} actions={[{ label: 'Disable Platfolio sign-in' }]} />
+        fields={[{ name: 'reason', label: 'Reason', kind: 'textarea', rows: 2 }]} actions={[{ label: 'Disable Platfolio sign-in' }]} />
     </section>}
     {warning ? <section class="identity-warning" aria-label={warning}>
       <div><h2>{warning}</h2><p>{testMessage || (broker?.state === 'disabled'
         ? 'People with a verified Teamseed sign-in can continue to use it. Platfolio-only users need the provider restored or an account recovery path.'
         : 'The test did not verify this configuration. Check the approved issuer and client, then run a new test sign-in.')}</p></div>
-      <a class="primary-action" href={`${path}?view=edit#broker-settings`}>Review connection settings →</a>
+      <a class="primary-action editorial-button" href={`${path}?view=edit#broker-settings`}>Review connection settings <span aria-hidden="true">→</span></a>
     </section> : testMessage && <p role="status">{testMessage}</p>}
     {Astro.url.searchParams.has('saved') && <p role="status">Identity connection updated.</p>}
     {connections.items.map((connection) => {
@@ -76,17 +79,17 @@ const warning = editSettings || disabling ? '' : broker?.state === 'disabled' ? 
         <div class="provider-heading"><div><h2>{warning ? 'Platfolio connection' : 'Platfolio'}</h2>
           {!warning && <p>Upstream sign-in for customers and suppliers</p>}</div>
           <span class="provider-state" data-state={connection.state}>{stateLabel}</span></div>
-        <dl>
+        <dl class="record-facts">
           <div class="issuer"><dt>{warning ? 'Approved issuer' : 'Issuer'}</dt><dd>{connection.issuer}</dd></div>
           <div><dt>Client ID</dt><dd>{connection.clientId}</dd></div>
           <div><dt>{verified || awaiting ? 'Verification' : 'Last checked'}</dt><dd>{connection.checkedAt
-            ? <time datetime={connection.checkedAt}>{membershipTime(connection.checkedAt)}</time> : 'Test sign-in required'}</dd></div>
+            ? <time datetime={connection.checkedAt}>{membershipDeadline(connection.checkedAt, ' · ')}</time> : 'Test sign-in required'}</dd></div>
           <div><dt>{warning ? 'Sign-in availability' : 'Sign-in option'}</dt><dd>{verified ? 'Available at sign-in' : awaiting ? 'Awaiting verification'
             : connection.state === 'failed' ? 'Teamseed sign-in remains available' : 'Teamseed-managed accounts'}</dd></div>
         </dl>
         {!disabling && !warning && <div class="provider-actions">
-          {awaiting && <a class="primary-action" href={testPath}>Run test sign-in</a>}
-          <a class="secondary-action" href={`${path}?view=edit#broker-settings`}>Edit connection</a>
+          {awaiting && <a class="primary-action editorial-button" href={testPath}>Run test sign-in</a>}
+          <a class="secondary-action editorial-button" href={`${path}?view=edit#broker-settings`}>Edit settings</a>
           {verified && <a href={`${path}?view=disable`}>Disable connection</a>}
           {verified && <a href={testPath}>Test sign-in</a>}
           {awaiting && <a href={`${path}?view=disable`}>Disable connection</a>}
@@ -113,40 +116,45 @@ const warning = editSettings || disabling ? '' : broker?.state === 'disabled' ? 
     </li>)}</ul>
     {recoveries.nextCursor && <a href={`${path}?${new URLSearchParams({ cursor: recoveries.nextCursor })}`}>Next page</a>}
   </section> : null}
+  </div>
 </WorkspaceLayout>
 
 <style>
-  :global(.workspace main:has(> .identity-heading)) { padding-top: clamp(26px, 3vw, 43px); }
-  .identity-back { font-size: .875rem; font-weight: 650; }
-  .identity-heading { margin: 12px 0 8px; font-size: clamp(2rem, 4.4vw, 3.8rem); line-height: 1.14; }
-  .identity-heading:first-child { margin-top: 0; }
-  .identity-description { margin-block: 0 14px; }
-  .provider-panel { background: var(--surface); border: 1px solid var(--divider); border-radius: 9px; padding: clamp(15px, 1.8vw, 22px); margin-block: 14px; }
-  .provider-panel h2, .identity-warning h2 { margin: 0; font: 650 clamp(1.35rem, 2.15vw, 1.9rem)/1.16 var(--heading-font); letter-spacing: -.035em; }
-  .provider-heading, .identity-warning, .provider-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 14px; }
-  .provider-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
-  .provider-heading p, .identity-warning p, .provider-panel > p { margin: 5px 0 0; }
-  .provider-state { border-radius: 4px; background: var(--attention-tint); color: var(--attention-text); padding: 4px 8px; font-size: .8125rem; font-weight: 650; }
+  .identity-description { color: var(--secondary); margin: 8px 0 17px; font-size: 16px; }
+  .identity-content { display: grid; gap: 15px; }
+  .identity-focused { margin-top: 17px; }
+  .provider-panel { background: var(--surface); border: 1px solid var(--divider); border-radius: 9px; padding: 20px 22px; }
+  .provider-panel h2, .identity-warning h2 { margin: 0; font-weight: 650; letter-spacing: -.038em; }
+  .provider-panel h2 { font-size: clamp(23px, 2.15vw, 31px); }
+  .provider-heading, .identity-warning, .provider-actions { display: flex; align-items: center; justify-content: space-between; gap: 13px 20px; }
+  .provider-heading { align-items: start; margin-bottom: 13px; }
+  .provider-heading > div, .identity-warning > div { min-width: 0; }
+  .provider-heading p, .identity-warning p, .provider-panel > p { color: var(--secondary); margin: 6px 0 0; }
+  .provider-state { display: inline-flex; align-self: center; align-items: center; flex: none; min-height: 26px;
+    border-radius: 4px; background: var(--attention-tint); color: var(--attention-text); padding: 3px 8px; font-size: 13px; font-weight: 660; }
   .provider-state[data-state='verified'] { background: var(--positive-tint); color: var(--primary); }
-  .identity-warning { padding: 15px 20px; border-radius: 8px; background: var(--attention-tint); }
-  .identity-warning > div { flex: 1 1 min(75%, 24rem); }
-  .disable-connection :global(.primary-action) { background: var(--error-text); color: var(--canvas); }
-  .provider-panel :global(.record-command) { margin-top: 12px; }
-  .provider-panel :global(.command-actions) { font-size: .875rem; }
-  #broker-settings :global(select) { min-width: 0; }
-  .provider-actions { justify-content: start; }
-  .provider-actions > a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; }
-  dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding-block: 14px; border-block: 1px solid var(--divider); margin-block: 14px; }
-  dt { font-size: .875rem; font-weight: 650; }
-  dt, p { color: var(--secondary); }
-  dd { margin: 4px 0 0; font-weight: 650; overflow-wrap: anywhere; }
-  @media (max-width: 620px) {
-    :global(.workspace main:has(> .identity-back)) { padding-top: 33px; }
-    .identity-heading { font-size: clamp(2rem, 9vw, 2.2rem); }
-    .identity-heading:not(:first-child) { margin-top: 16px; }
-    .identity-description { margin-block: 4px 16px; font-size: .9375rem; }
-    .provider-panel { margin-block: 16px; }
-    #managed-keycloak + p, .provider-panel:has(#managed-keycloak) > p { margin-top: 10px; }
+  .identity-warning { padding: 17px 21px; border-radius: 6px; background: var(--attention-tint); gap: 12px 20px; }
+  .identity-warning h2 { font-size: clamp(22px, 2vw, 28px); }
+  .provider-panel :global(.record-command) { margin-top: 13px; gap: 13px; }
+  .provider-panel :global(.record-command label) { gap: 5px; font-size: 14px; font-weight: 670; }
+  .provider-panel :global(.record-command :is(select, textarea, input)) { min-width: 0; padding: 9px 10px; font-size: 15px; }
+  .provider-panel :global(.command-actions) { gap: 6px 14px; }
+  .provider-panel :global(.command-actions button.editorial-button) { font-family: inherit; font-size: 14px; font-weight: 700; line-height: 1.45; border: 1px solid var(--button-fill, var(--primary)); }
+  .provider-panel :global(.command-cancel), .provider-actions a:not(.editorial-button) {
+    display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 650; text-underline-offset: 4px;
+  }
+  .disable-connection :global(button.primary-action) { --button-fill: var(--error-text); --button-hover: var(--error-text); }
+  .disable-connection :global(.command-actions button.editorial-button) { padding-inline: 16px; font-weight: 680; line-height: 1.35; }
+  .provider-actions { justify-content: start; gap: 6px 14px; flex-wrap: wrap; }
+  .record-facts dd { overflow-wrap: anywhere; }
+  @media (min-width: 761px) {
+    #broker-settings :global(select[name='issuer']) { padding-block: 8px 10px; }
+  }
+  @media (max-width: 760px) {
+    .identity-description { margin-bottom: 13px; font-size: 15px; }
+    .identity-focused { margin-top: 13px; }
+    .provider-panel { padding: 16px 15px; }
+    .identity-warning { padding: 15px; flex-wrap: wrap; }
     .issuer { grid-column: 1 / -1; }
   }
 </style>

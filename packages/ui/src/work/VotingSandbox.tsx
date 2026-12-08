@@ -14,8 +14,8 @@ const samples = {
   investor: { eligible: '6', approve: '3', reject: '1', abstain: '1' },
 };
 
-export function VotingSandbox({ endpoint, csrf, rules, compactResult = false, runSample = false }: {
-  endpoint: string; csrf: string; rules: VotingRules; compactResult?: boolean; runSample?: boolean;
+export function VotingSandbox({ endpoint, csrf, rules, compactResult = false, runSample = false, editorial = false }: {
+  endpoint: string; csrf: string; rules: VotingRules; compactResult?: boolean; runSample?: boolean; editorial?: boolean;
 }) {
   const form = useRef<HTMLFormElement>(null);
   const { submit, busy, error } = useBrowserOperation(csrf);
@@ -24,7 +24,11 @@ export function VotingSandbox({ endpoint, csrf, rules, compactResult = false, ru
   const [editingSample, setEditingSample] = useState(false);
   const percent = new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 2 });
   useEffect(() => { if (runSample) form.current?.requestSubmit(); }, [runSample]);
-  const combined = approval?.combined == null ? null : `${percent.format(approval.combined)} weighted approval`;
+  const aggregation = rules.aggregation.method === 'weighted_class_share' ? 'weighted' : 'combined';
+  const combined = approval?.combined == null ? null : `${percent.format(approval.combined)} ${aggregation} approval`;
+  const quorum = result?.classTallies.every((row) => row.quorumMet)
+    ? result.classTallies.length === 4 ? 'Quorum met in all four chambers' : 'Quorum met in every chamber'
+    : 'One or more chambers missed quorum';
   function evaluate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setResult(undefined);
@@ -51,16 +55,18 @@ export function VotingSandbox({ endpoint, csrf, rules, compactResult = false, ru
       {compactResult && <p>{combined && `${outcomes[result.outcome]}. `}{result.classTallies.every(({ quorumMet }) => quorumMet)
         ? 'All chambers meet quorum.' : 'One or more chambers missed quorum.'}</p>}
       {!compactResult && <p className="sample-summary">
-        {approval?.combined != null && <><strong>{percent.format(approval.combined)} {rules.aggregation.method === 'weighted_class_share' ? 'weighted' : 'combined'} approval</strong> · </>}
-        {result.classTallies.every((row) => row.quorumMet)
-          ? result.classTallies.length === 4 ? 'Quorum met in all four chambers' : 'Quorum met in every chamber'
-          : 'One or more chambers missed quorum'}
+        {combined && <strong>{combined}</strong>}
+        {combined ? ` · ${quorum}` : quorum}
       </p>}
-      <ul>{result.classTallies.map((row) => <li key={row.class}>
-        <strong>{classNames[row.class]}</strong>
-        <span>{approval?.individual.get(row.class) != null && `${percent.format(approval.individual.get(row.class)!)} approval · `}
-          {row.castSlots} of {row.eligibleSlots} voted{!row.quorumMet && ' · Below quorum'}</span>
-      </li>)}</ul>
+      <ul>{result.classTallies.map((row) => {
+        const chamberApproval = approval?.individual.get(row.class);
+        const rate = chamberApproval == null ? '' : `${percent.format(chamberApproval)} approval · `;
+        const tally = [rate, row.castSlots, ' of ', row.eligibleSlots, ' voted', row.quorumMet ? '' : ' · Below quorum'];
+        return <li key={row.class}>
+          <strong>{classNames[row.class]}</strong>
+          <span>{compactResult ? tally : tally.join('')}</span>
+        </li>;
+      })}</ul>
     </div>}
     {compactResult && result && !editingSample && <button type="button" className="secondary-action" onClick={() => setEditingSample(true)}>Edit sample votes</button>}
     <form ref={form} className="record-command sandbox-form" onSubmit={evaluate} hidden={compactResult && Boolean(result) && !editingSample}>
@@ -83,7 +89,7 @@ export function VotingSandbox({ endpoint, csrf, rules, compactResult = false, ru
         </fieldset>;
       })}
       {error && <p role="alert">{error}</p>}
-      <div><button className="primary-action" type="submit" disabled={busy}>{busy ? 'Testing…' : 'Test policy'}</button></div>
+      <div><button className={editorial ? 'primary-action editorial-button' : 'primary-action'} type="submit" disabled={busy}>{busy ? 'Testing…' : 'Test policy'}</button></div>
     </form>
   </>;
 }

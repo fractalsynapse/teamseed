@@ -19,7 +19,9 @@ test('a supplier sees dated verified activity after a delayed Platfolio sync', a
   await signIn(page, '/work/account/membership', 'supplier');
   await expect(page.getByRole('heading', { name: 'Platfolio activity is delayed' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Last verified activity' }).getByText('Awaiting sync', { exact: true })).toBeVisible();
-  await expect(page.getByText('6,120.00 USD', { exact: true })).toBeVisible();
+  const activity = page.getByRole('region', { name: 'Last verified activity' });
+  await expect(activity.getByText('$6,120', { exact: true })).toBeVisible();
+  await expect(activity.getByText('Public contributions', { exact: true }).locator('..')).toContainText('12');
   await expect(page.getByText('Sample Level 2', { exact: true })).toBeVisible();
   const read = await page.request.get(apiEndpoint('getSession'));
   expect(read.status()).toBe(200);
@@ -77,10 +79,10 @@ test('the invitation receipt can be shared and the operator can revoke it using 
   await signIn(page, '/work/admin/memberships?view=invitations', 'operator');
   const hub = page.url();
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-  await page.getByRole('link', { name: 'New investor invitation' }).click();
+  await page.getByRole('link', { name: 'Create investor invitation' }).click();
   await page.getByLabel('Recipient email').fill(`invite-proof-${randomUUID()}@example.invalid`);
   const issued = page.waitForResponse((response) => response.request().method() === 'POST' && new URL(response.url()).pathname === apiEndpoint('createInvitation'));
-  await page.getByRole('button', { name: 'Create invitation' }).click();
+  await page.getByRole('button', { name: 'Create investor invitation' }).click();
   const created = await issued;
   expect(created.status()).toBe(201);
   const invitation = await created.json();
@@ -93,6 +95,11 @@ test('the invitation receipt can be shared and the operator can revoke it using 
 
   await page.getByRole('link', { name: 'View managed invitations' }).click();
   const control = page.getByRole('link', { name: 'Review revocation' }).and(page.locator(`a[href$="revoke=${invitation.id}"]`));
+  const managed = page.getByRole('region', { name: 'Investor invitations' });
+  const pending = managed.getByRole('listitem').filter({ has: control });
+  await pending.getByRole('button', { name: 'Copy link', exact: true }).click();
+  await expect(pending.getByText('Invitation link copied.', { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
   await control.click();
   const revoke = expandPath(apiEndpoint('revokeInvitation'), { invitationId: invitation.id });
   const responsePromise = page.waitForResponse((response) => response.request().method() === 'POST' && new URL(response.url()).pathname === revoke);
@@ -188,10 +195,9 @@ test('an authority grant opens only the named team and revocation removes that a
 test('an investor invitation needs verified acceptance before an independent admission decision', async ({ page, browser, isMobile }) => {
   test.skip(isMobile, 'The transition proof uses one dedicated investor applicant.');
   await signIn(page, '/work/admin/memberships', 'operator');
-  await page.getByRole('link', { name: 'Investor invitations' }).click();
-  await page.getByRole('link', { name: 'New investor invitation' }).click();
+  await page.getByRole('link', { name: 'Create investor invitation' }).click();
   await page.getByLabel('Recipient email').fill('investor-applicant@example.invalid');
-  await page.getByRole('button', { name: 'Create invitation' }).click();
+  await page.getByRole('button', { name: 'Create investor invitation' }).click();
   const link = page.getByRole('link', { name: 'Invitation link' });
   await expect(link).toBeVisible();
   const origin = new URL(page.url()).origin;
@@ -228,7 +234,7 @@ test('an investor invitation needs verified acceptance before an independent adm
     if (desktop) await page.setViewportSize(desktop);
     await review.click();
     const csrf = await page.locator('[data-csrf]').getAttribute('data-csrf');
-    await page.getByLabel('Decision reason').fill('Governance reviewed this local fixture.');
+    await page.getByLabel('Reason for the record').fill('Governance reviewed this local fixture.');
     await page.getByRole('button', { name: 'Record admission' }).click();
     await expect(page.getByRole('status')).toContainText('Admission recorded');
     await recipient.reload();

@@ -3,12 +3,13 @@ import './named-picker.css';
 import PageFrame from '../PageFrame.astro';
 import { sitePath } from '../../../contracts/src/site.ts';
 
-interface Props { title: string; displayName?: string; capabilities?: string[]; limited?: boolean }
+interface Props { title: string; displayName?: string; capabilities?: string[]; limited?: boolean; admission?: boolean }
 const { workspaceAccount, sessionPath } = Astro.locals as {
   workspaceAccount?: { displayName: string; capabilities: string[]; unreadNoticeCount: number };
   sessionPath?: string;
 };
-const { title, displayName = workspaceAccount?.displayName, capabilities = workspaceAccount?.capabilities ?? [], limited = false } = Astro.props;
+const { title, displayName = workspaceAccount?.displayName, capabilities = workspaceAccount?.capabilities ?? [],
+  limited = false, admission = false } = Astro.props;
 const unreadNoticeCount = workspaceAccount?.unreadNoticeCount ?? 0;
 const initials = displayName?.split(/\s+/).slice(0, 2).map((word) => word[0]).join('');
 const current = (id: string) => Astro.url.pathname === sitePath(id) ? 'page' : undefined;
@@ -17,25 +18,29 @@ const can = (capability: string) => !limited && capabilities.includes(capability
 const administrative = !limited && capabilities.some((ability) => ability.endsWith(':admin') || ability === 'publication:manage');
 ---
 <PageFrame title={title}>
-  <header class="work-header">
-    <a href={sitePath('workspace')} class="teamseed-brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span> Teamseed</a>
-    <span class="workspace-name">Fractal Synapse</span>
-    {can('workspace:read') && <a class="work-search" href={sitePath('search')} aria-current={current('search')} aria-label="Search" aria-keyshortcuts="/">
-      <span class="search-icon" aria-hidden="true"></span><span class="search-label" aria-hidden="true">Search</span>
-    </a>}
-    {can('account:read') && <a class="work-notices" href={sitePath('notices')} aria-current={current('notices')}
-      data-session={sessionPath} aria-label={unreadNoticeCount ? `Notices, ${unreadNoticeCount} unread` : 'Notices'}>
-      Notices<span class="notice-count" aria-hidden="true" hidden={unreadNoticeCount === 0}>{unreadNoticeCount}</span>
-    </a>}
-    <a class="account-link" href={sitePath('account')} aria-current={current('account')} aria-label={displayName ? `Account for ${displayName}` : 'Account'}>
-      {displayName ? <><span class="member" aria-hidden="true">{initials}</span><span class="member-name">{displayName}</span></> : 'Account'}
-    </a>
+  <header class:list={['work-header', { admission }]}>
+    <div class="workspace-brand">
+      <a href={sitePath('workspace')} class="teamseed-brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Teamseed</a>
+      <span class="workspace-name">Fractal Synapse</span>
+    </div>
+    <nav class="work-utilities" aria-label="Workspace tools">
+      {can('workspace:read') && <a class="work-search" href={sitePath('search')} aria-current={current('search')} aria-label="Search" aria-keyshortcuts="/">
+        <span class="search-icon" aria-hidden="true"></span><span class="search-label" aria-hidden="true">Search</span>
+      </a>}
+      {can('account:read') && <a class="work-notices" href={sitePath('notices')} aria-current={current('notices')}
+        data-session={sessionPath} aria-label={unreadNoticeCount ? `Notices, ${unreadNoticeCount} unread` : 'Notices'}>
+        Notices<span class="notice-count" aria-hidden="true" hidden={unreadNoticeCount === 0}>{unreadNoticeCount}</span>
+      </a>}
+      <a class="account-link" href={sitePath('account')} aria-current={current('account')} aria-label={displayName ? `Account for ${displayName}` : 'Account'}>
+        {displayName ? <><span class="member" aria-hidden="true">{initials}</span><span class="member-name">{displayName}</span></> : 'Account'}
+      </a>
+    </nav>
     <div class="work-controls">
-      <button class="work-menu" type="button" aria-controls="work-nav" aria-expanded="false" hidden>Menu</button>
-      {can('knowledge:export') && <a class="primary-action export-action" href={`${sitePath('knowledge')}?export=new`}>Export</a>}
+      <details class="work-menu" hidden><summary role="button" aria-controls="work-nav" aria-expanded="false">Menu</summary></details>
+      {can('knowledge:export') && <a class="primary-action editorial-button export-action" href={`${sitePath('knowledge')}?export=new`}>Export</a>}
     </div>
   </header>
-  <div class:list={['workspace', { limited }]}>
+  <div class:list={['workspace', { limited, admission }]}>
     <nav id="work-nav" aria-label="Workspace" class="work-nav">
       <a href={sitePath('workspace')} aria-current={current('workspace') ?? (Astro.params.teamId ? 'location' : undefined)}>Home</a>
       {can('knowledge:read') && <a href={sitePath('knowledge')} aria-current={section('knowledge')}>Knowledge</a>}
@@ -68,12 +73,11 @@ const administrative = !limited && capabilities.some((ability) => ability.endsWi
     });
   }
 
-  const menu = document.querySelector<HTMLButtonElement>('.work-menu');
+  const menu = document.querySelector<HTMLDetailsElement>('.work-menu');
   if (menu) {
     menu.hidden = false;
-    menu.addEventListener('click', () => {
-      menu.setAttribute('aria-expanded', String(menu.getAttribute('aria-expanded') !== 'true'));
-    });
+    const summary = menu.querySelector('summary');
+    menu.addEventListener('toggle', () => summary?.setAttribute('aria-expanded', String(menu.open)));
   }
 
   const search = document.querySelector<HTMLAnchorElement>('.work-search');
@@ -88,50 +92,96 @@ const administrative = !limited && capabilities.some((ability) => ability.endsWi
 </script>
 
 <style>
-  .work-header { display: flex; gap: 16px; align-items: center; min-height: 64px; padding: 0 24px; background: var(--surface); border-bottom: 1px solid var(--divider); }
-  .teamseed-brand { display: inline-flex; gap: 10px; align-items: center; min-height: 44px; text-decoration: none; color: var(--text); font-weight: 725; }
-  .mark { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; width: 24px; aspect-ratio: 1; }
-  .mark i { background: var(--primary); border-radius: 65% 65% 20% 65%; }
+  :global(body:has(> .work-header:not(.admission))) { display: flex; flex-direction: column; min-height: 100vh; }
+  .work-header, .workspace { font-size: 15px; line-height: 1.55; }
+  .work-header { display: flex; gap: 16px; align-items: center; min-height: 64px; padding: 0 27px; background: var(--surface); border-bottom: 1px solid var(--divider); }
+  .workspace-brand, .work-utilities { display: flex; align-items: center; gap: 15px; }
+  .work-utilities { margin-left: auto; }
+  .teamseed-brand { display: inline-flex; gap: 11px; align-items: center; min-height: 44px; text-decoration: none; color: var(--text); font-size: 17px; font-weight: 700; letter-spacing: -.024em; white-space: nowrap; }
+  .mark { display: grid; grid-template: repeat(2, 1fr) / repeat(2, 1fr); gap: 2px; width: 25px; height: 25px; }
+  .mark i { background: var(--primary); border-radius: 100% 100% 20% 100%; }
   .mark i:nth-child(2) { transform: rotate(90deg); }
   .mark i:nth-child(3) { transform: rotate(-90deg); }
   .mark i:nth-child(4) { transform: rotate(180deg); }
-  .workspace-name { color: var(--secondary); border-left: 1px solid var(--divider); padding-left: 16px; font-size: .875rem; }
-  .member { border-radius: 50%; background: var(--subtle); color: var(--primary); padding: 8px; font-weight: 650; }
-  .export-action, .account-link, .work-search, .work-notices { font-size: .875rem; }
-  .work-search, .work-notices { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
-  .work-notices { gap: 6px; }
-  .notice-count { display: inline-grid; place-items: center; min-width: 20px; padding-inline: 4px; border-radius: 50px; background: var(--positive-tint); color: var(--primary); font-size: .75rem; font-weight: 750; }
+  .workspace-name { color: var(--secondary); border-left: 1px solid var(--divider); padding-left: 15px; font-size: 14px; }
+  .work-utilities a { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; color: var(--text); font-size: 14px; text-decoration: none; }
+  .member, .notice-count { display: inline-grid; place-items: center; border-radius: 50%; background: var(--positive-tint); color: var(--primary); min-width: 31px; height: 31px; font-size: 12px; font-weight: 700; }
+  .notice-count { min-width: 20px; height: 20px; }
   .notice-count[hidden] { display: none; }
-  .work-search:hover, .work-notices:hover { text-decoration: underline; }
-  .work-menu, .work-controls:empty { display: none; }
-  .account-link { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; font-weight: 650; }
-  .work-search { margin-left: auto; gap: 8px; }
-  .search-icon { position: relative; display: inline-block; width: 12px; height: 12px; border: 1.5px solid; border-radius: 50%; }
-  .search-icon::after { content: ''; position: absolute; width: 6px; height: 1.5px; background: currentColor; transform: rotate(45deg); inset: auto -4px -2px auto; }
-  .workspace-name + .work-notices { margin-left: auto; }
-  .workspace-name + .account-link { margin-left: auto; }
-  .workspace { display: grid; grid-template-columns: 214px minmax(0, 1fr); min-height: calc(100svh - 64px); }
-  .work-nav { display: grid; align-content: start; gap: 8px; padding: 24px 16px; background: var(--subtle); border-right: 1px solid var(--divider); }
-  .work-nav a { padding: 12px; border-radius: 6px; text-decoration: none; font-size: .875rem; font-weight: 650; }
-  .work-nav a[aria-current] { background: var(--positive-tint); }
-  .public-site-link { border-top: 1px solid var(--divider); border-radius: 0; }
-  main { width: min(100%, 1440px); min-width: 0; margin-inline: auto; padding: clamp(24px, 3.2vw, 48px); }
-  .workspace.limited main { padding-block-start: clamp(12px, 1.6vw, 24px); }
-  main :global(:where(h1)) { font-size: clamp(2.15rem, 3.65vw, 3.4rem); letter-spacing: -.04em; }
-  main > :global(h1) { margin-block: 10px 8px; }
-  @media (max-width: 800px) {
+  .work-utilities a:hover { color: var(--primary); text-decoration: underline; }
+  .work-utilities .work-search[aria-current] { color: var(--primary); font-weight: 700; }
+  .work-search[aria-current] .search-label { text-decoration: underline; text-underline-offset: 4px; }
+  .work-menu, .work-controls:where(:not(:has(.export-action))) { display: none; }
+  .account-link { border-left: 1px solid var(--divider); padding-left: 13px; font-weight: 650; }
+  .work-utilities .account-link[aria-current] { color: var(--primary); }
+  .account-link[aria-current] .member { outline: 1px solid var(--primary); outline-offset: 2px; }
+  .search-icon { position: relative; width: 13px; height: 13px; border: 1.8px solid; border-radius: 50%; margin: 0 3px 3px; }
+  .search-icon::after { content: ''; position: absolute; width: 5px; height: 1.8px; background: currentColor; transform: rotate(45deg); top: 9px; left: 8px; }
+  .workspace { display: grid; grid-template-columns: 215px minmax(0, 1fr); flex: 1; }
+  .work-nav { display: grid; align-content: start; gap: 3px; padding: 24px 17px; background: var(--subtle); border-right: 1px solid var(--divider); }
+  .work-nav a { display: flex; align-items: center; min-height: 44px; padding: 8px 11px; color: var(--text); text-decoration: none; border-radius: 6px; font-weight: 560; }
+  .work-nav a:hover { color: var(--primary); background: var(--positive-tint); }
+  .work-nav a[aria-current] { color: var(--primary); background: var(--positive-tint); font-weight: 680; }
+  .work-nav .public-site-link { margin-top: 14px; border-top: 1px solid var(--divider); border-radius: 0; color: var(--secondary); }
+  main { width: min(100%, 1230px); min-width: 0; padding: 31px 43px 46px; }
+  main :global(:where(h1)) { font-size: clamp(37px, 4vw, 58px); letter-spacing: -.038em; font-weight: 650; }
+  main > :global(h1) { margin: 0; }
+  @media (max-width: 1050px) {
+    .workspace { grid-template-columns: 185px minmax(0, 1fr); }
+    main { padding-inline: 26px; }
+  }
+  @media (max-width: 760px) {
     .workspace { display: block; }
-    .work-header { min-height: 48px; padding-inline: 16px; flex-wrap: wrap; gap: 0 12px; }
-    .work-controls { display: flex; flex-basis: calc(100% + 32px); flex-shrink: 0; justify-content: space-between; align-items: center; margin-inline: -16px; padding: 2px 16px; border-top: 1px solid var(--divider); }
-    .work-menu:not([hidden]) { display: inline-flex; gap: 6px; align-items: center; min-height: 44px; padding: 0; border: 0; color: var(--link); background: none; font: inherit; font-weight: 650; cursor: pointer; }
-    .work-menu::before { content: ''; border-block: 5px solid transparent; border-left: 7px solid currentColor; }
-    .work-menu[aria-expanded='true']::before { transform: rotate(90deg); }
-    .export-action { margin-left: auto; }
-    .work-nav { gap: 4px; padding: 8px 16px; border-right: 0; border-bottom: 1px solid var(--divider); }
-    .work-header:has(.work-menu:not([hidden])[aria-expanded='false']) + .workspace .work-nav { display: none; }
+    .work-header { display: grid; grid-template-columns: auto 1fr; padding: 0 15px; gap: 0 12px; }
+    .workspace-brand { grid-column: 1; grid-row: 1; }
+    .teamseed-brand { font-size: 16px; gap: 8px; }
+    .mark { width: 21px; height: 21px; }
+    .work-utilities { grid-column: 2; grid-row: 1; justify-content: end; gap: 8px; }
+    .work-controls { display: grid; grid-column: 1 / -1; grid-template-columns: 1fr auto; align-items: center; }
+    .work-menu:not([hidden]) { display: block; grid-column: 1 / -1; grid-row: 1; border-top: 1px solid var(--divider); }
+    .work-menu summary { min-height: 44px; padding-top: 10px; color: var(--link); font-size: 14px; font-weight: 660; cursor: pointer; }
+    .work-controls:has(.export-action) .work-menu { padding-right: 96px; }
+    .work-controls .export-action.editorial-button {
+      grid-column: 2; grid-row: 1; justify-self: end; align-self: start; margin-block: 3px; padding: 8px 13px; position: relative;
+    }
+    .work-nav { padding: 0 15px 8px; border-right: 0; border-bottom: 1px solid var(--divider); }
+    .work-header:has(.work-menu:not([hidden]):not([open])) + .workspace .work-nav { display: none; }
     .workspace-name, .member-name { display: none; }
-    .work-search { min-width: 44px; justify-content: center; }
+    .work-utilities .account-link { min-width: 35px; padding: 0; border: 0; justify-content: center; }
+    .work-utilities .work-search { min-width: 36px; justify-content: center; }
+    .work-utilities .work-notices { gap: 4px; }
     .search-label { display: none; }
-    main { padding: 24px 16px; }
+    main { padding: 22px 15px 32px; }
+  }
+
+  .work-header.admission, .workspace.admission { font-size: inherit; line-height: normal; }
+  .work-header.admission { padding-inline: 24px 40px; }
+  .admission .workspace-brand { gap: 16px; }
+  .admission .teamseed-brand { gap: 10px; font-size: 16px; font-weight: 725; letter-spacing: normal; }
+  .admission .mark { width: 24px; height: 24px; }
+  .admission .mark i { border-radius: 65% 65% 20% 65%; }
+  .admission .workspace-name { padding-left: 16px; }
+  .admission .account-link { gap: 8px; color: var(--link); padding: 0; border: 0; }
+  .admission .member { display: inline; height: auto; min-width: auto; padding: 8px; background: var(--subtle); font-size: inherit; font-weight: 650; }
+  .workspace.admission { grid-template-columns: 214px minmax(0, 1fr); min-height: calc(100svh - 64px); }
+  .admission .work-nav { gap: 8px; padding: 24px 16px; }
+  .admission .work-nav a { display: block; min-height: 0; padding: 12px; color: var(--link); font-size: .875rem; font-weight: 650; }
+  .admission .work-nav a.public-site-link { margin-top: 0; border-radius: 6px; }
+  .admission main { width: min(100%, 1440px); margin-inline: auto; padding: clamp(24px, 3.2vw, 48px); padding-block-start: clamp(12px, 1.6vw, 24px); }
+  .admission main :global(:where(h1)) { font-size: clamp(2.15rem, 3.65vw, 3.4rem); letter-spacing: -.04em; font-weight: 700; }
+  .admission main > :global(h1) { margin-block: 10px 8px; }
+  @media (max-width: 800px) {
+    .workspace.admission { display: block; }
+    .work-header.admission { display: flex; min-height: 48px; padding-inline: 16px; flex-wrap: wrap; gap: 0 12px; }
+    .admission .work-controls { display: flex; flex-basis: calc(100% + 32px); flex-shrink: 0; align-items: center;
+      margin-inline: -16px; padding: 2px 16px; border-top: 1px solid var(--divider); }
+    .admission .work-menu:not([hidden]) { display: block; border: 0; }
+    .admission .work-menu summary { display: flex; align-items: center; gap: 6px; padding: 0; list-style: none; font: inherit; font-weight: 650; }
+    .admission .work-menu summary::before { content: ''; border-block: 5px solid transparent; border-left: 7px solid currentColor; }
+    .admission .work-menu[open] summary::before { transform: rotate(90deg); }
+    .admission .workspace-name, .admission .member-name { display: none; }
+    .admission .work-nav { gap: 4px; padding: 8px 16px; border-right: 0; border-bottom: 1px solid var(--divider); }
+    .work-header.admission:has(.work-menu:not([hidden]):not([open])) + .workspace .work-nav { display: none; }
+    .admission main { padding-inline: 16px; padding-block-end: 24px; }
   }
 </style>

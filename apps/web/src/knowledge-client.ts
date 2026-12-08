@@ -1,6 +1,6 @@
 import { proposalDiscussionPath, sitePath } from '../../../packages/contracts/src/site.ts';
 import type { BookEdition } from '../../../packages/knowledge/src/projection.ts';
-import type { compareEditions } from '../../../packages/knowledge/src/history.ts';
+import { effectiveEditionSuccessors, type compareEditions, type readHistory } from '../../../packages/knowledge/src/history.ts';
 import type { getBallot } from '../../../packages/governance/src/ballot-detail.ts';
 import type { listProposals } from '../../../packages/governance/src/proposal-lists.ts';
 import { fetchOperation } from './api-client.ts';
@@ -16,6 +16,19 @@ export async function loadEditionComparison(request: Request, edition: Pick<Book
   const query = baseVersionId ? new URLSearchParams({ baseVersionId }) : undefined;
   const response = await fetchOperation(request, 'compareDocumentVersions', { documentId: edition.documentId, versionId: edition.id }, query);
   if (response.ok) return await response.json() as Awaited<ReturnType<typeof compareEditions>>;
+}
+
+export async function loadEditionReplacement(request: Request, edition: Pick<BookEdition, 'documentId' | 'id'>) {
+  const query = new URLSearchParams({ limit: '100' });
+  const items: Awaited<ReturnType<typeof readHistory>>['items'] = [];
+  for (;;) {
+    const response = await fetchOperation(request, 'listDocumentVersions', { documentId: edition.documentId }, query);
+    if (!response.ok) return undefined;
+    const page: Awaited<ReturnType<typeof readHistory>> = await response.json();
+    items.push(...page.items);
+    if (!page.nextCursor) return effectiveEditionSuccessors(items).get(edition.id);
+    query.set('cursor', page.nextCursor);
+  }
 }
 
 export async function loadEdition(request: Request, documentId: string, versionId?: string) {
@@ -75,7 +88,7 @@ export async function loadOpenBookBallot(request: Request, documentId: string) {
       if (!detail.ok) continue;
       const { ballot, candidate }: Awaited<ReturnType<typeof getBallot>> = await detail.json();
       if (ballot.state === 'open' && candidate.documentId === documentId && candidate.id === proposal.candidateVersionId) {
-        return { path: ballot.path, candidateNumber: candidate.number };
+        return { path: ballot.path, proposalPath: proposal.path, candidateId: candidate.id };
       }
     }
     if (!page.nextCursor) return undefined;

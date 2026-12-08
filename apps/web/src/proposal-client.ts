@@ -33,7 +33,9 @@ export async function proposalEntry({ request, url, params, response }: Pick<API
   const historyView = tab === 'history';
   const historyPath = `${path}${review ? '&' : '?'}tab=history`;
   const argumentsView = !review && tab === 'arguments';
-  const showDiscussion = !review && !historyView && ['deliberation', 'voting', 'decided'].includes(detail.proposal.state);
+  const full = tab === 'full';
+  const hasDiscussion = !review && !historyView && ['deliberation', 'voting', 'decided'].includes(detail.proposal.state);
+  const showDiscussion = hasDiscussion && !full;
   const activeCandidateId = detail.proposal.candidateVersionId;
   const comparePrevious = !review && tab === 'previous';
   const discussionCandidateId = (argumentsView && expected) || activeCandidateId;
@@ -56,7 +58,7 @@ export async function proposalEntry({ request, url, params, response }: Pick<API
   const [notes, argumentPage, historyResponse, earlierResponse, selectedResponse] = await Promise.all([
     review && !historyView && !displaced && entry.account.capabilities.includes('proposals:read_review') ? fetchOperation(request, 'listProposalReviewNotes', { proposalId }) : null,
     showDiscussion ? loadArgumentPage(request, proposalId, argumentQuery, !argumentsView) : undefined,
-    historyView || (review && !displaced) || showDiscussion ? fetchOperation(request, 'listProposalCandidates', { proposalId },
+    historyView || (review && !displaced) || hasDiscussion ? fetchOperation(request, 'listProposalCandidates', { proposalId },
       new URLSearchParams(historyView ? (cursor ? { cursor } : {}) : { limit: review ? '1' : '2' })) : null,
     (displaced || earlierDiscussion) && expected ? fetchOperation(request, 'getProposal', { proposalId }, new URLSearchParams({ candidateVersionId: expected })) : null,
     showDiscussion && argumentId ? fetchOperation(request, 'getArgument', { proposalId, argumentId },
@@ -72,7 +74,7 @@ export async function proposalEntry({ request, url, params, response }: Pick<API
     ? await fetchOperation(request, 'getProposal', { proposalId }, new URLSearchParams({ candidateVersionId: previousDiscussion.versionId })) : undefined;
   const previous: Awaited<ReturnType<typeof getProposal>> | undefined = previousResponse?.ok ? await previousResponse.json() : undefined;
   return { ...entry, detail, notes: notesPage?.items ?? [], path, review, displaced,
-    workPath: sitePath('proposals'), full: tab === 'full', governingBaseView: tab === 'base', argumentsView, argumentPage, showDiscussion, cursor,
+    workPath: sitePath('proposals'), full, governingBaseView: tab === 'base', argumentsView, argumentPage, hasDiscussion, showDiscussion, cursor,
     earlierDiscussion, discussionCandidateId, discussionPath: proposalDiscussionPath(proposalId, discussionCandidateId),
     currentDiscussionPath: proposalDiscussionPath(proposalId, activeCandidateId), historyView, historyPath, history,
     earlierCandidate: earlier?.comparison.candidateVersion, previousDiscussion, previousVersion: previous?.comparison.candidateVersion,

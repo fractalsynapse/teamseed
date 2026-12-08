@@ -12,6 +12,7 @@ export type AuditRow = { id: string; target_kind: WorkEvent['target']['kind'] | 
   actor_id: string; sponsor_id: string | null; event: string; result: string; recorded_at: Date; reason: string | null;
   document_id: string | null; proposal: ProposalRow | null; label: string | null; restricted: boolean;
   target_participant: string | null; target_sponsor: string | null; target_team: string | null;
+  publication_slug: string | null; publication_withdrawn: boolean;
   argument_id: string | null; candidate_version_id: string | null; previous_visibility: Visibility | null; discussion_opened: boolean };
 type AuditFilter = PageInput & { proposalId?: string; candidateVersionId?: string; argumentId?: string };
 
@@ -87,7 +88,8 @@ export async function listAuditEvents(db: Executor, actor: Principal, input: Aud
           measure.title, observed_measure.title, report.title, holder.name, agent.agent_id,
           CASE WHEN connection.provider = 'platfolio' THEN 'Platfolio' END) AS label,
         COALESCE(membership.participant_id, authority.participant_id) AS target_participant,
-        agent.sponsor_id AS target_sponsor, authority.team_id AS target_team
+        agent.sponsor_id AS target_sponsor, authority.team_id AS target_team,
+        pub.slug AS publication_slug, pub.withdrawn_at IS NOT NULL AS publication_withdrawn
       FROM recent e
       LEFT JOIN (${selectProposals}) pr ON pr.id = e.proposal_id AND pr.workspace_id = $1
       LEFT JOIN publications pub ON e.target_kind = 'publication' AND pub.id = e.target_id AND pub.workspace_id = $1

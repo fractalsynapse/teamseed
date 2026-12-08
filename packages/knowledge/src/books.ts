@@ -52,13 +52,14 @@ type BookRow = { book: Book; edition: Omit<Edition, 'effectiveAt' | 'decisionId'
 
 export async function readBooks(pool: Pick<Pool, 'query'>, principal: Principal, at: Date, cutoff: Date | string = at) {
   const { rows } = await pool.query<BookRow>(`
-    SELECT to_jsonb(b) AS book, to_jsonb(e) AS edition, a.effective_at, a.decision_id,
+    SELECT to_jsonb(b) AS book, to_jsonb(e) AS edition, a.effective_at, d.id AS decision_id,
       a.effective_at <= $3::timestamptz AS effective_by_cutoff,
       a.effective_at = max(a.effective_at) FILTER (WHERE a.effective_at <= $3::timestamptz)
         OVER (PARTITION BY b.id) AS governs_at_cutoff
     FROM governance_books b
     LEFT JOIN governance_editions e ON e.document_id = b.id
     LEFT JOIN governance_adoptions a ON a.version_id = e.id
+    LEFT JOIN governance_decisions d ON d.id = a.decision_id AND d.adopted_version_id = e.id
     WHERE b.workspace_id = $1 AND (b.visibility = 'organization' OR b.team_id = ANY($2::text[]))
     ORDER BY b.id, e.number DESC
   `, [principal.workspaceId, principal.teamIds, cutoff]);
@@ -80,6 +81,7 @@ export async function readBooks(pool: Pick<Pool, 'query'>, principal: Principal,
     const reviewer = edition.review_visible && canReadProposalReview(principal, book.team_id);
     if (!row.effective_at && !edition.participant_visible && !owner && !reviewer) continue;
     const history = editions.get(book.id) ?? [];
+    // Earlier adoptions can have a recorded effective date without a linked ballot decision.
     const entry = { ...row.edition, effectiveAt: row.effective_at, decisionId: row.decision_id };
     history.push(entry);
     editions.set(book.id, history);

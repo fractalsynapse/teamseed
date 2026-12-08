@@ -19,15 +19,18 @@ type McpTool = McpBinding & {
 };
 type McpResource = McpBinding & { name: string; mimeType: string; uriTemplate: string; schema: AnySchema };
 type Mcp = {
+  transport: { product: { endpoint: string } };
   bindings: { browserOnly: string[] };
   tools: Record<string, McpTool>;
   resources: Record<string, McpResource>;
 };
 
+const mcp = readApprovedFile<Mcp>('mcp.yaml');
+export const mcpPath = mcp.transport.product.endpoint;
+
 export function loadContracts() {
   const { routes } = readApprovedFile<{ routes: Record<string, SiteRoute> }>('sitemap.yaml');
   const api = readApprovedFile<OpenApi>('openapi.yaml');
-  const mcp = readApprovedFile<Mcp>('mcp.yaml');
   const operations = new Map<string, { path: string; method: string; operation: ApiOperation }>();
   for (const [path, methods] of Object.entries(api.paths)) {
     for (const [method, operation] of Object.entries(methods)) {

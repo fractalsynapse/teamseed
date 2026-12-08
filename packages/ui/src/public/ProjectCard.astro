@@ -10,47 +10,66 @@ const featuredPlatfolio = id === 'platfolio' && featured;
 ---
 <article class:list={['project-card', project.accent, { featured }]} id={id}>
   {featured && <p class="project-label">Our first project</p>}
-  {id === 'platfolio'
-    ? <img src={platfolioWordmark.src} alt="Platfolio" width="236" />
-    : <div class="project-name">{project.name}</div>}
-  <h2>{featuredPlatfolio ? 'Manage software platforms on infrastructure you control.' : project.title}</h2>
-  <p>{featuredPlatfolio ? 'Platfolio is an open, self-hostable project designed to help teams deploy and manage software in their own infrastructure accounts.' : summary ?? project.summary}</p>
-  <div class="editorial-actions">
-    {'site' in project && <a class="primary-action" href={project.site}>Visit Platfolio <span aria-hidden="true">→</span></a>}
+  <div class="project-wordmark">
+    {id === 'platfolio'
+      ? <img src={platfolioWordmark.src} alt="Platfolio" width={platfolioWordmark.width} height={platfolioWordmark.height} />
+      : <span>{project.name}</span>}
+  </div>
+  <h2 class="project-summary">{featuredPlatfolio ? 'Manage software platforms on infrastructure you control.' : project.title}</h2>
+  <p class="project-description">{featuredPlatfolio ? 'Platfolio is an open, self-hostable project designed to help teams deploy and manage software in their own infrastructure accounts.' : summary ?? project.summary}</p>
+  <div class="editorial-actions project-actions">
+    {'site' in project && <a class="primary-action editorial-button" href={project.site}>Visit Platfolio <span aria-hidden="true">→</span></a>}
     <a class="editorial-action" href={project.source}>GitHub <span aria-hidden="true">↗</span></a>
   </div>
-  <footer>{id === 'platfolio'
+  <footer class="project-identity">{id === 'platfolio'
     ? <>Customers and suppliers can <a href={`${sitePath('sign-in')}?provider=platfolio`}>sign in with Platfolio</a>.</>
     : <><a href={sitePath('public-record')}>Read the governance documents</a> Fractal Synapse publishes through its portal.</>}</footer>
 </article>
 
 <style>
-  .project-card { display: flex; flex-direction: column; align-items: flex-start; padding: clamp(20px, 3vw, 32px); border-radius: 12px; border: 1px solid var(--project-border); border-top: 4px solid var(--project-ink); background: var(--project-surface); color: var(--project-text); }
-  .pine {
-    --project-border: #486b58; --project-ink: #b5dfbf; --project-surface: #19392c; --project-text: #f7f5ee;
-    background-image: radial-gradient(rgb(181 223 191 / .22) 1px, transparent 1px), linear-gradient(45deg, #172e24 28%, #315c45);
-    background-size: 20px 20px, auto;
+  .project-card {
+    --button-fill: #493575;
+    --button-hover: #39285f;
+    --project-border: #d0cae7;
+    --project-accent: #54447f;
+    --project-link: #39285f;
+    --project-copy: #514969;
+    display: flex; flex-direction: column; align-items: flex-start;
+    padding: 29px 31px 22px; border: 1px solid var(--project-border);
+    border-top: 4px solid var(--project-accent); border-radius: 12px;
+    background: radial-gradient(ellipse at top right, #e7def9, transparent 73%), #f2edf9; color: #29243d;
   }
-  .lavender { background-image: linear-gradient(145deg, #e8dff5, var(--project-surface) 70%); }
-  .project-card a { color: var(--project-ink); } .project-card a.primary-action { background: var(--project-ink); color: var(--project-surface); }
-  .project-card img { width: min(100%, 238px); height: auto; margin-block: 10px 14px; }
-  .project-name { color: var(--project-ink); font: 700 clamp(2.5rem, 5vw, 3.6rem)/1 var(--heading-font); margin-block: 8px 22px; }
-  .project-label { font-size: .875rem; font-weight: 650; margin-top: 0; color: var(--project-ink); }
-  .project-card h2 { font-size: clamp(1.55rem, 3.2vw, 2.3rem); margin: 0 0 12px; }
-  .featured h2 { font-size: clamp(1.5rem, 2.3vw, 1.75rem); }
-  .project-card p { margin: 0 0 14px; line-height: 1.55; }
-  .project-card .editorial-actions { margin-top: auto; }
-  .project-card .editorial-actions span { margin-inline-start: 8px; }
-  .project-card footer { align-self: stretch; border-top: 1px solid var(--project-border); padding-top: 12px; margin-top: 10px; font-size: .875rem; line-height: 1.55; }
-  .project-card footer a { font-weight: 650; }
-  @media (max-width: 480px) {
-    .project-card:not(.featured) { padding-inline: 18px; }
-    .project-card:not(.featured) h2 { font-size: clamp(1.25rem, 5.6vw, 1.55rem); letter-spacing: -.02em; }
-    .project-card.pine h2 { font-size: clamp(1.375rem, 6.15vw, 1.5rem); }
-    .project-card:not(.featured) img { width: min(100%, 204px); margin-block-start: 4px; }
-    .featured img { width: min(100%, 194px); margin-block-start: 0; }
-    .featured h2 { font-size: 1.375rem; }
-    .featured > p:not(.project-label) { font-size: .9375rem; }
-    .project-name { font-size: 2rem; margin-block: 8px 18px; }
+  .project-card.pine {
+    --project-border: #4d7965;
+    --project-accent: #89bc99;
+    --project-link: #d2f5dc;
+    --project-copy: #e3f0e5;
+    color: var(--canvas);
+    background: radial-gradient(circle, #8bc7a74d 1px, transparent 1.2px) 0 0 / 19px 19px,
+      radial-gradient(ellipse at top right, #37684d, #172c24 71%);
+  }
+  .project-wordmark { display: flex; align-items: center; min-height: 83px; margin-bottom: 13px; }
+  .project-wordmark img { display: block; width: min(100%, 265px); height: auto; margin-inline-start: -11px; }
+  .project-wordmark span { color: #b5dfbf; font: 650 clamp(34px, 4vw, 57px)/1.08 var(--heading-font); letter-spacing: -.059em; }
+  .project-label { margin: 0; color: var(--project-accent); font-size: 13px; font-weight: 680; }
+  .project-summary { max-width: 22ch; margin: 0 0 10px; font: 650 clamp(24px, 2.65vw, 38px)/1.12 var(--heading-font); letter-spacing: -.035em; }
+  .project-description { max-width: 49ch; margin: 0 0 12px; color: var(--project-copy); font-size: 16px; }
+  .project-actions { margin-top: auto; gap: 8px 16px; }
+  .project-actions .editorial-action { gap: 8px; color: var(--project-link); font-weight: 680; text-underline-offset: 4px; }
+  .project-identity { width: 100%; border-top: 1px solid var(--project-border); margin-top: 9px; padding-top: 13px; color: var(--project-copy); font-size: 14px; }
+  .project-identity a { color: var(--project-link); font-weight: 650; text-underline-offset: 4px; }
+  .pine .project-identity { border-color: #87b29a; }
+  .pine a:focus-visible { outline-color: #a8c9ff; }
+  .featured { display: block; padding: 28px 30px 24px; }
+  .featured .project-wordmark { display: block; min-height: auto; margin: 7px 0; }
+  .featured .project-summary { max-width: 26ch; font-size: 27px; }
+  .featured .project-description { max-width: 48ch; margin: 0; font-size: inherit; }
+  .featured .project-actions { margin-top: 15px; }
+  @media (max-width: 680px) {
+    .project-card { padding: 21px 18px 17px; }
+    .project-wordmark { min-height: 55px; margin-bottom: 10px; }
+    .project-wordmark img { width: min(100%, 204px); margin-inline-start: -8px; }
+    .featured { padding: 20px 19px 19px; }
+    .featured .project-summary { font-size: 24px; }
   }
 </style>

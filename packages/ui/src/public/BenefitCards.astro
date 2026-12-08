@@ -2,7 +2,7 @@
 interface Props { objectives: { title: string; headline: string; summary: string; path?: string }[] }
 const { objectives } = Astro.props;
 ---
-<div class="editorial-grid">
+<div class="editorial-grid benefit-grid">
   {objectives.map((item) => <article class="editorial-card benefit-card">
     <h3>{item.headline}</h3>
     <p>{item.summary}</p>
@@ -11,9 +11,13 @@ const { objectives } = Astro.props;
 </div>
 
 <style>
-  .benefit-card { display: flex; flex-direction: column; }
-  .benefit-card p { margin: 4px 0 16px; }
-  .benefit-card a { margin-top: auto; align-self: flex-start; }
-  .benefit-card a span { margin-inline-start: 6px; }
-  @media (max-width: 480px) { .benefit-card h3 { font-size: 1.4rem; } }
+  .benefit-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .benefit-card { display: flex; flex-direction: column; gap: 14px; padding: 25px 23px 16px; border-radius: 9px; }
+  .benefit-card h3 { max-width: 18ch; margin: 0; font-size: clamp(24px, 2.3vw, 33px); font-weight: 650; letter-spacing: -.038em; }
+  .benefit-card p { max-width: 38ch; margin: 0; font-size: 16px; }
+  .benefit-card a { margin-top: auto; align-self: flex-start; gap: 7px; text-underline-offset: 4px; }
+  @media (max-width: 680px) {
+    .benefit-grid { grid-template-columns: minmax(0, 1fr); }
+    .benefit-card { padding: 21px 18px 14px; }
+  }
 </style>

@@ -3,7 +3,8 @@ import WorkspaceLayout from '../../../../../../../packages/ui/src/work/Workspace
 import AccountNav from '../../../../../../../packages/ui/src/work/AccountNav.astro';
 import { RecordCommand } from '../../../../../../../packages/ui/src/work/RecordCommand';
 import '../../../../../../../packages/ui/src/work/record-command.css';
-import { membershipTime } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
+import '../../../../../../../packages/ui/src/work/record-facts.css';
+import { membershipDeadline } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
 import { sitePath } from '../../../../../../../packages/contracts/src/site.ts';
 import { expandPath } from '../../../../../../../packages/contracts/src/path.ts';
 import { csrfForRequest } from '../../../../../../../packages/access/src/browser-sessions.ts';
@@ -25,7 +26,7 @@ const pending = invitation.state === 'pending';
 const title = invitation.state === 'expired' ? 'Invitation expired' : invitation.state === 'revoked' ? 'Invitation revoked' : 'Review invitation';
 ---
 <WorkspaceLayout {title} displayName={account.displayName} capabilities={account.capabilities} limited>
-  <h1 class="invitation-title">{title}</h1>
+  <header class="invitation-page-heading"><h1>{title}</h1></header>
   <AccountNav limited membershipSelected />
   <section class:list={['invitation', { unreachable }]} aria-labelledby="invitation-heading">
     <header class="invitation-header">
@@ -33,13 +34,13 @@ const title = invitation.state === 'expired' ? 'Invitation expired' : invitation
         : invitation.state === 'revoked' ? 'This investor invitation was revoked' : 'Investor invitation'}</h2>
         <p>{pending ? 'Fractal Synapse invites you to continue the investor admission process.'
           : invitation.state === 'accepted' ? 'You accepted this invitation. Open Membership to check the admission outcome.' : 'Ask the person who invited you for a fresh link.'}</p></div>
-      {pending && <strong class="ready">Ready to accept</strong>}
-      {unreachable && <a class="secondary-action" href={sitePath('account')}>Back to Account <span aria-hidden="true">→</span></a>}
+      {pending && <span class="ready">Ready to accept</span>}
+      {unreachable && <a class="secondary-action editorial-button" href={sitePath('account')}>Back to Account <span aria-hidden="true">→</span></a>}
     </header>
-    {!unreachable && <dl>
+    {!unreachable && <dl class="record-facts">
       <div><dt>Recipient</dt><dd>{account.displayName} · Verified account</dd></div>
       <div><dt>Class</dt><dd>Investor · {invitation.organizationName ?? 'Individual'}</dd></div>
-      <div><dt>Expires</dt><dd><time datetime={invitation.expiresAt}>{membershipTime(invitation.expiresAt)}</time></dd></div>
+      <div><dt>Expires</dt><dd><time datetime={invitation.expiresAt}>{membershipDeadline(invitation.expiresAt)}</time></dd></div>
       <div><dt>Membership</dt><dd>Admission decision required</dd></div>
     </dl>}
     {pending && <div class="invitation-actions"><RecordCommand client:load endpoint={expandPath(apiEndpoint('acceptInvitation'), { invitationId })}
@@ -52,32 +53,32 @@ const title = invitation.state === 'expired' ? 'Invitation expired' : invitation
 </WorkspaceLayout>
 
 <style>
-  .invitation-title { font-size: clamp(2.25rem, 3.8vw, 3.5rem); }
-  .invitation { padding: clamp(16px, 3vw, 24px); background: var(--surface); border: 1px solid var(--divider); border-radius: 10px; }
-  .invitation.unreachable { background: var(--attention-tint); border-color: transparent; }
-  .invitation-header, .invitation-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 16px; }
-  .invitation-header:has(.ready) { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
-  .invitation-actions { justify-content: start; }
+  .invitation-page-heading { margin-bottom: 17px; }
+  .invitation-page-heading h1 { margin: 0; }
+  .invitation { padding: 20px 22px; background: var(--surface); border: 1px solid var(--divider); border-radius: 9px; }
+  .invitation.unreachable { padding: 17px 21px; background: var(--attention-tint); border: 0; border-radius: 6px; }
+  .invitation-header, .invitation-actions { display: flex; gap: 13px 20px; }
+  .invitation-header { align-items: start; justify-content: space-between; margin-bottom: 13px; }
+  .invitation-header > div { min-width: 0; }
+  .unreachable .invitation-header { margin: 0; align-items: center; flex-wrap: wrap; gap: 12px 20px; }
+  .invitation-actions { align-items: center; flex-wrap: wrap; gap: 6px 14px; }
   .invitation-header h2, .invitation-header p { margin: 0; }
-  .invitation-header p { margin-top: 8px; }
-  .invitation-header a span { margin-inline-start: 12px; }
-  .ready { color: var(--primary); background: var(--positive-tint); border-radius: 4px; padding: 5px 8px; font-size: .875rem; }
-  p, dt { color: var(--secondary); }
-  dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; padding: 16px 0; border-block: 1px solid var(--divider); }
-  dt { font-size: .875rem; }
-  dd { margin: 4px 0 0; font-weight: 650; }
-  .invitation-actions a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; }
-  .invitation a, .invitation-actions :global(button) { font-size: .875rem; }
-  @media (max-width: 620px) {
-    .invitation { padding: 14px; border-radius: 8px; }
-    .invitation.unreachable h2 { font-size: 1.25rem; }
-    .invitation-header h2 { font-size: 1.325rem; }
-    .invitation-header p, dd { font-size: .9375rem; }
-    .invitation-header p { line-height: 1.5; }
-    .invitation.unreachable p { font-size: .875rem; }
-    .ready, dt { font-size: .8125rem; }
-    dt { font-weight: 650; }
-    dl { gap: 12px; }
+  .invitation-header h2 { font-size: clamp(23px, 2.15vw, 31px); font-weight: 650; letter-spacing: -.038em; }
+  .unreachable h2 { font-size: clamp(22px, 2vw, 28px); }
+  .invitation-header p { margin-top: 6px; }
+  .ready { display: inline-flex; align-items: center; align-self: center; flex: 0 0 auto; min-height: 26px;
+    color: var(--primary); background: var(--positive-tint); border-radius: 4px; padding: 3px 8px; font-size: 13px; font-weight: 660; }
+  p { color: var(--secondary); }
+  .invitation-actions a { display: inline-flex; align-items: center; min-height: 44px;
+    font-size: 14px; font-weight: 650; text-underline-offset: 4px; }
+  .invitation-actions :global(.record-command button.primary-action) { padding: 10px 17px; border: 1px solid var(--primary);
+    font-size: 14px; font-weight: 700; line-height: 1.45; }
+  @media (max-width: 760px) {
+    .invitation-page-heading { margin-bottom: 13px; }
+    .invitation { padding: 16px 15px; }
+    .invitation.unreachable { padding: 15px; }
   }
-  @media (max-width: 360px) { .invitation-header:has(.ready) { grid-template-columns: 1fr; justify-items: start; } }
+  @media (max-width: 360px) {
+    .invitation-header { flex-wrap: wrap; }
+  }
 </style>

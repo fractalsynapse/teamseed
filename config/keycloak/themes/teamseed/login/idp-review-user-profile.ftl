@@ -16,4 +16,5 @@
       <@buttons.button id="kc-form-buttons" label="teamseedSaveProfile" />
     </@buttons.actionGroup>
   </form>
+  <script type="module" src="${url.resourcesPath}/js/broker-profile.js"></script>
 </@theme.page>

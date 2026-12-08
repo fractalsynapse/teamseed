@@ -16,8 +16,13 @@ test('a member follows progress into the current measure and its strategy editio
   await page.getByRole('link', { name: 'Application review time', exact: true })
     .and(page.locator(`a[href="${measurePath}"]`)).click();
   await expect(page.getByRole('heading', { name: 'Application review time', exact: true })).toBeVisible();
-  await expect(page.getByText('≤ 15 business days', { exact: true }).first()).toBeVisible();
-  await page.getByRole('link', { name: 'Strategy progress' }).click();
+  const performance = page.getByRole('region', { name: 'Current performance' });
+  await expect(performance.getByText('Current target', { exact: true }).locator('..')).toContainText('≤ 15 business days');
+  await expect(performance.getByRole('link', { name: 'Read exact strategy' }))
+    .toHaveAttribute('href', '/work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboarding_3');
+  await performance.getByRole('link', { name: 'Read exact strategy' }).click();
+  await expect(page.getByRole('heading', { name: 'Supplier onboarding', exact: true })).toBeVisible();
+  await page.getByRole('main').getByRole('link', { name: 'Progress', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Commitments in force' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Strategy sections' }).getByText('Progress', { exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('link', { name: 'Export this strategy' })).toBeVisible();
@@ -47,11 +52,15 @@ test('an exact observation opens in context and can be cited in a new proposal',
   await signIn(page, `/work/progress/measures/${measureId}?observationId=${observationId}`);
   const evidence = page.getByRole('article', { name: 'Cited observation' });
   await expect(evidence).toBeFocused();
-  await expect(evidence.getByRole('link', { name: '≤ 15 business days', exact: true }))
+  await expect(evidence.getByText('Target at observation', { exact: true }).locator('..')).toContainText('≤ 15 business days');
+  await expect(evidence.getByRole('link', { name: 'Exact strategy edition', exact: true }))
     .toHaveAttribute('href', '/work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboarding_3');
-  await expect(evidence.getByText('Channel unavailable', { exact: true })).toBeVisible();
+  await expect(evidence.getByRole('heading', { name: 'Cited observation', exact: true })).toBeVisible();
+  const legacy = page.getByRole('region', { name: 'Observation history' }).getByRole('listitem')
+    .filter({ has: page.locator(`a[href$="observationId=${observationId}"]`) });
+  await expect(legacy.getByText('Channel unavailable', { exact: true }).first()).toBeVisible();
   await evidence.getByRole('link', { name: 'Use in revision' }).click();
-  await expect(page.getByRole('textbox', { name: 'Proposal rationale' })).toHaveValue(new RegExp(citation));
+  await expect(page.getByRole('textbox', { name: 'Why are you proposing this?' })).toHaveValue(new RegExp(citation));
   await page.getByRole('button', { name: 'Send for review' }).click();
   await page.getByRole('link', { name: 'View review' }).click();
   const link = page.getByRole('link', { name: citation, exact: true });
@@ -85,15 +94,19 @@ test('observation history and exact citations show the original API and MCP chan
   const path = `/work/progress/measures/${measureId}`;
   await signIn(page, `${path}?observationId=${mcpObservation.id}`);
   const cited = page.getByRole('article', { name: 'Cited observation' });
-  await expect(cited.getByText('MCP', { exact: true })).toBeVisible();
-  const source = cited.locator('details[open]');
-  await expect(source.getByText('Channel', { exact: true })).toBeVisible();
-  await expect(source.getByText('Target applied', { exact: true })).toBeVisible();
+  await expect(cited.getByRole('heading', { name: 'Observation received via MCP' })).toBeVisible();
   const history = page.getByRole('region', { name: 'Observation history' });
-  await expect(history.getByText('API', { exact: true }).first()).toBeVisible();
-  await expect(history.getByText('MCP', { exact: true }).first()).toBeVisible();
+  for (const [id, channel] of [[apiObservation.id, 'API'], [mcpObservation.id, 'MCP']]) {
+    const row = history.getByRole('listitem').filter({ has: page.locator(`a[href$="observationId=${id}"]`) });
+    await expect(row.getByText(channel, { exact: true }).first()).toBeVisible();
+    await row.getByText('Source details', { exact: true }).click();
+    const source = row.locator('details[open]');
+    await expect(source.getByText('Channel', { exact: true }).locator('..')).toContainText(channel);
+    await expect(source.getByText('Target applied', { exact: true }).locator('..')).toContainText('≤ 15 business days');
+    await expect(source.getByRole('link', { name: 'Open exact observation' })).toHaveAttribute('href', `${path}?observationId=${id}`);
+  }
   await page.goto(`${path}?observationId=${apiObservation.id}`);
-  await expect(cited.getByText('API', { exact: true })).toBeVisible();
+  await expect(cited.getByRole('heading', { name: 'Observation received via API' })).toBeVisible();
 });
 
 test('a connected system registers a measure and a strategy author sets its first target in a draft', async ({ page }, testInfo) => {
@@ -140,8 +153,8 @@ test('a connected system registers a measure and a strategy author sets its firs
     const cited = page.getByRole('article', { name: 'Cited update' });
     await expect(cited).toBeFocused();
     await expect(cited.getByText('Sponsored by Alex Operator', { exact: false })).toBeVisible();
-    await expect(cited.getByText('via MCP', { exact: false })).toBeVisible();
-    await expect(cited.getByRole('link', { name: 'Read exact strategy edition · v3', exact: true })).toHaveAttribute('href', `${strategy}/versions/ver_supplier_onboarding_3`);
+    await expect(cited.getByText(/· sponsored-drafter · MCP ·/)).toBeVisible();
+    await expect(cited.getByRole('link', { name: 'Strategy v3', exact: true })).toHaveAttribute('href', `${strategy}/versions/ver_supplier_onboarding_3`);
   } finally {
     await client.close();
     const revoke = await page.request.post(expandPath(apiEndpoint('revokeAgentGrant'), { grantId: grant.id }), { headers: grantHeaders(),
@@ -159,10 +172,10 @@ test('a connected system registers a measure and a strategy author sets its firs
   expect(await method.locator('p').textContent()).toBe(instructions);
   await expect(method.locator('strong')).toHaveCount(0);
   await page.goto(`${strategy}/revise`);
+  await page.getByText('Summary and related records', { exact: true }).click();
   await page.getByText(`Set draft target for ${title}`, { exact: true }).click();
   await page.getByRole('textbox', { name: 'Proposed target in hours' }).fill('2');
-  await page.locator('details[open]').filter({ hasText: `Set draft target for ${title}` })
-    .getByLabel('Target comparison', { exact: true }).selectOption('at_most');
+  await page.getByRole('combobox', { name: 'Target comparison', exact: true }).selectOption('at_most');
   await page.getByRole('button', { name: 'Apply to draft' }).click();
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page).toHaveURL(/\/versions\/ver_/);

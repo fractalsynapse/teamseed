@@ -7,17 +7,29 @@ import type { ProgressUpdate } from '../../../packages/progress/src/updates.ts';
 
 export type ProgressPage<T> = { items: T[]; nextCursor: string | null };
 
-export async function loadStrategyMeasures(request: Request, strategyId: string) {
+export async function loadStrategyMeasures(request: Request, strategyId: string, fromProgress = false) {
   const items: Measure[] = [];
-  const query = new URLSearchParams({ strategyId, limit: '100' });
+  const query = new URLSearchParams({ limit: '100', ...(!fromProgress && { strategyId }) });
   for (;;) {
-    const response = await fetchOperation(request, 'listMeasures', {}, query);
+    const response = fromProgress
+      ? await fetchOperation(request, 'getStrategyProgress', { strategyId }, query)
+      : await fetchOperation(request, 'listMeasures', {}, query);
     if (!response.ok) return { status: response.status, items };
     const page: ProgressPage<Measure> = await response.json();
     items.push(...page.items);
     if (!page.nextCursor) return { status: response.status, items };
     query.set('cursor', page.nextCursor);
   }
+}
+
+export async function loadReportEvidenceTitles(request: Request, reports: Awaited<ReturnType<typeof loadProgressReports>>) {
+  const evidence = [...(reports.page?.items ?? []), ...(reports.cited ? [reports.cited] : [])].flatMap((report) => report.evidence);
+  const versions = new Map(evidence.flatMap(({ type, id, versionId }) => type === 'document' && versionId ? [[versionId, id]] : []));
+  return Object.fromEntries(await Promise.all([...versions].map(async ([versionId, documentId]) => {
+    const response = await fetchOperation(request, 'getDocument', { documentId }, new URLSearchParams({ versionId }));
+    const detail = response.ok ? await response.json() as { selectedVersion: { title: string } | null } : undefined;
+    return [versionId, detail?.selectedVersion?.title];
+  })));
 }
 
 export async function loadMeasureCollection(request: Request, url: URL, section: 'progress' | 'measures') {

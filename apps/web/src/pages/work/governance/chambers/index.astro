@@ -16,11 +16,9 @@ const response = await fetchOperation(Astro.request, 'listChambers', {}, new URL
 if (!response.ok) return Astro.rewrite('/404');
 const records: Awaited<ReturnType<typeof listChambers>> = await response.json();
 const href = sitePath('chambers');
+const intro = 'Each chamber represents one class of cooperative members. Open a chamber to see the activity you can access.';
 ---
-<ProposalLayout title="Chambers" displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="chambers">
-  <header slot="header" class="proposal-header proposal-directory-header">
-    <h1>Chambers</h1><p>Each chamber represents one class of cooperative members. Open a chamber to see the activity you can access.</p>
-  </header>
+<ProposalLayout title="Chambers" {intro} displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="chambers">
   <ChamberShelf chambers={records.items} />
   {(cursor || records.nextCursor) && <nav class="proposal-views" aria-label="Chamber pages">
     {cursor && <a class="secondary-action" href={href}>First page</a>}

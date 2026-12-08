@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 import { commitIntent } from '../../runtime/src/idempotency.ts';
 import { inTransaction } from '../../runtime/src/postgres.ts';
 import { appendWorkEvent } from '../../runtime/src/work-events.ts';
+import { visualReferenceTime } from '../../runtime/src/visual-reference-time.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 import type { LocalConfig } from '../../runtime/src/local-config.ts';
 import type { Principal } from './principal.ts';
@@ -116,9 +117,9 @@ export async function beginConnectionCheck(db: Executor, actor: Principal, id: s
 export async function reportConnectionCheck(pool: Pool, actor: Principal, id: string, revision: number, passed: boolean) {
   if (!actor.capabilities.includes('identity:admin')) throw unavailableRecord();
   return inTransaction(pool, async (transaction) => {
-    const { rowCount } = await transaction.query(`UPDATE identity_connections SET checked_at = now(), check_revision = $3, check_succeeded = $4,
+    const { rowCount } = await transaction.query(`UPDATE identity_connections SET checked_at = COALESCE($5, now()), check_revision = $3, check_succeeded = $4,
       state = CASE WHEN NOT $4 AND state <> 'disabled' THEN 'failed' ELSE state END
-      WHERE id = $1 AND workspace_id = $2 AND revision = $3`, [id, actor.workspaceId, revision, passed]);
+      WHERE id = $1 AND workspace_id = $2 AND revision = $3`, [id, actor.workspaceId, revision, passed, visualReferenceTime() ?? null]);
     if (!rowCount) return false;
     await appendWorkEvent(transaction, actor.workspaceId, actor.id, { event: 'identity_connection.checked',
       target: { kind: 'identity_connection', id }, result: passed ? 'verified' : 'failed' });

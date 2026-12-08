@@ -8,7 +8,7 @@ import { workspaceEntry } from '../../workspace-entry.ts';
 import { loadBallotPriority } from '../../ballot-priority.ts';
 import type { pageTeams } from '../../../../../packages/workspace/src/teams.ts';
 import type { workHome } from '../../../../../packages/workspace/src/plugin.ts';
-import { membershipTime } from '../../../../../packages/ui/src/work/membership-labels.ts';
+import { membershipTime, membershipDeadline } from '../../../../../packages/ui/src/work/membership-labels.ts';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const entry = await workspaceEntry(Astro.request, Astro.url);
@@ -42,42 +42,44 @@ const candidateCaption = (task: (typeof reviews)[number]) => {
 };
 ---
 <WorkspaceLayout title="Home" displayName={account.displayName} capabilities={account.capabilities} {limited}>
-  <h1>Home</h1>
-  <p class="home-identity">{account.displayName} · Fractal Synapse</p>
-  {limited ? <ParticipationPriority tone="attention" arrow
+  <header class="home-head"><h1>Home</h1><p>{account.displayName} · Fractal Synapse</p></header>
+  {limited ? <ParticipationPriority tone="attention" layout="callout" arrow
     title={syncing ? 'Waiting for your Platfolio activity' : awaiting ? 'Waiting for a membership decision' : 'Check your membership'}
     path={sitePath('membership-request')} action="Check membership status">
     <p>{syncing ? 'Your account is linked. Membership will appear after your first activity sync.' : 'See your membership status and the next steps available to you.'}</p>
   </ParticipationPriority> : <div class="home-grid">
     <div class="home-priorities">
-      {nextBallot && <ParticipationPriority state={nextBallot.dueAt ? 'Voting open' : 'Vote received'} title={nextBallot.title}
+      {nextBallot && <ParticipationPriority state={nextBallot.dueAt ? 'Voting open' : 'Vote received'} title={nextBallot.title} layout="ballot"
         path={nextBallot.path} action={nextBallot.dueAt ? 'Review ballot' : 'View vote receipt'} arrow
         tone={nextBallot.dueAt ? 'positive' : 'neutral'}>
         {priority && <p>Candidate v{priority.edition} · {priority.capacity}</p>}
-        {nextBallot.dueAt && <p>Closes <time datetime={nextBallot.dueAt}>{membershipTime(nextBallot.dueAt)}</time></p>}
+        {nextBallot.dueAt && <p><time datetime={nextBallot.dueAt}>{`Closes ${membershipDeadline(nextBallot.dueAt)}`}</time></p>}
       </ParticipationPriority>}
       {ballots.length > 1 && <RecordRows heading="Other ballots" items={ballots.slice(1).map((task) => ({
         ...task, caption: task.dueAt ? `Closes ${membershipTime(task.dueAt)}` : 'Open your vote receipt',
       }))} />}
       {nextReview && <ParticipationPriority title={`${nextReview.title}${nextReview.candidateNumber ? ` v${nextReview.candidateNumber}` : ''} is ready to check`}
-        path={nextReview.path} sideAction action={checkCandidate(nextReview)} arrow>
+        path={nextReview.path} layout="callout" action={checkCandidate(nextReview)} arrow>
         {candidateCaption(nextReview) && <p>{candidateCaption(nextReview)}</p>}
       </ParticipationPriority>}
       {otherReviews.length > 0 && <RecordRows heading="Ready for review" items={otherReviews.map((task) => ({
         ...task, caption: candidateCaption(task), actionLabel: task.agentDraft ? checkCandidate(task) : undefined,
       }))} />}
-      <RecordRows heading="Your drafts" empty="No drafts to resume." items={drafts.map((task) => ({ ...task,
+      <RecordRows heading="Your drafts" layout="tasks" empty="No drafts to resume." items={drafts.map((task) => ({ ...task,
         caption: task.candidateNumber ? `Your draft · Version ${task.candidateNumber}` : 'Your draft' }))}
         action={drafts[0] ? { label: 'Resume draft', href: drafts[0].path, arrow: true, placement: 'first-row' }
           : { label: 'Open Knowledge', href: sitePath('knowledge') }} />
     </div>
-    <RecordRows heading="Your teams" empty="You have no assigned teams." items={teams?.items.map((team) => ({ title: team.name, path: team.path, caption: team.description })) ?? []} />
+    <RecordRows heading="Your teams" layout="teams" empty="You have no assigned teams." items={teams?.items.map((team) => ({ title: team.name, path: team.path, caption: team.description })) ?? []} />
   </div>}
 </WorkspaceLayout>
 
 <style>
-  .home-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); align-items: start; gap: 16px; }
-  .home-identity { margin-block: 0 20px; color: var(--secondary); }
-  .home-priorities { display: grid; gap: 16px; min-width: 0; }
-  @media (max-width: 920px) { .home-grid { grid-template-columns: 1fr; } }
+  .home-head { margin-bottom: 17px; }
+  .home-head h1 { margin: 0; }
+  .home-head p { margin: 8px 0 0; color: var(--secondary); font-size: 16px; }
+  .home-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); align-items: start; gap: 15px; }
+  .home-priorities { display: grid; gap: 15px; min-width: 0; }
+  @media (max-width: 1010px) { .home-grid { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 760px) { .home-head { margin-bottom: 13px; } .home-head p { font-size: 15px; } }
 </style>

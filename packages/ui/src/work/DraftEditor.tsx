@@ -1,17 +1,20 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { expandPath } from '../../../contracts/src/path.ts';
 import type { BookEdition } from '../../../knowledge/src/projection.ts';
-import { comparisonLabels, type MeasureTarget, type TargetComparison } from '../../../contracts/src/measure-target.ts';
-import { applyEditionTargets } from '../../../knowledge/src/targets.ts';
+import type { MeasureTarget } from '../../../contracts/src/measure-target.ts';
+import { applyEditionTargets, linkedTargetWordingStart, rebaseDraftTargets } from '../../../knowledge/src/targets.ts';
 import { bookSections, compareSections, joinBookSections, type BookSection } from './book-sections.ts';
 import { DraftVotingSandbox, PolicyAmendmentHeading, useVotingRuleMethod, VotingRuleFields } from './VotingRuleFields.tsx';
 import { DraftRelatedRecords } from './DraftRelatedRecords.tsx';
+import { compareDraftMeasures, DraftChangeOutline, DraftTargetChanges } from './DraftChangeOutline.tsx';
 import { CopyText } from './CopyCitation.tsx';
 import { SectionChangeCount, SectionDiff } from './SectionDiff.tsx';
-import { membershipTime } from './membership-labels.ts';
-
-type ParentOption = { id: string; title: string; effectiveVersionId: string | null; type: string };
-type MeasureOption = { id: string; title: string; unit: string };
+import { DraftReplacementComparison } from './DraftReplacementComparison.tsx';
+import { membershipDate } from './membership-labels.ts';
+import { LinkedSectionEditor } from './LinkedSectionEditor.tsx';
+import { draftOgsmParent, DraftOgsmChanges, type ParentOption } from './OgsmChanges.tsx';
+import { DraftTargetField } from './DraftTargetField.tsx';
+type MeasureOption = { id: string; title: string; unit: string; path: string };
 type Props = {
   current?: BookEdition;
   candidate?: BookEdition;
@@ -30,7 +33,8 @@ type Props = {
   initialReceipt?: { reviewPath: string; reviewLink: string; candidate: BookEdition };
   proposal?: { createPath: string; submitPath?: string; initialRationale?: string; replacement?: {
     proposalId: string; path: string; rationale: string; deliberationPath?: string; rebase?: { governing: BookEdition | null };
-    reviewNote?: { text: string; author: string; date: string };
+    discussionPath?: string;
+    reviewNote?: { text: string; author: string; date: string; path: string };
     saved?: BookEdition;
   } };
 };
@@ -64,12 +68,17 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
     return first ? Math.max(0, sections.findIndex(({ heading, body }) => (heading || 'Introduction') === first.label && body === first.after)) : 0;
   });
   const [targets, setTargets] = useState(starting?.measureTargets ?? []);
+  const [linkedTargetId, setLinkedTargetId] = useState<string>();
+  const linkedInstructions = useId();
+  const linkedTargetPanelId = useId();
   const [related, setRelated] = useState(() => starting?.links.filter(({ relation }) => relation !== 'serves_goal' && relation !== 'serves_objective') ?? []);
   const [rationale, setRationale] = useState(replacement?.rationale ?? proposal?.initialRationale ?? '');
   const [error, setError] = useState('');
+  const [reviewRecoveryPath, setReviewRecoveryPath] = useState<string>();
   const [saving, setSaving] = useState(false);
   const [recordId, setRecordId] = useState(starting?.documentId);
-  const [rebase, setRebase] = useState(replacement?.rebase ?? savedRebase);
+  const initialRebase = replacement?.rebase ?? savedRebase;
+  const [rebase, setRebase] = useState(initialRebase && { ...initialRebase, original: current });
   const [confirmBase, setConfirmBase] = useState(false);
   const [showComparison, setShowComparison] = useState(false);
   const [sampleView, setSampleView] = useState(false);
@@ -77,6 +86,7 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
   const retries = useRef(new Map<string, string>());
   const comparisonHeading = useRef<HTMLHeadingElement>(null);
   const comparisonTrigger = useRef<HTMLButtonElement>(null);
+  const selectedChange = useRef<{ index: number; trigger: HTMLButtonElement } | null>(null);
   const receiptHeading = useRef<HTMLHeadingElement>(null);
   const sampleTrigger = useRef<HTMLButtonElement>(null);
   const comparisonOpened = useRef(false);
@@ -86,13 +96,43 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
   const reviewBase = deliberationPath ? candidate : comparisonBase;
   const changes = reviewBase ? compareSections(reviewBase.bodyMarkdown, savedWording) : [];
   const parentType = documentType === 'goal' ? 'objective' : documentType === 'strategy' ? 'goal' : undefined;
+  const { parentChoices, selectedParent } = draftOgsmParent(parent, parentType, parentOptions, starting?.ogsm?.parent, exactDocumentPath);
   const incomplete = !title.trim() || !documentType || !summary.trim() || !sections.some(({ body }) => body.trim()) || !rationale.trim();
-  const saveReview = proposal && <button className="primary-action" disabled={saving || Boolean(proposal.submitPath && incomplete)}
-    type="submit" value="review">{replacement ? 'Save and replace candidate' : proposal.submitPath ? 'Send for review' : 'Review proposal'}</button>;
+  const saveReview = proposal && <button className={`primary-action${newDocument || replacement || documentType === 'strategy' || votingRules ? ' editorial-button' : ''}`} disabled={saving || Boolean(proposal.submitPath && incomplete)}
+    type="submit" value="review">{proposal.submitPath ? 'Send for review' : replacement ? 'Save and replace candidate' : 'Review proposal'}</button>;
   const summaryField = <label>{newDocument ? 'Summary' : 'Revision summary'}<textarea required rows={newDocument ? 2 : 3} maxLength={8000} value={summary}
     onChange={(event) => setSummary(event.target.value)} /></label>;
   const strategyRevision = !newDocument && !replacement && documentType === 'strategy';
-  const focusedReplacement = Boolean(candidate && replacement && !votingRules);
+  const draftMeasures = strategyRevision || (deliberationPath && documentType === 'strategy')
+    ? compareDraftMeasures(changes, reviewBase?.measureTargets ?? [], targets, measures) : undefined;
+  const governingChanges = <>
+    {reviewBase && parentType && <DraftOgsmChanges base={reviewBase} criterion={documentType === 'goal' ? criterion : undefined} parent={selectedParent} />}
+    {draftMeasures && <DraftTargetChanges changes={draftMeasures.standalone} />}
+  </>;
+  const linksInSection = strategyRevision ? targets.flatMap(({ measureId, target }) => {
+    const measure = measures.find(({ id }) => id === measureId);
+    if (!measure || linkedTargetWordingStart(savedWording, target, measure.unit) === undefined) return [];
+    const start = linkedTargetWordingStart(active.body, target, measure.unit);
+    return start === undefined ? [] : [{ id: measureId, start, text: `${target} ${measure.unit}`, label: measure.title }];
+  }).sort((left, right) => left.start - right.start) : [];
+  const linkedWording = linksInSection.filter(({ start }, index) =>
+    linksInSection[index - 1]?.start !== start && linksInSection[index + 1]?.start !== start);
+  const linkedTarget = linkedWording.some(({ id }) => id === linkedTargetId) ? targets.find(({ measureId }) => measureId === linkedTargetId) : undefined;
+  const linkedMeasure = linkedTarget && measures.find(({ id }) => id === linkedTarget.measureId);
+  const originalTarget = linkedTarget && comparisonBase?.measureTargets.find(({ measureId }) => measureId === linkedTarget.measureId);
+  const targetControls = <>
+    {targets.filter(({ measureId }) => !linkedWording.some(({ id }) => id === measureId)).map((target) => <details className="draft-target" key={target.measureId}>
+      <summary>{`Change draft target for ${measures.find((item) => item.id === target.measureId)?.title ?? target.measureId}`}</summary>
+      <DraftTargetField target={target} unit={measures.find((item) => item.id === target.measureId)?.unit} apply={updateTarget} />
+    </details>)}
+    {measures.filter(({ id }) => !targets.some(({ measureId }) => measureId === id)).map((measure) =>
+      <details className="draft-target" key={measure.id}>
+        <summary>{`Set draft target for ${measure.title}`}</summary>
+        <DraftTargetField target={{ measureId: measure.id, target: '' }} unit={measure.unit} apply={updateTarget} />
+      </details>)}
+  </>;
+  const focusedReplacement = candidate && replacement && !votingRules ? { candidate, replacement } : undefined;
+  const reviewNote = focusedReplacement?.replacement.reviewNote;
   const needsRebase = Boolean(rebase && !confirmBase);
   const policyAmendment = !replacement && Boolean(votingRules);
   const editorHidden = showComparison || needsRebase;
@@ -107,25 +147,30 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
     {newDocument && summaryField}
     {parentType && <label>{parentType === 'goal' ? 'Goal' : 'Objective'}<select required value={parent} onChange={(event) => setParent(event.target.value)}>
       <option value="">Choose a {parentType}</option>
-      {parentOptions.filter((option) => option.type === parentType).map((option) => <option key={option.id} value={option.id}>{option.title}</option>)}
+      {parentChoices.map((option) => <option key={option.id} value={option.id}>{option.title}</option>)}
     </select></label>}
     {documentType === 'goal' && <label>Success criterion<textarea required maxLength={8000} value={criterion} onChange={(event) => setCriterion(event.target.value)} /></label>}
   </div>;
   const relatedRecords = relatedRecordsPath && <DraftRelatedRecords records={related} update={setRelated} endpoint={relatedRecordsPath}
     exactDocumentPath={exactDocumentPath} recordId={recordId} limit={parent ? 99 : 100} />;
-  const rationaleField = proposal && <label>{policyAmendment ? 'Why propose this change?' : newDocument ? 'Why are you proposing this?' : 'Proposal rationale'}<textarea rows={3} maxLength={8000} value={rationale}
+  const reviewHandoff = proposal?.submitPath && !policyAmendment &&
+    <p className="draft-handoff-note">{`${newDocument ? 'Version 1' : 'Your candidate'} will go to an authorized reviewer.`}</p>;
+  const rationaleField = proposal && <label>{policyAmendment ? 'Why propose this change?' : newDocument || strategyRevision ? 'Why are you proposing this?' : 'Proposal rationale'}<textarea rows={policyAmendment ? 2 : 3} maxLength={8000} value={rationale}
     onChange={(event) => setRationale(event.target.value)} /></label>;
   const reviewComparisonTrigger = !votingRules && reviewBase && <button
-    className={deliberationPath ? 'primary-action' : 'add-draft-section'} type="button" ref={comparisonTrigger}
-    onClick={() => setShowComparison(true)}>{deliberationPath ? 'Review replacement' : 'Read full comparison'}</button>;
+    className={deliberationPath ? 'primary-action editorial-button' : 'add-draft-section'} type="button" ref={comparisonTrigger}
+    onClick={() => setShowComparison(true)}>{deliberationPath ? 'Review replacement' : 'Read full comparison'}
+    {strategyRevision && <span aria-hidden="true">→</span>}</button>;
 
   useEffect(() => {
     if (showComparison) {
       comparisonOpened.current = true;
-      comparisonHeading.current?.focus();
+      const section = selectedChange.current && document.getElementById(`change-${selectedChange.current.index + 1}`);
+      (section || comparisonHeading.current)?.focus();
     } else if (comparisonOpened.current) {
       comparisonOpened.current = false;
-      comparisonTrigger.current?.focus();
+      (selectedChange.current?.trigger ?? comparisonTrigger.current)?.focus();
+      selectedChange.current = null;
     }
   }, [showComparison]);
   useEffect(() => { if (receipt) receiptHeading.current?.focus(); }, [receipt]);
@@ -134,8 +179,13 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
     setSections((items) => items.map((section, index) => index === selected ? { ...section, ...values } : section));
   }
 
+  function selectSection(index: number) {
+    setSelected(index);
+    setLinkedTargetId(undefined);
+  }
+
   function addSection() {
-    setSelected(sections.length);
+    selectSection(sections.length);
     setSections((items) => [...items, { heading: '', level: 2, body: '' }]);
   }
 
@@ -145,7 +195,7 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
     const next = [...sections];
     [next[selected], next[destination]] = [next[destination], next[selected]];
     setSections(next);
-    setSelected(destination);
+    selectSection(destination);
   }
 
   function updateTarget(change: MeasureTarget) {
@@ -154,9 +204,22 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
       const next = applyEditionTargets({ measureTargets: targets, bodyMarkdown: savedWording }, savedWording, [change], measures);
       setTargets(next.measureTargets);
       setSections(bookSections(next.bodyMarkdown));
+      setLinkedTargetId(undefined);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'The target could not be applied.');
     }
+  }
+
+  function continueDraft() {
+    setConfirmBase(true);
+    setLinkedTargetId(undefined);
+    setError('');
+    if (documentType !== 'strategy' || !rebase?.governing) return;
+    const next = rebaseDraftTargets(rebase.original?.measureTargets ?? [], rebase.governing.measureTargets,
+      { measureTargets: targets, bodyMarkdown: savedWording }, measures);
+    setTargets(next.measureTargets);
+    if (next.bodyMarkdown !== savedWording) setSections(bookSections(next.bodyMarkdown));
+    if (next.issue) setError(next.issue);
   }
 
   async function write(path: string, body: object) {
@@ -190,11 +253,9 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
         setRecordId(id);
       }
 
-      const selectedParent = parentOptions.find((option) => option.id === parent && option.type === parentType);
       const links = selectedParent ? [...related, {
         relation: parentType === 'objective' ? 'serves_objective' : 'serves_goal',
-        target: { type: 'document', id: selectedParent.id, versionId: starting?.ogsm?.parent?.documentId === selectedParent.id
-          ? starting.ogsm.parent.versionId : selectedParent.effectiveVersionId ?? undefined },
+        target: { type: 'document', id: selectedParent.documentId, versionId: selectedParent.versionId },
       }] : related;
       const result = await write(expandPath(versionPath, { documentId: id }), {
         title, summary, baseVersionId: comparisonBase?.id ?? null, bodyMarkdown: savedWording, links,
@@ -216,11 +277,12 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
           expectedCandidateVersionId: candidate.id, candidateVersionId: result.id, rationale, baseVersionId: comparisonBase?.id ?? null,
         })
         : await write(proposal.createPath, { documentId: id, baseVersionId: comparisonBase?.id ?? null, candidateVersionId: result.id, title, rationale });
+      if (replacement && proposal.submitPath) setReviewRecoveryPath(next.reviewPath);
       const submitted = proposal.submitPath
         ? await write(expandPath(proposal.submitPath, { proposalId: next.id }), {
           candidateVersionId: next.candidateVersionId, expectedRevision: next.revision,
         }) : next;
-      if (!newDocument && proposal.submitPath) {
+      if (!replacement && !newDocument && proposal.submitPath) {
         const location = new URL(window.location.href);
         location.search = new URLSearchParams({ draftVersionId: result.id, proposalId: submitted.id }).toString();
         window.history.replaceState(window.history.state, '', location);
@@ -235,7 +297,7 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
         if (latest?.ok) {
           const detail: { effectiveVersion: BookEdition | null } | null = await latest.json().catch(() => null);
           if (detail && detail.effectiveVersion?.id !== comparisonBase?.id) {
-            setRebase({ governing: detail.effectiveVersion });
+            setRebase({ governing: detail.effectiveVersion, original: comparisonBase ?? undefined });
             setConfirmBase(false);
             setShowComparison(false);
           }
@@ -244,154 +306,189 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
     } finally { setSaving(false); }
   }
 
-  if (receipt) return <div className="draft-receipt">
+  const ReceiptLinks = strategyRevision ? 'p' : 'div';
+  if (receipt) return <div className={`draft-receipt${strategyRevision ? ' strategy-receipt' : ''}`}>
     <section className="draft-stage positive" aria-label="In review">
-      <div><span className="draft-stage-state">In review</span><h2 ref={receiptHeading} tabIndex={-1}>Version {receipt.candidate.number} sent for review</h2>
-        <p>An authorized reviewer can open your exact candidate. {comparisonBase && `Version ${comparisonBase.number} stays in force.`}</p></div>
-      <div className="draft-stage-actions"><a className="primary-action" href={receipt.reviewPath}>View review</a>
+      <div>{!strategyRevision && <span className="draft-stage-state">In review</span>}<h2 ref={receiptHeading} tabIndex={-1}>{`Version ${receipt.candidate.number} sent for review`}</h2>
+        <p>{`An authorized reviewer can open the candidate you submitted.${comparisonBase ? ` Version ${comparisonBase.number} stays in force.` : ''}`}</p></div>
+      <div className="draft-stage-actions"><a className={`primary-action${strategyRevision ? ' editorial-button' : ''}`} href={receipt.reviewPath}>
+        View review{strategyRevision && <span aria-hidden="true">→</span>}</a>
         <CopyText text={receipt.reviewLink} label="Copy review link" confirmation="Review link copied." /></div>
     </section>
     <section className="draft-review"><h2>Submitted draft</h2><p>{rationale}</p>
-      <div className="draft-stage-actions"><a href={receipt.candidate.path}>Read candidate v{receipt.candidate.number}</a>
-        {comparisonBase && <a href={comparisonBase.path}>Read version {comparisonBase.number} in force</a>}</div>
+      <ReceiptLinks className="draft-stage-actions"><a href={receipt.candidate.path}>{`Read candidate v${receipt.candidate.number}`}</a>
+        {comparisonBase && <>{strategyRevision && ' · '}<a href={comparisonBase.path}>{`Read version ${comparisonBase.number} in force`}</a></>}</ReceiptLinks>
     </section>
   </div>;
-
   const TextGroup = votingRules ? 'details' : 'div';
   return <>{policyAmendment && votingRules && !needsRebase && <PolicyAmendmentHeading base={comparisonBase ?? undefined} edition={candidate} rules={votingRules}
     toggle={sampleView ? undefined : () => setVotingMethod(votingRules.aggregation.method === 'weighted_class_share' ? 'chamber_consent' : 'weighted_class_share')} />}
-  <form id={formId} className={`draft-editor${newDocument ? ' first-edition' : ''}${votingRules ? ' policy-draft' : ''}${policyAmendment ? ' policy-amendment' : ''}${editorHidden ? ' comparing' : ''}`} onSubmit={save} hidden={sampleView}>
-    {showComparison && <section className="draft-review draft-full-comparison" aria-label={deliberationPath ? 'Replace candidate' : 'Review your draft changes'}>
+  <form id={formId} className={`draft-editor${newDocument ? ' first-edition' : ''}${strategyRevision ? ' strategy-draft' : ''}${votingRules ? ' policy-draft' : ''}${policyAmendment ? ' policy-amendment' : ''}${focusedReplacement ? ' replacement-editor' : ''}${editorHidden ? ' comparing' : ''}`} onSubmit={save} hidden={sampleView}>
+    {showComparison && deliberationPath && candidate && <DraftReplacementComparison previous={candidate} wording={savedWording}
+      changes={changes} heading={comparisonHeading} edit={() => setShowComparison(false)} confirm={saveReview}
+      rationale={rationale} updateRationale={setRationale} keep={deliberationPath} error={error} structuredChanges={governingChanges} />}
+    {showComparison && !deliberationPath && <section className="draft-review draft-full-comparison" aria-label="Review your draft changes">
       <div className="draft-stage positive">
-        <div><h2 ref={comparisonHeading} tabIndex={-1}>{deliberationPath ? 'Replace candidate' : 'Review your draft changes'}</h2>
-          <p>{deliberationPath ? 'Review the differences before switching the discussion to the replacement.' : 'Compare the full text before sending it for review.'}</p></div>
-        <button className="secondary-action" type="button" onClick={() => setShowComparison(false)}>Back to editing</button>
+        <div><h2 ref={comparisonHeading} tabIndex={-1}>Review your draft changes</h2>
+          <p>{strategyRevision && reviewBase ? <>Compare the draft with <a href={reviewBase.path}>{`version ${reviewBase.number} in force`}</a>.</>
+            : 'Compare the full text before sending it for review.'}</p></div>
+        <button className={`secondary-action${strategyRevision ? ' editorial-button' : ''}`} type="button" onClick={() => setShowComparison(false)}>Back to editing</button>
       </div>
+      <div className="draft-comparison-body">
       <h2>Changes from {reviewBase ? `v${reviewBase.number}` : 'the original text'}</h2>
       <SectionChangeCount changes={changes} />
-      <SectionDiff changes={changes} baseNumber={reviewBase?.number} />
+      {governingChanges}
+      <SectionDiff changes={changes} baseNumber={reviewBase?.number} draft={strategyRevision} sectionTargets={draftMeasures?.sectionTargets} />
       {error && <p role="alert">{error}</p>}
-      {deliberationPath ? <div className="draft-stage positive">
-        <div><h2>Switch deliberation to the replacement?</h2>
-          <p>Earlier arguments remain with v{candidate?.number}.</p>
-          {rationaleField}
-        </div>
-        <div className="draft-stage-actions">{saveReview}<a href={deliberationPath}>Keep v{candidate?.number} in deliberation</a></div>
-      </div> : <div className="draft-stage-actions">{saveReview}</div>}
+      {strategyRevision ? <div className="draft-handoff">{reviewHandoff}{saveReview}</div>
+        : <div className="draft-stage-actions">{saveReview}</div>}
+      </div>
     </section>}
-    {needsRebase && rebase && <StaleRevision base={current} governing={rebase.governing}
-      saved={replacement ? replacement.saved : candidate} active={active}
-      continueDraft={() => { setConfirmBase(true); setError(''); }} />}
-    <fieldset disabled={saving} className="draft-fields" hidden={editorHidden}>
+    {needsRebase && rebase && <StaleRevision base={rebase.original} governing={rebase.governing} strategy={documentType === 'strategy'}
+      saved={replacement ? replacement.saved : candidate} active={active} continueDraft={continueDraft} />}
+    {focusedReplacement && (deliberationPath || reviewNote) &&
+      <section className="draft-review replacement-context" aria-label="Current candidate context" hidden={editorHidden}>
+        {deliberationPath ? <>
+          <header><div><h2>{`Version ${candidate?.number} is still in deliberation`}</h2></div>
+            <a href={focusedReplacement.replacement.discussionPath}>{`Open v${focusedReplacement.candidate.number} discussion`}</a>
+          </header>
+          <p>Saving a draft keeps it private until you confirm a replacement.</p>
+        </> : reviewNote && <>
+          <header><div><h2>{`Review note on v${candidate?.number}`}</h2>
+            <p>{`${reviewNote.author} · `}<time dateTime={reviewNote.date}>{membershipDate(reviewNote.date)}</time></p></div>
+            <a href={candidate?.path}>{`Read candidate v${candidate?.number}`}</a>
+          </header>
+          <blockquote>{reviewNote.text}</blockquote>
+        </>}
+      </section>}
+    <DraftPanel className="draft-fields" disabled={saving || Boolean(reviewRecoveryPath)} hidden={editorHidden} asSection={newDocument || strategyRevision || Boolean(focusedReplacement)}>
       {newDocument && <h2>Document</h2>}
       {!strategyRevision && !votingRules && !focusedReplacement && editorMetadata}
       {votingRules && <VotingRuleFields rules={votingRules} update={setVotingRules} setMethod={setVotingMethod} />}
       <TextGroup className="draft-wording">
-      {votingRules ? <summary>Policy document text</summary> : !newDocument &&
-        <h2>{focusedReplacement ? 'Revise the wording' : documentType === 'strategy' ? 'Strategy text' : 'Document text'}</h2>}
+      {votingRules ? <summary>Policy document text</summary> : !newDocument && (focusedReplacement
+        ? <header><h2>Revise the wording</h2>
+          <p>{`Edits start from candidate v${focusedReplacement.candidate.number}.${comparisonBase ? ' ' : ''}`}{comparisonBase && <>
+            <a href={comparisonBase.path}>{`Version ${comparisonBase.number}`}</a> remains in force.
+          </>}</p>
+        </header>
+        : <h2>{documentType === 'strategy' ? 'Strategy text' : 'Document text'}</h2>)}
       {votingRules && editorMetadata}
       {(!newDocument || sections.length > 1) && <div className="section-tools">
-        <label>Section to edit<select value={selected} onChange={(event) => setSelected(Number(event.target.value))}>
+        <label>Section to edit<select value={selected} onChange={(event) => selectSection(Number(event.target.value))}>
           {sections.map((section, index) => <option key={index} value={index}>{index + 1}. {section.heading || (index === 0 ? 'Introduction' : 'Untitled section')}</option>)}
         </select></label>
-        <details><summary>Section actions</summary>
+        <details><summary>Section actions</summary><div className="section-menu" onClick={(event) => {
+          if (event.target instanceof HTMLButtonElement) event.currentTarget.closest('details')?.removeAttribute('open');
+        }}>
           <button type="button" onClick={addSection}>Add section</button>
           <button type="button" disabled={selected === 0} onClick={() => moveSection(-1)}>Move earlier</button>
           <button type="button" disabled={selected === sections.length - 1} onClick={() => moveSection(1)}>Move later</button>
           <button type="button" disabled={sections.length === 1} onClick={() => {
             setSections(sections.filter((_, index) => index !== selected));
-            setSelected(Math.max(0, selected - 1));
+            selectSection(Math.max(0, selected - 1));
           }}>Remove section</button>
-        </details>
+        </div></details>
       </div>}
       <label className="draft-section-heading">Section heading<input value={active.heading} placeholder={newDocument && sections.length === 1 ? 'Name the first section' : undefined}
         onChange={(event) => updateSection({ heading: event.target.value })} /></label>
-      <label>Section text<textarea rows={newDocument ? 5 : 7} value={active.body} onChange={(event) => updateSection({ body: event.target.value })} /></label>
+      {strategyRevision ? <div className="linked-section-field"><span>Section text</span>
+        <LinkedSectionEditor key={selected} value={active.body} links={linkedWording} disabled={saving} update={(body) => updateSection({ body })}
+          editTarget={setLinkedTargetId} instructionsId={linkedInstructions} activeTarget={linkedTarget?.measureId} targetEditorId={linkedTargetPanelId} />
+        {linkedWording.length > 0 && <p id={linkedInstructions}>Select the linked value to change the measure target for this draft.</p>}
+      </div> : <label>Section text<textarea rows={newDocument ? 4 : 7} value={active.body} onChange={(event) => updateSection({ body: event.target.value })} /></label>}
       {newDocument && sections.length === 1 && <button className="add-draft-section" type="button" onClick={addSection}>Add section</button>}
-      {targets.map((target) => <details className="draft-target" key={target.measureId}>
-        <summary>Change draft target for {measures.find((item) => item.id === target.measureId)?.title ?? target.measureId}</summary>
-        <TargetField target={target} unit={measures.find((item) => item.id === target.measureId)?.unit} apply={updateTarget} />
-      </details>)}
-      {measures.filter(({ id }) => !targets.some(({ measureId }) => measureId === id)).map((measure) =>
-        <details className="draft-target" key={measure.id}>
-          <summary>Set draft target for {measure.title}</summary>
-          <TargetField target={{ measureId: measure.id, target: '' }} unit={measure.unit} apply={updateTarget} />
-        </details>)}
+      {linkedTarget && linkedMeasure && <section id={linkedTargetPanelId} className="draft-target linked-draft-target" aria-label="Change draft target">
+        <h3>Change draft target</h3>
+        <p><a href={linkedMeasure.path}>{linkedMeasure.title}</a>{originalTarget && comparisonBase && ` · Version ${comparisonBase.number} sets ${originalTarget.target} ${linkedMeasure.unit}.`}</p>
+        <DraftTargetField key={linkedTarget.measureId} target={linkedTarget} unit={linkedMeasure.unit} apply={updateTarget} cancel={() => setLinkedTargetId(undefined)} />
+      </section>}
+      {!strategyRevision && targetControls}
       {!newDocument && !strategyRevision && !focusedReplacement && summaryField}
       {policyAmendment && relatedRecords}
       </TextGroup>
       {strategyRevision && <><details className="draft-wording">
-        <summary>Summary and related records</summary>{editorMetadata}{summaryField}{relatedRecords}
+        <summary>Summary and related records</summary>{editorMetadata}{summaryField}{relatedRecords}{targetControls}
       </details>{rationaleField}</>}
       {focusedReplacement && <>
         <details className="draft-wording"><summary>Summary and related records</summary>{editorMetadata}{summaryField}{relatedRecords}</details>
         {rationaleField}
         <div className="draft-stage-actions">
           {deliberationPath ? reviewComparisonTrigger : saveReview}
-          <button className="secondary-action" type="submit" value="draft">Save draft</button>
-          {deliberationPath && <a href={deliberationPath}>Return to deliberation</a>}
+          <button className="secondary-action editorial-button" type="submit" value="draft">Save draft</button>
+          {deliberationPath ? <a href={deliberationPath}>{`Return to v${focusedReplacement.candidate.number} deliberation`}</a>
+            : reviewNote && <a href={reviewNote.path}>Back to review note</a>}
         </div>
-        {error && <p role="alert">{error}</p>}
+        {error && <p role="alert">{error}{reviewRecoveryPath && <> <a href={reviewRecoveryPath}>Open saved candidate</a></>}</p>}
       </>}
-    </fieldset>
-    <fieldset className="draft-review" disabled={saving} hidden={editorHidden}>
-      {newDocument && <><h2>Review details</h2><p>Your reviewer will see the first edition and your rationale.</p></>}
-      {votingRules && <h2>Review handoff</h2>}
-      {policyAmendment && <p>Members vote on this amendment under the cooperative policy in force for its ballot.</p>}
-      {focusedReplacement && (deliberationPath ? <><h2>Version {candidate?.number} is still in deliberation</h2>
-        <p>Saving a draft keeps the current discussion open.</p><a href={deliberationPath}>Open deliberation</a></> : replacement?.reviewNote && <>
-        <h2>Review note on v{candidate?.number}</h2>
-        <p>{replacement.reviewNote.author} · <time dateTime={replacement.reviewNote.date}>{membershipTime(replacement.reviewNote.date)}</time></p>
-        <blockquote>{replacement.reviewNote.text}</blockquote>
-        <a href={candidate?.path}>Read candidate v{candidate?.number}</a>
-      </>)}
-      {reviewBase && !focusedReplacement && !policyAmendment && <><h2>Changes from v{reviewBase.number}</h2>
-        <SectionChangeCount changes={changes} />
-        {changes.length > 0 && <ul>{changes.map((item, index) => <li key={index}>{item.label} <strong className={`section-kind ${item.kind.toLowerCase()}`}>{item.kind}</strong></li>)}</ul>}
+    </DraftPanel>
+    {!focusedReplacement && <DraftPanel className="draft-review" disabled={saving} hidden={editorHidden} asSection={newDocument || strategyRevision || policyAmendment}>
+      {newDocument && <header className="draft-review-heading"><h2>Review details</h2><p>Your reviewer will see the first edition and your rationale.</p></header>}
+      {votingRules && <header className="policy-review-heading"><h2>Review handoff</h2>
+        {policyAmendment && <p>Members vote on this amendment under the cooperative policy in force for its ballot.</p>}
+      </header>}
+      {reviewBase && !policyAmendment && <><div className="draft-changes-heading">
+        <h2>Changes from v{reviewBase.number}</h2><SectionChangeCount changes={changes} />
+      </div><div className="draft-changes-links">
+        {changes.length > 0 && (draftMeasures
+          ? <DraftChangeOutline changes={changes} sectionTargets={draftMeasures.sectionTargets} openSection={(index, trigger) => {
+            selectedChange.current = { index, trigger };
+            setShowComparison(true);
+          }} />
+          : <ul>{changes.map((item, index) => <li key={index}>{item.label} <strong className={`section-kind ${item.kind.toLowerCase()}`}>{item.kind}</strong></li>)}</ul>)}
         {reviewComparisonTrigger}
+      </div>
       </>}
-      {!strategyRevision && !focusedReplacement && <>{rationaleField}{!policyAmendment && relatedRecords}</>}
-      {proposal?.submitPath && !policyAmendment && <p>{newDocument ? 'Version 1' : 'Your candidate'} will go to an authorized reviewer.</p>}
-      {error && !focusedReplacement && <p role="alert">{error}</p>}
+      {!strategyRevision && <>{rationaleField}{!policyAmendment && relatedRecords}</>}
+      {!newDocument && !strategyRevision && reviewHandoff}
+      {error && <p role="alert">{error}</p>}
       {!replacement && !formId && <button className="secondary-action" type="submit" value="draft">{saving ? 'Saving…' : 'Save draft'}</button>}
       {policyAmendment ? <div className="draft-stage-actions">
-        {!focusedReplacement && saveReview}
-        {formId && <button className="secondary-action" type="submit" value="draft">Save draft</button>}
+        {saveReview}
+        {formId && <button className="secondary-action editorial-button" type="submit" value="draft">Save draft</button>}
         {votingRules && policySandbox && <button ref={sampleTrigger} className="add-draft-section" type="button" onClick={() => setSampleView(true)}>Test draft with sample votes</button>}
-      </div> : <>{!focusedReplacement && saveReview}
+      </div> : newDocument || strategyRevision ? <div className="draft-handoff">{reviewHandoff}{saveReview}</div> : <>{saveReview}
         {votingRules && policySandbox && <button ref={sampleTrigger} className="add-draft-section" type="button" onClick={() => setSampleView(true)}>Test draft with sample votes</button>}</>}
-    </fieldset>
+    </DraftPanel>}
   </form>{votingRules && policySandbox && sampleView && <DraftVotingSandbox rules={votingRules} csrf={csrf} endpoint={policySandbox} edition={candidate?.number}
     close={() => { setSampleView(false); requestAnimationFrame(() => sampleTrigger.current?.focus()); }}
-    action={policyAmendment && proposal?.submitPath && formId && <button form={formId} className="primary-action" type="submit" value="review"
+    action={policyAmendment && proposal?.submitPath && formId && <button form={formId} className="primary-action editorial-button" type="submit" value="review"
       disabled={saving || incomplete}>Send for review</button>} />}</>;
 }
 
-function StaleRevision({ base, governing, saved, active, continueDraft }: {
-  base?: BookEdition; governing: BookEdition | null; saved?: BookEdition; active: BookSection; continueDraft: () => void;
+function DraftPanel({ className, disabled, hidden, asSection, children }: {
+  className: string; disabled: boolean; hidden: boolean; asSection: boolean; children: ReactNode;
+}) {
+  const fields = <fieldset className={asSection ? 'draft-panel-fields' : className} disabled={disabled} hidden={hidden}>{children}</fieldset>;
+  return asSection ? <section className={className} hidden={hidden}>{fields}</section> : fields;
+}
+
+function StaleRevision({ base, governing, saved, active, continueDraft, strategy }: {
+  base?: BookEdition; governing: BookEdition | null; saved?: BookEdition; active: BookSection; continueDraft: () => void; strategy: boolean;
 }) {
   const headingId = useId();
   const currentWording = governing && bookSections(governing.bodyMarkdown).find(({ heading }) => heading === active.heading)?.body;
   const savedWording = saved && bookSections(saved.bodyMarkdown).find(({ heading }) => heading === active.heading)?.body;
+  const addedByGoverning = currentWording && base && !bookSections(base.bodyMarkdown).some(({ heading }) => heading === active.heading);
   const comparePath = base && governing && `${governing.path}?${new URLSearchParams({ tab: 'changes', baseVersionId: base.id })}`;
   return <div className="stale-revision">
     <div className="draft-stage attention">
       <div><h2>{governing ? `Version ${governing.number} took effect while you were editing` : 'The governing base changed'}</h2>
-        <p>{saved ? `Your v${saved.number} draft is saved. ` : 'Your draft wording is preserved in this editor. '}
-          Review the current edition and bring forward the changes you still want to propose.</p></div>
-      <button className="primary-action" type="button" onClick={continueDraft}>
+        <p>{saved && governing ? `Your v${saved.number} draft is saved. Start from v${governing.number} and bring forward the changes you still want to propose.` :
+          `${saved ? `Your v${saved.number} draft is saved.` : 'Your draft wording is preserved in this editor.'} Review the current edition and bring forward the changes you still want to propose.`}</p></div>
+      <button className="primary-action editorial-button" type="button" onClick={continueDraft}>
         {governing ? `Start a draft from v${governing.number}` : 'Continue with the new base'} <span aria-hidden="true">→</span>
       </button>
     </div>
     <section className="draft-review stale-comparison" aria-labelledby={headingId}>
       <h2 id={headingId}>Compare before you continue</h2>
-      <dl className="stale-versions">
+      <dl className="record-facts stale-versions">
         {base && <div><dt>Original base</dt><dd><a href={base.path}>v{base.number} · Earlier edition</a></dd></div>}
-        {governing && <div><dt>Edition in force</dt><dd><a href={governing.path}>v{governing.number} · Current edition</a></dd></div>}
+        {governing && <div><dt>Edition in force</dt><dd><a href={governing.path}>v{governing.number} · Current {strategy ? 'strategy' : 'edition'}</a></dd></div>}
         {saved && <div><dt>Your saved work</dt><dd>v{saved.number} draft{base && ` · Based on v${base.number}`}</dd></div>}
       </dl>
       <div className="stale-wording">
-        <div><h3>{governing ? `What v${governing.number} changes` : 'Current version wording'}</h3><p>{currentWording || 'This section is absent from the current edition.'}</p></div>
+        <div><h3>{governing ? `What v${governing.number} ${addedByGoverning ? 'adds' : 'changes'}` : 'Current version wording'}</h3><p>{currentWording || 'This section is absent from the current edition.'}</p></div>
         <div><h3>{saved && savedWording === active.body ? `Your saved v${saved.number} wording` : 'Your draft wording'}</h3><p>{active.body}</p></div>
       </div>
       {(saved || comparePath) && <div className="draft-stage-actions stale-links">
@@ -399,18 +496,5 @@ function StaleRevision({ base, governing, saved, active, continueDraft }: {
         {base && governing && comparePath && <a href={comparePath}>Compare official v{base.number} and v{governing.number}</a>}
       </div>}
     </section>
-  </div>;
-}
-
-function TargetField({ target, unit, apply }: { target: MeasureTarget; unit?: string; apply: (target: MeasureTarget) => void }) {
-  const [proposed, setProposed] = useState(target.target);
-  const [comparison, setComparison] = useState<TargetComparison | ''>(target.comparison ?? '');
-  return <div className="target-field">
-    <label>Proposed target{unit && ` in ${unit}`}<input inputMode="decimal" value={proposed} onChange={(event) => setProposed(event.target.value)} /></label>
-    <label>Target comparison<select aria-label="Target comparison" value={comparison} onChange={(event) => setComparison(event.target.value as TargetComparison | '')}>
-      <option value="" disabled>Choose comparison</option>
-      {Object.entries(comparisonLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-    </select></label>
-    <button type="button" className="primary-action" disabled={(!comparison && proposed !== target.target) || !/^-?(0|[1-9]\d{0,17})(\.\d{1,9})?$/.test(proposed)} onClick={() => apply({ ...target, target: proposed, ...(comparison && { comparison }) })}>Apply to draft</button>
   </div>;
 }

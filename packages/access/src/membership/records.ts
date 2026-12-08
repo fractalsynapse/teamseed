@@ -10,6 +10,10 @@ export type PageInput = { cursor?: string; limit?: number };
 export type Revision = { expectedRevision: number };
 export type ReasonedRevision = Revision & { reason: string };
 
+export function activeChamberClasses(memberships: readonly { class: ChamberClass; state: MembershipState }[]) {
+  return [...new Set(memberships.filter(({ state }) => state === 'active').map(({ class: chamber }) => chamber))];
+}
+
 export const conflict = (message: string) => new OperationProblem(409, 'transition_conflict', message);
 export const invalid = (message: string) => new OperationProblem(422, 'invalid_input', message);
 

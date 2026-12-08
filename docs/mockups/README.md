@@ -69,7 +69,7 @@ Only an authorized publisher can withdraw a named public edition. In this exampl
 | Manage publication records | [Desktop](work/admin/publications/edition-management.png) · [Mobile](work/admin/publications/edition-management-mobile.png) | Identify the exact current publication and open its withdrawal review. |
 | Confirm withdrawal | [Desktop](work/admin/publications/withdraw-edition.png) · [Mobile](work/admin/publications/withdraw-edition-mobile.png) | Read the scope and required reason, and distinguish the affected public links from the official strategy. |
 | Withdrawal recorded | [Desktop](work/admin/publications/edition-withdrawn.png) · [Mobile](work/admin/publications/edition-withdrawn-mobile.png) | See the withdrawn public edition and follow the internal version still in force. |
-| Unavailable public link | [Desktop](record/supplier-onboarding/versions/ver_supplier_onboarding_4/withdrawn-link.png) · [Mobile](record/supplier-onboarding/versions/ver_supplier_onboarding_4/withdrawn-link-mobile.png) | The withdrawn edition’s exact link and the current book address use the generic 404. |
+| Unavailable public link | [Desktop](404/index.png) · [Mobile](404/mobile.png) | The withdrawn edition’s exact link and the current book address use the generic 404. |
 | Earlier permalink after withdrawal | [Desktop](record/supplier-onboarding/versions/ver_supplier_onboarding_3/earlier-link-after-withdrawal.png) · [Mobile](record/supplier-onboarding/versions/ver_supplier_onboarding_3/earlier-link-after-withdrawal-mobile.png) | An independently authorized earlier edition can still be cited by its exact URL. |
 | Decision after document withdrawal | [Desktop](record/supplier-onboarding-v4-decision/decision-after-withdrawal.png) · [Mobile](record/supplier-onboarding-v4-decision/decision-after-withdrawal-mobile.png) | Read the separately authorized decision after its link to the withdrawn public edition is removed. |
 
@@ -517,8 +517,8 @@ This set uses the Teamseed paper-and-pine palette, Space Grotesk for headlines, 
 
 | URL | Mockups | What to review |
 | --- | --- | --- |
-| `/` | [Desktop](index.png) · [Mobile](mobile.png) | Discover Platfolio and the three public benefit objectives. See how stakeholders govern the cooperative and share approved direction. Browse **Governance documents** or choose **Get involved**. |
-| `/record/individual-ownership` | [Desktop](record/individual-ownership/index.png) · [Mobile](record/individual-ownership/mobile.png) | Read the objective on decentralization and individual ownership. |
+| `/` | [Desktop](index.png) · [Mobile](mobile.png) · [Desktop governance diagram](home-governance.png) · [Mobile governance diagram](home-governance-mobile.png) | Discover Platfolio and the three public benefit objectives. The updated governance diagram shows Goals between Bylaws and Strategies. Browse **Governance documents** or choose **Get involved**. |
+| `/record/individual-ownership` | [Desktop](record/individual-ownership/published.png) · [Mobile](record/individual-ownership/published-mobile.png) | Read the objective on decentralization and individual ownership. |
 | `/record/environment-and-communities` | [Desktop](record/environment-and-communities/index.png) | Read the objective on computing that benefits the environment and communities. |
 | `/record/accessible-ai` | [Desktop](record/accessible-ai/index.png) | Read the objective on access to AI, freedom, and security. |
 | `/sign-in` | [Desktop](sign-in/index.png) · [Mobile](sign-in/mobile.png) · [Expired sign-in](sign-in/expired.png) | Customers and suppliers use Platfolio. Employees and investors use the account Fractal Synapse set up for them. |

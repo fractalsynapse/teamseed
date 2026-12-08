@@ -1,7 +1,9 @@
 ---
 import ProposalLayout from '../../../../../../../../../packages/ui/src/work/ProposalLayout.astro';
+import ProposalHeader from '../../../../../../../../../packages/ui/src/work/ProposalHeader.astro';
 import { ReceiptFacts } from '../../../../../../../../../packages/ui/src/work/BallotVote.tsx';
 import '../../../../../../../../../packages/ui/src/work/proposals.css';
+import '../../../../../../../../../packages/ui/src/work/record-facts.css';
 import type { getVoteReceipt } from '../../../../../../../../../packages/governance/src/ballot-participation.ts';
 import type { getBallot } from '../../../../../../../../../packages/governance/src/ballot-detail.ts';
 import { sitePath } from '../../../../../../../../../packages/contracts/src/site.ts';
@@ -21,36 +23,20 @@ const detail: Awaited<ReturnType<typeof getBallot>> | undefined = ballot?.ok ? a
 const ballotPath = sitePath('ballot', { ballotId });
 ---
 <ProposalLayout title="Vote receipt" displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="ballots">
-  <header slot="header" class="proposal-header proposal-directory-header">
-    <a href={ballotPath}>← Ballot</a><h1>Vote receipt</h1>
-    {detail && <p>{detail.candidate.title} · Candidate v{detail.candidate.number}</p>}
-  </header>
+  <ProposalHeader slot="header" title="Vote receipt" back={{ path: ballotPath, label: 'Ballot' }}
+    caption={detail && `${detail.candidate.title} · Candidate v${detail.candidate.number}`} />
   <section class="proposal-panel private-receipt" aria-label="Private receipt">
     <ReceiptFacts {receipt} candidate={detail?.candidate} mode={detail?.ballot.mode} candidatePath={detail?.candidate.path}
       capacity={detail?.slots.find(({ id }) => id === receipt.participationId)} />
-    {detail && <a href={ballotPath} class="secondary-action">Return to ballot <span aria-hidden="true">→</span></a>}
+    {detail && <a href={ballotPath} class="secondary-action editorial-button">Return to ballot <span aria-hidden="true">→</span></a>}
   </section>
 </ProposalLayout>
 
 <style>
-  .proposal-directory-header h1 { margin-top: 10px; }
-  .proposal-directory-header > a { display: inline-block; margin-top: 8px; font-size: .875rem; font-weight: 650; }
-  .private-receipt { max-width: 46rem; }
-  .private-receipt :global(h2) { font-size: clamp(1.35rem, 2.1vw, 1.875rem); letter-spacing: -.025em; }
-  .private-receipt :global(.vote-receipt > p) { color: var(--secondary); margin-block: 6px 16px; }
-  .private-receipt :global(dl) {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px 20px;
-    border-block: 1px solid var(--divider);
-    padding-block: 16px;
-    overflow-wrap: anywhere;
-  }
-  .private-receipt :global(dt) { color: var(--secondary); font-size: .875rem; }
-  .private-receipt :global(dd) { margin: 4px 0 0; font-weight: 650; }
-  .private-receipt > a { display: inline-flex; gap: 8px; }
+  .private-receipt { width: min(100%, 730px); margin: 0; padding: 20px 22px; border-radius: 9px; }
+  .private-receipt :global(h2) { margin: 0; font-size: clamp(23px, 2.15vw, 31px); font-weight: 650; letter-spacing: -.038em; }
+  @media (max-width: 760px) { .private-receipt { padding: 16px 15px; } }
   @media (max-width: 620px) {
-    .proposal-directory-header > a { margin-top: 14px; }
-    .private-receipt :global(dl) { grid-template-columns: minmax(0, 1fr); }
+    .private-receipt :global(.record-facts) { grid-template-columns: minmax(0, 1fr); }
   }
 </style>

@@ -3,9 +3,9 @@ import ProposalLayout from '../../../../../../../packages/ui/src/work/ProposalLa
 import GovernanceRows from '../../../../../../../packages/ui/src/work/GovernanceRows.astro';
 import CollectionPager from '../../../../../../../packages/ui/src/work/CollectionPager.astro';
 import { ballotLabels } from '../../../../../../../packages/ui/src/work/voting-labels.ts';
-import { classNames, membershipTime } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
+import { classNames, membershipDate, membershipDeadline } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
+import '../../../../../../../packages/ui/src/work/governance-directory.css';
 import '../../../../../../../packages/ui/src/work/proposals.css';
-import '../../../../../../../packages/ui/src/work/record-command.css';
 import { sitePath } from '../../../../../../../packages/contracts/src/site.ts';
 import type { listBallots } from '../../../../../../../packages/governance/src/ballot-records.ts';
 import type { getBallot } from '../../../../../../../packages/governance/src/ballot-detail.ts';
@@ -27,8 +27,10 @@ const page: Awaited<ReturnType<typeof listBallots>> = await result.json();
 const items = await Promise.all(page.items.map(async (ballot) => {
   const response = await fetchOperation(Astro.request, 'getBallot', { ballotId: ballot.id });
   const detail: Awaited<ReturnType<typeof getBallot>> | undefined = response.ok ? await response.json() : undefined;
-  const date = ballot.state === 'scheduled' ? ballot.opensAt : ballot.closesAt;
-  const time = `${{ scheduled: 'Opens', open: 'Closes', closed: 'Closed', finalized: 'Closed', cancelled: 'Scheduled close' }[ballot.state]} ${membershipTime(date)}`;
+  const time = ballot.state === 'scheduled' ? `Opens ${membershipDeadline(ballot.opensAt)}`
+    : ballot.state === 'open' ? `Closes ${membershipDeadline(ballot.closesAt)}`
+    : ballot.state === 'cancelled' ? `Scheduled close ${membershipDeadline(ballot.closesAt)}`
+    : `Closed ${membershipDate(ballot.closesAt)}`;
   const accepted = detail?.slots.find(({ receiptId }) => receiptId);
   const eligible = detail?.slots.filter(({ state }) => state === 'eligible') ?? [];
   const participation = accepted ? `Vote received · ${classNames[accepted.class]} chamber`
@@ -46,19 +48,21 @@ const sets = [{ title: 'Open for voting', selector: (state: string) => state ===
   .map(({ title, selector }) => ({ title, rows: items.filter((item) => selector(item.state)) }))
   .filter(({ rows }) => rows.length);
 ---
-<ProposalLayout title="Ballots" displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="ballots">
-  <header slot="header" class="proposal-header proposal-directory-header"><h1>Ballots</h1><p>Open a ballot to see the candidate and how your vote counts.</p></header>
-  <form action={path} class="record-command collection-filter governance-filter" aria-label="Filter ballots" data-ballot-filter>
-    <label>Ballot state<select name="state"><option value="">All ballot states</option>
-      {Object.entries(ballotLabels).map(([key, label]) => <option value={key} selected={key === state}>{label}</option>)}
-    </select></label>
-    <noscript><button class="secondary-action" type="submit">Filter</button></noscript>
-    {state && <a href={path}>Clear filters</a>}
-  </form>
-  {sets.map(({ title, rows }) => <GovernanceRows {title} items={rows} />)}
-  {!items.length && <GovernanceRows title={state ? `No ${state} ballots` : 'No ballots'} items={[]}
-    empty={state ? 'Choose another ballot state to see more results.' : 'Ballots will appear here when available.'} />}
-  <CollectionPager {path} {filter} {cursor} nextCursor={page.nextCursor} label="Ballot pages" />
+<ProposalLayout title="Ballots" intro="Open a ballot to see the candidate and how your vote counts."
+  displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="ballots">
+  <div class="governance-directory">
+    <form action={path} class="governance-list-filters" aria-label="Filter ballots" data-ballot-filter>
+      <label>Ballot state<select name="state"><option value="">All ballot states</option>
+        {Object.entries(ballotLabels).map(([key, label]) => <option value={key} selected={key === state}>{label}</option>)}
+      </select></label>
+      <noscript><button class="secondary-action" type="submit">Filter</button></noscript>
+      {state && <a href={path}>Clear filters</a>}
+    </form>
+    {sets.map(({ title, rows }) => <GovernanceRows {title} items={rows} editorial />)}
+    {!items.length && <GovernanceRows title={state ? `No ${state} ballots` : 'No ballots'} items={[]} editorial
+      empty={state ? 'Choose another ballot state to see more results.' : 'Ballots will appear here when available.'} />}
+    <CollectionPager {path} {filter} {cursor} nextCursor={page.nextCursor} label="Ballot pages" appearance="governance" />
+  </div>
 </ProposalLayout>
 
 <script>

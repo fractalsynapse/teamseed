@@ -3,8 +3,11 @@ import WorkspaceLayout from '../../../../../../../../packages/ui/src/work/Worksp
 import PublicationPreviewBody from '../../../../../../../../packages/ui/src/work/PublicationPreviewBody.astro';
 import { publicEditionLabel } from '../../../../../../../../packages/ui/src/public/public-record-labels.ts';
 import { PreviewRecovery, PublishConfirmation, PublishedConfirmation } from '../../../../../../../../packages/ui/src/work/PublicationControls.tsx';
+import { visualReferenceTime } from '../../../../../../../../packages/runtime/src/visual-reference-time.ts';
 import { membershipDate } from '../../../../../../../../packages/ui/src/work/membership-labels.ts';
+import '../../../../../../../../packages/ui/src/work/book-actions.css';
 import '../../../../../../../../packages/ui/src/work/publication-controls.css';
+import '../../../../../../../../packages/ui/src/work/publication-preview.css';
 import { sitePath } from '../../../../../../../../packages/contracts/src/site.ts';
 import { expandPath } from '../../../../../../../../packages/contracts/src/path.ts';
 import { csrfForRequest } from '../../../../../../../../packages/access/src/browser-sessions.ts';
@@ -35,7 +38,7 @@ const caption = book?.kind === 'decision' ? book.title.replace(/ v\d+ adoption$/
 const sourceTitle = [caption, edition,
   review === 'projection' && preview?.canPublish && 'Public links refreshed'].filter(Boolean).join(' · ');
 const effectiveAt = sourceDetails?.effectiveAt;
-const waiting = preview?.source.kind === 'document' && !preview.canPublish && effectiveAt && Date.parse(effectiveAt) > Date.now();
+const waiting = preview?.source.kind === 'document' && !preview.canPublish && effectiveAt && Date.parse(effectiveAt) > (visualReferenceTime()?.getTime() ?? Date.now());
 const openedSinceReview = preview?.source.kind === 'document' && !preview.canPublish && !waiting &&
   preview.blockers.some((blocker) => blocker.startsWith('This edition takes effect at '));
 const effectiveDate = waiting ? membershipDate(effectiveAt).replace(/, \d{4}$/, '') : '';
@@ -43,18 +46,19 @@ const state = expired ? 'Review again' : preview?.publication ? preview.publicSe
   : waiting ? 'Waiting for effective date' : preview?.canPublish ? preview.source.kind === 'document' ? 'In force' : 'Ready' : null;
 ---
 <WorkspaceLayout title="Publication preview" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
-  <a class="preview-back" href={root}>← Publications</a>
+  <a class="book-back" href={root}>← Publications</a>
   <header class="preview-heading">
-    <div><h1 class="publication-heading">Publication preview</h1>{sourceTitle && <p class="source-title">{sourceTitle}</p>}</div>
+    <div><h1 class="book-heading">Publication preview</h1>{sourceTitle && <p class="source-title">{sourceTitle}</p>}</div>
     {state && <span class:list={['publication-badge', { 'preview-state': !expired }]} data-state={expired || waiting ? 'waiting' : 'published'}>{state}</span>}
     {!expired && <span class="publication-badge recovery-state" data-state="waiting">Review again</span>}
   </header>
+  <div class="publication-preview-content">
   {expired ? <PreviewRecovery title="This preview expired" message="Generate a fresh preview of the exact source before publishing."
     {fresh} source={{ label: sourceTitle, path: expired.sourceDetails.path, address: expired.editionPath }}
     blocker="Preview deadline passed" />
   : preview && book ? <>
     {preview.publication ? <>
-      <PublishedConfirmation client:load record={preview.publication} origin={Astro.url.origin} />
+      <PublishedConfirmation client:load record={preview.publication} />
       <PublicationPreviewBody {preview} />
     </> : preview.canPublish ? <PublishConfirmation client:load csrf={csrfForRequest(Astro.request) ?? ''}
       endpoint={expandPath(apiEndpoint('publishEdition'), { previewId })} digest={preview.digest} {fresh}
@@ -70,7 +74,7 @@ const state = expired ? 'Review again' : preview?.publication ? preview.publicSe
         {preview.blockers.some((blocker) => !blocker.startsWith('This edition takes effect at ')) &&
           <ul>{preview.blockers.filter((blocker) => !blocker.startsWith('This edition takes effect at ')).map((blocker) => <li>{blocker}</li>)}</ul>}
       </div>
-      {waiting ? <button class="secondary-action" disabled>Publish edition</button> : <a href={fresh} class="primary-action">Create fresh preview</a>}
+      {waiting ? <button class="secondary-action editorial-button" disabled>Publish edition</button> : <a href={fresh} class="primary-action editorial-button">Create fresh preview</a>}
     </section>
     <PublicationPreviewBody {preview} />
     </>}
@@ -78,17 +82,17 @@ const state = expired ? 'Review again' : preview?.publication ? preview.publicSe
     <div><h2>This preview is unavailable</h2></div>
     <a href={root} class="secondary-action">Back to publications</a>
   </section>}
+  </div>
 </WorkspaceLayout>
 
 <style>
-  .preview-back { display: inline-flex; font-size: .875rem; font-weight: 650; }
-  .preview-heading { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-bottom: 16px; }
-  .source-title { color: var(--secondary); margin: 0; font-size: .9375rem; }
-  .recovery-state, :global(main:has(.preview-review-required)) .preview-state { display: none; }
-  :global(main:has(.preview-review-required)) .recovery-state { display: inline-flex; }
-  @media (max-width: 800px) {
-    .preview-back { margin-top: 8px; }
-    .preview-heading .publication-heading { margin-top: 17px; font-size: 2.25rem; }
-    .preview-heading { display: grid; justify-items: start; gap: 12px; }
+  .preview-heading { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 13px 20px; margin-bottom: 17px; }
+  .source-title { color: var(--secondary); margin: 8px 0 0; font-size: 16px; }
+  .preview-heading .publication-badge { display: inline-flex; align-items: center; min-height: 26px; padding: 3px 8px; font-size: 13px; font-weight: 660; }
+  .preview-heading .recovery-state, :global(main:has(.preview-review-required)) .preview-heading .preview-state { display: none; }
+  :global(main:has(.preview-review-required)) .preview-heading .recovery-state { display: inline-flex; }
+  @media (max-width: 760px) {
+    .preview-heading { margin-bottom: 13px; }
+    .source-title { font-size: 15px; }
   }
 </style>

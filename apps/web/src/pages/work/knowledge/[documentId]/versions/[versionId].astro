@@ -1,7 +1,7 @@
 ---
 import BookView from '../../../../../../../../packages/ui/src/work/BookView.astro';
 import ComparisonView from '../../../../../../../../packages/ui/src/work/ComparisonView.astro';
-import { listEditionDiscussions, loadEdition, loadEditionComparison } from '../../../../../knowledge-client.ts';
+import { listEditionDiscussions, loadEdition, loadEditionComparison, loadEditionReplacement } from '../../../../../knowledge-client.ts';
 import type { readHistory } from '../../../../../../../../packages/knowledge/src/history.ts';
 import { fetchOperation } from '../../../../../api-client.ts';
 import { publicationStart } from '../../../../../publication-client.ts';
@@ -29,6 +29,7 @@ const reports = showUpdates ? await loadProgressReports(Astro.request, Astro.url
 const measures = !showUpdates && (result.edition.measureTargets.length > 0 || comparison?.baseVersion?.measureTargets.length) && account?.capabilities.includes('progress:read')
   ? (await loadStrategyMeasures(Astro.request, result.edition.documentId)).items : undefined;
 const passageTargets = comparison ? undefined : await listEditionDiscussions(Astro.request, result.edition, account?.capabilities);
+const replacedAt = !comparison && result.edition.status === 'historical' ? await loadEditionReplacement(Astro.request, result.edition) : undefined;
 const publicationPath = publisher && result.visibility === 'organization' && result.edition.effectiveAt
   ? publicationStart({ kind: 'document', documentId: result.edition.documentId, versionId: result.edition.id }) : undefined;
 const resumeDraftPath = result.edition.status === 'draft' && account?.participantId === result.edition.authorId && account.capabilities.includes('knowledge:draft')
@@ -36,5 +37,5 @@ const resumeDraftPath = result.edition.status === 'draft' && account?.participan
 ---
 {comparison ? <ComparisonView base={comparison.baseVersion} candidate={comparison.candidateVersion} documentType={result.type} {measures} {history}
     displayName={account?.displayName} capabilities={account?.capabilities} />
-  : <BookView edition={result.edition} documentType={reportsType} current={result.current} {passageTargets} {publicationPath} {showUpdates} {reports} {measures}
+  : <BookView edition={result.edition} documentType={reportsType} current={result.current} {passageTargets} {publicationPath} {showUpdates} {reports} {measures} {replacedAt}
     exact displayName={account?.displayName} capabilities={account?.capabilities} {resumeDraftPath} />}

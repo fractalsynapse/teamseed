@@ -8,6 +8,7 @@ import { commitIntent, digestJson, type Json } from '../../runtime/src/idempoten
 import { ExpiredRecord, OperationProblem, unavailableRecord, type PublicationReviewReason } from '../../runtime/src/problem.ts';
 import { inTransaction } from '../../runtime/src/postgres.ts';
 import { appendWorkEvent } from '../../runtime/src/work-events.ts';
+import { visualReferenceTime } from '../../runtime/src/visual-reference-time.ts';
 import { type ExpiredPublicationPreview, type PreviewSourceDetails, type ProjectionInput, type PublicationCandidate, type PublicationListEntry,
   type PublicationPreview, type PublicationWithdrawalReceipt, type PublishedRecord, type PublicTarget, type SavedPublicationPreview, sourceTarget } from './editions.ts';
 import { readPublicSnapshot, reservedPublicSlugs } from './public-records.ts';
@@ -39,7 +40,7 @@ async function lockPublication(db: PoolClient, actor: Principal) {
   await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [JSON.stringify(['publication', actor.workspaceId])]);
 }
 
-async function transactionTime(db: Executor, at?: Date) {
+async function transactionTime(db: Executor, at = visualReferenceTime()) {
   if (at) return at;
   const { rows: [row] } = await db.query<{ time: Date }>('SELECT clock_timestamp() AS time');
   return row.time;

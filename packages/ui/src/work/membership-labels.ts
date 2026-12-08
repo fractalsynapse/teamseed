@@ -3,6 +3,19 @@ export const membershipStates = { pending: 'Pending admission', active: 'Active'
 export const membershipSources = { employee: 'Employee system', customer: 'Platfolio activity', supplier: 'Platfolio activity', investor: 'Teamseed admission' };
 export const sourceNames = { employee_system: 'Employee system', platfolio: 'Platfolio', investor_admission: 'Teamseed admission' };
 const timezone = 'America/New_York';
+const shortDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: timezone });
+const year = new Intl.DateTimeFormat('en-US', { year: 'numeric', timeZone: timezone });
+
+export function membershipShortDate(instant: string, relativeTo?: Date) {
+  const date = new Date(instant);
+  return relativeTo && year.format(date) !== year.format(relativeTo) ? membershipDate(instant) : shortDate.format(date);
+}
+
+export function localTimeZone() {
+  const format = new Intl.DateTimeFormat('en-US', { timeZoneName: 'longGeneric' });
+  return { name: format.formatToParts(new Date()).find(({ type }) => type === 'timeZoneName')?.value ?? '',
+    eastern: format.resolvedOptions().timeZone === timezone };
+}
 
 export function membershipDate(instant: string) {
   return new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: timezone }).format(new Date(instant));
@@ -10,4 +23,9 @@ export function membershipDate(instant: string) {
 
 export function membershipTime(instant: string) {
   return `${new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: timezone }).format(new Date(instant))} ET`;
+}
+
+export function membershipDeadline(instant: string, separator = ' at ') {
+  const time = new Intl.DateTimeFormat('en-US', { timeStyle: 'short', timeZone: timezone }).format(new Date(instant));
+  return `${membershipDate(instant)}${separator}${time.replace('AM', 'a.m.').replace('PM', 'p.m.')} ET`;
 }

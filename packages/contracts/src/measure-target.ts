@@ -5,7 +5,11 @@ export type MeasureTarget = { measureId: string; target: string; comparison?: Ta
 
 export const comparisonSymbols = { at_most: '≤', at_least: '≥', equal_to: '=' } as const;
 export const comparisonLabels = { at_most: 'At most', at_least: 'At least', equal_to: 'Equal to' } as const;
-export const measureValue = (value: string, unit?: string) => unit ? `${value}${unit === '%' ? '' : ' '}${unit}` : value;
+export function measureValue(value: string, unit?: string) {
+  if (!unit) return value;
+  const label = unit === 'business days' && Number(value) === 1 ? 'business day' : unit;
+  return `${value}${label === '%' ? '' : ' '}${label}`;
+}
 export function targetText(value: string, comparison?: TargetComparison | null, unit?: string) {
   return [comparison && comparisonSymbols[comparison], measureValue(value, unit)].filter(Boolean).join(' ');
 }

@@ -2,9 +2,11 @@
 import WorkspaceLayout from '../../../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
 import { RecordCommand } from '../../../../../../../../packages/ui/src/work/RecordCommand';
 import { impactLabels, providerLabels, recoveryDecisions } from '../../../../../../../../packages/ui/src/work/recovery-labels.ts';
-import { classNames, membershipStates, membershipTime } from '../../../../../../../../packages/ui/src/work/membership-labels.ts';
+import { classNames, membershipDeadline, membershipStates, membershipTime } from '../../../../../../../../packages/ui/src/work/membership-labels.ts';
 import '../../../../../../../../packages/ui/src/work/record-command.css';
 import '../../../../../../../../packages/ui/src/work/recovery-panel.css';
+import '../../../../../../../../packages/ui/src/work/book-actions.css';
+import { visualReferenceTime } from '../../../../../../../../packages/runtime/src/visual-reference-time.ts';
 import { expandPath } from '../../../../../../../../packages/contracts/src/path.ts';
 import { sitePath } from '../../../../../../../../packages/contracts/src/site.ts';
 import { participantName } from '../../../../../../../../packages/access/src/local-accounts.ts';
@@ -26,16 +28,14 @@ const states = { present: 'Records present', none: 'No records found', unavailab
 const status = { proof_required: 'Account reconciliation needs verification', review_ready: 'Both accounts are verified', resolved: 'Disposition recorded' };
 const awaitingProof = recovery.state === 'proof_required';
 const identities = [...recovery.proofs].sort((a, b) => Number(a.provider !== 'teamseed') - Number(b.provider !== 'teamseed'));
-const reviewedAt = Date.now();
+const reviewedAt = visualReferenceTime()?.getTime() ?? Date.now();
 const proofHeadings = { teamseed: 'Existing Teamseed account', platfolio: 'Platfolio-linked account under review' };
 const capacity = { individual: 'Individual membership', authorized_representative: 'Authorized representative', affiliation_only: 'Verified affiliation only' };
-const impactChecklist = [
-  'Membership and representation by chamber', 'Existing private receipts and ballot eligibility snapshots', 'Authority grants and document ownership',
-];
 ---
 <WorkspaceLayout title="Identity recovery review" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
-  {!awaitingProof && <a class="review-back" href={sitePath('admin-identity')}>← Identity connections</a>}
-  <h1 class="recovery-title">{awaitingProof ? 'Identity connections' : 'Identity recovery review'}</h1>
+  {!awaitingProof && <a class="book-back" href={sitePath('admin-identity')}>← Identity connections</a>}
+  <h1 class="book-heading">{awaitingProof ? 'Identity connections' : 'Identity recovery review'}</h1>
+  <div class="review-content">
   <section class:list={['recovery-summary', { attention: awaitingProof }]} aria-label={status[recovery.state]}>
     <div><h2>{status[recovery.state]}</h2>
       {recovery.disposition ? <>
@@ -56,8 +56,8 @@ const impactChecklist = [
         {proof.accountSummary?.holdings?.map((holding) => <p class="verified-holding">
           {holding.organizationName && `${holding.organizationName} · `}{classNames[holding.class]} · {membershipStates[holding.state]} · {capacity[holding.capacity]}
         </p>)}
-        {proof.verifiedAt ? <p>Verified <time datetime={proof.verifiedAt}>{membershipTime(proof.verifiedAt)}</time>
-          {proof.expiresAt && <> · Expires <time datetime={proof.expiresAt}>{membershipTime(proof.expiresAt)}</time></>}</p>
+        {proof.verifiedAt ? <p>Verified <time datetime={proof.verifiedAt}>{membershipDeadline(proof.verifiedAt)}</time>
+          {proof.expiresAt && <> · Expires <time datetime={proof.expiresAt}>{membershipDeadline(proof.expiresAt)}</time></>}</p>
           : <p>Confirm the person’s control through {providerLabels[proof.provider]}.</p>}</div>
       <span class:list={['proof-status', { verified: proof.verifiedAt && !expired }]}>
         {expired ? 'Proof expired' : proof.verifiedAt ? 'Proof recorded' : 'Proof pending'}</span>
@@ -66,7 +66,7 @@ const impactChecklist = [
   </section>
   <section class="recovery-panel verification">
     <h2>{awaitingProof ? 'Records to check before resolving' : 'Records to check'}</h2>
-    {awaitingProof ? <ul class="impact-checklist">{impactChecklist.map((label) => <li>{label}</li>)}</ul>
+    {awaitingProof ? <ul class="impact-checklist">{recovery.impacts.map(({ kind }) => <li>{impactLabels[kind]}</li>)}</ul>
       : <dl>{recovery.impacts.map(({ kind, state }) => <div><dt>{impactLabels[kind]}</dt><dd>{states[state]}</dd></div>)}</dl>}
     {recovery.state === 'review_ready' && <RecordCommand client:load endpoint={expandPath(apiEndpoint('recordIdentityRecoveryDisposition'), { recoveryId })}
       csrf={csrf} next={recovery.path} input={{ expectedRevision: recovery.revision }}
@@ -75,21 +75,31 @@ const impactChecklist = [
         { name: 'reason', label: 'Reason for disposition', kind: 'textarea' }]}
       actions={Object.entries(recoveryDecisions).map(([decision, label]) => ({ label, input: { decision } }))} />}
   </section>
+  </div>
 </WorkspaceLayout>
 
 <style>
-  :global(.workspace main:has(> .recovery-title)) { padding-top: clamp(23px, 2.2vw, 32px); }
-  .review-back { display: inline-block; font-size: .875rem; font-weight: 650; margin-bottom: 12px; }
-  .recovery-title { font-size: clamp(2rem, 9vw, 2.2rem); line-height: 1.14; margin: 0 0 16px; }
-  .recovery-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; border-radius: 8px; padding: clamp(15px, 1.5vw, 18px) clamp(15px, 1.7vw, 21px); background: var(--positive-tint); }
+  .review-content { display: grid; gap: 15px; margin-top: 17px; }
+  .recovery-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; border-radius: 6px; padding: 17px 21px; background: var(--positive-tint); }
   .recovery-summary.attention { background: var(--attention-tint); }
-  .recovery-summary h2, .verification h2 { margin: 0; font: 650 clamp(1.35rem, 2.05vw, 1.9rem)/1.15 var(--heading-font); letter-spacing: -.035em; }
-  .recovery-summary p, .proof-row p { margin: 5px 0 0; color: var(--secondary); font-size: .9375rem; }
-  .proof-row .verified-holding { color: var(--text); }
-  .verification { padding: clamp(15px, 1.7vw, 23px); }
+  .recovery-summary h2, .verification h2 { margin: 0; font-weight: 650; letter-spacing: -.038em; }
+  .recovery-summary h2 { font-size: clamp(22px, 2vw, 28px); }
+  .verification h2 { font-size: clamp(23px, 2.15vw, 31px); }
+  .recovery-summary p { margin: 6px 0 0; color: var(--secondary); }
+  .proof-row p { margin: 3px 0 0; color: var(--secondary); font-size: 14px; }
+  .proof-row > div { min-width: 0; }
+  .proof-row strong { font-weight: 680; }
+  .verification { margin: 0; padding: 20px 22px; border-radius: 9px; }
+  .verification ul:not(.impact-checklist) { margin: 13px 0 0; }
+  .verification .proof-row { gap: 10px 20px; padding-block: 11px; }
+  .verification .proof-status, .recovery-summary .proof-status { display: inline-flex; align-items: center; min-height: 26px; padding: 3px 8px; font-size: 13px; font-weight: 660; }
   .verification .proof-row:last-child { padding-bottom: 0; }
-  .impact-checklist { list-style: disc; padding-inline-start: 22px; font-size: .9375rem; }
+  .impact-checklist { list-style: disc; margin: 13px 0 0; padding-inline-start: 22px; }
   .impact-checklist li { padding: 0; border: 0; }
   .verification :global(.record-command) { margin-top: 15px; }
-  @media (min-width: 760px) { .recovery-title { font-size: clamp(2.4rem, 4.4vw, 3.5rem); } }
+  @media (max-width: 760px) {
+    .review-content { margin-top: 13px; }
+    .recovery-summary { padding: 15px; flex-wrap: wrap; }
+    .verification { padding: 16px 15px; }
+  }
 </style>

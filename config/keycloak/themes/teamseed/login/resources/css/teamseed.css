@@ -113,17 +113,14 @@ body:has(.teamseed-provider) .pf-v5-c-login__main-body {
 #kc-reset-password-form .pf-v5-c-form__label-required { display: none; }
 #kc-reset-password-form, #kc-passwd-update-form { --pf-v5-c-form--GridGap: 12px; row-gap: 12px; }
 .teamseed-provider-name { display: inline-flex; align-items: center; gap: 8px; font-size: 1rem; font-weight: 750; }
-.teamseed-provider-name i {
-  width: 25px;
-  height: 25px;
-  background:
-    radial-gradient(circle at 25% 25%, #245843 24%, transparent 26%),
-    radial-gradient(circle at 75% 25%, #245843 24%, transparent 26%),
-    radial-gradient(circle at 25% 75%, #245843 24%, transparent 26%),
-    radial-gradient(circle at 75% 75%, #245843 24%, transparent 26%);
-}
+.teamseed-masthead .teamseed-provider-name { color: inherit; text-decoration: none; }
+.teamseed-mark { display: grid; width: 25px; height: 25px; grid-template: repeat(2, 1fr) / repeat(2, 1fr); gap: 2px; color: var(--provider-primary); }
+.teamseed-mark i { background: currentColor; border-radius: 100% 100% 20% 100%; }
+.teamseed-mark i:nth-child(2) { transform: rotate(90deg); }
+.teamseed-mark i:nth-child(3) { transform: rotate(-90deg); }
+.teamseed-mark i:nth-child(4) { transform: rotate(180deg); }
 .teamseed-provider .teamseed-intro { color: #4f6258; margin: 0 0 22px; font-size: .9375rem; line-height: 1.55; }
-.teamseed-provider .teamseed-error { background: #f8e4e7; color: #8f2b37; border-radius: 6px; padding: 12px; margin-bottom: 18px; }
+.teamseed-provider .teamseed-error { background: #fbe8e9; color: #8f2b37; border-radius: 6px; padding: 12px 14px; margin: 0 0 18px; font-size: 14px; }
 .teamseed-provider .teamseed-help { border-top: 1px solid var(--provider-divider); margin: 22px 0 0; padding: 14px 0 0; }
 .teamseed-help a { text-decoration: underline; text-underline-offset: 3px; }
 .teamseed-provider .pf-v5-c-button.pf-m-primary { min-height: 44px; background: var(--provider-primary); font-weight: 650; }
@@ -150,7 +147,6 @@ body:has(.teamseed-provider) .pf-v5-c-login__main-body {
   body:has(.teamseed-provider) .pf-v5-c-login { padding-inline: 18px; }
   #kc-header { min-height: 58px; }
   body:has(.teamseed-provider #kc-form-login) .pf-v5-c-login__container { gap: 34px; }
-  body:has(.teamseed-provider:not([data-platfolio]) #kc-form-login) #kc-page-title { max-width: min(100%, 17rem); font-size: 2rem; }
 }
 
 @media (max-width: 360px) {

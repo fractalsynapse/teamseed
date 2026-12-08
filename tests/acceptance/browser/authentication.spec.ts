@@ -42,7 +42,7 @@ test('password recovery shows native reset, check-email and new-password screens
   const issuer = new URL(page.url()).origin;
   await page.getByRole('button', { name: 'Send reset link' }).click();
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
-  await expect(page.getByText('If the address matches an account', { exact: false })).toBeVisible();
+  await expect(page.getByText('If the address matches a Teamseed account, we’ll send a password reset link.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'try entering your address again' })).toBeVisible();
   const message = await messageArrives(request, email, /reset password/i, issuedAt);
   const { Text } = await (await request.get(message)).json() as { Text: string };

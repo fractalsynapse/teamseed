@@ -12,11 +12,12 @@
     "build": "npm run check:contracts && astro build",
     "start": "node scripts/start.ts",
     "audit": "sh scripts/audit.sh",
-    "test": "npm run check:contracts && npm run check:types && npm run check:source && npm run test:unit",
+    "test": "npm run check:contracts && npm run check:types && npm run check:source && npm run test:unit && npm run test:visual-gate",
     "test:acceptance:http": "node --test tests/acceptance/*.test.ts",
     "test:acceptance:browser": "playwright test",
     "check:source": "node scripts/check-source-size.mjs",
     "check:types": "tsc -p tsconfig.json",
+    "test:visual-gate": "node --test tests/visual/gate.test.mjs",
     "test:unit": "node --test packages/*/tests/*.unit.test.ts",
     "test:integration": "node --test packages/*/tests/*.integration.test.ts"
   },
@@ -50,6 +51,7 @@
     "@types/pg": "8.23.1",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "sharp": "0.35.6",
     "typescript": "7.0.2"
   }
 }

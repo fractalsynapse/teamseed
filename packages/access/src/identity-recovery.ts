@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
+import { visualReferenceTime } from '../../runtime/src/visual-reference-time.ts';
 import { sitePath } from '../../contracts/src/site.ts';
 import { ballotParticipationPresent } from '../../governance/src/ballot-records.ts';
 import { commitIntent } from '../../runtime/src/idempotency.ts';
@@ -22,6 +23,7 @@ type Kind = typeof recoveryKinds[number];
 type Impact = { kind: Kind; state: 'present' | 'none' | 'unavailable' };
 type State = 'proof_required' | 'review_ready' | 'resolved';
 const proofLifetime = 15 * 60_000;
+const recoveryTime = () => visualReferenceTime() ?? new Date();
 
 function isFresh(proof: ProofRow, now: Date) {
   return !proof.revoked_at && proof.verified_at !== null && proof.verified_at <= now && proof.expires_at !== null && proof.expires_at > now;
@@ -88,7 +90,7 @@ async function impactsFor(db: Executor, workspace: string, record: CaseRow): Pro
   return recoveryKinds.map((kind, index) => ({ kind, state: values[index] ? 'present' : 'none' }));
 }
 
-export async function accountRecoveries(db: Executor, actor: Principal, now = new Date()) {
+export async function accountRecoveries(db: Executor, actor: Principal, now = recoveryTime()) {
   const { rows } = await db.query<CaseRow>(`SELECT * FROM identity_recovery_cases WHERE workspace_id = $1
     AND $2 IN (participant_a, participant_b) ORDER BY id`, [actor.workspaceId, actor.id]);
   return Promise.all(rows.map(async (record) => {
@@ -106,7 +108,7 @@ export async function mayProveRecovery(db: Executor, actor: Principal, id: strin
   }
 }
 
-export async function recordRecoveryProof(pool: Pool, actor: Principal, id: string, provider: IdentityProvider, issuer: string, claims: IdentityProof, now = new Date()) {
+export async function recordRecoveryProof(pool: Pool, actor: Principal, id: string, provider: IdentityProvider, issuer: string, claims: IdentityProof, now = recoveryTime()) {
   const subject = verifiedSubject(provider, claims);
   if (!subject) return false;
   return inTransaction(pool, async (transaction) => {
@@ -153,12 +155,12 @@ async function projectCase(db: Executor, workspace: string, record: CaseRow, now
     path: sitePath('admin-identity-recovery', { recoveryId: record.id }) };
 }
 
-export async function getIdentityRecovery(db: Executor, actor: Principal, id: string, now = new Date()) {
+export async function getIdentityRecovery(db: Executor, actor: Principal, id: string, now = recoveryTime()) {
   if (actor.kind !== 'human' || !scopedCapability(actor, 'identity:admin', null)) throw unavailableRecord();
   return projectCase(db, actor.workspaceId, await caseById(db, actor.workspaceId, id), now, actor);
 }
 
-export async function listIdentityRecoveries(db: Executor, actor: Principal, input: PageInput, now = new Date()) {
+export async function listIdentityRecoveries(db: Executor, actor: Principal, input: PageInput, now = recoveryTime()) {
   return membershipPage(db, actor, input, ['identity-recoveries'], async (after, limit) => {
     const { rows } = await db.query<CaseRow>(`SELECT * FROM identity_recovery_cases
       WHERE workspace_id = $1 AND id COLLATE "C" > $2 ORDER BY id COLLATE "C" LIMIT $3`, [actor.workspaceId, after, limit]);
@@ -168,7 +170,7 @@ export async function listIdentityRecoveries(db: Executor, actor: Principal, inp
 
 type Resolution = { expectedRevision: number; decision: Choice; reason: string; reviewedCategories: Kind[] };
 
-export async function resolveIdentityRecovery(pool: Pool, actor: Principal, id: string, input: Resolution, key: string, now = new Date()) {
+export async function resolveIdentityRecovery(pool: Pool, actor: Principal, id: string, input: Resolution, key: string, now = recoveryTime()) {
   const reviewed = [...input.reviewedCategories].sort();
   if (reviewed.length !== recoveryKinds.length || recoveryKinds.some((kind) => !reviewed.includes(kind))) throw invalid('Review every affected category.');
   const reason = requireReason(input.reason);

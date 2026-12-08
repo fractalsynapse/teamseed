@@ -3,20 +3,19 @@ import MeasureStatus from './MeasureStatus.astro';
 import { measureValue, targetText } from '../../../contracts/src/measure-target.ts';
 import type { Measure } from '../../../progress/src/measures.ts';
 import { observationPath } from '../../../contracts/src/observation-links.ts';
-import { membershipDate } from './membership-labels.ts';
+import { membershipDate, membershipShortDate } from './membership-labels.ts';
 interface Props { items: Measure[]; showStrategy?: boolean }
 const { items, showStrategy = true } = Astro.props;
-const shortDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'America/New_York' });
 ---
-{items.length ? <ul class="progress-rows">
+{items.length ? <ul class="progress-rows measure-rows">
   {items.map((measure) => <li class="progress-row">
     <div class="measure-name">
-      <a href={measure.path}><strong>{measure.title}</strong></a>
+      <h3><a href={measure.path}>{measure.title}</a></h3>
       {(showStrategy || measure.reportingSourceLabel) && <p>{[showStrategy && measure.strategyTitle, measure.reportingSourceLabel].filter(Boolean).join(' · ')}</p>}
     </div>
     <dl class="progress-facts">
       <div><dt>Latest reported</dt><dd>{measure.latestObservation
-        ? <a href={observationPath(measure.id, measure.latestObservation.id)}>{measureValue(measure.latestObservation.value, measure.latestObservation.unit)} · <time datetime={measure.latestObservation.observedAt} title={membershipDate(measure.latestObservation.observedAt)}>{shortDate.format(new Date(measure.latestObservation.observedAt))}</time></a>
+        ? <a href={observationPath(measure.id, measure.latestObservation.id)}>{measureValue(measure.latestObservation.value, measure.latestObservation.unit)} · <time datetime={measure.latestObservation.observedAt} title={membershipDate(measure.latestObservation.observedAt)}>{membershipShortDate(measure.latestObservation.observedAt)}</time></a>
         : 'First report pending'}</dd></div>
       <div><dt>Current target</dt><dd>{measure.target === null ? 'Target pending' : targetText(measure.target, measure.targetComparison, measure.unit)}</dd></div>
     </dl>
@@ -25,12 +24,19 @@ const shortDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numer
 </ul> : <p>No measures in this view.</p>}
 
 <style>
-  .progress-row { grid-template-columns: minmax(0, 1.6fr) minmax(0, 2fr) minmax(6rem, auto); }
-  .measure-name p { color: var(--secondary); margin: 4px 0 0; font-size: .875rem; }
-  .measure-result { text-align: end; }
-  @media (max-width: 720px) {
-    .progress-row { grid-template-columns: 1fr; gap: 8px; }
-    .measure-result { text-align: start; }
-    .progress-facts { grid-template-columns: 1fr 1fr; }
+  .measure-rows { margin: 0; }
+  .measure-rows .progress-row { grid-template-columns: minmax(0, 1.6fr) repeat(2, minmax(0, 1fr)) auto; gap: 8px 16px; padding-block: 12px; }
+  h3 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -.038em; overflow-wrap: anywhere; }
+  .measure-rows a { text-underline-offset: 4px; }
+  .measure-name p { color: var(--secondary); margin: 3px 0 0; font-size: 14px; }
+  .progress-facts { grid-column: span 2; grid-template-columns: subgrid; column-gap: normal; }
+  .progress-facts dt { display: inline; font-size: 13px; }
+  .progress-facts dd { margin: 3px 0 0; font-size: 14px; }
+  .measure-result { align-self: center; }
+  .measure-result :global(.measure-status) { display: inline-flex; align-items: center; min-height: 26px; padding: 3px 8px; font-weight: 660; }
+  @media (max-width: 760px) {
+    .measure-rows .progress-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .measure-name, .measure-result { grid-column: 1 / -1; }
+    .measure-result { justify-self: start; }
   }
 </style>

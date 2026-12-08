@@ -8,6 +8,9 @@
   position: absolute; right: 14px; bottom: 19px; width: 7px; height: 7px; border-right: 2px solid; border-bottom: 2px solid;
   transform: rotate(45deg); content: '';
 }
+.named-picker-trigger[data-appearance='select']::after { content: none; }
+.named-picker-value { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.named-picker-indicator { position: absolute; inset-inline-end: 4px; inset-block-end: 18px; }
 .named-picker-panel {
   position: absolute; inset: calc(100% + 5px) 0 auto; z-index: 5; min-width: min(18rem, 82vw);
   background: var(--surface); border: 1px solid var(--control-border); border-radius: 6px; padding: 8px;

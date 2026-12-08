@@ -6,7 +6,8 @@
 <#assign resetSent = message?has_content && message.type == "success" && message.summary == msg("emailSentMessage")>
 <#assign expired = theme.managed && message?has_content && message.summary == msg("expiredActionTokenSessionExistsMessage")>
 <#if resetSent>
-  <@theme.page title="Check your email" intro="If the address matches an account, we’ll send a password reset link." displayMessage=false mailIcon=true>
+  <#assign accountName = theme.managed?then("Teamseed", "Platfolio")>
+  <@theme.page title="Check your email" intro="If the address matches a " + accountName + " account, we’ll send a password reset link." displayMessage=false mailIcon=true>
     <@theme.action href=url.loginRestartFlowUrl label="Back to sign in" arrow=false />
     <p class="teamseed-help">If the email doesn’t arrive, check spam or
       <a href="${url.loginResetCredentialsUrl}">try entering your address again</a>.
@@ -19,11 +20,12 @@
   <#assign intro = theme.managed?then("Sign in with the account Fractal Synapse set up for you.", "Use your Platfolio account to continue to Teamseed.")>
   <#assign invalidCredentials = messagesPerField.existsError("username", "password")>
   <@theme.page title=title intro=intro displayMessage=!invalidCredentials>
-    <#if invalidCredentials>
-      <p class="teamseed-error" role="alert">${messagesPerField.getFirstError("username", "password")} Try again or reset your password.</p>
-    </#if>
     <#if realm.password>
-      <form id="kc-form-login" class="${properties.kcFormClass!}" action="${url.loginAction}" method="post" onsubmit="login.disabled = true; return true;">
+      <form id="kc-form-login" class="${properties.kcFormClass!}" action="${url.loginAction}" method="post" onsubmit="login.disabled = true; return true;"
+        <#if invalidCredentials>aria-describedby="credential-error"</#if>>
+        <#if invalidCredentials>
+          <p id="credential-error" class="teamseed-error" role="alert">${messagesPerField.getFirstError("username", "password")} Try again or reset your password.</p>
+        </#if>
         <#if !usernameHidden??>
           <#assign label = realm.loginWithEmailAllowed?then(realm.registrationEmailAsUsername?then(msg("email"), msg("usernameOrEmail")), msg("username"))>
           <@field.input name="username" label=label error="" value=login.username!'' autofocus=false

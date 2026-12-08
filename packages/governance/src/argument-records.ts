@@ -1,9 +1,9 @@
 import type { Principal } from '../../access/src/principal.ts';
 import { selectRecordAuthority } from '../../access/src/agent-grants.ts';
 import { scopedCapability } from '../../access/src/authority.ts';
-import { localAccounts, participantName } from '../../access/src/local-accounts.ts';
+import { participantName, participantsNamed } from '../../access/src/local-accounts.ts';
 import { accountMemberships } from '../../access/src/membership/memberships.ts';
-import { membershipPage, scopedPageCursor, type ChamberClass, type PageInput } from '../../access/src/membership/records.ts';
+import { activeChamberClasses, membershipPage, scopedPageCursor, type ChamberClass, type PageInput } from '../../access/src/membership/records.ts';
 import { proposalDiscussionPath } from '../../contracts/src/site.ts';
 import { readBooks, type BookSnapshot, type DocumentLink } from '../../knowledge/src/books.ts';
 import type { PassageAnchor } from '../../knowledge/src/reader-markdown.ts';
@@ -45,8 +45,7 @@ export async function argumentById(db: Executor, proposalId: string, argumentId:
 }
 
 export async function activeArgumentMember(db: Executor, actor: Principal) {
-  const active = actor.kind === 'human' ? (await accountMemberships(db, actor)).filter(({ state }) => state === 'active') : [];
-  const classes = [...new Set(active.map((record) => record.class))];
+  const classes = actor.kind === 'human' ? activeChamberClasses(await accountMemberships(db, actor)) : [];
   return classes.length ? { authorClass: classes.length === 1 ? classes[0] : null } : undefined;
 }
 
@@ -155,8 +154,7 @@ export async function listArguments(db: Executor, actor: Principal, proposalId: 
     AND discussion_opened_at IS NOT NULL`, [proposalId, candidate]);
   if (!rowCount) throw unavailableRecord();
   const query = input.q?.trim().toLocaleLowerCase('en-US') || null;
-  const authors = query ? Object.values(localAccounts).filter(({ displayName }) => displayName.toLocaleLowerCase('en-US').includes(query))
-    .map(({ username }) => username) : [];
+  const authors = query ? participantsNamed(query) : [];
   const sourceIds = input.sectionId ? (await discussionSources(db, actor, book.id, candidate)).map(({ id }) => id) : [];
   const { limit, cursor } = await scopedPageCursor<ArgumentCursor>(db, actor, input,
     ['ranked-arguments', proposalId, candidate, moderator, actor.grants ?? [], input.position ?? null, query, input.sectionId ?? null, sourceIds]);
@@ -164,7 +162,7 @@ export async function listArguments(db: Executor, actor: Principal, proposalId: 
   const { rows: results } = await db.query<ArgumentRow & { support_count: number; oppose_count: number }>(
     `WITH filtered AS (${argumentSelect()} WHERE a.proposal_id = $1 AND a.candidate_version_id = $2
       AND ($3::boolean OR a.visibility = 'visible')
-      AND ($5::text IS NULL OR strpos(lower(r.title || E'\\n' || r.body_markdown || E'\\n' || a.author_id), $5) > 0
+      AND ($5::text IS NULL OR strpos(lower(r.title || E'\\n' || r.body_markdown), $5) > 0
         OR (a.visibility = 'visible' AND a.author_id = ANY($6::text[])))
       AND ($7::text IS NULL OR (a.anchor ->> 'versionId' = ANY($8::text[]) AND a.anchor ->> 'sectionId' = $7))),
     counts AS (SELECT

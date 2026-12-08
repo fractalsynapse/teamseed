@@ -1,7 +1,7 @@
 import type { createBrowserSessions } from './browser-sessions.ts';
 import type { LocalIdentity } from './local-identity.ts';
 import type { LocalConfig } from '../../runtime/src/local-config.ts';
-import { localAccounts } from './local-accounts.ts';
+import { localAccounts, sandboxTeamIds } from './local-accounts.ts';
 import type { Pool } from 'pg';
 import { accountMemberships } from './membership/memberships.ts';
 import { effectiveAuthority } from './authority.ts';
@@ -32,7 +32,7 @@ export function createSandboxPrincipals(config: LocalConfig, identity: LocalIden
     capabilities.push('proposals:read', 'arguments:read', 'arguments:post', 'chambers:read', 'ballots:read', 'ballots:cast', 'decisions:read', 'progress:read');
     if (account.chamber === 'employee') capabilities.push('knowledge:draft', 'proposals:draft', 'proposals:submit', 'proposals:read_review', 'progress:update');
     if (id === 'governance-operator') capabilities.push('membership:admin', 'authority:admin', 'identity:admin', 'proposals:review', 'arguments:moderate', 'audit:read', 'policies:read', 'policies:evaluate', 'ballots:manage', 'ballots:finalize', 'publication:manage', 'publication:withdraw', 'progress:manage');
-    return { id, kind: 'human', workspaceId, teamIds: account.teamIds, capabilities };
+    return { id, kind: 'human', workspaceId, teamIds: sandboxTeamIds(account), capabilities };
   }
 
   async function resolveHuman(id: string) {

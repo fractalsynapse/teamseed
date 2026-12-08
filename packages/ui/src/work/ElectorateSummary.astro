@@ -1,21 +1,30 @@
 ---
 import type { projectElectorate } from '../../../governance/src/electorate.ts';
-import { classNames, membershipTime } from './membership-labels.ts';
+import { classNames, membershipDeadline, membershipTime } from './membership-labels.ts';
 
-interface Props { electorate: ReturnType<typeof projectElectorate> }
-const { electorate } = Astro.props;
+interface Props { electorate: ReturnType<typeof projectElectorate>; editorial?: boolean }
+const { electorate, editorial } = Astro.props;
 const projected = electorate.status === 'projected';
+const summary = projected || editorial;
+const previewOrder = ['supplier', 'customer', 'employee', 'investor'];
+const classes = summary ? [...electorate.classes].sort((left, right) =>
+  previewOrder.indexOf(left.class) - previewOrder.indexOf(right.class)) : electorate.classes;
 ---
-<section class="proposal-panel" aria-label={projected ? 'Electorate preview' : 'Frozen electorate'}>
+<section class:list={['proposal-panel', { summary }]} aria-label={projected ? 'Electorate preview' : 'Frozen electorate'}>
   <h2>{projected ? 'Electorate preview' : 'Frozen electorate'}</h2>
-  <p>{projected ? 'Estimated from verified membership. Slots and weights freeze when voting opens.' : 'Eligible slots and weights at ballot opening.'}</p>
+  <p title={projected ? membershipTime(electorate.asOf) : undefined}>{projected
+    ? 'Estimated from current eligibility. Teamseed freezes slots and weights when voting opens.' : editorial
+      ? <>Eligibility and weights recorded when voting opened on <time datetime={electorate.asOf}>{membershipDeadline(electorate.asOf)}</time>.</>
+      : 'Eligible slots and weights at ballot opening.'}</p>
   <dl>
-    {electorate.classes.map((entry) => <div>
+    {classes.map((entry) => <div>
       <dt>{classNames[entry.class]}</dt>
-      <dd>{entry.eligibleSlots} {entry.eligibleSlots === 1 ? 'eligible slot' : 'eligible slots'} · {entry.eligibleWeight} total weight</dd>
+      <dd title={summary ? `${entry.eligibleWeight} total weight` : undefined}>{entry.eligibleSlots} {entry.eligibleSlots === 1 ? 'eligible slot' : 'eligible slots'}
+        {!summary && ` · ${entry.eligibleWeight} total weight`}</dd>
     </div>)}
   </dl>
-  <time datetime={electorate.asOf}>{membershipTime(electorate.asOf)}</time>
+  {summary ? <p class="capacity-note">A member eligible in several chambers chooses one capacity for this ballot.</p>
+    : <time datetime={electorate.asOf}>{membershipTime(electorate.asOf)}</time>}
 </section>
 <style>
   h2 { margin: 0; }
@@ -23,4 +32,10 @@ const projected = electorate.status === 'projected';
   dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; border-top: 1px solid var(--divider); padding: 10px 0; }
   dt { font-weight: 650; }
   dd { margin: 0; }
+  .summary p { margin: 6px 0 0; }
+  .summary dl { margin-block: 13px 0; }
+  .summary dl > div { padding-block: 7px; }
+  .summary dt { font-weight: 700; }
+  .summary dd { color: var(--secondary); }
+  .summary .capacity-note { margin: 8px 0; font-size: 14px; }
 </style>

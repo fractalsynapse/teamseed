@@ -35,13 +35,13 @@ if (account.capabilities.includes('membership:admin')) {
   <h1 class="admin-index-title">Administration</h1>
   <p class="summary">Manage memberships, access, and governance operations.</p>
   {pending && <div class="admission-priority">
-    <ParticipationPriority title="Investor admission to review" path={sitePath('admin-member', { membershipId: pending.id })} action="Review membership" arrow>
+    <ParticipationPriority title="Investor admission to review" path={sitePath('admin-member', { membershipId: pending.id })} action="Review membership" layout="callout" arrow>
       <p>{pending.holderDisplayName} · Pending admission</p>
     </ParticipationPriority>
   </div>}
   <nav aria-label="Cooperative administration">
     <ul>{visible.map(({ title, id, caption }) => <li>
-      <a href={sitePath(id)}>{title} <span aria-hidden="true">→</span></a>
+      <h2><a href={sitePath(id)}>{title} <span aria-hidden="true">→</span></a></h2>
       <p>{caption}</p>
       {id === 'admin-publications' && <a class="publication-management" href={`${sitePath(id)}?manage=1`}>Manage publication records</a>}
     </li>)}</ul>
@@ -49,20 +49,17 @@ if (account.capabilities.includes('membership:admin')) {
 </WorkspaceLayout>
 
 <style>
-  :global(.workspace main:has(> .admin-index-title)) { padding-top: clamp(18px, 2.15vw, 32px); }
-  .admin-index-title { margin-top: 0; font-size: clamp(2.3rem, 4.3vw, 3.8rem); line-height: 1.14; }
-  .summary, li p { color: var(--secondary); line-height: 1.5; }
-  .summary { margin: 0 0 16px; }
-  .admission-priority { margin-bottom: 20px; }
-  ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 28px; margin: 0; padding: 0; list-style: none; }
-  li { border-top: 1px solid var(--divider); padding-block: 12px 4px; }
-  li a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font: 650 1.4rem/1.15 var(--heading-font); }
-  li p { margin: 0; }
-  li .publication-management { font-family: inherit; font-size: .875rem; line-height: 1.35; text-underline-offset: 3px; }
-  @media (max-width: 1040px) { ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .summary { margin: 8px 0 17px; color: var(--secondary); font-size: 16px; }
+  .admission-priority { margin-bottom: 15px; }
+  ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 25px; margin: 0; padding: 7px 0 0; list-style: none; }
+  li { border-top: 1px solid var(--divider); padding: 10px 2px 8px; }
+  h2 { margin: 0; font-size: clamp(20px, 2vw, 25px); font-weight: 650; letter-spacing: -.038em; }
+  li a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 650; text-underline-offset: 4px; }
+  li p { margin: 0; color: var(--secondary); font-size: 14px; }
+  .publication-management { font-size: 14px; }
+  @media (max-width: 1010px) { ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 760px) { .summary { margin-bottom: 13px; font-size: 15px; } }
   @media (max-width: 600px) {
-    ul { grid-template-columns: 1fr; gap: 12px; }
-    li a { font-size: 1.2rem; }
-    li p { font-size: .9375rem; }
+    ul { grid-template-columns: minmax(0, 1fr); }
   }
 </style>

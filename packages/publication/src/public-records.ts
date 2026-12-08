@@ -2,7 +2,8 @@ import type { Pool } from 'pg';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
 import { listCursor } from '../../knowledge/src/cursors.ts';
 import { corporateSummary, objectives } from './corporate.ts';
-import { publicationSnapshot, publicEditionPaths, type PublishedEntry, type PublicBook, type PublicEditionRef } from './editions.ts';
+import { publicationSnapshot, publicEditionPaths, sourceTarget, type PublishedEntry, type PublicBook, type PublicEditionRef } from './editions.ts';
+import { publicShelves } from './shelves.ts';
 
 type Executor = Pick<Pool, 'query'>;
 const publishedAt = '2026-11-10T12:00:00.000Z';
@@ -17,11 +18,12 @@ function localPublicBook(book: { slug: string; version: string; editionNumber: n
   };
 }
 
-const localRecords = [
-  localPublicBook({ slug: 'purpose', version: 'ver_public_purpose_1', editionNumber: 1, type: 'purpose', title: 'Why we exist', summary: corporateSummary,
-    text: `## Purpose\n\n${corporateSummary}` }),
-  ...objectives.map((item) => localPublicBook({ ...item, type: 'objective', text: `## Public benefit objective\n\n${item.summary}\n\n## How we work toward it\n\n${item.explanation}` })),
-];
+const purpose = localPublicBook({ slug: 'purpose', version: 'ver_public_purpose_1', editionNumber: 1, type: 'purpose',
+  title: 'Why we exist', summary: corporateSummary, text: `## Purpose\n\n${corporateSummary}` });
+const localRecords = [purpose, ...objectives.map((item) => ({
+  ...localPublicBook({ ...item, type: 'objective', text: `## Public benefit objective\n\n${item.summary}\n\n## How we work toward it\n\n${item.explanation}` }),
+  parent: sourceTarget(purpose.source),
+}))];
 export const reservedPublicSlugs = new Set(localRecords.map(({ edition }) => edition.slug));
 
 export async function readPublicSnapshot(db: Executor, workspace: string, includeBodyForSlug?: string) {
@@ -81,13 +83,24 @@ export async function listPublicRecords(db: Executor, workspace: string, query: 
     && (!q || `${book.title} ${book.summary}`.toLowerCase().includes(String(q).toLowerCase())));
 
   const limit = Number(query.limit ?? 30);
-  const cursor = listCursor<{ slug: string }>(key, JSON.stringify(['public', workspace, objectiveSlug, goalSlug, q, type, kind, limit]));
+  const cursor = listCursor<{ slug: string; shelf?: number }>(key, JSON.stringify(['public', workspace, objectiveSlug, goalSlug, q, type, kind, limit]));
   const after = typeof query.cursor === 'string' ? cursor.decode(query.cursor) : undefined;
-  const remaining = publicBooks.sort((left, right) => left.slug.localeCompare(right.slug)).filter((row) => !after || row.slug.localeCompare(after.slug) > 0);
-  const items = remaining.slice(0, limit).map(({ links: _links, bodyMarkdown: _text, successCriterion: _criterion, ogsm, ...card }) =>
+  // Finish a traversal that began with a slug-only cursor in its original order.
+  const legacyOrder = after !== undefined && after.shelf === undefined;
+  const position = (book: (typeof publicBooks)[number]) => {
+    const shelf = publicShelves.findIndex(({ types }) => types.some((value) => value === book.documentType));
+    return { slug: book.slug, ...(!legacyOrder && { shelf: shelf === -1 ? publicShelves.length - 1 : shelf }) };
+  };
+  const compare = (left: ReturnType<typeof position>, right: ReturnType<typeof position>) =>
+    (left.shelf ?? 0) - (right.shelf ?? 0) || left.slug.localeCompare(right.slug);
+  const page = publicBooks.map((book) => ({ book, position: position(book) }))
+    .sort((left, right) => compare(left.position, right.position)).filter((row) => !after || compare(row.position, after) > 0)
+    .slice(0, limit + 1);
+  const entries = page.slice(0, limit);
+  const items = entries.map(({ book: { links: _links, bodyMarkdown: _text, successCriterion: _criterion, ogsm, ...card } }) =>
     ({ ...card, ...(ogsm?.parent ? { ogsmParent: ogsm.parent } : {}) }));
-  const last = items.at(-1);
-  const nextCursor = last && remaining.length > limit ? cursor.encode({ slug: last.slug }) : null;
+  const last = entries.at(-1);
+  const nextCursor = last && page.length > limit ? cursor.encode(last.position) : null;
   return { items, nextCursor };
 }
 

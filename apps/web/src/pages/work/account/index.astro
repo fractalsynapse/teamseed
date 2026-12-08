@@ -4,7 +4,7 @@ import { AccountLinks } from '../../../../../../packages/ui/src/work/AccountLink
 import { NoticePreferences } from '../../../../../../packages/ui/src/work/NoticePreferences.tsx';
 import AccountNav from '../../../../../../packages/ui/src/work/AccountNav.astro';
 import ParticipationPriority from '../../../../../../packages/ui/src/work/ParticipationPriority.astro';
-import { membershipTime } from '../../../../../../packages/ui/src/work/membership-labels.ts';
+import { membershipDeadline } from '../../../../../../packages/ui/src/work/membership-labels.ts';
 import type { workHome } from '../../../../../../packages/workspace/src/plugin.ts';
 import MemberRecordRows from '../../../../../../packages/ui/src/work/MemberRecordRows.astro';
 import { RecordCommand } from '../../../../../../packages/ui/src/work/RecordCommand';
@@ -49,83 +49,98 @@ const conflict = query.get('recovery') === 'opened' && account.identityRecoverie
 const message = issue === 'expired' ? 'This link request expired. Start from your sign-in methods again.' : issue === 'recovery'
     ? 'Provider proof could not be verified. Try again using your recorded sign-in.' : '';
 const accountRecovery = `${sitePath('account-recovery')}?linked=1`;
+const membershipOrder = ['customer', 'supplier', 'employee', 'investor'];
+const memberships = [...account.memberships].sort((left, right) => membershipOrder.indexOf(left.class) - membershipOrder.indexOf(right.class));
 ---
 <WorkspaceLayout title="Account" displayName={account.displayName} capabilities={account.capabilities}>
   <header class="account-heading">
     <div><h1>Account</h1><p>{account.displayName} · Fractal Synapse</p></div>
     <form action={`${sitePath('sign-in')}?sign-out=1`} method="POST">
       <input type="hidden" name="csrf" value={csrf} />
-      <button type="submit" class="secondary-action">Sign out</button>
+      <button type="submit" class="secondary-action editorial-button">Sign out</button>
     </form>
   </header>
   <AccountNav agents={account.capabilities.includes('agents:manage')} />
-  {!result && !conflict && !protectedView && eligibleBallot?.dueAt && <div class="account-ballot-priority">
-    <ParticipationPriority title={`Vote on the ${eligibleBallot.title} revision`} path={eligibleBallot.path} action="Review ballot" arrow>
-      {priority && <p>{priority.capacity}</p>}
-      <p>Closes <time datetime={eligibleBallot.dueAt}>{membershipTime(eligibleBallot.dueAt)}</time></p>
-    </ParticipationPriority>
-  </div>}
-  {message && <div class="account-message warning" role="status"><strong>{message}</strong></div>}
-  {result && <section class="account-message account-result" role="status">
-    <div><h2>{linked ? `${resultProvider} is linked` : `${resultProvider} sign-in removed`}</h2>
-      <p>{linked ? `Both sign-in methods now open your ${account.displayName} account.`
-        : `Use your ${account.identities[0].provider === 'teamseed' ? 'Teamseed' : 'Platfolio'} account the next time you sign in.`}</p></div>
-    <a class={linked ? 'primary-action' : 'secondary-action'} href={sitePath('membership-request')}>{linked ? 'View memberships' : 'Check memberships'} <span aria-hidden="true">→</span></a>
-  </section>}
-  {solePlatfolio && <section class="account-message warning sole-sign-in" aria-labelledby="sole-sign-in-title">
-    <div><h2 id="sole-sign-in-title">Platfolio is your only sign-in method</h2>
-      <p>Set up and verify another sign-in method before removing this one.</p></div>
-    <a class="secondary-action" href={accountRecovery}>Get help with account access <span aria-hidden="true">→</span></a>
-  </section>}
-  <div class:list={['account-grid', { 'focused-result': result || protectedView || conflict === 'focused' }]}>
-    <MemberRecordRows heading="Memberships" items={account.memberships} ownName={account.displayName} summary>
-      <a href={sitePath('membership-request')}>View membership <span aria-hidden="true">→</span></a>
-    </MemberRecordRows>
-    <AccountLinks client:load methods={account.identities} sessionIdentityId={account.sessionIdentityId} displayName={account.displayName} linkEndpoint={apiEndpoint('beginIdentityLink')} unlinkEndpoints={unlinkEndpoints}
-      csrf={csrf} result={result} conflict={conflict} recoveryPath={accountRecovery} protectedView={protectedView}
-      protectionPath={solePlatfolio ? `${sitePath('account')}?sign-in=protected` : undefined} editable={account.capabilities.includes('account:write')} />
+  <div class="account-content">
+    {!result && !conflict && !protectedView && eligibleBallot?.dueAt && <div class="account-ballot-priority">
+      <ParticipationPriority title={`Vote on the ${eligibleBallot.title} revision`} path={eligibleBallot.path} action="Review ballot" layout="callout" arrow>
+        <p>{priority && `${priority.capacity} · `}<time datetime={eligibleBallot.dueAt}>{`Closes ${membershipDeadline(eligibleBallot.dueAt)}`}</time></p>
+      </ParticipationPriority>
+    </div>}
+    {message && <div class="account-message warning" role="status"><strong>{message}</strong></div>}
+    {result && <section class="account-message account-result" role="status">
+      <div><h2>{linked ? `${resultProvider} is linked` : `${resultProvider} sign-in removed`}</h2>
+        <p>{linked ? `Both sign-in methods now open your ${account.displayName} account.`
+          : `Use your ${account.identities[0].provider === 'teamseed' ? 'Teamseed' : 'Platfolio'} account the next time you sign in.`}</p></div>
+      <a class:list={['editorial-button', linked ? 'primary-action' : 'secondary-action']} href={sitePath('membership-request')}>{linked ? 'View memberships' : 'Check memberships'} <span aria-hidden="true">→</span></a>
+    </section>}
+    {solePlatfolio && <section class="account-message warning sole-sign-in" aria-labelledby="sole-sign-in-title">
+      <div><h2 id="sole-sign-in-title">Platfolio is your only sign-in method</h2>
+        <p>Set up and verify another sign-in method before removing this one.</p></div>
+      <a class="secondary-action editorial-button" href={accountRecovery}>Get help with account access <span aria-hidden="true">→</span></a>
+    </section>}
+    <div class:list={['account-grid', { 'focused-result': result || protectedView || conflict === 'focused' }]}>
+      <MemberRecordRows heading="Memberships" items={memberships} ownName={account.displayName}
+        chambers={account.capabilities.includes('chambers:read')} capacities={Object.fromEntries(account.membershipParticipation.map(({ membershipId, capacity }) => [membershipId, capacity]))} summary>
+        <a class="member-details" href={sitePath('membership-request')}>View membership <span aria-hidden="true">→</span></a>
+      </MemberRecordRows>
+      <AccountLinks client:load methods={account.identities} sessionIdentityId={account.sessionIdentityId} displayName={account.displayName} linkEndpoint={apiEndpoint('beginIdentityLink')} unlinkEndpoints={unlinkEndpoints}
+        csrf={csrf} result={result} conflict={conflict} recoveryPath={accountRecovery} protectedView={protectedView}
+        protectionPath={solePlatfolio ? `${sitePath('account')}?sign-in=protected` : undefined} editable={account.capabilities.includes('account:write')} />
+    </div>
+    {!protectedView && account.identityRecoveries?.length > 0 && <section class="recovery-panel account-recovery-panel" aria-label="Identity recovery">
+      <h2>Identity recovery</h2>
+      <p>Confirm control of your sign-in so an administrator can review the two accounts.</p>
+      <ul>{account.identityRecoveries.map((recovery) => <li>
+        <strong>{recoveryStates[recovery.state]}</strong>
+        {recovery.state === 'proof_required' && !recovery.proofRequired && <p>Your proof is recorded.</p>}
+        {recovery.proofRequired && <RecordCommand client:load endpoint={expandPath(apiEndpoint('beginIdentityRecoveryProof'), { recoveryId: recovery.id })}
+          csrf={csrf} actions={account.identities.map(({ provider }) => ({ label: `Verify ${providerLabels[provider]}`, input: { provider } }))} />}
+      </li>)}</ul>
+    </section>}
+    <section id="notice-preferences" class="preferences" aria-labelledby="notice-preferences-title">
+      <h2 id="notice-preferences-title">Notice preferences</h2>
+      <p>Choose which updates appear in your Notices.</p>
+      {preferences.ok ? <NoticePreferences client:load endpoint={apiEndpoint('saveNoticePreferences')} {csrf} initial={await preferences.json()} />
+        : <p>Notice preferences are temporarily unavailable.</p>}
+    </section>
   </div>
-  {!protectedView && account.identityRecoveries?.length > 0 && <section class="recovery-panel account-recovery-panel" aria-label="Identity recovery">
-    <h2>Identity recovery</h2>
-    <p>Confirm control of your sign-in so an administrator can review the two accounts.</p>
-    <ul>{account.identityRecoveries.map((recovery) => <li>
-      <strong>{recoveryStates[recovery.state]}</strong>
-      {recovery.state === 'proof_required' && !recovery.proofRequired && <p>Your proof is recorded.</p>}
-      {recovery.proofRequired && <RecordCommand client:load endpoint={expandPath(apiEndpoint('beginIdentityRecoveryProof'), { recoveryId: recovery.id })}
-        csrf={csrf} actions={account.identities.map(({ provider }) => ({ label: `Verify ${providerLabels[provider]}`, input: { provider } }))} />}
-    </li>)}</ul>
-  </section>}
-  <section id="notice-preferences" class="preferences" aria-labelledby="notice-preferences-title">
-    <h2 id="notice-preferences-title">Notice preferences</h2>
-    {preferences.ok ? <NoticePreferences client:load endpoint={apiEndpoint('saveNoticePreferences')} {csrf} initial={await preferences.json()} />
-      : <p>Notice preferences are temporarily unavailable.</p>}
-  </section>
 </WorkspaceLayout>
 
 <style>
   :global(main:has(.sign-in-review)) .account-ballot-priority { display: none; }
-  .account-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+  .account-heading { display: flex; align-items: center; justify-content: space-between; gap: 13px 20px; flex-wrap: wrap; margin-bottom: 17px; }
   .account-heading h1 { margin: 0; }
-  .account-heading p { color: var(--secondary); margin: 8px 0 0; }
-  .account-message { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; background: var(--positive-tint); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+  .account-heading p { color: var(--secondary); margin: 8px 0 0; font-size: 16px; }
+  .account-content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 15px; }
+  .account-message { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; background: var(--positive-tint); border-radius: 6px; padding: 17px 21px; }
   .account-message.warning { background: var(--attention-tint); }
-  .account-message h2 { margin: 0 0 6px; font-size: clamp(1.35rem, 3vw, 1.7rem); }
+  .account-message h2 { margin: 0 0 6px; font-size: clamp(22px, 2vw, 28px); font-weight: 650; letter-spacing: -.038em; }
   .account-message p { margin: 0; color: var(--secondary); }
-  .account-message a { gap: 8px; font-size: .875rem; }
-  .account-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; margin-top: 16px; }
-  .account-grid :global(.member-records li) { grid-template-columns: minmax(0, 1fr) auto; }
-  .account-grid :global(.member-records .badge) { grid-row: 1; grid-column: 2; }
-  .account-grid :global(.member-records .source), .account-grid :global(.member-records .time) { display: none; }
-  .preferences { background: var(--surface); padding: clamp(16px, 3vw, 24px); border: 1px solid var(--divider); border-radius: 10px; margin-top: 16px; }
-  .preferences h2 { margin-top: 0; }
-  .preferences :global(fieldset) { display: flex; flex-wrap: wrap; gap: 8px 20px; border: 0; margin: 0; padding: 0; }
-  .preferences :global(legend) { margin-bottom: 10px; padding: 0; color: var(--secondary); }
-  .preferences :global(input[type=checkbox]) { accent-color: var(--primary); }
+  .account-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; align-items: start; }
+  .member-details { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 11px; font-size: 14px; font-weight: 650; text-underline-offset: 4px; }
+  .preferences { background: var(--surface); padding: 20px 22px; border: 1px solid var(--divider); border-radius: 9px; }
+  .preferences h2 { margin: 0; font-size: clamp(23px, 2.15vw, 31px); font-weight: 650; letter-spacing: -.038em; }
+  .preferences > p { margin: 6px 0 13px; color: var(--secondary); }
+  .preferences :global(form) { display: grid; gap: 13px; }
+  .preferences :global(fieldset) { display: flex; flex-wrap: wrap; gap: 0 24px; border: 0; min-width: 0; margin: 0; padding: 0; }
+  .preferences :global(legend) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .preferences :global(label) { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+  .preferences :global(input[type=checkbox]) { width: 17px; height: 17px; margin: 0; flex-shrink: 0; accent-color: var(--primary); }
+  .preferences :global(.command-actions) { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; }
+  .preferences :global([role=status]) { color: var(--primary); font-size: 14px; font-weight: 670; }
   .account-grid:is(.focused-result, :has(:global(.sign-in-review))) { grid-template-columns: minmax(0, 1fr); }
   .account-grid:is(.focused-result, :has(:global(.sign-in-review))) > :global(.member-records),
   .account-grid:is(.focused-result, :has(:global(.sign-in-review))) ~ .preferences { display: none; }
   .account-grid:has(:global(.sign-in-review)) ~ .account-recovery-panel { display: none; }
-  .account-recovery-panel { margin-top: 16px; }
-  @media (max-width: 880px) { .account-grid { grid-template-columns: 1fr; } }
-  .account-heading:has(~ .account-grid.focused-result) form, .account-heading:has(~ .account-grid :global(.sign-in-review)) form { display: none; }
+  @media (max-width: 760px) {
+    .account-heading { margin-bottom: 13px; }
+    .account-heading p { font-size: 15px; }
+    .account-grid { grid-template-columns: 1fr; }
+    .account-message { padding: 15px; }
+    .preferences { padding: 16px 15px; }
+    .preferences :global(fieldset) { column-gap: 16px; }
+  }
+  .account-heading:has(~ .account-content .account-grid.focused-result) form,
+  .account-heading:has(~ .account-content :global(.sign-in-review)) form { display: none; }
 </style>

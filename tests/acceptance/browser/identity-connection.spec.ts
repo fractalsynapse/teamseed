@@ -12,7 +12,7 @@ test('the local broker editor lists only provisioned choices and keeps unconfigu
   expect(response.headers()['cache-control']).toBe('private, no-store');
   expect(await response.json()).toEqual({ items: [] });
   expect((await page.request.get(options('connection_missing'))).status()).toBe(404);
-  await page.getByRole('link', { name: 'Edit connection' }).click();
+  await page.getByRole('link', { name: 'Edit settings' }).click();
   await expect(page.getByRole('heading', { name: 'Edit Platfolio connection' })).toBeVisible();
   await expect(page.getByText('No editable HTTPS broker configuration is provisioned', { exact: false })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Save configuration' })).toHaveCount(0);
@@ -49,7 +49,7 @@ test('a live broker test can verify a configuration and restore it after disabli
   }
   await verify(page);
   await page.getByRole('link', { name: 'Disable connection', exact: true }).click();
-  await page.getByLabel('Reason for disabling').fill('Verify that the staged broker is withdrawn.');
+  await page.getByLabel('Reason', { exact: true }).fill('Verify that the staged broker is withdrawn.');
   await page.getByRole('button', { name: 'Disable Platfolio sign-in' }).click();
   await expect(page.getByText('Disabled', { exact: true })).toBeVisible();
   const visitor = await browser.newPage({ baseURL: origin });

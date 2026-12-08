@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
+import { visualReferenceTime } from '../../runtime/src/visual-reference-time.ts';
 import { type PublishedEntry } from './editions.ts';
 import { readPublicSnapshot, readPublishedBody } from './public-records.ts';
 import { publicShelves, type PublicShelf } from './shelves.ts';
@@ -6,7 +7,8 @@ import { publicShelves, type PublicShelf } from './shelves.ts';
 const oneLine = (title: string) => title.replace(/[\r\n]+/g, ' ');
 
 async function readSelection(client: PoolClient, workspace: string, shelves?: readonly PublicShelf[]) {
-  const { rows: [clock] } = await client.query<{ cutoff: Date }>('SELECT statement_timestamp() AS cutoff');
+  const cutoff = visualReferenceTime()
+    ?? (await client.query<{ cutoff: Date }>('SELECT statement_timestamp() AS cutoff')).rows[0].cutoff;
   const snapshot = await readPublicSnapshot(client, workspace);
   const entries = [...snapshot.current.values()].filter((entry) => !entry.withdrawn);
   const byType = new Map<string, PublishedEntry[]>();
@@ -20,7 +22,7 @@ async function readSelection(client: PoolClient, workspace: string, shelves?: re
   const groups = publicShelves.filter(({ id }) => !shelves || shelves.includes(id))
     .map((shelf) => ({ shelf, books: shelf.types.flatMap((type) => byType.get(type) ?? [])
       .sort((left, right) => left.edition.slug.localeCompare(right.edition.slug, 'en')) }));
-  return { asOf: clock.cutoff.toISOString(), snapshot, entries, groups };
+  return { asOf: cutoff.toISOString(), snapshot, entries, groups };
 }
 
 // Keep one read snapshot open for selection, citations and streamed text.

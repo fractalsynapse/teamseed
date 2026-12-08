@@ -3,7 +3,7 @@ import type { PublicationCandidate, PublicationListEntry, PublicationPreview, Pu
 import { publicEditionLabel } from '../public/public-record-labels.ts';
 import { useBrowserOperation } from './useBrowserOperation.ts';
 import { CopyText } from './CopyCitation.tsx';
-import { membershipDate, membershipTime } from './membership-labels.ts';
+import { membershipDate, membershipDeadline } from './membership-labels.ts';
 
 type SourceChoice = { source: PublicationCandidate['source']; label: string; slug: string };
 
@@ -46,7 +46,7 @@ export function PublicationSourceForm({ csrf, endpoint, previewLink, choices, pi
         </label>
         <p id="public-address-help">This follows /record/ on the public site.</p></>}
         <div className="publication-actions">
-          {choices.length > 0 && <button type="submit" className="primary-action" disabled={request.busy || !choice}>Create preview</button>}
+          {choices.length > 0 && <button type="submit" className="primary-action editorial-button" disabled={request.busy || !choice}>Create preview</button>}
           <a href={root}>Back to publications</a>
         </div>
         {nextPath && <a href={nextPath}>More sources</a>}
@@ -55,21 +55,21 @@ export function PublicationSourceForm({ csrf, endpoint, previewLink, choices, pi
     </section>
     <aside className="publication-review">
       <h2>Public address</h2>
-      <p>Teamseed builds the visitor view from the approved source and its public relationships.</p>
+      <p>Teamseed builds the visitor view from the approved source and public relationships.</p>
       {address && <p className="reviewed-address">{address}</p>}
     </aside>
   </div>;
 }
 
-export function PublishedConfirmation({ record, origin }: { record: PublishedRecord; origin: string }) {
+export function PublishedConfirmation({ record }: { record: PublishedRecord }) {
   const { edition } = record;
   const number = publicEditionLabel(edition.editionNumber);
   return <section className="preview-status ready" aria-label="Publication confirmed">
-    <div><h2 role="status">{number ?? 'Decision'} published</h2>
+    <div><h2 role="status">{`${number ?? 'Decision'} published`}</h2>
       <p>Published <time dateTime={edition.publishedAt}>{membershipDate(edition.publishedAt)}</time> · Anyone with the link can read and cite it.</p></div>
     <div className="publication-actions">
-      <a className="primary-action" href={edition.editionPath}>Open public edition <span aria-hidden="true">→</span></a>
-      <CopyText text={new URL(edition.editionPath, origin).href} label="Copy public link" confirmation="Public link copied." className="copy-citation" />
+      <a className="primary-action editorial-button" href={edition.editionPath}>Open public edition <span aria-hidden="true">→</span></a>
+      <CopyText text={edition.editionPath} resolveLocalPath label="Copy public link" confirmation="Public link copied." className="copy-citation" />
     </div>
   </section>;
 }
@@ -82,15 +82,15 @@ export function PreviewRecovery({ title, message, fresh, source, blocker, announ
   return <>
     <section className="preview-status waiting preview-review-required" aria-label={title}>
       <div><h2>{title}</h2><p role={announce ? 'alert' : undefined}>{message}</p></div>
-      <a className="primary-action" href={fresh}>Create fresh preview <span aria-hidden="true">→</span></a>
+      <a className="primary-action editorial-button" href={fresh}>Create fresh preview <span aria-hidden="true">→</span></a>
     </section>
     <section className="publication-review" aria-label="Preview source">
       <h2>Preview source</h2>
-      <dl className="publication-facts">
+      <dl className="record-facts">
         <div><dt>Source</dt><dd>{source.path ? <a href={source.path}>{source.label}</a> : source.label}</dd></div>
         <div><dt>Audience</dt><dd>Public</dd></div>
         <div><dt>Blocker</dt><dd>{blocker}</dd></div>
-        <div><dt>Reviewed address</dt><dd>{source.address}</dd></div>
+        <div><dt>Reviewed address</dt><dd><span>{source.address}</span></dd></div>
       </dl>
     </section>
   </>;
@@ -121,7 +121,7 @@ export function PublishConfirmation({ csrf, endpoint, digest, fresh, renewed, de
         event.preventDefault();
         void request.submit<PublishedRecord>(endpoint, { digest }, () => window.location.reload());
       }}>
-        <button type="submit" className="primary-action" disabled={request.busy}>{decision ? 'Publish decision' : 'Publish edition'}</button>
+        <button type="submit" className="primary-action editorial-button" disabled={request.busy}>{decision ? 'Publish decision' : 'Publish edition'}</button>
         {request.error && <p role="alert">{request.error}</p>}
       </form>
     </section>
@@ -140,11 +140,10 @@ export function WithdrawPublication({ record, csrf, endpoint, root, keepPath, ea
   const document = record.source.kind === 'document';
   const current = record.publicSeriesState === 'current';
   return <div className="withdraw-review">
-    <p className="withdraw-subtitle">{title}</p>
     <section className="publication-review withdrawal-effect" aria-label="Effect on access">
       <h2>Effect on access</h2>
       <dl className="publication-facts">
-        <div title={edition.editionPath}><dt>Exact public link</dt><dd>Becomes unavailable</dd></div>
+        <div><dt>Exact public link</dt><dd>Becomes unavailable<span className="withdrawn-address">{edition.editionPath}</span></dd></div>
         {document && <div><dt>Current book address</dt><dd>{current ? 'Becomes unavailable until another edition is published' : 'Unaffected by this withdrawal'}</dd></div>}
         <div><dt>Public library and new exports</dt><dd>{document ? 'Exclude this edition' : 'Remove references to this publication'}</dd></div>
         {earlier && <div><dt>{earlier.label}</dt><dd><a href={earlier.path}>Available by its exact link</a></dd></div>}
@@ -153,7 +152,7 @@ export function WithdrawPublication({ record, csrf, endpoint, root, keepPath, ea
     </section>
     <section className="publication-review withdrawal-form-panel" aria-label="Review withdrawal">
       <h2>Withdraw {title}?</h2>
-      <p>Published <time dateTime={edition.publishedAt}>{membershipTime(edition.publishedAt)}</time></p>
+      <p>Published <time dateTime={edition.publishedAt}>{membershipDeadline(edition.publishedAt)}</time></p>
       <form className="publication-form" onSubmit={(event) => {
         event.preventDefault();
         void request.submit<PublicationWithdrawalReceipt>(endpoint, { versionId: edition.versionId, reason }, (receipt) => {

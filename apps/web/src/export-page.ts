@@ -5,6 +5,26 @@ import type { LibraryPage } from '../../../packages/knowledge/src/library.ts';
 import type { Detail } from './knowledge-client.ts';
 import { fetchOperation, apiEndpoint } from './api-client.ts';
 
+async function loadManifestMetadata(request: Request, editions: KnowledgeExport['editions']) {
+  const remaining = new Map(editions.map((edition) => [edition.documentId, edition.versionId]));
+  const metadata: Record<string, { type: string; number?: number }> = {};
+  const query = new URLSearchParams({ edition: 'any', limit: '100' });
+  while (remaining.size) {
+    const response = await fetchOperation(request, 'listDocuments', {}, query).catch(() => undefined);
+    if (!response?.ok) break;
+    const { items, nextCursor }: LibraryPage = await response.json();
+    for (const item of items) {
+      const includedEdition = remaining.get(item.id);
+      if (!includedEdition) continue;
+      metadata[item.id] = { type: item.type, ...(item.listedEdition?.versionId === includedEdition ? { number: item.listedEdition.number } : {}) };
+      remaining.delete(item.id);
+    }
+    if (!nextCursor) break;
+    query.set('cursor', nextCursor);
+  }
+  return metadata;
+}
+
 export async function loadExportPage(request: Request, id: string) {
   const create = id === 'new';
   const select = new URLSearchParams({ limit: '30' });
@@ -21,11 +41,13 @@ export async function loadExportPage(request: Request, id: string) {
   if (!create) {
     const snapshot: KnowledgeExport = await response.json();
     const first = snapshot.editions[0];
-    const exact = first && await fetchOperation(request, 'getDocument', { documentId: first.documentId },
-      new URLSearchParams({ versionId: first.versionId }));
+    const [exact, manifestMetadata] = await Promise.all([
+      first && fetchOperation(request, 'getDocument', { documentId: first.documentId }, new URLSearchParams({ versionId: first.versionId })),
+      snapshot.editions.length > 1 ? loadManifestMetadata(request, snapshot.editions) : undefined,
+    ]);
     const detail: Detail | undefined = exact?.ok ? await exact.json() : undefined;
     const effective = detail?.effectiveVersion;
-    return { snapshot, excerpt: detail?.selectedVersion && { type: detail.document.type, edition: detail.selectedVersion },
+    return { snapshot, manifestMetadata, excerpt: detail?.selectedVersion && { type: detail.document.type, edition: detail.selectedVersion },
       superseded: Boolean(snapshot.editions.length === 1 && effective && effective.id !== first?.versionId &&
         effective.effectiveAt && Date.parse(effective.effectiveAt) > Date.parse(snapshot.receipt.asOf)) };
   }

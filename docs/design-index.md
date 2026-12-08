@@ -8,7 +8,7 @@ Design reference for architecture, implementation, and acceptance testing. The [
 
 The workflow map links to page entries. Each contracted page entry identifies its sitemap route, HTTP operations, MCP bindings, and tracked mockups. HTTP addresses include the `/api/v1` prefix. An arrow in the MCP column points to the tool or resource’s declared `uiRoute` when that differs from the current page. **Browser only** comes from the MCP catalog. A dash indicates an absent binding or image for that column. Concrete IDs and slugs in mockup paths are fixtures. Proposed, native, and external surfaces have their own labels.
 
-Coverage includes 36 named workflows, 53 contracted routes, 115 HTTP operations, 27 MCP tools, [five MCP resource templates](#mcp-resource-templates), and 577 screen PNGs. See [Shared design assets](#shared-design-assets) for wordmarks and investor material.
+Coverage includes 36 named workflows, 53 contracted routes, 115 HTTP operations, 27 MCP tools, [five MCP resource templates](#mcp-resource-templates), and 577 visual references. See [Shared design assets](#shared-design-assets) for wordmarks and investor material.
 
 [HTTP authorization and compatibility](openapi.yaml#L25) · [MCP authority and human handoffs](mcp.yaml#L38) · [Route continuations](sitemap.yaml#L50)
 
@@ -122,6 +122,8 @@ The service guide supplies [shared journey rules](workflows.md#shared-rules-for-
 
 Signed-out visitors see the corporate front door. The objective cards use published records to resolve reader links. An active session continues to [Work Home](#workspace). The [Sign in](#sign-in) and [Work Home](#workspace) bindings include session resolution.
 
+The desktop and mobile references include Goals between Bylaws and Strategies. The gate checks the full page and the governance panel at both widths.
+
 | OpenAPI operation | MCP binding |
 | --- | --- |
 | [`GET /api/v1/public/site`](openapi.yaml#L194) · `getPublicSite` | — |
@@ -133,6 +135,7 @@ Signed-out visitors see the corporate front door. The objective cards use publis
 | State | Desktop | Mobile |
 | --- | --- | --- |
 | Default | [Desktop](mockups/index.png) | [Mobile](mockups/mobile.png) |
+| Governance diagram with Goals | [Desktop](mockups/home-governance.png) | [Mobile](mockups/home-governance-mobile.png) |
 
 #### what-we-do
 
@@ -185,6 +188,8 @@ Objective detail pages use the [current public reader](#public-edition). Their s
 
 Entry to [Account Membership](#membership-request) and the proposed [investor page](#investor-inquiries).
 
+**Get involved** is the primary action beside the introduction on desktop and below it on mobile. Both references show it before the participation cards.
+
 | OpenAPI operation | MCP binding |
 | --- | --- |
 | [`GET /api/v1/public/site`](openapi.yaml#L194) · `getPublicSite` | — |
@@ -201,6 +206,8 @@ Entry to [Account Membership](#membership-request) and the proposed [investor pa
 
 The product uses **Governance documents** for this library. Numbered book cards show the current public document edition. **Export knowledge** opens the public shelf selector on this page. Preview the exact edition manifest and cutoff, then stream the currently public books at a fresh download cutoff. [Export scope](#knowledge-export).
 
+The library cards show published book titles and edition numbers, including **Individual ownership**, Edition 1. The full goal title appears on its book, in the filter, and in related strategy cards. The export picker opens over the same library with all five shelves selected. The preview and streamed download use the recorded cutoff and exact edition links.
+
 | OpenAPI operation | MCP binding |
 | --- | --- |
 | [`GET /api/v1/public/records`](openapi.yaml#L276) · `listPublicRecords` | — |
@@ -212,7 +219,7 @@ The product uses **Governance documents** for this library. Numbered book cards 
 | State | Desktop | Mobile |
 | --- | --- | --- |
 | Default | [Desktop](mockups/record/index.png) | [Mobile](mockups/record/mobile.png) |
-| Export knowledge pack | [Desktop](mockups/record/export-knowledge-pack.png) | [Mobile](mockups/record/export-knowledge-pack-mobile.png) |
+| Choose shelves for export | [Desktop](mockups/record/export-knowledge-pack.png) | [Mobile](mockups/record/export-knowledge-pack-mobile.png) |
 | Filtered strategies | [Desktop](mockups/record/filtered-strategies.png) | [Mobile](mockups/record/filtered-strategies-mobile.png) |
 | Public export after withdrawal | [Desktop](mockups/record/public-export-after-withdrawal.png) | [Mobile](mockups/record/public-export-after-withdrawal-mobile.png) |
 | Public export before v4 | [Desktop](mockups/record/public-export-before-v4.png) | [Mobile](mockups/record/public-export-before-v4-mobile.png) |
@@ -223,7 +230,9 @@ The product uses **Governance documents** for this library. Numbered book cards 
 
 The slug resolves the current published document or decision. A numbered document shows its edition beside the publication date. When an earlier edition remains publicly citable, **Other editions** links to its exact address. A public adoption decision links to the adopted exact edition while that edition is public. [Exact reader](#public-version) · [Unavailable page](#public-fallback).
 
-The original Individual ownership mockup includes a draft preview label on the public reader. The visitor route uses the published projection. Private draft review occurs on the [publication preview](#publication-preview) route, and related-book panels display relationships present in the published edition.
+The visitor route uses the published projection. Private draft review occurs on the [publication preview](#publication-preview) route. The original Individual ownership draft mockups are archived. [Desktop draft](mockups/archive/record/individual-ownership/index.png) · [Mobile draft](mockups/archive/record/individual-ownership/mobile.png)
+
+The current reader shows the published book title, edition number, publication date, citation, and authorized related books. The Purpose book links to its published objectives, and objective readers link to their parent Purpose and supporting goals. A goal shows its success criterion, parent objective, and supporting strategies. A strategy links to its goal. The exact reader follows independently public exact editions. A decision shows its adoption date in Outcome and its publication date in the citation.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -259,7 +268,6 @@ Fixture `/record/individual-ownership`
 
 | State | Desktop | Mobile |
 | --- | --- | --- |
-| Default | [Desktop](mockups/record/individual-ownership/index.png) | [Mobile](mockups/record/individual-ownership/mobile.png) |
 | Published | [Desktop](mockups/record/individual-ownership/published.png) | [Mobile](mockups/record/individual-ownership/published-mobile.png) |
 
 Fixture `/record/pilot-self-hosted-deployments`
@@ -294,6 +302,8 @@ Fixture `/record/supplier-onboarding-v4-decision`
 
 The path version becomes the API `versionId` query. A published edition’s address and edition number remain exact across later releases. The heading and citation use that number when available. An earlier edition links to the current publication when one is available. Withdrawing the current edition leaves earlier eligible citations available, and the withdrawn link opens the [unavailable page](#public-fallback).
 
+The Individual ownership reference shows its historical Edition 1 text and date, with a link to the current edition.
+
 | OpenAPI operation | MCP binding |
 | --- | --- |
 | [`GET /api/v1/public/records/{slug}`](openapi.yaml#L303) · `getPublicRecord` | — |
@@ -318,13 +328,15 @@ Fixture `/record/supplier-onboarding/versions/ver_supplier_onboarding_4`
 | State | Desktop | Mobile |
 | --- | --- | --- |
 | Default | [Desktop](mockups/record/supplier-onboarding/versions/ver_supplier_onboarding_4/index.png) | [Mobile](mockups/record/supplier-onboarding/versions/ver_supplier_onboarding_4/mobile.png) |
-| Withdrawn link | [Desktop](mockups/record/supplier-onboarding/versions/ver_supplier_onboarding_4/withdrawn-link.png) | [Mobile](mockups/record/supplier-onboarding/versions/ver_supplier_onboarding_4/withdrawn-link-mobile.png) |
+| Withdrawn link | [Desktop](mockups/404/index.png) | [Mobile](mockups/404/mobile.png) |
 
 #### get-involved
 
 **Get involved** · `/get-involved` · `visitor` / `public` · [Sitemap](sitemap.yaml#L172)
 
 Contact, supplier, and account-access forms are variants of this page. The inquiry submission records a durable receipt and delivery intent. [Public inquiry scope](#public-inquiries-and-investor-entry).
+
+The message confirmation shows the saved receipt reference and **Send another message**. The single-stack gate verifies that the browser shows the reference returned by durable intake and that the form can be reopened with the original topic.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -382,6 +394,8 @@ Native OIDC callback. Verify the identity response and one-use browser-bound int
 
 Provider selection and the linked-account support handoff are Teamseed views. Credential resets and required actions belong to [the provider](#provider-hosted-sign-in-and-recovery). [Public inquiry scope](#public-inquiries-and-investor-entry).
 
+The approved default recovery screen includes **Recover a linked account** below the two provider choices.
+
 | OpenAPI operation | MCP binding |
 | --- | --- |
 | [`POST /api/v1/account/continuations`](openapi.yaml#L413) · `createContinuation` | Browser only |
@@ -400,6 +414,8 @@ Provider selection and the linked-account support handoff are Teamseed views. Cr
 Reach this page from [Public Membership](#membership) or the investor link in [Account Membership](#membership-request). [Investor copy](mockups/cooperative/membership/investors/copy.md) · [Mini prospectus PDF](mockups/cooperative/membership/investors/mini-prospectus.pdf) · [Inquiry contract scope](#public-inquiries-and-investor-entry).
 
 Offer the [mini prospectus](#investor-prospectus) before asking for contact information. The inquiry receipt starts the conversation. Investor admission uses the separate invitation workflow.
+
+**Jump to inquiry** is visible on mobile from the initial page through the inquiry workflow. The confirmation shows the saved receipt reference and **Send another inquiry**.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -435,6 +451,8 @@ The public download returns the approved PDF from the investor page without sign
 **Page not found or unavailable** · `/404` · Sitemap fallback behavior
 
 Use the same generic fallback for unknown or hidden records and unavailable exact public links. [Sitemap fallback](sitemap.yaml#L716) · [OpenAPI read-scope rule](openapi.yaml#L27).
+
+The ordinary fallback and a withdrawn public edition use the same reference at each width. The gate checks the unknown address and the exact withdrawn edition URL separately. [Original desktop reference](mockups/archive/404/index.png) · [Original mobile reference](mockups/archive/404/mobile.png)
 
 **Related HTTP read** · [`GET /api/v1/public/records/{slug}`](openapi.yaml#L303) · `getPublicRecord`. [Protected records use the same visibility rule](openapi.yaml#L27).
 
@@ -540,6 +558,8 @@ An expired reset link routes the visitor to the provider’s [fresh reset reques
 
 Conditional profile completion or proof of an existing account. Supports [Account](#account), [Sign in](#sign-in), and [Identity return](#identity-return).
 
+The profile-review form shows the email supplied by Platfolio as read-only while the visitor completes the missing details. If an email is missing or Keycloak asks for a correction, the field is editable.
+
 **Backend boundary** · [Native identity surface](openapi.yaml#L174).
 
 **Mockups**
@@ -579,7 +599,7 @@ Home has pending membership, agent-draft, open-ballot, and receipt variants. The
 
 **Team** · `/work/teams/{teamId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L227)
 
-Carry the record scope to shared Knowledge and Search. Each row shows the number of its exact edition in force when available. The Operations team path is a fixture.
+Carry the record scope to shared Knowledge and Search. The team page orders its preview rows by effective date, newest first. Each row links to its exact edition in force when available. The Operations fixture includes Supplier onboarding v3, Supplier review handoff v2, and Operations incident checklist v1.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -601,6 +621,8 @@ Fixture `/work/teams/team_operations`
 **Search** · `/work/search` · `participant` / `signed_in` · [Sitemap](sitemap.yaml#L239)
 
 Workspace Search is browser-only in the MCP catalog. The MCP knowledge query uses `listDocuments`, which is listed on [Knowledge](#knowledge).
+
+The Operations result rows show their effective date and team on separate lines when the search result supplies both. The gate verifies those fields against the live search results for each document.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -626,6 +648,10 @@ Account owns sign-in links and notice preferences. The first eligible ballot giv
 The Platfolio link starts in Sign-in methods and opens the focused proof screen. A failed connection can show an inline message. A verified duplicate-account conflict opens the focused retry state with its recovery steps. On wide screens, unlink the second Platfolio method from the inline confirmation or open its focused review with **Review details**. Compact screens go straight to the focused review. Both confirmations use the same protected unlink action.
 
 **Review sign-in protection** opens the focused recovery guidance when Platfolio is the only method. **Overview** returns to the normal membership and sign-in controls from that view or from a completed link or unlink.
+
+The overview shows the verified organization and exact closing time in the ballot priority, and **Progress updates** in Notice preferences. The focused sign-in views label the method used for the current session **In use**. The inline link error provides **Get help with account access**, and the verified duplicate-account conflict includes the **Verify Fractal Synapse** recovery action.
+
+The overview fixture signs in with Teamseed and verifies the second Platfolio method. Customer, Supplier, and Employee memberships appear together. The ballot snapshot gives this participant a Supplier seat. The investor variant adds an active individual Investor membership after the ballot opens.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -661,6 +687,8 @@ The Platfolio link starts in Sign-in methods and opens the focused proof screen.
 
 Show delivered notices under the participant's selected topics and current record access. Open the saved target directly and handle read status on the same row. [Notice preferences](#account) · [Delivery recovery](local-development.md#verify-notice-delivery-after-restart)
 
+The visual gate opens a supplier ballot, sends a versioned agent draft to a human reviewer, and checks a participant with no unread notices. It verifies the saved links, inline read action, and header count. The approved references show the pinned candidate number and name the agent and its sponsor. The agent review reference includes Notice preferences and one unread notice, matching the read state of the displayed rows.
+
 | OpenAPI operation | MCP binding |
 | --- | --- |
 | [`GET /api/v1/account/notices`](openapi.yaml#L788) · `listNotices` | Browser only |
@@ -680,6 +708,8 @@ Show delivered notices under the participant's selected topics and current recor
 
 Open the investor invitation list from [Account Membership](#membership-request). Each record opens its exact [invitation review](#invitation), and direct invitation links lead to the same review.
 
+The visual gate renders the limited applicant workspace with pending, accepted organization, and expired invitations. It pins the example expiry dates and verifies the dates returned by the API, the exact review link, the compact menu, and the separate signed-in account that cannot read the invitation.
+
 | OpenAPI operation | MCP binding |
 | --- | --- |
 | [`GET /api/v1/account/invitations`](openapi.yaml#L542) · `listInvitations` | Browser only |
@@ -698,6 +728,8 @@ Individual records open in [Review invitation](#invitation). Staff manage invita
 **Review invitation** · `/work/account/invitations/{invitationId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L284)
 
 The verified recipient uses the exact invitation, with a separate [Account Membership](#membership-request) state after acceptance.
+
+The visual gate uses the Maya Ortiz applicant fixture for the verified and expired cards. It confirms expiry and the one available acceptance action against the live record, verifies the return to Account, and checks that another signed-in account gets the hidden-record response.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -720,6 +752,8 @@ Fixture `/work/account/invitations/inv_maya_investor`
 The product labels this page **Membership**. It shows current roles and capacities, including Platfolio activity and investor status. Verified affiliations appear separately, and affected investors can open their exact member-facing outcome. [Source-managed membership scope](#identity-and-membership-projections).
 
 The former representative’s affiliation card shows **View your vN vote receipt** when the browser session can still read the exact receipt and ballot. Authorized Platfolio totals use the same currency, level, and cutoff formatting as the current holding. [Private receipt reader](#vote-receipt) · [Representation workflow](workflows.md#review-membership-and-representation)
+
+**View investor invitations** is available across Membership states. The admitted investor reference also shows **Read admission decision**. The default and organization-capacities references use the same layout and identify each capacity. A delayed sync shows the last verified activity, and a former representative sees the confirmed affiliation and when their authority ended.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -749,6 +783,8 @@ The former representative’s affiliation card shows **View your vN vote receipt
 **Agent grants** · `/work/account/agents` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L680)
 
 A sponsor searches for documents by name and reviews the selected scope before granting access. Saved grants show authorized names and links, with stored IDs available when the document is hidden. Latest tool results appear in [the connected client](#mcp-client), and a saved candidate opens in [proposal review](#proposal-review).
+
+The local reference uses the registered `sponsored-drafter` agent. The form shows a searchable record picker, selected documents, and **More permissions**. The sponsor can open **View agent brief** after saving and **Revoke access** from the active handoff. Previous grants show recorded revocation times. The gate checks the copied endpoint against MCP discovery, verifies the exact grant, expiry, permissions and scope, and reopens the retained candidate review after revocation.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -782,6 +818,12 @@ A sponsor searches for documents by name and reviews the selected scope before g
 **Knowledge** · `/work/knowledge` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L310)
 
 The catalog, shelf filters, and draft views share this route. Scope options come from the participant’s authorized teams and remain selected during search and pagination. The [export bindings](#export-and-observation-bindings) also let readers reopen a saved preview and download its file here.
+
+The visual gate exercises the default shelves, team and draft scopes, goal filters, and signed paging with a 63-document library. Strategy cards use title and ID order across pages. The workspace manifest’s Bylaws group links to its exact included edition.
+
+The saved preview shows its recorded scope, cutoff, and filename. **Change scope** starts a fresh snapshot. A requested download shows **Markdown download requested** and can retry the same file. The agent snapshot shows approved editions and identifies the MCP channel.
+
+The all-documents preview starts with the first exact edition in title order. The document chooser keeps prior selections while showing the current search matches and total selected. An unavailable snapshot offers a fresh export with the reader’s current access and uses the same message for hidden or missing snapshots.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -822,6 +864,8 @@ The catalog, shelf filters, and draft views share this route. Scope options come
 
 An author can save a draft or send the first edition for review from this route. Optional governing or supporting books are pinned to the visible exact edition selected by the author.
 
+The visual gate uses the employee-author role for the empty form and filled supplier checklist. The wide case submits the checklist for review and confirms the exact v1 candidate and its pinned strategy link through the API. The compact case saves the draft and opens its exact edition. An operator can open the form. Participants without authoring capability receive a 404.
+
 | OpenAPI operation | MCP binding |
 | --- | --- |
 | [`GET /api/v1/documents`](openapi.yaml#L890) · `listDocuments` | [`teamseed_search_knowledge`](mcp.yaml#L173) → [Knowledge](#knowledge) |
@@ -842,6 +886,10 @@ An author can save a draft or send the first edition for review from this route.
 **Official document** · `/work/knowledge/{documentId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L340)
 
 The route covers the edition in force, version history, visible relationships, and the goal’s Updates view with exact report links. Strategy targets show the authorized measure name and unit alongside the saved value. [Reporting scope](#progress-reporting-and-actions).
+
+The strategy reader and Versions tab verify the open ballot against the proposal’s exact candidate before displaying voting status. The reader keeps **View ballot**, the approved measure targets, and the related goal visible. Version history links to the recorded adoption decision when it exists.
+
+The goal reader includes **Versions**, **Copy citation**, and a collapsed **Goal text** disclosure. The Updates references show one report recorded through the API and one through MCP. The visual gate checks each channel and exact edition link, verifies the measure evidence link, and follows the exact update citation.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -876,6 +924,10 @@ Fixture `/work/knowledge/doc_supplier_onboarding`
 **Document edition** · `/work/knowledge/{documentId}/versions/{versionId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L353)
 
 Exact citations, version comparisons, and approved public preview entry use this route. The Updates view filters reports to this edition of a goal or strategy. The effective-strategy export shortcut opens the [workspace export preview](#knowledge-export) with that document selected.
+
+The reader distinguishes the edition in force from the first effective edition that replaced the one on screen. The historical v3 and current v4 Supplier onboarding references show **Updates** and **Changes** for that exact edition, its saved measure target, and its linked goal. The saved v5 candidate shows **Copy citation**, its own target, and its linked goal. The gate verifies the links and copies the candidate's exact citation at both widths.
+
+The policy reader states the inclusive thresholds and opens the full approved text. The comparison shows computed changes to the wording and structured targets. The gate checks the replacement date, all six affected sections, the exact adoption decision, and the option to select an earlier authorized base.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -924,7 +976,17 @@ The strategy and cooperative voting-policy editors use the same route pattern. A
 
 When the governing base changes, the recovery screen shows the original base, the edition in force, and the author’s wording side by side on wide screens. A saved draft links to its exact private edition. **Compare official** opens the edition in force against the original base in the [exact edition reader](#document-version).
 
-The policy editor shows the current policy citation and the proposed rule, with separate panels for the decision rule, participation and disclosure, and chamber rules. Switching between weighted shares and chamber consent keeps the in-session settings for both methods. **Test draft with sample votes** evaluates the draft in the sandbox. **Send for review** saves the exact edition and opens its review handoff. The policy in force still governs the amendment ballot.
+Starting from the new base carries forward deliberate changes to a measure’s amount or comparison rule and inherits fields the author left alone. The recovery check verifies that the saved wording and target both agree with the new edition while the author’s unrelated wording survives.
+
+The policy editor shows the current policy citation and the proposed rule, with separate panels for the decision rule, participation and disclosure, and chamber rules. Relative chamber weights determine the resulting shares, which the editor displays separately. Switching between weighted shares and chamber consent keeps the in-session settings for both methods. **Policy document text** opens the section editor, and **Test draft with sample votes** evaluates either decision rule in the sandbox. **Send for review** saves the exact edition and opens its review handoff. The policy in force still governs the amendment ballot.
+
+The policy editor identifies the governing version while the amendment is unsaved. The sandbox shares the signed-in workspace navigation, uses **Test draft rules** for unsaved amendments, and includes **Edit sample votes**. The editor displays a candidate edition number once the draft has been saved.
+
+For a goal revision, the comparison shows the original and proposed success criteria and links each primary parent to its exact edition. The gate saves the draft and verifies that its criterion and objective edition match the preview.
+
+The strategy gate opens the target editor from the linked value in the wording with both pointer and keyboard, checks the link to the measure, applies the target, and builds the six-section revision through the section controls. Before saving, the comparison shows the computed wording changes, the governing edition link, and the exact before-and-after target with a link to the measure in the affected section. The gate checks navigation from the desktop and compact outlines. A separate check changes the comparison rule at the same numeric target, verifies both rules in the comparison, and confirms the wording stays unchanged. The gate verifies the submitted candidate and reopens the saved review handoff. The stale-base case saves v5 against v3, then reopens it after v4 takes effect and verifies a new draft based on v4.
+
+The linked editor focuses the target amount on open and returns focus to the value in the wording on cancel or apply. Enter in the amount field applies a valid edit to the in-session draft.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -969,6 +1031,8 @@ Fixture `/work/knowledge/doc_supplier_onboarding/revise`
 
 The mockups prioritize eligible ballots, then proposals and decisions. The discussion rows use the authorized document type and exact candidate number returned by the proposal list.
 
+The browser acceptance scenario opens the supplier onboarding v4 ballot with a frozen Supplier capacity. It then adds Avery’s other active capacities so **Your chambers** lists all four chambers while the ballot still permits one Supplier vote. The scenario checks the proposal and adoption links and confirms that voting replaces **Review ballot** with the exact **View vote receipt** link at both reference widths.
+
 | OpenAPI operation | MCP binding |
 | --- | --- |
 | [`GET /api/v1/proposals`](openapi.yaml#L1221) · `listProposals` | [`teamseed_list_proposals`](mcp.yaml#L342) → [Proposals](#proposals) |
@@ -991,6 +1055,10 @@ The mockups prioritize eligible ballots, then proposals and decisions. The discu
 
 Rows show the authorized exact candidate, submitter, ballot close or decision date when available. The named document picker and stage filter reset pagination when changed.
 
+The list requests eight records per page. The visual gate checks Avery’s own draft on page one, the next eight archived records, and the cursor reset when stage or document changes. It verifies that Jordan can open the exact submitted candidate from **Review proposal** and reach **Administration** from the workspace navigation. An unrelated supplier cannot see the submission.
+
+The list and detail show **Voting** while a ballot is scheduled, open, or awaiting finalization. **Review ballot** opens the exact ballot, where the member can see its current status. The gate checks the same stage label for both scheduled and open ballots.
+
 | OpenAPI operation | MCP binding |
 | --- | --- |
 | [`GET /api/v1/proposals`](openapi.yaml#L1221) · `listProposals` | [`teamseed_list_proposals`](mcp.yaml#L342) |
@@ -1009,6 +1077,28 @@ Rows show the authorized exact candidate, submitter, ballot close or decision da
 **Proposal** · `/work/governance/proposals/{proposalId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L405)
 
 Comparison, full text, arguments, earlier discussion, and moderation are views of one proposal route. The candidate header shows its authorized ballot close. The stance counts preserve the current search and passage across both sides and pages. Readers see registered names when disclosed on the exact argument, revision, or comment. After a candidate replaces one already in deliberation, the overview can compare it with the governing edition or the preceding candidate. The earlier discussion and its exact argument revisions stay available to authorized readers. [Discussion scope](#discussion-and-moderation).
+
+The browser scenarios open an independent supplier onboarding ballot and deliberate on the exact candidate wording. They exercise the comparison and its leading arguments, the full reader, opposing stance links, modal focus and scroll restoration, and visibility changes. Argument cards excerpt the saved wording. Search shows a result count and a clear link, and a side with no matches shows its own empty state. Browser and MCP checks search by a disclosed author name. A name withheld after restriction stays out of name search. Selecting wording in the full reader offers both stances beside the passage and opens an argument composer with the pinned edition and quote. Section numbers stay outside the saved quote. In the argument reader, the selection action opens a comment for the exact revision. Both have a manual passage selector.
+
+Authorized moderators open the visibility form from the reader header, including when the argument is outside the current search results. Their ranked list retains the restricted argument with its author label withheld. The member ranking excludes it. After a visibility change, the reader refreshes its byline and comment attribution and discards previously opened replies. The gate reopens those replies and checks the restricted author labels. When an exact argument opens outside the current filters, closing the reader returns focus to the Arguments heading and preserves the filters. The confirmation shows the returned recording time and links to the argument’s authorized audit history.
+
+The proposal header uses **Voting** for the proposal stage. The leading arguments show **Deliberation is closed for this candidate.** after deliberation closes. The candidate toolbar links to **Candidate history**. The overview computes changes from the two exact editions and shows a linked measure’s old and new targets within the affected section. The proposal rationale appears above the comparison. A target change that cannot be placed in one section appears with the governing data above the text comparison.
+
+On wide screens the comparison shows a persistent section outline. On compact screens **Jump to a section** closes after the reader chooses a section and moves keyboard focus to the changed wording. The v5 references show the changed target against the governing edition. The comparison against v4 shows only the wording differences because the target carried forward unchanged.
+
+**Full document** opens the numbered candidate wording and its contents. Members can select the candidate text directly, use **Choose a passage**, or open **Read and select from governing base** to cite the exact governing edition. The gate opens **Changes only** from the full document and verifies the exact base and candidate links and the structured target change.
+
+**Argue for**, **Argue against**, and a passage selection open the same composer above the argument list. The composer identifies the candidate and the member posting. A passage also shows its exact document edition and section. The optional evidence picker offers the exact candidate and governing edition. **Cancel** restores focus to the original stance control or returns to the selected section.
+
+The author opens **Revise your argument** below the discussion and edits the saved title and wording. The published argument shows its saved revision number and links to its previous wording above the text. It shows the comments saved on that revision. The full-screen and revised readers retain the saved passage citation. **Choose a passage** stays available in full screen. With more than two revisions, **Argument revisions** lists the full history. The gate checks that a failed save keeps the draft, retries publication, follows the exact earlier link, and verifies which discussion is readable and where members can upvote.
+
+The upvoted reference shows the reader positioned at the vote and the expanded discussion. Passage references show native text selection. The compact current reader, earlier reader, and passage-comment references use the native dialog. The reply editor appears below the threads at the full discussion width and identifies the reply’s recipient and argument revision. **Cancel** returns to the discussion inside the reader. The browser proof submits a reply and reads it back under the intended parent.
+
+The moderation receipt shows the returned recording time. **View argument audit history** opens Audit filtered to that argument. A cited section uses its saved heading and edition number. The restricted reader withholds a member’s name when the response withholds `authorLabel`. A restricted revision with zero readable comments shows **No comments on this revision.** The visual gate checks that cancelling the form returns focus to **Manage visibility**. It records visibility changes against the reference fixture times and checks the receipt against each live response. [Moderation result](openapi.yaml#L5162) · [Audit](#admin-audit) · [Proposal rules](sitemap.yaml#L405)
+
+**Restrict thread** opens the confirmation beside its root comment. The form explains the scope and requires an audit reason. **Keep thread visible** returns focus to the thread control. The gate checks restriction, restoration, continued access to the argument, and the member view when the response contains zero readable comments. [Thread moderation](openapi.yaml#L1800)
+
+Nine Proposal detail references have approved rendering exceptions. Each requires the exact reference and decoded capture, the recorded browser scenario, and passing interactions. An exact match also passes when a reference has an approved alternate. [Approved exceptions](../tests/visual/exceptions.json)
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -1071,7 +1161,17 @@ Fixture `/work/governance/proposals/pr_supplier_onboarding_v4`
 
 **Review proposal** · `/work/governance/proposals/{proposalId}/review` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L421)
 
-This page receives the exact agent or human candidate, supports reviewer notes and replacement, and prepares a ballot. The replacement editor reads the governing base and can pin an exact related book. A saved replacement reopens with its original proposal and candidate. When the review or ballot pins a different or uneditable candidate, the author can read the saved replacement and reopen the pinned record. `teamseed_draft_proposal` names this as its handoff route. The sitemap binds its HTTP operation `createProposal` to [New document](#document-new) and [Propose revision](#document-revision).
+This page receives the exact agent or human candidate, supports reviewer notes and replacement, and prepares a ballot. The replacement editor links the governing base, can pin an exact related book, and shows either the note or the discussion for the exact candidate being replaced. On compact screens the context comes before the editing controls. A saved replacement reopens with its original proposal and candidate. When the review or ballot pins a different or uneditable candidate, the author can read the saved replacement and reopen the pinned record. `teamseed_draft_proposal` names this as its handoff route. The sitemap binds its HTTP operation `createProposal` to [New document](#document-new) and [Propose revision](#document-revision).
+
+The review fixture uses the exact supplier onboarding v4 candidate and the v5 follow-up. It checks the review note against its original candidate and compares the resubmission against v4 and the v3 edition in force. When the author can replace a returned candidate, **Edit candidate** leads to that workflow. **Full document** opens the exact candidate's wording and **Changes only** shows governing-data changes and edition links.
+
+The author can save a private draft or use **Send for review** to save, replace, and submit the candidate. If submission fails after replacement, **Open saved candidate** takes the author to the exact version so they can retry.
+
+Ballot preparation checks the displayed dates, both opening modes, the pinned policy, and the electorate projected from seeded memberships. Returning from **Open now** to **Schedule for later** preserves the entered opening time. A pinned v4 scheduled ballot can be opened alongside the separately saved v5. Prepare ballot and Agent draft submitted use the governance operator with the Administration link. Default review, Full document, and Request changes use a reviewer delegated authority for Supplier Operations.
+
+The reviewer can see their own name on a review note. The author sees **Reviewer** above the note in review and in the replacement editor. **Candidate history** sits with the edition controls, or with **Proposal versions** when a link opens an earlier candidate. Review comparisons show computed wording differences and structured target values. Agent draft provenance shows the recorded IDs and save time, the sponsor's display name to the sponsor, and the handoff audit link to authorized reviewers.
+
+The two **Request changes** references have approved exceptions for exact captures with differences at rounded panel corners. The gate still verifies the scoped reviewer, viewport, interaction, and exact screenshot. [Visual exceptions](../tests/visual/exceptions.json)
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -1124,6 +1224,10 @@ Fixture `/work/governance/proposals/pr_supplier_onboarding_v4/review`
 
 **Ballots** · `/work/governance/ballots` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L445)
 
+The list groups open, scheduled, and past ballots. It distinguishes eligible, view-only, and recorded participation using the actor’s own ballot detail. A recorded vote links to that actor’s private receipt. A finalized ballot links to the recorded decision. Filtering resets pagination, and paging through the archive preserves the selected filter.
+
+The visual gate checks a supplier before and after a recorded vote, an empty Cancelled filter, and two pages of historical records. The fixture uses the exact candidate numbers, scheduled dates, and linked decisions shown in the references. Each state is verified at both widths with the same supplier identity. An account without ballot access receives the unavailable page.
+
 | OpenAPI operation | MCP binding |
 | --- | --- |
 | [`GET /api/v1/ballots`](openapi.yaml#L2000) · `listBallots` | Browser only |
@@ -1143,6 +1247,10 @@ Fixture `/work/governance/proposals/pr_supplier_onboarding_v4/review`
 **Review ballot** · `/work/governance/ballots/{ballotId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L452)
 
 Member, operator, state, finalization, cancellation, and representation cases use this route. The back link goes to the [proposal](#proposal). The voting policy link shows the pinned title and edition number returned by `getBallot`. The pinned candidate card shows the affected-section total and the counts of changed, added, removed, and moved sections from the same authorized comparison as the proposal. The comparison link opens Changes on the pinned candidate and stays available if the tally cannot be read. The ballot opens only the reader’s exact receipt and an independently readable decision. A late representation shows its recorded authorization and the frozen opening time. Cancellation shows its recorded time. [Cooperative policy selection](#cooperative-voting-policy).
+
+The member can reopen the same receipt facts on the ballot or follow the private receipt link. The gate exercises supplier eligibility, Northline Systems in two capacities, live vote confirmation, and a new representative who can read the ballot after opening. It verifies the receipt from the live cast before assigning the fixture’s reference ID and reopening that private receipt. The no-quorum fixture records a Supplier vote and enough votes for the other three chambers to meet quorum. Operator views distinguish projected and frozen slots and keep the candidate and policy pinned through cancellation and finalization.
+
+The ballot header identifies the pinned candidate by its document title. The management and cancellation views keep the exact voting-policy link in the pinned candidate panel. The finalization view displays it with the edition and effective date for the decision to record.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -1182,6 +1290,8 @@ Fixture `/work/governance/ballots/ballot_supplier_onboarding_v4`
 
 **Vote receipt** · `/work/governance/ballots/{ballotId}/receipts/{receiptId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L472)
 
+The header identifies the candidate by its pinned document title. The private result repeats the authorized candidate, capacity, received time, and receipt ID from the ballot. The gate reopens a sandbox vote and a binding vote recorded through the API and checks the generic browser 404 for four other roles. The API returns 403 to the applicant who lacks the ballot capability and 404 to the authorized ballot participants who cannot read another voter’s receipt. The gate also checks that cancellation leaves the voter’s own receipt available.
+
 | OpenAPI operation | MCP binding |
 | --- | --- |
 | [`GET /api/v1/ballots/{ballotId}/receipts/{receiptId}`](openapi.yaml#L2155) · `getVoteReceipt` | Browser only |
@@ -1199,6 +1309,8 @@ Fixture `/work/governance/ballots/ballot_supplier_onboarding_v4/receipts/rcpt_su
 #### decisions
 
 **Decisions** · `/work/governance/decisions` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L480)
+
+Each row uses the pinned document title and candidate edition. The list shows recorded dates separately from effective dates. The gate records the Supplier onboarding v4 adoption, pins the decision archive, and checks adopted, rejected, and no-quorum rows across the first two pages. Choosing a named document from page two clears the cursor and returns the authorized decision for that document.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -1218,7 +1330,9 @@ Fixture `/work/governance/ballots/ballot_supplier_onboarding_v4/receipts/rcpt_su
 
 **Decision** · `/work/governance/decisions/{decisionId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L490)
 
-Outcome and effective date belong to the decision. If adoption is pending or the outcome did not adopt an edition, link the authorized exact edition in force. A publisher can start a separate public projection here. Public visitors use the [published record](#public-edition).
+Outcome, effective date, and visible chamber totals belong to the decision. If adoption is pending or the outcome did not adopt an edition, link the authorized exact edition in force. The record links the exact candidate, finalized ballot, and pinned policy. A publisher can preview the public decision separately from the adopted edition. Public visitors use the [published record](#public-edition).
+
+The visual gate finalizes three independent v4 candidates against the same v1 voting policy in the disposable stack. The operator sees the pending adoption with both publication links. A supplier sees the rejected and Supplier quorum shortfall results and can copy each exact decision citation. An applicant receives the unavailable-record page.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -1241,6 +1355,8 @@ Fixture `/work/governance/decisions/dec_supplier_onboarding_v4`
 
 **Chambers** · `/work/governance/chambers` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L501)
 
+The desktop and mobile references pin an employee with a personal investor membership and verified customer and supplier capacities for Northline Systems. The gate opens all four linked chambers and checks the supplier-only, no-membership, and unauthorized views separately.
+
 | OpenAPI operation | MCP binding |
 | --- | --- |
 | [`GET /api/v1/chambers`](openapi.yaml#L1869) · `listChambers` | Browser only |
@@ -1257,7 +1373,7 @@ Fixture `/work/governance/decisions/dec_supplier_onboarding_v4`
 
 Customer, Supplier, Employee, and Investor use the same route pattern. The membership or representative determines the person’s capacity.
 
-The activity rows display the exact candidate number supplied for the readable record.
+The activity rows display the exact candidate number supplied for the readable record. The visual gate opens the four scoped examples and checks the links, the reader's own capacity, and roster access. The Supplier roster example uses the membership operator's shared Administration navigation.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -1299,6 +1415,8 @@ Fixture `/work/governance/chambers/chamber_supplier`
 
 The overview displays recent strategy and goal updates and measures to review. The measures request filters actionable results before pagination. Update rows link to the pinned edition and show the original reporting channel. [Reporting scope](#progress-reporting-and-actions).
 
+The visual fixture records the Supplier onboarding v4 update through HTTP and the Improve supplier participation v1 update through MCP. It opens the cited update and observation in the browser, and verifies that an in-target measure is excluded before pagination.
+
 | OpenAPI operation | MCP binding |
 | --- | --- |
 | [`GET /api/v1/measures`](openapi.yaml#L2542) · `listMeasures` | — |
@@ -1313,6 +1431,8 @@ The overview displays recent strategy and goal updates and measures to review. T
 #### measures
 
 **Measures** · `/work/progress/measures` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L527)
+
+The visual fixtures show December observations for Supplier onboarding v4 and the self-hosted deployment strategy. The browser checks the exact observation links, the Strategy picker's empty-result state, and cursor reset when selecting or clearing a strategy. The live MCP check resolves a visible strategy with no measures by its exact ID.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -1356,6 +1476,8 @@ Fixture `/work/progress/measures/measure_supplier_review_duration`
 | Agent observation | [Desktop](mockups/work/progress/measures/measure_supplier_review_duration/agent-observation.png) | [Mobile](mockups/work/progress/measures/measure_supplier_review_duration/agent-observation-mobile.png) |
 | Late observation | [Desktop](mockups/work/progress/measures/measure_supplier_review_duration/late-observation.png) | [Mobile](mockups/work/progress/measures/measure_supplier_review_duration/late-observation-mobile.png) |
 
+The employee comparison pins seven application-review observations. The Dec 11 result was recorded through MCP after v4 took effect and retains the v3 target of 15 business days. The exact observation remains readable beyond the first history page and can be cited from **Propose revision** by an authorized author. The pending feedback measure shows its registered instructions before it has a target.
+
 #### strategy-progress
 
 **Strategy progress** · `/work/knowledge/{documentId}/progress` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L558)
@@ -1377,6 +1499,8 @@ Fixture `/work/knowledge/doc_supplier_onboarding/progress`
 | --- | --- | --- |
 | Default | [Desktop](mockups/work/knowledge/doc_supplier_onboarding/progress/index.png) | [Mobile](mockups/work/knowledge/doc_supplier_onboarding/progress/mobile.png) |
 
+The employee comparison uses Supplier onboarding v4 in force as of Dec 29. The commitments retain both exact targets when the measure list moves to another page. The reports link their saved edition and evidence, and **Open exact update** focuses the cited report. The supplier can open an exact report, while an applicant and a goal URL are denied access to this strategy view.
+
 ### Administration pages
 
 [Administration](#administration) · [Admin Memberships](#admin-memberships) · [Membership record](#admin-member) · [Authority](#admin-authority) · [Identity connections](#admin-identity) · [Voting policy](#admin-policies) · [Publications](#admin-publications) · [Preview public edition](#publication-preview) · [Audit](#admin-audit)
@@ -1385,7 +1509,7 @@ Fixture `/work/knowledge/doc_supplier_onboarding/progress`
 
 **Administration** · `/work/admin` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L571)
 
-An operator with `membership:admin` sees the oldest pending investor admission above the destination grid when one is available. **Review membership** opens the [exact holding](#admin-member).
+An operator with `membership:admin` sees the oldest pending investor admission above the destination grid when one is available. **Review membership** opens the [exact holding](#admin-member). **Publications** opens the citable list, and **Manage publication records** opens the operator’s management view.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -1398,11 +1522,13 @@ An operator with `membership:admin` sees the oldest pending investor admission a
 | --- | --- | --- |
 | Default | [Desktop](mockups/work/admin/index.png) | [Mobile](mockups/work/admin/mobile.png) |
 
+The operator comparison pins Maya Ortiz as the earlier of two pending applications. The browser checks the exact Review membership destination, both publication paths, the empty queue, and denied access for an employee and an applicant.
+
 #### admin-memberships
 
 **Memberships** · `/work/admin/memberships` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L583)
 
-Memberships and managed investor invitations appear here. A review or representation change for one membership opens the [membership record](#admin-member).
+Memberships and managed investor invitations appear here. A review or representation change for one membership opens the [membership record](#admin-member). The directory keeps the invitation actions alongside the class and status filters. The form can invite an individual or an eligible organization. The receipt provides the exact invitation address and the saved expiration.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -1423,6 +1549,8 @@ Memberships and managed investor invitations appear here. A review or representa
 | Managed investor invitations | [Desktop](mockups/work/admin/memberships/managed-investor-invitations.png) | [Mobile](mockups/work/admin/memberships/managed-investor-invitations-mobile.png) |
 | New investor invitation | [Desktop](mockups/work/admin/memberships/new-investor-invitation.png) | [Mobile](mockups/work/admin/memberships/new-investor-invitation-mobile.png) |
 | Revoke investor invitation | [Desktop](mockups/work/admin/memberships/revoke-investor-invitation.png) | [Mobile](mockups/work/admin/memberships/revoke-investor-invitation-mobile.png) |
+
+The default and invitation-entry references use the same operator, record set, and layout. The browser checks both entry destinations, searches available organizations, copies the exact invitation link, and checks the saved revocation against the named recipient.
 
 #### admin-member
 
@@ -1482,6 +1610,8 @@ Fixture `/work/admin/memberships/mem_northline_supplier`
 | Revoke representative | [Desktop](mockups/work/admin/memberships/mem_northline_supplier/revoke-representative.png) | [Mobile](mockups/work/admin/memberships/mem_northline_supplier/revoke-representative-mobile.png) |
 | Source sync exception | [Desktop](mockups/work/admin/memberships/mem_northline_supplier/source-sync-exception.png) | [Mobile](mockups/work/admin/memberships/mem_northline_supplier/source-sync-exception-mobile.png) |
 
+The operator comparisons use source-linked decisions for Maya Ortiz’s admission and Juniper Circuit Fund. The separate decline fixture has no returned decision link. Northline’s supplier and customer records use the same organization and separate holdings. In the supplier sequence, the browser pins the open ballot at v4, checks that granting Robin leaves Avery authorized, then verifies a separate revocation. Delayed activity retains its last verified totals and an independent path to review representation.
+
 #### admin-authority
 
 **Authority** · `/work/admin/authority` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L607)
@@ -1504,6 +1634,8 @@ Manage scoped permissions for people and teams. The add and revoke reviews appea
 | Default | [Desktop](mockups/work/admin/authority/index.png) | [Mobile](mockups/work/admin/authority/mobile.png) |
 | Add grant | [Desktop](mockups/work/admin/authority/add-grant.png) | [Mobile](mockups/work/admin/authority/add-grant-mobile.png) |
 | Revoke grant | [Desktop](mockups/work/admin/authority/revoke-grant.png) | [Mobile](mockups/work/admin/authority/revoke-grant-mobile.png) |
+
+The operator comparison uses four saved grants. The Operations form displays all delegable permissions for that scope and selects both proposal-review permissions. The browser switches scopes, verifies the saved grant and revocation, and confirms that choosing a participant from a later result page resets pagination.
 
 #### admin-identity
 
@@ -1531,6 +1663,8 @@ This route configures, tests, and disables provider connections. Editing uses pr
 | Edit connection | [Desktop](mockups/work/admin/identity/edit-connection.png) | [Mobile](mockups/work/admin/identity/edit-connection-mobile.png) |
 | Test sign in | [Desktop](mockups/work/admin/identity/test-sign-in.png) | [Mobile](mockups/work/admin/identity/test-sign-in-mobile.png) |
 
+The browser compares the saved loopback issuer and recorded test times. It exercises a successful broker check, a failed check, disabling Platfolio, and the independent Teamseed sign-in. A separate editor fixture aligns the app’s configured issuer with Keycloak’s discovery issuer and verifies a save using the provisioned option and expected revision. [Keycloak hostname configuration](https://www.keycloak.org/server/hostname)
+
 #### admin-identity-recovery
 
 **Identity recovery review** · `/work/admin/identity/recoveries/{recoveryId}` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L629)
@@ -1549,6 +1683,8 @@ Only a fresh proof for the exact participant unlocks the account summary. The id
 | State | Desktop | Mobile |
 | --- | --- | --- |
 | Identity recovery review | [Desktop](mockups/work/admin/identity/identity-recovery-review.png) | [Mobile](mockups/work/admin/identity/identity-recovery-review-mobile.png) |
+
+The visual gate pins a recovery with one fresh Teamseed proof and one pending Platfolio proof. The operator sees the verified investor holding, the saved proof and expiry times, and all four impact categories. The live checks also exercise expiry, verification of the second account, and recording a disposition that preserves both accounts separately.
 
 #### admin-policies
 
@@ -1570,11 +1706,15 @@ The product presents one cooperative-wide voting policy and its editions. The he
 | Default | [Desktop](mockups/work/admin/policies/index.png) | [Mobile](mockups/work/admin/policies/mobile.png) |
 | Sample outcome | [Desktop](mockups/work/admin/policies/sample-outcome.png) | [Mobile](mockups/work/admin/policies/sample-outcome-mobile.png) |
 
+The visual fixture pins the operator to the designated policy's first edition and shows its inclusive approval and quorum thresholds. The browser tests the sample with all four chambers and exercises the rejected and below-quorum outcomes. Each evaluation preserves the exact stored edition.
+
 #### admin-publications
 
 **Publications** · `/work/admin/publications` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L653)
 
 The default list links directly to citable editions. **Manage publication records** from [Administration](#administration) opens the management view. Operators select the exact source, create a private preview, or review a permitted withdrawal. The review and receipt distinguish the edition being withdrawn, an earlier exact link that remains citable, and the official edition that stays in force. Visitors use [public readers](#public-edition).
+
+The withdrawal review displays the exact public address before asking for the reason. The confirmation and refreshed row show the recorded UTC withdrawal time. The visual fixture pins the v3 and v4 publication dates and tests both the exact withdrawal and continued access to the earlier citable edition. It also checks that a publisher with preview authority alone cannot open the withdrawal form.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -1603,6 +1743,8 @@ The default list links directly to citable editions. **Manage publication record
 **Preview public edition** · `/work/admin/publications/previews/{previewId}` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L664)
 
 Current, blocked, expired, renewed, and published are states of this route. A document and its adoption decision can each have a distinct publication. Expiry recovers the exact source and reviewed slug. A valid preview reopens and distinguishes the current or earlier public edition after refresh. A document preview shows the exact edition number beside its public address and in the visitor view. The decision preview shows the recorded decision date and typed edition link only while its exact saved relationship is publicly readable.
+
+The visual fixture sets the v4 effective time, creates an expiring preview, and renews it against the same source and public address. Withdrawing the related bylaws produces a `projection_changed` response. The refreshed and published references use the saved projection without the withdrawn link. The decision preview is created after v4 is published so it can cite that exact public edition, and the live checks cover the loss of that citation after withdrawal.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -1642,6 +1784,8 @@ Audit shows permitted actor, sponsor, and target labels with access to the store
 
 The focused moderation view links the readable candidate edition and opens the exact original argument revision. It shows the previous visibility when recorded. The authorized proposal, candidate, and argument filters apply before pagination.
 
+The visual fixture pins the recent event order, the expanded decision, two handoff events, and both visibility transitions. It verifies the exact edition and stored IDs, follows the original argument revision, and exercises role denial and cursor navigation. A publication event opens its public permalink while that record is available and opens the authorized publication record after withdrawal.
+
 | OpenAPI operation | MCP binding |
 | --- | --- |
 | [`GET /api/v1/admin/audit`](openapi.yaml#L3620) · `listAuditEvents` | Browser only |
@@ -1664,6 +1808,8 @@ The focused moderation view links the readable candidate edition and opens the e
 **MCP client and HTTP walkthroughs** · `/mcp` · Native transport and external client studies
 
 `POST /mcp` is the protocol transport. The mockups show an external client and example HTTP or MCP responses. Follow [grants](#agent-grants), [exact editions](#document-version), [proposal review](#proposal-review), and [measure reporting](#measure) for operation-level bindings. [Export result](#knowledge-export).
+
+The maintainer approved a visual exception for the eight external client images. The gate still requires live discovery, access denial, exact draft handoff, safe retry, and export checks. [Approved exceptions](../tests/visual/exceptions.json)
 
 **Protocol** · [MCP transport and authorization](mcp.yaml#L10) · [MCP tool catalog](mcp.yaml#L169).
 
@@ -1779,7 +1925,7 @@ Some surviving guides still reference the retired `docs/teamseed/` material. Thi
 
 Use the [service guide review rubric](workflows.md#walkthroughs-for-review) and the [sitemap acceptance checkpoints](sitemap.yaml#L718). Vary the role, starting link, and viewport. Verify the version, authority, and completion evidence on each page in the path.
 
-For a parity review, take one indexed page at a time through the [single-stack runner](local-development.md#run-a-single-stack-audit). Compare each linked mockup alongside the live page at the same width, using the role and record state the mockup depicts. Record the interaction result and the paired capture before moving on. If a mockup calls for data or authority outside the locked contracts, record the precise missing binding or field for review.
+Run the [visual acceptance gate](local-development.md#verify-mockup-parity) through the single-stack runner. The gate reads the page catalog in order and requires fresh evidence for every indexed screen. A scenario signs in as the named role, prepares the fixture, performs the relevant interaction, and compares the resulting browser image with the linked mockup at its reference width. A page stays open when a scenario is missing, a comparison differs, or an exception still needs approval.
 
 | Review scenario | Page path | Key invariant |
 | --- | --- | --- |

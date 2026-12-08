@@ -4,15 +4,19 @@ import { sitePath } from '../../../contracts/src/site.ts';
 import CollectionPager from './CollectionPager.astro';
 import { CopyCitation } from './CopyCitation.tsx';
 import EvidenceLinks from './EvidenceLinks.astro';
-import { membershipDate, membershipTime } from './membership-labels.ts';
+import { membershipDate, membershipDeadline, membershipShortDate, membershipTime } from './membership-labels.ts';
+import { visualReferenceTime } from '../../../runtime/src/visual-reference-time.ts';
 import './progress.css';
 
 interface Props {
   title: string;
   reports: { page?: { items: ProgressUpdate[]; nextCursor: string | null }; cited?: ProgressUpdate; missingCitation: boolean };
   summary?: boolean;
+  reader?: boolean;
+  strategy?: boolean;
+  evidenceTitles?: Record<string, string | undefined>;
 }
-const { title, reports: { page, cited, missingCitation }, summary } = Astro.props;
+const { title, reports: { page, cited, missingCitation }, summary, reader, strategy, evidenceTitles } = Astro.props;
 const { pathname, searchParams } = Astro.url;
 const filter = new URLSearchParams(searchParams);
 const cursor = filter.get('updatesCursor');
@@ -20,8 +24,9 @@ filter.delete('updatesCursor');
 filter.delete('updateId');
 const items = page?.items.filter(({ id }) => id !== cited?.id) ?? [];
 const label = (type: ProgressUpdate['documentType']) => type === 'goal' ? 'Goal' : 'Strategy';
+const referenceTime = visualReferenceTime() ?? new Date();
 ---
-<section class="progress-panel" aria-labelledby="progress-report-heading">
+<section class:list={['progress-panel', { 'reader-reports': reader, 'summary-reports': summary, 'strategy-reports': strategy }]} aria-labelledby="progress-report-heading">
   <h2 id="progress-report-heading">{title}</h2>
   {missingCitation && <p role="status">The requested update is unavailable.</p>}
   {!page && <p role="status">Updates are temporarily unavailable.</p>}
@@ -35,18 +40,20 @@ const label = (type: ProgressUpdate['documentType']) => type === 'goal' ? 'Goal'
         aria-label={selected ? 'Cited update' : undefined} data-cited-progress-update={selected ? '' : undefined}>
         <h3>{summary ? <a href={item.path}>{item.title}</a> : item.title}</h3>
         <p class="report-meta">{summary && <>{label(item.documentType)} · <a href={edition}>{item.documentTitle ?? editionLabel}{item.documentTitle && item.editionNumber && ` v${item.editionNumber}`}</a> · </>}
-          <time datetime={item.recordedAt}>{summary ? membershipDate(item.recordedAt) : membershipTime(item.recordedAt)}</time> · {summary ? '' : 'Reported by '}{item.actorLabel ?? item.actorId}
-          {item.recordedVia && ` via ${item.recordedVia.toUpperCase()}`}
+          <time datetime={item.recordedAt} title={summary ? membershipDate(item.recordedAt) : undefined}>{summary ? membershipShortDate(item.recordedAt, referenceTime) : strategy ? membershipDeadline(item.recordedAt, ' · ') : membershipTime(item.recordedAt)}</time> · {summary || strategy ? '' : 'Reported by '}{item.actorLabel ?? item.actorId}
+          {item.recordedVia && `${strategy ? ' · ' : ' via '}${item.recordedVia.toUpperCase()}`}
           {item.sponsorId && ` · Sponsored by ${item.sponsorLabel ?? item.sponsorId}`}
         </p>
         {!summary && <>
           <p class="report-note">{item.note}</p>
           <div class="progress-actions">
-            <a href={edition}>Read exact {label(item.documentType).toLowerCase()} edition{item.editionNumber && ` · v${item.editionNumber}`}</a>
+            <a href={edition}>{strategy && item.editionNumber ? `Strategy v${item.editionNumber}` : reader && !selected && item.editionNumber
+              ? `${label(item.documentType)} edition ${item.editionNumber}`
+              : `Read exact ${label(item.documentType).toLowerCase()} edition${item.editionNumber ? ` · v${item.editionNumber}` : ''}`}</a>
             {!selected && <a href={item.path}>Open exact update</a>}
             <CopyCitation citation={item.citationUri} client:load />
           </div>
-          <EvidenceLinks evidence={item.evidence} />
+          <EvidenceLinks evidence={item.evidence} {evidenceTitles} />
         </>}
       </article></li>;
     })}
@@ -64,4 +71,24 @@ const label = (type: ProgressUpdate['documentType']) => type === 'goal' ? 'Goal'
   .report-meta { color: var(--secondary); font-size: .875rem; margin: 4px 0 0; overflow-wrap: anywhere; }
   .report-note { white-space: pre-wrap; overflow-wrap: anywhere; }
   .progress-reports :global(.evidence-links) { display: flex; flex-wrap: wrap; gap: 12px 18px; padding: 0; list-style: none; overflow-wrap: anywhere; }
+  .summary-reports .progress-reports { margin: 13px 0 0; }
+  .summary-reports li { padding-block: 12px; }
+  .summary-reports h3 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -.038em; }
+  .summary-reports .report-meta { margin: 3px 0 0; font-size: 14px; }
+  .summary-reports a { text-underline-offset: 4px; }
+  .reader-reports { padding: 20px 22px; margin-block: 15px; border-radius: 9px; }
+  .reader-reports h2 { font-size: clamp(23px, 2.15vw, 31px); font-weight: 650; letter-spacing: -.038em; }
+  .reader-reports .progress-reports h3 { font-size: 19px; font-weight: 650; letter-spacing: -.038em; }
+  .reader-reports .progress-reports > li { padding-block: 11px; }
+  .reader-reports .progress-reports > li:last-child { padding-bottom: 0; }
+  .reader-reports .report-note { max-width: 96ch; margin: 5px 0 0; }
+  .reader-reports .progress-actions { margin-top: 5px; font-weight: 650; font-size: 14px; }
+  .strategy-reports .progress-reports { margin: 13px 0 0; }
+  .strategy-reports .progress-reports > li { padding-block: 12px; }
+  .strategy-reports .progress-reports > li:last-child { padding-bottom: 1px; }
+  .strategy-reports h3 { margin: 0; font-size: 19px; font-weight: 650; letter-spacing: -.038em; }
+  .strategy-reports .report-note { margin: 4px 0 0; max-width: 76ch; }
+  .strategy-reports .progress-actions, .strategy-reports :global(.evidence-links) { margin: 0; gap: 4px 16px; font-size: 14px; font-weight: 650; }
+  .strategy-reports a, .strategy-reports :global(.evidence-links a) { display: inline-flex; align-items: center; min-height: 44px; text-underline-offset: 4px; }
+  @media (max-width: 760px) { .reader-reports { padding: 16px 15px; } }
 </style>

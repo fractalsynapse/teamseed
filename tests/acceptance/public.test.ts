@@ -14,8 +14,12 @@ test('the public API exposes approved corporate paths and permits citation witho
   const record = await current.json();
   assert.equal(record.editionNumber, 1);
   assert.equal(record.editionPath, '/record/individual-ownership/versions/ver_individual_ownership_1');
+  assert.deepEqual(record.links, [{ title: 'Why we exist', path: '/record/purpose' }]);
   const exact = await fetch(new URL('/api/v1/public/records/individual-ownership?versionId=ver_individual_ownership_1', origin));
-  assert.deepEqual(await exact.json(), record);
+  assert.equal(exact.status, 200);
+  const exactPurpose = '/record/purpose/versions/ver_public_purpose_1';
+  assert.deepEqual(await exact.json(), { ...record, links: [{ title: 'Why we exist', path: exactPurpose }] });
+  assert.equal((await fetch(new URL(exactPurpose, origin))).status, 200);
   const library = await fetch(new URL('/api/v1/public/records?type=objective', origin));
   assert.equal(library.status, 200);
   assert.equal((await library.json()).items.find(({ slug }: { slug: string }) => slug === 'individual-ownership').editionNumber, 1);

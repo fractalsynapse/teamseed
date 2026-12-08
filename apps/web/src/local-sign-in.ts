@@ -146,7 +146,7 @@ export const localSignInGateway = {
           const actor = await ctx.teamseedPrincipals.api(c.req.raw);
           const now = new Date();
           const proved = actor && claims && freshAuthentication(claims.auth_time, intent.issuedAt, now)
-            && await recordRecoveryProof(ctx.teamseedPool, actor, intent.recoveryId, intent.provider, config.issuer.href, claims, now);
+            && await recordRecoveryProof(ctx.teamseedPool, actor, intent.recoveryId, intent.provider, config.issuer.href, claims);
           if (proved && tokens.id_token) await sessions.updateProviderLogoutHint(c.req.raw, tokens.id_token);
           return c.redirect(`${accountPath}?${proved ? 'recovery=verified' : 'issue=recovery'}`, 303);
         }

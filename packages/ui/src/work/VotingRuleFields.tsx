@@ -5,7 +5,7 @@ import { classNames } from './membership-labels.ts';
 import { VotingSandbox } from './VotingSandbox.tsx';
 
 function ThresholdFields({ label, value, update }: { label: string; value: Threshold; update: (value: Threshold) => void }) {
-  return <div className="section-tools">
+  return <div className="policy-threshold-fields">
     <label>{label} comparison<select value={value.comparison} onChange={(event) => update({ ...value, comparison: event.target.value as Threshold['comparison'] })}>
       <option value="at_least">At least</option><option value="more_than">More than</option>
     </select></label>
@@ -37,18 +37,21 @@ export function PolicyAmendmentHeading({ base, edition, rules, toggle }: {
   const original = base?.votingRules?.aggregation;
   const oldThreshold = original?.method === 'weighted_class_share' ? original.approval.basisPoints : undefined;
   const newThreshold = weighted ? aggregation.approval.basisPoints : undefined;
-  const title = original?.method === 'weighted_class_share' && !weighted ? 'Switch to consent by required chambers'
+  const switchingToConsent = original?.method === 'weighted_class_share' && !weighted;
+  const title = switchingToConsent ? 'Switch to consent by required chambers'
     : oldThreshold !== undefined && newThreshold !== undefined && oldThreshold !== newThreshold
       ? `${newThreshold > oldThreshold ? 'Raise' : 'Lower'} the threshold to ${newThreshold / 100}%`
       : 'Amend the cooperative voting policy';
+  const draftSource = edition ? ` · Version ${edition.number} draft` : base ? ` · Draft based on version ${base.number}` : '';
+  const currentRule = switchingToConsent ? `Version ${base?.number} uses weighted chamber shares. `
+    : oldThreshold !== undefined ? `Version ${base?.number} requires ${oldThreshold / 100}% combined approval. ` : '';
   return <div className="policy-amendment-heading">
     <header><div><h1>Draft a voting policy amendment</h1>
-      <p>{base?.title ?? edition?.title ?? 'Cooperative voting policy'}{edition ? ` · Version ${edition.number} draft` : base ? ` · Draft based on version ${base.number}` : ''}</p></div>
-      {toggle && <button className="secondary-action" type="button" onClick={toggle}>{weighted ? 'Chamber-consent example' : 'Weighted-share example'}</button>}
+      <p>{`${base?.title ?? edition?.title ?? 'Cooperative voting policy'}${draftSource}`}</p></div>
+      {toggle && <button className="secondary-action editorial-button" type="button" onClick={toggle}>{weighted ? 'Chamber-consent example' : 'Weighted-share example'}</button>}
     </header>
-    <section className="draft-stage positive"><div><h2>{title}</h2><p>
-      {oldThreshold !== undefined ? `Version ${base?.number} requires ${oldThreshold / 100}% combined approval. ` : ''}
-      This amendment would apply to new ballots across Fractal Synapse once approved and in force.</p></div>
+    <section className="draft-stage positive"><div><h2>{title}</h2>
+      <p>{`${currentRule}This amendment would apply to new ballots across Fractal Synapse once approved and in force.`}</p></div>
       {base && <a href={base.path}>Read current policy</a>}
     </section>
   </div>;
@@ -67,20 +70,22 @@ export function VotingRuleFields({ rules, update, setMethod }: {
     <h2>Decision rule</h2>
     <label>How chambers combine<select value={aggregation.method} onChange={(event) => setMethod(event.target.value as VotingRules['aggregation']['method'])}>
       <option value="weighted_class_share">Weighted chamber shares</option>
-      <option value="chamber_consent">Consent from named chambers</option>
+      <option value="chamber_consent">Consent by required chambers</option>
     </select></label>
-    <p>{aggregation.method === 'weighted_class_share' ? 'Apply each chamber’s approval rate to its share of the combined result.' : 'Each required chamber must meet its quorum and approval rule.'}</p>
+    <p>{aggregation.method === 'weighted_class_share' ? 'Apply each chamber’s approval rate to its share of the combined result.' : 'Each required chamber must meet its approval and quorum rules.'}</p>
     {aggregation.method === 'weighted_class_share' ? <>
       <ThresholdFields label="Combined approval" value={aggregation.approval} update={(approval) =>
         update({ ...rules, aggregation: { ...aggregation, approval } })} />
       <label className="confirm-base"><input type="checkbox" checked={aggregation.requireAllClassQuorums} onChange={(event) =>
         update({ ...rules, aggregation: { ...aggregation, requireAllClassQuorums: event.target.checked } })} />
         Every chamber must meet quorum</label>
-    </> : <fieldset className="required-chambers"><legend>Required chambers</legend>{rules.chambers.map(({ class: chamber }) => <label className="confirm-base" key={chamber}>
-      <input type="checkbox" checked={aggregation.requiredClasses.includes(chamber)} onChange={(event) =>
-        update({ ...rules, aggregation: { ...aggregation, requiredClasses: event.target.checked
-          ? [...aggregation.requiredClasses, chamber] : aggregation.requiredClasses.filter((entry) => entry !== chamber) } })} />
-      {classNames[chamber]}</label>)}</fieldset>}
+    </> : <fieldset className="required-chambers"><legend>Required chambers</legend>
+      <div className="required-chamber-options">{rules.chambers.map(({ class: chamber }) => <label className="confirm-base" key={chamber}>
+        <input type="checkbox" checked={aggregation.requiredClasses.includes(chamber)} onChange={(event) =>
+          update({ ...rules, aggregation: { ...aggregation, requiredClasses: event.target.checked
+            ? [...aggregation.requiredClasses, chamber] : aggregation.requiredClasses.filter((entry) => entry !== chamber) } })} />
+        {classNames[chamber]}</label>)}</div>
+    </fieldset>}
     </div>
     <div className="voting-rule-panel">
     <h2>Participation and disclosure</h2>
@@ -93,17 +98,16 @@ export function VotingRuleFields({ rules, update, setMethod }: {
       <option value="operator_only">Operators only</option><option value="members_after_finalization">Members after finalization</option>
       <option value="publishable_after_review">Publishable after review</option>
     </select></label>
-    </div>
     <label>Adopted changes take effect<select value={rules.effectiveTiming} onChange={(event) =>
       update({ ...rules, effectiveTiming: event.target.value as VotingRules['effectiveTiming'] })}>
       <option value="on_finalization">On finalization</option><option value="scheduled_in_ballot">On the ballot’s effective date</option>
     </select></label>
+    </div>
     <label className="confirm-base"><input type="checkbox" checked={rules.allowAbstention} onChange={(event) =>
       update({ ...rules, allowAbstention: event.target.checked })} />Offer abstention</label>
     </div>
     <section className="voting-rule-panel chamber-rules">
-    <h2>Chamber rules</h2>
-    <p>Review vote weight and quorum within each chamber.</p>
+    <header><h2>Chamber rules</h2><p>Review vote weight and quorum within each chamber.</p></header>
     {rules.chambers.map((rule, index) => {
       const weight = aggregation.method === 'weighted_class_share' ? aggregation.classWeights.find((entry) => entry.class === rule.class)?.weight ?? '0' : undefined;
       const classSummary = aggregation.method === 'weighted_class_share' && totalWeight > 0 ? `${share.format(Number(weight) / totalWeight)} of result` :
@@ -144,6 +148,6 @@ export function DraftVotingSandbox({ rules, csrf, endpoint, close, action, editi
   return <section ref={panel} className="draft-review amendment-sandbox" aria-label="Draft policy sandbox">
     <div className="draft-stage"><div><h2 tabIndex={-1}>{edition ? `Test draft v${edition}` : 'Test draft rules'}</h2><p>Use sample votes to evaluate the proposed rule.</p></div><strong>Sandbox</strong></div>
     <VotingSandbox rules={rules} csrf={csrf} endpoint={endpoint} compactResult runSample={rules.chambers.every(({ weightBy }) => weightBy === 'eligible_member')} />
-    <div className="draft-stage-actions"><button type="button" className="secondary-action" onClick={close}>Edit draft rules</button>{action}</div>
+    <div className="draft-stage-actions"><button type="button" className="secondary-action editorial-button" onClick={close}>Edit draft rules</button>{action}</div>
   </section>;
 }

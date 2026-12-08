@@ -3,7 +3,7 @@ import WorkspaceLayout from '../../../../../../packages/ui/src/work/WorkspaceLay
 import AccountNav from '../../../../../../packages/ui/src/work/AccountNav.astro';
 import CollectionPager from '../../../../../../packages/ui/src/work/CollectionPager.astro';
 import { RecordCommand } from '../../../../../../packages/ui/src/work/RecordCommand.tsx';
-import { membershipTime } from '../../../../../../packages/ui/src/work/membership-labels.ts';
+import { membershipDeadline } from '../../../../../../packages/ui/src/work/membership-labels.ts';
 import { noticeLabels } from '../../../../../../packages/ui/src/work/notice-labels.ts';
 import '../../../../../../packages/ui/src/work/record-command.css';
 import { csrfForRequest } from '../../../../../../packages/access/src/browser-sessions.ts';
@@ -26,6 +26,15 @@ const filter = new URLSearchParams(unread ? { view: 'unread' } : {});
 const query = new URLSearchParams({ limit: '15', ...(cursor ? { cursor } : {}) });
 let page: Awaited<ReturnType<typeof listNotices>> | undefined;
 let items = [] as Awaited<ReturnType<typeof listNotices>>['items'];
+const noticeDate = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/New_York', month: 'short', day: 'numeric',
+});
+const noticeClock = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', timeStyle: 'short' });
+function noticeTime(createdAt: string, agentDraft: boolean) {
+  if (agentDraft) return membershipDeadline(createdAt);
+  const date = new Date(createdAt);
+  return `${noticeDate.format(date)} · ${noticeClock.format(date).replace('AM', 'a.m.').replace('PM', 'p.m.')} ET`;
+}
 for (;;) {
   const response = await fetchOperation(Astro.request, 'listNotices', {}, query);
   if (!response.ok) break;
@@ -36,7 +45,7 @@ for (;;) {
 }
 ---
 <WorkspaceLayout title="Notices" displayName={account.displayName} capabilities={account.capabilities}>
-  <header class="notices-heading"><h1>Notices</h1><a class="secondary-action" href={`${sitePath('account')}#notice-preferences`}>Notice preferences</a></header>
+  <header class="notices-heading"><h1>Notices</h1><a class="secondary-action editorial-button" href={`${sitePath('account')}#notice-preferences`}>Notice preferences</a></header>
   <AccountNav agents={account.capabilities.includes('agents:manage')} />
   <section class="notice-panel" aria-label="Notice list">
     <nav class="notice-views" aria-label="Notices filters">
@@ -44,45 +53,51 @@ for (;;) {
       <a href={`${path}?view=unread`} aria-current={unread ? 'page' : undefined}>Unread</a>
     </nav>
     {!page ? <p role="status">Notices are temporarily unavailable.</p> : items.length ? <ul>{items.map((item) => <li class:list={{ unread: !item.readAt }}>
-      <div><p>{noticeLabels[item.topic]} · <time datetime={item.createdAt}>{membershipTime(item.createdAt)}</time></p>
-        <a href={item.path}>{item.title}{item.candidateNumber && ` · Candidate v${item.candidateNumber}`}</a>
-        {item.agentDraft && <p class="notice-attribution">Drafted by {item.agentDraft.agentLabel ?? item.agentDraft.agentId} · Sponsored by {item.agentDraft.sponsorId === account.participantId ? 'you' : item.agentDraft.sponsorLabel ?? item.agentDraft.sponsorId}</p>}
+      <div class="notice-copy"><p>{noticeLabels[item.topic]} · <time datetime={item.createdAt}>{noticeTime(item.createdAt, Boolean(item.agentDraft))}</time></p>
+        <a class="notice-title" href={item.path}>{item.title}{item.candidateNumber && ` · Candidate v${item.candidateNumber}`}</a>
+        {item.agentDraft && <p class="notice-attribution">{`Drafted by ${item.agentDraft.agentLabel ?? item.agentDraft.agentId} · Sponsored by ${item.agentDraft.sponsorId === account.participantId ? 'you' : item.agentDraft.sponsorLabel ?? item.agentDraft.sponsorId}`}</p>}
       </div>
       {!item.readAt && <div class="notice-actions"><span>Unread</span>
-        <RecordCommand client:load endpoint={expandPath(apiEndpoint('markNoticeRead'), { noticeId: item.id })} {csrf} actions={[{ label: 'Mark read' }]} />
+        <RecordCommand client:load endpoint={expandPath(apiEndpoint('markNoticeRead'), { noticeId: item.id })} {csrf}
+          actions={[{ label: 'Mark read', accessibleLabel: `Mark read: ${item.title}` }]} />
       </div>}
     </li>)}</ul> : <div class="notice-empty">
       <h2>{unread ? 'No unread notices' : 'No notices yet'}</h2>
       <p>New updates will appear here.</p>
-      {unread && <a href={path}>View all notices</a>}
+      {unread && <a href={path}>View all notices <span aria-hidden="true">→</span></a>}
     </div>}
     {page && <CollectionPager {path} {filter} {cursor} nextCursor={page.nextCursor} label="Notice pages" />}
   </section>
 </WorkspaceLayout>
 
 <style>
-  .notices-heading, .notice-actions, .notice-views { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
-  .notices-heading { justify-content: space-between; margin-bottom: 12px; }
+  .notices-heading, .notice-actions, .notice-views { display: flex; align-items: center; flex-wrap: wrap; }
+  .notices-heading { justify-content: space-between; gap: 13px 20px; margin-bottom: 17px; }
   .notices-heading h1 { margin: 0; }
-  .notices-heading a { font-size: .875rem; }
-  .notice-panel { padding: clamp(16px, 3vw, 24px); background: var(--surface); border: 1px solid var(--divider); border-radius: 10px; }
-  .notice-views a { min-height: 44px; display: inline-flex; align-items: center; padding-inline: 4px; border-bottom: 3px solid transparent; text-decoration: none; color: var(--secondary); font-size: .875rem; font-weight: 650; }
-  .notice-views a[aria-current] { border-color: var(--primary); color: var(--link); }
+  .notice-panel { padding: 20px 22px; background: var(--surface); border: 1px solid var(--divider); border-radius: 9px; }
+  .notice-views { gap: 19px; border-bottom: 1px solid var(--divider); }
+  .notice-views a { min-height: 46px; display: inline-flex; align-items: center; padding-inline: 3px; text-decoration: none; color: var(--secondary); font-size: 14px; font-weight: 620; }
+  .notice-views a[aria-current] { box-shadow: inset 0 -3px var(--primary); color: var(--link); }
   ul { margin: 0; padding: 0; list-style: none; }
-  li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; padding: 12px; border-top: 1px solid var(--divider); overflow-wrap: anywhere; }
-  li.unread { background: color-mix(in srgb, var(--positive-tint) 62%, var(--surface)); border-inline-start: 3px solid var(--primary); }
-  li p { margin: 0 0 6px; color: var(--secondary); font-size: .875rem; }
-  li a { font-weight: 650; }
-  li .notice-attribution { margin: 4px 0 0; }
-  .notice-actions span { color: var(--primary); border-radius: 4px; padding: 4px 8px; background: var(--positive-tint); font-size: .8125rem; font-weight: 700; }
-  .notice-actions :global(.record-command button) { border: 0; background: transparent; color: var(--link); padding: 0; min-height: 44px; font-size: .875rem; text-decoration: underline; }
+  li { display: flex; justify-content: space-between; align-items: center; gap: 10px 20px; padding: 12px 8px; min-height: 77px; border-top: 1px solid var(--divider); }
+  li:first-child { border-top: 0; }
+  li.unread { background: #f0f6ef; border-inline-start: 2px solid var(--primary); padding-inline-start: 11px; }
+  .notice-copy { min-width: 0; }
+  li p { margin: 3px 0 0; color: var(--secondary); font-size: 14px; }
+  .notice-title { display: inline-flex; align-items: center; min-height: 44px; margin-top: 3px; font-size: 17px; font-weight: 650; overflow-wrap: anywhere; text-underline-offset: 4px; }
+  .notice-actions { justify-content: end; gap: 5px 12px; }
+  .notice-actions span { display: inline-flex; align-items: center; min-height: 26px; color: var(--primary); border-radius: 4px; padding: 3px 8px; background: var(--positive-tint); font-size: 13px; font-weight: 660; }
+  .notice-actions :global(.record-command button) { border: 0; background: transparent; color: var(--link); padding: 8px 4px; min-height: 44px; font: inherit; font-size: 14px; font-weight: 680; line-height: 1.35; text-decoration: underline; text-underline-offset: 4px; }
   .notice-actions :global(.record-command .command-actions) { margin: 0; }
-  .notice-empty { padding-block: 16px 0; border-top: 1px solid var(--divider); }
-  .notice-empty h2, .notice-empty p { margin: 0 0 8px; }
-  .notice-empty p { color: var(--secondary); }
-  .notice-empty a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; }
-  @media (max-width: 600px) {
-    .notices-heading { margin-bottom: 8px; }
-    li { padding-block: 14px; }
+  .notice-empty { padding-block: 23px 10px; }
+  .notice-empty h2 { margin: 0; font-size: clamp(23px, 2.15vw, 31px); font-weight: 650; letter-spacing: -.038em; }
+  .notice-empty p { margin: 6px 0 10px; color: var(--secondary); }
+  .notice-empty a { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 650; text-underline-offset: 4px; }
+  @media (max-width: 760px) {
+    .notices-heading { margin-bottom: 13px; }
+    .notice-panel { padding: 16px 15px; }
+    li { align-items: start; flex-direction: column; gap: 5px; }
+    .notice-title { font-size: 16px; }
+    .notice-actions { justify-content: start; }
   }
 </style>

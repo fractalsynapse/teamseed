@@ -55,9 +55,9 @@ const cutoff = manifest ? new Date(manifest.asOf) : undefined;
       </li>)}
     </ul> : <p>No public books in the selected shelves at this cutoff.</p>}
   </div>}
-</div> : <div class="public-export" data-public-export>
+</div> : <div class="public-export editorial-intro" data-public-export>
   <div class="export-intro"><slot /></div>
-  <button type="button" class="primary-action" aria-expanded={initiallyOpen ? "true" : "false"} aria-controls="public-export-options" data-open-export hidden={initiallyOpen}>
+  <button type="button" class="primary-action editorial-button" aria-expanded={initiallyOpen ? "true" : "false"} aria-controls="public-export-options" data-open-export hidden={initiallyOpen}>
     Export knowledge <span aria-hidden="true">↓</span>
   </button>
   <section id="public-export-options" aria-labelledby="public-export-title" hidden={!initiallyOpen}>
@@ -116,15 +116,18 @@ const cutoff = manifest ? new Date(manifest.asOf) : undefined;
 </script>
 
 <style>
-  .public-export { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 16px 24px; }
-  .snapshot { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .snapshot { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: end; }
+  .editorial-intro { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: 18px 25px; }
   .included-editions h3 { margin: 0 0 8px; font-size: 1.25rem; }
   .included-editions ul { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--divider); }
   .included-editions li { display: flex; justify-content: space-between; flex-wrap: wrap; column-gap: 16px; row-gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--divider); }
   .included-editions a { color: var(--primary); font-weight: 650; }
   .included-editions span { color: var(--secondary); font-size: .875rem; }
   .export-intro :global(p:last-child) { margin-block-end: 0; }
-  .public-export > button { justify-self: start; gap: 10px; }
+  [data-open-export] { min-height: 48px; }
+  .editorial-intro .export-intro :global(p) { max-width: 63ch; }
+  .editorial-intro section { width: 100%; }
+  .editorial-intro section > p { margin: 10px 0 18px; }
   .public-export [hidden] { display: none; }
   section { grid-column: 1 / -1; padding: clamp(16px, 3vw, 28px); background: var(--positive-tint); border: 1px solid color-mix(in srgb, var(--primary) 30%, var(--positive-tint)); border-radius: 8px; }
   h2 { margin: 0; font-size: clamp(1.5rem, 3vw, 2.5rem); }
@@ -149,6 +152,6 @@ const cutoff = manifest ? new Date(manifest.asOf) : undefined;
     .snapshot .export-actions { column-gap: 12px; }
     .snapshot .cancel-export { font-size: .875rem; }
     .shelf-options { flex-direction: column; }
-    .public-export button, .shelf-options label { font-size: .9375rem; }
+    .public-export button:not([data-open-export]), .shelf-options label { font-size: .9375rem; }
   }
 </style>

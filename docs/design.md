@@ -80,7 +80,7 @@ Optional context     Related records, version history, or the ballot for this pr
 
 **Search and deep links.** Put Search in the workspace shell and offer a shortcut when focus is outside an editor. Group results by document, proposal, decision, and progress as those capabilities arrive. Each result names its type and relevant state. Default document search to the edition in force. Show archived or draft records when intentionally requested and authorized. A result opens the exact permitted record. Anonymous search and public links use public editions only. [Workspace routes](teamseed/site-map.md#workspace)
 
-**Public teaching diagrams.** Use labeled connections to show employees, customers, suppliers, and investors taking part in member governance. Show how purpose, objectives, bylaws, strategies, and measures become shared knowledge. Connect results back to the next proposal. Show how members propose a revision, consider arguments for and against, vote when eligible, and record the outcome. Give diagrams a readable order on narrow screens. [Public homepage mockups](mockups/README.md#teamseed-pages)
+**Public teaching diagrams.** Use labeled connections to show employees, customers, suppliers, and investors taking part in member governance. Show how purpose, objectives, bylaws, goals, strategies, and measures guide the knowledge members share. Goals define success for an objective and strategies describe how to reach a goal. Connect results back to the next proposal. Show how members propose a revision, consider arguments for and against, vote when eligible, and record the outcome. Give diagrams a readable order on narrow screens. [Public homepage mockups](mockups/README.md#teamseed-pages)
 
 ### Public destinations
 
@@ -214,7 +214,7 @@ The workspace design studies use **Supplier onboarding** and remain drafts for t
 
 | Study | What to review |
 | --- | --- |
-| [Public front door](mockups/index.png) · [Mobile front door](mockups/mobile.png) · [Objective reader](mockups/record/individual-ownership/index.png) · [Sign-in](mockups/sign-in/index.png) | Find Platfolio and the public benefit objectives. Open an objective, browse governance documents, and choose the appropriate sign-in path. |
+| [Public front door](mockups/index.png) · [Mobile front door](mockups/mobile.png) · [Objective reader](mockups/record/individual-ownership/published.png) · [Sign-in](mockups/sign-in/index.png) | Find Platfolio and the public benefit objectives. Open an objective, browse governance documents, and choose the appropriate sign-in path. |
 | [Work home](teamseed/mockups/work.png) · [Official strategy](teamseed/mockups/document.png) | Reach a ballot directly from a task. Find the active version, current target, and proposed change on the strategy. |
 | [Supplier onboarding proposal, ballot, and receipt](mockups/README.md#round-6--supplier-onboarding-proposal-and-vote) | Locate a changed, added, removed, or moved section. Read the proposed document in context, review both positions, and follow the proposal to the ballot that pins it. Review capacity, weight, and the receipt shown after the vote. |
 | [Editable browser mockup](teamseed/mockups/screens.html) | Follow the public site through sign-in to work. Exercise the demonstration ballot and receipt locally. |

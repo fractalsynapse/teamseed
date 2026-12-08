@@ -1,0 +1,51 @@
+import { createHash } from 'node:crypto';
+import { readdir, readFile } from 'node:fs/promises';
+import { resolve, relative } from 'node:path';
+import { loadContracts } from '../../packages/contracts/src/approved.ts';
+
+export async function readCatalog() {
+  const text = await readFile('docs/design-index.md', 'utf8');
+  const { routes } = loadContracts();
+  const catalog = text.split(/^## Page catalog$/m)[1]?.split(/^## /m)[0];
+  if (!catalog) throw new Error('The design index has no Page catalog.');
+  const pages = [...catalog.matchAll(/^#### ([\w-]+)\n([\s\S]*?)(?=^#{2,4} |(?![\s\S]))/gm)]
+    .map(([, id, section]) => ({
+      id,
+      path: routes[id]?.path,
+      external: /External service boundary/.test(section),
+      screens: section.split('\n').flatMap((line) => {
+        const state = line.match(/^\| ([^|]+) \|/)?.[1];
+        return [...line.matchAll(/\[(Desktop|Mobile)\]\((mockups\/[^)]+\.png)\)/g)].map(([, viewport, file]) =>
+          ({ state, viewport, file: 'docs/' + file }));
+      }),
+    }));
+  for (const id of Object.keys(routes)) {
+    if (!pages.some((page) => page.id === id)) throw new Error('Sitemap route is missing from the design index: ' + id);
+  }
+  for (const page of pages) {
+    if (new Set(page.screens.map(({ file }) => file)).size !== page.screens.length) {
+      throw new Error('Repeated mockup within ' + page.id);
+    }
+    for (const screen of page.screens) Object.assign(screen, await readReference(screen.file));
+  }
+  const indexed = new Set(pages.flatMap(({ screens }) => screens.map(({ file }) => file)));
+  const unindexed = (await readdir('docs/mockups', { recursive: true })).filter((file) =>
+    file.endsWith('.png') && !file.startsWith('archive/') && !file.startsWith('assets/') && !indexed.has('docs/mockups/' + file));
+  if (unindexed.length) throw new Error('Active mockups are missing from the design index: ' + unindexed.join(', '));
+  return pages;
+}
+
+export async function readReference(file) {
+  const path = resolve(file);
+  const name = relative(resolve('docs/mockups'), path);
+  if (name.startsWith('..') || !name.endsWith('.png')) throw new Error('Invalid mockup path: ' + file);
+  const png = await readFile(path);
+  if (png.length < 24 || png.toString('hex', 0, 8) !== '89504e470d0a1a0a' || png.toString('ascii', 12, 16) !== 'IHDR') {
+    throw new Error('Invalid mockup PNG: ' + file);
+  }
+  return {
+    width: png.readUInt32BE(16),
+    height: png.readUInt32BE(20),
+    digest: createHash('sha256').update(png).digest('hex'),
+  };
+}

@@ -3,18 +3,31 @@ import WorkspaceLayout from './WorkspaceLayout.astro';
 import { sitePath } from '../../../contracts/src/site.ts';
 import './progress.css';
 import './workspace-tabs.css';
-interface Props { title: string; displayName?: string; capabilities: string[]; section?: 'progress' | 'measures' }
-const { title, displayName, capabilities, section } = Astro.props;
+interface Props { title: string; displayName?: string; capabilities: string[]; section?: 'progress' | 'measures'; editorial?: boolean }
+const { title, displayName, capabilities, section, editorial = Boolean(section) } = Astro.props;
 ---
 <WorkspaceLayout {title} {displayName} {capabilities}>
-  <div class:list={['progress-page', { 'progress-directory': Boolean(section) }]}>
+  <div class:list={['progress-page', { 'progress-directory': editorial }]}>
     <slot name="before" />
     <h1>{title}</h1>
     <slot name="summary" />
-    {section && <nav class="workspace-tabs" aria-label="Progress sections">
+    {section && <nav class="workspace-tabs progress-tabs" aria-label="Progress pages">
       <a href={sitePath('progress')} aria-current={section === 'progress' ? 'page' : undefined}>Overview</a>
       <a href={sitePath('measures')} aria-current={section === 'measures' ? 'page' : undefined}>Measures</a>
     </nav>}
     <slot />
   </div>
 </WorkspaceLayout>
+
+<style>
+  .progress-directory h1 { margin: 0; font-size: clamp(37px, 4vw, 58px); font-weight: 650; line-height: 1.08; letter-spacing: -.038em; }
+  .progress-directory > :global(.subtle) { margin: 8px 0 0; font-size: 16px; }
+  .progress-tabs { margin-block: 17px 21px; }
+  .progress-tabs a { border-bottom: 0; padding: 0 3px; color: var(--secondary); font-size: 14px; font-weight: 620; }
+  .progress-tabs a[aria-current] { color: var(--link); box-shadow: inset 0 -3px var(--primary); }
+  @media (max-width: 760px) {
+    .progress-directory > :global(.subtle) { font-size: 15px; }
+    .progress-tabs { gap: 18px; margin-block: 13px 16px; }
+    .progress-tabs a { font-size: 13px; }
+  }
+</style>

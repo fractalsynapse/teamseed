@@ -1,9 +1,10 @@
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import type { Context } from 'cordis';
+import { mcpPath } from '../../../packages/contracts/src/approved.ts';
 import type { LocalConfig } from '../../../packages/runtime/src/local-config.ts';
 import { createMcpOperations } from './operations.ts';
 
-export const mcpPath = '/mcp';
+export { mcpPath };
 export const discoveryPath = '/.well-known/oauth-protected-resource/mcp';
 
 export const mcpGateway = {

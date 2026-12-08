@@ -5,6 +5,19 @@ import { readBooks } from './books.ts';
 import { listCursor } from './cursors.ts';
 import { projectEdition, projectEditionSummary } from './projection.ts';
 
+type Adoption = Pick<ReturnType<typeof projectEditionSummary>, 'id' | 'status' | 'effectiveAt'>;
+
+export function effectiveEditionSuccessors(editions: readonly Adoption[]) {
+  const adopted = editions.filter(({ status, effectiveAt }) => effectiveAt && (status === 'in_force' || status === 'historical'));
+  adopted.sort((left, right) => Date.parse(left.effectiveAt!) - Date.parse(right.effectiveAt!));
+  const replacements = new Map<string, string>();
+  for (const [index, edition] of adopted.entries()) {
+    const replacedAt = adopted[index + 1]?.effectiveAt;
+    if (replacedAt) replacements.set(edition.id, replacedAt);
+  }
+  return replacements;
+}
+
 export async function readHistory(pool: Pool, principal: Principal, documentId: string, limit: number, cursor?: string) {
   const snapshot = await readBooks(pool, principal, new Date());
   const book = snapshot.book(documentId);

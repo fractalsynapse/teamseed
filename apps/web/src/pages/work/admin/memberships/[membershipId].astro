@@ -2,9 +2,12 @@
 import { participantName } from '../../../../../../../packages/access/src/local-accounts.ts';
 import WorkspaceLayout from '../../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
 import MembershipActivity from '../../../../../../../packages/ui/src/work/MembershipActivity.astro';
-import { classNames, membershipDate, membershipTime, membershipStates, sourceNames } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
+import { classNames, membershipDate, membershipDeadline, membershipStates, sourceNames } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
+import { providerLabels } from '../../../../../../../packages/ui/src/work/recovery-labels.ts';
 import { RecordCommand } from '../../../../../../../packages/ui/src/work/RecordCommand';
 import '../../../../../../../packages/ui/src/work/record-command.css';
+import '../../../../../../../packages/ui/src/work/book-actions.css';
+import '../../../../../../../packages/ui/src/work/record-facts.css';
 import { chamberPath } from '../../../../../../../packages/governance/src/chambers.ts';
 import { sitePath } from '../../../../../../../packages/contracts/src/site.ts';
 import { expandPath } from '../../../../../../../packages/contracts/src/path.ts';
@@ -47,9 +50,15 @@ const representationToRevoke = manageRepresentation && representations.items.fin
   record.id === params.get('revokeRepresentative') && record.state === 'active');
 const impact = manageRepresentation && params.get('representation') === 'impact';
 const representationSaved = manageRepresentation && params.get('representation') === 'updated';
+const savedRepresentation = representationSaved ? representationById.get(params.get('representationId') ?? '') : undefined;
+const savedRepresentative = savedRepresentation && people.find(({ representationId }) => representationId === savedRepresentation.id);
 const showRepresentation = !activityDelayed || addRepresentation || representationToRevoke || impact ||
   representationSaved || (manageRepresentation && params.get('representation') === 'manage');
 const recorded = investor && !pending && params.get('decision') === membership.state;
+const showAdmissionEvidence = investor && (pending || recorded && active);
+const holderKind = membership.organizationId ? 'Organization' : 'Individual';
+const subtitle = investor && membership.organizationId ? `Organization · ${classLabel} membership`
+  : `${classLabel} membership${decline || revoke || impact || representationSaved || activityDelayed || recorded && !active ? ` · ${holderKind}` : ''}`;
 const csrf = csrfForRequest(Astro.request) ?? '';
 const cursor = params.get('cursor');
 const representationPath = cursor ? `${path}?${new URLSearchParams({ cursor })}` : path;
@@ -59,29 +68,34 @@ const admissionNext = { admit: 'active', decline: 'declined', revoke: 'revoked' 
 const decisionTitle = decline ? 'Record the authorized decision' : revoke ? 'Record investor membership revocation' : 'Record investor admission';
 const membershipPath = sitePath('admin-memberships');
 const chamber = chamberPath(membership.class);
-const reviewReason = [{ name: 'reason', label: 'Decision reason', kind: 'textarea' as const },
-  { name: 'memberSummary', label: 'Explanation for the member (optional)', kind: 'textarea' as const, required: false }];
+const reviewReason = [{ name: 'reason', label: 'Reason for the record', kind: 'textarea' as const, rows: decline || revoke ? 2 : 3 },
+  { name: 'memberSummary', label: 'Explanation for the member (optional)', kind: 'textarea' as const, rows: 2, required: false }];
 ---
 <WorkspaceLayout title={title} displayName={account.displayName} capabilities={account.capabilities}>
-  <a class="membership-back" href={membershipPath}>← Memberships</a>
-  <header class:list={['membership-heading', { employee: membership.class === 'employee' }]}><div><h1>{title}</h1><p>{classLabel} membership{(decline || revoke || impact || representationSaved || activityDelayed) && ` · ${membership.organizationId ? 'Organization' : 'Individual'}`}</p></div>
-    {!decline && !revoke && <span class:list={['member-state', membership.state]}>{membershipStates[membership.state]}</span>}
+  <a class="book-back" href={membershipPath}>← Memberships</a>
+  <header class:list={['membership-heading', { individual: !membership.organizationId }]}><div><h1 class="book-heading">{title}</h1><p>{subtitle}</p></div>
+    {!decline && !revoke && !impact && !representationSaved && !activityDelayed && !(recorded && !active) &&
+      <span class:list={['member-state', membership.state]}>{pending ? 'Pending' : membershipStates[membership.state]}</span>}
   </header>
   {recorded && <section class="member-result" role="status">
     <div><h2>{active ? 'Admission recorded' : membership.state === 'revoked' ? 'Investor membership revoked' : 'Admission outcome recorded'}</h2>
-      <p>{title} · {membershipStates[membership.state]} investor membership</p></div>
-    <a class="secondary-action" href={active ? chamber : membershipPath}>{active ? 'Open Investor chamber' : 'Back to memberships'} →</a>
+      <p>{active ? `${title} · Active investor membership` : `${title}’s investor membership was ${membership.state}.`}</p></div>
+    <a class="secondary-action editorial-button" href={active ? chamber : membershipPath}>{active ? 'Open Investor chamber' : 'Back to memberships'} <span aria-hidden="true">→</span></a>
   </section>}
   {representationSaved && <section class="member-result" role="status"><div><h2>{classLabel} representation updated</h2>
-    <p>Representation applies to future eligibility. A ballot already open retains its opening snapshot.</p></div>
-    <a class="secondary-action" href={sitePath('ballots')}>Review ballots →</a>
+    <p>{savedRepresentative && (savedRepresentation?.state === 'active'
+      ? `${savedRepresentative.displayName} is now an authorized ${classLabel} representative. `
+      : `${savedRepresentative.displayName}’s representation was revoked. `)}An open ballot retains its opening eligibility snapshot.</p></div>
+    {openBallotImpact.length > 0 && <ul class="impacted-ballots">{openBallotImpact.map((ballot) => <li>
+      <a class="secondary-action editorial-button" href={ballot.path}>{ballot.title} · v{ballot.candidateNumber} <span aria-hidden="true">→</span></a>
+    </li>)}</ul>}
   </section>}
   {impact && <section class="member-result attention" aria-label="Representation impact">
     <div><h2>{openBallotImpact.length ? 'Review the open ballot before changing a representative' : 'Representation applies to future ballots'}</h2>
     <p>{openBallotImpact.length ? 'An open ballot retains the eligibility snapshot captured at its opening. Representation changes apply to future eligibility.'
       : 'No readable open ballot includes this holding in its opening snapshot.'}</p></div>
     {openBallotImpact.length > 0 && <ul class="impacted-ballots">{openBallotImpact.map((ballot) => <li>
-      <a class="secondary-action" href={ballot.path}>{ballot.title} · v{ballot.candidateNumber}</a>
+      <a class="secondary-action editorial-button" href={ballot.path}>{ballot.title} · v{ballot.candidateNumber} <span aria-hidden="true">→</span></a>
     </li>)}</ul>}
   </section>}
   {activityDelayed && <section class="member-result attention"><div><h2>Platfolio activity is delayed</h2>
@@ -89,83 +103,94 @@ const reviewReason = [{ name: 'reason', label: 'Decision reason', kind: 'textare
   </section>}
   {addRepresentation && <section class="panel focused">
     <h2>Authorize a representative</h2><p class="description">{title} · {classLabel} chamber</p>
-    <RecordCommand client:load endpoint={apiEndpoint('createRepresentation')}
-      csrf={csrf} input={{ membershipId }} next={representationView({ representation: 'updated' })}
+    <RecordCommand client:load editorial endpoint={apiEndpoint('createRepresentation')}
+      csrf={csrf} input={{ membershipId }} next={representationView({ representation: 'updated' })} nextRecordParam="representationId"
       cancel={{ path: representationPath, label: 'Cancel' }}
       fields={[{ name: 'participantId', label: 'Verified participant', kind: 'lookup',
         endpoint: expandPath(apiEndpoint('listRepresentativeOptions'), { membershipId }) },
-        { name: 'reason', label: 'Reason', kind: 'textarea' }]} actions={[{ label: 'Authorize representative' }]} />
+        { name: 'reason', label: 'Reason', kind: 'textarea', rows: 2 }]} actions={[{ label: 'Authorize representative' }]} />
   </section>}
   {representationToRevoke && <section class="panel focused destructive">
     <h2>Revoke {participantName(representationToRevoke.participantId) ?? representationToRevoke.participantId}’s representation?</h2>
     <p class="description">{title} · {classLabel} chamber</p>
-    <RecordCommand client:load endpoint={expandPath(apiEndpoint('revokeRepresentation'), { representationId: representationToRevoke.id })}
-      csrf={csrf} input={{ expectedRevision: representationToRevoke.revision }} next={representationView({ representation: 'updated' })}
+    <RecordCommand client:load editorial endpoint={expandPath(apiEndpoint('revokeRepresentation'), { representationId: representationToRevoke.id })}
+      csrf={csrf} input={{ expectedRevision: representationToRevoke.revision }} next={representationView({ representation: 'updated' })} nextRecordParam="representationId"
       cancel={{ path: representationPath, label: 'Cancel' }}
-      fields={[{ name: 'reason', label: 'Reason', kind: 'textarea' }]} actions={[{ label: 'Revoke representation' }]} />
+      fields={[{ name: 'reason', label: 'Reason', kind: 'textarea', rows: 2 }]} actions={[{ label: 'Revoke representation' }]} />
   </section>}
   {!membership.activity && <div class:list={['membership-review', { 'split': investor && pending && !decline }]}>
-    {!decline && !revoke && <section class:list={['panel', { 'employment-facts': membership.class === 'employee' }]}>
-      <h2>{pending || (recorded && active) ? 'Admission evidence' : `${classLabel} membership`}</h2>
+    {!decline && !revoke && <section class="panel">
+      <header><h2>{showAdmissionEvidence ? 'Admission evidence' : `${classLabel} membership`}</h2>
+        {recorded && !active && <span class:list={['member-state', membership.state]}>{membershipStates[membership.state]}</span>}
+      </header>
       {membership.class === 'employee' && <p class="description">Employment and membership updates are managed in the employee system.</p>}
-      <dl class:list={['facts', { 'organization-facts': membership.organizationId && active }]}>
-        {investor && <div><dt>{pending ? 'Membership class' : 'Membership holder'}</dt><dd>{pending ? classLabel : title}</dd></div>}
-        {pending && <div><dt>Capacity</dt><dd>{membership.organizationId ? 'Organization' : 'Individual'} membership</dd></div>}
-        {membership.effectiveAt && <div><dt>Member since</dt><dd><time datetime={membership.effectiveAt}>{membershipDate(membership.effectiveAt)}</time></dd></div>}
-        {membership.class === 'employee' && <div><dt>Organization</dt><dd>Fractal Synapse</dd></div>}
+      <dl class:list={['record-facts', { 'organization-facts': membership.organizationId && active }]}>
+        {showAdmissionEvidence ? <><div><dt>Membership class</dt><dd>{classLabel}</dd></div>
+          <div><dt>Capacity</dt><dd>{holderKind} membership</dd></div></>
+          : investor && <div><dt>{active ? 'Membership holder' : 'Holder'}</dt><dd>{title}{!active && ` · ${holderKind}`}</dd></div>}
+        {membership.effectiveAt && active && <div><dt>Member since</dt><dd><time datetime={membership.effectiveAt}>{membershipDate(membership.effectiveAt)}</time></dd></div>}
+        {membership.class === 'employee' && <div><dt>Organization</dt><dd>{providerLabels.teamseed}</dd></div>}
         {membership.pendingSince && <div><dt>Pending since</dt><dd><time datetime={membership.pendingSince}>{membershipDate(membership.pendingSince)}</time></dd></div>}
-        {sourceDecision && <div><dt>Source decision</dt><dd><a href={sourceDecision.path}>Read admission decision</a> ·{' '}
-          <time datetime={sourceDecision.recordedAt}>{membershipDate(sourceDecision.recordedAt)}</time></dd></div>}
-        {!pending && <div><dt>{active ? 'Membership source' : 'Outcome'}</dt><dd>{active ? sourceNames[membership.source] : membershipStates[membership.state]}</dd></div>}
-        {!pending && <div><dt>Last updated</dt><dd><time datetime={membership.updatedAt}>{membershipTime(membership.updatedAt)}</time></dd></div>}
+        {!showAdmissionEvidence && <div><dt>{!active ? 'Outcome' : investor ? 'Source' : 'Membership source'}</dt>
+          <dd>{!active ? membershipStates[membership.state] : investor && sourceDecision ? 'Authorized investor admission' : sourceNames[membership.source]}</dd></div>}
+        {sourceDecision && <div><dt>{active || pending ? 'Admission decision' : 'Source decision'}</dt><dd><a href={sourceDecision.path}>
+          {active || pending ? 'Read admission decision' : 'Read source decision'}</a></dd></div>}
+        {showAdmissionEvidence && sourceDecision && <div><dt>Decision recorded</dt><dd><time datetime={sourceDecision.recordedAt}>{membershipDate(sourceDecision.recordedAt)}</time></dd></div>}
+        {membership.class === 'employee' && <div><dt>Last updated</dt><dd><time datetime={membership.updatedAt}>{membershipDeadline(membership.updatedAt, ' · ')}</time></dd></div>}
         {membership.class === 'employee' && <div><dt>Chamber</dt><dd><a href={chamber}>Employee chamber</a></dd></div>}
       </dl>
-      {investor && active && !recorded && <div class="panel-footer"><a href={chamber}>Open Investor chamber →</a>
+      {investor && active && !recorded && <div class="panel-footer"><a href={chamber}>Open Investor chamber <span aria-hidden="true">→</span></a>
         <a href={`${path}?review=revoke`}>Review membership revocation</a></div>}
     </section>}
     {investor && (pending || revoke) && <section class:list={['panel', { destructive: revoke }]}>
       <h2>{decisionTitle}</h2>
-      <p class="description">{decline || revoke ? 'Review the holder and record the authorized decision.' : `Apply the authorized admission decision to ${title}’s membership.`}</p>
-      {(decline || revoke) && <dl class="facts">
-        <div><dt>Holder</dt><dd>{title} · {membership.organizationId ? 'Organization' : 'Individual'}</dd></div>
+      <p class="description">{decline ? 'Record the outcome on file for this investor membership.'
+        : revoke ? 'Check the decision and the exact membership before applying the access change.'
+        : `Apply the existing admission decision to ${title}’s membership.`}</p>
+      {(decline || revoke) && <dl class="record-facts">
+        <div><dt>Holder</dt><dd>{title} · {holderKind}</dd></div>
         <div><dt>Current status</dt><dd>{membershipStates[membership.state]}</dd></div>
+        {sourceDecision && <div><dt>Source decision</dt><dd><a href={sourceDecision.path}>Read source decision</a></dd></div>}
       </dl>}
-      <RecordCommand client:load endpoint={expandPath(apiEndpoint('decideMembership'), { membershipId })}
+      <RecordCommand client:load editorial endpoint={expandPath(apiEndpoint('decideMembership'), { membershipId })}
         csrf={csrf} input={{ expectedRevision: membership.revision, decision }} next={`${path}?decision=${admissionNext}`}
-        cancel={{ path: decline || revoke ? path : membershipPath, label: 'Back to membership' }}
+        cancel={{ path: decline || revoke ? path : membershipPath, label: decline || revoke ? 'Back to membership' : 'Back to memberships' }}
         fields={reviewReason} actions={[{ label: decline ? 'Record declined admission' : revoke ? 'Record revocation' : 'Record admission' }]} />
       {pending && !decline && <a class="alternate" href={`${path}?review=decline`}>Review declined admission</a>}
     </section>}
   </div>}
-  {membership.activity && <section class="panel" aria-label={activityDelayed ? 'Last verified activity' : 'Platfolio activity'}>
-    <header><h2>{activityDelayed ? 'Last verified activity' : 'Platfolio activity'}</h2>
-      {activityDelayed && <span class="member-state pending">Awaiting sync</span>}</header>
-    <p class="description">{activityDelayed ? 'Review the activity feed in Platfolio before relying on these totals.' : 'Platfolio activity supplies this membership level.'}</p>
-    <MembershipActivity activity={membership.activity} review={{ effectiveAt: membership.effectiveAt }} />
+  {membership.activity && <section class:list={['panel', 'activity-panel', { 'activity-delayed': activityDelayed }]} aria-label={activityDelayed ? 'Last verified activity' : 'Platfolio activity'}>
+    <header><div><h2>{activityDelayed ? 'Last verified activity' : 'Platfolio activity'}</h2>
+      <p class="description">{activityDelayed ? 'Review the activity feed in Platfolio. The sign-in connection has its own verification status.' : 'Platfolio activity supplies this membership level.'}</p></div>
+      {activityDelayed && <span class="member-state pending">Awaiting sync</span>}
+    </header>
+    <MembershipActivity activity={membership.activity} review={{ effectiveAt: membership.effectiveAt }}
+      delayedHolding={activityDelayed ? { name: title, source: sourceNames[membership.source], chamber: classLabel } : undefined} />
     <div class="panel-footer"><a href={activityDelayed ? sitePath('admin-identity') : chamber}>
-      {activityDelayed ? 'View connected provider' : `Open ${classLabel} chamber`} →</a></div>
-    {activityDelayed && manageRepresentation && !showRepresentation && <a class="alternate"
-      href={representationView({ representation: 'manage' })}>Review representation</a>}
+      {activityDelayed ? 'View connected provider' : `Open ${classLabel} chamber`} <span aria-hidden="true">→</span></a>
+      {activityDelayed && manageRepresentation && !showRepresentation && <a href={representationView({ representation: 'manage' })}>Review representation</a>}
+    </div>
   </section>}
-  {membership.organizationId && showRepresentation && !decline && !revoke && <section class="panel">
+  {membership.organizationId && showRepresentation && !decline && !revoke && <section class="panel representations-panel">
     <header><div><h2>People and representation</h2>
-      <p class="description">{membership.source === 'platfolio' ? 'Organization roles are managed in Platfolio.' : 'Verified organization roles establish affiliation.'}{' '}
+      <p class="description">{membership.source === 'platfolio' ? 'Organization roles are managed in Platfolio.' : 'Fractal Synapse verifies people against the investor’s organization records.'}{' '}
         Teamseed representation applies to this {membership.class} membership.</p></div>
-      {manageRepresentation && !addRepresentation && <a class="secondary-action" href={representationView({ representation: 'add' })}>Add representative</a>}</header>
+      {manageRepresentation && !addRepresentation && !representationToRevoke && <a class="secondary-action editorial-button" href={representationView({ representation: 'add' })}>Add representative</a>}</header>
     {people.length ? <ul>{people.map((person) => {
       const record = person.representationId && representationById.get(person.representationId);
       return <li>
-        <div><strong>{person.displayName}</strong>
+        <div><h3>{person.displayName}</h3>
           {person.representationEndedAt && <p class="description">Ended <time datetime={person.representationEndedAt}>{membershipDate(person.representationEndedAt)}</time></p>}
         </div>
         <div class="person-actions">
           <span class:list={['member-state', { active: person.capacity === 'authorized_representative' }]}>{capacityLabel[person.capacity]}</span>
-          {manageRepresentation && record && record.state === 'active' && <a href={representationView({ revokeRepresentative: record.id })}>Revoke representation</a>}
+          {manageRepresentation && !addRepresentation && !representationToRevoke && record && record.state === 'active' && <a href={representationView({ revokeRepresentative: record.id })}>Revoke representation</a>}
         </div>
       </li>;
     })}</ul> : <p>No representatives are recorded.</p>}
     {representations.nextCursor && <a href={`${path}?${new URLSearchParams({ cursor: representations.nextCursor })}`}>Next page</a>}
-    {manageRepresentation && !impact && <p class="impact-link"><a href={representationView({ representation: 'impact' })}>Review representation impact</a> before changing a representative.</p>}
+    {manageRepresentation && openBallotImpact.length > 0 && !impact && !representationSaved &&
+      <p class="impact-link"><a href={representationView({ representation: 'impact' })}>Review representation impact</a> before changing a representative.</p>}
   </section>}
   {relatedHoldings.length > 0 && showRepresentation && !decline && !revoke && <section class="panel" aria-label="Other memberships for this organization">
     <h2>Other memberships for this organization</h2>
@@ -177,44 +202,65 @@ const reviewReason = [{ name: 'reason', label: 'Decision reason', kind: 'textare
 </WorkspaceLayout>
 
 <style>
-  :global(.workspace main:has(> .membership-heading)) { padding-top: clamp(24px, 3vw, 43px); }
-  .membership-back { display: inline-block; font-size: .875rem; font-weight: 650; }
-  .impacted-ballots { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
-  .membership-heading { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: baseline; margin-block: 12px 19px; gap: 10px 16px; }
-  .membership-heading :is(h1, p), .member-result :is(h2, p), .panel h2 { margin: 0; }
-  .membership-heading h1 { font-size: clamp(2.2rem, 4.3vw, 3.8rem); line-height: 1.14; }
-  .membership-heading p, .member-result p, .description { margin-block: 5px 0; color: var(--secondary); }
-  .member-state { background: var(--subtle); color: var(--secondary); border-radius: 4px; font-size: .8125rem; font-weight: 650; padding: 4px 8px; }
+  .membership-heading, .member-result, .panel header, .panel-footer, .person-actions {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 13px 20px;
+  }
+  .membership-heading { margin-bottom: 17px; }
+  .membership-heading p { margin: 8px 0 0; color: var(--secondary); font-size: 16px; }
+  .member-state { display: inline-flex; flex: none; align-items: center; min-height: 26px; padding: 3px 8px; border-radius: 4px;
+    background: var(--subtle); color: var(--secondary); font-size: 13px; font-weight: 660; }
   .member-state.active { color: var(--primary); }
   .member-state.active, .member-result { background: var(--positive-tint); }
-  .member-state.pending, .member-result.attention { background: var(--attention-tint); color: var(--attention-text); }
-  .member-result, .panel header, .panel-footer, .person-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
-  .member-result { padding: 16px 20px; border-radius: 8px; margin-bottom: 14px; }
-  .panel { background: var(--surface); border: 1px solid var(--divider); border-radius: 9px; padding: clamp(15px, 2vw, 23px); }
-  .panel h2, .member-result h2 { font: 650 clamp(1.4rem, 2.15vw, 2rem)/1.14 var(--heading-font); letter-spacing: -.035em; }
-  .panel + .panel, .membership-review + .panel { margin-top: 14px; }
-  .membership-review.split { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+  .member-state.pending { background: var(--attention-tint); color: var(--attention-text); }
+  .member-result.attention { background: var(--attention-tint); }
+  .member-result { padding: 17px 21px; border-radius: 6px; margin-bottom: 15px; gap: 12px 20px; flex-wrap: nowrap; }
+  .member-result > div { min-width: 0; }
+  .member-result p, .description { color: var(--secondary); margin: 6px 0 0; }
+  .member-result h2, .panel h2 { margin: 0; font-weight: 650; letter-spacing: -.038em; }
+  .member-result h2 { font-size: clamp(22px, 2vw, 28px); }
+  .impacted-ballots { display: flex; flex-wrap: wrap; gap: 5px 13px; margin: 0; padding: 0; list-style: none; }
+  .panel { background: var(--surface); border: 1px solid var(--divider); border-radius: 9px; padding: 20px 22px; }
+  .panel header { align-items: start; flex-wrap: nowrap; }
+  .panel header > div { min-width: 0; }
+  .panel header > .member-state { align-self: center; }
+  .panel h2 { font-size: clamp(23px, 2.15vw, 31px); }
+  .panel + .panel, .membership-review + .panel { margin-top: 15px; }
+  .membership-review.split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; align-items: start; }
   .membership-review.split .panel + .panel { margin-top: 0; }
-  .panel :global(.record-command) { margin-top: 12px; }
-  .focused:not(:last-child) { margin-bottom: 14px; }
-  .facts { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px 16px; border-top: 1px solid var(--divider); margin-block: 14px 0; padding-block: 14px 0; }
-  .employment-facts .facts { border-bottom: 1px solid var(--divider); margin-bottom: 12px; padding-bottom: 14px; }
-  .facts.organization-facts { grid-template-columns: repeat(4, minmax(0,1fr)); }
-  .facts dt { color: var(--secondary); font-size: .875rem; font-weight: 650; }
-  .facts dd { margin: 4px 0 0; font-weight: 650; overflow-wrap: anywhere; }
-  .panel-footer { justify-content: start; border-top: 1px solid var(--divider); margin-top: 12px; padding-top: 12px; }
-  .panel ul { list-style: none; padding: 0; margin: 14px 0 0; }
-  .panel li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; border-top: 1px solid var(--divider); padding-block: 13px; }
-  .panel li .description { margin: 0; }
-  .panel a { font-weight: 650; }
-  .impact-link { margin-block: 8px 0; }
-  .alternate { display: inline-block; margin-top: 12px; }
-  .destructive :global(button.primary-action) { background: var(--error-text); color: var(--canvas); }
-  @media (max-width: 740px) {
-    .membership-heading:not(.employee) { flex-direction: column; align-items: start; }
+  .panel :global(.record-command) { margin-top: 13px; }
+  .panel :global(form.record-command) { gap: 13px; }
+  .panel :global(form.record-command > label) { gap: 5px; font-size: 14px; font-weight: 670; }
+  .panel :global(form.record-command textarea) { padding: 9px 10px; font-size: 15px; }
+  .panel :global(.command-actions) { gap: 6px 14px; }
+  .panel :global(form.record-command button.editorial-button) { font-family: inherit; font-size: 14px; font-weight: 700; line-height: 1.45; border: 1px solid var(--button-fill, var(--primary)); }
+  .focused:not(:last-child) { margin-bottom: 15px; }
+  .panel :global(.record-facts) { margin-top: 13px; }
+  .panel-footer { justify-content: start; gap: 6px 14px; }
+  .panel ul { list-style: none; padding: 0; margin: 13px 0 0; }
+  .panel li { display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: 6px 12px; border-top: 1px solid var(--divider); padding-block: 10px; }
+  .panel li h3 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -.038em; }
+  .panel li .description { margin: 0; font-size: 14px; }
+  .person-actions { gap: 5px 13px; }
+  .person-actions a { display: inline-flex; align-items: center; min-height: 44px; }
+  .panel a:not(.editorial-button), .panel :global(.command-cancel) { font-size: 14px; font-weight: 650; text-underline-offset: 4px; }
+  .panel .record-facts a { display: inline-flex; align-items: center; }
+  .panel-footer a, .panel :global(.command-cancel), .alternate { display: inline-flex; align-items: center; min-height: 44px; gap: 6px; }
+  .activity-panel:not(.activity-delayed) .panel-footer { display: block; }
+  .activity-panel:not(.activity-delayed) .panel-footer a { min-height: auto; }
+  .impact-link { margin: 6px 0 0; color: var(--secondary); }
+  .destructive :global(button.primary-action) { --button-fill: var(--error-text); --button-hover: var(--error-text); }
+  .destructive :global(form.record-command button.editorial-button) { padding-inline: 16px; font-weight: 680; line-height: 1.35; }
+  @media (min-width: 761px) {
+    .organization-facts { grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); }
+  }
+  @media (max-width: 760px) {
+    .membership-heading { margin-bottom: 13px; }
+    .membership-heading p { font-size: 15px; }
+    .membership-heading:not(.individual) { flex-direction: column; align-items: start; }
+    .member-result { padding: 15px; flex-wrap: wrap; }
+    .panel { padding: 16px 15px; }
     .membership-review.split { grid-template-columns: 1fr; }
-    .facts.organization-facts { grid-template-columns: repeat(2, minmax(0,1fr)); }
-    .panel li { flex-direction: column; }
     .person-actions { justify-content: start; }
   }
+  @media (max-width: 600px) { .representations-panel header { flex-wrap: wrap; gap: 7px 12px; } }
 </style>

@@ -4,6 +4,7 @@ import { apiEndpoint } from './api-client.ts';
 import ProgressLayout from '../../../packages/ui/src/work/ProgressLayout.astro';
 import MeasureRows from '../../../packages/ui/src/work/MeasureRows.astro';
 import CollectionPager from '../../../packages/ui/src/work/CollectionPager.astro';
+import '../../../packages/ui/src/work/governance-directory.css';
 import { measureDisplayPriority } from '../../../packages/ui/src/work/measure-labels.ts';
 import { sitePath } from '../../../packages/contracts/src/site.ts';
 import type { loadMeasureCollection } from './progress-client.ts';
@@ -28,13 +29,13 @@ const items = section === 'progress' ? page?.items.slice().sort(byPriority)
 {entry.account && page && <ProgressLayout {title} {section} displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
   <p slot="summary" class="subtle">{section === 'progress' ? 'See what goals and strategies are reporting and where measures need review.' : 'Compare the latest reported results with targets in force.'}</p>
   <slot />
-  {section === 'measures' && <form class="picker-filters" action={path} aria-label="Filter measures">
-    <NamedPicker client:load name="strategyId" label="Strategy" placeholder="All strategies"
+  {section === 'measures' && <form class="governance-list-filters measure-filters" action={path} aria-label="Filter measures">
+    <NamedPicker client:load name="strategyId" label="Strategy" placeholder="All strategies" appearance="select"
       selected={selection} endpoint={apiEndpoint('listMeasureStrategyOptions')} allowClear submitFilter />
     {filtered && <a href={path}>Clear filter</a>}
   </form>}
   <section aria-labelledby="progress-measures" class="progress-panel">
-    <header>
+    <header class="progress-collection-heading">
       <h2 id="progress-measures">{section === 'progress' ? 'Measures to review' : 'Strategy measures'}</h2>
       {section === 'progress' && <a href={sitePath('measures')}>Browse measures <span aria-hidden="true">→</span></a>}
     </header>
@@ -44,13 +45,5 @@ const items = section === 'progress' ? page?.items.slice().sort(byPriority)
 </ProgressLayout>}
 
 <style>
-  .picker-filters { margin-block: 16px; }
-  header { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0 16px; }
-  header h2 { margin-bottom: 0; }
-  header a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; }
-  header a span { margin-inline-start: 8px; }
-  @media (max-width: 620px) {
-    header { display: block; }
-    .picker-filters > a { align-items: start; min-height: 36px; }
-  }
+  .governance-list-filters.measure-filters { margin: 0 0 17px; }
 </style>

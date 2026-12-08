@@ -35,7 +35,7 @@ export function SignInChoices({ signInPath, resume, intent, endpoint, csrf, plat
 
   return <>
     <div className={showCaptions ? 'auth-options' : 'auth-options auth-options-compact'}>{choices.map(({ id, label, caption }, index) => <div className="auth-option" key={id}>
-      <a className={index === 0 ? 'primary-action' : 'secondary-action'} href={`${signInPath}?${new URLSearchParams({ provider: id, ...(resume ? { continue: resume } : {}) })}`}
+      <a className={`editorial-button ${index === 0 ? 'primary-action' : 'secondary-action'}`} href={`${signInPath}?${new URLSearchParams({ provider: id, ...(resume ? { continue: resume } : {}) })}`}
         onClick={(event) => void continueTo(event, id)} aria-disabled={busy} aria-describedby={showCaptions ? `sign-in-option-${id}` : undefined}>{label}<span aria-hidden="true">→</span></a>
       {showCaptions && <p id={`sign-in-option-${id}`}>{caption}</p>}
     </div>)}</div>

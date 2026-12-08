@@ -9,8 +9,11 @@ test('a supplier can find their own capacity and browse all four chambers', asyn
   await expect(page.getByRole('link', { name: 'All chambers', exact: true })).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Your chambers' }).getByRole('link', { name: 'Supplier chamber' })).toBeVisible();
   await page.getByRole('link', { name: 'Chambers', exact: true }).click();
-  const cards = page.getByRole('list', { name: 'Cooperative chambers' }).getByRole('listitem');
-  await expect(cards.getByRole('heading')).toHaveText(['Employee chamber', 'Customer chamber', 'Supplier chamber', 'Investor chamber']);
+  const cards = page.getByRole('list', { name: 'Cooperative chambers' }).locator(':scope > li');
+  await expect(cards).toHaveCount(4);
+  for (const [index, chamber] of ['Employee', 'Customer', 'Supplier', 'Investor'].entries()) {
+    await expect(cards.nth(index).getByRole('heading', { name: `${chamber} chamber`, exact: true })).toBeVisible();
+  }
   const employee = cards.nth(0);
   const customer = cards.nth(1);
   if (isMobile) expect((await employee.boundingBox())!.y).toBeLessThan((await customer.boundingBox())!.y);
@@ -33,8 +36,8 @@ test('a supplier can find their own capacity and browse all four chambers', asyn
   expect(next.items.map(({ id }: { id: string }) => id)).toEqual(['chamber_customer']);
   expect((await page.request.get(expandPath(apiEndpoint('getChamber'), { chamberId: 'chamber_missing' }))).status()).toBe(404);
   await membership.getByRole('link', { name: 'View membership' }).click();
-  await page.getByRole('link', { name: 'Open supplier chamber' }).click();
-  await expect(page.getByRole('heading', { name: 'Supplier chamber' })).toBeVisible();
+  await expect(page).toHaveURL(/\/work\/account\/membership$/);
+  await expect(page.getByRole('region', { name: 'Last verified activity' })).toContainText('Northline Systems');
 });
 
 test('an operator evaluates sample votes over live HTTP without adopting a policy or opening a ballot', async ({ page, browser, baseURL, isMobile }) => {

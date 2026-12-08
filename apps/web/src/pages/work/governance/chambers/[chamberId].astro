@@ -1,5 +1,6 @@
 ---
 import ChamberDetail from '../../../../../../../packages/ui/src/work/ChamberDetail.astro';
+import ProposalHeader from '../../../../../../../packages/ui/src/work/ProposalHeader.astro';
 import ProposalLayout from '../../../../../../../packages/ui/src/work/ProposalLayout.astro';
 import { chamberDescriptions } from '../../../../../../../packages/ui/src/work/chamber-copy.ts';
 import '../../../../../../../packages/ui/src/work/proposals.css';
@@ -18,13 +19,7 @@ const record: Awaited<ReturnType<typeof getChamber>> = await response.json();
 const { chamber } = record;
 ---
 <ProposalLayout title={chamber.name} displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="chambers">
-  <header slot="header" class="proposal-header proposal-directory-header chamber-heading">
-    <a href={sitePath('chambers')}>← All chambers</a><h1>{chamber.name}</h1><p>{chamberDescriptions[chamber.class]}</p>
-  </header>
+  <ProposalHeader slot="header" title={chamber.name} caption={chamberDescriptions[chamber.class]}
+    back={{ path: sitePath('chambers'), label: 'All chambers' }} />
   <ChamberDetail {record} />
 </ProposalLayout>
-
-<style>
-  .chamber-heading > a { display: inline-block; margin-top: 8px; font-size: .875rem; font-weight: 650; }
-  .chamber-heading h1 { margin-top: 10px; }
-</style>

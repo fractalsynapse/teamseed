@@ -6,6 +6,7 @@ import { sitePath } from '../../contracts/src/site.ts';
 import type { OperationChannel } from '../../runtime/src/operations.ts';
 import { commitIntent } from '../../runtime/src/idempotency.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
+import { visualReferenceTime } from '../../runtime/src/visual-reference-time.ts';
 import type { ArtifactStore } from './artifacts.ts';
 import { readBooks, type BookSnapshot, type Edition } from './books.ts';
 import { authoredParent, projectEditionSummary } from './projection.ts';
@@ -99,7 +100,7 @@ export function createExports(pool: Pool, artifacts: ArtifactStore, locations: (
           }
         },
         async execute(transaction) {
-          const cutoff = new Date();
+          const cutoff = visualReferenceTime() ?? new Date();
           const snapshot = await readBooks(transaction, principal, cutoff);
           const eligible = selectEditions(snapshot, selection);
           const editions = eligible.map(({ entry }) => entry);

@@ -2,10 +2,11 @@
 import type { VotingRules } from '../../../governance/src/voting-tally.ts';
 import { classNames } from './membership-labels.ts';
 import { approvalLabel, thresholdLabel } from './voting-labels.ts';
+import './record-facts.css';
 
 interface Props { title: string; stateLabel: string; rules: VotingRules; exactPath?: string; amendmentPath?: string; sandboxPath?: string;
-  inForce?: boolean; compact?: boolean; sandbox?: boolean }
-const { title, stateLabel, rules, exactPath, amendmentPath, sandboxPath, inForce, compact, sandbox } = Astro.props;
+  inForce?: boolean; compact?: boolean; sandbox?: boolean; editorial?: boolean }
+const { title, stateLabel, rules, exactPath, amendmentPath, sandboxPath, inForce, compact, sandbox, editorial } = Astro.props;
 const { aggregation, multiClass, allowAbstention, effectiveTiming, tallyVisibility } = rules;
 const disclosure = { members_after_finalization: 'Members can read aggregate tallies after finalization.',
   operator_only: 'Only authorized operators can read aggregate tallies.',
@@ -17,38 +18,45 @@ const quorumText = (rule: VotingRules['chambers'][number]) => `${thresholdLabel(
 const chamberQuorums = rules.chambers.map(quorumText);
 const commonQuorum = chamberQuorums.length > 0 && chamberQuorums.every((quorum) => quorum === chamberQuorums[0]);
 const decisiveApproval = rules.chambers.every((rule) => rule.approvalDenominator === 'decisive_cast_weight');
-const explainWeighted = compact && aggregation.method === 'weighted_class_share';
+const weightedRule = compact && aggregation.method === 'weighted_class_share' ? aggregation : undefined;
+const explainCommonQuorum = weightedRule?.requireAllClassQuorums && commonQuorum;
+const quorumHalfSlots = explainCommonQuorum && rules.chambers[0]?.quorumBy === 'eligible_slots'
+  && rules.chambers[0].quorum.comparison === 'at_least' && rules.chambers[0].quorum.basisPoints === 5000;
 ---
-<section class:list={['rule-summary', { compact }]} aria-label={inForce ? 'Policy in force' : 'Voting rules'}>
-  <header class="summary-title"><h2>{title}</h2>{inForce && <span>In force</span>}</header>
-  <p class="policy-state">{compact && exactPath ? <a href={exactPath}>{stateLabel}</a> : stateLabel}{sandbox && ' · Sandbox example'}</p>
+<section class:list={['rule-summary', { compact, editorial }]} aria-label={inForce ? 'Policy in force' : 'Voting rules'}>
+  <header class="summary-title"><div><h2>{title}</h2>{editorial && !compact && <p class="policy-state">{stateLabel}</p>}</div>{inForce && <span>In force</span>}</header>
+  {(!editorial || compact) && <p class="policy-state">{compact && exactPath ? <a href={exactPath}>{stateLabel}</a> : stateLabel}{sandbox && ' · Sandbox example'}</p>}
   {weights.length > 0 && <ul class="shares" aria-label="Chamber shares">
     {weights.map((entry) => <li><span>{classNames[entry.class]}</span><strong>{percent.format(Number(entry.weight) / total)}</strong></li>)}
   </ul>}
-  {explainWeighted && <p class="compact-rule">Each chamber’s approval rate is weighted by its share above.
-    The ballot requires <strong>{approvalLabel(aggregation).toLowerCase()}</strong>.</p>}
-  {explainWeighted && commonQuorum ? <p class="compact-rule">Votes must represent <strong>{chamberQuorums[0]?.toLowerCase()} in each chamber</strong>.
+  {weightedRule && <p class="compact-rule">Each chamber’s approval rate is weighted by its share above.
+    The combined approval rate must {weightedRule.approval.comparison === 'at_least' ? 'reach' : 'exceed'} <strong>{percent.format(weightedRule.approval.basisPoints / 10000)}</strong>.</p>}
+  {explainCommonQuorum ? <p class="compact-rule">{quorumHalfSlots
+    ? <>At least <strong>half of eligible voting slots in each chamber</strong> must cast a vote.</>
+    : <>Votes must represent <strong>{chamberQuorums[0]?.toLowerCase()} in each chamber</strong>.</>}
     {allowAbstention && ' Abstentions count toward quorum.'}{decisiveApproval && ' Only approve and reject votes enter the approval rate.'}</p>
-  : <dl>
-    {!explainWeighted && <div><dt>Approval threshold</dt><dd>{approvalLabel(aggregation)}</dd></div>}
-    <div><dt>Quorum</dt><dd>{commonQuorum ? `${chamberQuorums[0]} in every chamber`
+  : <dl class:list={{ 'record-facts': editorial && !compact }}>
+    {!weightedRule && <div><dt>Approval threshold</dt><dd>{approvalLabel(aggregation)}</dd></div>}
+    <div><dt>Quorum</dt><dd>{weightedRule && !weightedRule.requireAllClassQuorums
+      ? 'At least one chamber with a positive share must meet its quorum.'
+      : commonQuorum ? `${chamberQuorums[0]} in every chamber`
       : <ul class="quorum-rules">{rules.chambers.map((rule) => <li>{classNames[rule.class]} · {quorumText(rule)}</li>)}</ul>}</dd></div>
     {!compact && <><div><dt>Participation</dt><dd>{multiClass === 'one_slot_total' ? 'One vote per ballot. Choose a chamber when eligible in more than one.' : 'One slot in each eligible chamber.'}</dd></div>
     <div><dt>Abstentions</dt><dd>{allowAbstention ? `Count for quorum.${decisiveApproval ? ' Approval uses approve and reject votes.' : ''}` : 'Unavailable under this rule.'}</dd></div>
     <div><dt>Tally visibility</dt><dd>{disclosure[tallyVisibility]}</dd></div>
     <div><dt>Effective timing</dt><dd>{effectiveTiming === 'on_finalization' ? 'Adopted changes take effect when finalized.' : 'The ballot specifies the effective date if adopted.'}</dd></div></>}
   </dl>}
-  {compact && allowAbstention && !(explainWeighted && commonQuorum) && <p class="abstention-note">Abstentions count toward quorum.</p>}
+  {compact && allowAbstention && !explainCommonQuorum && <p class="abstention-note">Abstentions count toward quorum.</p>}
   {!compact && (exactPath || amendmentPath || sandboxPath) && <div class="commands">
     {exactPath && <a href={exactPath}>Read exact policy edition</a>}
-    {amendmentPath && <a class="secondary-action" href={amendmentPath}>Draft an amendment <span aria-hidden="true">→</span></a>}
+    {amendmentPath && <a class:list={['secondary-action', { 'editorial-button': editorial }]} href={amendmentPath}>Draft an amendment <span aria-hidden="true">→</span></a>}
     {sandboxPath && <a class="sandbox-jump" href={sandboxPath}>Test with sample votes</a>}
   </div>}
 </section>
 
 <style>
   .rule-summary { background: var(--surface); border: 1px solid var(--divider); border-radius: 8px; padding: clamp(16px, 2.5vw, 24px); }
-  h2, dd { margin: 0; }
+  h2 { margin: 0; }
   .policy-state { color: var(--secondary); }
   .compact .policy-state, .compact .abstention-note { font-size: .875rem; margin: 6px 0; }
   .compact .policy-state a { font-weight: 650; }
@@ -59,10 +67,27 @@ const explainWeighted = compact && aggregation.method === 'weighted_class_share'
   .shares { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding: 0; list-style: none; }
   .shares li { display: grid; gap: 5px; padding: 9px; border: 1px solid var(--divider); border-radius: 6px; font-size: .9rem; }
   .shares span, dt { color: var(--secondary); }
-  dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; border-block: 1px solid var(--divider); padding-block: 14px; }
-  dt { font-size: .85rem; margin-bottom: 4px; }
-  dd { font-weight: 650; }
+  dl:not(.record-facts) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; border-block: 1px solid var(--divider); padding-block: 14px; }
+  dl:not(.record-facts) dt { font-size: .85rem; margin-bottom: 4px; }
+  dl:not(.record-facts) dd { margin: 0; font-weight: 650; }
   .quorum-rules { list-style: none; margin: 0; padding: 0; }
   .commands { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .editorial { padding: 20px 22px; border-radius: 9px; }
+  .editorial h2 { font-size: clamp(23px, 2.15vw, 31px); font-weight: 650; letter-spacing: -.038em; }
+  .editorial .policy-state { margin: 6px 0 0; }
+  .editorial .shares { gap: 7px 15px; margin: 13px 0; }
+  .editorial .shares li { gap: 2px; padding: 9px 10px; border-radius: 5px; }
+  .editorial .shares span { font-size: 13px; }
+  .editorial .shares strong { font-size: 15px; font-weight: 680; }
+  .editorial:not(.compact) .summary-title span { display: inline-flex; min-height: 26px; align-items: center; padding: 3px 8px; font-size: 13px; font-weight: 660; }
+  .editorial dl:not(.record-facts) { margin: 13px 0 16px; padding-block: 14px; gap: 9px 14px; }
+  .editorial dl:not(.record-facts) dt { font-size: 13px; margin-bottom: 2px; font-weight: 640; }
+  .editorial .commands { gap: 5px 13px; }
+  .editorial .sandbox-jump { font-size: 14px; font-weight: 650; text-underline-offset: 4px; }
+  .editorial.compact .policy-state { margin-top: 13px; }
+  .editorial.compact .policy-state a { text-underline-offset: 4px; }
+  .editorial.compact .compact-rule { margin: 0; font-size: 15px; line-height: inherit; }
+  @media (max-width: 760px) { .editorial { padding: 16px 15px; } }
+  @media (max-width: 850px) { .editorial.compact .shares { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 620px) { .shares { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sandbox-jump { flex-basis: 100%; } }
 </style>

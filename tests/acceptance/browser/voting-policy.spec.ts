@@ -55,7 +55,7 @@ test('a policy amendment uses the policy already in force and previews only aggr
   await page.getByRole('link', { name: 'Prepare ballot', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Prepare ballot', exact: true })).toBeVisible();
   const pinned = page.getByRole('region', { name: 'Candidate and policy' });
-  await expect(pinned).toContainText('60% combined approval');
+  await expect(pinned).toContainText('60% weighted approval and quorum in all four chambers');
   await expect(pinned.getByRole('link', { name: 'Cooperative voting policy · v1' }))
     .toHaveAttribute('href', '/work/knowledge/doc_cooperative_voting_policy/versions/ver_cooperative_voting_policy_1');
   const region = page.getByRole('region', { name: 'Electorate preview' });
