@@ -1,6 +1,6 @@
 # Design draft. Teamseed MCP catalog bound to the reviewed OpenAPI operations.
 contract: teamseed.mcp
-version: 0.17.0-draft
+version: 0.18.0-draft
 governanceRef: sitemap.yaml#/governance
 sources: [design.md, workflows.md]
 specification: {protocolVersion: '2026-07-28', tools: 'https://modelcontextprotocol.io/specification/2026-07-28/server/tools',
@@ -56,7 +56,14 @@ bindings:
     listAuditEvents, listAgentGrants, createAgentGrant, revokeAgentGrant, submitPublicInquiry,
     listProposalDocumentOptions, listDecisionDocumentOptions, listAuthorityParticipantOptions, listRepresentativeOptions,
     listIdentityConnectionOptions, previewPublicKnowledgeExport, getMembershipOutcome, listInvitationOrganizationOptions,
-    getAuthorityDelegationOptions, getOrganizationSettings, saveOrganizationSettings]
+    getAuthorityDelegationOptions, getOrganizationSettings, saveOrganizationSettings, listManagedChambers,
+    getManagedChamber, createChamber, updateChamber, createMembershipOrganization, recordOrganizationAffiliation,
+    recordMembershipAdmissionEvidence, retryInvitationAccountSetup, listInvitationChambers]
+  chambers: >-
+    Keep tool names, operation mappings, resource names and exact URIs. Bundled shared schemas accept registered
+    chamber keys beyond the four legacy values. Saved policy editions and authorized decision tallies carry
+    historical labels through the same document and decision bindings. Author labels follow visibility.
+    Enrollment, membership evidence, representation, chamber administration and voting remain browser-only.
   affiliationPrivacy: >-
     The former-representative activity and private receipt shortcut are getSession browser projections.
     An agent grant does not expose them. No tool or resource binds to these fields or to getVoteReceipt.
