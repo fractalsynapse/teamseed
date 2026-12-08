@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Teamseed product API
-  version: 0.19.0-draft
+  version: 0.20.0-draft
   summary: Target contract for public knowledge, cooperative governance, and scoped work
   description: >-
     Design draft for joint review. Teamseed is greenfield. The contract is a proposed implementation target, pending
@@ -21,7 +21,15 @@ x-design:
     and MCP protocol endpoints retain their protocol contracts.
   deployment: >-
     Build and accept scoped reads and writes using sandbox fixtures first. Enable binding operations only with
-    authorized production policy and configured identity mappings. Phases gate operation availability, not shape.
+    authorized production policy and configured identity mappings. A normal installation completed through
+    founding setup opens binding ballots under its governing policy. Existing sandbox and compatibility
+    installations and explicit nonproduction fixtures keep their sandbox mode. Phases gate operation availability, not shape.
+  installationGate: >-
+    A new installation exposes founding setup, the browser continuation needed for that setup,
+    and the public workspace profile needed for the bundled identity handoff. While setup is
+    incomplete other product HTTP operations return the generic unavailable response. Native
+    identity and health endpoints remain available. Initialized installations keep their
+    existing HTTP authority and record shapes.
   policyEvaluation:
     readScope: >-
       Check current actor, capability, record relationships, version, and publication audience before rendering
@@ -36,7 +44,9 @@ x-design:
       targets, and revocation on every request. MCP resolves the same domain principal after independently verifying
       its own audience.
     cooperativeVotingPolicy: >-
-      Each cooperative has one designated organization-wide policy document. Amend it through ordinary document
+      Each cooperative has one designated organization-wide policy document. Founding setup records externally
+      ratified bylaws and the first policy as in-force editions with a distinct recorded source. Founding creates
+      no ballot or decision. Amend the policy through ordinary document
       versioning, proposal, deliberation, vote and adoption. A future candidate, standalone policy book, or sandbox
       evaluation cannot set the governing rule. Schedule or open every ballot under the policy edition in force at
       that transition, including a ballot on the policy itself. Reject an expected policy ID that no longer matches
@@ -190,6 +200,148 @@ tags:
 - {name: Administration}
 - {name: Agents}
 paths:
+  /installation/setup:
+    get:
+      operationId: getInstallationSetup
+      summary: Read the permitted first-run setup state
+      description: >-
+        Return only the next public action for a visitor. Show the claim form only after verification from
+        the bundled provider. Show the saved draft only to its verified issuer-and-subject owner. An
+        installation already configured before this feature exposes no founding receipt. After completion,
+        return the receipt only to the recorded founding participant or their still-valid setup session.
+        Send Cache-Control private, no-store. Refuse bearer grants.
+      tags: [Installation]
+      security: [{}, {SetupBrowserSession: []}, {BrowserSession: []}]
+      x-phase: setup
+      x-policy: {actor: browser_context, scope: installation, capability: 'setup:state', effect: read}
+      responses:
+        '200':
+          description: Permitted setup state
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InstallationSetupState'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /installation/setup/claim:
+    post:
+      operationId: claimInstallationSetup
+      summary: Claim an uninitialized installation for the verified founding subject
+      description: >-
+        Require a verified bundled setup session, matching CSRF, and the credential issued by the local
+        installation operator. The credential expires after 30 minutes and may be replaced locally
+        before a claim. Consume the credential when reserving the only claim. A lost reply can
+        recover the existing draft through getInstallationSetup or equivalent replay by its owner. A
+        competing account cannot reserve or read the draft. Refuse bearer grants. Do not retain the raw
+        credential in the draft, replies, audit, or idempotency records.
+      tags: [Installation]
+      security: [{SetupBrowserSession: []}]
+      x-phase: setup
+      x-policy: {actor: browser_context, scope: installation, capability: 'setup:claim', effect: create}
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/InstallationSetupClaimInput'}
+      responses:
+        '200':
+          description: The owner’s saved setup draft and verified browser context
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InstallationSetupEditing'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /installation/setup/draft:
+    put:
+      operationId: saveInstallationSetup
+      summary: Save the exact revision of the claimant’s setup draft
+      description: >-
+        Require the verified claim owner and matching CSRF. Replace the draft with the supplied complete
+        draft snapshot. Incomplete steps may be absent. Validate values that were supplied, preserve
+        stable chamber keys through edits, and compute nextStep from the saved draft. A stale revision
+        yields 409 version_conflict. A draft establishes no authority and has no governance effect.
+      tags: [Installation]
+      security: [{SetupBrowserSession: []}]
+      x-phase: setup
+      x-policy: {actor: browser_context, scope: installation, capability: 'setup:save', effect: update}
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/InstallationSetupSaveInput'}
+      responses:
+        '200':
+          description: Saved draft
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InstallationSetupEditing'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /installation/setup/complete:
+    post:
+      operationId: completeInstallationSetup
+      summary: Record the reviewed founding ratification and initialize the cooperative
+      description: >-
+        Require the verified claim owner, matching CSRF, and the exact saved draft revision at review.
+        In one transaction save the profile, active chambers, the first ratified bylaws and voting policy,
+        exact source evidence, founding administrator grant, audit event, and immutable completion receipt.
+        Both editions take effect at the recorded completion instant. Designate the one initial policy.
+        Validate all policy chamber rules against the submitted registry. The grant confers no membership
+        or ballot seat. Do not publish a public edition or create a ballot or decision. Issue the ordinary
+        browser session only after the transaction succeeds. Permit the owner to recover the same receipt
+        and session after a lost reply. A different claimant or a stale revision cannot replace a completion.
+      tags: [Installation]
+      security: [{SetupBrowserSession: []}]
+      x-phase: setup
+      x-policy: {actor: browser_context, scope: installation, capability: 'setup:complete', effect: bind}
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/InstallationSetupCompleteInput'}
+      responses:
+        '200':
+          description: The original founding completion receipt
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+            Set-Cookie:
+              description: Ordinary browser session after committed completion when one is needed.
+              schema: {type: string}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InstallationSetupReceipt'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /public/workspace:
     get:
       operationId: getPublicWorkspaceProfile
@@ -2085,7 +2237,8 @@ paths:
         Require the current authorized operator, an active deliberating candidate and its current governing
         base. Resolve this cooperative's policy in force at read time. Assess aggregate eligibility with
         current verified records and that policy. The result is provisional and creates no ballot or
-        snapshot. Return a conflict if the candidate or base changed or no applicable policy is in force.
+        snapshot. Return the server-selected mode used by ballot creation. Return a conflict if the
+        candidate or base changed or no applicable policy is in force.
       tags: [Governance]
       security:
       - {BrowserSession: []}
@@ -2119,7 +2272,8 @@ paths:
         409 version_conflict and require renewed operator confirmation. Freeze the electorate and its weights at
         opensAt. Permit one scheduled or unfinalized ballot
         per document. An adopted successor awaiting effect also blocks opening. The server derives sandbox or
-        binding mode from the approved deployment and applicable policy.
+        binding mode from the approved deployment and applicable policy, using its recorded founding state.
+        The browser cannot choose or promote the mode.
       tags: [Governance]
       security:
       - {BrowserSession: []}
@@ -4153,6 +4307,8 @@ components:
   securitySchemes:
     BrowserSession: {type: apiKey, in: cookie, name: teamseed_session, description: Same-origin session authenticated
         by the configured Keycloak realm}
+    SetupBrowserSession: {type: apiKey, in: cookie, name: teamseed_setup_session, description: Short-lived verified
+        bundled-provider browser session scoped to founding setup}
     ApiGrant: {type: http, scheme: bearer, description: Scoped OAuth access token with the API resource audience}
   parameters:
     PublicExportShelves:
@@ -4279,6 +4435,136 @@ components:
       properties:
         class: {$ref: '#/components/schemas/ChamberClass'}
         name: {$ref: '#/components/schemas/ShortText'}
+    InstallationSetupState:
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [state, signInPath]
+        properties:
+          state: {const: sign_in}
+          signInPath: {$ref: '#/components/schemas/SitePath'}
+      - type: object
+        additionalProperties: false
+        required: [state, accountLabel, csrfToken]
+        properties:
+          state: {const: claim}
+          accountLabel: {$ref: '#/components/schemas/ShortText'}
+          csrfToken: {type: string, minLength: 16, maxLength: 256}
+      - $ref: '#/components/schemas/InstallationSetupEditing'
+      - type: object
+        additionalProperties: false
+        required: [state, receipt]
+        properties:
+          state: {const: completed}
+          receipt: {$ref: '#/components/schemas/InstallationSetupReceipt'}
+      - type: object
+        additionalProperties: false
+        required: [state, workspacePath]
+        properties:
+          state: {const: configured}
+          workspacePath: {$ref: '#/components/schemas/SitePath'}
+      - type: object
+        additionalProperties: false
+        required: [state, signInPath]
+        properties:
+          state: {const: unavailable}
+          signInPath: {$ref: '#/components/schemas/SitePath'}
+    InstallationSetupEditing:
+      type: object
+      additionalProperties: false
+      required: [state, accountLabel, csrfToken, revision, savedAt, nextStep, draft]
+      properties:
+        state: {const: editing}
+        accountLabel: {$ref: '#/components/schemas/ShortText'}
+        csrfToken: {type: string, minLength: 16, maxLength: 256}
+        revision: {$ref: '#/components/schemas/Revision'}
+        savedAt: {$ref: '#/components/schemas/Timestamp'}
+        nextStep: {type: string, enum: [organization, chambers, documents, review]}
+        draft: {$ref: '#/components/schemas/InstallationSetupDraft'}
+    InstallationSetupDraft:
+      type: object
+      additionalProperties: false
+      required: [chambers]
+      properties:
+        organizationName: {$ref: '#/components/schemas/ShortText'}
+        chambers:
+          type: array
+          items: {$ref: '#/components/schemas/FoundingChamberDraft'}
+          description: Preserve draft class keys through rename. Compare uniqueness and policy references by key.
+        bylaws: {$ref: '#/components/schemas/FoundingDocumentDraft'}
+        policy:
+          type: object
+          additionalProperties: false
+          required: [document, rules]
+          properties:
+            document: {$ref: '#/components/schemas/FoundingDocumentDraft'}
+            rules: {$ref: '#/components/schemas/VotingRules'}
+    FoundingChamberDraft:
+      type: object
+      additionalProperties: false
+      required: [class, name, admissionMode]
+      properties:
+        class: {$ref: '#/components/schemas/ChamberClass'}
+        name: {$ref: '#/components/schemas/ShortText'}
+        admissionMode: {$ref: '#/components/schemas/ChamberAdmissionMode'}
+    FoundingDocumentDraft:
+      type: object
+      additionalProperties: false
+      required: [title, summary, bodyMarkdown, ratifiedOn, ratificationReference]
+      properties:
+        title: {$ref: '#/components/schemas/ShortText'}
+        summary: {$ref: '#/components/schemas/Explanation'}
+        bodyMarkdown: {$ref: '#/components/schemas/Markdown'}
+        ratifiedOn: {type: string, format: date, description: Civil date on which the cooperative ratified the document.}
+        ratificationReference:
+          $ref: '#/components/schemas/Explanation'
+          description: Exact source reference supplied by the founder. Keep private and treat as text.
+    InstallationSetupClaimInput:
+      type: object
+      additionalProperties: false
+      required: [credential]
+      properties:
+        credential: {type: string, pattern: '^[A-Za-z0-9_-]{43}$', writeOnly: true}
+    InstallationSetupSaveInput:
+      type: object
+      additionalProperties: false
+      required: [expectedRevision, draft]
+      properties:
+        expectedRevision: {$ref: '#/components/schemas/Revision'}
+        draft: {$ref: '#/components/schemas/InstallationSetupDraft'}
+    InstallationSetupCompleteInput:
+      type: object
+      additionalProperties: false
+      required: [expectedRevision, confirmRatified]
+      properties:
+        expectedRevision: {$ref: '#/components/schemas/Revision'}
+        confirmRatified: {const: true}
+    InstallationSetupReceipt:
+      type: object
+      additionalProperties: false
+      required: [id, organizationName, recordedAt, recordedById, recordedBy, workspacePath, invitationPath, bylaws, policy]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        organizationName: {$ref: '#/components/schemas/ShortText'}
+        recordedAt: {$ref: '#/components/schemas/Timestamp'}
+        recordedById: {$ref: '#/components/schemas/Id', description: Saved founding participant ID.}
+        recordedBy: {$ref: '#/components/schemas/ShortText', description: Saved display name of the recorded actor.}
+        workspacePath: {$ref: '#/components/schemas/SitePath'}
+        invitationPath: {$ref: '#/components/schemas/SitePath'}
+        bylaws: {$ref: '#/components/schemas/FoundingEditionReceipt'}
+        policy: {$ref: '#/components/schemas/FoundingEditionReceipt'}
+    FoundingEditionReceipt:
+      type: object
+      additionalProperties: false
+      required: [documentId, versionId, editionNumber, title, path, ratifiedOn, ratificationReference]
+      properties:
+        documentId: {$ref: '#/components/schemas/Id'}
+        versionId: {$ref: '#/components/schemas/Id'}
+        editionNumber: {const: 1}
+        title: {$ref: '#/components/schemas/ShortText'}
+        path: {$ref: '#/components/schemas/SitePath'}
+        ratifiedOn: {type: string, format: date}
+        ratificationReference: {$ref: '#/components/schemas/Explanation'}
     ChamberArchiveBlocker:
       type: object
       additionalProperties: false
@@ -6137,6 +6423,10 @@ components:
         electorate:
           $ref: '#/components/schemas/BallotElectorate'
           description: Always projected. Include configured classes with zero eligible slots.
+        mode:
+          type: string
+          enum: [sandbox, binding]
+          description: Server-selected mode returned by the founding-capable service. Older previews may omit it.
     BallotFinalizationPreview:
       type: object
       additionalProperties: false

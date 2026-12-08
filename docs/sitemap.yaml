@@ -1,6 +1,6 @@
 # Design draft. Teamseed browser routes and shared contract approval.
 contract: teamseed.sitemap
-version: 0.19.0-draft
+version: 0.20.0-draft
 governance:
   state: draft
   appliesTo: [sitemap.yaml, openapi.yaml, mcp.yaml]
@@ -41,6 +41,9 @@ address:
     What we do, Purpose, Cooperative, Membership, investor entry, prospectus, and Get involved routes.
     Keep them available during the website migration. Other profiles send signed-out home traffic to
     Teamseed sign-in and use the generic unavailable state for the remaining corporate routes.
+    Before a fresh installation completes founding setup, send home and normal browser work entry to
+    founding-setup. Keep the bundled verification and recovery entry available. Existing initialized profiles
+    use their approved home, sign-in, and workspace routes.
   placeholders: >-
     Braces mark complete encoded path segments. Resolve IDs on the active origin. Only public record routes use
     slugs. IDs convey identity and never grant access.
@@ -50,13 +53,16 @@ address:
   access: {public: Approved public content only, signed_in: Valid Teamseed session with permitted account or workspace
       context, record_policy: 'Resolve the actor, scope, capability, and exact resource policy', authorized_operator: Explicit
       operation-level human authority, authentication_entry: Resolve identity provider and stored intent, verified_handoff: Verify
-      native callback and browser-bound intent}
+      native callback and browser-bound intent, founding_context: Resolve installation state and the separately
+      verified founding browser proof before displaying private setup values}
   signIn: >-
     When authorized, open the requested page directly. With no current session, resume through a verified provider.
     Existing customers and suppliers can use configured Platfolio sign-in. Employee and investor invitations use
     Teamseed-managed sign-in. A managed chamber invitation can resume after bundled-provider email verification.
     Establish a Teamseed participant only for the verified issuer and subject and matching live invitation.
-    Identity alone confers no chamber membership.
+    Identity alone confers no chamber membership. For founding-setup, accept only the configured bundled
+    issuer and a verified email on a bundled account. Issue only a short-lived setup browser session until
+    a recorded founding completion establishes ordinary Teamseed authority.
   continuations: >-
     Use a short-lived browser-bound server record containing an allowlisted route ID and permitted parameters.
     Recheck target authority after sign-in. If hidden, use a generic unavailable state. Retain invitation handles
@@ -65,7 +71,7 @@ address:
     knowledge, document-new, document, document-version, document-revision, governance, proposals, proposal, proposal-review,
     ballots, ballot, vote-receipt, decisions, decision, chambers, chamber, progress, measures, measure,
     strategy-progress, administration, admin-memberships, admin-member, admin-authority, admin-identity, admin-identity-recovery,
-    admin-policies, admin-publications, publication-preview, agent-grants, admin-audit, admin-organization, admin-chambers, admin-chamber]
+    admin-policies, admin-publications, publication-preview, agent-grants, admin-audit, admin-organization, admin-chambers, admin-chamber, founding-setup]
 navigation:
   header: [workspace, search, notices, account]
   unreadNotices: >-
@@ -230,6 +236,22 @@ routes:
     roleNotes: >-
       Native OIDC callback. Verify the identity response and one-use state before resuming the allowlisted route.
       Keep provider and OAuth data out of the destination URL.
+    navigation: false
+  founding-setup:
+    label: Set up Teamseed
+    path: /setup
+    parent: home
+    role: founding_operator
+    access: founding_context
+    operations: [getInstallationSetup, claimInstallationSetup, saveInstallationSetup, completeInstallationSetup, createContinuation]
+    roleNotes: >-
+      Offer the welcome screen on an uninitialized installation. Use bundled Keycloak verification before
+      accepting the one-time local credential. A verified setup session alone opens no workspace records.
+      Show the saved organization, chambers, founding documents, or review step to the claim owner.
+      Confirm the exact draft revision and already-ratified sources. On conflict preserve input and reload
+      the saved revision before confirming. After success open the saved receipt and link to the exact
+      bylaws, policy, workspace, and new invitation when authorized. Other accounts receive only a generic
+      unavailable or configured state. Use the same route for interrupted return and completed replay.
     navigation: false
   account-recovery:
     label: Recover sign-in
@@ -474,7 +496,9 @@ routes:
       the returned candidate and let reviewers switch to the governing base. If the base changed, preserve draft text
       and require the author to confirm the new base before sending the revised candidate. Authorized ballot operators
       see the exact candidate, the one policy edition in force and projected class eligibility before confirming.
-      Require renewed confirmation when the expected policy changes. The replacement editor uses getDocument
+      For a confirmed founding installation, name the Binding ballot mode returned by the preview. Explain
+      that an adopted result applies the exact edition. Keep the existing sandbox presentation for sandbox
+      installations. Require renewed confirmation when the expected policy changes. The replacement editor uses getDocument
       for the governing edition and listDocuments for authorized OGSM parents and other exact related records.
       Use evaluateVotingPolicy for an authorized sandbox test when editing a replacement voting policy candidate.
     navigation: false

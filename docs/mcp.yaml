@@ -1,6 +1,6 @@
 # Design draft. Teamseed MCP catalog bound to the reviewed OpenAPI operations.
 contract: teamseed.mcp
-version: 0.19.0-draft
+version: 0.20.0-draft
 governanceRef: sitemap.yaml#/governance
 sources: [design.md, workflows.md]
 specification: {protocolVersion: '2026-07-28', tools: 'https://modelcontextprotocol.io/specification/2026-07-28/server/tools',
@@ -58,7 +58,13 @@ bindings:
     listIdentityConnectionOptions, previewPublicKnowledgeExport, getMembershipOutcome, listInvitationOrganizationOptions,
     getAuthorityDelegationOptions, getOrganizationSettings, saveOrganizationSettings, listManagedChambers,
     getManagedChamber, createChamber, updateChamber, createMembershipOrganization, recordOrganizationAffiliation,
-    recordMembershipAdmissionEvidence, retryInvitationAccountSetup, listInvitationChambers]
+    recordMembershipAdmissionEvidence, retryInvitationAccountSetup, listInvitationChambers,
+    getInstallationSetup, claimInstallationSetup, saveInstallationSetup, completeInstallationSetup]
+  founding: >-
+    Founding setup state, credentials, draft and ratification source receipts are browser-only. The setup
+    session confers no agent authority. Reject workspace tools and resource reads before initialization.
+    After completion normal authorized document operations use the same exact edition identifiers and
+    existing resources for the founding bylaws and policy. Tool names, resource templates and scopes remain stable.
   chambers: >-
     Keep tool names, operation mappings, resource names and exact URIs. Bundled shared schemas accept registered
     chamber keys beyond the four legacy values. Saved policy editions and authorized decision tallies carry
