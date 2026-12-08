@@ -1,11 +1,11 @@
 {
   "state": "locked",
-  "version": "0.17.0-draft",
-  "approvedRevision": "43471f2a355bed5d5fdc08328a8b1c7e69c48ba4",
-  "approval": "The Teamseed maintainer approved this exact Phase 1 organization profile and public reader contract revision on December 8, 2026.",
+  "version": "0.18.0-draft",
+  "approvedRevision": "f04d069d30c98e9aa2d164f89cc7baced0283d25",
+  "approval": "The Teamseed maintainer approved this exact Phase 2 chambers and admission contract revision on December 8, 2026.",
   "files": {
-    "docs/sitemap.yaml": "483fdb1483f003fc276fc26e796b7ad6ec4c6a9e8f2234ef45cea8db0bf63517",
-    "docs/openapi.yaml": "77e2ce626fb9b23541313ae98b234d70a475c7507f94d7f022bcdb4820fb3294",
-    "docs/mcp.yaml": "396d9955f9928a11f8e25e007ea3bff2f6b0407d0fa73ed0a39f70b8fdb96595"
+    "docs/sitemap.yaml": "b8669663b5868c580a3c9d869a75316df739cae45b09af834ab2024acddf897d",
+    "docs/openapi.yaml": "205aabd286ce23ae4da87917d5c978d3267db466547ba0c35bbcb7e436e5cf61",
+    "docs/mcp.yaml": "d2efc862bc1b5c396fe703cb64bd4ccea168592af237d3865aab4a11de04b122"
   }
 }
