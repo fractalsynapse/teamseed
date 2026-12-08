@@ -1,0 +1,63 @@
+---
+import { sitePath } from '../../../contracts/src/site.ts';
+import { chambers } from '../../../publication/src/corporate.ts';
+const rows = [chambers.slice(0, 2), chambers.slice(2)];
+---
+<figure class="stakeholders" aria-labelledby="stakeholder-title">
+  <h3 id="stakeholder-title">Who shapes Fractal Synapse?</h3>
+  <div class="stakeholder-map">
+    {rows.map((row, index) => <>
+      <div class="stakeholder-row">
+        {row.map((chamber) => <a class="stakeholder" href={`${sitePath('membership')}#${chamber.slug}`}>
+          <strong>{chamber.name}</strong><span>{chamber.role}</span>
+        </a>)}
+      </div>
+      {index === 0 && <>
+        <div class="stakeholder-wire from-chambers" aria-hidden="true"><span></span></div>
+        <div class="member-governance"><strong>Member governance</strong><span>Proposals · Debate · Weighted votes</span></div>
+        <div class="stakeholder-wire to-chambers" aria-hidden="true"><span></span></div>
+      </>}
+    </>)}
+  </div>
+  <figcaption>The applicable voting rule sets eligibility and how each member class is weighted.</figcaption>
+</figure>
+
+<style>
+  .stakeholders {
+    --diagram-background: #172c24;
+    --diagram-line: #87b29a;
+    --stakeholder-gap: 22px;
+    --wire-height: 49px;
+    margin: 0; padding: 36px 41px 32px; border-radius: 12px; color: var(--canvas); font: 15px/1.55 'Geist Variable', system-ui, sans-serif;
+    background: radial-gradient(ellipse at center, #37684d77, transparent 72%),
+      radial-gradient(circle, #8bc7a74f 1px, transparent 1.2px) 0 0 / 19px 19px, var(--diagram-background);
+  }
+  h3 { margin: 0; font-size: 32px; font-weight: 650; letter-spacing: -.038em; }
+  .stakeholder-map { display: grid; justify-items: center; margin-top: 28px; }
+  .stakeholder-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--stakeholder-gap); width: 100%; }
+  .stakeholder { display: grid; align-content: center; min-height: 83px; padding: 10px 14px; text-align: center; color: var(--canvas); text-decoration: none; border: 1px solid var(--diagram-line); border-radius: 7px; background: #203f32; }
+  .stakeholder:hover { background: #2d5140; }
+  .stakeholder:focus-visible { outline-color: #a8c9ff; }
+  .stakeholder strong { font: 650 18px/1.15 var(--heading-font); letter-spacing: -.025em; }
+  .stakeholder span, .member-governance span { font-size: 13px; }
+  .stakeholder span { margin-top: 3px; color: #d6e8da; }
+  .stakeholder-wire { width: calc(50% + var(--stakeholder-gap) / 2); height: var(--wire-height); position: relative; background: linear-gradient(var(--diagram-line), var(--diagram-line)) center / 100% 1px no-repeat; }
+  .stakeholder-wire::before, .stakeholder-wire::after, .stakeholder-wire span { content: ''; position: absolute; height: 50%; width: 1px; background: var(--diagram-line); }
+  .stakeholder-wire::before { left: 0; }
+  .stakeholder-wire::after { right: 0; }
+  .stakeholder-wire span { left: 50%; }
+  .from-chambers span, .to-chambers::before, .to-chambers::after { bottom: 0; }
+  .member-governance { display: grid; text-align: center; gap: 4px; padding: 12px 23px 11px; border-radius: 7px; color: var(--diagram-background); background: #b5dfbf; box-shadow: 0 0 32px #b5dfbf3d; }
+  .member-governance strong { font: 700 22px/1.08 var(--heading-font); letter-spacing: -.04em; }
+  figcaption { margin-top: 23px; color: #e3f0e5; text-align: center; font-size: 14px; }
+  @media (max-width: 900px) { .stakeholders { padding: 27px 22px; } }
+  @media (max-width: 680px) {
+    .stakeholders { --stakeholder-gap: 14px; --wire-height: 38px; padding: 23px 17px; }
+    h3 { font-size: 25px; }
+    .stakeholder { padding-inline: 7px; }
+    .stakeholder strong { font-size: 16px; }
+    .stakeholder span { font-size: 12px; }
+    .member-governance { padding-inline: 12px; }
+    .member-governance strong { font-size: 20px; }
+  }
+</style>

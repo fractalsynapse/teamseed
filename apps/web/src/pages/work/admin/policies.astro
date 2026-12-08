@@ -1,0 +1,92 @@
+---
+import WorkspaceLayout from '../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
+import VotingPolicySummary from '../../../../../../packages/ui/src/work/VotingPolicySummary.astro';
+import { VotingSandbox } from '../../../../../../packages/ui/src/work/VotingSandbox.tsx';
+import '../../../../../../packages/ui/src/work/proposals.css';
+import '../../../../../../packages/ui/src/work/record-command.css';
+import '../../../../../../packages/ui/src/work/book-actions.css';
+import type { listVotingPolicies } from '../../../../../../packages/governance/src/voting-policy.ts';
+import type { BookEdition } from '../../../../../../packages/knowledge/src/projection.ts';
+import { csrfForRequest } from '../../../../../../packages/access/src/browser-sessions.ts';
+import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
+import { apiEndpoint, fetchOperation } from '../../../api-client.ts';
+import { workspaceEntry } from '../../../workspace-entry.ts';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const entry = await workspaceEntry(Astro.request, Astro.url);
+if (entry.redirect) return Astro.redirect(entry.redirect);
+if (!entry.account?.capabilities.includes('policies:read')) return Astro.rewrite('/404');
+const cursor = Astro.url.searchParams.get('cursor');
+const response = await fetchOperation(Astro.request, 'listVotingPolicies', {}, new URLSearchParams({ limit: '20', ...(cursor ? { cursor } : {}) }));
+if (!response.ok) return Astro.rewrite('/404');
+const page: Awaited<ReturnType<typeof listVotingPolicies>> = await response.json();
+const firstResponse = cursor ? await fetchOperation(Astro.request, 'listVotingPolicies', {}, new URLSearchParams({ limit: '1' })) : undefined;
+const firstPage: typeof page | undefined = firstResponse?.ok ? await firstResponse.json() : undefined;
+const current = (firstPage ?? page).items.find((edition) => edition.state === 'effective');
+const history = page.items.filter((edition) => edition.state !== 'effective');
+const exactResponse = current && await fetchOperation(Astro.request, 'getDocumentVersion', { documentId: current.documentId, versionId: current.id });
+const exact: BookEdition | undefined = exactResponse?.ok ? await exactResponse.json() : undefined;
+const policyTitle = current && (exact?.id === current.id && exact.documentId === current.documentId ? `${current.title} · v${exact.number}` : current.title);
+const csrf = csrfForRequest(Astro.request);
+const canEvaluate = Boolean(csrf && entry.account.capabilities.includes('policies:evaluate'));
+const path = sitePath('admin-policies');
+---
+<WorkspaceLayout title="Voting policy" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
+  <a class="book-back" href={sitePath('administration')}>← Administration</a>
+  <h1 class="book-heading">Voting policy</h1>
+  <p class="book-context">Review the voting rules in force for Fractal Synapse.</p>
+  <div class="policy-grid">
+    {current && policyTitle && <VotingPolicySummary title={policyTitle} rules={current.rules} stateLabel="Fractal Synapse’s single voting policy applies to every new ballot." exactPath={current.path} inForce editorial sandboxPath={canEvaluate ? '#sample-electorate' : undefined}
+      amendmentPath={entry.account.capabilities.includes('knowledge:draft') ? sitePath('document-revision', { documentId: current.documentId }) : undefined} />}
+    {current && csrf && canEvaluate && <section id="sample-electorate" class="proposal-panel" aria-label="Test a sample electorate">
+      <header class="sample-heading"><div><h2>Test a sample electorate</h2>
+        <p>Use sample vote counts to see how this rule behaves.</p></div><span>Sandbox</span></header>
+      <VotingSandbox client:load endpoint={apiEndpoint('evaluateVotingPolicy')} rules={current.rules} {csrf} editorial />
+    </section>}
+  </div>
+  {(history.length > 0 || cursor || page.nextCursor) && <section class="proposal-panel policy-history" aria-label="Policy history">
+    <h2>Policy history</h2>
+    {history.length > 0 && <ul>{history.map((edition) => <li>
+      <a href={edition.path}>{edition.title} · {edition.id}</a> · {edition.state === 'historical' ? 'Historical edition' : 'Draft'}
+    </li>)}</ul>}
+    {(cursor || page.nextCursor) && <nav class="proposal-views" aria-label="Policy history pages">
+      {cursor && <a href={path}>First page</a>}
+      {page.nextCursor && <a href={`${path}?${new URLSearchParams({ cursor: page.nextCursor })}`}>Next page</a>}
+    </nav>}
+  </section>}
+  {!current && !cursor && <p>There is no voting policy in force.</p>}
+</WorkspaceLayout>
+
+<style>
+  .policy-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; align-items: start; }
+  .policy-grid > .proposal-panel { margin: 0; padding: 20px 22px; border-radius: 9px; }
+  .sample-heading, .policy-grid :global(.summary-title) { display: flex; justify-content: space-between; align-items: center; gap: 13px 20px; }
+  .sample-heading > div, .policy-grid :global(.summary-title > div) { min-width: 0; }
+  .sample-heading { margin-bottom: 13px; }
+  .sample-heading span { display: inline-flex; align-items: center; flex: none; min-height: 26px; background: var(--subtle); color: var(--secondary); border-radius: 4px; padding: 3px 8px; font-size: 13px; font-weight: 660; }
+  .sample-heading h2 { margin: 0; font-size: clamp(23px, 2.15vw, 31px); font-weight: 650; letter-spacing: -.038em; }
+  .sample-heading p { margin: 6px 0 0; color: var(--secondary); }
+  .policy-grid :global(.commands a:not(.editorial-button)) { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 650; text-underline-offset: 4px; }
+  .policy-history { margin-block-start: 18px; }
+  .policy-grid :global(.sandbox-result) { margin: 0 0 14px; border-radius: 6px; padding: 12px 14px; background: var(--positive-tint); }
+  .policy-grid :global(.sandbox-result h3) { margin: 0; font-size: 21px; font-weight: 650; letter-spacing: -.038em; }
+  .policy-grid :global(.sample-summary) { margin: 4px 0 0; }
+  .policy-grid :global(.sandbox-result ul) { list-style: none; padding: 0; margin: 8px 0 0; font-size: 14px; color: var(--secondary); }
+  .policy-grid :global(.sandbox-result li) { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; }
+  .policy-grid :global(.sample-fields) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 8px; }
+  .policy-grid :global(.sandbox-form) { gap: 13px; }
+  .policy-grid :global(.sandbox-form fieldset) { min-width: 0; margin: 0; border: 0; border-top: 1px solid var(--divider); padding: 5px 0 0; border-radius: 0; }
+  .policy-grid :global(.sandbox-form legend) { padding-inline: 2px; font-weight: 670; font-size: 14px; }
+  .policy-grid :global(.sandbox-form label) { min-width: 0; gap: 5px; font-weight: 670; font-size: 14px; }
+  .policy-grid :global(.sandbox-form input) { min-width: 0; padding: 9px 10px; font-size: 15px; font-weight: 400; }
+  .policy-grid :global(.sandbox-form button.editorial-button) { border: 1px solid var(--primary); font: 700 14px/1.45 'Geist Variable', system-ui, sans-serif; }
+  @media (min-width: 1011px) { .policy-grid :global(.commands a.sandbox-jump) { display: none; } }
+  @media (max-width: 1010px) { .policy-grid { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 760px) {
+    .policy-grid > .proposal-panel { padding: 16px 15px; }
+  }
+  @media (max-width: 600px) {
+    .policy-grid :global(.sample-fields) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .policy-grid :global(.commands) { flex-direction: column; align-items: start; }
+  }
+</style>

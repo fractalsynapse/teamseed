@@ -29,6 +29,32 @@ Use only skills relevant to the task. Installed skills are optional capabilities
 not a checklist to execute. A missing optional tool or skill is not a reason to
 install it; use a suitable available method and disclose any genuine limitation.
 
+## Teamseed design references
+
+Before changing a feature or page, use the design index to identify the affected
+workflows, routes, operations, and mockup states. Read the references below when
+the change touches their decisions. For page work, open the linked wide and compact
+mockups and the relevant workflow states. Choose the shared layout and components
+before adding route-specific UI.
+
+| Reference | What it defines and why | When to use it |
+| --- | --- | --- |
+| [Design index](docs/design-index.md) | Cross-reference for workflows, pages, operations, mockups, and open design gaps. It keeps the surfaces in one review scope. | Start here when planning a feature, finding related pages, or selecting acceptance cases. |
+| [Product design](docs/design.md) | Design language, page anatomy, terminology, component behavior, and visual acceptance criteria. It keeps pages consistent. | Use for layout, styling, labels, component states, and visual review. |
+| [Color palette](docs/color-palette.png) | Visual reference for Teamseed color roles in light and dark themes. The design guide gives their values and usage. | Use when adding or reviewing tokens, surfaces, controls, focus, and status treatments. |
+| [Service workflows](docs/workflows.md) | Role-based journeys, entry and exit points, recovery states, and completion evidence. It defines what users need to accomplish. | Use when changing steps, permissions, handoffs, recovery behavior, or acceptance scenarios. |
+| [Sitemap](docs/sitemap.yaml) | Locked contract for page paths, navigation, access, continuations, and page operation bindings. | Use when adding or editing a route, link destination, page data dependency, or sign-in return. |
+| [OpenAPI](docs/openapi.yaml) | Locked HTTP contract for operation IDs, inputs, outputs, errors, security, and side effects. | Use before implementing a handler, calling the API, mapping results, or testing HTTP behavior. |
+| [MCP catalog](docs/mcp.yaml) | Locked agent contract for tools, resource URIs, argument bindings, scope, and human handoffs. | Use when an operation or record has an MCP surface, or a change affects agent access, citations, or parity. |
+| [Architecture](docs/architecture.md) | Approved gateway and Cordis package ownership, shared execution rules, and delivery sequence. | Use before deciding where code belongs, composing services, or selecting the scope of an increment. |
+| [Page mockups](docs/mockups/README.md) | Desktop, mobile, and workflow-state designs for visual and interaction acceptance. Follow the exact page links in the [design index](docs/design-index.md#page-catalog). | Use before implementation and during review of the changed page, including relevant error and recovery states. |
+| [UI architecture](docs/ui-architecture.md) | Reuse catalog for shells, page layouts, shared components, and the recipe for each indexed page. | Use when assembling a page, choosing or extending a component, and checking for duplicated UI behavior. |
+
+Treat proposed mockup states as design evidence. When the intended behavior
+requires a change to a locked contract, use the maintainer’s exact-revision
+approval process before implementing that change. Link the relevant page and
+workflow evidence in the implementation review. [Contract lock](docs/contract-lock.json)
+
 ## Preserve work and simplify
 
 Inspect existing state before mutations. Preserve unrelated edits, data, instructions,
@@ -60,6 +86,10 @@ configuration and limits; it does not waive project safeguards or establish deli
 Retaining experimental work as a product requires applicable acceptance and review.
 
 ## Research and diagnose
+
+Run live Teamseed acceptance and parity audits through the single-stack runner in
+the [local development guide](docs/local-development.md#run-a-single-stack-audit).
+Use its scoped teardown to release the disposable stack and volumes after each run.
 
 Check primary sources before relying on uncertain external APIs, versions, behavior
 or limitations. Use authorized research directly and respect user access restrictions;

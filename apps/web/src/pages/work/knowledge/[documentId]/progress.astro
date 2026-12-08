@@ -1,0 +1,97 @@
+---
+import ProgressLayout from '../../../../../../../packages/ui/src/work/ProgressLayout.astro';
+import ProgressReports from '../../../../../../../packages/ui/src/work/ProgressReports.astro';
+import MeasureRows from '../../../../../../../packages/ui/src/work/MeasureRows.astro';
+import CollectionPager from '../../../../../../../packages/ui/src/work/CollectionPager.astro';
+import '../../../../../../../packages/ui/src/work/book-actions.css';
+import { sitePath } from '../../../../../../../packages/contracts/src/site.ts';
+import { targetText } from '../../../../../../../packages/contracts/src/measure-target.ts';
+import { membershipDate } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
+import { measureDisplayPriority } from '../../../../../../../packages/ui/src/work/measure-labels.ts';
+import type { Measure } from '../../../../../../../packages/progress/src/measures.ts';
+import type { Detail } from '../../../../knowledge-client.ts';
+import { workspaceEntry } from '../../../../workspace-entry.ts';
+import { fetchOperation } from '../../../../api-client.ts';
+import { loadProgressReports, loadReportEvidenceTitles, loadStrategyMeasures, type ProgressPage } from '../../../../progress-client.ts';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const entry = await workspaceEntry(Astro.request, Astro.url);
+if (entry.redirect) return Astro.redirect(entry.redirect);
+if (!entry.account?.capabilities.includes('progress:read')) return Astro.rewrite('/404');
+const documentId = Astro.params.documentId ?? '';
+const cursor = Astro.url.searchParams.get('cursor');
+const [document, progress, reports] = await Promise.all([
+  fetchOperation(Astro.request, 'getDocument', { documentId }),
+  fetchOperation(Astro.request, 'getStrategyProgress', { strategyId: documentId }, new URLSearchParams(cursor ? { cursor } : {})),
+  loadProgressReports(Astro.request, Astro.url, { documentId }),
+]);
+if (!document.ok || !progress.ok) return Astro.rewrite('/404');
+const detail: Detail = await document.json();
+const { effectiveVersion, ogsm } = detail;
+const page: ProgressPage<Measure> = await progress.json();
+const path = sitePath('strategy-progress', { documentId });
+const current = sitePath('document', { documentId });
+const exportPath = `${sitePath('knowledge')}?${new URLSearchParams({ export: 'new', documentId })}`;
+const measuresPath = `${sitePath('measures')}?${new URLSearchParams({ strategyId: documentId })}`;
+const measureFilter = new URLSearchParams(Astro.url.searchParams);
+measureFilter.delete('cursor');
+measureFilter.delete('updateId');
+const [documentTitles, definitions] = await Promise.all([
+  loadReportEvidenceTitles(Astro.request, reports),
+  cursor || page.nextCursor ? loadStrategyMeasures(Astro.request, documentId, true).then(({ items }) => items) : page.items,
+]);
+const defined = new Map(definitions.map(({ id, title, unit }) => [id, { title, unit }]));
+const commitments = effectiveVersion?.measureTargets.flatMap((target) => {
+  const measure = defined.get(target.measureId);
+  return measure ? [`${measure.title} · ${targetText(target.target, target.comparison, measure.unit)}`] : [];
+}) ?? [];
+const measures = [...page.items].sort((left, right) => measureDisplayPriority(left.comparisonStatus) - measureDisplayPriority(right.comparisonStatus));
+const evidenceTitles = { ...Object.fromEntries(definitions.map(({ id, title }) => [id, title])), ...documentTitles };
+---
+<ProgressLayout title={detail.document.title} editorial displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
+  <a slot="before" class="book-back" href={sitePath('knowledge')}>← Knowledge</a>
+  <p slot="summary" class="subtle">Strategy progress{ogsm?.parent && ` · Supports ${ogsm.parent.title}`}</p>
+  <nav class="book-actions book-actions-editorial strategy-sections" aria-label="Strategy sections">
+    <a href={effectiveVersion?.path ?? current}>Document</a><a href={`${current}?tab=versions`}>Versions</a><a href={path} aria-current="page">Progress</a>
+  </nav>
+  <section class="progress-panel" aria-labelledby="commitments">
+    <header class="strategy-panel-header commitments-header">
+      <div><h2 id="commitments">Commitments in force</h2>
+        {effectiveVersion && <p>Version {effectiveVersion.number}{effectiveVersion.effectiveAt && <> · Effective <time datetime={effectiveVersion.effectiveAt}>{membershipDate(effectiveVersion.effectiveAt)}</time></>}</p>}
+      </div>
+      {effectiveVersion && entry.account.capabilities.includes('knowledge:export') &&
+        <a class="secondary-action editorial-button" href={exportPath}>Export this strategy</a>}
+    </header>
+    {effectiveVersion ? <>
+      {commitments.length ? <ul class="strategy-commitments">{commitments.map((commitment) => <li>{commitment}</li>)}</ul>
+        : <p>{effectiveVersion.summary}</p>}
+      <div class="progress-actions strategy-links">
+        <a href={effectiveVersion.path}>Read {effectiveVersion.title} v{effectiveVersion.number}</a>
+        {effectiveVersion.decisionId && entry.account.capabilities.includes('decisions:read') &&
+          <a href={sitePath('decision', { decisionId: effectiveVersion.decisionId })}>View adoption decision</a>}
+        {ogsm?.parent && <a href={ogsm.parent.path}>{ogsm.parent.title}</a>}
+      </div>
+    </> : <p>No edition is in force.</p>}
+  </section>
+  <section class="progress-panel" aria-labelledby="strategy-measures">
+    <header class="progress-collection-heading">
+      <h2 id="strategy-measures">Measures for this strategy</h2>
+      <a href={measuresPath}>Browse in Measures</a>
+    </header>
+    <MeasureRows items={measures} showStrategy={false} />
+    <CollectionPager {path} filter={measureFilter} {cursor} nextCursor={page.nextCursor} label="Strategy measure pages" />
+  </section>
+  <ProgressReports title="Strategy updates" {reports} strategy {evidenceTitles} />
+</ProgressLayout>
+
+<style>
+  .strategy-sections { margin-top: 17px; }
+  .commitments-header { display: flex; justify-content: space-between; align-items: start; gap: 13px 20px; margin-bottom: 13px; }
+  .commitments-header > div { min-width: 0; }
+  .commitments-header p { color: var(--secondary); margin: 6px 0 0; }
+  .strategy-commitments { list-style: none; margin: 0; padding: 0; }
+  .strategy-commitments li { padding-block: 8px; border-top: 1px solid var(--divider); }
+  .strategy-links { margin: 0; gap: 4px 16px; font-size: 14px; font-weight: 650; }
+  .strategy-links a { display: inline-flex; align-items: center; min-height: 44px; text-underline-offset: 4px; }
+  @media (max-width: 760px) { .strategy-sections { margin-top: 13px; } }
+</style>

@@ -1,0 +1,216 @@
+---
+import WorkspaceLayout from '../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
+import AccountNav from '../../../../../../packages/ui/src/work/AccountNav.astro';
+import { AgentGrantForm } from '../../../../../../packages/ui/src/work/AgentGrantForm';
+import AgentGrantDetails from '../../../../../../packages/ui/src/work/AgentGrantDetails.astro';
+import RevokeAgentGrant from '../../../../../../packages/ui/src/work/RevokeAgentGrant.astro';
+import type { NamedOption } from '../../../../../../packages/ui/src/work/NamedPicker.tsx';
+import { agentPermissions } from '../../../../../../packages/ui/src/work/agent-permissions.ts';
+import { membershipDeadline } from '../../../../../../packages/ui/src/work/membership-labels.ts';
+import { CopyBrief } from '../../../../../../packages/ui/src/work/CopyBrief';
+import '../../../../../../packages/ui/src/work/record-command.css';
+import '../../../../../../packages/ui/src/work/agent-grant-form.css';
+import '../../../../../../packages/ui/src/work/record-facts.css';
+import { expandPath } from '../../../../../../packages/contracts/src/path.ts';
+import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
+import { csrfForRequest } from '../../../../../../packages/access/src/browser-sessions.ts';
+import type { listAgentGrants } from '../../../../../../packages/access/src/agent-grants.ts';
+import type { LibraryPage } from '../../../../../../packages/knowledge/src/library.ts';
+import type { pageTeams } from '../../../../../../packages/workspace/src/teams.ts';
+import { workspaceEntry } from '../../../workspace-entry.ts';
+import type { Detail } from '../../../knowledge-client.ts';
+import type { WebLocals } from '../../../server.ts';
+import { apiEndpoint, fetchOperation } from '../../../api-client.ts';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const entry = await workspaceEntry(Astro.request, Astro.url);
+if (entry.redirect) return Astro.redirect(entry.redirect);
+if (!entry.account?.capabilities.includes('agents:manage')) return Astro.rewrite('/404');
+const { account } = entry;
+const path = sitePath('agent-grants');
+const cursor = Astro.url.searchParams.get('cursor');
+const [response, teamsResponse] = await Promise.all([fetchOperation(Astro.request, 'listAgentGrants', {}, cursor ? new URLSearchParams({ cursor }) : undefined),
+  fetchOperation(Astro.request, 'listTeams')]);
+if (!response.ok || !teamsResponse.ok) return Astro.rewrite('/404');
+type GrantList = Awaited<ReturnType<typeof listAgentGrants>>;
+type Grant = GrantList['items'][number] & { agentLabel?: string; sponsorLabel?: string;
+  retainedProposalReviews?: { proposalId: string; candidateVersionId: string; candidateNumber: number; title: string; path: string }[] };
+const grants: Omit<GrantList, 'items'> & { items: Grant[] } = await response.json();
+const teams: Awaited<ReturnType<typeof pageTeams>> = await teamsResponse.json();
+const query = Astro.url.searchParams;
+const handoff = query.get('view') === 'handoff';
+const receipt = grants.items.find((grant) => grant.state === 'active' && grant.id === query.get('grant'));
+const revoked = grants.items.find((grant) => grant.state === 'revoked' && grant.id === query.get('revoked'));
+const revoking = handoff ? grants.items.find((grant) => grant.state === 'active' && grant.id === query.get('revoke')) : undefined;
+const target = query.get('documentId') ?? undefined;
+const creating = Boolean(target) || query.get('new') === '1';
+const history = Boolean(handoff && revoked);
+const focused = Boolean(handoff && (receipt || revoking || revoked));
+const grantView = (kind: 'grant' | 'revoked' | 'revoke', id: string, focus = false) => {
+  const params = new URLSearchParams({ [kind]: id });
+  if (focus) params.set('view', 'handoff');
+  return `${path}?${params}`;
+};
+const documents = new Map<string, NamedOption>();
+const withoutEffectiveEdition = new Set<string>();
+const canReadDocuments = account.capabilities.includes('knowledge:read');
+const targetIds = [...new Set([...grants.items.flatMap(({ targetIds }) => targetIds), ...(target ? [target] : [])])];
+if (canReadDocuments) {
+  for (let offset = 0; offset < targetIds.length; offset += 8) {
+    await Promise.all(targetIds.slice(offset, offset + 8).map(async (id) => {
+      const response = await fetchOperation(Astro.request, 'getDocument', { documentId: id });
+      if (!response.ok) return;
+      const detail: Detail = await response.json();
+      documents.set(id, { id, label: detail.document.title, path: detail.selectedVersion ? sitePath('document', { documentId: id }) : undefined });
+      if (!detail.selectedVersion) withoutEffectiveEdition.add(id);
+    }));
+  }
+  // The authorized library supplies exact paths for drafts that have no effective edition.
+  const libraryQuery = new URLSearchParams({ edition: 'any', limit: '100' });
+  while (withoutEffectiveEdition.size) {
+    const response = await fetchOperation(Astro.request, 'listDocuments', {}, libraryQuery);
+    if (!response.ok) break;
+    const { items, nextCursor }: LibraryPage = await response.json();
+    for (const { id, title, path } of items) {
+      if (withoutEffectiveEdition.delete(id)) documents.set(id, { id, label: title, path });
+    }
+    if (!nextCursor) break;
+    libraryQuery.set('cursor', nextCursor);
+  }
+}
+const teamNames = new Map(teams.items.map(({ id, name }) => [id, name]));
+const documentEndpoint = canReadDocuments ? `${apiEndpoint('listDocuments')}?edition=any` : undefined;
+const csrf = csrfForRequest(Astro.request) ?? '';
+const scopeNames: Record<string, string> = Object.fromEntries(agentPermissions.map(({ id, label }) => [id, label]));
+const access = (grant: Grant) => [...(grant.teamId ? [{ id: grant.teamId, label: teamNames.get(grant.teamId) ?? grant.teamId }] : []),
+  ...grant.targetIds.map((id) => documents.get(id) ?? { id, label: id })];
+const permissionLabels = (grant: Grant) => grant.scopes.map((scope) => scopeNames[scope] ?? scope);
+const revokePath = (grant: Grant) => expandPath(apiEndpoint('revokeAgentGrant'), { grantId: grant.id });
+const grantTimestamp = (grant: Grant, history: boolean) => {
+  const date = grant.revokedAt ?? grant.expiresAt;
+  const event = grant.revokedAt ? 'Revoked' : grant.state === 'expired' ? 'Expired' : 'Expires';
+  const sponsor = grant.sponsorLabel ?? account.displayName;
+  return { date, text: `${history ? 'Sponsored' : 'Authorized'} by ${sponsor} · ${event} ${membershipDeadline(date)}` };
+};
+const { mcpEndpoint } = Astro.locals as WebLocals;
+const brief = receipt ? [
+  `Connect to ${mcpEndpoint} as ${receipt.agentId}.`,
+  `Grant ${receipt.id} expires at ${receipt.expiresAt}.`,
+  `Permissions: ${permissionLabels(receipt).join(', ')}.`,
+  `Scope: ${access(receipt).map(({ id, label }) => id === label || id === receipt.teamId ? label : `${label} (${id})`).join(', ') || 'authorized workspace records'}.`,
+  'Return exact citations and links to any draft for the sponsor to review.',
+].join('\n') : '';
+---
+<WorkspaceLayout title="Agent grants" displayName={account.displayName} capabilities={account.capabilities}>
+  <header class="grant-heading">
+    <div><h1>Agent grants</h1><p>{target || focused ? 'Manage what agents can do on your behalf.' : 'Manage what agents can access and do on your behalf.'}</p></div>
+    {!creating && !focused && <a class="primary-action grant-primary new-grant" href={`${path}?new=1`}>New grant</a>}
+  </header>
+  <AccountNav agents />
+  {receipt && <>
+    <section class="grant-panel grant-outcome" aria-label="Grant created">
+      <div><h2>Grant created</h2>
+        <p><time datetime={receipt.expiresAt}>{`${receipt.agentLabel ?? receipt.agentId} has access under this grant until ${membershipDeadline(receipt.expiresAt)}.`}</time></p></div>
+      {!handoff && <a class="secondary-action editorial-button" href={grantView('grant', receipt.id, true)}>View agent brief</a>}
+    </section>
+    {handoff && <div class="grant-briefing">
+      <section class="grant-panel" aria-label="Agent brief"><CopyBrief client:load brief={brief} /></section>
+      <AgentGrantDetails grant={receipt} sponsor={account.displayName} access={access(receipt)} permissions={permissionLabels(receipt)}
+        revokePath={grantView('revoke', receipt.id, true)} />
+    </div>}
+  </>}
+  {revoking && <div class="grant-briefing">
+    <RevokeAgentGrant agent={revoking.agentId} endpoint={revokePath(revoking)} revision={revoking.revision} {csrf}
+      cancelPath={grantView('grant', revoking.id, true)} donePath={grantView('revoked', revoking.id, true)} focused />
+    <AgentGrantDetails grant={revoking} sponsor={account.displayName} access={access(revoking)} permissions={permissionLabels(revoking)} />
+  </div>}
+  {revoked && <section class="grant-panel grant-outcome" role="status">
+    <div><h2>Grant revoked</h2><p>{revoked.retainedProposalReviews?.length
+      ? 'The assistant’s saved work is available to people with access to the proposal.'
+      : 'The agent’s saved work is available to people with access to those records.'}</p></div>
+    {revoked.retainedProposalReviews?.[0] && <a class="secondary-action editorial-button" href={revoked.retainedProposalReviews[0].path}>
+      Open saved proposal <span aria-hidden="true">→</span></a>}
+  </section>}
+  {creating && <section class="grant-editor" aria-labelledby="new-agent-grant">
+    <AgentGrantForm client:load endpoint={apiEndpoint('createAgentGrant')} documentsEndpoint={documentEndpoint} path={path} csrf={csrf} teams={teams.items}
+      capabilities={account.capabilities} target={target ? documents.get(target) : undefined} unavailableTarget={Boolean(target && !documents.has(target))} sponsor={account.displayName} />
+  </section>}
+  {(!focused || history) && !target && (history ? ['Past grants'] : ['Active grants', 'Previous grants']).map((label) => {
+    const active = label === 'Active grants';
+    const items = grants.items.filter(({ state }) => (state === 'active') === active);
+    return <section class="grant-panel" aria-label={label}>
+      <h2>{label}</h2>
+      {items.length ? <ul>{items.map((grant) => {
+        const timestamp = grantTimestamp(grant, history);
+        return <li class="grant-row" data-grant-id={grant.id}>
+        <div class="grant-meta"><strong>{grant.agentLabel ?? grant.agentId}</strong>
+        <p>{permissionLabels(grant).join(' · ')} · {grant.teamId && (teamNames.get(grant.teamId) ?? grant.teamId)}
+          {grant.teamId && grant.targetIds.length > 0 && ' · '}
+          {!grant.teamId && grant.targetIds.length === 0 && 'Authorized workspace records'}
+          {grant.targetIds.map((id, index) => {
+            const document = documents.get(id);
+            return <>{index > 0 && ', '}{document?.path ? <a href={document.path}>{document.label}</a> : document?.label ?? id}</>;
+          })}</p>
+        <p><time datetime={timestamp.date}>{timestamp.text}</time></p>
+        {grant.retainedProposalReviews?.slice(grant.id === revoked?.id ? 1 : 0).map((review) => <p><a href={review.path}>{review.title} · Candidate v{review.candidateNumber}</a></p>)}</div>
+        <span class="state" data-state={grant.state}>{grant.state}</span>
+        {grant.state === 'active' && <details class="grant-revoke"><summary>Revoke</summary>
+          <RevokeAgentGrant agent={grant.agentId} endpoint={revokePath(grant)} revision={grant.revision} {csrf}
+            cancelPath={path} donePath={grantView('revoked', grant.id)} />
+        </details>}
+      </li>;
+      })}</ul> : <p>{active ? 'No active grants.' : 'No previous grants.'}</p>}
+    </section>;
+  })}
+  {grants.nextCursor && <p><a href={`${path}?${new URLSearchParams({ cursor: grants.nextCursor })}`}>Next page</a></p>}
+</WorkspaceLayout>
+
+<style>
+  .grant-heading { display: flex; flex-wrap: wrap; gap: 13px 20px; align-items: center; justify-content: space-between; margin-bottom: 17px; }
+  .grant-heading h1, .grant-heading p { margin: 0; }
+  .grant-heading p { margin-top: 8px; font-size: 16px; }
+  :global(.grant-primary) { padding: 10px 16px; border: 1px solid var(--primary); font-family: inherit;
+    font-size: 14px; font-weight: 680; line-height: 1.35; cursor: pointer; }
+  .grant-panel { margin-bottom: 15px; background: var(--surface); border: 1px solid var(--divider); border-radius: 9px; padding: 20px 22px; }
+  .grant-panel h2, .grant-panel :global(.agent-brief h2) { margin: 0 0 13px; font-size: clamp(23px, 2.15vw, 31px); font-weight: 650; letter-spacing: -.038em; }
+  .grant-outcome { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px;
+    background: var(--positive-tint); padding: 17px 21px; border: 0; border-radius: 6px; }
+  .grant-outcome :is(h2, p) { margin: 0; }
+  .grant-outcome h2 { font-size: clamp(22px, 2vw, 28px); }
+  .grant-outcome p { margin-top: 6px; }
+  .grant-briefing { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; gap: 15px; }
+  .grant-panel :global(.agent-brief textarea) { display: block; width: 100%; padding: 9px 10px; border: 0; border-inline-start: 3px solid var(--primary);
+    border-radius: 0; background: var(--subtle); color: var(--text); font: inherit; line-height: 1.5; resize: vertical; }
+  .grant-panel :global(.agent-brief-help) { margin: 8px 0; color: var(--secondary); font-size: 14px; }
+  .grant-panel :global(.agent-brief-actions) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 13px; }
+  .grant-editor { margin-bottom: 15px; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { border-block-start: 1px solid var(--divider); padding: 11px 0 0; }
+  li + li { margin-top: 11px; }
+  p { color: var(--secondary); overflow-wrap: anywhere; }
+  li p { margin: 3px 0 0; font-size: 14px; }
+  .grant-meta strong { font-weight: 680; }
+  .grant-meta a { display: inline-flex; max-width: 100%; font-weight: 650; text-underline-offset: 4px; }
+  .grant-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 6px 14px; }
+  .grant-row:not(:has(.grant-revoke)), .grant-row:has(.grant-revoke[open]) { grid-template-columns: minmax(0, 1fr) auto; }
+  .grant-row:has(.grant-revoke[open]) { row-gap: 0; }
+  .grant-revoke[open] { grid-column: 1 / -1; margin-top: 13px; }
+  .grant-revoke[open] summary:not(:focus-visible) { position: absolute; width: 1px; min-height: 1px; height: 1px; padding: 0;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .grant-heading:has(~ .grant-panel .grant-revoke[open]) .new-grant { display: none; }
+  summary { display: flex; min-height: 44px; align-items: center; padding: 8px 4px; list-style: none; cursor: pointer;
+    color: var(--link); font-size: 14px; font-weight: 680; line-height: 1.35; text-decoration: underline; text-underline-offset: 4px; }
+  .state { display: inline-flex; align-items: center; justify-self: start; min-height: 26px; background: var(--subtle);
+    color: var(--secondary); border-radius: 4px; padding: 3px 8px; font-size: 13px; font-weight: 660; text-transform: capitalize; }
+  .state[data-state='active'] { background: var(--positive-tint); color: var(--primary); }
+  @media (max-width: 760px) {
+    .grant-heading { margin-bottom: 13px; }
+    .grant-heading p { font-size: 15px; }
+    .grant-panel { padding: 16px 15px; }
+    .grant-outcome { padding: 15px; }
+    .grant-briefing { grid-template-columns: 1fr; }
+    .grant-briefing .grant-panel { margin-bottom: 0; }
+    .grant-row:has(.grant-revoke) { grid-template-columns: auto minmax(0, 1fr); row-gap: 10px; }
+    .grant-row:has(.grant-revoke) .grant-meta { grid-column: 1 / -1; }
+  }
+</style>

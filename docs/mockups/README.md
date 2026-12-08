@@ -69,13 +69,13 @@ Only an authorized publisher can withdraw a named public edition. In this exampl
 | Manage publication records | [Desktop](work/admin/publications/edition-management.png) · [Mobile](work/admin/publications/edition-management-mobile.png) | Identify the exact current publication and open its withdrawal review. |
 | Confirm withdrawal | [Desktop](work/admin/publications/withdraw-edition.png) · [Mobile](work/admin/publications/withdraw-edition-mobile.png) | Read the scope and required reason, and distinguish the affected public links from the official strategy. |
 | Withdrawal recorded | [Desktop](work/admin/publications/edition-withdrawn.png) · [Mobile](work/admin/publications/edition-withdrawn-mobile.png) | See the withdrawn public edition and follow the internal version still in force. |
-| Unavailable public link | [Desktop](record/supplier-onboarding/versions/ver_supplier_onboarding_4/withdrawn-link.png) · [Mobile](record/supplier-onboarding/versions/ver_supplier_onboarding_4/withdrawn-link-mobile.png) | The withdrawn edition’s exact link and the current book address use the generic 404. |
+| Unavailable public link | [Desktop](404/index.png) · [Mobile](404/mobile.png) | The withdrawn edition’s exact link and the current book address use the generic 404. |
 | Earlier permalink after withdrawal | [Desktop](record/supplier-onboarding/versions/ver_supplier_onboarding_3/earlier-link-after-withdrawal.png) · [Mobile](record/supplier-onboarding/versions/ver_supplier_onboarding_3/earlier-link-after-withdrawal-mobile.png) | An independently authorized earlier edition can still be cited by its exact URL. |
 | Decision after document withdrawal | [Desktop](record/supplier-onboarding-v4-decision/decision-after-withdrawal.png) · [Mobile](record/supplier-onboarding-v4-decision/decision-after-withdrawal-mobile.png) | Read the separately authorized decision after its link to the withdrawn public edition is removed. |
 
 ### Export approved knowledge
 
-The signed-in **Export** button still opens [all approved documents](work/knowledge/export.png) by default. Readers can narrow scope and verify the exact editions included. The public **Export knowledge** uses current public editions. The proposed export contract covers the file and the equivalent browser, API, and MCP workflows. [Proposed export contract](../teamseed/interface-contract.md#proposed-knowledge-export-contract)
+The signed-in **Export** button still opens [all approved documents](work/knowledge/export.png) by default. Readers can narrow scope and verify the exact editions included. The public **Export knowledge** uses current public editions. The proposed export contract covers the file and the equivalent browser, API, and MCP workflows. [Workspace export contract](../mcp.yaml#L61)
 
 | View | Mockups | What to review |
 | --- | --- | --- |
@@ -149,6 +149,7 @@ After a conversation, an authorized operator may invite the investor into a veri
 | Manage invitations | [Desktop](work/admin/memberships/managed-investor-invitations.png) · [Mobile](work/admin/memberships/managed-investor-invitations-mobile.png) | Check outstanding and accepted invitations before acting. |
 | Review invitation revocation | [Desktop](work/admin/memberships/revoke-investor-invitation.png) · [Mobile](work/admin/memberships/revoke-investor-invitation-mobile.png) | Confirm the exact pending invitation before revoking it. |
 | Invitation revoked | [Desktop](work/admin/memberships/investor-invitation-revoked.png) · [Mobile](work/admin/memberships/investor-invitation-revoked-mobile.png) | See the final invitation state and create a fresh invitation if needed. |
+| Find your invitations | [Desktop](work/account/invitations/index.png) · [Mobile](work/account/invitations/mobile.png) · [Empty desktop](work/account/invitations/empty.png) · [Empty mobile](work/account/invitations/empty-mobile.png) | Open a recipient’s exact invitation from Account Membership. |
 | Accept as verified recipient | [Desktop](work/account/invitations/inv_maya_investor/verified-investor-invitation.png) · [Mobile](work/account/invitations/inv_maya_investor/verified-investor-invitation-mobile.png) | Confirm the class and expiry before accepting. |
 | Expired recipient link | [Desktop](work/account/invitations/inv_maya_investor/expired-investor-invitation.png) · [Mobile](work/account/invitations/inv_maya_investor/expired-investor-invitation-mobile.png) | Ask the inviter for a fresh link. |
 | Signed in · Awaiting admission | [Desktop](work/account/membership/investor-admission-pending.png) · [Mobile](work/account/membership/investor-admission-pending-mobile.png) | See pending status without a chamber shortcut. |
@@ -188,7 +189,7 @@ Avery opens v4 from the agent’s link or Home. The reviewer notice follows Aver
 
 ### Recover or verify a result
 
-Expired or revoked grants end the agent’s access under the grant. A human can review the saved result with their own record access. The export result uses the previously proposed knowledge export contract. [Proposed export contract](../teamseed/interface-contract.md#proposed-knowledge-export-contract)
+Expired or revoked grants end the agent’s access under the grant. A human can review the saved result with their own record access. The export result uses the previously proposed knowledge export contract. [Workspace export contract](../mcp.yaml#L61)
 
 | View | Mockups | What to review |
 | --- | --- | --- |
@@ -297,7 +298,7 @@ Avery Chen has an eligible Supplier slot on behalf of Northline Systems. Morgan 
 
 ## Round 14 · Progress and reporting
 
-**Proposed for review.** Four Progress pages remain in scope. The sample reporting window ends December 28, 2026, after Supplier onboarding v4 takes effect on December 18. Operations reporting and the Governance reporting agent are illustrative backend sources. The screens read what those systems report.
+Four Progress pages are in scope. The sample reporting window ends December 28, 2026, after Supplier onboarding v4 takes effect on December 18. Operations reporting and the Governance reporting agent are illustrative backend sources. The screens read what those systems report.
 
 | Page | Mockups | What to review |
 | --- | --- | --- |
@@ -308,7 +309,7 @@ Avery Chen has an eligible Supplier slot on behalf of Northline Systems. Morgan 
 
 The existing goal reader shows its success criterion and links to its reports. Open **Updates** to read backend-posted evidence tied to the goal edition. [Goal desktop](work/knowledge/doc_improve_supplier_participation/index.png) · [Goal mobile](work/knowledge/doc_improve_supplier_participation/mobile.png) · [Goal updates desktop](work/knowledge/doc_improve_supplier_participation/updates.png) · [Goal updates mobile](work/knowledge/doc_improve_supplier_participation/updates-mobile.png)
 
-[Proposed API and MCP reporting contract](../teamseed/interface-contract.md#proposed-progress-reporting-contract)
+[Approved API and MCP reporting contract](../p8-progress-reporting-contract-review.md)
 
 ## Round 13 · Governance export
 
@@ -321,7 +322,7 @@ The existing goal reader shows its success criterion and links to its reports. O
 | A single strategy | [Strategy reader](work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboarding_4/index.png) · [Desktop export](work/knowledge/export-supplier-onboarding.png) · [Mobile export](work/knowledge/export-supplier-onboarding-mobile.png) | **Export this strategy** opens the same preview scoped to the approved v4. The file carries the effective date, versioned target, and exact citation. |
 | Public explanation | [Homepage](index.png) · [Cooperative](cooperative/index.png) · [What we do](what-we-do/index.png) | Explain how approved strategies become shared knowledge and how results inform future decisions. |
 
-The proposed API and MCP command use the same cutoff, scope rules, and artifact as the header. [Proposed export contract](../teamseed/interface-contract.md#proposed-knowledge-export-contract)
+The proposed API and MCP command use the same cutoff, scope rules, and artifact as the header. [Workspace export contract](../mcp.yaml#L61)
 
 ## Round 12 · Workspace
 
@@ -516,8 +517,8 @@ This set uses the Teamseed paper-and-pine palette, Space Grotesk for headlines, 
 
 | URL | Mockups | What to review |
 | --- | --- | --- |
-| `/` | [Desktop](index.png) · [Mobile](mobile.png) | Discover Platfolio and the three public benefit objectives. See how stakeholders govern the cooperative and share approved direction. Browse **Governance documents** or choose **Get involved**. |
-| `/record/individual-ownership` | [Desktop](record/individual-ownership/index.png) · [Mobile](record/individual-ownership/mobile.png) | Read the objective on decentralization and individual ownership. |
+| `/` | [Desktop](index.png) · [Mobile](mobile.png) · [Desktop governance diagram](home-governance.png) · [Mobile governance diagram](home-governance-mobile.png) | Discover Platfolio and the three public benefit objectives. The updated governance diagram shows Goals between Bylaws and Strategies. Browse **Governance documents** or choose **Get involved**. |
+| `/record/individual-ownership` | [Desktop](record/individual-ownership/published.png) · [Mobile](record/individual-ownership/published-mobile.png) | Read the objective on decentralization and individual ownership. |
 | `/record/environment-and-communities` | [Desktop](record/environment-and-communities/index.png) | Read the objective on computing that benefits the environment and communities. |
 | `/record/accessible-ai` | [Desktop](record/accessible-ai/index.png) | Read the objective on access to AI, freedom, and security. |
 | `/sign-in` | [Desktop](sign-in/index.png) · [Mobile](sign-in/mobile.png) · [Expired sign-in](sign-in/expired.png) | Customers and suppliers use Platfolio. Employees and investors use the account Fractal Synapse set up for them. |

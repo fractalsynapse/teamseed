@@ -1,0 +1,264 @@
+[
+  {
+    "page": "mcp-client",
+    "mockup": "docs/mockups/mcp/draft-access-denied.png",
+    "digest": "d5ee2ae9a03461ff4a0e2ae17005584f521ba880b729bc8ecb771e9d6d3bd22f",
+    "approval": "Maintainer approved an exception for this external MCP client mockup on 2026-12-06, subject to passing live MCP checks."
+  },
+  {
+    "page": "mcp-client",
+    "mockup": "docs/mockups/mcp/draft-access-denied-mobile.png",
+    "digest": "b982979e1ea80a166025b09881cb6373b34ee62f626d8d72fcc375922893eead",
+    "approval": "Maintainer approved an exception for this external MCP client mockup on 2026-12-06, subject to passing live MCP checks."
+  },
+  {
+    "page": "mcp-client",
+    "mockup": "docs/mockups/mcp/draft-handoff.png",
+    "digest": "c82ec57a8253f54c62ca419c22c7f8c290abeded1ece61e6e5fb8f0512a3ac21",
+    "approval": "Maintainer approved an exception for this external MCP client mockup on 2026-12-06, subject to passing live MCP checks."
+  },
+  {
+    "page": "mcp-client",
+    "mockup": "docs/mockups/mcp/draft-handoff-mobile.png",
+    "digest": "cf76db6354e838d3c7ff8aac20b47d7a0f8ab8d04fde4c01674fb965cd255bbd",
+    "approval": "Maintainer approved an exception for this external MCP client mockup on 2026-12-06, subject to passing live MCP checks."
+  },
+  {
+    "page": "mcp-client",
+    "mockup": "docs/mockups/mcp/draft-status-unknown.png",
+    "digest": "eab974f109b725e9ff61b22d0c8942ffc2f2d1a7bfcf4bd413a2e3f5de0640f8",
+    "approval": "Maintainer approved an exception for this external MCP client mockup on 2026-12-06, subject to passing live MCP checks."
+  },
+  {
+    "page": "mcp-client",
+    "mockup": "docs/mockups/mcp/draft-status-unknown-mobile.png",
+    "digest": "2c6f08e89e4421e58ade508a3863dbb07c4826a9aa8860f245dd6883b18c178f",
+    "approval": "Maintainer approved an exception for this external MCP client mockup on 2026-12-06, subject to passing live MCP checks."
+  },
+  {
+    "page": "mcp-client",
+    "mockup": "docs/mockups/mcp/knowledge-export-result.png",
+    "digest": "39eab8df245ec18f6a3c218cb34d647285133d17939f0d04162e7086e6706e39",
+    "approval": "Maintainer approved an exception for this external MCP client mockup on 2026-12-06, subject to passing live MCP checks."
+  },
+  {
+    "page": "mcp-client",
+    "mockup": "docs/mockups/mcp/knowledge-export-result-mobile.png",
+    "digest": "70d8a6c1402777bb2b939cb253984b5b8017527da7a0b27d08cd715827e4b1bf",
+    "approval": "Maintainer approved an exception for this external MCP client mockup on 2026-12-06, subject to passing live MCP checks."
+  },
+  {
+    "page": "proposal",
+    "mockup": "docs/mockups/work/governance/proposals/pr_supplier_onboarding_v4/argument-revised.png",
+    "digest": "0fc437aac3f714b8e13c08c579f1b56b2f16866ddfeb87bb6ed3cc41bef38df4",
+    "capture": {
+      "digests": [
+        "3433ad8257c5f62e09f938e377c650530e2925dffe82683f1b7fe2b90aeb5f30"
+      ],
+      "role": "supplier",
+      "fixture": "verified-argument-history",
+      "state": "argument-revised",
+      "viewport": {
+        "width": 1440,
+        "height": 850
+      }
+    },
+    "approval": "Maintainer approved this exact rendering difference on 2026-12-07, subject to passing the recorded browser checks."
+  },
+  {
+    "page": "proposal",
+    "mockup": "docs/mockups/work/governance/proposals/pr_supplier_onboarding_v4/argument-revised-mobile.png",
+    "digest": "2ee4bcf14d83df1bb6aa6ea7256449cc3b063d801f448ceff896f3284819676b",
+    "capture": {
+      "digests": [
+        "730a2185a185633e14b4d72a70924a69fe047a7f5ae7b81e7c2c0b5075e0abb9",
+        "c3cc22bdc26dc9a3711e6e5ca188c584d6fb4d4e74fabcee57594e9a76a2c8e1"
+      ],
+      "role": "supplier",
+      "fixture": "verified-argument-history",
+      "state": "argument-revised",
+      "viewport": {
+        "width": 390,
+        "height": 780
+      }
+    },
+    "approval": "Maintainer approved both exact mobile renderings on 2026-12-07, subject to passing the recorded browser checks."
+  },
+  {
+    "page": "proposal",
+    "mockup": "docs/mockups/work/governance/proposals/pr_supplier_onboarding_v4/argument-fullscreen.png",
+    "digest": "25e299fecaadc5720a13f33c9595fac700fbbafc019468d1ec6a45cb631606d6",
+    "capture": {
+      "digests": [
+        "3d9a45be213ad8e3288d41905676f9aeb4cd94c7f9195bafbc3fa1c1506a5639"
+      ],
+      "role": "supplier",
+      "fixture": "verified-main",
+      "state": "argument-fullscreen",
+      "viewport": {
+        "width": 1440,
+        "height": 1814
+      }
+    },
+    "approval": "Maintainer approved this exact rendering difference on 2026-12-07, subject to passing the recorded browser checks."
+  },
+  {
+    "page": "proposal",
+    "mockup": "docs/mockups/work/governance/proposals/pr_supplier_onboarding_v4/argument-fullscreen-mobile.png",
+    "digest": "054b31b25ca907504a673d0b04933084fb294d7a55ad2db6dc5201797fd23f4f",
+    "capture": {
+      "digests": [
+        "297ef873cdcb181447df975f22c2a8f3c160cfffac1ff1e9052411e64808eb5b"
+      ],
+      "role": "supplier",
+      "fixture": "verified-main",
+      "state": "argument-fullscreen",
+      "viewport": {
+        "width": 390,
+        "height": 2352
+      }
+    },
+    "approval": "Maintainer approved this exact rendering difference on 2026-12-07, subject to passing the recorded browser checks."
+  },
+  {
+    "page": "proposal",
+    "mockup": "docs/mockups/work/governance/proposals/pr_supplier_onboarding_v4/argument-highlight-mobile.png",
+    "digest": "689fd1c288f17813cfd8ad1f7453b783144e5beae1e48327eb1809fafb4ec2d6",
+    "capture": {
+      "digests": [
+        "2e89993c06bf7caee76ad521516978e70dc592304ea24a3b8925fd9355678a3c"
+      ],
+      "role": "supplier",
+      "fixture": "verified-main",
+      "state": "argument-highlight",
+      "viewport": {
+        "width": 390,
+        "height": 780
+      }
+    },
+    "approval": "Maintainer approved this exact rendering difference on 2026-12-07, subject to passing the recorded browser checks."
+  },
+  {
+    "page": "proposal",
+    "mockup": "docs/mockups/work/governance/proposals/pr_supplier_onboarding_v4/argument-upvoted-mobile.png",
+    "digest": "c6d6bbe896c8085f2a31c14fa1926a20d2498515b859e63ffc5ea0aa9652debf",
+    "capture": {
+      "digests": [
+        "8c7f156002182ab77fa08041fda38ac66136023c7efe4558c04dda177508a640",
+        "b77acee7d4f8f294ed8b205cf2530cda3e6c7a890d562496509f8a411b239031"
+      ],
+      "role": "supplier",
+      "fixture": "verified-main",
+      "state": "argument-upvoted",
+      "viewport": {
+        "width": 390,
+        "height": 780
+      }
+    },
+    "approval": "Maintainer approved both exact mobile renderings and pinned the Proposal detail renderer on 2026-12-07, subject to passing the recorded browser checks."
+  },
+  {
+    "page": "proposal",
+    "mockup": "docs/mockups/work/governance/proposals/pr_supplier_onboarding_v4/restrict-comment-thread.png",
+    "digest": "82f954d0e96fa326f990693800c7fb101c9c8e993dedfbdef5f0ea2ca4c92ef6",
+    "capture": {
+      "digests": [
+        "ae0a6aa550474ee5edb2918c2086ab49fe521185dfd63c2c5f6171ca17a67107"
+      ],
+      "role": "operator",
+      "fixture": "verified-moderation",
+      "state": "restrict-comment-thread",
+      "viewport": {
+        "width": 1440,
+        "height": 850
+      }
+    },
+    "approval": "Maintainer approved this exact rendering difference on 2026-12-07, subject to passing the recorded browser checks."
+  },
+  {
+    "page": "proposal",
+    "mockup": "docs/mockups/work/governance/proposals/pr_supplier_onboarding_v4/restrict-comment-thread-mobile.png",
+    "digest": "dcf7b5a66dbcb466b2aefe5b53aa38769d55274c3a9bc272e7e0bf0f6eb61d09",
+    "capture": {
+      "digests": [
+        "ea41cca756d573ea6fe6079799f48ff1ff34e33485e3d7964e9db5bc8b864732"
+      ],
+      "role": "operator",
+      "fixture": "verified-moderation",
+      "state": "restrict-comment-thread",
+      "viewport": {
+        "width": 390,
+        "height": 780
+      }
+    },
+    "approval": "Maintainer approved this exact rendering difference on 2026-12-07, subject to passing the recorded browser checks."
+  },
+  {
+    "page": "proposal",
+    "mockup": "docs/mockups/work/governance/proposals/pr_supplier_onboarding_v4/moderation-entry-mobile.png",
+    "digest": "e41a11d87d599decdeb71cb6413e0e8a1a5b0d198d5b758e184bd904a277e2c5",
+    "capture": {
+      "digests": [
+        "e08fcbfcf2183832bc3c5e3d4eb3b63d87441bdfd11b29762cb104b484041bcc"
+      ],
+      "role": "operator",
+      "fixture": "verified-moderation",
+      "state": "moderation-entry",
+      "viewport": {
+        "width": 390,
+        "height": 780
+      }
+    },
+    "approval": "Maintainer approved this exact alternate mobile rendering on 2026-12-07, subject to passing the recorded browser checks."
+  },
+  {
+    "page": "proposal-review",
+    "mockup": "docs/mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/request-changes.png",
+    "digest": "00aaa3123fd0ac6e9e281ddcc56bf57a6073bd5c8442c92cfc81439cb1b74295",
+    "capture": {
+      "digests": [
+        "aa67e3b1ff6e8bc26fc41c9167db011101dd82b232b783f10e8d662c45f61fa6",
+        "9eeecaa184a003ef8f7f30cc0ab559dd6aaa57a5eacfe29c0a722cce4578d4be"
+      ],
+      "role": "team-reviewer",
+      "fixture": "verified",
+      "state": "request-changes",
+      "viewport": {
+        "width": 1440,
+        "height": 2121
+      }
+    },
+    "approval": "Maintainer approved the exact 37-pixel and 25-pixel captures with differences at rounded panel corners on 2026-12-07, subject to passing the recorded browser checks."
+  },
+  {
+    "page": "proposal-review",
+    "mockup": "docs/mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/request-changes-mobile.png",
+    "digest": "a4eb473921391530b5a9b0968d12275692b8682283123f63d6df8e97d18f1490",
+    "capture": {
+      "digests": [
+        "245cd590c823efa4b298558e8c1a399b86aa14eb4967b9d800371a75560e8785"
+      ],
+      "role": "team-reviewer",
+      "fixture": "verified",
+      "state": "request-changes",
+      "viewport": {
+        "width": 390,
+        "height": 2918
+      }
+    },
+    "approval": "Maintainer approved this exact 25-pixel difference at rounded panel corners on 2026-12-07, subject to passing the recorded browser checks."
+  },
+  {
+    "page": "public-version",
+    "mockup": "docs/mockups/record/supplier-onboarding/versions/ver_supplier_onboarding_4/index.png",
+    "digest": "6d4dd87e1f5b11f2c85b4912e3c7d18c02d3e0b31f4ca3f21cebee05c9e39d5f",
+    "capture": {
+      "digests": ["a83f43c401267c064c79527b0b1c1ac31364dedcd2bb24b085782d80357b4808"],
+      "role": "visitor",
+      "fixture": "available-supplier-editions",
+      "state": "current-v4-exact",
+      "viewport": { "width": 1440, "height": 868 }
+    },
+    "approval": "Maintainer approved this exact 1,298-pixel footer wordmark variant on 2026-12-07, subject to passing the reader and citation checks."
+  }
+]

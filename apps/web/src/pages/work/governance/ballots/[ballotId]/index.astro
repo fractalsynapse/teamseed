@@ -1,0 +1,262 @@
+---
+import ProposalLayout from '../../../../../../../../packages/ui/src/work/ProposalLayout.astro';
+import ProposalHeader from '../../../../../../../../packages/ui/src/work/ProposalHeader.astro';
+import VotingPolicySummary from '../../../../../../../../packages/ui/src/work/VotingPolicySummary.astro';
+import VotingTallies from '../../../../../../../../packages/ui/src/work/VotingTallies.astro';
+import ElectorateSummary from '../../../../../../../../packages/ui/src/work/ElectorateSummary.astro';
+import { RecordCommand } from '../../../../../../../../packages/ui/src/work/RecordCommand.tsx';
+import { BallotVote } from '../../../../../../../../packages/ui/src/work/BallotVote.tsx';
+import CandidateSummary from '../../../../../../../../packages/ui/src/work/CandidateSummary.astro';
+import { compareSections } from '../../../../../../../../packages/ui/src/work/book-sections.ts';
+import { ballotLabels } from '../../../../../../../../packages/ui/src/work/voting-labels.ts';
+import { classNames, membershipDate, membershipDeadline, membershipShortDate } from '../../../../../../../../packages/ui/src/work/membership-labels.ts';
+import '../../../../../../../../packages/ui/src/work/proposals.css';
+import '../../../../../../../../packages/ui/src/work/record-command.css';
+import '../../../../../../../../packages/ui/src/work/record-facts.css';
+import { proposalDiscussionPath, sitePath } from '../../../../../../../../packages/contracts/src/site.ts';
+import { expandPath } from '../../../../../../../../packages/contracts/src/path.ts';
+import { csrfForRequest } from '../../../../../../../../packages/access/src/browser-sessions.ts';
+import type { getBallot } from '../../../../../../../../packages/governance/src/ballot-detail.ts';
+import type { getDecision } from '../../../../../../../../packages/governance/src/decision-records.ts';
+import type { getVoteReceipt } from '../../../../../../../../packages/governance/src/ballot-participation.ts';
+import { visualReferenceTime } from '../../../../../../../../packages/runtime/src/visual-reference-time.ts';
+import { workspaceEntry } from '../../../../../workspace-entry.ts';
+import { fetchOperation, apiEndpoint } from '../../../../../api-client.ts';
+import { loadEditionComparison } from '../../../../../knowledge-client.ts';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const entry = await workspaceEntry(Astro.request, Astro.url);
+if (entry.redirect) return Astro.redirect(entry.redirect);
+if (!entry.account) return Astro.rewrite('/404');
+const ballotId = Astro.params.ballotId ?? '';
+const response = await fetchOperation(Astro.request, 'getBallot', { ballotId });
+if (!response.ok) return Astro.rewrite('/404');
+const detail: Awaited<ReturnType<typeof getBallot>> = await response.json();
+const { ballot, candidate, policy, policyEditionNumber, electorate, finalizationPreview } = detail;
+const policyLabel = `${policy.title} · v${policyEditionNumber}`;
+const comparison = entry.account.capabilities.includes('knowledge:read') ? await loadEditionComparison(Astro.request, candidate) : undefined;
+const changes = comparison ? compareSections(comparison.baseVersion?.bodyMarkdown ?? '', comparison.candidateVersion.bodyMarkdown) : undefined;
+const compareLabel = changes?.length === 1 ? 'Review the section change'
+  : changes?.length ? `Review all ${changes.length} section changes` : 'Review document changes';
+const csrf = csrfForRequest(Astro.request) ?? '';
+const bind = (operation: string) => expandPath(apiEndpoint(operation), { ballotId });
+const proposalPath = sitePath('proposal', { proposalId: ballot.proposalId });
+const managing = Boolean(electorate) && (ballot.state === 'open' || ballot.state === 'scheduled');
+const title = finalizationPreview ? 'Review finalization' : managing ? 'Manage ballot' : 'Review ballot';
+const voter = detail.slots.some(({ state }) => state === 'eligible' || state === 'accepted');
+const receiptIds = detail.slots.flatMap(({ receiptId }) => receiptId ? [receiptId] : []);
+const [decisionResponse, receipts] = await Promise.all([
+  ballot.state === 'finalized' && ballot.decisionId ? fetchOperation(Astro.request, 'getDecision', { decisionId: ballot.decisionId }) : undefined,
+  Promise.all(receiptIds.map(async (receiptId) => {
+    const response = await fetchOperation(Astro.request, 'getVoteReceipt', { ballotId, receiptId });
+    const receipt: Awaited<ReturnType<typeof getVoteReceipt>> | undefined = response.ok ? await response.json() : undefined;
+    return receipt?.id === receiptId && receipt.ballotId === ballotId && receipt.candidateVersionId === candidate.id ? receipt : undefined;
+  })),
+]);
+const decision: Awaited<ReturnType<typeof getDecision>> | undefined = decisionResponse?.ok ? await decisionResponse.json() : undefined;
+const matchingDecision = decision?.ballotId === ballotId && decision.candidateVersionId === candidate.id ? decision : undefined;
+const decisionPath = matchingDecision?.path;
+const receiptPath = receipts.find(Boolean)?.path;
+const allowedReceipts = new Set(receipts.flatMap((receipt) => receipt ? [receipt.id] : []));
+const votingDetail = { ...detail, slots: detail.slots.map((slot) =>
+  slot.receiptId && !allowedReceipts.has(slot.receiptId) ? { ...slot, receiptId: null, state: 'unavailable' as const } : slot) };
+const belowQuorum = matchingDecision?.classTallies?.filter(({ quorumMet }) => !quorumMet).map(({ class: chamber }) => classNames[chamber]) ?? [];
+const decisionSummary = !matchingDecision ? 'Voting has ended.'
+  : matchingDecision.outcome === 'adopted' ? matchingDecision.mode === 'sandbox' ? `The sandbox vote approved version ${candidate.number}.`
+    : `Version ${candidate.number} was adopted${matchingDecision.effectiveAt
+      ? ` and ${Date.parse(matchingDecision.effectiveAt) <= (visualReferenceTime()?.getTime() ?? Date.now()) ? 'took' : 'takes'} effect ${membershipDate(matchingDecision.effectiveAt)}` : ''}.`
+  : matchingDecision.outcome === 'no_quorum' ? belowQuorum.length === 1 ? `The ${belowQuorum[0]} chamber fell short of quorum.` : 'The ballot did not reach quorum.'
+  : policy.rules.aggregation.method === 'weighted_class_share' ? 'The weighted approval rate fell below the adoption threshold.'
+    : 'The ballot did not receive the required chamber consent.';
+const lateRepresentations = detail.postOpeningRepresentations ?? [];
+const lateOnly = ballot.state === 'open' && !voter && !managing && lateRepresentations.length > 0;
+const voting = ballot.state === 'open' && voter;
+const subjectTitle = managing || lateOnly ? 'Pinned candidate' : voting ? 'What you’re voting on' : 'Ballot candidate';
+const ballotStage = ballot.state === 'finalized' && matchingDecision?.outcome === 'adopted' ? 'adopted' : ballot.state;
+const lifecycle = {
+  scheduled: managing ? ['Ballot scheduled', `Opens ${membershipDeadline(ballot.opensAt)}`]
+    : [`Voting starts ${membershipShortDate(ballot.opensAt)}`, `Voting opens on ${membershipDeadline(ballot.opensAt)}. Eligibility is determined when voting opens.`],
+  open: managing ? ['Voting is open', `Closes ${membershipDeadline(ballot.closesAt)}`]
+    : lateOnly ? ['You can read this ballot', lateRepresentations.length === 1
+      ? `Your ${lateRepresentations[0].organizationName} ${classNames[lateRepresentations[0].class]} authorization began after this ballot opened. This ballot uses its opening eligibility snapshot.`
+      : 'Your current authorizations began after this ballot opened. This ballot uses its opening eligibility snapshot.']
+    : !voter ? ['View-only ballot', 'Voting is limited to members with an eligible slot in its opening snapshot.'] : undefined,
+  closed: ['Voting closed', 'The governance operator will review the frozen tally before the decision is recorded.'],
+  finalized: ['Decision recorded', decisionSummary],
+  cancelled: ['Ballot cancelled', 'The proposal is back in deliberation.'],
+}[ballot.state];
+---
+<ProposalLayout {title} displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="ballots">
+  <ProposalHeader slot="header" {title} stackedStatus back={lateOnly ? undefined : { path: proposalPath, label: 'Proposal' }}
+    contextStatus={ballot.mode === 'sandbox' ? 'Sandbox' : undefined}
+    status={lateOnly ? undefined : { label: ballotLabels[ballot.state], stage: ballotStage }}>
+    <Fragment slot="caption">
+      {lateOnly ? `Candidate v${candidate.number} · Voting open` : `${candidate.title} · Candidate v${candidate.number}`}
+      {voting && !managing && <> · Closes <time datetime={ballot.closesAt}>{membershipDeadline(ballot.closesAt)}</time></>}
+    </Fragment>
+  </ProposalHeader>
+  <div class="ballot-content">
+  {lifecycle && !finalizationPreview && <section class:list={['ballot-lifecycle', { 'late-representation': lateOnly }]} aria-label={lifecycle[0]}>
+    <div class="ballot-lifecycle-message"><h2>{lifecycle[0]}</h2>
+      <p>{ballot.cancelledAt && <>Cancelled <time datetime={ballot.cancelledAt}>{membershipDeadline(ballot.cancelledAt)}</time>. </>}{lifecycle[1]}</p>
+    </div>
+    <div class="ballot-lifecycle-actions">
+      {ballot.state === 'cancelled' && <a class="secondary-action editorial-button" href={proposalDiscussionPath(ballot.proposalId, candidate.id)}>Open deliberation</a>}
+      {ballot.state === 'finalized' && decisionPath && <a class="primary-action editorial-button" href={decisionPath}>Read decision <span aria-hidden="true">→</span></a>}
+      {receiptPath && <a class:list={{ 'secondary-action editorial-button': ballot.state === 'closed' }} href={receiptPath}>View vote receipt</a>}
+      {ballot.state === 'scheduled' && !managing && <a href={policy.path}>Read pinned voting policy</a>}
+      {ballot.state === 'open' && !managing && !voter && <a class:list={{ 'secondary-action editorial-button': lateOnly }} href={sitePath('membership-request')}>
+        {lateOnly ? 'View your current memberships' : 'View your memberships'}{lateOnly && <span aria-hidden="true">→</span>}</a>}
+    </div>
+    {entry.account.capabilities.includes('ballots:manage') && managing && <details class="cancel-ballot">
+      <summary class="secondary-action editorial-button">Review cancellation</summary>
+      <h2>Cancel voting on v{candidate.number}?</h2>
+      <p>{`Cancellation ends voting and returns v${candidate.number} to deliberation. Members can still open their private receipts.`}</p>
+      <RecordCommand client:load editorial endpoint={bind('cancelBallot')} {csrf} input={{ candidateVersionId: candidate.id }}
+        next={ballot.path} fields={[{ name: 'reason', label: 'Reason for cancellation', kind: 'textarea' }]}
+        actions={[{ label: 'Cancel ballot' }]} cancel={{ label: 'Back to ballot', path: ballot.path }} />
+    </details>}
+  </section>}
+  {lateRepresentations.length > 0 && <section class="proposal-panel" aria-label="Representation granted after opening">
+    <header class="representation-heading"><h2>{candidate.title} v{candidate.number}</h2>{lateOnly && <span class="proposal-status">View only</span>}</header>
+    {lateRepresentations.map((holding) => <dl class="record-facts representation-facts">
+      <div><dt>Organization</dt><dd>{holding.organizationName}</dd></div>
+      <div><dt>Chamber</dt><dd>{classNames[holding.class]}</dd></div>
+      <div><dt>Voting opened</dt><dd><time datetime={ballot.opensAt}>{membershipDeadline(ballot.opensAt)}</time></dd></div>
+      <div><dt>Authorized</dt><dd><time datetime={holding.grantedAt}>{membershipDeadline(holding.grantedAt)}</time></dd></div>
+    </dl>)}
+  </section>}
+  {finalizationPreview ? <div class="finalization-grid">
+    <VotingTallies title="Frozen tally" tally={finalizationPreview} rules={policy.rules} {policy} policyEdition={policyEditionNumber} editorial />
+    <section class="proposal-panel" aria-label="Review finalization">
+      <h2>Decision to record</h2>
+      <p>{{ adopted: 'The frozen tally indicates adoption.', rejected: 'The frozen tally indicates rejection.',
+        no_quorum: 'The frozen tally fell short of quorum.' }[finalizationPreview.outcome]}</p>
+      <dl class="record-facts">
+        <div><dt>Candidate</dt><dd><a href={candidate.path}>{candidate.title} · v{candidate.number}</a></dd></div>
+        <div><dt>Pinned policy</dt><dd><a href={policy.path}>{policyLabel}</a></dd></div>
+        <div><dt>Voting closed</dt><dd><time datetime={ballot.closesAt}>{membershipDeadline(ballot.closesAt)}</time></dd></div>
+        {ballot.effectiveAtIfAdopted && <div><dt>Effective if adopted</dt><dd><time datetime={ballot.effectiveAtIfAdopted}>{membershipDeadline(ballot.effectiveAtIfAdopted)}</time></dd></div>}
+      </dl>
+      <RecordCommand client:load editorial endpoint={bind('finalizeBallot')} {csrf}
+        input={{ candidateVersionId: candidate.id, policyVersionId: policy.id }} followResultPath actions={[{ label: 'Finalize ballot' }]} />
+    </section>
+  </div> : <div class:list={['ballot-grid', { 'read-only-ballot': !managing && !voting, 'managed-ballot': managing }]}>
+    <section class="proposal-panel subject" aria-label={subjectTitle}>
+      <h2>{subjectTitle}</h2>
+      <CandidateSummary edition={candidate} {changes} />
+      <div class="ballot-evidence"><a href={`${candidate.path}?tab=changes`}>{compareLabel}</a>
+        <a href={proposalDiscussionPath(ballot.proposalId, candidate.id)}>Read arguments for and against</a>
+        {managing && <a href={policy.path}>{policyLabel}</a>}</div>
+    </section>
+    {managing && electorate && <div class="managed-electorate"><ElectorateSummary {electorate} editorial /></div>}
+    {voting && <section class="proposal-panel voting" aria-label="Your vote">
+      {detail.choices.length > 0 && <h2 class="choice-heading">Your vote</h2>}
+      <BallotVote client:load detail={votingDetail} endpoint={bind('castVote')} {csrf} receipts={receipts.filter((receipt) => !!receipt)} />
+      {decisionPath && <a href={decisionPath}>Read the decision</a>}
+    </section>}
+    {!managing && <div class="policy" id="how-votes-count"><VotingPolicySummary title="How votes count" rules={policy.rules}
+      stateLabel={policyLabel} exactPath={policy.path} sandbox={ballot.mode === 'sandbox'} compact editorial /></div>}
+    {!managing && electorate && <ElectorateSummary {electorate} />}
+  </div>}
+  </div>
+</ProposalLayout>
+<script>
+  const cancellation = document.querySelector<HTMLDetailsElement>('.cancel-ballot');
+  cancellation?.addEventListener('toggle', () => {
+    if (cancellation.open) cancellation.querySelector('textarea')?.focus();
+  });
+</script>
+<style>
+  .ballot-content { display: grid; gap: 15px; }
+  .ballot-content > :global(.proposal-panel), .ballot-grid > :global(.proposal-panel), .managed-electorate > :global(.proposal-panel),
+  .finalization-grid > :global(.proposal-panel) { margin: 0; padding: 20px 22px; border-radius: 9px; }
+  .ballot-content :global(.proposal-panel h2) { font-size: clamp(23px, 2.15vw, 31px); font-weight: 650; letter-spacing: -.038em; }
+  .representation-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; }
+  .representation-heading .proposal-status { flex-shrink: 0; align-items: center; min-height: 26px; padding: 3px 8px; font-size: 13px; font-weight: 660; }
+  .representation-facts { margin-block-start: 13px; }
+  .ballot-grid { display: grid; grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr); gap: 15px; align-items: start; }
+  .ballot-grid.managed-ballot { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ballot-grid.read-only-ballot { grid-template-columns: minmax(0, 1fr); }
+  .finalization-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, .43fr); gap: 15px; align-items: start; }
+  .ballot-lifecycle { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; background: var(--positive-tint); border-radius: 6px; padding: 17px 21px; }
+  .ballot-lifecycle-message { min-width: 0; }
+  .ballot-lifecycle h2 { margin: 0; font-size: clamp(22px, 2vw, 28px); font-weight: 650; letter-spacing: -.038em; }
+  .ballot-lifecycle p { margin: 0; }
+  .ballot-lifecycle p { margin-top: 6px; color: var(--secondary); }
+  .ballot-lifecycle-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 13px; }
+  .late-representation .ballot-lifecycle-actions { display: contents; }
+  .ballot-lifecycle-actions:has(> :nth-child(2)) { flex-shrink: 0; }
+  .ballot-lifecycle-actions a:not(.editorial-button), .ballot-evidence a {
+    display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 650; text-underline-offset: 4px;
+  }
+  .ballot-lifecycle-actions:empty { display: none; }
+  .cancel-ballot summary { display: inline-flex; cursor: pointer; }
+  .ballot-lifecycle:has(.cancel-ballot[open]) { background: var(--surface); border: 1px solid var(--divider); padding: 20px 22px; border-radius: 9px; }
+  .ballot-lifecycle:has(.cancel-ballot[open]) > :is(.ballot-lifecycle-message, .ballot-lifecycle-actions) { display: none; }
+  .ballot-lifecycle:has(.cancel-ballot[open]) + .ballot-grid { grid-template-columns: 1fr; }
+  .ballot-lifecycle:has(.cancel-ballot[open]) + .ballot-grid .managed-electorate { display: none; }
+  .cancel-ballot[open] { flex-basis: 100%; }
+  .cancel-ballot[open] summary { display: none; }
+  .cancel-ballot[open] h2 { font-size: clamp(23px, 2.15vw, 31px); }
+  .cancel-ballot :global(form) { margin-top: 13px; gap: 13px; }
+  .cancel-ballot :global(.command-actions) { gap: 6px 14px; }
+  .cancel-ballot :global(label) { gap: 5px; font-size: 14px; font-weight: 670; }
+  .cancel-ballot :global(textarea) { padding: 9px 10px; font-size: 15px; line-height: 1.55; }
+  .cancel-ballot :global(.command-cancel) { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 650; text-underline-offset: 4px; }
+  .policy { grid-column: 1; }
+  .ballot-grid:not(.read-only-ballot) .policy :global(.compact-rule + .compact-rule) { margin-top: 9px; }
+  .finalization-grid .proposal-panel > p { margin: 6px 0 13px; color: var(--secondary); }
+  .finalization-grid .record-facts a { display: inline-flex; align-items: center; font-size: 14px; font-weight: 650; text-underline-offset: 4px; }
+  .managed-electorate { grid-column: 2; grid-row: span 2; }
+  h2 { margin-top: 0; }
+  .ballot-evidence { display: flex; flex-wrap: wrap; gap: 0 16px; margin-top: 8px; }
+  .voting { grid-column: 2; grid-row: span 2; }
+  .voting > h2 { margin: 0 0 13px; }
+  .voting :global(.record-command) { gap: 17px; }
+  .voting :global(.capacity-options) { display: grid; gap: 7px; }
+  .voting :global(.capacity) { display: flex; gap: 8px; padding: 8px 10px; border: 1px solid var(--control-border); border-radius: 6px; margin-top: 5px; align-items: start; }
+  .voting :global(label.capacity) { font-size: 15px; font-weight: 400; }
+  .voting :global(.capacity > span span), .voting :global(.capacity-instructions) { display: block; color: var(--secondary); font-size: 14px; font-weight: 400; }
+  .voting :global(.capacity-instructions) { margin: 0; }
+  .voting :global(.capacity .capacity-heading) { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .voting :global(.capacity-heading small) { color: var(--primary); background: var(--surface); border-radius: 4px; padding: 3px 8px; font-size: 13px; font-weight: 660; }
+  .voting :global(.single-capacity legend) { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .voting :global(.single-capacity .capacity) { display: block; margin: 0; padding: 12px 14px; background: var(--positive-tint); border: 0; border-radius: 7px; }
+  .voting :global(.single-capacity .capacity-heading strong) { color: var(--text); font: 650 21px/1.08 var(--heading-font); letter-spacing: -.038em; }
+  .voting :global(.single-capacity p) { margin: 3px 0 0; color: var(--secondary); }
+  .voting :global(.capacity-facts) {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 15px;
+    margin: 13px 0 0; padding-top: 10px; border-top: 1px solid #acc7b4;
+  }
+  .voting :global(.capacity-facts dt) { color: var(--secondary); font-size: 13px; }
+  .voting :global(.capacity-facts dd) { margin: 2px 0 0; font-size: 18px; font-weight: 680; }
+  .voting :global(.record-command fieldset) { border: 0; padding: 0; margin: 0; min-width: 0; }
+  .voting :global(.record-command legend) { margin-bottom: 6px; font-size: 15px; font-weight: 680; }
+  .voting :global(.vote-choice-options) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); gap: 7px; }
+  .voting :global(.vote-choices .check-option) { min-height: 48px; border: 1px solid var(--control-border); border-radius: 6px; padding: 8px 10px; font-size: 15px; font-weight: 400; }
+  .voting :global(.record-command input[type="radio"]) { width: 17px; height: 17px; min-height: 0; flex: 0 0 17px; margin: 0; padding: 0; accent-color: var(--primary); }
+  .voting :global(.capacity input[type="radio"]) { margin-top: 2px; }
+  .voting :global(:is(.check-option, .capacity):has(input:checked)) { background: var(--positive-tint); border-color: var(--primary); }
+  .voting :global(.vote-choices:disabled .check-option) { background: var(--subtle); border-color: var(--divider); color: var(--secondary); cursor: default; }
+  .ballot-content :global(.command-actions button.editorial-button) { font-size: 14px; font-weight: 700; line-height: 1.45; border: 1px solid var(--button-fill, var(--primary)); }
+  .cancel-ballot :global(.command-actions button.editorial-button) { --button-fill: var(--error-text); --button-hover: var(--error-text); padding-inline: 16px; font-weight: 680; line-height: 1.35; }
+  .voting :global(.command-actions button:disabled) { background: var(--subtle); border-color: var(--divider); color: var(--secondary); cursor: default; }
+  .voting :global(.command-actions) { align-items: center; gap: 8px 14px; }
+  .voting :global(.command-actions a) { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 650; text-underline-offset: 4px; }
+  .voting:has(:global(.vote-receipt)):not(:has(form)) { background: var(--positive-tint); }
+  .voting:has(:global(.vote-receipt)):not(:has(form)) .choice-heading { display: none; }
+  @media (max-width: 760px) {
+    .ballot-grid, .finalization-grid { display: flex; flex-direction: column; align-items: stretch; }
+    .ballot-lifecycle { padding: 15px; flex-wrap: wrap; }
+    .ballot-lifecycle-actions:has(> :nth-child(2)) { flex-shrink: 1; }
+    .ballot-lifecycle:has(.cancel-ballot[open]) { padding: 16px 15px; }
+    .ballot-content :global(.proposal-panel) { padding: 16px 15px; }
+  }
+  @media (max-width: 850px) { .voting :global(.vote-choice-options) { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 1100px) { .finalization-grid { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 620px) { .ballot-evidence { flex-direction: column; align-items: stretch; } }
+  @media (max-width: 500px) {
+    .voting :global(.record-facts) { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>

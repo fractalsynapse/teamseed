@@ -1,0 +1,61 @@
+---
+import type { PublicationPreview } from '../../../publication/src/editions.ts';
+import PublicBookContent from '../public/PublicBookContent.astro';
+import PublicBookHeading from '../public/PublicBookHeading.astro';
+import { publicEditionLabel, publicTypeLabel } from '../public/public-record-labels.ts';
+import { membershipDate, membershipDeadline } from './membership-labels.ts';
+import './record-facts.css';
+
+interface Props { preview: PublicationPreview; renewed?: boolean }
+const { preview, renewed } = Astro.props;
+const { path, effectiveAt, adoptionDecision, decisionRecordedAt, adoptedPublicEdition } = preview.sourceDetails;
+const projected = preview.publication?.edition ?? preview.edition;
+const book = projected.kind === 'decision' ? { ...projected, links: projected.links.flatMap((link) => adoptedPublicEdition?.path === link.path
+  ? [{ ...link, title: `${link.title} · ${publicTypeLabel(adoptedPublicEdition.documentType)} · ${publicEditionLabel(adoptedPublicEdition.editionNumber)}` }] : []) } : projected;
+const edition = publicEditionLabel(book.editionNumber);
+const decision = book.kind === 'decision';
+const reviewDeadline = !book.publishedAt && (renewed || decision);
+const sourceTitle = decision ? book.title : book.editionNumber ? `${book.title} · v${book.editionNumber}` : book.title;
+const publicationDate = book.publishedAt ? new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'America/New_York' }).format(new Date(book.publishedAt)) : null;
+---
+<dl class="record-facts preview-meta" aria-label="Publication details">
+  <div><dt>Source</dt><dd>{path ? <a href={path}>{sourceTitle}</a> : sourceTitle}</dd></div>
+  <div><dt>Audience</dt><dd>{decision || renewed ? 'Public' : 'Public · No sign-in required'}</dd></div>
+  {!decision && adoptionDecision && <div><dt>Adoption decision</dt><dd><a href={adoptionDecision.path}>Recorded {membershipDate(adoptionDecision.decidedAt)}</a></dd></div>}
+  {!decision && effectiveAt && <div><dt>Effective date</dt><dd><time datetime={effectiveAt}>{membershipDate(effectiveAt)}</time></dd></div>}
+  {decision && decisionRecordedAt && <div><dt>Decision recorded</dt><dd><time datetime={decisionRecordedAt}>{membershipDeadline(decisionRecordedAt)}</time></dd></div>}
+  {reviewDeadline && <div><dt>Review deadline</dt><dd><time datetime={preview.expiresAt}>{membershipDeadline(preview.expiresAt)}</time></dd></div>}
+  <div class="exact-preview-address"><dt>{decision || renewed ? 'Exact public link' : 'Exact edition link'}</dt><dd>{preview.publication ? <a href={book.editionPath}>{book.editionPath}</a> : <span>{book.editionPath}</span>}</dd></div>
+</dl>
+<section class="publication-projection" aria-label="What visitors will read">
+  <header><h2>Visitor view</h2>
+    {!decision && !renewed && <p>{preview.publication ? 'The text and links currently visible to visitors.' : 'Review the text and links that will be visible to visitors.'}</p>}
+  </header>
+  <PublicBookContent {book} preview>
+    <PublicBookHeading slot="header" {book} preview>
+      <div class="preview-address">
+        {preview.publication && <span class:list={['edition-state', { earlier: preview.publicSeriesState === 'earlier' }]}>
+          {preview.publicSeriesState === 'earlier' ? 'Earlier public edition' : 'Current publication'}</span>}
+        {edition && <span>{edition}</span>}
+        {publicationDate ? <span>Published <time datetime={book.publishedAt}>{publicationDate}</time></span>
+          : decision && decisionRecordedAt ? <span>Decision recorded <time datetime={decisionRecordedAt}>{membershipDeadline(decisionRecordedAt)}</time></span>
+          : !decision && <span>Publication date set when published</span>}
+      </div>
+    </PublicBookHeading>
+  </PublicBookContent>
+</section>
+
+<style>
+  .preview-meta { margin: 0; }
+  .preview-meta a { display: inline-flex; align-items: center; font-size: 14px; font-weight: 650; text-underline-offset: 4px; }
+  .exact-preview-address { grid-column: 1 / -1; }
+  .exact-preview-address dd { overflow-wrap: anywhere; }
+  .exact-preview-address span { font-size: 14px; }
+  .publication-projection { padding-top: 12px; }
+  .publication-projection > header { margin-bottom: 16px; }
+  .publication-projection > header h2 { margin: 0; font-size: clamp(23px, 2.15vw, 31px); font-weight: 650; letter-spacing: -.038em; }
+  .publication-projection > header p { margin: 4px 0 0; color: var(--secondary); }
+  .preview-address { display: flex; flex-wrap: wrap; gap: 7px 18px; align-items: center; margin-top: 22px; color: var(--secondary); font-size: 14px; }
+  .edition-state { padding: 4px 8px; border: 1px solid #a6c7af; border-radius: 4px; font-weight: 650; color: var(--primary); background: var(--surface); }
+  .edition-state.earlier { border-color: #d4ba91; background: var(--attention-tint); color: var(--attention-text); }
+</style>

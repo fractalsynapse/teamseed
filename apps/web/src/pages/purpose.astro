@@ -1,0 +1,52 @@
+---
+import PublicLayout from '../../../../packages/ui/src/public/PublicLayout.astro';
+import { sitePath } from '../../../../packages/contracts/src/site.ts';
+import { publicBenefitObjectives } from '../public-library.ts';
+const objectives = await publicBenefitObjectives(Astro.request);
+---
+<PublicLayout title="Purpose" editorial mainClass="editorial-study">
+  <header class="editorial-intro"><h1>Purpose</h1></header>
+  <section class="purpose-banner" aria-labelledby="purpose-intro">
+    <h2 id="purpose-intro">Technology should serve the people who depend on it.</h2>
+    <p>Fractal Synapse builds and maintains open software as a cooperative and Public Benefit Corporation. These objectives guide what we build, how we operate, and what we measure.</p>
+  </section>
+  <section class="purpose-objectives" aria-labelledby="objectives-heading">
+    <h2 id="objectives-heading">Our public benefit objectives</h2>
+    <ul class="objective-list">
+      {objectives.map(({ title, summary, path }) => <li>
+        <div><h3>{title}</h3><p>{summary}</p></div>
+        {path && <a class="editorial-action" href={path} aria-label={`Read objective on ${title.toLowerCase()}`}>Read objective <span aria-hidden="true">→</span></a>}
+      </li>)}
+    </ul>
+  </section>
+  <section class="editorial-next" aria-labelledby="purpose-records">
+    <div><h2 id="purpose-records">See how we put them into practice</h2><p>Follow the published bylaws, strategies, and decisions that guide our work.</p></div>
+    <a class="secondary-action editorial-button" href={sitePath('public-record')}>Browse governance documents <span aria-hidden="true">→</span></a>
+  </section>
+</PublicLayout>
+
+<style>
+  .purpose-banner {
+    display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: end; gap: 26px 52px;
+    padding: 42px; border-radius: 12px; color: var(--canvas);
+    background: radial-gradient(circle, #8bc7a74d 1px, transparent 1.2px) 0 0 / 20px 20px,
+      radial-gradient(ellipse at bottom right, #37684d, #183027 68%);
+  }
+  .purpose-banner h2, .purpose-objectives h2, .objective-list h3 { margin: 0; font-weight: 650; letter-spacing: -.038em; }
+  .purpose-banner h2 { max-width: 22ch; font-size: clamp(31px, 3.9vw, 57px); text-wrap: balance; }
+  .purpose-banner p { max-width: 42ch; margin: 0; color: #e3f0e5; font-size: 18px; }
+  .purpose-objectives { padding-block: 40px 47px; }
+  .purpose-objectives h2 { margin-bottom: 17px; font-size: clamp(31px, 3.6vw, 52px); }
+  .objective-list { margin: 0; padding: 0; list-style: none; }
+  .objective-list li { display: flex; justify-content: space-between; align-items: center; gap: 16px 24px; padding-block: 21px; border-top: 1px solid var(--divider); }
+  .objective-list li:last-child { border-bottom: 1px solid var(--divider); }
+  .objective-list h3 { font-size: clamp(24px, 2.4vw, 35px); }
+  .objective-list p { max-width: 72ch; margin: 7px 0 0; color: var(--secondary); font-size: 16px; }
+  .objective-list a { gap: 6px; flex-shrink: 0; text-underline-offset: 4px; }
+  @media (max-width: 680px) {
+    .purpose-banner { grid-template-columns: minmax(0, 1fr); gap: 15px; padding: 24px 19px; }
+    .purpose-banner p { font-size: 16px; }
+    .purpose-objectives { padding-block: 31px 34px; }
+    .objective-list li { align-items: flex-start; flex-direction: column; gap: 3px; padding-block: 15px; }
+  }
+</style>

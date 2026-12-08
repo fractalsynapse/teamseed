@@ -1,0 +1,75 @@
+---
+import { projects } from '../../../publication/src/corporate.ts';
+import { sitePath } from '../../../contracts/src/site.ts';
+import platfolioWordmark from '../../../../docs/mockups/assets/platfolio-wordmark.png';
+
+interface Props { id: keyof typeof projects; featured?: boolean; summary?: string }
+const { id, featured, summary } = Astro.props;
+const project = projects[id];
+const featuredPlatfolio = id === 'platfolio' && featured;
+---
+<article class:list={['project-card', project.accent, { featured }]} id={id}>
+  {featured && <p class="project-label">Our first project</p>}
+  <div class="project-wordmark">
+    {id === 'platfolio'
+      ? <img src={platfolioWordmark.src} alt="Platfolio" width={platfolioWordmark.width} height={platfolioWordmark.height} />
+      : <span>{project.name}</span>}
+  </div>
+  <h2 class="project-summary">{featuredPlatfolio ? 'Manage software platforms on infrastructure you control.' : project.title}</h2>
+  <p class="project-description">{featuredPlatfolio ? 'Platfolio is an open, self-hostable project designed to help teams deploy and manage software in their own infrastructure accounts.' : summary ?? project.summary}</p>
+  <div class="editorial-actions project-actions">
+    {'site' in project && <a class="primary-action editorial-button" href={project.site}>Visit Platfolio <span aria-hidden="true">→</span></a>}
+    <a class="editorial-action" href={project.source}>GitHub <span aria-hidden="true">↗</span></a>
+  </div>
+  <footer class="project-identity">{id === 'platfolio'
+    ? <>Customers and suppliers can <a href={`${sitePath('sign-in')}?provider=platfolio`}>sign in with Platfolio</a>.</>
+    : <><a href={sitePath('public-record')}>Read the governance documents</a> Fractal Synapse publishes through its portal.</>}</footer>
+</article>
+
+<style>
+  .project-card {
+    --button-fill: #493575;
+    --button-hover: #39285f;
+    --project-border: #d0cae7;
+    --project-accent: #54447f;
+    --project-link: #39285f;
+    --project-copy: #514969;
+    display: flex; flex-direction: column; align-items: flex-start;
+    padding: 29px 31px 22px; border: 1px solid var(--project-border);
+    border-top: 4px solid var(--project-accent); border-radius: 12px;
+    background: radial-gradient(ellipse at top right, #e7def9, transparent 73%), #f2edf9; color: #29243d;
+  }
+  .project-card.pine {
+    --project-border: #4d7965;
+    --project-accent: #89bc99;
+    --project-link: #d2f5dc;
+    --project-copy: #e3f0e5;
+    color: var(--canvas);
+    background: radial-gradient(circle, #8bc7a74d 1px, transparent 1.2px) 0 0 / 19px 19px,
+      radial-gradient(ellipse at top right, #37684d, #172c24 71%);
+  }
+  .project-wordmark { display: flex; align-items: center; min-height: 83px; margin-bottom: 13px; }
+  .project-wordmark img { display: block; width: min(100%, 265px); height: auto; margin-inline-start: -11px; }
+  .project-wordmark span { color: #b5dfbf; font: 650 clamp(34px, 4vw, 57px)/1.08 var(--heading-font); letter-spacing: -.059em; }
+  .project-label { margin: 0; color: var(--project-accent); font-size: 13px; font-weight: 680; }
+  .project-summary { max-width: 22ch; margin: 0 0 10px; font: 650 clamp(24px, 2.65vw, 38px)/1.12 var(--heading-font); letter-spacing: -.035em; }
+  .project-description { max-width: 49ch; margin: 0 0 12px; color: var(--project-copy); font-size: 16px; }
+  .project-actions { margin-top: auto; gap: 8px 16px; }
+  .project-actions .editorial-action { gap: 8px; color: var(--project-link); font-weight: 680; text-underline-offset: 4px; }
+  .project-identity { width: 100%; border-top: 1px solid var(--project-border); margin-top: 9px; padding-top: 13px; color: var(--project-copy); font-size: 14px; }
+  .project-identity a { color: var(--project-link); font-weight: 650; text-underline-offset: 4px; }
+  .pine .project-identity { border-color: #87b29a; }
+  .pine a:focus-visible { outline-color: #a8c9ff; }
+  .featured { display: block; padding: 28px 30px 24px; }
+  .featured .project-wordmark { display: block; min-height: auto; margin: 7px 0; }
+  .featured .project-summary { max-width: 26ch; font-size: 27px; }
+  .featured .project-description { max-width: 48ch; margin: 0; font-size: inherit; }
+  .featured .project-actions { margin-top: 15px; }
+  @media (max-width: 680px) {
+    .project-card { padding: 21px 18px 17px; }
+    .project-wordmark { min-height: 55px; margin-bottom: 10px; }
+    .project-wordmark img { width: min(100%, 204px); margin-inline-start: -8px; }
+    .featured { padding: 20px 19px 19px; }
+    .featured .project-summary { font-size: 24px; }
+  }
+</style>

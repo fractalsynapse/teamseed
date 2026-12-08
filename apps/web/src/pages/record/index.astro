@@ -1,0 +1,148 @@
+---
+import PublicLayout from '../../../../../packages/ui/src/public/PublicLayout.astro';
+import PublicBookShelf from '../../../../../packages/ui/src/public/PublicBookShelf.astro';
+import PublicExport from '../../../../../packages/ui/src/public/PublicExport.astro';
+import { publicTypes } from '../../../../../packages/ui/src/public/public-record-labels.ts';
+import { sitePath } from '../../../../../packages/contracts/src/site.ts';
+import type { PublicBooks } from '../../../../../packages/publication/src/public-records.ts';
+import { objectives as corporateObjectives } from '../../../../../packages/publication/src/corporate.ts';
+import type { PublicKnowledgeExportManifest } from '../../../../../packages/publication/src/public-export.ts';
+import { publicShelves } from '../../../../../packages/publication/src/shelves.ts';
+import { apiEndpoint, fetchOperation } from '../../api-client.ts';
+import { publicFilterChoices } from '../../public-library.ts';
+
+Astro.response.headers.set('Cache-Control', 'no-store');
+const query = new URLSearchParams();
+for (const key of ['q', 'type', 'kind', 'objectiveSlug', 'goalSlug', 'cursor']) {
+  const value = Astro.url.searchParams.get(key)?.trim();
+  if (value) query.set(key, value);
+}
+const root = sitePath('public-record');
+const action = apiEndpoint('downloadPublicKnowledgeExport');
+const exportState = Astro.url.searchParams.get('export');
+const selectedShelves = Astro.url.searchParams.getAll('shelves');
+const exportProps = { action, root, filters: [...query], selectedShelves };
+let manifest: PublicKnowledgeExportManifest | null | undefined;
+if (exportState === 'preview') {
+  const selection = new URLSearchParams(selectedShelves.map((shelf) => ['shelves', shelf]));
+  manifest = null;
+  try {
+    const preview = await fetchOperation(Astro.request, 'previewPublicKnowledgeExport', {}, selection);
+    if (preview.ok) manifest = await preview.json();
+  } catch {
+    // Keep the selected shelves available for retry when the preview service is unavailable.
+  }
+}
+const response = exportState === 'preview' ? null : await fetchOperation(Astro.request, 'listPublicRecords', {}, query);
+if (response?.status === 404) return Astro.rewrite('/404');
+const listing: PublicBooks = response?.ok ? await response.json() : { items: [], nextCursor: null };
+const objective = query.get('objectiveSlug') ?? '';
+const goal = query.get('goalSlug') ?? '';
+const [objectives, goals] = !response ? [[], []] : await Promise.all([
+  publicFilterChoices(Astro.request, 'objective'),
+  publicFilterChoices(Astro.request, 'goal'),
+]);
+const hadCursor = query.has('cursor');
+query.delete('cursor');
+const filters = query.toString();
+const previous = filters ? `${root}?${filters}` : root;
+if (listing.nextCursor) query.set('cursor', listing.nextCursor);
+const selectedGoal = goals.find((book) => book.slug === goal);
+const strategyCount = filters && response?.ok && selectedGoal && query.get('type') === 'strategy'
+  ? `${listing.items.length} ${listing.items.length === 1 ? 'strategy' : 'strategies'} for ${selectedGoal.title}${hadCursor || listing.nextCursor ? ' on this page' : ''}` : undefined;
+const purposeOrder = new Map(['purpose', ...corporateObjectives.map(({ slug }) => slug)].map((slug, rank) => [slug, rank]));
+const purposeRank = (book: PublicBooks['items'][number]) => purposeOrder.get(book.slug) ?? purposeOrder.size;
+const isLibrary = manifest === undefined;
+---
+<PublicLayout title={isLibrary ? 'Governance documents' : 'Export knowledge'} editorial={isLibrary}
+    mainClass={isLibrary ? 'editorial-study' : undefined}>
+  <section class={isLibrary ? 'public-library' : 'editorial-section public-preview'}>
+    <PublicExport {...exportProps} initiallyOpen={exportState === 'choose'} {manifest}>
+      <h1>Governance documents</h1>
+      <p>Read our bylaws and follow our public benefit objectives through goals, strategies, and measures.</p>
+    </PublicExport>
+    {isLibrary && <>
+    <form class="public-search" action={root} role="search" aria-label="Governance library">
+      <div class="search-book"><label for="record-search">Find a book</label>
+        <input id="record-search" type="search" name="q" maxlength="200" value={query.get('q') ?? ''} placeholder="Search by title or keyword" />
+      </div>
+      <div><label for="record-shelf">Shelf</label><select id="record-shelf" name="type"><option value="">All shelves</option>
+        {Object.entries(publicTypes).map(([type, label]) => <option value={type} selected={query.get('type') === type}>
+          {publicShelves.find(({ types }) => types.length === 1 && types[0] === type)?.title ?? label}
+        </option>)}
+      </select></div>
+      <div><label for="record-objective">Objective</label><select id="record-objective" name="objectiveSlug"><option value="">All objectives</option>
+        {objectives.map((book) => <option value={book.slug} selected={objective === book.slug}>{book.title}</option>)}
+      </select></div>
+      <div><label for="record-goal">Goal</label><select id="record-goal" name="goalSlug"><option value="">All goals</option>
+        {goals.map((book) => <option value={book.slug} selected={goal === book.slug} data-objective={book.ogsmParent?.slug ?? ''}
+          hidden={Boolean(objective && book.ogsmParent?.slug !== objective)}>{book.title}</option>)}
+      </select></div>
+      {query.has('kind') && <input type="hidden" name="kind" value={query.get('kind') ?? ''} />}
+      <button class="primary-action editorial-button" type="submit">Search</button>
+    </form>
+    {filters && <div class="filter-summary">
+      {strategyCount && <p>{strategyCount}</p>}
+      <a class="editorial-action" href={root}>Clear filters</a>
+    </div>}
+    {listing.items.length ? publicShelves.map(({ id, title, types }) => {
+      const books = listing.items.filter((book) => types.some((type) => type === book.documentType)
+        || (id === 'other_documents' && book.kind === 'decision'));
+      if (id === 'purpose_and_objectives') books.sort((left, right) => purposeRank(left) - purposeRank(right));
+      return <PublicBookShelf {title} {books} />;
+    }) : <p role="status">{response?.ok ? 'No public documents match this search.' : 'Governance documents are unavailable right now.'}</p>}
+    {(hadCursor || listing.nextCursor) && <nav class="public-pages" aria-label="Governance document pages">
+      {hadCursor && <a class="editorial-action" href={previous}>First page</a>}
+      {listing.nextCursor && <a class="editorial-action" href={`${root}?${query}`}>Next page</a>}
+    </nav>}
+    </>}
+  </section>
+</PublicLayout>
+
+<script>
+  const objective = document.querySelector<HTMLSelectElement>('#record-objective');
+  const goal = document.querySelector<HTMLSelectElement>('#record-goal');
+  objective?.addEventListener('change', () => {
+    if (!goal) return;
+    for (const option of goal.options) {
+      option.hidden = Boolean(objective.value && option.value && option.dataset.objective !== objective.value);
+      option.disabled = option.hidden;
+    }
+    if (goal.selectedOptions[0]?.disabled) goal.value = '';
+  });
+</script>
+
+<style>
+  .public-library { padding-bottom: 51px; }
+  .public-preview { padding-top: clamp(32px, 3.6vw, 52px); }
+  .public-search {
+    display: grid; grid-template-columns: minmax(0, 1.45fr) repeat(3, minmax(0, .85fr)) auto;
+    align-items: end; gap: 12px; padding: 19px;
+    border: 1px solid var(--divider); border-radius: 9px; background: var(--subtle);
+  }
+  .public-search > div { display: grid; gap: 6px; min-width: 0; }
+  .public-search label { font-size: 14px; font-weight: 660; }
+  .public-search :is(input, select) {
+    min-height: 45px; width: 100%; min-width: 0; border: 1px solid var(--control-border);
+    border-radius: 6px; background: var(--surface); color: var(--text); font: inherit;
+  }
+  .public-search input { padding: 9px 11px; }
+  .public-search select { padding: 8px 9px; }
+  .public-search button { min-height: 45px; cursor: pointer; }
+  .filter-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 20px;
+    margin: 16px 0 12px; color: var(--secondary); font-size: 13px; }
+  .filter-summary p { margin: 0; }
+  .filter-summary a { text-underline-offset: 4px; }
+  .filter-summary a:only-child { margin-inline-start: auto; }
+  .public-pages { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 24px; }
+  .public-search + :global(.book-shelf) { margin-top: 24px; }
+  @media (max-width: 900px) {
+    .public-search { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .search-book { grid-column: 1 / -1; }
+    .public-search button { justify-self: end; }
+  }
+  @media (max-width: 680px) {
+    .public-search { padding: 13px; }
+    #record-goal { padding-block: 7px 9px; }
+  }
+</style>

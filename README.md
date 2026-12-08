@@ -1,65 +1,52 @@
 # Teamseed
 
-The [linked documents increment](docs/teamseed/linked-documents.md) includes the local sandbox and verification commands. The [contract lock](docs/contract-lock.json) records the approved implementation baseline.
+Teamseed is the public website and governance workspace for Fractal Synapse, a multi-stakeholder cooperative. It gives employees, customers, suppliers, and investors a shared record of what the cooperative has decided, which rules are in force, and how its strategies are performing.
 
-The [public design baseline](docs/teamseed/README.md#approved-public-design-baseline) records the approved Fractal Synapse public and anonymous authentication mockups.
+## What Teamseed does
 
-## Scaffold guidance
+- **Make governance readable.** Visitors can learn about Fractal Synapse, find Platfolio, and read, cite, or export published governance documents.
+- **Develop and decide together.** Members draft linked, versioned documents, compare changes section by section, and discuss arguments for and against a proposal. Eligible members vote in the employee, customer, supplier, or investor chamber under one cooperative voting policy that defines chamber weights and decision rules.
+- **Track strategy with evidence.** Purpose and objectives guide goals with success criteria. Strategies support those goals and define measurable targets. Each observation preserves the target that applied when it was recorded.
+- **Share approved knowledge.** Authorized members and agents can export the editions in force as a Markdown knowledge pack for people and AI to use. Agents can also read exact records, prepare drafts for human review, and submit progress reports within the scope of a grant.
 
-A portable starter for project instructions and agent skills. It helps an agent
-understand the work, preserve existing decisions and verify its claims without
-selecting an application architecture, language, framework, forge or branch model.
+[Service workflows](docs/workflows.md) · [Design index](docs/design-index.md)
 
-## Adopt the starter
+## Run locally
 
-1. Inspect the target project's existing instructions, skill locations and policies.
-   Use the [initialization skill](.agents/skills/initialize-project/SKILL.md) when
-   setup is requested; discovery alone does not authorize copying or replacement.
-2. Reconcile [AGENTS.md](AGENTS.md) with existing guidance. Preserve applicable
-   project decisions and user work rather than overwriting an instruction file.
-3. Copy selected skill directories from [.agents/skills/](.agents/skills/) into
-   the destination supported by the target's agent environment. Keep every selected
-   skill's resources and include referenced skills or reconcile their procedures/links.
-   Skills refer to the project root's AGENTS.md; the root also links back to skills.
-   Update both directions for the actual directory name and relative depth, even when
-   only the directory name changes. Check discovery using the target's agent environment.
-4. Record project facts in the project's existing canonical location. The optional
-   [configuration guide](docs/project-configuration.md) identifies useful facts;
-   it does not choose values or require a new configuration format.
-5. Verify discovery, links and representative tasks before relying on the package.
-   Installation does not authorize dependencies, an application skeleton, publication
-   or changes to branch protections. Review the diff before adopting it.
+With Docker and the Compose plugin installed, run these commands from the repository root. The bundled defaults work without an `.env` file.
 
-The portable package is AGENTS.md and the selected skills. This README, the
-changelog and maintenance/validation documents describe this repository; they are
-not instructions to impose on a target project. No runtime or dependency installation
-is needed to copy the Markdown package. Preserve applicable license and attribution
-requirements when distributing material; copying guidance does not relicense a project.
+```sh
+docker compose config --quiet
+docker compose up --build --wait
+```
 
-## Skills
+Open [Teamseed on port 4321](http://127.0.0.1:4321). Sign in with a bundled fixture to explore the workspace, or follow the supplier onboarding example from the local development guide. Keycloak provides single sign-on, including a local Platfolio broker for customer and supplier fixtures. The stack also includes PostgreSQL 18 and Mailpit for test email. [Local development guide](docs/local-development.md#start-and-inspect-the-stack)
 
-Load a skill for its actual task, not simply because it is installed.
+Use `docker compose down` to stop the stack and retain local records and exports. The HTTP API is under `/api/v1`, and the MCP endpoint is `/mcp` on the same origin. [Compose configuration](compose.yaml)
 
-| Skill | Use |
+## Develop and verify
+
+Astro serves the web UI and React islands in `apps/web`. Hono serves the API in `apps/api`, and `apps/mcp` serves the MCP tools and resource templates. Cordis composes the shared TypeScript packages that implement governance, documents, publication, progress, and access. [Architecture](docs/architecture.md) · [UI architecture](docs/ui-architecture.md)
+
+For local checks and audits, use Node.js 24 and Linux `flock` from util-linux. Stop the development stack before running an audit. The runner creates and removes its own disposable Compose stack.
+
+```sh
+npm ci
+npx playwright install chromium
+npm test
+npm run audit
+npm run audit -- visual
+```
+
+`npm test` checks contracts, types, source size, unit behavior, and the visual gate itself. The live audit exercises HTTP, MCP, Playwright, and package integration. The visual audit checks indexed roles and states against the approved mockups. [Audit commands](docs/local-development.md#run-a-single-stack-audit) · [Visual acceptance guide](docs/local-development.md#verify-mockup-parity)
+
+## Project references
+
+| Reference | Use it to |
 | --- | --- |
-| [brainstorming](.agents/skills/brainstorming/SKILL.md) | Resolve material uncertainty about intent or approach. |
-| [writing-plans](.agents/skills/writing-plans/SKILL.md) | Organize an agreed outcome with meaningful dependencies. |
-| [verification-before-completion](.agents/skills/verification-before-completion/SKILL.md) | Establish evidence for a precise claim. |
-| [systematic-debugging](.agents/skills/systematic-debugging/SKILL.md) | Reproduce and diagnose a failure before correcting it. |
-| [documentation-writer](.agents/skills/documentation-writer/SKILL.md) | Write or update task-focused documentation. |
-| [doc-coauthoring](.agents/skills/doc-coauthoring/SKILL.md) | Collaborate on a substantial document with unresolved content. |
-| [writing-skills](.agents/skills/writing-skills/SKILL.md) | Maintain useful, consistent agent guidance. |
-| [find-skills](.agents/skills/find-skills/SKILL.md) | Investigate a demonstrated capability gap. |
-| [initialize-project](.agents/skills/initialize-project/SKILL.md) | Adopt guidance in a selected project without replacing its choices. |
-| [release-workflow](.agents/skills/release-workflow/SKILL.md) | Apply the project's actual change and delivery policy. |
-| [github-ops](.agents/skills/github-ops/SKILL.md) | Optional adapter for authorized GitHub operations. |
-| [gh-cli](.agents/skills/gh-cli/SKILL.md) | Optional GitHub CLI fallback when needed. |
-
-The GitHub adapters are optional. Other skills work with available tools and project
-policies; they do not require a forge, build system or particular agent host.
-
-## Maintain this repository
-
-Use [maintenance policy](docs/MAINTAINING.md) for this repository's own issue,
-branch and review requirements. Use the [validation checklist](docs/validation.md)
-to check the package. These maintenance choices are not portable defaults.
+| [Design index](docs/design-index.md) | Find workflow steps, pages, mockups, and their API and MCP operations. |
+| [Design guide](docs/design.md) and [color palette](docs/color-palette.png) | Review the visual language and component states. |
+| [Sitemap](docs/sitemap.yaml), [OpenAPI](docs/openapi.yaml), and [MCP catalog](docs/mcp.yaml) | Check the approved interface for each gateway. |
+| [Contract lock](docs/contract-lock.json) | Identify the approved contract revision. Changes require maintainer approval. |
+| [Implementation plan](docs/plan.md) and [checklist](docs/checklist.md) | Trace the delivery phases and their verification evidence. |
+| [AGENTS.md](AGENTS.md) | Follow repository guidance when contributing with an agent. |

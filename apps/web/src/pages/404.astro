@@ -1,0 +1,35 @@
+---
+import PublicLayout from '../../../../packages/ui/src/public/PublicLayout.astro';
+import { sitePath } from '../../../../packages/contracts/src/site.ts';
+---
+<PublicLayout title="Page not found" editorial>
+  <section class="unavailable" aria-labelledby="unavailable-title">
+    <p class="status-code" aria-label="Error 404">404</p>
+    <div class="editorial-intro">
+      <h1 id="unavailable-title">Page not found</h1>
+      <p>Check the address and try again, or choose a destination below.</p>
+      <div class="recovery-links">
+        <a class="primary-action editorial-button" href={sitePath('home')}>Back to homepage <span aria-hidden="true">→</span></a>
+        <a class="editorial-action" href={sitePath('public-record')}>Browse governance documents</a>
+      </div>
+    </div>
+  </section>
+</PublicLayout>
+
+<style>
+  .unavailable {
+    display: grid; grid-template-columns: minmax(0, .47fr) minmax(0, 1fr); align-content: center;
+    align-items: center; gap: 24px 48px; min-height: 610px; padding-block: 55px;
+  }
+  .unavailable .editorial-intro { margin-bottom: 0; }
+  .status-code {
+    margin: 0; color: var(--primary); font: 600 clamp(90px, 15vw, 213px)/.9 var(--heading-font);
+    letter-spacing: -.04em; font-variant-numeric: tabular-nums;
+  }
+  .recovery-links { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 22px; margin-top: 22px; }
+  .recovery-links .editorial-action { text-underline-offset: 4px; }
+  @media (max-width: 680px) {
+    .unavailable { grid-template-columns: 1fr; align-content: start; min-height: 0; gap: 17px; padding-block: 42px 63px; }
+    .status-code { font-size: clamp(52px, 17vw, 92px); }
+  }
+</style>

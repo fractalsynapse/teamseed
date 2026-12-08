@@ -1,0 +1,94 @@
+---
+import PublicLayout from '../../../../../packages/ui/src/public/PublicLayout.astro';
+import { sitePath } from '../../../../../packages/contracts/src/site.ts';
+import { chambers, projects } from '../../../../../packages/publication/src/corporate.ts';
+import { loadPublicSite } from '../../public-library.ts';
+
+const site = await loadPublicSite(Astro.request);
+const descriptions = new Map(site.participation.map(({ path, summary }) => [path, summary]));
+const participation: Record<string, string> = {
+  employees: 'Fractal Synapse sets up your account and membership after you join as an employee.',
+  customers: 'Your Platfolio account connects your customer activity. Your total spend helps determine your membership level.',
+  suppliers: 'Your Platfolio account connects your supplier activity. Total income and public contributions can count toward your level.',
+  investors: 'If you already have an invitation, use its link.',
+};
+const platfolioSignIn = `${sitePath('sign-in')}?provider=platfolio`;
+---
+<PublicLayout title="Membership" section={sitePath('cooperative')} editorial mainClass="editorial-study membership-page">
+  <nav class="membership-breadcrumb" aria-label="Page navigation">
+    <a href={sitePath('cooperative')}><span aria-hidden="true">←</span> Cooperative</a>
+  </nav>
+  <header class="editorial-intro membership-intro">
+    <div>
+      <h1>Membership</h1>
+      <p>Membership gives you a voice in the cooperative. Customers and suppliers participate through the work they already do in Platfolio.</p>
+    </div>
+    <a class="primary-action editorial-button" href={sitePath('get-involved')}>Get involved <span aria-hidden="true">→</span></a>
+  </header>
+  <section class="membership-roles" aria-labelledby="membership-roles-title">
+    <h2 id="membership-roles-title">How you participate</h2>
+    <div class="editorial-role-grid membership-grid">
+      {chambers.map((chamber) => <article class="editorial-role-card membership-card" id={chamber.slug}>
+        <h3>{chamber.name}</h3>
+        <p class="membership-benefit">{chamber.value}</p>
+        <p>{descriptions.get(`${sitePath('membership')}#${chamber.slug}`) ?? chamber.summary}</p>
+        <div class="membership-next">
+          <p>{participation[chamber.slug]}{chamber.slug === 'investors' && <>{' '}<strong>Interested in investing?</strong>{' '}
+            <a href={sitePath('investor-inquiries')}>Learn about investor membership</a>.</>}</p>
+          {chamber.slug === 'customers' && <a class="editorial-action" href={platfolioSignIn}>Check customer membership <span aria-hidden="true">→</span></a>}
+          {chamber.slug === 'suppliers' && <a class="editorial-action" href={platfolioSignIn}>Check supplier membership <span aria-hidden="true">→</span></a>}
+        </div>
+      </article>)}
+    </div>
+    <p class="new-to-platfolio">New to Platfolio? <a href={projects.platfolio.site} class="editorial-action">Visit Platfolio <span aria-hidden="true">↗</span></a></p>
+  </section>
+  <section class="membership-steps" aria-labelledby="membership-steps-title">
+    <h2 id="membership-steps-title">From sign-in to participation</h2>
+    <ol role="list">
+      <li><h3>Sign in</h3><p>Use Platfolio as a customer or supplier. Use your Fractal Synapse account as an employee or investor.</p></li>
+      <li><h3>See your membership</h3><p>Check your status, membership level when applicable, and the organization you represent.</p></li>
+      <li><h3>Take part when eligible</h3><p>Open your chamber and see the proposals, discussions, and ballots available to you.</p></li>
+    </ol>
+    <p class="membership-note">The membership and voting rules determine your access and voting rights.{' '}
+      <a href={`${sitePath('public-record')}?type=bylaw`}>Read the bylaws</a>.
+    </p>
+  </section>
+</PublicLayout>
+
+<style>
+  :global(.membership-page) { padding-bottom: 48px; }
+  .membership-breadcrumb { display: flex; align-items: center; gap: 12px; margin: -12px 0 12px; font-weight: 600; }
+  .membership-breadcrumb a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+  .membership-intro { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 18px; }
+  .membership-intro .editorial-button { min-height: 48px; }
+  .membership-roles { border-top: 1px solid var(--divider); padding-block: 28px 35px; }
+  .membership-roles h2, .membership-steps h2 { margin: 0; font-size: clamp(28px, 3.35vw, 46px); font-weight: 650; letter-spacing: -.038em; }
+  .membership-roles h2 { margin-bottom: 16px; }
+  .membership-card { gap: 9px; }
+  .membership-card h3 { font-size: 28px; }
+  .membership-card .membership-benefit { color: var(--primary); font-weight: 680; }
+  .membership-next { margin-top: auto; padding-top: 12px; font-size: 14px; color: var(--secondary); }
+  .membership-next p { border-top: 1px solid var(--divider); padding-top: 12px; }
+  .membership-next > a, .new-to-platfolio a { gap: 5px; }
+  :global(.membership-page) a { text-underline-offset: 4px; }
+  .membership-next p a, .membership-note a { font-weight: 650; }
+  .new-to-platfolio { color: var(--secondary); margin: 7px 0 0; }
+  .membership-steps { padding: 25px 29px 20px; border-radius: 10px; background: var(--positive-tint); }
+  .membership-steps ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 21px; list-style: none; padding: 0; margin: 20px 0 0; }
+  .membership-steps li { padding-top: 9px; border-top: 1px solid #87b29a; }
+  .membership-steps h3 { margin: 0; font-size: 23px; font-weight: 650; letter-spacing: -.038em; }
+  .membership-steps li p { margin: 7px 0 0; color: var(--secondary); }
+  .membership-note { margin: 19px 0 0; padding-top: 13px; border-top: 1px solid #87b29a; color: var(--secondary); }
+  @media (max-width: 680px) {
+    :global(.membership-page) { padding-bottom: 32px; }
+    .membership-breadcrumb { margin-top: -10px; }
+    .membership-roles { padding-block: 24px; }
+    .membership-roles h2 { font-size: 31px; }
+    .membership-grid, .membership-steps ol { grid-template-columns: minmax(0, 1fr); }
+    .membership-card { padding: 16px; }
+    .membership-card h3 { font-size: 21px; }
+    .membership-card .membership-benefit { font-size: 14px; }
+    .membership-steps { padding: 20px 16px; }
+    .membership-steps ol { gap: 14px; }
+  }
+</style>

@@ -1,0 +1,168 @@
+---
+import { NamedPicker } from '../../../../../../packages/ui/src/work/NamedPicker.tsx';
+import { selectedOption } from '../../../named-picker.ts';
+import WorkspaceLayout from '../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
+import { RecordCommand } from '../../../../../../packages/ui/src/work/RecordCommand';
+import '../../../../../../packages/ui/src/work/record-command.css';
+import '../../../../../../packages/ui/src/work/book-actions.css';
+import '../../../../../../packages/ui/src/work/governance-directory.css';
+import { expandPath } from '../../../../../../packages/contracts/src/path.ts';
+import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
+import { csrfForRequest } from '../../../../../../packages/access/src/browser-sessions.ts';
+import type { authorityDelegationOptions, listAuthorityGrants } from '../../../../../../packages/access/src/authority.ts';
+import type { pageTeams } from '../../../../../../packages/workspace/src/teams.ts';
+import { apiEndpoint, fetchOperation } from '../../../api-client.ts';
+import { workspaceEntry } from '../../../workspace-entry.ts';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const entry = await workspaceEntry(Astro.request, Astro.url);
+if (entry.redirect) return Astro.redirect(entry.redirect);
+if (!entry.account?.capabilities.includes('authority:admin')) return Astro.rewrite('/404');
+const { account } = entry;
+const query = new URLSearchParams();
+for (const key of ['participantId', 'cursor']) {
+  const value = Astro.url.searchParams.get(key);
+  if (value) query.set(key, value);
+}
+const [response, teamsResponse] = await Promise.all([
+  fetchOperation(Astro.request, 'listAuthorityGrants', {}, query), fetchOperation(Astro.request, 'listTeams'),
+]);
+if (!response.ok || !teamsResponse.ok) return Astro.rewrite('/404');
+const grants: Awaited<ReturnType<typeof listAuthorityGrants>> = await response.json();
+const teams: Awaited<ReturnType<typeof pageTeams>> = await teamsResponse.json();
+const path = sitePath('admin-authority');
+const participant = query.get('participantId');
+const operation = 'listAuthorityParticipantOptions';
+const optionPath = apiEndpoint(operation);
+const names = new Map(await Promise.all([...new Set(grants.items.map((grant) => grant.participantId).concat(participant ?? []))]
+  .map(async (id) => [id, await selectedOption(Astro.request, operation, 'participantId', id, {}, { purpose: 'filter' })] as const)));
+const csrf = csrfForRequest(Astro.request) ?? '';
+const fields = {
+  'knowledge:read': 'Read knowledge', 'knowledge:draft': 'Draft official documents', 'workspace:read': 'Open the workspace',
+  'search:read': 'Search', 'knowledge:export': 'Export knowledge', 'membership:admin': 'Administer memberships',
+  'authority:admin': 'Administer authority', 'identity:admin': 'Manage identity connections',
+  'proposals:read_review': 'Read proposal reviews', 'proposals:review': 'Review proposals', 'publication:manage': 'Manage publications',
+};
+const queryPath = (state: Record<string, string> = {}) => {
+  const params = new URLSearchParams({ ...Object.fromEntries(query), ...state });
+  return params.size ? `${path}?${params}` : path;
+};
+const adding = Astro.url.searchParams.get('add') === '1';
+const grantToRevoke = grants.items.find((grant) =>
+  grant.id === Astro.url.searchParams.get('revoke') && grant.state === 'active');
+const editing = adding || Boolean(grantToRevoke);
+const labelFor = (capability: string) => fields[capability as keyof typeof fields] ?? capability;
+const grantLabels = (capabilities: string[]) => {
+  const combinedReview = capabilities.includes('proposals:read_review') && capabilities.includes('proposals:review');
+  return capabilities.flatMap((capability) => combinedReview && capability === 'proposals:read_review' ? ['Read and review proposals']
+    : combinedReview && capability === 'proposals:review' ? [] : [labelFor(capability)]).join(', ');
+};
+const scopeFor = (id: string | null) => teams.items.find((team) => team.id === id)?.name ?? id ?? 'Workspace';
+const nameFor = (id: string) => names.get(id)?.label ?? id;
+const scopeOptions = [{ value: '', label: 'Workspace' }, ...teams.items.map((team) => ({ value: team.id, label: team.name }))];
+const choicesByScope = adding ? Object.fromEntries(await Promise.all(scopeOptions.map(async ({ value: teamId }) => {
+  const response = await fetchOperation(Astro.request, 'getAuthorityDelegationOptions', {}, teamId ? new URLSearchParams({ teamId }) : undefined);
+  const choices: ReturnType<typeof authorityDelegationOptions> | undefined = response.ok ? await response.json() : undefined;
+  return [teamId, choices?.capabilities.map((value) => ({ value, label: labelFor(value) })) ?? []] as const;
+}))) : {};
+---
+<WorkspaceLayout title="Authority" displayName={account.displayName} capabilities={account.capabilities}>
+  <a class="book-back" href={sitePath('administration')}>← Administration</a>
+  <h1 class="book-heading">Authority</h1>
+  <p class="authority-description">Review and delegate permissions by participant and scope.</p>
+  <div class="authority-content">
+  {Astro.url.searchParams.has('saved') && <p class="authority-result" role="status">Authority change recorded.</p>}
+  {adding ? <section class="authority-panel authority-editor" aria-label="Add authority grant">
+    <h2>Add authority grant</h2>
+    <RecordCommand client:load editorial endpoint={apiEndpoint('createAuthorityGrant')} csrf={csrf} next={queryPath({ saved: '1' })}
+      cancel={{ path: queryPath(), label: 'Cancel' }}
+      fields={[{ name: 'participantId', label: 'Participant', kind: 'lookup', endpoint: `${optionPath}?purpose=grant` },
+        { name: 'teamId', label: 'Team or workspace scope', kind: 'select', required: false,
+          choices: scopeOptions },
+        { name: 'capabilities', label: 'Permissions you can delegate', kind: 'checkboxes',
+          scopedChoices: { field: 'teamId', byValue: choicesByScope } },
+        { name: 'reason', label: 'Reason for the grant', kind: 'textarea', rows: 2 }]}
+      actions={[{ label: 'Grant authority' }]} />
+  </section> : grantToRevoke && <section class="authority-panel authority-revoke" aria-label="Revoke authority grant">
+    <h2>Revoke {nameFor(grantToRevoke.participantId)}’s grant?</h2>
+    <p>{scopeFor(grantToRevoke.teamId)} · {grantLabels(grantToRevoke.capabilities)}</p>
+    <RecordCommand client:load editorial endpoint={expandPath(apiEndpoint('revokeAuthorityGrant'), { grantId: grantToRevoke.id })} csrf={csrf}
+      next={queryPath({ saved: '1' })} input={{ expectedRevision: grantToRevoke.revision }}
+      cancel={{ path: queryPath(), label: 'Cancel' }}
+      fields={[{ name: 'reason', label: 'Reason for revocation', kind: 'textarea', rows: 2 }]} actions={[{ label: 'Revoke grant' }]} />
+  </section>}
+  <form class="governance-list-filters" role="search" aria-label="Filter authority grants" action={path}>
+    <NamedPicker client:load name="participantId" label="Participant" placeholder="All participants" appearance="select"
+      selected={participant ? names.get(participant) ?? { id: participant, label: 'Unavailable participant' } : undefined} endpoint={`${optionPath}?purpose=filter`} allowClear submitFilter />
+    {participant && <a class="secondary-action" href={path}>Clear filter</a>}
+  </form>
+  <section class="authority-panel" aria-label="Human authority grants">
+    <header><div><h2>Human authority grants</h2>
+      <p>These grants cover Teamseed work. Manage organization representatives under <a href={sitePath('admin-memberships')}>Memberships</a>.</p></div>
+      {!editing && <a class="primary-action editorial-button" href={queryPath({ add: '1' })}>Add grant</a>}
+    </header>
+    {grants.items.length ? <ul>{grants.items.map((grant) => <li class="authority-row">
+      <div class="authority-person"><h3>{nameFor(grant.participantId)}</h3><p>{scopeFor(grant.teamId)}</p></div>
+      <p class="authority-capabilities">{grantLabels(grant.capabilities)}</p>
+      <div class="authority-actions">
+        <span class="authority-status" data-state={grant.state}>{grant.state === 'active' ? 'Active' : 'Revoked'}</span>
+        {!grantToRevoke && grant.state === 'active' && <a aria-label={`Revoke ${nameFor(grant.participantId)}’s authority grant`}
+          href={queryPath({ revoke: grant.id })}>Revoke</a>}
+      </div>
+    </li>)}</ul> : <p>{participant ? 'No grants match this participant.' : 'No delegated grants are recorded.'}</p>}
+    {grants.nextCursor && <p><a href={queryPath({ cursor: grants.nextCursor })}>Next page</a></p>}
+  </section>
+  </div>
+</WorkspaceLayout>
+
+<style>
+  .authority-description { color: var(--secondary); margin: 8px 0 17px; font-size: 16px; }
+  .authority-content { display: grid; gap: 15px; }
+  .authority-result { margin: 0; padding: 14px; border-radius: 6px; background: var(--positive-tint); }
+  .authority-panel { background: var(--surface); border: 1px solid var(--divider); border-radius: 9px; padding: 20px 22px; }
+  .authority-panel h2 { margin: 0; font-size: clamp(23px, 2.15vw, 31px); font-weight: 650; letter-spacing: -.038em; }
+  .authority-panel header { display: flex; justify-content: space-between; align-items: start; gap: 13px 20px; margin-bottom: 13px; }
+  .authority-panel header > div { min-width: 0; }
+  .authority-panel header p, .authority-revoke p { margin: 6px 0 0; color: var(--secondary); }
+  .authority-revoke > p { margin-top: 19px; }
+  .authority-panel a:not(.editorial-button), .authority-panel :global(.command-cancel) { font-size: 14px; font-weight: 650; text-underline-offset: 4px; }
+  .authority-panel :global(.record-command) { gap: 13px; margin-top: 13px; }
+  .authority-panel :global(.record-command > label) { gap: 5px; font-size: 14px; font-weight: 670; }
+  .authority-panel :global(.record-command :is(select, textarea)) { padding: 9px 10px; font-size: 15px; }
+  .authority-panel :global(.command-actions) { gap: 6px 14px; }
+  .authority-panel :global(.command-cancel) { display: inline-flex; align-items: center; min-height: 44px; }
+  .authority-panel :global(.record-command button.editorial-button) { font-family: inherit; font-size: 14px; font-weight: 700; line-height: 1.45; border: 1px solid var(--button-fill, var(--primary)); }
+  .authority-editor :global(.record-command) { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; column-gap: 14px; }
+  .authority-editor :global(.record-command > :is(fieldset, .command-actions, [role="alert"])),
+  .authority-editor :global(.record-command > label:has(textarea)) { grid-column: 1 / -1; }
+  .authority-editor :global(fieldset) { display: flex; flex-wrap: wrap; gap: 5px 13px; border: 0; padding: 5px 0 0; margin: 0; min-width: 0; }
+  .authority-editor :global(legend) { font-size: 14px; font-weight: 670; }
+  .authority-editor :global(.check-option) { min-height: 44px; font: inherit; }
+  .authority-editor :global(.check-option input) { width: 17px; height: 17px; margin: 0; padding: 0; flex-shrink: 0; accent-color: var(--primary); }
+  .authority-panel ul { list-style: none; padding: 0; margin: 0; }
+  .authority-panel li { border-top: 1px solid var(--divider); padding: 12px 0; }
+  .authority-panel li p { margin: 0; color: var(--secondary); font-size: 14px; }
+  .authority-person h3 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -.038em; overflow-wrap: anywhere; }
+  .authority-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .66fr) auto; align-items: center; gap: 8px 17px; }
+  .authority-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 13px; }
+  .authority-actions a { display: inline-flex; align-items: center; min-height: 44px; }
+  .authority-status { display: inline-flex; align-items: center; min-height: 26px; padding: 3px 8px; border-radius: 4px;
+    background: var(--subtle); color: var(--secondary); font-size: 13px; font-weight: 660; }
+  .authority-status[data-state="active"] { background: var(--positive-tint); color: var(--primary); }
+  .authority-revoke :global(button.primary-action) { --button-fill: var(--error-text); --button-hover: var(--error-text); }
+  .authority-revoke :global(.record-command button.editorial-button) { padding-inline: 16px; font-weight: 680; line-height: 1.35; }
+  @media (min-width: 761px) {
+    .authority-editor :global(.record-command select) { padding-block: 8px 10px; }
+  }
+  @media (max-width: 760px) {
+    .authority-description { margin-bottom: 13px; font-size: 15px; }
+    .authority-panel { padding: 16px 15px; }
+    .authority-editor :global(.record-command) { grid-template-columns: 1fr; }
+    .authority-editor :global(.record-command > .named-picker) { margin-bottom: 1px; }
+  }
+  @media (max-width: 600px) {
+    .authority-panel header { flex-wrap: wrap; gap: 7px 12px; }
+    .authority-row { grid-template-columns: minmax(0, 1fr) auto; }
+    .authority-capabilities { grid-row: 2; grid-column: 1 / -1; }
+  }
+</style>

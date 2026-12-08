@@ -1,0 +1,65 @@
+---
+import WorkspaceLayout from '../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
+import ParticipationPriority from '../../../../../../packages/ui/src/work/ParticipationPriority.astro';
+import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
+import type { listMemberships } from '../../../../../../packages/access/src/membership/memberships.ts';
+import { fetchOperation } from '../../../api-client.ts';
+import { workspaceEntry } from '../../../workspace-entry.ts';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const entry = await workspaceEntry(Astro.request, Astro.url);
+if (entry.redirect) return Astro.redirect(entry.redirect);
+if (!entry.account) return Astro.rewrite('/404');
+const { account } = entry;
+const sections = [
+  { title: 'Memberships', id: 'admin-memberships', capability: 'membership:admin', caption: 'Review membership sources, admission decisions, and representatives.' },
+  { title: 'Authority', id: 'admin-authority', capability: 'authority:admin', caption: 'Review and delegate specific permissions for people and teams.' },
+  { title: 'Identity connections', id: 'admin-identity', capability: 'identity:admin', caption: 'Configure and verify how people sign in.' },
+  { title: 'Voting policy', id: 'admin-policies', capability: 'policies:read', caption: 'Read the cooperative’s voting rules and test them with sample votes.' },
+  { title: 'Publications', id: 'admin-publications', capability: 'publication:manage', caption: 'Open and share the exact editions available to visitors.' },
+  { title: 'Audit', id: 'admin-audit', capability: 'audit:read', caption: 'Trace administrative and governance actions to their records.' },
+];
+const visible = sections.filter((section) => account.capabilities.includes(section.capability));
+if (!visible.length) return Astro.rewrite('/404');
+let pending: Awaited<ReturnType<typeof listMemberships>>['items'][number] | undefined;
+if (account.capabilities.includes('membership:admin')) {
+  const query = new URLSearchParams({ class: 'investor', state: 'pending', order: 'oldest_pending', limit: '1' });
+  const response = await fetchOperation(Astro.request, 'listMemberships', {}, query).catch(() => undefined);
+  if (response?.ok) {
+    const queue: Awaited<ReturnType<typeof listMemberships>> = await response.json();
+    pending = queue.items[0];
+  }
+}
+---
+<WorkspaceLayout title="Administration" displayName={account.displayName} capabilities={account.capabilities}>
+  <h1 class="admin-index-title">Administration</h1>
+  <p class="summary">Manage memberships, access, and governance operations.</p>
+  {pending && <div class="admission-priority">
+    <ParticipationPriority title="Investor admission to review" path={sitePath('admin-member', { membershipId: pending.id })} action="Review membership" layout="callout" arrow>
+      <p>{pending.holderDisplayName} · Pending admission</p>
+    </ParticipationPriority>
+  </div>}
+  <nav aria-label="Cooperative administration">
+    <ul>{visible.map(({ title, id, caption }) => <li>
+      <h2><a href={sitePath(id)}>{title} <span aria-hidden="true">→</span></a></h2>
+      <p>{caption}</p>
+      {id === 'admin-publications' && <a class="publication-management" href={`${sitePath(id)}?manage=1`}>Manage publication records</a>}
+    </li>)}</ul>
+  </nav>
+</WorkspaceLayout>
+
+<style>
+  .summary { margin: 8px 0 17px; color: var(--secondary); font-size: 16px; }
+  .admission-priority { margin-bottom: 15px; }
+  ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 25px; margin: 0; padding: 7px 0 0; list-style: none; }
+  li { border-top: 1px solid var(--divider); padding: 10px 2px 8px; }
+  h2 { margin: 0; font-size: clamp(20px, 2vw, 25px); font-weight: 650; letter-spacing: -.038em; }
+  li a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 650; text-underline-offset: 4px; }
+  li p { margin: 0; color: var(--secondary); font-size: 14px; }
+  .publication-management { font-size: 14px; }
+  @media (max-width: 1010px) { ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 760px) { .summary { margin-bottom: 13px; font-size: 15px; } }
+  @media (max-width: 600px) {
+    ul { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>

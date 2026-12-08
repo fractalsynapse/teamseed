@@ -1,0 +1,20 @@
+---
+import wordmark from '../../../../docs/mockups/assets/fractalsynapse-wordmark.png';
+import { sitePath } from '../../../contracts/src/site.ts';
+
+const { compact = false, editorial = false } = Astro.props;
+---
+<a href={sitePath('home')} class:list={['corporate-wordmark', { compact, editorial }]}>
+  <img src={wordmark.src} alt="Fractal Synapse" width={wordmark.width} height={wordmark.height} />
+</a>
+
+<style>
+  .corporate-wordmark { display: inline-flex; align-items: center; min-height: 44px; min-width: 0; }
+  img { display: block; width: 264px; max-width: 100%; height: auto; filter: brightness(.72) contrast(4) saturate(2); mix-blend-mode: multiply; }
+  .compact img { width: 180px; }
+  .editorial img { width: 267px; filter: brightness(.74) contrast(3.7); }
+  .compact.editorial img { width: 185px; }
+  @media (max-width: 900px) { .editorial:not(.compact) img { width: 218px; } }
+  @media (max-width: 800px) { .corporate-wordmark:not(.compact, .editorial) img { width: min(100%, 224px); } }
+  @media (max-width: 680px) { .editorial:not(.compact) img { width: clamp(180px, 58vw, 236px); } }
+</style>

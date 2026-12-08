@@ -6,7 +6,15 @@
 
 - Record the approved public site and anonymous authentication designs with desktop and mobile mockups.
 - Pin the sitemap, OpenAPI, and MCP contracts and add linked document reads, drafts, and citations across Astro, Hono, and MCP.
+- Add contract definitions for workspace knowledge exports, exact observation citations, and streamed Markdown downloads. Index the workflows, page bindings, and mockups together.
+
+- Deliver the local Teamseed workspace with governance drafting and review, cooperative ballots, publication, membership administration, and scoped API and MCP operations.
+- Add named filters, unread notice counts, strategy target comparisons, authored measurement instructions, and observation channel labels.
+- Surface the oldest pending investor admission in Administration. Show exact edition numbers in the public library, readers, citations, and publication previews.
 
 ### Changed
 
 - Make agent guidance a generic, technology-neutral starter (#1).
+- Align the public site, workspace, governance review, publication, and Keycloak recovery screens with the reviewed mockups.
+- Submit a first edition for review from the editor, link exact related books, and show named measure targets in readers and comparisons. Show ballot record presence during identity recovery and add the workspace Search shortcut.
+- Name document scopes in agent grants, show exact Team editions and eligible ballot capacity, and add permission-filtered Audit labels. Allow authors to link exact related books when replacing a candidate.

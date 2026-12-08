@@ -1,0 +1,43 @@
+title: Teamseed membership and investor admission
+baseline:
+  lock: ../../../docs/contract-lock.json
+  workflows: ../../../docs/workflows.md
+  acceptance: ../../../docs/plan.md
+interfaces:
+  memberships:
+    reads: Account reads show a personal holding or a holding with an active verified representation for the participant.
+    administration: The authorized list shows the organization or registered holder name, falling back to the holder identifier.
+    admissionPriority: The oldest pending investor holding leads the queue. Undated entries follow dated ones and membership ID breaks ties. Cursors bind to the actor, workspace, filters, and order.
+    holder: An organization holds one membership per class and workspace. Personal holdings belong to individual participants.
+    attributes: Keep the first recorded active instant after revocation. Track the pending start separately. An updated time indicates a later state change.
+    changes: Record decisions for investor admission and revocation under administrative authority. Customer, supplier, and employee memberships use their approved sources.
+  invitations:
+    reads: List issued invitations as an authorized operator or the server-verified recipient. Receipt paths expose no email address.
+    issue: Issue investor invitations in the local workspace. Reuse a pending invitation for the same verified address and holder where possible.
+    acceptance: On a verified recipient's explicit action, consume the exact pending revision and create or reuse a pending investor membership in one transaction.
+    terminal: An expired or revoked invitation cannot be accepted. Admission is an independent authorized decision.
+  representation:
+    options: Search named humans with current membership-source role verification and no existing active representation.
+    evidence: An active verified source organization role is required before creating voting representation.
+    scope: Keep the membership holder, verified person's authority to represent it, and internal work grants as distinct records.
+    reads: Include the verified organization role source, proof time, and state independently of the representation state.
+  platfolioActivity:
+    source: Resolve activity from a source-qualified holding. Keep currency totals separate and preserve the cutoff of verified data after a delayed check.
+    accountCheck: The source adapter records the latest check per workspace and participant independently of holdings. A completed verified check can return current with zero qualifying holdings. Sign-in alone leaves the account awaiting its first check.
+    level: Evaluate deterministic local totals under fixture_membership_mapping_v1. This sample mapping carries no binding voting authority.
+    retention: Equivalent or older attempts leave the saved result in place. A newer failed check advances check time and retains the verified snapshot.
+    affiliationAuthorization: The trusted Platfolio adapter records allow or revoke evidence per holding and participant through recordPlatfolioActivityAuthorization. Only a newer source check replaces it. An affiliation or former grant supplies no permission to read totals.
+    formerRepresentative: A browser session reads the independently authorized last verified snapshot for that former representative’s exact Platfolio holding. Restrict totals to the holding class and omit source evidence references.
+    responses: Use the approved Membership and PlatfolioActivityStatus schemas in docs/openapi.yaml.
+memberOutcome:
+  reads: Resolve one immutable decision by membership and outcome IDs for the individual investor or verified current representative.
+  disclosure: Return the member-facing summary when supplied, without returning the private operator reason.
+  session: Keep affiliation-only holdings separate from current memberships, and return the latest readable investor decision link.
+
+managedInvitationReview:
+  organizationChoices: Verify a current organization affiliation source in this workspace before returning a name or issuing its investor invitation.
+  recipientLabel: Store the operator-entered display label separately from the recipient address. Expose the label only in managed operations.
+operatorMembershipReview:
+  affiliations: Return verified affiliations, active and former representation, and independent holdings of the same organization.
+  ballotImpact: Return only readable open ballots with the exact holding in the recorded opening snapshot.
+  admissionEvidence: Read an explicitly verified link to a binding decision through its existing authorization. The admissions source supplies the association.

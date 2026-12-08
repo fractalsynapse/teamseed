@@ -1,0 +1,17 @@
+---
+import PublicBookView from '../../../../../../packages/ui/src/public/PublicBookView.astro';
+import { loadPublicBook } from '../../../public-reader.ts';
+import { publicEditionLabel } from '../../../../../../packages/ui/src/public/public-record-labels.ts';
+
+Astro.response.headers.set('Cache-Control', 'no-store');
+const book = await loadPublicBook(Astro.request, Astro.params.slug ?? '');
+if (!book) return Astro.rewrite('/404');
+const adoptedLink = book.kind === 'decision' && book.links[0];
+const adoptedPath = adoptedLink && /^\/record\/([^/]+)\/versions\/([^/]+)$/.exec(adoptedLink.path);
+const adopted = adoptedPath ? await loadPublicBook(Astro.request, adoptedPath[1], adoptedPath[2]) : undefined;
+const adoptedHeading = adopted?.documentType === 'strategy' ? 'Adopted strategy' : undefined;
+if (adopted && adoptedLink) {
+  adoptedLink.title = [adopted.title, publicEditionLabel(adopted.editionNumber)].filter(Boolean).join(' · ');
+}
+---
+<PublicBookView {book} {adoptedHeading} />

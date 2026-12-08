@@ -1,0 +1,85 @@
+---
+import WorkspaceLayout from '../../../../../packages/ui/src/work/WorkspaceLayout.astro';
+import RecordRows from '../../../../../packages/ui/src/work/RecordRows.astro';
+import ParticipationPriority from '../../../../../packages/ui/src/work/ParticipationPriority.astro';
+import { sitePath } from '../../../../../packages/contracts/src/site.ts';
+import { fetchOperation } from '../../api-client.ts';
+import { workspaceEntry } from '../../workspace-entry.ts';
+import { loadBallotPriority } from '../../ballot-priority.ts';
+import type { pageTeams } from '../../../../../packages/workspace/src/teams.ts';
+import type { workHome } from '../../../../../packages/workspace/src/plugin.ts';
+import { membershipTime, membershipDeadline } from '../../../../../packages/ui/src/work/membership-labels.ts';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const entry = await workspaceEntry(Astro.request, Astro.url);
+if (entry.redirect) return Astro.redirect(entry.redirect);
+if (!entry.account) return Astro.rewrite('/404');
+const { account } = entry;
+const active = account.capabilities.includes('workspace:read');
+const syncing = account.platfolioActivity?.state === 'syncing';
+const awaiting = account.memberships.some(({ state }) => state === 'pending');
+const limited = !active || (syncing && !account.memberships.some(({ state }) => state === 'active'));
+const [homeResponse, teamsResponse] = !limited
+  ? await Promise.all(['getWorkHome', 'listTeams'].map((id) => fetchOperation(Astro.request, id))) : [];
+if (!limited && (!homeResponse?.ok || !teamsResponse?.ok)) return Astro.rewrite('/404');
+const home: Awaited<ReturnType<typeof workHome>> | undefined = await homeResponse?.json();
+const teams: Awaited<ReturnType<typeof pageTeams>> | undefined = await teamsResponse?.json();
+const reviews = home?.tasks.filter(({ kind }) => kind === 'proposal_review') ?? [];
+const ballots = home?.tasks.filter(({ kind }) => kind === 'ballot') ?? [];
+const nextBallot = ballots[0];
+const nextReview = nextBallot ? undefined : reviews[0];
+const otherReviews = nextReview ? reviews.slice(1) : reviews;
+const priority = await loadBallotPriority(Astro.request, nextBallot);
+const drafts = home?.tasks.filter(({ kind }) => kind === 'draft') ?? [];
+const checkCandidate = (task: (typeof reviews)[number]) => task.candidateNumber
+  ? `Check candidate v${task.candidateNumber}` : 'Check candidate';
+const candidateCaption = (task: (typeof reviews)[number]) => {
+  if (!task.agentDraft) return task.candidateNumber
+    ? `Candidate v${task.candidateNumber}` : undefined;
+  const { agentId, agentLabel, sponsorId, sponsorLabel } = task.agentDraft;
+  const sponsor = sponsorId === account.participantId ? 'you' : sponsorLabel ?? sponsorId;
+  return `Private draft by ${agentLabel ?? agentId} · Sponsored by ${sponsor}`;
+};
+---
+<WorkspaceLayout title="Home" displayName={account.displayName} capabilities={account.capabilities} {limited}>
+  <header class="home-head"><h1>Home</h1><p>{account.displayName} · Fractal Synapse</p></header>
+  {limited ? <ParticipationPriority tone="attention" layout="callout" arrow
+    title={syncing ? 'Waiting for your Platfolio activity' : awaiting ? 'Waiting for a membership decision' : 'Check your membership'}
+    path={sitePath('membership-request')} action="Check membership status">
+    <p>{syncing ? 'Your account is linked. Membership will appear after your first activity sync.' : 'See your membership status and the next steps available to you.'}</p>
+  </ParticipationPriority> : <div class="home-grid">
+    <div class="home-priorities">
+      {nextBallot && <ParticipationPriority state={nextBallot.dueAt ? 'Voting open' : 'Vote received'} title={nextBallot.title} layout="ballot"
+        path={nextBallot.path} action={nextBallot.dueAt ? 'Review ballot' : 'View vote receipt'} arrow
+        tone={nextBallot.dueAt ? 'positive' : 'neutral'}>
+        {priority && <p>Candidate v{priority.edition} · {priority.capacity}</p>}
+        {nextBallot.dueAt && <p><time datetime={nextBallot.dueAt}>{`Closes ${membershipDeadline(nextBallot.dueAt)}`}</time></p>}
+      </ParticipationPriority>}
+      {ballots.length > 1 && <RecordRows heading="Other ballots" items={ballots.slice(1).map((task) => ({
+        ...task, caption: task.dueAt ? `Closes ${membershipTime(task.dueAt)}` : 'Open your vote receipt',
+      }))} />}
+      {nextReview && <ParticipationPriority title={`${nextReview.title}${nextReview.candidateNumber ? ` v${nextReview.candidateNumber}` : ''} is ready to check`}
+        path={nextReview.path} layout="callout" action={checkCandidate(nextReview)} arrow>
+        {candidateCaption(nextReview) && <p>{candidateCaption(nextReview)}</p>}
+      </ParticipationPriority>}
+      {otherReviews.length > 0 && <RecordRows heading="Ready for review" items={otherReviews.map((task) => ({
+        ...task, caption: candidateCaption(task), actionLabel: task.agentDraft ? checkCandidate(task) : undefined,
+      }))} />}
+      <RecordRows heading="Your drafts" layout="tasks" empty="No drafts to resume." items={drafts.map((task) => ({ ...task,
+        caption: task.candidateNumber ? `Your draft · Version ${task.candidateNumber}` : 'Your draft' }))}
+        action={drafts[0] ? { label: 'Resume draft', href: drafts[0].path, arrow: true, placement: 'first-row' }
+          : { label: 'Open Knowledge', href: sitePath('knowledge') }} />
+    </div>
+    <RecordRows heading="Your teams" layout="teams" empty="You have no assigned teams." items={teams?.items.map((team) => ({ title: team.name, path: team.path, caption: team.description })) ?? []} />
+  </div>}
+</WorkspaceLayout>
+
+<style>
+  .home-head { margin-bottom: 17px; }
+  .home-head h1 { margin: 0; }
+  .home-head p { margin: 8px 0 0; color: var(--secondary); font-size: 16px; }
+  .home-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); align-items: start; gap: 15px; }
+  .home-priorities { display: grid; gap: 15px; min-width: 0; }
+  @media (max-width: 1010px) { .home-grid { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 760px) { .home-head { margin-bottom: 13px; } .home-head p { font-size: 15px; } }
+</style>

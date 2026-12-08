@@ -1,0 +1,106 @@
+@font-face {
+  font-family: Geist; src: url('../fonts/geist.woff2') format('woff2');
+  font-style: normal; font-weight: 400 700; font-display: swap;
+}
+@font-face {
+  font-family: 'Space Grotesk'; src: url('../fonts/space-grotesk.woff2') format('woff2');
+  font-style: normal; font-weight: 400 700; font-display: swap;
+}
+
+body:has(.teamseed-provider :is(#kc-form-login, #kc-reset-password-form, #kc-passwd-update-form, #kc-register-form, #kc-idp-review-profile-form), .teamseed-mail, .teamseed-reset-expired) {
+  --provider-sans: Geist, system-ui, sans-serif;
+  --provider-display: 'Space Grotesk', var(--provider-sans);
+  --provider-field-text: #182a23;
+  --provider-secondary: #4f6258;
+  --provider-focus: #2959a3;
+  --provider-padding: 35px;
+  --provider-frame: min(calc(100% - 112px), 1280px);
+  --pf-v5-global--FontFamily--sans-serif: var(--provider-sans);
+  font: 15px/1.55 var(--provider-sans);
+
+  .pf-v5-c-login__container { gap: 61px; }
+  .pf-v5-c-login__main { border-radius: 10px; }
+  .pf-v5-c-login__main-header { padding: 33px var(--provider-padding) 0; column-gap: 0; }
+  .pf-v5-c-login__main-body { padding: 13px var(--provider-padding) 30px; }
+  #kc-page-title {
+    margin: 0; max-width: none; font: 650 43px/1.08 var(--provider-display); letter-spacing: -.038em;
+  }
+  .teamseed-masthead { font: 14px/1.55 var(--provider-sans); }
+  .teamseed-masthead a { text-underline-offset: 4px; }
+  .teamseed-masthead .teamseed-provider-name { gap: 11px; color: var(--provider-field-text); font-size: 17px; font-weight: 720; letter-spacing: -.024em; }
+  .teamseed-provider .teamseed-intro { color: var(--provider-secondary); line-height: 1.6; }
+  .teamseed-provider .teamseed-provider-action {
+    display: inline-flex; align-items: center; justify-content: center; gap: 12px;
+    min-height: 44px; padding: 10px 17px; border: 1px solid var(--provider-primary);
+    color: var(--provider-surface); font: 700 14px/1.45 var(--provider-sans); text-decoration: none;
+  }
+  #linkAccount { display: inline-flex; align-items: center; gap: 12px; }
+  .teamseed-provider :is(#kc-form-login, #kc-reset-password-form, #kc-passwd-update-form, #kc-register-form, #kc-idp-review-profile-form) {
+    row-gap: 15px;
+
+    .pf-v5-c-form__group { display: grid; gap: 6px; }
+    .pf-v5-c-form__group-label { --pf-v5-global--spacer--xs: 0px; padding-block: 0; }
+    .pf-v5-c-form__label { display: block; color: var(--provider-field-text); font: 660 14px/1.55 var(--provider-sans); }
+    .pf-v5-c-form__label-text { font-weight: inherit; }
+    .pf-v5-c-form-control { display: block; border: 0; background: transparent; color: inherit; font: inherit; }
+    .pf-v5-c-form-control::before, .pf-v5-c-form-control::after { content: none; }
+    .pf-v5-c-form-control input {
+      display: block; box-sizing: border-box; width: 100%; min-width: 0; min-height: 45px; padding: 9px 11px;
+      border: 1px solid var(--provider-border); border-radius: 6px; background: var(--provider-surface);
+      color: var(--provider-field-text); font: inherit;
+    }
+    .pf-v5-c-form-control input[readonly] { background: var(--provider-control); }
+    .pf-v5-c-form-control input:focus { outline: 2px solid var(--provider-focus); outline-offset: 2px; }
+    .pf-v5-c-input-group { position: relative; display: block; }
+    .pf-v5-c-input-group__item { position: static; }
+    .pf-v5-c-input-group input { min-height: 48px; padding-right: 54px; }
+    [data-password-toggle] {
+      position: absolute; inset: 2px 3px 2px auto; min-height: 0; min-width: 44px; padding: 1px 6px;
+      border: 0; border-radius: 4px; font: 680 12px/1.55 var(--provider-sans);
+    }
+    .pf-v5-c-form__helper-text:not(:has(a, label, span, button)) { display: none; }
+    [id^='input-error-container-']:not(:has(*)) { display: none; }
+    .teamseed-forgot-password { display: flex; justify-content: flex-end; margin: 0; font-size: 13px; }
+    .teamseed-forgot-password a { display: inline; min-height: 0; font-weight: 400; text-underline-offset: 4px; }
+    .pf-v5-c-form__actions { --pf-v5-global--spacer--xs: 0px; margin: 0; }
+    .pf-v5-c-button.pf-m-primary {
+      min-height: 44px; margin: 0; padding: 10px 17px; border: 1px solid var(--provider-primary);
+      color: var(--provider-surface); font: 700 14px/1.45 var(--provider-sans);
+    }
+  }
+
+  @media (max-width: 900px) { --provider-frame: calc(100% - 56px); }
+  @media (max-width: 680px) {
+    --provider-header: 64px;
+    --provider-padding: 22px;
+    --provider-frame: calc(100% - 32px);
+
+    .pf-v5-c-login__container { gap: 34px; }
+    .pf-v5-c-login__main-header { padding-top: 24px; }
+    .pf-v5-c-login__main-body { padding-bottom: 24px; }
+    #kc-page-title { font-size: 36px; }
+    .teamseed-masthead { font-size: 13px; }
+  }
+
+  &:has(.teamseed-provider[data-platfolio]) {
+    --provider-sans: system-ui, sans-serif;
+    --provider-display: var(--provider-sans);
+    --provider-field-text: #18243a;
+    --provider-secondary: #4e5d75;
+    --provider-focus: #265bb4;
+
+    #kc-page-title { font: 700 35px/1.06 var(--provider-display); letter-spacing: -.035em; }
+    @media (max-width: 680px) { #kc-page-title { font-size: 31px; } }
+  }
+
+  &:has(.teamseed-mail) {
+    .teamseed-mail {
+      width: 42px; height: 42px; margin-bottom: 16px; border-radius: 8px;
+      font: 400 24px/1 var(--provider-sans); letter-spacing: normal;
+    }
+    .teamseed-provider .teamseed-help {
+      margin-top: 23px; padding-top: 15px; color: var(--provider-secondary); font-size: 13px;
+    }
+    .teamseed-help a { text-underline-offset: 4px; }
+  }
+}

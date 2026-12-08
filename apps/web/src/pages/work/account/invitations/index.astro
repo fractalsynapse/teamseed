@@ -1,0 +1,49 @@
+---
+import WorkspaceLayout from '../../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
+import AccountNav from '../../../../../../../packages/ui/src/work/AccountNav.astro';
+import CollectionPager from '../../../../../../../packages/ui/src/work/CollectionPager.astro';
+import RecordRows from '../../../../../../../packages/ui/src/work/RecordRows.astro';
+import { classNames, membershipDate } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
+import { sitePath } from '../../../../../../../packages/contracts/src/site.ts';
+import type { listInvitations } from '../../../../../../../packages/access/src/membership/invitations.ts';
+import { workspaceEntry } from '../../../../workspace-entry.ts';
+import { fetchOperation } from '../../../../api-client.ts';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const entry = await workspaceEntry(Astro.request, Astro.url);
+if (entry.redirect) return Astro.redirect(entry.redirect);
+if (!entry.account) return Astro.rewrite('/404');
+const query = new URLSearchParams();
+const cursor = Astro.url.searchParams.get('cursor');
+if (cursor) query.set('cursor', cursor);
+const response = await fetchOperation(Astro.request, 'listInvitations', {}, query);
+if (!response.ok) return Astro.rewrite('/404');
+const page: Awaited<ReturnType<typeof listInvitations>> = await response.json();
+const { account } = entry;
+const limited = !account.capabilities.includes('workspace:read');
+const states = {
+  pending: { label: 'Ready to accept', tone: 'attention' },
+  accepted: { label: 'Accepted', tone: 'positive' },
+  expired: { label: 'Expired' },
+  revoked: { label: 'Revoked' },
+} as const;
+const items = page.items.map(({ class: chamber, expiresAt, organizationName, path, state }) => ({
+  title: organizationName ? `${organizationName} · ${classNames[chamber]} invitation` : `${classNames[chamber]} invitation`,
+  path,
+  caption: `${organizationName ? 'Organization' : 'Individual'} · ${state === 'pending' ? 'Expires' : 'Expiry'} ${membershipDate(expiresAt)}`,
+  status: states[state],
+}));
+---
+<WorkspaceLayout title="Invitations" displayName={account.displayName} capabilities={account.capabilities} {limited} admission={limited}>
+  <a class="back-to-membership" href={sitePath('membership-request')}>← Membership</a>
+  <h1>Invitations</h1>
+  <p class="invitation-intro">Review invitations sent to your verified account.</p>
+  <AccountNav agents={account.capabilities.includes('agents:manage')} {limited} admission={limited} membershipSelected />
+  <RecordRows heading="Your invitations" empty="You have no invitations. An invitation sent to this account will appear here." {items} />
+  <CollectionPager path={sitePath('invitations')} filter={new URLSearchParams()} {cursor} nextCursor={page.nextCursor} label="Invitation pages" />
+</WorkspaceLayout>
+
+<style>
+  .back-to-membership { font-size: .875rem; font-weight: 650; }
+  .invitation-intro { margin: 0; color: var(--secondary); }
+</style>

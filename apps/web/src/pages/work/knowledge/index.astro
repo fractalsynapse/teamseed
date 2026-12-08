@@ -1,0 +1,156 @@
+---
+import WorkspaceLayout from '../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
+import BookCard from '../../../../../../packages/ui/src/work/BookCard.astro';
+import CollectionPager from '../../../../../../packages/ui/src/work/CollectionPager.astro';
+import ExportPage from '../../../../../../packages/ui/src/work/ExportPage.astro';
+import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
+import { loadGuideGovernance, loadLibraryPage, loadTeamScopes } from '../../../library-page.ts';
+import { loadExportPage } from '../../../export-page.ts';
+import { workspaceEntry } from '../../../workspace-entry.ts';
+
+const exportId = Astro.url.searchParams.get('export');
+const exportPage = exportId ? await loadExportPage(Astro.request, exportId) : undefined;
+const page = exportPage ? undefined : await loadLibraryPage(Astro.request);
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const signIn = exportPage?.signIn ?? page?.signIn;
+if (signIn) return Astro.redirect(signIn);
+if (exportPage?.unavailable || page?.unavailable) return Astro.rewrite('/404');
+if (exportPage?.unavailableSnapshot) Astro.response.status = 404;
+const { account } = await workspaceEntry(Astro.request, Astro.url);
+const scopes = !exportPage && account?.capabilities.includes('workspace:read') ? await loadTeamScopes(Astro.request) : null;
+const { filters, groups = [], objectives = [], goals = [], error, nextCursor } = page ?? {};
+const pagerFilters = new URLSearchParams(filters);
+const cursor = pagerFilters.get('cursor');
+pagerFilters.delete('cursor');
+const selectedType = filters?.get('types');
+const showObjective = selectedType === 'goal' || filters?.has('objectiveId');
+const showGoal = selectedType === 'strategy' || filters?.has('goalId');
+const largeLibrary = groups.filter(({ page }) => page.nextCursor).length >= 3;
+const catalogGrid = largeLibrary || selectedType === 'strategy' || Boolean(filters?.has('q'));
+const libraryTotal = largeLibrary && groups.every(({ page }) => page.total !== undefined)
+  ? groups.reduce((total, { page }) => total + (page.total ?? 0), 0) : undefined;
+const visibleGroups = groups.filter(({ page }) => page.items.length);
+const governing = await loadGuideGovernance(Astro.request, visibleGroups.flatMap(({ page }) => page.items));
+const teamNames = new Map(scopes?.map(({ id, name }) => [id, name]));
+const types = [['bylaw', 'Bylaws'], ['purpose', 'Purpose'], ['objective', 'Objectives'], ['goal', 'Goals'],
+  ['strategy', 'Strategies'], ['guide', 'Guides'], ['policy', 'Policies'], ['report', 'Reports']];
+const editions = [['effective', 'In force'], ['draft', 'Drafts'], ['historical', 'Earlier editions'], ['any', 'All visible editions']];
+const isFiltered = filters && [...filters.keys()].some((key) => key !== 'cursor' && !(key === 'edition' && filters.get(key) === 'effective'));
+const strategyResults = filters?.getAll('types').join() === 'strategy' && filters.get('edition') !== 'draft' ? visibleGroups[0]?.page : undefined;
+const strategyTotal = strategyResults?.total;
+const resultRange = strategyResults && strategyTotal !== undefined && (cursor || nextCursor)
+  ? { id: 'strategy-range', count: strategyResults.items.length, total: strategyTotal } : undefined;
+---
+{exportPage ? <ExportPage form={exportPage.form} snapshot={exportPage.snapshot} excerpt={exportPage.excerpt || undefined} manifestMetadata={exportPage.manifestMetadata}
+  unavailableSnapshot={exportPage.unavailableSnapshot} superseded={exportPage.superseded} /> : <WorkspaceLayout title="Knowledge">
+  <header class="shelf-header">
+    <div><h1>Knowledge</h1><p>Find the official documents and working guides you can access.</p></div>
+    {account?.capabilities.includes('knowledge:draft') && <a class="primary-action editorial-button" href={sitePath('document-new')}>New document</a>}
+  </header>
+
+  <div class="library-content">
+    <form class="filters" role="search" aria-label="Find a document" action={sitePath('knowledge')} data-library-filters>
+      {!scopes && filters?.has('teamId') && <input type="hidden" name="teamId" value={filters.get('teamId')} />}
+      <label for="knowledge-query">Find a document</label>
+      <div class="filter-query">
+        <input id="knowledge-query" name="q" type="search" value={filters?.get('q') ?? ''} placeholder="Search documents" maxlength="200" />
+        <button class="primary-action editorial-button" type="submit">Find documents</button>
+      </div>
+      <div class="filter-fields">
+        {scopes && <div><label for="document-scope">Scope</label><select id="document-scope" name="teamId">
+          <option value="">All visible scopes</option>
+          {scopes.map(({ id, name }) => <option value={id} selected={filters?.get('teamId') === id}>{name}</option>)}
+        </select></div>}
+        <div><label for="document-type">Document type</label><select id="document-type" name="types"><option value="">All document types</option>
+          {types.map(([type, label]) => <option value={type} selected={selectedType === type}>{label}</option>)}
+        </select></div>
+        <div><label for="document-edition">Document editions</label><select id="document-edition" name="edition">
+          {editions.map(([value, label]) => <option value={value} selected={(filters?.get('edition') ?? 'effective') === value}>{label}</option>)}
+        </select></div>
+        <div class="relationship" hidden={!showObjective}><label for="document-objective">Objective</label><select id="document-objective" name="objectiveId" disabled={!showObjective}><option value="">All visible objectives</option>
+          {objectives.map((item) => <option value={item.id} selected={filters?.get('objectiveId') === item.id}>{item.title}</option>)}
+        </select></div>
+        <div class="relationship" hidden={!showGoal}><label for="document-goal">Goal</label><select id="document-goal" name="goalId" disabled={!showGoal}><option value="">All goals</option>
+          {goals.map((item) => <option value={item.id} selected={filters?.get('goalId') === item.id}>{item.title}</option>)}
+        </select></div>
+        {isFiltered && <a class="clear-filters" href={sitePath('knowledge')}>Clear filters</a>}
+      </div>
+    </form>
+
+    {error && <p role="status">{error} <a href={sitePath('knowledge')}>Reset filters</a></p>}
+    {libraryTotal !== undefined && <p class="library-count">{libraryTotal} documents in force</p>}
+    <div class:list={['shelves', { 'shelf-catalog': catalogGrid }]}>
+      {visibleGroups.map((group) => <section aria-label={group.label}>
+        <div class="group-heading">
+          <h2>{strategyTotal !== undefined ? `${strategyTotal} ${strategyTotal === 1 ? 'strategy' : 'strategies'}` : group.label}</h2>
+          {group.link && group.page.nextCursor ? <a href={group.link}>View all {group.page.total !== undefined && `${group.page.total} `}
+            {group.label === 'Goals' || group.label === 'Strategies' ? group.label.toLowerCase() : 'documents'} <span aria-hidden="true">→</span></a>
+            : resultRange ? <span id={resultRange.id}>{cursor ? `${resultRange.count} shown · ${resultRange.total} documents`
+              : `Showing 1–${resultRange.count} of ${resultRange.total}`}</span>
+            : strategyTotal === undefined && isFiltered && group.page.total !== undefined && (group.label !== 'Draft documents' || cursor || nextCursor) && <span>{group.page.items.length < group.page.total ? `${group.page.items.length} shown · ` : ''}{group.page.total} {group.page.total === 1 ? 'document' : 'documents'}</span>}
+        </div>
+        <div class="book-grid">{group.page.items.map((item) => <BookCard item={item}
+          team={item.teamId ? teamNames.get(item.teamId) : undefined} governing={governing.get(item.id)} />)}</div>
+      </section>)}
+    </div>
+    {!error && !groups.some((group) => group.page.items.length) && <p role="status">No documents match these filters. <a href={sitePath('knowledge')}>Reset filters</a></p>}
+    {!error && <CollectionPager path={sitePath('knowledge')} filter={pagerFilters} {cursor} nextCursor={nextCursor ?? null}
+      label="Document pages" appearance="governance" {resultRange} />}
+  </div>
+</WorkspaceLayout>}
+
+<script>
+  const type = document.querySelector<HTMLSelectElement>('[data-library-filters] [name="types"]');
+  type?.addEventListener('change', () => {
+    for (const [id, needed] of [['document-objective', 'goal'], ['document-goal', 'strategy']]) {
+      const select = document.getElementById(id);
+      if (!(select instanceof HTMLSelectElement) || !select.parentElement) continue;
+      select.disabled = type.value !== needed;
+      select.parentElement.hidden = select.disabled;
+    }
+  });
+</script>
+
+<style>
+  h1 { margin: 0; }
+  .shelf-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 13px 20px; margin-bottom: 17px; }
+  .shelf-header p { color: var(--secondary); margin: 8px 0 0; font-size: 16px; }
+  .library-content { display: grid; min-width: 0; gap: 15px; }
+  .filters { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; width: min(100%, 830px); margin-bottom: 6px; }
+  .filters > label { font-size: 15px; font-weight: 670; }
+  .filter-query { display: flex; align-items: stretch; gap: 8px; }
+  .filter-query button { flex-shrink: 0; cursor: pointer; }
+  .filter-query input { flex: 1; padding: 9px 11px; }
+  .filters input, .filters select { min-height: 44px; min-width: 0; background: var(--surface); color: var(--text);
+    border: 1px solid var(--control-border); border-radius: 6px; font: inherit; }
+  .filter-fields select { width: 100%; padding: 9px 10px; }
+  .filter-fields label { font-size: 14px; font-weight: 670; }
+  .filter-fields { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; }
+  .filter-fields > div { display: grid; flex: 1 1 180px; gap: 5px; min-width: 0; }
+  .filter-fields > div[hidden] { display: none; }
+  .clear-filters { justify-self: start; display: inline-flex; align-items: center; min-height: 44px; font-size: .875rem; font-weight: 650; }
+  .shelves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 19px 18px; }
+  .shelf-catalog { grid-template-columns: minmax(0, 1fr); gap: 21px; }
+  .library-count { margin: 0; color: var(--secondary); font-size: 14px; }
+  .group-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 14px; margin-bottom: 10px; }
+  .group-heading h2 { margin: 0; font-size: clamp(22px, 2vw, 27px); font-weight: 650; letter-spacing: -.038em; }
+  .group-heading > span { font-size: .875rem; color: var(--secondary); }
+  .group-heading a { display: inline-flex; align-items: center; min-height: 44px; gap: 6px; font-size: 14px; font-weight: 650; }
+  .clear-filters, .group-heading a { text-underline-offset: 4px; }
+  .book-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 163px), 1fr)); align-items: stretch; gap: 10px; }
+  .shelf-catalog .group-heading { margin-bottom: 8px; }
+  .shelf-catalog .book-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .library-content > :global(.collection-pager.governance) { padding-top: 10px; }
+  @media (max-width: 1020px) { .shelf-catalog .book-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 1010px) { .shelves { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 760px) {
+    .shelf-header { margin-bottom: 13px; }
+    .shelf-header p { font-size: 15px; }
+  }
+  @media (max-width: 620px) {
+    .book-grid, .shelf-catalog .book-grid { grid-template-columns: minmax(0, 1fr); }
+    .filter-fields > div { flex-basis: 130px; }
+    .filter-fields .relationship { flex-basis: 100%; }
+    .filter-query input, .filter-query button { font-size: 14px; }
+  }
+</style>
