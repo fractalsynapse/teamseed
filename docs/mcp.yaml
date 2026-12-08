@@ -1,6 +1,6 @@
 # Design draft. Teamseed MCP catalog bound to the reviewed OpenAPI operations.
 contract: teamseed.mcp
-version: 0.16.0-draft
+version: 0.17.0-draft
 governanceRef: sitemap.yaml#/governance
 sources: [design.md, workflows.md]
 specification: {protocolVersion: '2026-07-28', tools: 'https://modelcontextprotocol.io/specification/2026-07-28/server/tools',
@@ -56,7 +56,7 @@ bindings:
     listAuditEvents, listAgentGrants, createAgentGrant, revokeAgentGrant, submitPublicInquiry,
     listProposalDocumentOptions, listDecisionDocumentOptions, listAuthorityParticipantOptions, listRepresentativeOptions,
     listIdentityConnectionOptions, previewPublicKnowledgeExport, getMembershipOutcome, listInvitationOrganizationOptions,
-    getAuthorityDelegationOptions]
+    getAuthorityDelegationOptions, getOrganizationSettings, saveOrganizationSettings]
   affiliationPrivacy: >-
     The former-representative activity and private receipt shortcut are getSession browser projections.
     An agent grant does not expose them. No tool or resource binds to these fields or to getVoteReceipt.
@@ -64,7 +64,10 @@ bindings:
     The Administration admission priority reads listMemberships through the authorized browser session.
     Public edition numbers are part of the public HTTP publication projections. Workspace document versions
     continue to expose their existing number. Publication preview recovery and identity settings choices are
-    protected browser operations. The anonymous manifest preview is a website operation with no MCP binding.
+    protected browser operations. The anonymous manifest preview and public workspace profile are public HTTP
+    reads without MCP bindings. Organization settings require a browser session and workspace-wide authority;
+    agents cannot administer the cooperative profile or reader selection. Existing knowledge export tools and
+    resource URIs keep their bindings. Saved packs retain their bytes after organization settings change.
   measureRegistration: >-
     The shared Measure result includes registeredVia on create and read. MCP registration records mcp
     only on the first successful commit. A replay returns the persisted channel, including an API first write.

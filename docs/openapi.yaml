@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Teamseed product API
-  version: 0.16.0-draft
+  version: 0.17.0-draft
   summary: Target contract for public knowledge, cooperative governance, and scoped work
   description: >-
     Design draft for joint review. Teamseed is greenfield. The contract is a proposed implementation target, pending
@@ -190,10 +190,34 @@ tags:
 - {name: Administration}
 - {name: Agents}
 paths:
+  /public/workspace:
+    get:
+      operationId: getPublicWorkspaceProfile
+      summary: Read the public cooperative name and configured reader location
+      description: >-
+        Return only the public profile of the active installation. Join published record paths to
+        publicRecordOrigin for citations, links, and reader handoff. Use appOrigin for Teamseed workspace
+        and authentication entry. These origins come from the installation and are independent of request headers.
+      tags: [Public]
+      security: []
+      x-phase: knowledge
+      x-policy: {actor: public, scope: public, capability: 'public:read', effect: read}
+      responses:
+        '200':
+          description: Public profile
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PublicWorkspaceProfile'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /public/site:
     get:
       operationId: getPublicSite
       summary: Read Fractal Synapse’s public site content and participation paths
+      description: >-
+        Compatibility operation for the existing corporate routes during website extraction.
+        Return 404 when the Fractal Synapse compatibility profile is disabled.
       tags: [Public]
       security: []
       x-phase: knowledge
@@ -221,6 +245,8 @@ paths:
         or withdrawn edition cannot enter the selection even if an earlier exact link remains public. Independently
         published decision records can be cited through allowed links. A decision's body, private goal or strategy
         updates, and nonpublic measures or observations are outside the pack. Use no Teamseed file size limit.
+        Use the cooperative name and canonical public record origin active at the selection cutoff. Keep saved
+        workspace exports and their stored Markdown and checksums independent of profile changes.
         Stream complete UTF-8 Markdown with a cutoff in the file. A new request, including a retry, evaluates a new
         cutoff. The public download has no server-retained pack ID and does not modify saved workspace exports.
       tags: [Public]
@@ -309,6 +335,8 @@ paths:
         exact OGSM relationship projection and include the success criterion for a goal edition.
         Return editionNumber from the exact document version selected for this projection. Do not derive it from
         versionId, publication order, or the current edition. Decision records have no edition number.
+        Public paths remain relative to the canonical public record origin from getPublicWorkspaceProfile.
+        The API stays on Teamseed in either reader mode.
       tags: [Public]
       security: []
       x-phase: knowledge
@@ -2867,6 +2895,62 @@ paths:
         '404': {$ref: '#/components/responses/Hidden'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/organization:
+    get:
+      operationId: getOrganizationSettings
+      summary: Read the saved cooperative settings and available reader origins
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: workspace, capability: 'authority:admin', effect: read}
+      responses:
+        '200':
+          description: Current settings
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrganizationSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    put:
+      operationId: saveOrganizationSettings
+      summary: Record the cooperative name and public reader selection
+      description: >-
+        Require a browser session with workspace-wide authority:admin, the expected current revision, and
+        request-bound CSRF proof. Store the normalized name and reader mode with the revision, actor, audit event,
+        and successful idempotency receipt in one transaction. A retry reuses the recorded result after rechecking
+        authority. Return 409 on a stale revision. Reject external mode when no distinct external origin is configured.
+        The installation supplies both origins. The request cannot set them.
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: workspace, capability: 'authority:admin', effect: write}
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OrganizationSettingsInput'}
+      responses:
+        '200':
+          description: Saved settings
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrganizationSettings'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /admin/memberships:
     get:
       operationId: listMemberships
@@ -3961,6 +4045,37 @@ components:
       properties:
         parent: {anyOf: [{$ref: '#/components/schemas/PublicOgsmBookLink'}, {type: 'null'}]}
         children: {type: array, items: {$ref: '#/components/schemas/PublicOgsmBookLink'}}
+    DeploymentOrigin:
+      type: string
+      format: uri
+      maxLength: 255
+      description: Configured HTTP or HTTPS origin without credentials, path, query, or fragment.
+    PublicReaderMode: {type: string, enum: [built_in, external]}
+    PublicWorkspaceProfile:
+      type: object
+      additionalProperties: false
+      required: [name, appOrigin, publicReaderMode, publicRecordOrigin]
+      properties:
+        name: {$ref: '#/components/schemas/ShortText'}
+        appOrigin: {$ref: '#/components/schemas/DeploymentOrigin'}
+        publicReaderMode: {$ref: '#/components/schemas/PublicReaderMode'}
+        publicRecordOrigin: {$ref: '#/components/schemas/DeploymentOrigin'}
+    OrganizationSettings:
+      type: object
+      additionalProperties: false
+      required: [profile, revision, externalReaderOrigin]
+      properties:
+        profile: {$ref: '#/components/schemas/PublicWorkspaceProfile'}
+        revision: {$ref: '#/components/schemas/Revision'}
+        externalReaderOrigin: {anyOf: [{$ref: '#/components/schemas/DeploymentOrigin'}, {type: 'null'}]}
+    OrganizationSettingsInput:
+      type: object
+      additionalProperties: false
+      required: [name, publicReaderMode, expectedRevision]
+      properties:
+        name: {$ref: '#/components/schemas/ShortText'}
+        publicReaderMode: {$ref: '#/components/schemas/PublicReaderMode'}
+        expectedRevision: {$ref: '#/components/schemas/Revision'}
     PublicSite:
       type: object
       additionalProperties: false
