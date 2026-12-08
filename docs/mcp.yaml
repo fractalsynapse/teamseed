@@ -1,6 +1,6 @@
 # Design draft. Teamseed MCP catalog bound to the reviewed OpenAPI operations.
 contract: teamseed.mcp
-version: 0.20.0-draft
+version: 0.21.0-draft
 governanceRef: sitemap.yaml#/governance
 sources: [design.md, workflows.md]
 specification: {protocolVersion: '2026-07-28', tools: 'https://modelcontextprotocol.io/specification/2026-07-28/server/tools',
@@ -82,6 +82,8 @@ bindings:
     reads without MCP bindings. Organization settings require a browser session and workspace-wide authority;
     agents cannot administer the cooperative profile or reader selection. Existing knowledge export tools and
     resource URIs keep their bindings. Saved packs retain their bytes after organization settings change.
+    Corporate site and inquiry handoffs use the website's browser and public HTTP surfaces. The website
+    exposes no MCP endpoint. Agent authority and governance tool and resource links remain on Teamseed.
   measureRegistration: >-
     The shared Measure result includes registeredVia on create and read. MCP registration records mcp
     only on the first successful commit. A replay returns the persisted channel, including an API first write.

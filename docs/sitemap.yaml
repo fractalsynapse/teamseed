@@ -1,6 +1,6 @@
 # Design draft. Teamseed browser routes and shared contract approval.
 contract: teamseed.sitemap
-version: 0.20.0-draft
+version: 0.21.0-draft
 governance:
   state: draft
   appliesTo: [sitemap.yaml, openapi.yaml, mcp.yaml]
@@ -72,6 +72,14 @@ address:
     ballots, ballot, vote-receipt, decisions, decision, chambers, chamber, progress, measures, measure,
     strategy-progress, administration, admin-memberships, admin-member, admin-authority, admin-identity, admin-identity-recovery,
     admin-policies, admin-publications, publication-preview, agent-grants, admin-audit, admin-organization, admin-chambers, admin-chamber, founding-setup]
+websiteHandoff:
+  mode: Fractal Synapse compatibility with the external public reader selected.
+  origin: Configured canonical publicRecordOrigin. Only fixed public website paths leave Teamseed.
+  signIn: The public site link and Fractal Synapse wordmark open the website home. Provider choice and continuations stay on Teamseed.
+  recoverSignIn: The wordmark opens the website home. Contact Fractal Synapse opens /get-involved?topic=account_access#contact. Back to sign in stays on Teamseed.
+  accountMembership: When the existing Learn about investor membership link is available, it opens /cooperative/membership/investors on the website.
+  compatibility: Built-in mode keeps the existing links during the transition. Generic installations keep their public library and provider links.
+  inquiryOwnership: The separate website accepts and delivers its own inquiries. Teamseed retains investor invitation and admission authority and its compatibility routes during migration.
 navigation:
   header: [workspace, search, notices, account]
   unreadNotices: >-
@@ -225,7 +233,7 @@ routes:
       Reuse a current session. Resolve the intended provider and return intent. Show Teamseed-managed sign-in
       and verified Platfolio broker when available. Name the configured cooperative in the branded sign-in
       and bundled provider chrome. Generic installations offer bundled sign-in and show an optional broker only
-      after verification and enablement.
+      after verification and enablement. See websiteHandoff for the external public site links.
   identity-return:
     label: Identity return
     path: /auth/oidc/callback
@@ -262,6 +270,7 @@ routes:
     operations: [createContinuation, getPublicWorkspaceProfile]
     roleNotes: >-
       Delegate recovery to the corresponding identity provider and resume the original authorized task.
+      See websiteHandoff for the account-access contact link.
     navigation: false
   workspace:
     label: Home
@@ -364,7 +373,7 @@ routes:
       A completed verified Platfolio sync with no qualifying holding shows Activity checked and invites the
       participant to explore Platfolio. A first sync still pending shows Membership check.
       Link to Invitations from Account Membership so recipients can find their existing invitations. Show custom chamber names for managed holdings and
-      their exact member-readable admission outcomes.
+      their exact member-readable admission outcomes. See websiteHandoff for the investor information link.
   knowledge:
     label: Knowledge
     path: /work/knowledge

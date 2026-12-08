@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Teamseed product API
-  version: 0.20.0-draft
+  version: 0.21.0-draft
   summary: Target contract for public knowledge, cooperative governance, and scoped work
   description: >-
     Design draft for joint review. Teamseed is greenfield. The contract is a proposed implementation target, pending
@@ -350,6 +350,9 @@ paths:
         Return only the public profile of the active installation. Join published record paths to
         publicRecordOrigin for citations, links, and reader handoff. Use appOrigin for Teamseed workspace
         and authentication entry. These origins come from the installation and are independent of request headers.
+        In Fractal Synapse compatibility with the external reader selected, publicRecordOrigin also resolves the
+        fixed corporate home, account-access inquiry and investor information links in the sitemap. The website
+        owns those pages and their own inquiry intake. The profile does not provide authentication authority.
       tags: [Public]
       security: []
       x-phase: knowledge
