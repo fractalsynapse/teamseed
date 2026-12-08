@@ -1,0 +1,33 @@
+.organization-settings { margin-top: 20px; }
+.organization-settings:has(.organization-banner) { margin-top: 18px; }
+.organization-panels { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .65fr); gap: 15px; align-items: start; }
+.organization-panel { padding: 21px 22px; border-radius: 9px; background: var(--surface); border: 1px solid var(--divider); }
+.organization-panel h2 { margin: 0; font-size: clamp(23px, 2.2vw, 31px); font-weight: 700; letter-spacing: -.038em; line-height: 1.12; }
+.organization-panel form { display: grid; gap: 17px; margin-top: 17px; }
+.organization-field { display: grid; gap: 5px; font-size: 14px; font-weight: 650; }
+.organization-field input { width: 100%; min-height: 44px; padding: 8px 11px; border: 1px solid var(--control-border); border-radius: 6px; color: var(--text); background: var(--surface); font: inherit; }
+.organization-panel fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.organization-panel legend { padding: 0; margin-bottom: 5px; font-size: 14px; font-weight: 700; }
+.organization-options { display: grid; gap: 8px; }
+.organization-option { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; align-items: start; padding: 11px; border: 1px solid var(--divider); border-radius: 6px; }
+.organization-option:has(:checked) { background: var(--positive-tint); border-color: var(--primary); }
+.organization-option:has(:disabled):not(:has(:checked)) { background: var(--subtle); }
+.organization-option input { margin: 5px 0 0; accent-color: var(--primary); }
+.organization-option strong, .organization-option small { display: block; }
+.organization-option small { margin-top: 2px; color: var(--secondary); line-height: 1.4; overflow-wrap: anywhere; }
+.organization-settings .primary-action.editorial-button { padding: 8px 16px; border: 1px solid var(--primary); font: 680 14px/1.55 'Geist Variable', system-ui, sans-serif; }
+.organization-settings .primary-action.editorial-button:disabled { cursor: default; opacity: 1; }
+.organization-addresses { display: grid; gap: 10px; margin: 12px 0 16px; }
+.organization-addresses div { padding-top: 10px; border-top: 1px solid var(--divider); }
+.organization-addresses dt { font-size: 13px; color: var(--secondary); font-weight: 650; }
+.organization-addresses dd { margin: 3px 0 0; overflow-wrap: anywhere; font-size: 14px; }
+.organization-settings a, .organization-review { font-weight: 650; text-underline-offset: 4px; }
+.organization-banner { padding: 16px 19px; background: var(--positive-tint); border-radius: 6px; margin-bottom: 20px; }
+.organization-banner.attention { background: var(--attention-tint); }
+.organization-banner p { color: var(--secondary); margin: 3px 0 0; }
+.organization-review { min-height: 44px; border: 0; background: transparent; color: var(--link); padding: 8px 16px 8px 0; font: 680 14px/1.55 'Geist Variable', system-ui, sans-serif; text-decoration: underline; }
+@media (max-width: 760px) {
+  .organization-panels { grid-template-columns: 1fr; gap: 14px; }
+  .organization-panel { padding: 16px 15px; }
+  .organization-banner { padding: 13px 15px; }
+}

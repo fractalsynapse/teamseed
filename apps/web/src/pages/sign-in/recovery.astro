@@ -6,7 +6,8 @@ import type { WebLocals } from '../../server.ts';
 const resume = Astro.url.searchParams.get('continue');
 const linked = Astro.url.searchParams.get('linked') === '1';
 const continuation = resume ? { continue: resume } : {};
-const { teamseedPasswordReset, platfolioSignIn } = Astro.locals as WebLocals;
+const { teamseedPasswordReset, platfolioSignIn, fractalSynapseCompatibility } = Astro.locals as WebLocals;
+const generic = fractalSynapseCompatibility === false;
 const signIn = sitePath('sign-in');
 const path = (provider: string) => `${signIn}?${new URLSearchParams({ provider, ...continuation })}`;
 const recoverTeamseed = resume ? path('teamseed') : teamseedPasswordReset ?? path('teamseed');
@@ -14,8 +15,13 @@ const back = { href: resume ? `${signIn}?${new URLSearchParams(continuation)}` :
 const recoveryPath = (query: URLSearchParams) => `${sitePath('account-recovery')}${query.size ? `?${query}` : ''}`;
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 ---
-<AuthLayout title={linked ? 'Recover access to a linked account' : 'Recover sign-in'} {back} recoveryOptions={!linked}>
-  {linked ? <>
+<AuthLayout title={linked && !generic ? 'Recover access to a linked account' : 'Recover sign-in'} {back} recoveryOptions={!linked && !generic}>
+  {generic ? <>
+    <h1>Recover sign-in</h1>
+    <p class="auth-intro">Reset the password for the Teamseed account you use to sign in.</p>
+    <div class="auth-option"><a class="primary-action editorial-button" href={recoverTeamseed}><span>Reset Teamseed password <span aria-hidden="true">→</span></span></a></div>
+    <div class="auth-support"><a href={back.href}>Back to sign in</a></div>
+  </> : linked ? <>
     <h1>Recover access to a linked account</h1>
     <p class="auth-intro">If you have two accounts or lost access to your only sign-in method, we’ll help you verify control before changing a link.</p>
     <a href={`${sitePath('get-involved')}?topic=account_access#contact`} class="primary-action editorial-button">Contact Fractal Synapse <span aria-hidden="true">→</span></a>

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import type { PublicKnowledgeExportManifest } from '../../packages/publication/src/public-export.ts';
+import type { PublicBook } from '../../packages/publication/src/public-records.ts';
+import legacyEditions from '../../fixtures/fractal-synapse-public-editions.json' with { type: 'json' };
 import { origin } from './live-clients.ts';
 
 test('the public API exposes approved corporate paths and permits citation without a session', async () => {
@@ -9,20 +12,48 @@ test('the public API exposes approved corporate paths and permits citation witho
   const site = await response.json();
   assert.equal(site.name, 'Fractal Synapse');
   assert.ok(site.offerings.some((project: { title: string }) => project.title === 'Platfolio'));
-  const current = await fetch(new URL('/api/v1/public/records/individual-ownership', origin));
-  assert.equal(current.status, 200);
-  const record = await current.json();
-  assert.equal(record.editionNumber, 1);
-  assert.equal(record.editionPath, '/record/individual-ownership/versions/ver_individual_ownership_1');
-  assert.deepEqual(record.links, [{ title: 'Why we exist', path: '/record/purpose' }]);
-  const exact = await fetch(new URL('/api/v1/public/records/individual-ownership?versionId=ver_individual_ownership_1', origin));
-  assert.equal(exact.status, 200);
-  const exactPurpose = '/record/purpose/versions/ver_public_purpose_1';
-  assert.deepEqual(await exact.json(), { ...record, links: [{ title: 'Why we exist', path: exactPurpose }] });
-  assert.equal((await fetch(new URL(exactPurpose, origin))).status, 200);
+});
+
+test('the four published corporate books preserve edition bodies, relationships, and citation paths', async () => {
+  const { purpose, objectives, editionNumber, publishedAt } = legacyEditions;
+  const currentPath = ({ slug }: typeof purpose) => `/record/${slug}`;
+  const editionPath = (book: typeof purpose) => `${currentPath(book)}/versions/${book.versionId}`;
+
+  async function readRecord(book: typeof purpose, exact = false): Promise<PublicBook> {
+    const endpoint = new URL(`/api/v1/public/records/${book.slug}`, origin);
+    if (exact) endpoint.searchParams.set('versionId', book.versionId);
+    const response = await fetch(endpoint);
+    assert.equal(response.status, 200, endpoint.pathname + endpoint.search);
+    return await response.json();
+  }
+
+  for (const book of [purpose, ...objectives]) {
+    const [current, exact] = await Promise.all([readRecord(book), readRecord(book, true)]);
+    for (const record of [current, exact]) {
+      assert.equal(record.versionId, book.versionId);
+      assert.equal(record.title, book.title);
+      assert.equal(record.editionNumber, editionNumber);
+      assert.equal(record.publishedAt, publishedAt);
+      assert.equal(record.publicPath, currentPath(book));
+      assert.equal(record.editionPath, editionPath(book));
+      assert.equal(createHash('sha256').update(record.bodyMarkdown).digest('hex'), book.markdownSha256);
+    }
+    if (book.slug === purpose.slug) {
+      assert.deepEqual(current.ogsm?.children.map(({ path }) => path).sort(), objectives.map(currentPath).sort());
+      assert.deepEqual(exact.ogsm?.children.map(({ path }) => path).sort(), objectives.map(editionPath).sort());
+    } else {
+      assert.deepEqual(current.links, [{ title: purpose.title, path: currentPath(purpose) }]);
+      assert.deepEqual(exact.links, [{ title: purpose.title, path: editionPath(purpose) }]);
+    }
+    assert.equal((await fetch(new URL(editionPath(book), origin))).status, 200);
+  }
+
   const library = await fetch(new URL('/api/v1/public/records?type=objective', origin));
   assert.equal(library.status, 200);
-  assert.equal((await library.json()).items.find(({ slug }: { slug: string }) => slug === 'individual-ownership').editionNumber, 1);
+  const { items } = await library.json() as { items: { slug: string; editionNumber: number }[] };
+  for (const book of objectives) {
+    assert.equal(items.find(({ slug }) => slug === book.slug)?.editionNumber, editionNumber);
+  }
   assert.equal((await fetch(new URL('/api/v1/public/records/individual-ownership?versionId=ver_unknown', origin))).status, 404);
 });
 
@@ -47,9 +78,10 @@ test('anonymous visitors can stream the complete public pack or select shelves i
   assert.equal(response.headers.get('content-type'), 'text/markdown; charset=utf-8');
   const pack = await response.text();
   assert.match(pack, /Current public editions as of \d{4}-\d{2}-\d{2}T/);
-  const exact = new URL('/record/individual-ownership/versions/ver_individual_ownership_1', origin);
-  assert.ok(pack.includes(exact.href));
-  assert.equal((await fetch(exact)).status, 200);
+  for (const { slug, versionId } of [legacyEditions.purpose, ...legacyEditions.objectives]) {
+    const citation = new URL(`/record/${slug}/versions/${versionId}`, origin);
+    assert.ok(pack.includes(citation.href), citation.href);
+  }
   assert.doesNotMatch(pack, /teamseed:\/\/|\/work\//);
 
   download.searchParams.append('shelves', 'strategies');

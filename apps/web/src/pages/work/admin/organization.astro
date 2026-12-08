@@ -1,0 +1,32 @@
+---
+import WorkspaceLayout from '../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
+import { OrganizationSettings } from '../../../../../../packages/ui/src/work/OrganizationSettings.tsx';
+import '../../../../../../packages/ui/src/work/organization-settings.css';
+import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
+import { csrfForRequest } from '../../../../../../packages/access/src/browser-sessions.ts';
+import { apiEndpoint, fetchOperation } from '../../../api-client.ts';
+import { workspaceEntry } from '../../../workspace-entry.ts';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const entry = await workspaceEntry(Astro.request, Astro.url);
+if (entry.redirect) return Astro.redirect(entry.redirect);
+if (!entry.account) return Astro.rewrite('/404');
+const response = await fetchOperation(Astro.request, 'getOrganizationSettings');
+if ([401, 403, 404].includes(response.status)) return Astro.rewrite('/404');
+if (!response.ok) Astro.response.status = response.status;
+---
+<WorkspaceLayout title="Organization settings">
+  <a class="organization-back" href={sitePath('administration')}>← Administration</a>
+  <h1>Organization settings</h1>
+  <p class="organization-description">Manage your cooperative’s name and where visitors read its published records.</p>
+  {response.ok ? <OrganizationSettings client:load initial={await response.json()} endpoint={apiEndpoint('saveOrganizationSettings')}
+    csrf={csrfForRequest(Astro.request) ?? ''} libraryPath={sitePath('public-record')} />
+    : <p role="status">Organization settings are temporarily unavailable.</p>}
+</WorkspaceLayout>
+
+<style>
+  .organization-back { display: inline-flex; align-items: center; min-height: 36px; margin-bottom: 14px; font-size: 14px; font-weight: 650; text-underline-offset: 4px; }
+  h1 { font-size: clamp(36px, 4.2vw, 60px); font-weight: 700; line-height: 1.12; letter-spacing: -.038em; }
+  .organization-description { color: var(--secondary); margin: 9px 0 0; font-size: 16px; }
+  @media (max-width: 760px) { .organization-back { margin-bottom: 10px; } }
+</style>

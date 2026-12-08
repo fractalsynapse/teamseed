@@ -1,10 +1,12 @@
 import type { Pool, PoolClient } from 'pg';
+import type { PublicWorkspaceProfile } from '../../runtime/src/installation.ts';
 import { visualReferenceTime } from '../../runtime/src/visual-reference-time.ts';
 import { type PublishedEntry } from './editions.ts';
 import { readPublicSnapshot, readPublishedBody } from './public-records.ts';
 import { publicShelves, type PublicShelf } from './shelves.ts';
 
 const oneLine = (title: string) => title.replace(/[\r\n]+/g, ' ');
+type ExportProfile = (client: PoolClient) => Promise<Pick<PublicWorkspaceProfile, 'name' | 'publicRecordOrigin'>>;
 
 async function readSelection(client: PoolClient, workspace: string, shelves?: readonly PublicShelf[]) {
   const cutoff = visualReferenceTime()
@@ -52,10 +54,11 @@ export async function previewPublicKnowledgeExport(pool: Pool, workspace: string
 
 export type PublicKnowledgeExportManifest = Awaited<ReturnType<typeof previewPublicKnowledgeExport>>;
 
-async function* publicMarkdown(pool: Pool, workspace: string, origin: URL, shelves?: readonly PublicShelf[]) {
+async function* publicMarkdown(pool: Pool, workspace: string, readProfile: ExportProfile, shelves?: readonly PublicShelf[]) {
   for await (const { client, asOf, snapshot, entries, groups } of publicExportRead(pool, workspace, shelves)) {
+    const { name, publicRecordOrigin } = await readProfile(client);
     const exactPaths = new Map(entries.map(({ edition }) => [edition.publicPath, edition.editionPath]));
-    yield `# Fractal Synapse public knowledge pack\n\nCurrent public editions as of ${asOf}.\n\n`;
+    yield `# ${oneLine(name)} public knowledge pack\n\nCurrent public editions as of ${asOf}.\n\n`;
     for (const { shelf, books } of groups) {
       if (!books.length) continue;
       yield `## ${shelf.title}\n\n`;
@@ -66,11 +69,11 @@ async function* publicMarkdown(pool: Pool, workspace: string, origin: URL, shelv
         if (book.ogsm?.parent) references.unshift(book.ogsm.parent);
         for (const { path, title } of references) related.set(exactPaths.get(path) ?? path, title);
 
-        yield `### ${oneLine(book.title)}\n\nEdition ${book.versionId} · Published ${entry.publishedAt}\n\nCitation: <${new URL(book.editionPath, origin).href}>\n\n`;
+        yield `### ${oneLine(book.title)}\n\nEdition ${book.versionId} · Published ${entry.publishedAt}\n\nCitation: <${new URL(book.editionPath, publicRecordOrigin).href}>\n\n`;
         if (book.successCriterion) yield `**Success criterion**\n\n${book.successCriterion}\n\n`;
         if (related.size) {
           yield '**Related public records**\n\n';
-          for (const [path, title] of related) yield `- ${oneLine(title)} · <${new URL(path, origin).href}>\n`;
+          for (const [path, title] of related) yield `- ${oneLine(title)} · <${new URL(path, publicRecordOrigin).href}>\n`;
           yield '\n';
         }
         yield book.bodyMarkdown ?? await readPublishedBody(client, workspace, entry.id);
@@ -81,8 +84,8 @@ async function* publicMarkdown(pool: Pool, workspace: string, origin: URL, shelv
   }
 }
 
-export async function downloadPublicKnowledgeExport(pool: Pool, workspace: string, origin: URL, shelves?: readonly PublicShelf[]) {
-  const chunks = publicMarkdown(pool, workspace, origin, shelves);
+export async function downloadPublicKnowledgeExport(pool: Pool, workspace: string, readProfile: ExportProfile, shelves?: readonly PublicShelf[]) {
+  const chunks = publicMarkdown(pool, workspace, readProfile, shelves);
   // Establish the cutoff and surface database setup errors before committing HTTP headers.
   const first = await chunks.next();
   const encoder = new TextEncoder();

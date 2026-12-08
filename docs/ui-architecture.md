@@ -166,7 +166,8 @@ Each row links to the full image list and contract status for the indexed entry.
 
 | Page | Screens | Shell and layout | Reuse on this page |
 | --- | ---: | --- | --- |
-| [Administration](design-index.md#administration) | 2 | Workspace · Overview | Authorized task entry and grid of administrative destinations. |
+| [Administration](design-index.md#administration) | 4 | Workspace · Overview | Authorized destination grid in the neutral and compatibility profiles, with the latter showing the oldest pending investor admission. |
+| [Organization settings](design-index.md#admin-organization) | 10 | Workspace · Edit and review | Shared profile form, saved reader address, inline notice, and retry or conflict recovery. The form uses the settings operation and shared browser mutation handling. |
 | [Memberships](design-index.md#admin-memberships) | 14 | Workspace · Collection and Edit and review | Membership holder rows, since/status fields, filtered list, and investor invitation create, list and revoke. |
 | [Membership record](design-index.md#admin-member) | 28 | Workspace · Record detail and Edit and review | Individual and organization facts, activity, affiliation and representation, impact on open ballots, admission review and recorded outcomes. |
 | [Authority](design-index.md#admin-authority) | 6 | Workspace · Collection and Edit and review | Scope-filtered human grants with add or revoke review. |

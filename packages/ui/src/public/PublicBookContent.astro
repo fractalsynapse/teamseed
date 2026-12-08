@@ -4,8 +4,8 @@ import { sitePath } from '../../../contracts/src/site.ts';
 import type { ProspectiveEdition, PublicBook } from '../../../publication/src/editions.ts';
 import { publicTypeLabel } from './public-record-labels.ts';
 
-interface Props { book: PublicBook | ProspectiveEdition; preview?: boolean; adoptedHeading?: string }
-const { book, preview = false, adoptedHeading } = Astro.props;
+interface Props { book: PublicBook | ProspectiveEdition; preview?: boolean; adoptedHeading?: string; compactReader?: boolean }
+const { book, preview = false, adoptedHeading, compactReader } = Astro.props;
 const { html, headings } = renderBookMarkdown(book.bodyMarkdown);
 const relatedPaths = new Set([book.ogsm?.parent?.path, ...(book.ogsm?.children ?? []).map(({ path }) => path)]);
 const purposePath = sitePath('public-edition', { slug: 'purpose' });
@@ -21,9 +21,9 @@ const childLabel = book.documentType === 'purpose' ? 'Objectives'
   : book.documentType === 'objective' ? 'Supporting goals' : 'Supporting strategies';
 const relatedLabel = book.kind === 'decision' ? adoptedHeading ?? 'Adopted edition' : 'Related governance documents';
 ---
-<div class:list={['public-book', { reader, preview, published }]}>
+<div class:list={['public-book', { reader, preview, published, 'compact-reader-content': compactReader }]}>
   {reader && <div class="book-intro"><slot name="header" /></div>}
-  <details class="book-disclosure" data-book-contents={preview ? 'preview' : 'public'} open>
+  <details class="book-disclosure" data-book-contents={compactReader ? undefined : preview ? 'preview' : 'public'} open={!compactReader}>
     <summary>Contents</summary>
     <nav aria-label="Contents" class="book-contents">
       {published ? <h2>Contents</h2> : <strong aria-hidden="true">Contents</strong>}
@@ -182,4 +182,19 @@ const relatedLabel = book.kind === 'decision' ? adoptedHeading ?? 'Adopted editi
     .published .book-contents h2 { display: none; }
     .published .book-reading { padding-inline: 0; }
   }
+  .public-book.compact-reader-content { display: block; }
+  .compact-reader-content > * + * { margin-top: 16px; }
+  .compact-reader-content .book-disclosure {
+    padding: 9px 12px; border: 1px solid var(--control-border); border-radius: 6px; background: var(--surface);
+  }
+  .compact-reader-content .book-disclosure summary { display: list-item; min-height: 0; padding: 0; font-weight: 400; color: var(--primary); }
+  .compact-reader-content .book-contents { padding: 0; }
+  .compact-reader-content .book-contents h2 { display: none; }
+  .compact-reader-content .book-reading { padding: 18px 0 0; margin-top: 22px; border-top: 1px solid var(--divider); }
+  .compact-reader-content .book-text :global(h2) { font-size: clamp(23px, 2.2vw, 31px); font-weight: 700; line-height: 1.12; }
+  .compact-reader-content .book-text :global(p) { margin: 8px 0 0; font-size: 15px; line-height: 1.55; }
+  .compact-reader-content .book-aside { margin-top: 16px; }
+  .compact-reader-content.preview .book-disclosure { margin-top: 12px; }
+  .compact-reader-content.preview .book-text :global(h2) { font-size: 23px; font-weight: 700; line-height: 1.12; }
+  .compact-reader-content.preview .book-text :global(p) { margin-top: 8px; font-size: 15px; line-height: 1.55; }
 </style>

@@ -3,6 +3,10 @@
 <#import "buttons.ftl" as buttons>
 <#import "passkeys.ftl" as passkeys>
 
+<#macro credentialError>
+  <p id="credential-error" class="teamseed-error" role="alert">${messagesPerField.getFirstError("username", "password")} Try again or reset your password.</p>
+</#macro>
+
 <#assign resetSent = message?has_content && message.type == "success" && message.summary == msg("emailSentMessage")>
 <#assign expired = theme.managed && message?has_content && message.summary == msg("expiredActionTokenSessionExistsMessage")>
 <#if resetSent>
@@ -16,15 +20,18 @@
 <#elseif expired>
   <@theme.expiredResetPage resetUrl=url.loginResetCredentialsUrl />
 <#else>
-  <#assign title = theme.managed?then("Use your Teamseed account", "Sign in to Platfolio")>
-  <#assign intro = theme.managed?then("Sign in with the account Fractal Synapse set up for you.", "Use your Platfolio account to continue to Teamseed.")>
+  <#assign title = theme.managed?then(theme.corporate?then("Use your Teamseed account", "Sign in to your account"), "Sign in to Platfolio")>
+  <#assign intro = theme.managed?then("Sign in with the account " + theme.organization + " set up for you.", "Use your Platfolio account to continue to Teamseed.")>
   <#assign invalidCredentials = messagesPerField.existsError("username", "password")>
   <@theme.page title=title intro=intro displayMessage=!invalidCredentials>
     <#if realm.password>
+      <#if invalidCredentials && theme.cooperative>
+        <@credentialError />
+      </#if>
       <form id="kc-form-login" class="${properties.kcFormClass!}" action="${url.loginAction}" method="post" onsubmit="login.disabled = true; return true;"
         <#if invalidCredentials>aria-describedby="credential-error"</#if>>
-        <#if invalidCredentials>
-          <p id="credential-error" class="teamseed-error" role="alert">${messagesPerField.getFirstError("username", "password")} Try again or reset your password.</p>
+        <#if invalidCredentials && !theme.cooperative>
+          <@credentialError />
         </#if>
         <#if !usernameHidden??>
           <#assign label = realm.loginWithEmailAllowed?then(realm.registrationEmailAsUsername?then(msg("email"), msg("usernameOrEmail")), msg("username"))>
@@ -40,7 +47,11 @@
           <div class="teamseed-forgot-password"><a href="${url.loginResetCredentialsUrl}">${msg("doForgotPassword")}</a></div>
         </#if>
         <input type="hidden" name="credentialId" value="${auth.selectedCredential!''}" />
-        <@buttons.loginButton />
+        <#if theme.cooperative>
+          <@buttons.button id="kc-login" name="login" label="teamseedProviderSignIn" />
+        <#else>
+          <@buttons.loginButton />
+        </#if>
       </form>
     </#if>
     <@passkeys.conditionalUIData />

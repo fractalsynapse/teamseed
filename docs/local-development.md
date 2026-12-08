@@ -18,7 +18,16 @@ The `migrate` service should exit with status zero. To inspect startup or a fail
 
 Every service has a hard memory limit and a matching memory-plus-swap limit. The caps are 2 GiB for Keycloak, 768 MiB for the app, 512 MiB for PostgreSQL, 384 MiB for migrations, and 128 MiB for Mailpit. Keycloak uses at most half its limit for the JVM heap to leave room for native memory and startup. [Compose settings](../compose.yaml) · [Docker memory and swap limits](https://docs.docker.com/reference/compose-file/services/#memswap_limit) · [Keycloak JVM memory settings](https://www.keycloak.org/server/containers#_specifying_different_memory_settings)
 
-The foundation uses sandbox credentials and an example realm. `employee-author` is the browser fixture from `config/keycloak/teamseed-realm.json`. Open the [exact supplier onboarding edition](http://127.0.0.1:4321/work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboarding_3) to sign in and return to the book. The local API and MCP fixture clients can verify the exact saved record with their separate provider audiences. [Fixture manifest](../fixtures/supplier-onboarding.json) · [Progress checklist](checklist.md)
+The default stack creates an empty cooperative with its own workspace ID, a built-in public reader, and a bundled Keycloak realm. Set `TEAMSEED_ORGANIZATION_NAME` before the first startup. The saved organization name and reader mode are editable in **Administration → Organization settings** after an operator has been provisioned. Guided founder provisioning belongs to the setup slice. Set `TEAMSEED_PUBLIC_READER_ORIGIN` to offer a separate public reader address in settings.
+
+Start the Fractal Synapse demo in a separate Compose project with fresh volumes and free loopback ports. The fixture includes a bundled employee account, known public editions, and sandbox API and MCP clients.
+
+```sh
+TEAMSEED_FIXTURE_PROFILE=fractal_synapse docker compose -p teamseed-fractal-demo \
+  -f compose.yaml -f compose.fractal-synapse.yaml up --build --wait
+````
+
+An upgrade of an existing Fractal Synapse installation keeps its volumes and workspace ID. Set `TEAMSEED_FRACTAL_SYNAPSE_COMPATIBILITY=1` to continue serving its corporate routes. Keep the original provider issuer and the restored Keycloak database for the existing identity links. Reserve `TEAMSEED_FIXTURE_PROFILE=fractal_synapse` for disposable demos and audits. [Phase 1 migration](split-profile-migration.md) · [Fixture manifest](../fixtures/supplier-onboarding.json)
 
 The Platfolio sign-in choice uses a second, representative Keycloak realm with supplier and customer fixtures. Check Keycloak recovery and verification messages in the [local Mailpit inbox](http://127.0.0.1:18084). Start a new Compose project to exercise changed realm fixtures with a fresh database. Existing Keycloak databases keep the settings from their first import. [Keycloak import behavior](https://www.keycloak.org/server/importExport)
 
@@ -33,11 +42,25 @@ npm test
 npm run audit
 npm run audit -- lifecycle
 npm run audit -- export-recovery
+npm run audit -- neutral
+npm run audit -- phase-1-upgrade
 ```
 
-The default audit runs live HTTP and MCP tests, desktop and mobile Playwright tests with one worker, and package integration tests. For a focused check, pass a foreground command such as `npm run audit -- npx playwright test progress.spec.ts --workers=1`. Audit defaults use loopback ports `14324` for Teamseed, `18087` for Keycloak, and `18088` for Mailpit. Override these with `TEAMSEED_AUDIT_PORT`, `TEAMSEED_AUDIT_IDENTITY_PORT`, and `TEAMSEED_AUDIT_MAIL_PORT`. The runner sets the acceptance URLs and Compose project for the command.
+The default audit uses the Fractal Synapse fixtures for live HTTP and MCP, desktop and mobile Playwright, and package integration tests. The neutral audit starts an empty Riverbend installation and provisions its operator only inside the disposable test. For a focused check, pass a foreground command such as `npm run audit -- npx playwright test progress.spec.ts --workers=1`. Audit defaults use loopback ports `14324` for Teamseed, `18087` for Keycloak, and `18088` for Mailpit. Override these with `TEAMSEED_AUDIT_PORT`, `TEAMSEED_AUDIT_IDENTITY_PORT`, and `TEAMSEED_AUDIT_MAIL_PORT`. The runner sets the acceptance URLs and Compose project for the command.
 
 The lifecycle audit verifies volume retention through restart, then removes its working database before running the deliberately failing migration. The export recovery audit checks a pack over 2 MiB and brings down the source stack before starting the restore. Both run under the same host lock. [Implementation evidence](checklist.md#evidence-and-handoffs)
+
+The Phase 1 upgrade audit builds the released tree at `c30e6c7`, saves an export, then starts the current build against the same disposable volumes. It compares the published records, the verified Platfolio holding, and the saved export across HTTP and MCP. [Phase 1 upgrade evidence](split-profile-migration.md#phase-1-implementation-evidence)
+
+Run the Phase 1 visual profiles sequentially. Each command stops at the first page with an interaction or pixel difference. The scenario produces the fresh capture, diff, and per-viewport results in its disposable audit’s evidence directory. The Fractal Synapse Administration state runs in the regular gate.
+
+```sh
+env -u TEAMSEED_PUBLIC_READER_ORIGIN npm run audit -- neutral-visual node tests/visual/phase-1.mjs
+TEAMSEED_PUBLIC_READER_ORIGIN=http://127.0.0.1:14325 npm run audit -- neutral-visual node tests/visual/phase-1.mjs
+npm run audit -- visual administration
+```
+
+[Phase 1 states and reference sizes](split-review.md#phase-1-image-review)
 
 ## Verify mockup parity
 

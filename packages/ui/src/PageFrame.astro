@@ -5,13 +5,14 @@ import './tokens.css';
 
 interface Props { title: string }
 const { title } = Astro.props;
+const name = (Astro.locals as { publicProfile?: { name: string } }).publicProfile?.name ?? 'Teamseed';
 ---
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{title} · Fractal Synapse</title>
+    <title>{title} · {name}</title>
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>

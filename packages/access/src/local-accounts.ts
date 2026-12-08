@@ -31,10 +31,10 @@ export function verifiedSubject(provider: IdentityProvider, claims: IdentityProo
   return matches && claims.email_verified === true && typeof claims.sub === 'string' && claims.sub ? claims.sub : null;
 }
 
-export async function linkLocalSubject(pool: Pool, provider: IdentityProvider, issuer: string, claims: IdentityProof) {
+export async function linkLocalSubject(pool: Pool, provider: IdentityProvider, issuer: string, claims: IdentityProof, useLegacyAccounts: boolean) {
   const subject = verifiedSubject(provider, claims);
   if (!subject) return null;
-  const account = Object.values(localAccounts).find((item) => item.provider === provider && item.email === claims.email);
+  const account = useLegacyAccounts ? Object.values(localAccounts).find((item) => item.provider === provider && item.email === claims.email) : undefined;
   return inTransaction(pool, async (transaction) => {
     if (account) await transaction.query(`INSERT INTO participant_identities (id, participant_id, provider, issuer, subject)
       VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING`, [`identity_${randomUUID()}`, account.username, provider, issuer, subject]);

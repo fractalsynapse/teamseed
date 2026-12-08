@@ -8,11 +8,13 @@ import { sitePath } from '../../../../packages/contracts/src/site.ts';
 import { chambers, decisionSteps, governanceSteps } from '../../../../packages/publication/src/corporate.ts';
 import { fetchOperation } from '../api-client.ts';
 import { loadPublicSite, publicBenefitObjectives } from '../public-library.ts';
+import type { WebLocals } from '../server.ts';
 
 if (Astro.request.headers.get('cookie')) {
   const session = await fetchOperation(Astro.request, 'getSession');
   if (session.ok) return Astro.redirect(sitePath('workspace'));
 }
+if ((Astro.locals as WebLocals).fractalSynapseCompatibility === false) return Astro.redirect(sitePath('sign-in'));
 const [site, objectives] = await Promise.all([loadPublicSite(Astro.request), publicBenefitObjectives(Astro.request)]);
 ---
 <PublicLayout title="Build on technology you can own" mainClass="home-page" editorial>

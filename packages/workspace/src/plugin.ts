@@ -7,7 +7,8 @@ import { identityOrganizationLabel, readAccount } from '../../access/src/identit
 import type { Principal } from '../../access/src/principal.ts';
 import { sitePath } from '../../contracts/src/site.ts';
 import { readBooks } from '../../knowledge/src/books.ts';
-import { supplierFixture } from '../../knowledge/src/fixtures.ts';
+import type { LocalConfig } from '../../runtime/src/local-config.ts';
+import { readPublicProfile } from '../../runtime/src/installation.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
 import { inTransaction } from '../../runtime/src/postgres.ts';
 import { pollTask } from '../../runtime/src/poll-task.ts';
@@ -20,6 +21,7 @@ import { agentDraftAttribution, type AgentDraftAttribution } from './agent-draft
 import { getTeam, pageTeams } from './teams.ts';
 import { searchWorkspace, type SearchQuery } from './search.ts';
 import { getNoticePreferences, listNotices, markNoticeRead, saveNoticePreferences, unreadNoticeCount, type NoticePreferences } from './notices.ts';
+import { readOrganizationSettings, saveOrganizationSettings, type OrganizationSettingsInput } from './organization.ts';
 
 type HomeTask = {
   kind: string;
@@ -91,8 +93,8 @@ export async function workspaceSession(pool: Pool, principal: Principal) {
 }
 
 export const workspacePlugin = {
-  inject: ['teamseedOperations', 'teamseedPool'],
-  apply(ctx: Context) {
+  inject: ['teamseedOperations', 'teamseedPool', 'teamseedInstallation'],
+  apply(ctx: Context, config: LocalConfig) {
     const pool = ctx.teamseedPool;
     function register(id: string, handle: (input: OperationInput, principal: Principal, key: string) => unknown) {
       ctx.effect(() => ctx.teamseedOperations.register(id, (input, principal) => {
@@ -101,6 +103,9 @@ export const workspacePlugin = {
       }));
     }
     register('getSession', (_input, principal) => workspaceSession(pool, principal));
+    ctx.effect(() => ctx.teamseedOperations.register('getPublicWorkspaceProfile', () => readPublicProfile(pool, config)));
+    register('getOrganizationSettings', (_input, principal) => readOrganizationSettings(pool, config, principal));
+    register('saveOrganizationSettings', ({ body }, principal, key) => saveOrganizationSettings(pool, config, principal, body as OrganizationSettingsInput, key));
     register('getWorkHome', (_input, principal) => workHome(pool, principal));
     register('listTeams', ({ query }, principal) => pageTeams(pool, principal, query));
     register('getTeam', ({ path }, principal) => getTeam(principal, String(path.teamId)));
@@ -109,7 +114,7 @@ export const workspacePlugin = {
     register('saveNoticePreferences', ({ body }, principal, key) => saveNoticePreferences(pool, principal, body as NoticePreferences, key));
     register('listNotices', ({ query }, principal) => listNotices(pool, principal, query));
     register('markNoticeRead', ({ path }, principal, key) => markNoticeRead(pool, principal, String(path.noticeId), key));
-    const workspaceId = supplierFixture().workspace;
+    const { workspaceId } = ctx.teamseedInstallation;
     if (process.env.TEAMSEED_NOTICE_DELIVERY !== '0') ctx.effect(() => pollTask(() => projectPendingNotices(pool, workspaceId),
       () => console.error('The local notice queue could not be read.')));
   },

@@ -307,7 +307,7 @@ async function votingScenario() {
     return reviewProposal(pool, operator, proposal.id, { operation: 'openDeliberation',
       input: { candidateVersionId, expectedRevision: review.revision } }, randomUUID());
   }
-  await pool.query(`INSERT INTO local_fixture_manifests (workspace_id, manifest) VALUES ($1, '{}'::jsonb)`, [workspace]);
+  await pool.query(`INSERT INTO workspaces (id, name) VALUES ($1, 'Acceptance cooperative')`, [workspace]);
   await pool.query('INSERT INTO library_cursor_keys (workspace_id) VALUES ($1)', [workspace]);
   const policy = await seedBook('Cooperative voting policy', 'policy', { votingRules: rules });
   await pool.query('INSERT INTO cooperative_voting_policies (workspace_id, document_id) VALUES ($1,$2)', [workspace, policy.documentId]);

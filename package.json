@@ -13,7 +13,7 @@
     "start": "node scripts/start.ts",
     "audit": "sh scripts/audit.sh",
     "test": "npm run check:contracts && npm run check:types && npm run check:source && npm run test:unit && npm run test:visual-gate",
-    "test:acceptance:http": "node --test tests/acceptance/*.test.ts",
+    "test:acceptance:http": "node --test --test-concurrency=1 tests/acceptance/*.test.ts",
     "test:acceptance:browser": "playwright test",
     "check:source": "node scripts/check-source-size.mjs",
     "check:types": "tsc -p tsconfig.json",

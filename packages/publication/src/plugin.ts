@@ -1,5 +1,4 @@
 import type { Context } from 'cordis';
-import { supplierFixture } from '../../knowledge/src/fixtures.ts';
 import { publicSite } from './corporate.ts';
 import { listPublicRecords, openPublicRecord } from './public-records.ts';
 import { downloadProspectus } from './prospectus.ts';
@@ -11,22 +10,29 @@ import type { LocalConfig } from '../../runtime/src/local-config.ts';
 import { downloadPublicKnowledgeExport, previewPublicKnowledgeExport } from './public-export.ts';
 import type { PublicShelf } from './shelves.ts';
 import { inTransaction } from '../../runtime/src/postgres.ts';
+import { readPublicProfile } from '../../runtime/src/installation.ts';
 
 export const publicSitePlugin = {
-  inject: ['teamseedOperations', 'teamseedPool'],
+  inject: ['teamseedOperations', 'teamseedPool', 'teamseedInstallation'],
   async apply(ctx: Context, config: LocalConfig) {
     const operations = ctx.teamseedOperations;
     const pool = ctx.teamseedPool;
-    const workspaceId = supplierFixture().workspace;
+    const { workspaceId, fractalSynapseCompatibility } = ctx.teamseedInstallation;
     const { rows: [workspace] } = await pool.query<{ signing_key: string }>('SELECT signing_key FROM library_cursor_keys WHERE workspace_id=$1', [workspaceId]);
     if (!workspace) throw new Error('Public library pagination is unavailable.');
-    ctx.effect(() => operations.register('getPublicSite', () => publicSite()));
-    ctx.effect(() => operations.register('downloadInvestorProspectus', downloadProspectus));
+    ctx.effect(() => operations.register('getPublicSite', () => {
+      if (!fractalSynapseCompatibility) throw unavailableRecord();
+      return publicSite();
+    }));
+    ctx.effect(() => operations.register('downloadInvestorProspectus', () => {
+      if (!fractalSynapseCompatibility) throw unavailableRecord();
+      return downloadProspectus();
+    }));
     ctx.effect(() => operations.register('listPublicRecords', ({ query }) => listPublicRecords(pool, workspaceId, query, workspace.signing_key)));
     ctx.effect(() => operations.register('previewPublicKnowledgeExport', ({ query }) =>
       previewPublicKnowledgeExport(pool, workspaceId, query.shelves as PublicShelf[] | undefined)));
     ctx.effect(() => operations.register('downloadPublicKnowledgeExport', ({ query }) =>
-      downloadPublicKnowledgeExport(pool, workspaceId, config.origin, query.shelves as PublicShelf[] | undefined)));
+      downloadPublicKnowledgeExport(pool, workspaceId, (transaction) => readPublicProfile(transaction, config), query.shelves as PublicShelf[] | undefined)));
     ctx.effect(() => operations.register('getPublicRecord', ({ path, query }) => openPublicRecord(pool, workspaceId, String(path.slug), typeof query.versionId === 'string' ? query.versionId : undefined)));
     function operator(id: string, handler: (input: OperationInput, actor: Principal, key: string) => unknown) {
       ctx.effect(() => operations.register(id, (input, principal) => {

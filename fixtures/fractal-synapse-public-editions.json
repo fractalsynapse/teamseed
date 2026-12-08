@@ -1,0 +1,38 @@
+{
+  "editionNumber": 1,
+  "publishedAt": "2026-11-10T12:00:00.000Z",
+  "purpose": {
+    "slug": "purpose",
+    "versionId": "ver_public_purpose_1",
+    "title": "Why we exist",
+    "markdownSha256": "d8ad5d444fea58532aba03fe0d3e60e86e10bad0e2c53516649e3dca9687c394",
+    "summary": "Fractal Synapse is a cooperative and Public Benefit Corporation. We build open software so people and communities can have more control over the technology they depend on.",
+    "bodyMarkdown": "## Purpose\n\nFractal Synapse is a cooperative and Public Benefit Corporation. We build open software so people and communities can have more control over the technology they depend on."
+  },
+  "objectives": [
+    {
+      "slug": "individual-ownership",
+      "versionId": "ver_individual_ownership_1",
+      "title": "Individual ownership",
+      "markdownSha256": "b5bb8f2e963d54a668b5823553a568536f5f22f8e95b8ace35582b65452083ea",
+      "summary": "Decentralize computing and promote individual ownership of hardware, software systems, and technology organizations themselves.",
+      "bodyMarkdown": "## Public benefit objective\n\nDecentralize computing and promote individual ownership of hardware, software systems, and technology organizations themselves.\n\n## How we work toward it\n\nWe build open and self-hostable software so teams can choose where their systems run and who can access their data. Cooperative membership gives people a way to help direct the organization behind the technology."
+    },
+    {
+      "slug": "environment-and-communities",
+      "versionId": "ver_environment_and_communities_1",
+      "title": "Environment and communities",
+      "markdownSha256": "7b120a8f9f1effc4ed8fe4b1bc01a5db9765cd5e0726cc8f18ce03ac70ad6369",
+      "summary": "Promote computing systems that benefit the environment and the communities they serve.",
+      "bodyMarkdown": "## Public benefit objective\n\nPromote computing systems that benefit the environment and the communities they serve.\n\n## How we work toward it\n\nPeople who rely on computing systems should be able to influence how they are built and maintained. We look for ways to keep useful infrastructure in service longer and let communities choose systems suited to their needs."
+    },
+    {
+      "slug": "accessible-ai",
+      "versionId": "ver_accessible_ai_1",
+      "title": "Accessible AI",
+      "markdownSha256": "56592bd7dcade9f665d1586b6794b9fc531f48c07b549136b58eeb44270467f8",
+      "summary": "Help make AI available to all and easy to integrate into everyday work while preserving freedom and security.",
+      "bodyMarkdown": "## Public benefit objective\n\nHelp make AI available to all and easy to integrate into everyday work while preserving freedom and security.\n\n## How we work toward it\n\nPeople should be able to choose how they use AI, which systems they connect, and what information they share. We focus on making those choices practical for people building and using software in their own work."
+    }
+  ]
+}

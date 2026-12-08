@@ -101,6 +101,14 @@ Map verified issuer and subject to a Teamseed identity. Resolve membership and v
 
 Resolve an authenticated browser session and any required CSRF proof in the browser path. Verify a direct API grant against the API audience and an MCP grant against the MCP audience. On every agent operation intersect the agent’s grant and targets with current sponsor authority and record policy. The action or view offered by an island is a hint. Only the server decides which state or value may be returned or changed. [Authentication and delegation](openapi.yaml#L25) · [Agent grant workflow](workflows.md#give-an-agent-a-scoped-task)
 
+## Installation workspace and public reader
+
+Each Compose installation selects one durable workspace before Cordis mounts the gateways. The workspace ID scopes account access, policy, publication, and notice processing. Store the cooperative name and reader mode under that workspace with a monotonic revision. Settings writes use the same browser authorization, CSRF proof, and transactional idempotency as other operations. Record the actor and revision in the organization settings audit alongside each successful write. [Workspace settings specification](../packages/workspace/specs/workspace.yaml) · [Installation storage](../packages/runtime/specs/storage.yaml)
+
+Teamseed’s app origin and optional external reader origin come from the deployment. Resolve the saved reader mode inside the public export snapshot and in the Astro request context. API publication paths remain relative. The built-in reader renders authorized records, and external reader mode redirects only available records to their exact paths. Keep private pack files at their original addresses and serve their saved bytes with the original receipt. [Organization profile contract](openapi.yaml#L193) · [Migration evidence](split-profile-migration.md)
+
+The bundled Keycloak adapter reconciles the saved name with the realm display name. The neutral realm is installed by default. Enable the Fractal Synapse fixture or compatibility profile explicitly when its broker and corporate routes apply. [Keycloak realm administration](https://www.keycloak.org/docs-api/latest/rest-api/index.html#_realm_admin_resource) · [Local run profiles](local-development.md#start-and-inspect-the-stack)
+
 ## Durable state and exact records
 
 Start with one transactional record-store adapter behind the package interfaces. Add an immutable streaming artifact adapter with workspace export. Feature packages own the persistence rules and migrations for their records. Use one transaction boundary for related writes across feature services. Search, notices, and dashboards are projections of those records. Build them from the same authority rules so a link, snippet, count, or history row follows visibility of the underlying record. [First adapter decisions](#implementation-decisions)

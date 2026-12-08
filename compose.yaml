@@ -1,5 +1,5 @@
 x-teamseed-image: &teamseed-image
-  image: teamseed-local:development
+  image: ${TEAMSEED_IMAGE:-teamseed-local:development}
   build: .
 
 x-teamseed-environment: &teamseed-environment
@@ -10,6 +10,10 @@ x-teamseed-environment: &teamseed-environment
   TEAMSEED_ORIGIN: http://127.0.0.1:${TEAMSEED_PORT:-4321}
   TEAMSEED_OIDC_ISSUER: http://127.0.0.1:${TEAMSEED_IDENTITY_PORT:-18081}/realms/teamseed
   TEAMSEED_OIDC_INTERNAL_ORIGIN: http://identity:8080
+  TEAMSEED_ORGANIZATION_NAME: ${TEAMSEED_ORGANIZATION_NAME:-Teamseed}
+  TEAMSEED_PUBLIC_READER_ORIGIN: ${TEAMSEED_PUBLIC_READER_ORIGIN:-}
+  TEAMSEED_FIXTURE_PROFILE: ${TEAMSEED_FIXTURE_PROFILE:-}
+  TEAMSEED_FRACTAL_SYNAPSE_COMPATIBILITY: ${TEAMSEED_FRACTAL_SYNAPSE_COMPATIBILITY:-0}
 
 services:
   postgres:
@@ -52,12 +56,13 @@ services:
       TEAMSEED_SPONSORED_API_SECRET: ${TEAMSEED_SPONSORED_API_SECRET:-local-sponsored-api-fixture}
       TEAMSEED_FOREIGN_ISSUER_SECRET: ${TEAMSEED_FOREIGN_ISSUER_SECRET:-local-foreign-issuer-fixture}
       TEAMSEED_KEYCLOAK_ORIGIN: http://127.0.0.1:${TEAMSEED_IDENTITY_PORT:-18081}
+      TEAMSEED_FIXTURE_PROFILE: ${TEAMSEED_FIXTURE_PROFILE:-none}
+      TEAMSEED_FRACTAL_SYNAPSE_COMPATIBILITY: ${TEAMSEED_FRACTAL_SYNAPSE_COMPATIBILITY:-0}
       TEAMSEED_LOCAL_BROKER_SECRET: ${TEAMSEED_LOCAL_BROKER_SECRET:-local-platfolio-broker-fixture}
     ports:
       - '127.0.0.1:${TEAMSEED_IDENTITY_PORT:-18081}:8080'
     volumes:
-      - ./config/keycloak/teamseed-realm.json:/opt/keycloak/data/import/teamseed-realm.json:ro
-      - ./config/keycloak/platfolio-local-realm.json:/opt/keycloak/data/import/platfolio-local-realm.json:ro
+      - ./config/keycloak/neutral-realm.json:/opt/keycloak/data/import/teamseed-realm.json:ro
       - ./config/keycloak/themes/teamseed:/opt/keycloak/themes/teamseed:ro
     depends_on:
       postgres:
@@ -95,6 +100,7 @@ services:
       TEAMSEED_EXPORT_DIRECTORY: /var/lib/teamseed/exports
       TEAMSEED_MAILPIT_ORIGIN: http://mail:8025
       TEAMSEED_NOTICE_DELIVERY: ${TEAMSEED_NOTICE_DELIVERY:-1}
+      TEAMSEED_KEYCLOAK_ADMIN_PASSWORD: ${TEAMSEED_KEYCLOAK_ADMIN_PASSWORD:-local-keycloak-admin}
     volumes:
       - exports:/var/lib/teamseed/exports
     ports:

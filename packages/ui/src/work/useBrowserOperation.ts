@@ -9,14 +9,18 @@ export function useBrowserOperation(csrf: string) {
   const [failureDetails, setFailureDetails] = useState<Record<string, unknown>>();
   const [retryAfter, setRetryAfter] = useState(0);
 
-  async function submit<Result>(endpoint: string, values: object | undefined, consume: (value: Result) => void, method = 'POST') {
-    if (inFlight.current) return;
-    inFlight.current = true;
-    setBusy(true);
+  function clearFailure() {
     setError('');
     setFailureStatus(undefined);
     setFailureDetails(undefined);
     setRetryAfter(0);
+  }
+
+  async function submit<Result>(endpoint: string, values: object | undefined, consume: (value: Result) => void, method = 'POST') {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
+    clearFailure();
     const body = values ? JSON.stringify(values) : undefined;
     const intent = JSON.stringify([method, endpoint, body ?? null]);
     const key = keys.current.get(intent) ?? crypto.randomUUID();
@@ -43,5 +47,5 @@ export function useBrowserOperation(csrf: string) {
     }
   }
 
-  return { submit, busy, error, failureStatus, failureDetails, retryAfter };
+  return { submit, busy, error, failureStatus, failureDetails, retryAfter, clearFailure };
 }

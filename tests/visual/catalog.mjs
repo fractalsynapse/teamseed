@@ -15,7 +15,7 @@ export async function readCatalog() {
       external: /External service boundary/.test(section),
       screens: section.split('\n').flatMap((line) => {
         const state = line.match(/^\| ([^|]+) \|/)?.[1];
-        return [...line.matchAll(/\[(Desktop|Mobile)\]\((mockups\/[^)]+\.png)\)/g)].map(([, viewport, file]) =>
+        return [...line.matchAll(/\[(Desktop|Mobile)\]\(((?:mockups|split-mockups)\/[^)]+\.png)\)/g)].map(([, viewport, file]) =>
           ({ state, viewport, file: 'docs/' + file }));
       }),
     }));
@@ -37,8 +37,8 @@ export async function readCatalog() {
 
 export async function readReference(file) {
   const path = resolve(file);
-  const name = relative(resolve('docs/mockups'), path);
-  if (name.startsWith('..') || !name.endsWith('.png')) throw new Error('Invalid mockup path: ' + file);
+  const name = relative(resolve('docs'), path);
+  if (!/^(?:mockups|split-mockups)\/.+\.png$/.test(name)) throw new Error('Invalid mockup path: ' + file);
   const png = await readFile(path);
   if (png.length < 24 || png.toString('hex', 0, 8) !== '89504e470d0a1a0a' || png.toString('ascii', 12, 16) !== 'IHDR') {
     throw new Error('Invalid mockup PNG: ' + file);

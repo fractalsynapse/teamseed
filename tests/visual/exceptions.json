@@ -260,5 +260,200 @@
       "viewport": { "width": 1440, "height": 868 }
     },
     "approval": "Maintainer approved this exact 1,298-pixel footer wordmark variant on 2026-12-07, subject to passing the reader and citation checks."
+  },
+  {
+    "page": "admin-organization",
+    "mockup": "docs/split-mockups/work/admin/organization/external.png",
+    "digest": "cae0826ff2432a0d57fba8a3783c71bf9d5d8e2de13bb1328f63875678406803",
+    "approval": "Maintainer approved this exact Phase 1 capture on 2026-12-08 for native rendering of the radio controls and status-panel edges.",
+    "capture": {
+      "digests": ["e5d1bba797d70b6b222a993a948a0881f5a2d646b8626c197dae9e12ae5ff53b"],
+      "state": "external-saved",
+      "role": "operator",
+      "fixture": "riverbend-external-configured",
+      "viewport": { "width": 1440, "height": 868 }
+    }
+  },
+  {
+    "page": "admin-organization",
+    "mockup": "docs/split-mockups/work/admin/organization/conflict.png",
+    "digest": "9bcff00f8784d2002a751302cff898602d35223a9c781022d0fba0ca5cbb64f4",
+    "approval": "Maintainer approved this exact Phase 1 capture on 2026-12-08 for native rendering of the radio controls and status-panel edges.",
+    "capture": {
+      "digests": ["7ef8b1e4b66e8967433c9b0462ebfdd3c225a3e2f8a5f32818da1db755e1790e"],
+      "state": "conflict",
+      "role": "operator",
+      "fixture": "riverbend-external-configured",
+      "viewport": { "width": 1440, "height": 879 }
+    }
+  },
+  {
+    "page": "admin-organization",
+    "mockup": "docs/split-mockups/work/admin/organization/save-error.png",
+    "digest": "97de68f41019b072b84429813160bf4d8761cec5de6a67f80b5e381051a89d77",
+    "approval": "Maintainer approved this exact Phase 1 capture on 2026-12-08 for native rendering of the radio controls and status-panel edges.",
+    "capture": {
+      "digests": ["d7d3ea76c02a282d06d9b4459fd7fcf9392c7fbb01a33ec77250bea1669e9234"],
+      "state": "retryable-save",
+      "role": "operator",
+      "fixture": "riverbend-external-configured",
+      "viewport": { "width": 1440, "height": 868 }
+    }
+  },
+  {
+    "page": "admin-organization",
+    "mockup": "docs/split-mockups/work/admin/organization/external-mobile.png",
+    "digest": "68065a5bf6f33ec965e54b3eaad0b5ae36ba974edbe3c8ed334ec480084dbb46",
+    "approval": "Maintainer approved this exact Phase 1 capture on 2026-12-08 for native rendering of the radio controls and status-panel edges.",
+    "capture": {
+      "digests": ["f444047e78b45495b3a99f08971349dd34bd8a5c63cc0dd58b5c15ac56f28ae1"],
+      "state": "external-saved",
+      "role": "operator",
+      "fixture": "riverbend-external-configured",
+      "viewport": { "width": 390, "height": 1052 }
+    }
+  },
+  {
+    "page": "admin-organization",
+    "mockup": "docs/split-mockups/work/admin/organization/conflict-mobile.png",
+    "digest": "babf2771fd56209e7d7bf99fcc7df94172b6374c28a2ee802ba480dbf560fcfa",
+    "approval": "Maintainer approved this exact Phase 1 capture on 2026-12-08 for native rendering of the radio controls and status-panel edges.",
+    "capture": {
+      "digests": ["e6eec947e8623b22aa21813878113a5cf0d787557507dc29b32c1fb0e13fbe25"],
+      "state": "conflict",
+      "role": "operator",
+      "fixture": "riverbend-external-configured",
+      "viewport": { "width": 390, "height": 1119 }
+    }
+  },
+  {
+    "page": "admin-organization",
+    "mockup": "docs/split-mockups/work/admin/organization/save-error-mobile.png",
+    "digest": "3b77f9dc33b7b5315149ed43390dde7b19259b4caf3b07426134f07ea7880a15",
+    "approval": "Maintainer approved this exact Phase 1 capture on 2026-12-08 for native rendering of the radio controls and status-panel edges.",
+    "capture": {
+      "digests": ["7d5bcf19020bb3355a25097c30eb428b884f25211ed00f4180682d75d6ec3d82"],
+      "state": "retryable-save",
+      "role": "operator",
+      "fixture": "riverbend-external-configured",
+      "viewport": { "width": 390, "height": 1052 }
+    }
+  },
+  {
+    "page": "provider-teamseed-login",
+    "mockup": "docs/split-mockups/sign-in/provider/index.png",
+    "digest": "26b3e42428f1cdbb83b42380dff02cce9195a673ae79b3c3843821017abfe566",
+    "approval": "Maintainer approved this exact Phase 1 capture on 2026-12-08 for native rendering of the password-field control seams.",
+    "capture": {
+      "digests": ["35455806a274872596844463a0fb005e43a52a981ef3c76858a904ba4dcc4bf0"],
+      "state": "default",
+      "role": "visitor",
+      "fixture": "riverbend-bundled",
+      "viewport": { "width": 1280, "height": 750 }
+    }
+  },
+  {
+    "page": "provider-teamseed-login",
+    "mockup": "docs/split-mockups/sign-in/provider/mobile.png",
+    "digest": "7266fa75a8440e9baa9db26226d81df20c6ffa1d783098c33dea57a08a6e3548",
+    "approval": "Maintainer approved this exact Phase 1 capture on 2026-12-08 for native rendering of the password-field control seams.",
+    "capture": {
+      "digests": ["4e812159622529e61c7584e1d4c3dcfbe51be5af211dee1900891102e3306d63"],
+      "state": "default",
+      "role": "visitor",
+      "fixture": "riverbend-bundled",
+      "viewport": { "width": 390, "height": 750 }
+    }
+  },
+  {
+    "page": "provider-invalid-credentials",
+    "mockup": "docs/split-mockups/sign-in/provider/invalid-credentials.png",
+    "digest": "3bfd53cfb89dd9124d5cf90bc3839a692657b25a18d1fd5ce25bf71d80ead1fe",
+    "approval": "Maintainer approved this exact Phase 1 capture on 2026-12-08 for native rendering of the password-field control seams.",
+    "capture": {
+      "digests": ["85065c2b19475662dbe97d11ac62df76ff714e7687e9b26ac309c7ff95feba5c"],
+      "state": "invalid-credentials",
+      "role": "visitor",
+      "fixture": "riverbend-bundled",
+      "viewport": { "width": 1280, "height": 750 }
+    }
+  },
+  {
+    "page": "provider-invalid-credentials",
+    "mockup": "docs/split-mockups/sign-in/provider/invalid-credentials-mobile.png",
+    "digest": "35f998b9beccb3531849b73fe2e3210987cfbeeffb674b97dfcd0fb367bb1064",
+    "approval": "Maintainer approved this exact Phase 1 capture on 2026-12-08 for native rendering of the password-field control seams.",
+    "capture": {
+      "digests": ["49f7c87ceaed482342c6fda1b61ebfb14ef07c3b8f9de0108c4074f6d7d5645a"],
+      "state": "invalid-credentials",
+      "role": "visitor",
+      "fixture": "riverbend-bundled",
+      "viewport": { "width": 390, "height": 750 }
+    }
+  },
+  {
+    "page": "provider-required-action",
+    "mockup": "docs/split-mockups/sign-in/provider/first-password.png",
+    "digest": "557a86525badf9633707a5059c674e2219270016b50d7f4a5e3bcb30b55bf482",
+    "approval": "Maintainer approved this exact Phase 1 capture on 2026-12-08 for native rendering of the password-field control seams.",
+    "capture": {
+      "digests": ["db144943b741d678c62e70f7c974640e27cfb2f527cb2daf145def427fcc6767"],
+      "state": "first-password",
+      "role": "visitor",
+      "fixture": "riverbend-bundled",
+      "viewport": { "width": 1280, "height": 750 }
+    }
+  },
+  {
+    "page": "provider-required-action",
+    "mockup": "docs/split-mockups/sign-in/provider/update-password.png",
+    "digest": "66019f40d9e73d812fa446c9b9e488d9ca216afab61f297375b131e1f7363300",
+    "approval": "Maintainer approved this exact Phase 1 capture on 2026-12-08 for native rendering of the password-field control seams.",
+    "capture": {
+      "digests": ["623392c5ea18f219c68fa35ba1f005f77e28281d1261c4eba813d233acf2649f"],
+      "state": "update-password",
+      "role": "visitor",
+      "fixture": "riverbend-bundled",
+      "viewport": { "width": 1280, "height": 750 }
+    }
+  },
+  {
+    "page": "provider-required-action",
+    "mockup": "docs/split-mockups/sign-in/provider/first-password-mobile.png",
+    "digest": "93c08d56d6d26993679215cd116712a34c3d5d9ca7431158ba05427ffb8d7870",
+    "approval": "Maintainer approved this exact Phase 1 capture on 2026-12-08 for native rendering of the password-field control seams.",
+    "capture": {
+      "digests": ["3769f0bf33b882b90358ac3ea9d65683c7ddebdf93fd4c2f2de1b19c5fa0bd9e"],
+      "state": "first-password",
+      "role": "visitor",
+      "fixture": "riverbend-bundled",
+      "viewport": { "width": 390, "height": 750 }
+    }
+  },
+  {
+    "page": "provider-required-action",
+    "mockup": "docs/split-mockups/sign-in/provider/update-password-mobile.png",
+    "digest": "6c67bffcd11e2bf89e027f73b21bb41c507dee1219327b2aa97ffb8744f8a2c7",
+    "approval": "Maintainer approved this exact Phase 1 capture on 2026-12-08 for native rendering of the password-field control seams.",
+    "capture": {
+      "digests": ["16a2fa98b950e1de683087b1866b117f81303df558c48b6a8f3e991f281a4d33"],
+      "state": "update-password",
+      "role": "visitor",
+      "fixture": "riverbend-bundled",
+      "viewport": { "width": 390, "height": 750 }
+    }
+  },
+  {
+    "page": "admin-publications",
+    "mockup": "docs/split-mockups/work/admin/publications/withdraw-external.png",
+    "digest": "90b5cc19d023831840a214796e66775f81f861c49998cbaaa8d5a658199446b5",
+    "approval": "Maintainer approved this exact seven-pixel Phase 1 desktop withdrawal button rendering on 2026-12-08.",
+    "capture": {
+      "digests": ["b1c71afcdcf9014714dc848299e9dad92afe1e1ab75d264d173c81f42fb2a9f4"],
+      "state": "external-withdrawal-review",
+      "role": "operator",
+      "fixture": "riverbend-external-reader",
+      "viewport": { "width": 1440, "height": 879 }
+    }
   }
 ]

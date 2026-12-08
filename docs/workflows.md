@@ -13,6 +13,28 @@
 
 [Interaction targets](#interaction-targets) · [Walkthroughs for review](#walkthroughs-for-review) · [Decisions from the workflow review](#decisions-from-the-workflow-review)
 
+## Repository split workflows for review
+
+These workflows describe the proposed split. The existing signed-in and public workflow references below remain the acceptance baseline while their owning slices are reviewed. [Split ownership and first review packet](split-review.md)
+
+### Manage the organization profile and public reader
+
+An operator with workspace-wide authority administration opens **Administration → Organization settings**. Show the saved cooperative name, Teamseed origin, and where public records are currently read. Edit the name and choose the built-in reader or the configured independent website. Show the destination beside the choice. Operator authority over a single team gives no access to these settings.
+
+Save from the same screen and show the recorded result and current public reader address. Retain the edits and the current saved address if saving fails. Offer a retry with the same request key when the result is unknown. When another operator has saved a newer revision, ask the operator to reload the saved settings before applying their changes. The public name appears on the next eligible workspace and sign-in read. **Done when** the operator can verify the saved settings and open the intended public library.
+
+### Follow a public record and return to the member portal
+
+A visitor opens the current library, a pinned edition, or a public citation. The built-in reader serves Teamseed’s published projection. With a separate website, the same relative record paths resolve on the configured public origin. The website reads the current or exact publication from Teamseed. It displays a public 404 for a hidden or withdrawn edition and a retryable unavailable state for a temporary service failure.
+
+A member follows a portal link into Teamseed. Teamseed verifies the session or resumes an allowlisted record after sign-in. Publishing, withdrawal, and public export recheck the same publication visibility. Saved workspace exports keep the bytes and citations previously recorded. **Done when** an exact citation reaches the same edition and a member deep link resumes the authorized task.
+
+### Establish the cooperative and invite members
+
+A verified founding administrator claims an uninitialized installation using its single-use setup credential. Enter the cooperative name, define chambers, and review the already-ratified bylaws and initial policy, including their source reference. Record them together with the operator and time. Retry the same setup after a lost response and resume an interrupted draft. After completion, the new policy governs regular ballots.
+
+An authorized operator opens Memberships to invite an individual or an organization representative into a selected chamber. The recipient verifies their account and accepts the invitation. The chamber’s admission rule determines whether the operator can approve it or must record a governing decision. A representative gets capacity through separate verified authority. **Done when** the member sees the admitted holding and the next eligible ballot explains their chamber and capacity.
+
 ## What the service must make easy
 
 A visitor can tell what Fractal Synapse does and how to participate. A member can see which version is in force, how to influence the next version, and what their vote applies to. A team can export its governing strategy and cite the approved direction in its project issue tracker. A publisher can expose the authorized public edition of the same record. Agents can export, read, and cite approved knowledge and prepare proposals for human review.

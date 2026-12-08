@@ -4,6 +4,18 @@
 
 Teamseed should feel like a publication a visitor can understand and a reliable record a member can act on. Every decision page should tell a reader which text governs today, what could change, and what the reader can do about it. Every working page should let people and agents trace their work back to the governing document and the objective it serves.
 
+## Phase 1 organization profile design proposal
+
+The maintainer approved the Riverbend Cooperative references for installation-specific identity and reader settings. Use the released Fractal Synapse mockups for the existing website and compatibility profile. [Approved references and gate fixtures](split-review.md#phase-1-image-review)
+
+- **Workspace identity.** Keep the Teamseed mark and workspace navigation. Put the configured organization name in the established workspace label and use it in organization-specific page copy. On compact screens the existing workspace menu and account pattern remain the entry to workspace navigation.
+- **Organization settings.** Add one authorized destination in Administration. Use the workspace shell and Edit and review pattern. Put the organization name and public reader choice together. Label both destinations with the corresponding library address and show the current destination under Public addresses. Distinguish deployment-owned origins from the editable name and reader mode. Use Save settings as the primary action.
+- **Save and recovery states.** Confirm a save in place and update the current reader address. Explain an unavailable external reader beside its disabled choice. A failed save keeps the edit and offers a retry. A stale revision leaves the typed edit visible and offers Review current settings before saving again.
+- **Sign-in and recovery.** Use the configured cooperative name on the generic sign-in shell and on its bundled Keycloak pages. Offer the bundled account path directly and continue through the existing provider screen. Show the optional verified provider when enabled. Keep the compatibility profile’s approved Fractal Synapse and Platfolio presentation.
+- **Public library and publication.** Apply the configured cooperative name to the reusable book library and reader. Keep their filters, contents, status, exact citations, and export mechanics. A separate website owns its public header and footer. Show the canonical public address in publication preview and withdrawal review. Use that same address for open and copy actions and keep the official source link on Teamseed.
+
+The [Phase 1 visual boundary](split-review.md#phase-1-visual-boundary) identifies changed states and approved references that carry forward.
+
 ## Evidence and design decisions
 
 Use the same review sequence as Platfolio. Start with the service journeys, test them in representative screens, then review the UI, API, and MCP as three ways to complete the same work. Teamseed supplies the greenfield comparison for this method. Its visual language and vocabulary come from the cooperative and its documents.

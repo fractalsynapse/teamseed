@@ -17,7 +17,7 @@ test('a late observation pins the historical measure target and remains accessib
   const change = new Date('2026-11-25T14:00:00.000Z');
   const later = new Date('2026-11-27T14:00:00.000Z');
   try {
-    await pool.query("INSERT INTO local_fixture_manifests (workspace_id, manifest) VALUES ($1,'{}')", [workspaceId]);
+    await pool.query("INSERT INTO workspaces (id, name) VALUES ($1, 'Acceptance cooperative')", [workspaceId]);
     await pool.query('INSERT INTO library_cursor_keys (workspace_id) VALUES ($1)', [workspaceId]);
     await pool.query("INSERT INTO governance_books (id, workspace_id, document_type, title, visibility, team_id) VALUES ($1,$2,'strategy','Onboarding','team','test-team')",
       [documentId, workspaceId]);

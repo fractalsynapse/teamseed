@@ -47,6 +47,7 @@ if [ "$mode" = export-recovery ]; then
 fi
 COMPOSE_FILE="$PWD/compose.yaml"
 fixture_dir=
+baseline_image=
 COMPOSE_PROJECT_NAME=$TEAMSEED_AUDIT_PROJECT
 TEAMSEED_PORT=${TEAMSEED_AUDIT_PORT:-14324}
 TEAMSEED_IDENTITY_PORT=${TEAMSEED_AUDIT_IDENTITY_PORT:-18087}
@@ -55,9 +56,17 @@ TEAMSEED_ACCEPTANCE_PROJECT=$TEAMSEED_AUDIT_PROJECT
 TEAMSEED_ACCEPTANCE_ORIGIN=http://127.0.0.1:$TEAMSEED_PORT
 TEAMSEED_ACCEPTANCE_ISSUER=http://127.0.0.1:$TEAMSEED_IDENTITY_PORT/realms/teamseed
 TEAMSEED_ACCEPTANCE_MAIL=http://127.0.0.1:$TEAMSEED_MAIL_PORT
+TEAMSEED_FIXTURE_PROFILE=fractal_synapse
+if [ "$mode" = neutral ] || [ "$mode" = neutral-visual ]; then
+  TEAMSEED_FIXTURE_PROFILE=
+  TEAMSEED_ORGANIZATION_NAME='Riverbend Cooperative'
+  export TEAMSEED_ORGANIZATION_NAME
+else
+  COMPOSE_FILE="$COMPOSE_FILE:$PWD/compose.fractal-synapse.yaml"
+fi
 export TEAMSEED_AUDIT_PROJECT TEAMSEED_PORT TEAMSEED_IDENTITY_PORT TEAMSEED_MAIL_PORT
 export TEAMSEED_ACCEPTANCE_PROJECT TEAMSEED_ACCEPTANCE_ORIGIN TEAMSEED_ACCEPTANCE_ISSUER TEAMSEED_ACCEPTANCE_MAIL
-export COMPOSE_FILE COMPOSE_PROJECT_NAME
+export COMPOSE_FILE COMPOSE_PROJECT_NAME TEAMSEED_FIXTURE_PROFILE
 
 stack() { docker compose -p "$TEAMSEED_AUDIT_PROJECT" "$@"; }
 
@@ -68,6 +77,7 @@ cleanup() {
     docker compose -p "$TEAMSEED_AUDIT_PROJECT-restored" down --volumes --remove-orphans || result=1
   fi
   stack down --volumes --remove-orphans || result=1
+  if [ -n "$baseline_image" ]; then docker image rm "$baseline_image" || result=1; fi
   if [ -n "$fixture_dir" ]; then
     rm -f "$fixture_dir/compose.json" "$fixture_dir/profile-names.json" "$fixture_dir/profile-names.next" \
       "$fixture_dir/reference-time.txt" "$fixture_dir/reference-time.next"
@@ -80,7 +90,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
 
-if [ "$mode" = visual ]; then
+if [ "$mode" = visual ] || [ "$mode" = neutral-visual ]; then
   mkdir -p .teamseed
   fixture_dir=$(mktemp -d "$PWD/.teamseed/audit-fixtures.XXXXXX")
   chmod 755 "$fixture_dir"
@@ -114,6 +124,17 @@ case "$mode" in
     ;;
   export-recovery)
     sh tests/acceptance/export-recovery.sh
+    ;;
+  phase-1-upgrade)
+    image=$TEAMSEED_AUDIT_PROJECT:phase-1-baseline
+    git archive c30e6c759860bc5a48fae444aeb08d3510f62d31 | docker build --tag "$image" -
+    baseline_image=$image
+    TEAMSEED_UPGRADE_BASELINE_IMAGE=$baseline_image node --test tests/acceptance/profile-upgrade.test.ts
+    ;;
+  neutral|neutral-visual)
+    shift
+    stack up --wait --wait-timeout 150
+    if [ "$#" -gt 0 ]; then "$@"; else node --test tests/acceptance/neutral-installation.test.ts; fi
     ;;
   *)
     stack up --wait --wait-timeout 150

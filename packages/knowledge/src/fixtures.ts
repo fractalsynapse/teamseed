@@ -23,8 +23,6 @@ export function supplierFixture(): SupplierFixture {
 export async function seedSupplierBooks(client: PoolClient, fixture: SupplierFixture) {
   const { objective, goal, strategy, votingPolicy } = fixture.documents;
   const strategyVersion = strategy.governingEdition;
-  await client.query('INSERT INTO library_cursor_keys (workspace_id) VALUES ($1) ON CONFLICT (workspace_id) DO NOTHING', [fixture.workspace]);
-
   async function seed(book: { id: string; title: string; teamId?: string }, version: { id: string; number: number; effectiveAt: string; parentVersionId?: string },
     type: DocumentType, data: Omit<EditionContent, 'title' | 'measureTargets'> & { measureTargets?: EditionContent['measureTargets'] }) {
     const content: EditionContent = { title: book.title, measureTargets: [], ...data };

@@ -20,6 +20,10 @@ const sections = [
   { title: 'Audit', id: 'admin-audit', capability: 'audit:read', caption: 'Trace administrative and governance actions to their records.' },
 ];
 const visible = sections.filter((section) => account.capabilities.includes(section.capability));
+if (account.capabilities.includes('authority:admin')) {
+  const settings = await fetchOperation(Astro.request, 'getOrganizationSettings').catch(() => undefined);
+  if (settings?.ok) visible.push({ title: 'Organization settings', id: 'admin-organization', capability: 'authority:admin', caption: 'Set the cooperative name and public reader.' });
+}
 if (!visible.length) return Astro.rewrite('/404');
 let pending: Awaited<ReturnType<typeof listMemberships>>['items'][number] | undefined;
 if (account.capabilities.includes('membership:admin')) {
@@ -31,17 +35,17 @@ if (account.capabilities.includes('membership:admin')) {
   }
 }
 ---
-<WorkspaceLayout title="Administration" displayName={account.displayName} capabilities={account.capabilities}>
+<WorkspaceLayout title="Administration" profileLayout displayName={account.displayName} capabilities={account.capabilities}>
   <h1 class="admin-index-title">Administration</h1>
   <p class="summary">Manage memberships, access, and governance operations.</p>
   {pending && <div class="admission-priority">
-    <ParticipationPriority title="Investor admission to review" path={sitePath('admin-member', { membershipId: pending.id })} action="Review membership" layout="callout" arrow>
+    <ParticipationPriority title="Investor admission to review" path={sitePath('admin-member', { membershipId: pending.id })} action="Review membership" layout="directory" arrow>
       <p>{pending.holderDisplayName} · Pending admission</p>
     </ParticipationPriority>
   </div>}
   <nav aria-label="Cooperative administration">
     <ul>{visible.map(({ title, id, caption }) => <li>
-      <h2><a href={sitePath(id)}>{title} <span aria-hidden="true">→</span></a></h2>
+      <h2><a href={sitePath(id)} aria-label={title}>{title + ' →'}</a></h2>
       <p>{caption}</p>
       {id === 'admin-publications' && <a class="publication-management" href={`${sitePath(id)}?manage=1`}>Manage publication records</a>}
     </li>)}</ul>
@@ -49,17 +53,17 @@ if (account.capabilities.includes('membership:admin')) {
 </WorkspaceLayout>
 
 <style>
-  .summary { margin: 8px 0 17px; color: var(--secondary); font-size: 16px; }
-  .admission-priority { margin-bottom: 15px; }
-  ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 25px; margin: 0; padding: 7px 0 0; list-style: none; }
-  li { border-top: 1px solid var(--divider); padding: 10px 2px 8px; }
-  h2 { margin: 0; font-size: clamp(20px, 2vw, 25px); font-weight: 650; letter-spacing: -.038em; }
-  li a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 650; text-underline-offset: 4px; }
-  li p { margin: 0; color: var(--secondary); font-size: 14px; }
-  .publication-management { font-size: 14px; }
-  @media (max-width: 1010px) { ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @media (max-width: 760px) { .summary { margin-bottom: 13px; font-size: 15px; } }
-  @media (max-width: 600px) {
-    ul { grid-template-columns: minmax(0, 1fr); }
+  .admin-index-title { margin: 0; font-size: clamp(36px, 4.2vw, 60px); font-weight: 700; line-height: 1.12; letter-spacing: -.038em; }
+  .summary { margin: 9px 0 0; color: var(--secondary); font-size: 16px; }
+  .admission-priority { margin-top: 18px; }
+  ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin: 22px 0 0; padding: 0; list-style: none; }
+  li { border-top: 1px solid var(--divider); padding: 17px 2px 6px; }
+  h2 { margin: 0; font-size: 23px; line-height: 1.12; font-weight: 700; letter-spacing: -.038em; }
+  li a { font-weight: 650; text-underline-offset: 4px; }
+  li p { margin: 6px 0 0; color: var(--secondary); font-size: 14px; }
+  @media (min-width: 761px) and (max-width: 1010px) { ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 760px) {
+    ul { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    li { padding: 12px 2px 5px; }
   }
 </style>

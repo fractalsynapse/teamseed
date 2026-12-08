@@ -1,14 +1,17 @@
 ---
 interface Props {
   state?: string; regionLabel?: string; title: string; path: string; action: string; arrow?: boolean; sideAction?: boolean;
-  tone?: 'positive' | 'attention' | 'neutral'; layout?: 'ballot' | 'callout';
+  tone?: 'positive' | 'attention' | 'neutral'; layout?: 'ballot' | 'callout' | 'directory';
   outline?: boolean;
 }
 const { state, regionLabel, title, path, action, arrow, sideAction, layout, outline, tone = 'positive' } = Astro.props;
+const inlineArrow = layout === 'directory' && arrow;
 ---
 <section class:list={['participation-priority', tone, layout, { 'side-action': sideAction }]} aria-label={regionLabel ?? state ?? title}>
   <div>{state && <p class="priority-state">{state}</p>}<h2><slot name="heading">{title}</slot></h2><slot /></div>
-  <a href={path} class:list={[outline || tone === 'neutral' ? 'secondary-action' : 'primary-action', { 'editorial-button': layout }]}>{action}{arrow && <span aria-hidden="true">→</span>}</a>
+  <a href={path} aria-label={inlineArrow ? action : undefined} class:list={[outline || tone === 'neutral' ? 'secondary-action' : 'primary-action', { 'editorial-button': layout }]}>
+    {inlineArrow ? action + ' →' : action}{arrow && !inlineArrow && <span aria-hidden="true">→</span>}
+  </a>
 </section>
 
 <style>
@@ -29,6 +32,10 @@ const { state, regionLabel, title, path, action, arrow, sideAction, layout, outl
   .callout h2 { font-size: clamp(22px, 2vw, 28px); }
   .callout :global(p) { margin-top: 6px; }
   .editorial-button span { margin-inline-start: 0; }
+  .directory { padding: 16px 19px; border-radius: 6px; gap: 14px; }
+  .directory h2 { margin: 0; font-size: 26px; font-weight: 700; line-height: 1.12; letter-spacing: -.038em; }
+  .directory :global(p) { margin-top: 3px; font-size: 15px; line-height: inherit; }
+  .directory .editorial-button { gap: 4px; min-height: 44px; padding: 8px 16px; font-weight: 680; line-height: 1.55; }
   @media (min-width: 921px) {
     .side-action { flex-wrap: nowrap; }
     .side-action > div { min-width: 0; flex: 1; }
@@ -44,5 +51,8 @@ const { state, regionLabel, title, path, action, arrow, sideAction, layout, outl
     .callout { flex-wrap: wrap; }
     .callout h2 { font-size: 22px; }
     .callout :global(p) { line-height: inherit; }
+    .directory { flex-direction: column; align-items: start; padding: 13px 15px; }
+    .directory h2 { font-size: 22px; }
+    .directory :global(p) { line-height: inherit; }
   }
 </style>

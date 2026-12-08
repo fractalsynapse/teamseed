@@ -27,7 +27,7 @@ test('proposal privacy precedes paging, a competing revision loses, and a stale 
     return (result as { id: string }).id;
   };
   try {
-    await pool.query("INSERT INTO local_fixture_manifests (workspace_id, manifest) VALUES ($1, '{}'::jsonb)", [workspaceId]);
+    await pool.query("INSERT INTO workspaces (id, name) VALUES ($1, 'Acceptance cooperative')", [workspaceId]);
     await pool.query('INSERT INTO library_cursor_keys (workspace_id) VALUES ($1)', [workspaceId]);
     const { id: documentId } = await createBook(pool, author, { title: 'Guide', type: 'guide' }, randomUUID());
     const version = await createVersion(documentId, 'First version');

@@ -17,7 +17,7 @@ test('queued notices survive failure, project once, and remain scoped on reads a
     capabilities: ['account:read', 'account:write', 'audit:read', 'knowledge:read', 'progress:read', 'progress:update'] };
   const other = { ...actor, id: 'other', teamIds: [] };
   try {
-    await pool.query("INSERT INTO local_fixture_manifests (workspace_id, manifest) VALUES ($1,'{}')", [workspaceId]);
+    await pool.query("INSERT INTO workspaces (id, name) VALUES ($1, 'Acceptance cooperative')", [workspaceId]);
     await pool.query('INSERT INTO library_cursor_keys (workspace_id) VALUES ($1)', [workspaceId]);
     await pool.query(`INSERT INTO governance_books (id, workspace_id, document_type, title, visibility, team_id)
       VALUES ($1,$2,'goal','Reporting goal','team','reporting-team')`, [documentId, workspaceId]);

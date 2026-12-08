@@ -2,6 +2,24 @@
 
 Track implementation against the [phased plan](plan.md). Each task ID matches a plan item with its acceptance detail. Use the [design index](design-index.md) to find the workflow, pages, mockups, and bindings under test. Use the [contract lock](contract-lock.json) to identify the approved baseline for the work.
 
+## Repository split goal
+
+The split uses Teamseed’s original checkout and the separate Fractal Synapse website checkout. Compare both surfaces with the released `c30e6c7` tree. [Scope and ownership](split-review.md)
+
+- [x] **Split phase 0** Pin the baseline, review ownership, and inventory workflows, interfaces, and artwork.
+- [x] **Split phase 1 review packet** Draft and validate the design, workflow, exact sitemap, OpenAPI, MCP patch, and the affected mockups for the organization profile and reader mode. [Phase 1 review](split-review.md#phase-1-contract-review)
+- [x] **Split phase 1 proposal approval** The maintainer approved the review packet, artwork, and exact contract patch. Applied the patch in the contract-only candidate `43471f2`. [Candidate evidence](split-review.md#phase-1-candidate-revision)
+- [x] **Split phase 1 contract lock** The maintainer approved exact revision `43471f2a355bed5d5fdc08328a8b1c7e69c48ba4`. Recorded and verified the lock in `4995b16`. [Effective lock](contract-lock.json)
+- [x] **Split phase 1 migration and functional checks** Rehearse the released-data upgrade. Verify the preserved publication IDs, bundled and Platfolio sign-in, canonical addresses, saved export bytes, and workspace-scoped settings authority. [Migration and single-stack evidence](split-profile-migration.md#phase-1-implementation-evidence)
+- [x] **Split phase 1 visual gate** Closed all 40 Phase 1 references across the neutral, external-reader, and Fractal Synapse profiles. The gate recorded 25 exact matches and 15 maintainer-approved exact captures. The affected released readers and publication workflows also passed their existing gates. [Page and role matrix](split-review.md#phase-1-image-review) · [Verification evidence](split-profile-migration.md#phase-1-implementation-evidence)
+- [ ] **Split phase 2** Review and implement custom chambers and configurable individual and organization admission. Verify pinned historical labels and existing Fractal Synapse membership.
+- [ ] **Split phase 3** Review and implement verified founding setup, recorded ratification, first member invitation, and first regular ballot.
+- [ ] **Split phase 4** Extract the website, preserve its approved artwork, connect public reads and streaming export, and verify inquiry and portal handoffs.
+- [ ] **Split phase 5** Run fresh and migrated release acceptance, browser and visual checks, live HTTP and MCP checks, package tests, and recovery in the single-stack audit.
+- [ ] **Split phase 6** Verify both pinned releases and remove superseded corporate application code after the replacement passes. Record migration and rollback evidence.
+
+This checklist follows the repository split plan. The original implementation milestones below remain the audit trail for the combined release.
+
 ## Resume here
 
 | Field | Current state |

@@ -3,12 +3,23 @@ import { execFile, execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { promisify } from 'node:util';
-import { chromium } from '@playwright/test';
+import { chromium, type Page } from '@playwright/test';
+import { apiEndpoint } from '../../apps/web/src/api-client.ts';
 import { signIn } from './browser/sign-in.ts';
 import { origin, sandboxMcpClient, sandboxToken } from './live-clients.ts';
 
 const project = process.env.TEAMSEED_ACCEPTANCE_EXPORT_PROJECT;
 const run = promisify(execFile);
+
+async function linkedAccount(page: Page, expectedProvider: 'teamseed' | 'platfolio') {
+  const response = await page.request.get(apiEndpoint('getSession'));
+  assert.equal(response.status(), 200);
+  const { participantId, identities, sessionIdentityId, memberships, membershipParticipation } = await response.json();
+  assert.ok(participantId && sessionIdentityId);
+  const identity = identities.find(({ id }: { id: string }) => id === sessionIdentityId);
+  assert.equal(identity?.provider, expectedProvider);
+  return { participantId, identity, memberships, membershipParticipation };
+}
 
 test('a saved pack survives a new governing edition, restart, and restoration', { skip: !project }, async () => {
   assert.match(project!, /^teamseed-audit-\d+$/);
@@ -78,7 +89,7 @@ test('a saved pack survives a new governing edition, restart, and restoration', 
   assert.deepEqual(await (await read(first.exportId)).json(), before);
 });
 
-test('a disposable Compose restore keeps the realm, exact citations, replay, and exported bytes', { skip: !project }, async () => {
+test('a disposable Compose restore keeps both sign-in methods, exact citations, and saved exports', { skip: !project }, async () => {
   assert.match(project!, /^teamseed-audit-\d+$/);
   const restored = `${project}-restored`;
   const compose = (name: string, args: string[], input?: Buffer) => execFileSync('docker', ['compose', '-p', name, ...args], {
@@ -97,6 +108,10 @@ test('a disposable Compose restore keeps the realm, exact citations, replay, and
   const packResponse = await post('/api/v1/knowledge-exports', packKey, packInput);
   assert.equal(packResponse.status, 201);
   const pack = await packResponse.json();
+  const streamPack = (headers: Record<string, string>) => fetch(new URL(pack.downloadPath, origin), { headers });
+  const initialStream = await streamPack(authorization);
+  assert.equal(initialStream.status, 200);
+  const initialBytes = Buffer.from(await initialStream.arrayBuffer());
   const observationKey = randomUUID(), observationInput = { observedAt: '2026-11-28T13:00:00.000000042Z', value: '12', evidence: [] };
   const observationPath = `/api/v1/measures/${measureId}/observations`;
   const observationResponse = await post(observationPath, observationKey, observationInput);
@@ -104,9 +119,12 @@ test('a disposable Compose restore keeps the realm, exact citations, replay, and
   const observation = await observationResponse.json();
 
   const browser = await chromium.launch();
+  let bundledAccount: Awaited<ReturnType<typeof linkedAccount>>;
+  let brokeredAccount: Awaited<ReturnType<typeof linkedAccount>>;
   try {
     const operator = await browser.newPage({ baseURL: origin.href });
     await signIn(operator, '/work/account', 'operator');
+    bundledAccount = await linkedAccount(operator, 'teamseed');
     const csrf = await operator.locator('input[name="csrf"]').inputValue();
     const headers = () => ({ 'Idempotency-Key': randomUUID(), 'X-CSRF-Token': csrf });
     const prepared = await operator.request.post('/api/v1/publication-previews', { headers: headers(),
@@ -117,6 +135,13 @@ test('a disposable Compose restore keeps the realm, exact citations, replay, and
     const recorded = await operator.request.post(`/api/v1/publication-previews/${preview.id}/publish`, { headers: headers(),
       data: { digest: preview.digest } });
     assert.equal(recorded.status(), 201);
+    const supplier = await browser.newPage({ baseURL: origin.href });
+    await signIn(supplier, '/work/account/membership', 'supplier');
+    brokeredAccount = await linkedAccount(supplier, 'platfolio');
+    const holding = brokeredAccount.memberships.find(({ organizationId }: { organizationId: string }) => organizationId === 'org_fixture_supplier');
+    assert.equal(holding?.class, 'supplier');
+    assert.ok(brokeredAccount.membershipParticipation.some(({ membershipId, capacity }: { membershipId: string; capacity: string }) =>
+      membershipId === holding.id && capacity === 'authorized_representative'));
   } finally { await browser.close(); }
 
   const published = await fetch(new URL(publicPath, origin));
@@ -138,6 +163,15 @@ test('a disposable Compose restore keeps the realm, exact citations, replay, and
     await composeAsync(restored, ['up', '--wait', '--wait-timeout', '120']);
 
     assert.equal((await fetch(new URL('/readyz', origin))).status, 200);
+    const restoredBrowser = await chromium.launch();
+    try {
+      const operator = await restoredBrowser.newPage({ baseURL: origin.href });
+      await signIn(operator, '/work/account', 'operator');
+      assert.deepEqual(await linkedAccount(operator, 'teamseed'), bundledAccount);
+      const supplier = await restoredBrowser.newPage({ baseURL: origin.href });
+      await signIn(supplier, '/work/account/membership', 'supplier');
+      assert.deepEqual(await linkedAccount(supplier, 'platfolio'), brokeredAccount);
+    } finally { await restoredBrowser.close(); }
     assert.deepEqual(await (await post('/api/v1/knowledge-exports', packKey, packInput)).json(), pack);
     assert.deepEqual(await (await post(observationPath, observationKey, observationInput)).json(), observation);
     const exact = `${observationPath}/${observation.id}`;
@@ -146,9 +180,11 @@ test('a disposable Compose restore keeps the realm, exact citations, replay, and
     const headers = { Authorization: `Bearer ${currentToken}` };
     assert.deepEqual(await (await fetch(new URL(exact, origin), { headers })).json(), observation);
     assert.deepEqual(await (await fetch(new URL(publicPath, origin))).json(), publicEdition);
-    const stream = await fetch(new URL(pack.downloadPath, origin), { headers });
+    const stream = await streamPack(headers);
     assert.equal(stream.status, 200);
+    assert.equal(stream.headers.get('content-disposition'), `attachment; filename="${pack.filename}"`);
     const buffer = Buffer.from(await stream.arrayBuffer());
+    assert.deepEqual(buffer, initialBytes);
     assert.equal(createHash('sha256').update(buffer).digest('hex'), pack.sha256);
 
     const { client, transport } = sandboxMcpClient(await sandboxToken('mcp'));

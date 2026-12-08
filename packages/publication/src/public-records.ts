@@ -1,44 +1,28 @@
 import type { Pool } from 'pg';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
 import { listCursor } from '../../knowledge/src/cursors.ts';
-import { corporateSummary, objectives } from './corporate.ts';
-import { publicationSnapshot, publicEditionPaths, sourceTarget, type PublishedEntry, type PublicBook, type PublicEditionRef } from './editions.ts';
+import { publicationSnapshot, type PublishedEntry, type PublicBook, type PublicEditionRef } from './editions.ts';
 import { publicShelves } from './shelves.ts';
 
 type Executor = Pick<Pool, 'query'>;
-const publishedAt = '2026-11-10T12:00:00.000Z';
-
-function localPublicBook(book: { slug: string; version: string; editionNumber: number; title: string; summary: string; type: 'objective' | 'purpose'; text: string }): PublishedEntry {
-  const { slug, version, editionNumber, title, summary, type, text } = book;
-  return {
-    id: version, publishedAt, withdrawn: false, targets: [],
-    source: { kind: 'document', documentId: version, versionId: version },
-    edition: { kind: 'document', slug, versionId: version, editionNumber, title, summary, documentType: type,
-      ...publicEditionPaths(slug, version), bodyMarkdown: text },
-  };
-}
-
-const purpose = localPublicBook({ slug: 'purpose', version: 'ver_public_purpose_1', editionNumber: 1, type: 'purpose',
-  title: 'Why we exist', summary: corporateSummary, text: `## Purpose\n\n${corporateSummary}` });
-const localRecords = [purpose, ...objectives.map((item) => ({
-  ...localPublicBook({ ...item, type: 'objective', text: `## Public benefit objective\n\n${item.summary}\n\n## How we work toward it\n\n${item.explanation}` }),
-  parent: sourceTarget(purpose.source),
-}))];
-export const reservedPublicSlugs = new Set(localRecords.map(({ edition }) => edition.slug));
 
 export async function readPublicSnapshot(db: Executor, workspace: string, includeBodyForSlug?: string) {
   const { rows } = await db.query<{ id: string; payload: PublishedEntry; created_at: Date; withdrawn_at: Date | null }>(
     `SELECT id, CASE WHEN slug = $2 AND withdrawn_at IS NULL THEN payload ELSE payload #- '{edition,bodyMarkdown}' END AS payload,
-      created_at, withdrawn_at FROM publications WHERE workspace_id = $1 ORDER BY publication_sequence DESC`, [workspace, includeBodyForSlug ?? null]);
-  return publicationSnapshot([
-    ...rows.map((row) => ({ ...row.payload, id: row.id, publishedAt: row.created_at.toISOString(), withdrawn: row.withdrawn_at !== null })),
-    ...localRecords,
-  ]);
+      created_at, withdrawn_at FROM (
+        SELECT id, slug, payload, created_at, withdrawn_at, publication_sequence AS sequence
+          FROM publications WHERE workspace_id = $1
+        UNION ALL
+        SELECT id, slug, payload, published_at, NULL::timestamptz, NULL::bigint
+          FROM imported_public_editions WHERE workspace_id = $1
+      ) records ORDER BY sequence DESC NULLS LAST, id`, [workspace, includeBodyForSlug ?? null]);
+  return publicationSnapshot(rows.map((row) => ({ ...row.payload, id: row.id, publishedAt: row.created_at.toISOString(), withdrawn: row.withdrawn_at !== null })));
 }
 
 export async function readPublishedBody(db: Executor, workspace: string, id: string) {
   const { rows: [row] } = await db.query<{ body: string | null }>(
-    "SELECT payload #>> '{edition,bodyMarkdown}' AS body FROM publications WHERE workspace_id = $1 AND id = $2 AND withdrawn_at IS NULL",
+    `SELECT payload #>> '{edition,bodyMarkdown}' AS body FROM publications WHERE workspace_id = $1 AND id = $2 AND withdrawn_at IS NULL
+     UNION ALL SELECT payload #>> '{edition,bodyMarkdown}' FROM imported_public_editions WHERE workspace_id = $1 AND id = $2`,
     [workspace, id]);
   if (typeof row?.body !== 'string') throw new Error('Published edition text is missing.');
   return row.body;

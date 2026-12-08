@@ -2,9 +2,9 @@ import { expect } from '@playwright/test';
 import { sql } from '../db.mjs';
 import { showThreeUnread } from '../notice-count-fixture.mjs';
 import { withProfileNames } from '../profile-names.ts';
-import { paintWorkspaceAtReferenceWidths, verify } from './screen.mjs';
+import { verify } from './screen.mjs';
 
-const dir = 'docs/mockups/work/admin';
+const dir = 'docs/split-mockups/work/admin';
 const path = '/work/admin';
 const pending = 'parity_admin_oldest';
 const newer = 'parity_admin_newer';
@@ -25,13 +25,14 @@ function restorePending() {
 }
 
 await withProfileNames({ 'governance-operator': 'Jordan Rivera', 'visual-admin-maya': 'Maya Ortiz' }, () => verify({
-  slug: 'administration', variant: 'catalog', desktopChromium: true, partialRaster: false, mobileHeight: 1300,
+  slug: 'administration', variant: 'fractal-synapse-profile', desktopContext: true, mobileHeight: 1300,
   cases: [
-    { state: 'pending-admissions', role: 'operator', path, mockup: { 1440: dir + '/index.png', 390: dir + '/mobile.png' },
-      viewportCapture: true, prepareImage: paintWorkspaceAtReferenceWidths, async check(page) {
+    { state: 'pending-admissions', role: 'operator', path, mockup: { 1440: dir + '/fractal-synapse.png', 390: dir + '/fractal-synapse-mobile.png' },
+      viewportCapture: true, async check(page) {
         await expect(eligible(page)).toContainText('Maya Ortiz · Pending admission');
         await expect(eligible(page).getByRole('link', { name: 'Review membership' })).toHaveAttribute('href', path + '/memberships/' + pending);
-        await expect(destinations(page).getByRole('listitem')).toHaveCount(6);
+        await expect(destinations(page).getByRole('listitem')).toHaveCount(7);
+        await expect(destinations(page).getByRole('link', { name: 'Organization settings' })).toHaveAttribute('href', path + '/organization');
         await expect(destinations(page).getByRole('link', { name: 'Publications', exact: true })).toHaveAttribute('href', path + '/publications');
         await expect(destinations(page).getByRole('link', { name: 'Manage publication records' })).toHaveAttribute('href', path + '/publications?manage=1');
       }, async after(page) {
@@ -48,7 +49,7 @@ await withProfileNames({ 'governance-operator': 'Jordan Rivera', 'visual-admin-m
       sql("UPDATE memberships SET state='declined' WHERE class='investor' AND state='pending'");
     }, async check(page) {
       await expect(eligible(page)).toHaveCount(0);
-      await expect(destinations(page).getByRole('listitem')).toHaveCount(6);
+      await expect(destinations(page).getByRole('listitem')).toHaveCount(7);
     }, after: restorePending },
     ...['employee', 'applicant'].map(role => ({ state: 'unauthorized', role, path, status: 404, async check(page) {
       await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();

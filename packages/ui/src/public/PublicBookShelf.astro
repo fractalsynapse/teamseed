@@ -3,10 +3,10 @@ import type { PublicBooks } from '../../../publication/src/public-records.ts';
 import { publicEditionLabel, publicTypeLabel } from './public-record-labels.ts';
 
 type Card = PublicBooks['items'][number];
-interface Props { title: string; books: Card[] }
-const { title, books } = Astro.props;
+interface Props { title: string; books: Card[]; compactReader?: boolean }
+const { title, books, compactReader } = Astro.props;
 ---
-{books.length > 0 && <section class="book-shelf" aria-label={title}>
+{books.length > 0 && <section class:list={['book-shelf', { 'compact-reader-shelf': compactReader }]} aria-label={title}>
   <h2>{title}</h2>
   <ul class="book-grid" role="list">
     {books.map((book) => <li><article class:list={['book-card', book.documentType ?? 'decision']}>
@@ -52,6 +52,16 @@ const { title, books } = Astro.props;
   }
   .book-parent span { color: var(--secondary); font-weight: 600; }
   .book-parent a { display: inline-flex; align-items: center; min-height: 44px; max-width: 100%; font-weight: 650; text-underline-offset: 4px; overflow-wrap: anywhere; }
+  .compact-reader-shelf { margin-top: 22px; padding: 18px 0 0; }
+  .compact-reader-shelf h2 { margin: 0 0 10px; font-size: clamp(23px, 2.2vw, 31px); line-height: 1.12; font-weight: 700; }
+  .compact-reader-shelf .book-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); }
+  .compact-reader-shelf .book-card { max-width: 365px; border-width: 0 0 0 5px; border-radius: 6px; color: var(--primary); }
+  .compact-reader-shelf .bylaw { --book-color: #1e3d30; --book-spine: #98bda5; --book-label: var(--surface); color: var(--surface); }
+  .compact-reader-shelf .book-card-head { display: block; min-height: 0; padding: 14px 16px; }
+  .compact-reader-shelf .book-card-head h3 { margin: 4px 0 0; max-width: none; font-size: 23px; line-height: 1.12; font-weight: 700; }
+  .compact-reader-shelf .book-kind { font-size: smaller; }
+  .compact-reader-shelf :is(.book-kind, .exact-edition) { color: inherit; font-weight: 650; }
+  .compact-reader-shelf .exact-edition { display: block; font-size: 15px; margin-top: 4px; }
   @media (max-width: 1100px) { .book-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   @media (max-width: 900px) { .book-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 680px) {

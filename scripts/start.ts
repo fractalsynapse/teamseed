@@ -10,10 +10,10 @@ import { localSignInGateway } from '../apps/web/src/local-sign-in.ts';
 import { accountPlugin } from '../packages/access/src/account-plugin.ts';
 import { createBrowserSessions } from '../packages/access/src/browser-sessions.ts';
 import { createLocalIdentity } from '../packages/access/src/local-identity.ts';
+import { bundledIdentityBrand } from '../packages/access/src/bundled-identity-brand.ts';
 import { createSandboxPrincipals, type SandboxPrincipals } from '../packages/access/src/principal.ts';
 import { loadContracts } from '../packages/contracts/src/approved.ts';
 import { knowledgePlugin } from '../packages/knowledge/src/plugin.ts';
-import { supplierFixture } from '../packages/knowledge/src/fixtures.ts';
 import { publicSitePlugin } from '../packages/publication/src/plugin.ts';
 import { progressPlugin } from '../packages/progress/src/plugin.ts';
 import { inquiryPlugin } from '../packages/inquiries/src/plugin.ts';
@@ -21,6 +21,7 @@ import { governancePlugin } from '../packages/governance/src/plugin.ts';
 import { authorizeDraftReview } from '../packages/governance/src/draft-review.ts';
 import type { AuthorizeDraftReview } from '../packages/knowledge/src/draft-review.ts';
 import { readLocalConfig, type LocalConfig } from '../packages/runtime/src/local-config.ts';
+import { loadInstallation, type Installation } from '../packages/runtime/src/installation.ts';
 import { workspacePlugin } from '../packages/workspace/src/plugin.ts';
 import { membershipPlugin } from '../packages/access/src/membership/plugin.ts';
 import { createMounts, requireServices, type GatewayMounts } from '../packages/runtime/src/mounts.ts';
@@ -34,6 +35,7 @@ declare module 'cordis' {
     teamseedOperations: Operations;
     teamseedPrincipals: SandboxPrincipals;
     teamseedAuthorizeDraftReview: AuthorizeDraftReview;
+    teamseedInstallation: Installation;
   }
 }
 
@@ -42,23 +44,23 @@ const localServices = {
     const identity = createLocalIdentity(config);
     const mounts = createMounts();
     const pool = createPool();
-    const workspaceId = supplierFixture().workspace;
     ctx.effect(() => () => pool.end());
 
     async function checkDependencies() {
-      const [, result] = await Promise.all([
+      const [, installation] = await Promise.all([
         identity.checkDiscovery(),
-        pool.query('SELECT 1 FROM local_fixture_manifests WHERE workspace_id = $1', [workspaceId]),
+        loadInstallation(pool, config),
       ]);
-      if (!result.rows[0]) throw new Error('The local fixture manifest is missing.');
+      return installation;
     }
 
-    await checkDependencies();
+    const installation = await checkDependencies();
     ctx.provide('teamseedMounts', mounts);
     ctx.provide('teamseedPool', pool);
     ctx.provide('teamseedOperations', createOperations(loadContracts()));
     ctx.provide('teamseedAuthorizeDraftReview', authorizeDraftReview);
-    ctx.provide('teamseedPrincipals', createSandboxPrincipals(config, identity, createBrowserSessions(pool), workspaceId, pool));
+    ctx.provide('teamseedInstallation', installation);
+    ctx.provide('teamseedPrincipals', createSandboxPrincipals(config, identity, createBrowserSessions(pool), installation.workspaceId, pool));
     ctx.effect(() => mounts.register('/readyz', async (request) => {
       if (new URL(request.url).pathname !== '/readyz') return new Response(null, { status: 404 });
       try {
@@ -76,7 +78,7 @@ const root = new Context();
 
 try {
   await root.use(localServices, config);
-  for (const feature of [knowledgePlugin, accountPlugin, workspacePlugin, membershipPlugin, governancePlugin, progressPlugin]) {
+  for (const feature of [bundledIdentityBrand, knowledgePlugin, accountPlugin, workspacePlugin, membershipPlugin, governancePlugin, progressPlugin]) {
     requireServices(root, feature.inject);
     await root.use(feature, config);
   }

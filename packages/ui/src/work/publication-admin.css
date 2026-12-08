@@ -32,3 +32,27 @@
   .publication-admin .publication-review { padding: 16px 15px; }
   .publication-admin .publication-facts { gap: 10px 12px; }
 }
+.profile-withdrawal .book-context { margin: 9px 0 16px; font-size: 16px; }
+.profile-withdrawal .publication-admin { margin-top: 0; }
+.profile-withdrawal .withdraw-review { display: grid; grid-template-columns: minmax(0, 1fr); gap: 15px; }
+.profile-withdrawal .withdraw-review .publication-review { grid-area: auto; padding: 21px 22px; border-radius: 9px; }
+.profile-withdrawal .withdraw-review h2 { margin: 0; font-size: clamp(23px, 2.2vw, 31px); font-weight: 700; line-height: 1.12; letter-spacing: -.038em; }
+.profile-withdrawal .publication-facts { margin: 12px 0 16px; padding: 0; gap: 0 16px; border: 0; }
+.profile-withdrawal .publication-facts > div { padding-top: 10px; border-top: 1px solid var(--divider); }
+.profile-withdrawal .publication-facts dt { font-size: 13px; font-weight: 650; }
+.profile-withdrawal .publication-facts dd { margin-top: 3px; font-size: 14px; font-weight: 700; }
+.profile-withdrawal .withdrawn-address { margin: 0; color: var(--text); font-size: 14px; font-weight: 400; }
+.profile-withdrawal .withdrawal-form-panel > p { margin: 9px 0 0; font-size: 16px; }
+.profile-withdrawal .publication-form { margin: 17px 0 0; gap: 17px; }
+.profile-withdrawal .publication-form label { gap: 5px; font-size: 14px; font-weight: 650; }
+.profile-withdrawal .publication-form textarea { min-height: 88px; padding: 8px 11px; font: inherit; }
+.profile-withdrawal .withdraw-action {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px;
+  padding: 8px 16px; border-radius: 6px; font-weight: 680; line-height: 1.55;
+}
+.profile-withdrawal .publication-actions { gap: 8px 14px; }
+.profile-withdrawal .publication-actions a:not(.editorial-button) { display: inline; min-height: 0; font-size: 15px; }
+@media (max-width: 760px) {
+  .profile-withdrawal .withdraw-review .publication-review { padding: 16px 15px; }
+}
+.publication-view:not(.profile-withdrawal) { display: contents; }

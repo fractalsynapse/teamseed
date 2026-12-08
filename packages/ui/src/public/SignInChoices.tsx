@@ -1,8 +1,8 @@
 import { useRef, useState, type MouseEvent } from 'react';
 
-export function SignInChoices({ signInPath, resume, intent, endpoint, csrf, platfolio, showCaptions }: {
+export function SignInChoices({ signInPath, resume, intent, endpoint, csrf, platfolio, showCaptions, fullWidth }: {
   signInPath: string; resume?: string; intent?: { routeId: string; params: Record<string, string> }; endpoint: string;
-  csrf: string; platfolio: boolean; showCaptions: boolean;
+  csrf: string; platfolio: boolean; showCaptions: boolean; fullWidth?: boolean;
 }) {
   const key = useRef<string | null>(null);
   const [error, setError] = useState('');
@@ -34,9 +34,11 @@ export function SignInChoices({ signInPath, resume, intent, endpoint, csrf, plat
   }
 
   return <>
-    <div className={showCaptions ? 'auth-options' : 'auth-options auth-options-compact'}>{choices.map(({ id, label, caption }, index) => <div className="auth-option" key={id}>
+    <div className={showCaptions || fullWidth ? 'auth-options' : 'auth-options auth-options-compact'}>{choices.map(({ id, label, caption }, index) => <div className="auth-option" key={id}>
       <a className={`editorial-button ${index === 0 ? 'primary-action' : 'secondary-action'}`} href={`${signInPath}?${new URLSearchParams({ provider: id, ...(resume ? { continue: resume } : {}) })}`}
-        onClick={(event) => void continueTo(event, id)} aria-disabled={busy} aria-describedby={showCaptions ? `sign-in-option-${id}` : undefined}>{label}<span aria-hidden="true">→</span></a>
+        onClick={(event) => void continueTo(event, id)} aria-disabled={busy} aria-describedby={showCaptions ? `sign-in-option-${id}` : undefined}>
+        {fullWidth ? <span>{label}{' '}<span aria-hidden="true">→</span></span> : <>{label}<span aria-hidden="true">→</span></>}
+      </a>
       {showCaptions && <p id={`sign-in-option-${id}`}>{caption}</p>}
     </div>)}</div>
     {error && <p role="alert">{error}</p>}

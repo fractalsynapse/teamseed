@@ -18,13 +18,14 @@ import { publicEditionPaths } from '../src/editions.ts';
 type Pool = ReturnType<typeof createPool>;
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 5, 12, minute));
 const publicOrigin = new URL('https://fractal.example');
+const exportProfile = async () => ({ name: 'Acceptance cooperative', publicRecordOrigin: publicOrigin.origin });
 
 async function scenario(pool: Pool) {
   if (process.env.TEAMSEED_ISOLATED_ACCEPTANCE !== '1') throw new Error('Run in the isolated Compose project.');
   const workspaceId = `publication_${randomUUID()}`;
   const actor: Principal = { id: 'publication-operator', workspaceId, kind: 'human', teamIds: [],
     capabilities: ['publication:manage', 'publication:withdraw', 'decisions:read', 'audit:read'] };
-  await pool.query("INSERT INTO local_fixture_manifests (workspace_id, manifest) VALUES ($1,'{}')", [workspaceId]);
+  await pool.query("INSERT INTO workspaces (id, name) VALUES ($1, 'Acceptance cooperative')", [workspaceId]);
   await pool.query('INSERT INTO library_cursor_keys (workspace_id) VALUES ($1)', [workspaceId]);
 
   async function book(name: string, type: DocumentType) {
@@ -117,7 +118,7 @@ test('publication pins exact text and requires fresh review after effectiveness,
     assert.equal(page.items[0].ogsmParent?.slug, 'supplier-goal');
     assert.equal(page.items[0].editionNumber, 4);
     assert.equal('successCriterion' in page.items[0], false);
-    const goals = await (await downloadPublicKnowledgeExport(pool, workspaceId, publicOrigin, ['goals'])).text();
+    const goals = await (await downloadPublicKnowledgeExport(pool, workspaceId, exportProfile, ['goals'])).text();
     assert.match(goals, /Complete reviews on time/);
     assert.ok(goals.includes(`https://fractal.example/record/supplier-participation/versions/${objective.versionId}`));
     assert.ok(goals.includes(`https://fractal.example/record/supplier-onboarding/versions/${v4.versionId}`));
@@ -207,7 +208,7 @@ test('public and workspace packs follow their own cutoffs while a saved workspac
     const v4 = await version(documentId, 4, { bodyMarkdown: '## Scope\n\nReview applications within 10 business days.' }, at(10));
     const slug = 'supplier-onboarding';
     await publish(v3, slug, at(0));
-    const publicPack = () => downloadPublicKnowledgeExport(pool, workspaceId, publicOrigin, ['strategies']);
+    const publicPack = () => downloadPublicKnowledgeExport(pool, workspaceId, exportProfile, ['strategies']);
     const originalPublic = await (await publicPack()).text();
     assert.match(originalPublic, /15 business days/);
     assert.ok(originalPublic.includes(`https://fractal.example/record/${slug}/versions/${v3.versionId}`));
@@ -294,7 +295,7 @@ test('public pack streams complete text beyond the current library page and omit
     };
     await pool.query(`INSERT INTO publications (id, workspace_id, slug, preview_id, payload, created_at)
       VALUES ($1,$2,'test-decision',$3,$4,now())`, [`record_${workspaceId}`, workspaceId, `preview_${workspaceId}`, JSON.stringify(decision)]);
-    const response = await downloadPublicKnowledgeExport(pool, workspaceId, publicOrigin, ['other_documents']);
+    const response = await downloadPublicKnowledgeExport(pool, workspaceId, exportProfile, ['other_documents']);
     assert.equal(response.headers.has('content-length'), false);
     const markdown = await response.text();
     assert.ok(Buffer.byteLength(markdown) > 2 * 1024 * 1024);

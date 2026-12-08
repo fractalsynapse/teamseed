@@ -1,10 +1,10 @@
 # Teamseed
 
-Teamseed is the public website and governance workspace for Fractal Synapse, a multi-stakeholder cooperative. It gives employees, customers, suppliers, and investors a shared record of what the cooperative has decided, which rules are in force, and how its strategies are performing.
+Teamseed is a governance workspace for a multi-stakeholder cooperative. It gives members a shared record of what the cooperative has decided, which rules are in force, and how its strategies are performing. The repository includes a Fractal Synapse compatibility profile while its public website moves into a separate checkout. [Repository split](docs/split-review.md)
 
 ## What Teamseed does
 
-- **Make governance readable.** Visitors can learn about Fractal Synapse, find Platfolio, and read, cite, or export published governance documents.
+- **Make governance readable.** Visitors can read, cite, or export published governance documents. A cooperative can open them in Teamseed’s built-in reader or direct visitors to a configured public website.
 - **Develop and decide together.** Members draft linked, versioned documents, compare changes section by section, and discuss arguments for and against a proposal. Eligible members vote in the employee, customer, supplier, or investor chamber under one cooperative voting policy that defines chamber weights and decision rules.
 - **Track strategy with evidence.** Purpose and objectives guide goals with success criteria. Strategies support those goals and define measurable targets. Each observation preserves the target that applied when it was recorded.
 - **Share approved knowledge.** Authorized members and agents can export the editions in force as a Markdown knowledge pack for people and AI to use. Agents can also read exact records, prepare drafts for human review, and submit progress reports within the scope of a grant.
@@ -20,7 +20,7 @@ docker compose config --quiet
 docker compose up --build --wait
 ```
 
-Open [Teamseed on port 4321](http://127.0.0.1:4321). Sign in with a bundled fixture to explore the workspace, or follow the supplier onboarding example from the local development guide. Keycloak provides single sign-on, including a local Platfolio broker for customer and supplier fixtures. The stack also includes PostgreSQL 18 and Mailpit for test email. [Local development guide](docs/local-development.md#start-and-inspect-the-stack)
+Open Teamseed on port 4321. The default installation starts with an empty cooperative, Keycloak, PostgreSQL 18, and Mailpit. Use the opt-in Fractal Synapse demo to try the supplier onboarding example and bundled and Platfolio sign-in paths. Guided first-run setup is a later split phase. [Local Teamseed](http://127.0.0.1:4321) · [Local development guide](docs/local-development.md#start-and-inspect-the-stack)
 
 Use `docker compose down` to stop the stack and retain local records and exports. The HTTP API is under `/api/v1`, and the MCP endpoint is `/mcp` on the same origin. [Compose configuration](compose.yaml)
 

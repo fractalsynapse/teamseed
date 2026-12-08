@@ -3,27 +3,42 @@ import { PrimaryNavigation } from './PrimaryNavigation';
 import { publicPageLinks, sitePath } from '../../../contracts/src/site.ts';
 import CorporateWordmark from './CorporateWordmark.astro';
 import PageFrame from '../PageFrame.astro';
+import CooperativeMasthead from './CooperativeMasthead.astro';
 import './editorial.css';
 
 interface Props { title: string; section?: string; mainClass?: string; editorial?: boolean }
 const { title, section, mainClass, editorial = false } = Astro.props;
 const currentPath = Astro.url.pathname;
+const generic = (Astro.locals as { fractalSynapseCompatibility?: boolean }).fractalSynapseCompatibility === false;
 ---
 <PageFrame title={title}>
-    <header class:list={['public-header frame', { 'editorial-shell': editorial }]}>
+    {generic ? <CooperativeMasthead action={{ href: sitePath('sign-in'), label: 'Sign in' }} outlined />
+    : <header class:list={['public-header frame', { 'editorial-shell': editorial }]}>
       <CorporateWordmark {editorial} />
       <PrimaryNavigation items={publicPageLinks} currentPath={currentPath} {section} label="Primary" client:load />
       <a href={sitePath('sign-in')} class="sign-in">Sign in</a>
-    </header>
-    <main id="main" class:list={['frame', mainClass, { 'editorial-shell': editorial }]}><slot /></main>
-    <footer class:list={['public-footer frame', { 'editorial-shell': editorial }]}>
+    </header>}
+    <main id="main" class:list={['frame', mainClass, { 'editorial-shell': editorial && !generic, 'cooperative-public': generic }]}><slot /></main>
+    {!generic && <footer class:list={['public-footer frame', { 'editorial-shell': editorial }]}>
       <CorporateWordmark compact {editorial} />
       <PrimaryNavigation items={publicPageLinks} currentPath={currentPath} label="Footer" />
-    </footer>
+    </footer>}
 </PageFrame>
 
 <style is:global>
   .frame { width: min(calc(100% - clamp(32px, 11.1vw, 160px)), 1280px); margin-inline: auto; }
+  main.cooperative-public { width: min(calc(100% - 48px), 1168px); padding-block: 37px 48px; font-size: 15px; line-height: 1.55; }
+  .cooperative-public :is(h1, h2, h3) { font-weight: 700; letter-spacing: -.038em; line-height: 1.12; }
+  .cooperative-public h1 { font-size: clamp(36px, 4.2vw, 60px); }
+  .cooperative-public h2 { font-size: clamp(23px, 2.2vw, 31px); }
+  .cooperative-public h3 { font-size: 23px; }
+  .cooperative-public :is(.primary-action, .secondary-action) {
+    min-height: 44px; padding: 8px 16px; gap: 12px; border: 1px solid var(--primary);
+    font-size: 14px; font-weight: 680; line-height: 1.55;
+  }
+  @media (max-width: 760px) {
+    main.cooperative-public { width: calc(100% - 32px); padding-top: 26px; }
+  }
   .public-header, .public-footer { display: flex; justify-content: space-between; align-items: center; gap: 24px; }
   .public-header { min-height: 80px; border-bottom: 1px solid var(--divider); }
   .public-footer { padding-block: 32px; border-top: 1px solid var(--divider); }
