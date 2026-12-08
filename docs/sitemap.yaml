@@ -1,6 +1,6 @@
 # Design draft. Teamseed browser routes and shared contract approval.
 contract: teamseed.sitemap
-version: 0.18.0-draft
+version: 0.19.0-draft
 governance:
   state: draft
   appliesTo: [sitemap.yaml, openapi.yaml, mcp.yaml]
@@ -553,7 +553,8 @@ routes:
     operations: [getChamber]
     roleNotes: >-
       Render the exact candidateNumber returned on a visible activity record when available.
-      Mark an archived chamber and keep readable historic activity available.
+      Show the recorded archival instant for an archived chamber. Keep readable historic activity available
+      and show the saved chamber label when an opened ballot or recorded decision returns it.
   progress:
     label: Progress
     path: /work/progress
@@ -643,6 +644,7 @@ routes:
     operations: [listManagedChambers, createChamber]
     roleNotes: >-
       Require workspace-wide authority:admin. List active and archived entries and current policy coverage.
+      Name the exact governing policy edition when the operator may read it.
       Create a named chamber and open its saved address. Invitations can precede a policy rule in force.
   admin-chamber:
     label: Chamber settings
@@ -653,7 +655,8 @@ routes:
     operations: [getManagedChamber, updateChamber, listVotingPolicies]
     roleNotes: >-
       Keep the stable chamber address and show the saved revision. Review active holdings, pending invitations,
-      and governing policy blockers before archiving. Preserve edits on revision conflict. Archived records
+      and governing policy blockers before archiving. Show a readable policy blocker’s exact title, edition,
+      and effective instant. Preserve edits on revision conflict. Archived records
       remain readable here and through their exact authorized member address.
   admin-memberships:
     label: Memberships
@@ -678,7 +681,8 @@ routes:
       revokeRepresentation, recordOrganizationAffiliation, recordMembershipAdmissionEvidence, listDecisions, getDecision]
     roleNotes: >-
       Show the applicable admission rule. Where a governing decision is required, record and review exact
-      evidence before applying the outcome. Record affiliation separately from granting representation.
+      evidence before applying the outcome. Label eligible decisions with their returned pinned document title
+      and link to each exact decision for review. Record affiliation separately from granting representation.
       Show the verified source-decision evidence, people by capacity, authorized sibling holdings, and the
       affected readable open ballot links from reviewContext. Keep actions on the exact holding. Allow an
       optional member-facing summary separate from the operator's private reason.

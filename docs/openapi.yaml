@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Teamseed product API
-  version: 0.18.0-draft
+  version: 0.19.0-draft
   summary: Target contract for public knowledge, cooperative governance, and scoped work
   description: >-
     Design draft for joint review. Teamseed is greenfield. The contract is a proposed implementation target, pending
@@ -4287,6 +4287,16 @@ components:
         kind: {type: string, enum: [active_holdings, pending_invitations, governing_policy, future_policy]}
         count: {type: integer, minimum: 1}
         path: {$ref: '#/components/schemas/SitePath', description: Only an authorized destination.}
+        policy: {$ref: '#/components/schemas/ChamberPolicyReference', description: Exact readable policy for a governing or future policy blocker.}
+    ChamberPolicyReference:
+      type: object
+      additionalProperties: false
+      required: [title, editionNumber, effectiveAt, path]
+      properties:
+        title: {$ref: '#/components/schemas/ShortText'}
+        editionNumber: {$ref: '#/components/schemas/Revision'}
+        effectiveAt: {$ref: '#/components/schemas/Timestamp'}
+        path: {$ref: '#/components/schemas/SitePath'}
     ManagedChamber:
       type: object
       additionalProperties: false
@@ -4301,6 +4311,7 @@ components:
         revision: {$ref: '#/components/schemas/Revision'}
         updatedAt: {$ref: '#/components/schemas/Timestamp'}
         policyInForce: {type: boolean, description: The effective adopted policy currently covers this chamber.}
+        governingPolicy: {$ref: '#/components/schemas/ChamberPolicyReference', description: Effective policy when readable whether or not it covers this chamber.}
         path: {$ref: '#/components/schemas/SitePath'}
         archiveBlockers:
           type: array
@@ -5265,6 +5276,9 @@ components:
       additionalProperties: false
       required: [target, title, stateLabel, path]
       properties:
+        chamberName:
+          $ref: '#/components/schemas/ShortText'
+          description: For authorized chamber activity, the exact chamber label frozen at ballot opening.
         documentType:
           $ref: '#/components/schemas/DocumentType'
           description: Permitted document type of the exact document row or the proposal's exact candidate.
@@ -5897,6 +5911,7 @@ components:
       required: [id, class, name, memberships, path]
       properties:
         state: {$ref: '#/components/schemas/ChamberStatus'}
+        archivedAt: {$ref: '#/components/schemas/Timestamp', description: Recorded archival instant for an archived chamber.}
         id: {$ref: '#/components/schemas/Id'}
         class: {$ref: '#/components/schemas/ChamberClass'}
         name: {$ref: '#/components/schemas/ShortText'}
@@ -6228,6 +6243,7 @@ components:
         effectiveAt: {anyOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]}
         adoptedVersionId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
         classTallies: {type: array, items: {$ref: '#/components/schemas/ClassTally'}}
+        documentTitle: {$ref: '#/components/schemas/ShortText', description: Display title from the decision’s exact pinned candidate.}
         path: {$ref: '#/components/schemas/SitePath'}
         citationUri: {$ref: '#/components/schemas/ResourceUri'}
     DecisionPage:

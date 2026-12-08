@@ -1,6 +1,6 @@
 # Design draft. Teamseed MCP catalog bound to the reviewed OpenAPI operations.
 contract: teamseed.mcp
-version: 0.18.0-draft
+version: 0.19.0-draft
 governanceRef: sitemap.yaml#/governance
 sources: [design.md, workflows.md]
 specification: {protocolVersion: '2026-07-28', tools: 'https://modelcontextprotocol.io/specification/2026-07-28/server/tools',
@@ -62,7 +62,8 @@ bindings:
   chambers: >-
     Keep tool names, operation mappings, resource names and exact URIs. Bundled shared schemas accept registered
     chamber keys beyond the four legacy values. Saved policy editions and authorized decision tallies carry
-    historical labels through the same document and decision bindings. Author labels follow visibility.
+    historical labels through the same document and decision bindings. Authorized decision reads can also return
+    the pinned candidate’s document title through the shared Decision schema. Author labels follow visibility.
     Enrollment, membership evidence, representation, chamber administration and voting remain browser-only.
   affiliationPrivacy: >-
     The former-representative activity and private receipt shortcut are getSession browser projections.
