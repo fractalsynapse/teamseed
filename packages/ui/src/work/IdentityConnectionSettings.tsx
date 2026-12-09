@@ -17,7 +17,9 @@ export function IdentityConnectionSettings({ options, current, expectedRevision,
   return <form className="record-command" onSubmit={(event) => {
     event.preventDefault();
     const { issuer, clientId, credentialRef } = option;
-    void submit(endpoint, { issuer, clientId, credentialRef, expectedRevision }, () => window.location.assign(`${cancel}?saved=1`), 'PUT');
+    const destination = new URL(cancel, window.location.origin);
+    destination.searchParams.set('saved', '1');
+    void submit(endpoint, { issuer, clientId, credentialRef, expectedRevision }, () => window.location.assign(destination), 'PUT');
   }}>
     <label>Approved issuer <select name="issuer" value={option.issuer} onChange={(event) => {
       const issuer = event.target.value;
