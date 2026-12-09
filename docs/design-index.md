@@ -24,6 +24,18 @@ The [Phase 6 review](split-phase-6-review.md#route-by-route-release-acceptance) 
 
 [Branding and sign-in acceptance states](branding-split-review.md#visual-review-and-design-index) cover the uploads, default artwork, cooperative header, provider settings, and both the configured and single-provider sign-in screens.
 
+### Branding and sign-in verification
+
+The [branding review](branding-split-review.md#visual-review-and-design-index) holds the approved images. The table records which states have exact live evidence in the local release candidate. Run the website audit for the signed-out Fractal Synapse reference and the branding interaction checks. [Local audit](local-development.md#run-a-single-stack-audit)
+
+| Page and state | Role and fixture | Viewport and interaction | Verification |
+| --- | --- | --- | --- |
+| [Sign in](#sign-in), two configured providers | Signed-out Fractal Synapse visitor with an external public reader | 1440 × 900 and 390 × 844. Open `/sign-in` and inspect the wordmark, public site link, two choices, and recovery entry. | Both sizes match exactly in the audit and retained demo. Both providers reach an authorized continuation. |
+| [Organization settings](#admin-organization), Sign-in options | Fractal Synapse operator with identity administration and knowledge export | 1440 × 900 and 390 × 844. Open Sign-in options, edit the heading, and reload the visitor page in a second browser context. | Interactions pass. Visual review remains open for the shared workspace controls and form spacing. |
+| [Organization settings](#admin-organization), edit the external connection | Fractal Synapse identity administrator with the verified local Platfolio fixture | 1440 × 900 and 390 × 844. Open Edit connection and check the stored broker state. | The local HTTP broker has no editable HTTPS choice. A provisioned HTTPS fixture and the saved client ID are needed to compare the editable state. |
+| [Bundled Keycloak](#provider-teamseed-login), local credentials | Signed-out Fractal Synapse visitor | 1440 × 900 and 390 × 844. Choose the local account and check the loaded cooperative image and credential form. | Interactions pass. Visual review remains open for the native credential form, account guidance, and password visibility control. |
+| [Branding](#admin-organization), [workspace](#workspace), and [single-choice sign-in](#sign-in) | Riverbend operator and signed-out visitor | Desktop and mobile. Compare the initial profile, selected Riverbend PNG, branded workspace, and default sign-in. | Neutral startup and the upload, removal, and favicon behaviors passed. The Riverbend captures still need exact comparison. |
+
 ## Workflow map
 
 The service guide supplies [shared journey rules](workflows.md#shared-rules-for-every-journey), [interaction targets](workflows.md#interaction-targets), and the [decisions still under review](workflows.md#decisions-from-the-workflow-review). The sitemap review lists highlight contract checkpoints. Each table below also includes supporting pages used by the service workflow.
