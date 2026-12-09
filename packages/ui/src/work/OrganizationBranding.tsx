@@ -69,7 +69,7 @@ export function OrganizationBranding({ initial, endpoints, readEndpoint, csrf, w
             : current ? <img src={current} alt={`Saved ${slot}`} style={slot === 'wordmark' ? wordmarkStyle : undefined} />
               : <p>{slot === 'favicon' ? branding?.logoPath ? 'Uses the logo' : 'Uses the default icon'
                 : slot === 'wordmark' ? 'Uses the cooperative name' : 'Optional'}</p>}
-          {selected && <p>Selected file: {selected.name}</p>}
+          {selected && <p className="brand-file">Selected file: {selected.name}</p>}
           <div className="brand-actions">
             <label className="brand-picker secondary-action editorial-button">
               {selected ? 'Choose another PNG' : current ? 'Replace' : 'Choose PNG'}
@@ -85,9 +85,9 @@ export function OrganizationBranding({ initial, endpoints, readEndpoint, csrf, w
               }} />
             </label>
             {selected ? <>
-              <button type="button" className="primary-action" disabled={busy || conflict} onClick={() => apply(slot, 'PUT', selected)}>Save image</button>
-              <button type="button" className="secondary-action" disabled={busy} onClick={() => setFile(undefined)}>Cancel</button>
-            </> : current && <button type="button" className="secondary-action" disabled={busy || conflict}
+              <button type="button" className="primary-action editorial-button" disabled={busy || conflict} onClick={() => apply(slot, 'PUT', selected)}>Save image</button>
+              <button type="button" className="brand-text-action" disabled={busy} onClick={() => setFile(undefined)}>Cancel</button>
+            </> : current && <button type="button" className="brand-text-action" disabled={busy || conflict}
               onClick={() => apply(slot, 'DELETE')}>Remove {slot}</button>}
           </div>
         </section>;

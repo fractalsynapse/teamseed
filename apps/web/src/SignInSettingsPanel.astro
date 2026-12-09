@@ -60,7 +60,7 @@ const defaults = ['teamseed', ...(connections?.items.map(({ provider }) => provi
   {Astro.url.searchParams.has('saved') && <p role="status">Identity connection updated.</p>}
   {testResult && <p role="status">{testResult === 'passed' ? 'Broker test passed. Review the evidence and verify this configuration.'
     : testResult === 'failed' ? 'The broker test did not verify this configuration.' : 'This configuration could not be tested.'}</p>}
-  {broker && action === 'edit' ? <div class="organization-panels">
+  {broker && action === 'edit' ? <div class="organization-panels connection-editor">
     <section class="organization-panel"><h2>Edit {brokers[broker.provider]?.label ?? broker.provider} connection</h2>
       {options?.items.length ? <>
         <p>Choose the settings provisioned for this connection.</p>

@@ -31,6 +31,16 @@ The maintainer approved the Phase 2 design and references. The page gate tracks 
 - **Responsive states.** Keep the approved workspace shell, type, palette, and native controls. Use the shared compact menu and stack review panels on compact screens in task order. Keep the Fractal Synapse investor priority and existing provider screens. [Review states and their fixtures](split-phase-2-review.md#visual-references)
 - **Administration landing.** Use the shared account avatar and 44 px compact Menu in both profiles. The Phase 2 destination grid adds Chambers and retains a direct link to the oldest admission within the operator’s scope. [Administration references](design-index.md#administration)
 
+## Branding and sign-in references
+
+Organization settings uses the shared workspace shell. The compact view shows Menu and keeps Search, Notices, Account, and Export available according to the operator’s authority. Compare the Branding and Sign-in options panels within that shell at both widths.
+
+Branding presents independently saved logo, wordmark, and favicon slots. The wordmark preview shows the saved wordmark by itself. The masthead and header preview combine the saved logo with the saved wordmark or cooperative name. An unsubmitted replacement appears in its slot while the header and favicon continue to use the saved assets.
+
+The bundled Keycloak sign-in keeps the verified provider’s heading, account guidance, password visibility control, and Forgot password link. It shows the cooperative’s saved branding in the provider masthead. Keep the established form order with password recovery above the sign-in action.
+
+Riverbend’s initial Home shows the shared workspace navigation and the empty Your drafts and Your teams panels. Use a fixture with the saved Riverbend artwork, workspace and export authority, and zero drafts or assigned teams.
+
 ## Evidence and design decisions
 
 Use the same review sequence as Platfolio. Start with the service journeys, test them in representative screens, then review the UI, API, and MCP as three ways to complete the same work. Teamseed supplies the greenfield comparison for this method. Its visual language and vocabulary come from the cooperative and its documents.

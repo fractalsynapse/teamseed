@@ -29,6 +29,8 @@ An authorized administrator opens **Organization settings → Branding**, select
 
 An identity administrator opens **Sign-in options** to edit the page heading, labels, guidance, and order. A connection uses the credentials provisioned in Keycloak for its stable provider key. Test the exact connection before enabling it. Sign-in always offers the local account path. [Branding and sign-in design](branding-split-review.md)
 
+When editing a broker, show its approved HTTPS issuer, saved client ID, provisioned credential label, and current verification state. Saving returns to Sign-in options with a receipt and clears verification for the changed connection. The local HTTP demo remains available for its configured user journey and shows its current state with a return link in the editor.
+
 ### Follow a public record and return to the member portal
 
 A visitor opens the current library, a pinned edition, or a public citation. The built-in reader serves Teamseed’s published projection. With a separate website, the same relative record paths resolve on the configured public origin. The website reads the current or exact publication from Teamseed. It displays a public 404 for a hidden or withdrawn edition and a retryable unavailable state for a temporary service failure.

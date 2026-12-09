@@ -20,11 +20,11 @@ const wordmark = branding?.wordmarkPath && new URL(branding.wordmarkPath, appOri
   .cooperative-brand { display: inline-flex; min-width: 0; align-items: center; flex-wrap: wrap; gap: 8px;
     color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
   .masthead { font: 700 clamp(16px, 2.5vw, 25px)/1.15 var(--heading-font); letter-spacing: -.045em; min-height: 44px; }
-  .workspace { font-weight: 700; min-height: 44px; }
+  .workspace { flex-wrap: nowrap; font-weight: 700; min-height: 44px; }
   img { display: block; object-fit: contain; object-position: left; }
   .logo { width: 30px; height: 30px; }
   .wordmark { max-width: min(267px, 58vw); max-height: 44px; }
   .treated-wordmark { mix-blend-mode: multiply; }
-  .workspace .logo { width: 24px; height: 24px; }
-  .workspace .wordmark { max-width: min(230px, 52vw); max-height: 34px; }
+  .workspace .logo { flex-shrink: 0; width: 24px; height: 24px; }
+  .workspace .wordmark { min-width: 0; max-width: min(230px, 52vw); max-height: 34px; }
 </style>

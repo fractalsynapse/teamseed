@@ -12,7 +12,8 @@ test('a fresh installation has its own profile and reader with corporate fixture
   const response = await get('/api/v1/public/workspace');
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { name: 'Riverbend Cooperative', appOrigin: origin.origin,
-    publicReaderMode: 'built_in', publicRecordOrigin: origin.origin });
+    publicReaderMode: 'built_in', publicRecordOrigin: origin.origin,
+    signInOptions: [{ provider: 'teamseed', label: 'Use your cooperative account' }] });
   const home = await get('/');
   assert.ok([302, 303, 307].includes(home.status));
   assert.equal(home.headers.get('location'), '/sign-in');

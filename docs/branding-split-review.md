@@ -51,7 +51,7 @@ Sessions, invitations, account links, and recovery continue to enforce the curre
 
 ## Visual review and design index
 
-These are draft desktop and compact references. The Fractal Synapse sign-in references are direct captures of the currently running screen at both widths. Its sign-in settings mockup uses the same wording. The Riverbend sample shows the same single-choice layout without a corporate website handoff. The existing website references continue to govern the corporate pages. After approval, index each affected role, fixture, viewport, interaction, and recovery state. Compare actual rendered images before closing the gate.
+These desktop and compact references pin the saved branding, current authorization, and provider states. The Fractal Synapse and Riverbend sign-in references retain their approved artwork. Organization settings and signed-in Home use the shared workspace shell. The existing website references continue to govern the corporate pages. Verify all affected states through the single-stack runner before closing the gate.
 
 | Surface and state | Binding | Draft desktop and mobile references |
 | --- | --- | --- |
@@ -59,12 +59,13 @@ These are draft desktop and compact references. The Fractal Synapse sign-in refe
 | Organization settings, saved artwork and pending upload | `saveOrganizationBrandAsset`, `removeOrganizationBrandAsset`, `getPublicBrandAsset` | [Desktop](branding-split-mockups/admin-custom.png) · [Mobile](branding-split-mockups/admin-custom-mobile.png) |
 | Organization settings, editable sign-in and existing verification actions | `getSignInSettings`, `saveSignInSettings`, existing identity operations | [Desktop](branding-split-mockups/admin-sign-in.png) · [Mobile](branding-split-mockups/admin-sign-in-mobile.png) |
 | Organization settings, edit a provisioned external connection | `listIdentityConnectionOptions`, `saveIdentityConnection` | [Desktop](branding-split-mockups/admin-connection.png) · [Mobile](branding-split-mockups/admin-connection-mobile.png) |
+| Organization settings, local HTTP broker summary | `listIdentityConnections`, `listIdentityConnectionOptions` | [Desktop](branding-split-mockups/admin-connection-local.png) · [Mobile](branding-split-mockups/admin-connection-local-mobile.png) |
 | Visitor, configured Fractal Synapse choices | `getPublicWorkspaceProfile`, `createContinuation` | [Desktop](branding-split-mockups/sign-in.png) · [Mobile](branding-split-mockups/sign-in-mobile.png) |
 | Visitor, Riverbend with one local choice | Same sign-in layout with neutral copy and no external link | [Desktop](branding-split-mockups/sign-in-default.png) · [Mobile](branding-split-mockups/sign-in-default-mobile.png) |
 | Visitor, bundled provider | Realm name and theme resources | [Desktop](branding-split-mockups/provider.png) · [Mobile](branding-split-mockups/provider-mobile.png) |
 | Signed-in member, single cooperative header | Shared public profile and existing session | [Desktop](branding-split-mockups/workspace.png) · [Mobile](branding-split-mockups/workspace-mobile.png) |
 
-[Mockup source](branding-split-mockups/index.html). The Fractal Synapse screenshots are live references. The HTML shows how the same layout uses different configuration values. Before replacing existing references, review the matching recovery, required action, founding, public reader and 404 states. Also review every page where `fractalSynapseCompatibility` chooses layout, copy, sort, or access affordances. That includes Membership, invitations, policy editing, ballots and receipts, decisions, chamber views, Administration, and export receipts. Use the current approved references as the comparison set. Obtain a specific decision when removing a branch changes an approved state.
+[Original layout sketch](branding-split-mockups/index.html). Use the referenced PNGs for acceptance. Before replacing existing references, review the matching recovery, required action, founding, public reader and 404 states. Also review every page where `fractalSynapseCompatibility` chooses layout, copy, sort, or access affordances. That includes Membership, invitations, policy editing, ballots and receipts, decisions, chamber views, Administration, and export receipts. Use the current approved references as the comparison set. Obtain a specific decision when removing a branch changes an approved state.
 
 ## Ownership and cutover
 

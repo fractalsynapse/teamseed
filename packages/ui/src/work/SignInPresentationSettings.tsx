@@ -80,11 +80,11 @@ export function SignInPresentationSettings({ initial, defaults, endpoint, csrf }
       {notice && <p role="status">{notice}</p>}
       {write.error && <p role="alert">{write.error}</p>}
       {write.failureStatus === 409 && <button type="button" className="secondary-action" onClick={() => void review()}>Review current settings</button>}
-      <div><button type="submit" className="primary-action" disabled={write.busy || write.failureStatus === 409}>Save sign-in options</button></div>
+      <div><button type="submit" className="primary-action editorial-button" disabled={write.busy || write.failureStatus === 409}>Save sign-in options</button></div>
     </form>
     <aside className="organization-panel"><h2>Sign-in preview</h2><strong>{heading.trim() || 'Sign in'}</strong>
       {available.map(({ provider, label, helpText }, index) => <div className="presentation-preview" key={provider}>
-        <span className={index ? 'secondary-action editorial-button' : 'primary-action'}>{label} <span aria-hidden="true">→</span></span>
+        <span className={`editorial-button ${index ? 'secondary-action' : 'primary-action'}`}>{label} <span aria-hidden="true">→</span></span>
         {helpText && <p>{helpText}</p>}
       </div>)}
     </aside>
