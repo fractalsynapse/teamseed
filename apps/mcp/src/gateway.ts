@@ -8,7 +8,7 @@ export { mcpPath };
 export const discoveryPath = '/.well-known/oauth-protected-resource/mcp';
 
 export const mcpGateway = {
-  inject: ['teamseedMounts', 'teamseedOperations', 'teamseedPrincipals'],
+  inject: ['teamseedMounts', 'teamseedOperations', 'teamseedPrincipals', 'teamseedInstallation'],
   apply(ctx: Context, config: LocalConfig) {
     const audience = new URL(mcpPath, config.origin).href;
     const discovery = new URL(discoveryPath, config.origin).href;
@@ -27,6 +27,7 @@ export const mcpGateway = {
         return new Response(null, { status: 403 });
       }
       if (request.method !== 'POST') return new Response(null, { status: 405, headers: { Allow: 'POST' } });
+      if (await ctx.teamseedInstallation.setupRequired()) return new Response(null, { status: 503 });
       const principal = await ctx.teamseedPrincipals.mcp(request);
       if (!principal) {
         return new Response(null, { status: 401, headers: { 'WWW-Authenticate': `Bearer resource_metadata="${discovery}"` } });

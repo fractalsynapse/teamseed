@@ -2,7 +2,7 @@ import { expect } from '@playwright/test';
 import { sql } from '../db.mjs';
 import { supplierFixture } from '../../../packages/knowledge/src/fixtures.ts';
 import { publicEditionPaths } from '../../../packages/publication/src/editions.ts';
-import { objectives } from '../../../packages/publication/src/corporate.ts';
+import legacyEditions from '../../../fixtures/fractal-synapse-public-editions.json' with { type: 'json' };
 import { assistedSetup, catalogGoals } from './catalog-goals.mjs';
 import { clearPublications, seedPublications } from './seed-publications.mjs';
 
@@ -57,8 +57,8 @@ export function pinReaderFixture(state) {
 
 export async function withSupportingBooks(goal, check) {
   const scopedGoals = catalogGoals.slice(1).map(([slug, title, objectiveIndex]) => {
-    const { version } = objectives[objectiveIndex];
-    return { slug, title, documentType: 'goal', parent: { kind: 'document', id: version, versionId: version } };
+    const { versionId } = legacyEditions.objectives[objectiveIndex];
+    return { slug, title, documentType: 'goal', parent: { kind: 'document', id: versionId, versionId } };
   });
   const books = [...scopedGoals, { slug: 'assisted-pilot-setup', title: assistedSetup, documentType: 'strategy', parent: goal }];
   const rows = books.map(({ slug, title, documentType, parent }) => {
@@ -79,7 +79,7 @@ export async function withSupportingBooks(goal, check) {
 }
 
 export async function withEarlierOwnershipEdition(check) {
-  const { slug, title, version: documentId } = objectives[0];
+  const { slug, title, versionId: documentId } = legacyEditions.objectives[0];
   const versions = [
     { versionId: documentId, editionNumber: 1, publishedAt: '2026-10-06T16:00:00Z',
       work: 'This objective guides us toward open software people can run and maintain on infrastructure they control. Cooperative membership gives people who rely on the software a voice in how we develop it.' },

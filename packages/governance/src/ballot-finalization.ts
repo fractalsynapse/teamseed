@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import type { Principal } from '../../access/src/principal.ts';
 import { conflict } from '../../access/src/membership/records.ts';
+import { lockChamberRegistry, requireRegisteredVotingChambers } from '../../access/src/membership/chamber-registry.ts';
+import { designatedPolicyId } from '../../knowledge/src/cooperative-policy.ts';
 import { readBooks } from '../../knowledge/src/books.ts';
 import { authoredParent } from '../../knowledge/src/projection.ts';
 import { commitIntent } from '../../runtime/src/idempotency.ts';
@@ -11,18 +13,22 @@ import { ballotById, ballotState } from './ballot-records.ts';
 import { freezeBallot } from './ballot-snapshot.ts';
 import { lockVotingBooks, votingTime } from './ballot-writes.ts';
 import { getDecision } from './decision-records.ts';
-import { proposalById, type Executor, type ProposalRow } from './proposal-records.ts';
+import { proposalById, type ProposalRow } from './proposal-records.ts';
 import { getVotingPolicy } from './voting-policy.ts';
 
 type Input = { candidateVersionId: string; policyVersionId: string };
 
-async function verifyAdoption(db: Executor, actor: Principal, proposal: ProposalRow, decidedAt: Date, effectiveAt: Date) {
+async function verifyAdoption(db: PoolClient, actor: Principal, proposal: ProposalRow, decidedAt: Date, effectiveAt: Date) {
   const books = await readBooks(db, actor, decidedAt);
   const current = books.effective(proposal.document_id);
   if ((current?.id ?? null) !== proposal.base_version_id) {
     throw new OperationProblem(409, 'version_conflict', 'The governing edition changed before finalization.', current ? { currentVersionId: current.id } : undefined);
   }
   const candidate = books.exact(proposal.document_id, proposal.candidate_version_id)!;
+  if (candidate.content.votingRules && proposal.document_id === await designatedPolicyId(db, actor.workspaceId)) {
+    await lockChamberRegistry(db, actor.workspaceId);
+    await requireRegisteredVotingChambers(db, actor.workspaceId, candidate.content.votingRules.chambers.map(rule => rule.class));
+  }
   const parent = authoredParent(candidate);
   if (parent) {
     const selected = parent.versionId ? books.exact(parent.id, parent.versionId) : undefined;
@@ -50,8 +56,8 @@ export async function finalizeBallot(pool: Pool, actor: Principal, id: string, i
         throw conflict('Review the closed ballot and its pinned candidate and policy before finalizing.');
       }
       const { rules } = await getVotingPolicy(transaction, actor, row.policy_version_id, now);
-      await freezeBallot(transaction, row, actor.workspaceId, rules, now);
-      const tally = await ballotTally(transaction, id, rules);
+      const frozen = await freezeBallot(transaction, row, actor.workspaceId, rules, now);
+      const tally = await ballotTally(transaction, id, rules, frozen.chamber_labels);
       const adopted = tally.outcome === 'adopted' && row.mode === 'binding';
       const effectiveAt = adopted ? new Date(Math.max(now.getTime(), row.effective_at_if_adopted?.getTime() ?? 0)) : null;
       if (effectiveAt) await verifyAdoption(transaction, actor, proposal, now, effectiveAt);

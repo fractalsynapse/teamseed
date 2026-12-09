@@ -1,6 +1,6 @@
 # Design draft. Teamseed MCP catalog bound to the reviewed OpenAPI operations.
 contract: teamseed.mcp
-version: 0.16.0-draft
+version: 0.22.0-draft
 governanceRef: sitemap.yaml#/governance
 sources: [design.md, workflows.md]
 specification: {protocolVersion: '2026-07-28', tools: 'https://modelcontextprotocol.io/specification/2026-07-28/server/tools',
@@ -53,10 +53,24 @@ bindings:
     revokeInvitation, listRepresentations, createRepresentation, revokeRepresentation, listAuthorityGrants, createAuthorityGrant,
     revokeAuthorityGrant, listIdentityConnections, saveIdentityConnection, verifyIdentityConnection, disableIdentityConnection,
     beginIdentityRecoveryProof, listIdentityRecoveryCases, getIdentityRecoveryCase, recordIdentityRecoveryDisposition,
-    listAuditEvents, listAgentGrants, createAgentGrant, revokeAgentGrant, submitPublicInquiry,
+    listAuditEvents, listAgentGrants, createAgentGrant, revokeAgentGrant,
     listProposalDocumentOptions, listDecisionDocumentOptions, listAuthorityParticipantOptions, listRepresentativeOptions,
     listIdentityConnectionOptions, previewPublicKnowledgeExport, getMembershipOutcome, listInvitationOrganizationOptions,
-    getAuthorityDelegationOptions]
+    getAuthorityDelegationOptions, getOrganizationSettings, saveOrganizationSettings, listManagedChambers,
+    getManagedChamber, createChamber, updateChamber, createMembershipOrganization, recordOrganizationAffiliation,
+    recordMembershipAdmissionEvidence, retryInvitationAccountSetup, listInvitationChambers,
+    getInstallationSetup, claimInstallationSetup, saveInstallationSetup, completeInstallationSetup]
+  founding: >-
+    Founding setup state, credentials, draft and ratification source receipts are browser-only. The setup
+    session confers no agent authority. Reject workspace tools and resource reads before initialization.
+    After completion normal authorized document operations use the same exact edition identifiers and
+    existing resources for the founding bylaws and policy. Tool names, resource templates and scopes remain stable.
+  chambers: >-
+    Keep tool names, operation mappings, resource names and exact URIs. Bundled shared schemas accept registered
+    chamber keys beyond the four legacy values. Saved policy editions and authorized decision tallies carry
+    historical labels through the same document and decision bindings. Authorized decision reads can also return
+    the pinned candidate’s document title through the shared Decision schema. Author labels follow visibility.
+    Enrollment, membership evidence, representation, chamber administration and voting remain browser-only.
   affiliationPrivacy: >-
     The former-representative activity and private receipt shortcut are getSession browser projections.
     An agent grant does not expose them. No tool or resource binds to these fields or to getVoteReceipt.
@@ -64,7 +78,12 @@ bindings:
     The Administration admission priority reads listMemberships through the authorized browser session.
     Public edition numbers are part of the public HTTP publication projections. Workspace document versions
     continue to expose their existing number. Publication preview recovery and identity settings choices are
-    protected browser operations. The anonymous manifest preview is a website operation with no MCP binding.
+    protected browser operations. The anonymous manifest preview and public workspace profile are public HTTP
+    reads without MCP bindings. Organization settings require a browser session and workspace-wide authority;
+    agents cannot administer the cooperative profile or reader selection. Existing knowledge export tools and
+    resource URIs keep their bindings. Saved packs retain their bytes after organization settings change.
+    Corporate site and inquiry handoffs use the website's browser and public HTTP surfaces. The website
+    exposes no MCP endpoint. Agent authority and governance tool and resource links remain on Teamseed.
   measureRegistration: >-
     The shared Measure result includes registeredVia on create and read. MCP registration records mcp
     only on the first successful commit. A replay returns the persisted channel, including an API first write.

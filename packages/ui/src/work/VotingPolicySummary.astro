@@ -1,12 +1,14 @@
 ---
 import type { VotingRules } from '../../../governance/src/voting-tally.ts';
-import { classNames } from './membership-labels.ts';
+import type { ChamberLabel } from '../../../access/src/membership/chamber-labels.ts';
+import { chamberLabel } from './membership-labels.ts';
 import { approvalLabel, thresholdLabel } from './voting-labels.ts';
 import './record-facts.css';
 
 interface Props { title: string; stateLabel: string; rules: VotingRules; exactPath?: string; amendmentPath?: string; sandboxPath?: string;
-  inForce?: boolean; compact?: boolean; sandbox?: boolean; editorial?: boolean }
-const { title, stateLabel, rules, exactPath, amendmentPath, sandboxPath, inForce, compact, sandbox, editorial } = Astro.props;
+  inForce?: boolean; compact?: boolean; sandbox?: boolean; editorial?: boolean; chamberLabels?: ChamberLabel[] }
+const { title, stateLabel, rules, exactPath, amendmentPath, sandboxPath, inForce, compact, sandbox, editorial, chamberLabels } = Astro.props;
+const labelOf = (key: string) => chamberLabel(key, chamberLabels?.find(item => item.class === key)?.name);
 const { aggregation, multiClass, allowAbstention, effectiveTiming, tallyVisibility } = rules;
 const disclosure = { members_after_finalization: 'Members can read aggregate tallies after finalization.',
   operator_only: 'Only authorized operators can read aggregate tallies.',
@@ -27,7 +29,7 @@ const quorumHalfSlots = explainCommonQuorum && rules.chambers[0]?.quorumBy === '
   <header class="summary-title"><div><h2>{title}</h2>{editorial && !compact && <p class="policy-state">{stateLabel}</p>}</div>{inForce && <span>In force</span>}</header>
   {(!editorial || compact) && <p class="policy-state">{compact && exactPath ? <a href={exactPath}>{stateLabel}</a> : stateLabel}{sandbox && ' · Sandbox example'}</p>}
   {weights.length > 0 && <ul class="shares" aria-label="Chamber shares">
-    {weights.map((entry) => <li><span>{classNames[entry.class]}</span><strong>{percent.format(Number(entry.weight) / total)}</strong></li>)}
+    {weights.map((entry) => <li><span>{labelOf(entry.class)}</span><strong>{percent.format(Number(entry.weight) / total)}</strong></li>)}
   </ul>}
   {weightedRule && <p class="compact-rule">Each chamber’s approval rate is weighted by its share above.
     The combined approval rate must {weightedRule.approval.comparison === 'at_least' ? 'reach' : 'exceed'} <strong>{percent.format(weightedRule.approval.basisPoints / 10000)}</strong>.</p>}
@@ -40,7 +42,7 @@ const quorumHalfSlots = explainCommonQuorum && rules.chambers[0]?.quorumBy === '
     <div><dt>Quorum</dt><dd>{weightedRule && !weightedRule.requireAllClassQuorums
       ? 'At least one chamber with a positive share must meet its quorum.'
       : commonQuorum ? `${chamberQuorums[0]} in every chamber`
-      : <ul class="quorum-rules">{rules.chambers.map((rule) => <li>{classNames[rule.class]} · {quorumText(rule)}</li>)}</ul>}</dd></div>
+      : <ul class="quorum-rules">{rules.chambers.map((rule) => <li>{labelOf(rule.class)} · {quorumText(rule)}</li>)}</ul>}</dd></div>
     {!compact && <><div><dt>Participation</dt><dd>{multiClass === 'one_slot_total' ? 'One vote per ballot. Choose a chamber when eligible in more than one.' : 'One slot in each eligible chamber.'}</dd></div>
     <div><dt>Abstentions</dt><dd>{allowAbstention ? `Count for quorum.${decisiveApproval ? ' Approval uses approve and reject votes.' : ''}` : 'Unavailable under this rule.'}</dd></div>
     <div><dt>Tally visibility</dt><dd>{disclosure[tallyVisibility]}</dd></div>

@@ -1,4 +1,4 @@
-import { objectives } from '../../../packages/publication/src/corporate.ts';
+import legacyEditions from '../../../fixtures/fractal-synapse-public-editions.json' with { type: 'json' };
 import { publicEditionPaths } from '../../../packages/publication/src/editions.ts';
 import { assistedSetup, catalogGoals } from '../publication/catalog-goals.mjs';
 import { clearPublications, seedPublications } from '../publication/seed-publications.mjs';
@@ -25,8 +25,8 @@ function book(documentType, number, title, parent) {
 }
 
 const goalBooks = catalogGoals.map(([, title, objectiveIndex], index) => {
-  const { version } = objectives[objectiveIndex];
-  return book('goal', index, title, { kind: 'document', id: version, versionId: version });
+  const { versionId } = legacyEditions.objectives[objectiveIndex];
+  return book('goal', index, title, { kind: 'document', id: versionId, versionId });
 });
 const publications = [book('bylaw', 0, 'Fractal Synapse bylaws'), ...goalBooks,
   ...strategies.map(([title, goalIndex], index) => book('strategy', index, title, goalBooks[goalIndex].target))];

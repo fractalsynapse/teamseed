@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import { capturePublicReaders, publicUnavailable } from '../publication/reader.mjs';
+import { websiteVisualOrigin } from '../session.mjs';
 
 const path = '/no-such-mockup-parity-page';
 await capturePublicReaders('unknown-address', [{
@@ -12,5 +13,5 @@ await capturePublicReaders('unknown-address', [{
     await expect(page).toHaveURL('/record');
   },
 }], {
-  slug: 'public-fallback', desktop: [1440, 900], mobileHeight: 820,
+  slug: 'public-fallback', desktop: [1440, 900], mobileHeight: 820, partialRaster: !websiteVisualOrigin(),
 });

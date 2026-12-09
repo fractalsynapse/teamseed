@@ -20,7 +20,8 @@ if (!existing) Astro.cookies.set(browserCookie, proof, { httpOnly: true, sameSit
 const intent = resume && !resume.includes('?') ? identifyResume(resume) : undefined;
 const issue = Astro.url.searchParams.get('issue');
 const platfolio = (Astro.locals as WebLocals).platfolioSignIn === true;
-const brokerUnavailable = issue === 'provider' && !platfolio;
+const generic = (Astro.locals as WebLocals).fractalSynapseCompatibility === false;
+const brokerUnavailable = !generic && issue === 'provider' && !platfolio;
 const recovery = new URLSearchParams(resume ? { continue: resume } : {});
 if (brokerUnavailable) recovery.set('linked', '1');
 const recoveryPath = `${sitePath('account-recovery')}${recovery.size ? `?${recovery}` : ''}`;
@@ -31,6 +32,6 @@ const recoveryPath = `${sitePath('account-recovery')}${recovery.size ? `?${recov
     <h1>{brokerUnavailable ? 'Platfolio sign-in is unavailable' : 'Sign in to Teamseed'}</h1>
     <p class="auth-intro">{brokerUnavailable ? 'If you usually sign in with Platfolio, return when it’s available or use account recovery.' : 'Access the cooperative’s documents, proposals, and decisions.'}</p>
     <SignInChoices client:load signInPath={sitePath('sign-in')} resume={resume} intent={intent} csrf={browserCsrf(proof)} endpoint={apiEndpoint('createContinuation')}
-      {platfolio} showCaptions={!brokerUnavailable} />
+      {platfolio} showCaptions={!generic && !brokerUnavailable} fullWidth={generic} />
     <div class="auth-support"><a href={recoveryPath}>{brokerUnavailable ? 'Get help with account access' : 'Trouble signing in?'}</a></div>
 </AuthLayout>

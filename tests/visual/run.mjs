@@ -2,17 +2,24 @@ import { spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { importBrowser, importPublication } from './import-captures.mjs';
-import { readCatalog } from './catalog.mjs';
+import { isFoundingReference, readCatalog } from './catalog.mjs';
 import { openDatabaseSnapshots } from './database-snapshots.mjs';
 import { commandsFor, fixtureParent, pagesFor } from './plan.mjs';
 import { collected, evaluatePage, writeReport } from './report.mjs';
-import { artifacts, visualEnvironment } from './session.mjs';
+import { artifacts, visualEnvironment, websiteVisualOrigin } from './session.mjs';
 
 const requested = process.argv.slice(2);
 const catalog = await readCatalog();
 if (requested.includes('--inventory')) {
   console.log(JSON.stringify(catalog, null, 2));
 } else {
+  if (requested.includes('founding-setup')) {
+    throw new Error('Run the founding references with npm run audit -- founding-visual on an unclaimed installation.');
+  }
+  if (requested.includes('public-fallback')) {
+    throw new Error('Run tests/visual/phase-6-fallback.mjs under both neutral-visual and phase-4-website for the two approved Teamseed profiles.');
+  }
+  const website = websiteVisualOrigin();
   const { project } = visualEnvironment();
   const parent = resolve('.teamseed/visual');
   await mkdir(parent, { recursive: true });
@@ -20,10 +27,16 @@ if (requested.includes('--inventory')) {
   process.env.TEAMSEED_VISUAL_RUN_DIR = root;
   await mkdir(artifacts('logs/'), { recursive: true });
   const exceptions = JSON.parse(await readFile('tests/visual/exceptions.json', 'utf8'));
-  const pages = pagesFor(catalog, requested);
+  const initializedCatalog = catalog.filter(({ id, websiteOwned }) =>
+    id !== 'founding-setup' && id !== 'public-fallback' && (website || !websiteOwned)).map(page => ({
+    ...page, screens: page.screens.filter(screen => !isFoundingReference(screen)),
+  }));
+  const pages = pagesFor(initializedCatalog, requested);
   const results = pages.map((page) => evaluatePage(page, [], false, exceptions, false));
   await writeReport(results);
   console.log(`Visual acceptance report: ${root}/report.md`);
+  console.log('Run npm run audit -- founding-visual separately for the first-run references.');
+  console.log('Use the separate website and Teamseed fallback profile runs for their approved references.');
   const snapshots = await openDatabaseSnapshots();
   const parentPages = new Set(pages.map(({ id }) => fixtureParent(id)));
   let available = 'baseline';

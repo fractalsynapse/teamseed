@@ -66,6 +66,9 @@ export async function stageChamberDetail() {
   // The isolated runner restores the roster and organization fixtures after these scenarios.
   sql(`BEGIN;
     UPDATE governance_decisions SET class_tallies='${JSON.stringify(classTallies)}'::jsonb WHERE id IN (${decisionIds});
+    -- These historical records model finalized ballots with a snapshot from before chamber labels were stored.
+    UPDATE ballots b SET snapshot_recorded_at = d.decided_at
+      FROM governance_decisions d WHERE b.id = d.ballot_id AND d.id IN (${decisionIds});
     INSERT INTO verified_organization_roles (organization_id,participant_id,evidence_ref,verified_at,verified_source)
       VALUES ('org_fixture_supplier','governance-operator','parity_chamber_roster',now(),'platfolio'),
         ('org_fixture_supplier','customer-delegate','parity_chamber_customer',now(),'platfolio') ON CONFLICT DO NOTHING;

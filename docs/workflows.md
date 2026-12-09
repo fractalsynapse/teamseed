@@ -13,6 +13,66 @@
 
 [Interaction targets](#interaction-targets) · [Walkthroughs for review](#walkthroughs-for-review) · [Decisions from the workflow review](#decisions-from-the-workflow-review)
 
+## Repository split workflows for review
+
+These workflows describe the proposed split. The existing signed-in and public workflow references below remain the acceptance baseline while their owning slices are reviewed. [Split ownership and first review packet](split-review.md)
+
+### Manage the organization profile and public reader
+
+An operator with workspace-wide authority administration opens **Administration → Organization settings**. Show the saved cooperative name, Teamseed origin, and where public records are currently read. Edit the name and choose the built-in reader or the configured independent website. Show the destination beside the choice. Operator authority over a single team gives no access to these settings.
+
+Save from the same screen and show the recorded result and current public reader address. Retain the edits and the current saved address if saving fails. Offer a retry with the same request key when the result is unknown. When another operator has saved a newer revision, ask the operator to reload the saved settings before applying their changes. The public name appears on the next eligible workspace and sign-in read. **Done when** the operator can verify the saved settings and open the intended public library.
+
+### Follow a public record and return to the member portal
+
+A visitor opens the current library, a pinned edition, or a public citation. The built-in reader serves Teamseed’s published projection. With a separate website, the same relative record paths resolve on the configured public origin. The website reads the current or exact publication from Teamseed. It displays a public 404 for a hidden or withdrawn edition and a retryable unavailable state for a temporary service failure.
+
+A member follows a portal link into Teamseed. Teamseed verifies the session or resumes an allowlisted record after sign-in. Publishing, withdrawal, and public export recheck the same publication visibility. Saved workspace exports keep the bytes and citations previously recorded. **Done when** an exact citation reaches the same edition and a member deep link resumes the authorized task.
+
+### Open the Fractal Synapse website from Teamseed
+
+From sign-in, use **Public site** or the wordmark to visit the corporate homepage. In linked-account recovery, **Contact Fractal Synapse** opens the website’s contact form with the account access topic selected. From Account Membership, **Learn about investor membership** opens the website’s prospectus and inquiry page when the link is available for that member. These handoffs apply to Fractal Synapse with external reader mode selected. Provider verification and membership authority remain in Teamseed. If the site is temporarily unreachable, returning to the previous Teamseed page leaves the current verification or membership task available. **Done when** each link opens its expected page and the recipient can return to the original Teamseed task. [Proposed contract and reference map](split-review.md#phase-4-website-handoffs)
+
+### Establish the cooperative and invite members
+
+The local operator obtains the setup credential from the Teamseed installation and provisions a bundled Keycloak account if the founder needs one. Open **Set up Teamseed**, sign in, and send the native verification email if the account is unverified. Open the provider’s link and return to setup. Check the displayed account and paste the one-use credential. An expired sign-in returns to bundled verification. An unused expired credential can be replaced by the local operator. A claim in another account directs the visitor to sign in with the account that started setup. [Provider verification states](split-phase-3-review.md#native-keycloak-verification-supplement)
+
+Save the cooperative name, then add the chambers and their admission rules. Enter the bylaws and the initial voting policy the cooperative already ratified. Give each document a ratification date and exact source reference. Configure weighted shares or chamber consent with the saved chamber keys. Review the exact saved revision, the organization name, the full document wording, the two ratifications, and the voting rules. Confirm both ratifications to record the founding result.
+
+On return the founder resumes the first incomplete saved step. If two tabs have different revisions, load the saved revision before confirming and preserve the newer edits as appropriate. If the final response is lost, reopen setup to see the same receipt or retry the same confirmation. The receipt names the recording actor, the effective time, and both exact editions. **Invite a member** opens the existing invitation form. Invite the first eligible members, record the required admissions, and use the ordinary proposal and ballot workflow. The in-force policy governs the ballot, including a ballot to amend that policy. **Done when** the founder can reopen the receipt and an admitted member can cast a regular binding vote and read the resulting governing edition. [Founding review and acceptance](split-phase-3-review.md)
+
+An authorized operator opens Memberships to invite an individual or an organization representative into a selected chamber. The recipient verifies their account and accepts the invitation. The chamber’s admission rule determines whether the operator can approve it or must record a governing decision. A representative gets capacity through separate verified authority. **Done when** the member sees the admitted holding and the next eligible ballot explains their chamber and capacity.
+
+## Custom chambers and admission for review
+
+The maintainer approved these Phase 2 workflows. Riverbend Cooperative uses **Delivery partners** to exercise a custom chamber beyond the four legacy identifiers. [Review packet and contract revision](split-phase-2-review.md)
+
+### Set up a chamber
+
+An operator with workspace-wide `authority:admin` opens **Administration → Chambers → New chamber**. Enter a display name and choose **Administrator review** or **Recorded governance decision**. Teamseed assigns the stable identifier on save. The new chamber can receive invitations. It becomes eligible for a ballot when the cooperative’s adopted policy covers it. The same detail page lets the operator rename the chamber or change its admission rule. If another operator saved first, show the current record beside the unsaved changes before allowing a retry. The saved revision and the policy-in-force link give the operator evidence of completion.
+
+The member directory shows active chambers by name. The Fractal Synapse compatibility profile keeps the released order of its four legacy entries. Other entries are ordered by name, with the stable key to break ties.
+
+### Archive a chamber
+
+From the chamber detail, select **Review archive**. Show blockers for active holdings, unexpired pending invitations, and any current or future-effective voting policy that names the chamber. Link to the permitted records or lists that resolve each blocker. On readable policy blockers, include the exact title, edition number, and recorded effective time. The operator can return without saving. Retry after resolving the blockers and reviewing the current revision. After archival, the exact chamber reader shows when the archive was recorded and keeps readable activity under its saved opening label. The chamber drops out of new invitation and voting-policy choices.
+
+### Invite an individual or organization representative
+
+A workspace-wide membership administrator opens **Memberships → New invitation**, selects a Teamseed-managed chamber, and enters the intended recipient’s email. For an organization holding, select the existing organization or record a new organization in the same workflow. Enter an independently checked affiliation reference if the recipient has no current verified affiliation. Show the destination, expiry, selected chamber, and separate affiliation requirements before issuance. Copy the saved invitation link. A retry returns the same issued invitation for the same intent.
+
+For an eligible first-time recipient, the issued invitation queues a bundled Keycloak email to verify the destination address and set a password. The issuer can see the delivery state and retry from the saved invitation if delivery needs review. The recipient resumes the exact invitation after sign-in and verification. A wrong account can switch accounts, an expired or revoked invitation offers a return to the inviter, and an unverified organization affiliation remains unresolved. Accept the invitation to create or reopen the pending holding. Reopen an accepted invitation to confirm acceptance and follow its Membership link for the current admission outcome. For organizations, verified affiliation records who belongs to the organization. A separate grant from the membership administrator determines who can act for the holding.
+
+### Record an admission outcome
+
+A membership administrator opens the exact pending holding from Memberships. The record shows the rule saved when the pending holding was created. A later chamber rule change applies to new holdings. For **Administrator review**, record the admit or decline outcome, private reason, and optional member-facing explanation. For **Recorded governance decision**, open and verify the exact adopted decision that authorizes the outcome for this holding, then attach it and record the outcome. The applicant can see the pending state. The individual holder or a verified current representative of an organization holding can reopen the immutable member-facing outcome. Held or unreadable decision evidence leaves the request pending. An organization’s representative authority requires a separate grant. A changed revision requires the operator to review the current state before trying again.
+
+Fractal Synapse keeps Platfolio customer and supplier activity, externally provisioned employee holdings, and its investor admission workflow. Existing member links, proof sources, exact outcomes, and the investor review shortcut remain usable.
+
+### Adopt a policy that includes a chamber
+
+An authorized editor opens the single cooperative voting policy, proposes its next edition, and selects active registry entries for the chamber rules. Either existing aggregation model can include custom chambers. Test the draft with sample votes for the selected chambers and inspect the exact rules. Submit the amendment through normal human deliberation and voting under the existing policy. The adopted edition governs subsequent eligible ballots at its effective time. A scheduled ballot shows the pinned rules and projected electorate. At opening, freeze the labels, eligible slots, and weights for every chamber in that ballot, including chambers with zero eligible slots. A later rename changes the current directory and leaves the opened ballot, receipt, decision, and recorded moderation or audit attribution readable under their saved labels.
+
 ## What the service must make easy
 
 A visitor can tell what Fractal Synapse does and how to participate. A member can see which version is in force, how to influence the next version, and what their vote applies to. A team can export its governing strategy and cite the approved direction in its project issue tracker. A publisher can expose the authorized public edition of the same record. Agents can export, read, and cite approved knowledge and prepare proposals for human review.
@@ -130,6 +190,8 @@ An authorized author saves a new candidate privately while members deliberate on
 
 An authorized moderator opens the full argument and chooses **Manage visibility** for the whole argument or **Restrict thread** for one comment and its replies. Review the exact argument and candidate, then record the reason for restriction or restoration. Members see the arguments in their scope, ranked by upvotes on each side. A restricted thread leaves the argument, its upvotes, and its other threads accessible. Direct links outside a member’s scope lead back to the available arguments. Authorized Audit readers can trace the visibility change to the moderator, reason, time, and exact record. **Done when** the visible discussion reflects the recorded change and an authorized moderator can restore the same argument or thread. [Moderation mockups](mockups/README.md#argument-moderation)
 
+If a chamber has been renamed, the authorized argument byline keeps the name recorded when the argument was posted. Open restriction review inside the exact argument dialog. **Keep visible** returns to the same revision with focus restored to **Manage visibility**. [Riverbend moderation reference](design-index.md#proposal)
+
 ## 4. Vote and record a decision
 
 ### Find open governance work and recent decisions
@@ -144,9 +206,13 @@ A governance operator opens the proposal from the review queue and chooses **Pre
 
 A signed-in member follows the ballot link from Home, a notification, or the proposal. Keep the candidate, comparison, supporting and opposing arguments, local close time, and voting rule one link or section away. Display a single eligible capacity automatically, including the organization represented. When the member must choose a capacity, show the available chambers and how the vote would count in each. Show the member’s vote weight and the chamber’s share of the combined result as separate values. The member chooses a permitted option and submits from the reviewed ballot. Replace the submitted controls with the receipt and offer its private link for later. Use the receipt’s participation ID to identify the capacity when authorized. An already-cast, closed, or inaccessible ballot shows the allowed result and next step. **Done when** the member can verify the candidate, capacity, and time for the accepted vote and their choice stays private. [Voting mockups](mockups/README.md#round-6--supplier-onboarding-proposal-and-vote)
 
+On the Riverbend ballot, read the pinned candidate and its changes in the first panel. The second panel contains the operator’s projected or frozen electorate, or the representative’s eligible capacity and choices. The operator can open **Review cancellation** in place. The representative can open **How votes count** and return to the same selection. [Riverbend ballot states](design-index.md#ballot)
+
 ### Finalize and understand the outcome
 
 After close, the governance operator reviews frozen inputs and any permitted tally, then confirms finalization. Teamseed records one decision under the pinned policy. An adopted edition takes effect at the time in the decision. A rejected candidate or a ballot that missed quorum leaves the prior edition in force. A member reaches the decision from the ballot, decision notice, or linked document. If an authorized operator cancels a scheduled or open ballot, record the reason and return the proposal to deliberation. Voters keep access to their private receipts. **Done when** an authorized reader can explain the outcome and identify the governing edition as of the time they are reading it. [Member states and decision mockups](mockups/README.md#member-experience-and-decisions)
+
+In the reusable cooperative reader, open **Decisions** to return to the list or copy the saved decision citation. The outcome panel links to the exact edition, ballot, pinned policy, and proposal comparison. The chamber panel names the chambers as recorded at opening. A reader entitled to the results can expand **See vote totals** and close it without losing their place. [Decision reference](design-index.md#decision)
 
 ## 5. Publish and distribute the record
 
@@ -205,6 +271,8 @@ After the investor conversation, an authorized operator issues an investor invit
 ### Configure an identity connection or amend the voting policy
 
 An identity administrator starts from the named provider, reviews verified inputs, and checks a test sign-in before offering the provider broadly. The connection shows its scope and current state. To change the voting rules for the organization, a policy maintainer opens **Administration → Voting policy** and chooses **Draft an amendment**. They can test the draft with sample votes and send it for deliberation and a member vote. The amendment ballot uses the version already in force when it is scheduled or opened. Once the amended edition takes effect, it governs new ballots. Existing ballots and their decisions keep citing their pinned version. **Done when** the owner can verify the identity provider or cooperative voting policy in force. [Policy mockups](mockups/README.md#voting-policy) · [Identity and policy decisions](teamseed/README.md#decisions-for-review)
+
+On the Riverbend editor, select an included chamber under **Chamber to edit**, or choose a new eligible chamber under **Add active chamber**. Check the resulting shares or required chambers alongside the edit. Use **Voting settings** for cooperative-wide rules, **Selected chamber settings** for rules within a chamber, and **Review handoff** to explain and send the saved candidate. The exact governing edition is linked above the editor. [Riverbend editor states](design-index.md#document-revision)
 
 ### Trace an action to its source
 

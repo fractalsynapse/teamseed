@@ -47,11 +47,16 @@ const moreChildren = children.slice(shownChildren.length);
 const candidateReader = exact && edition.status === 'proposed';
 const effectivePolicy = exact && edition.status === 'in_force' ? edition.votingRules : undefined;
 const canReadPolicyAdmin = effectivePolicy && capabilities?.includes('policies:read');
+const genericWorkspace = Astro.locals.fractalSynapseCompatibility === false;
+const organizationName = Astro.locals.publicProfile?.name ?? 'The cooperative';
 const editionStatus = edition.status === 'in_force' ? `Version ${edition.number} in force${date ? ` · Effective ${date}` : ''}` :
   `Version ${edition.number} · ${status}`;
 const subject = candidateReader ? `Candidate v${edition.number}` : reportType === 'goal' && parent ? parent.title :
   editionStatus;
-const context = effectivePolicy ? `Fractal Synapse · Approved version ${edition.number}` : `${label} · ${subject}`;
+const policyContext = genericWorkspace ? `Exact edition · v${edition.number}` : `${organizationName} · Approved version ${edition.number}`;
+const context = effectivePolicy ? policyContext : `${label} · ${subject}`;
+const policySandboxPath = canReadPolicyAdmin && capabilities?.includes('policies:evaluate')
+  ? `${sitePath('admin-policies')}${genericWorkspace ? '?test=1' : '#sample-electorate'}` : undefined;
 const exportStrategy = exact && reportType === 'strategy' && edition.status === 'in_force' && capabilities?.includes('knowledge:export')
   ? `${sitePath('knowledge')}?${new URLSearchParams({ export: 'new', documentId: edition.documentId })}` : undefined;
 ---
@@ -70,10 +75,10 @@ const exportStrategy = exact && reportType === 'strategy' && edition.status === 
     </div>}
   </header>
   {effectivePolicy ? <>
-    <VotingPolicySummary title={`${edition.title} · v${edition.number}`} rules={effectivePolicy} inForce editorial
-      stateLabel="Fractal Synapse’s single voting policy applies to every new ballot."
+    <VotingPolicySummary title={`${edition.title} · v${edition.number}`} rules={effectivePolicy} chamberLabels={edition.votingChamberLabels} inForce editorial
+      stateLabel={`${organizationName}’s single voting policy applies to every new ballot.`}
       amendmentPath={capabilities?.includes('knowledge:draft') ? sitePath('document-revision', { documentId: edition.documentId }) : undefined}
-      sandboxPath={canReadPolicyAdmin && capabilities?.includes('policies:evaluate') ? `${sitePath('admin-policies')}#sample-electorate` : undefined} />
+      sandboxPath={policySandboxPath} />
     <details class="book-surface goal-text">
       <summary>Full document</summary>
       <CopyCitation citation={edition.citationUri} client:load />

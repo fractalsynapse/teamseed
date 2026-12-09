@@ -1,0 +1,5 @@
+services:
+  identity:
+    volumes:
+      - ./config/keycloak/teamseed-realm.json:/opt/keycloak/data/import/teamseed-realm.json:ro
+      - ./config/keycloak/platfolio-local-realm.json:/opt/keycloak/data/import/platfolio-local-realm.json:ro

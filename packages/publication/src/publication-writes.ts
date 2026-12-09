@@ -11,7 +11,7 @@ import { appendWorkEvent } from '../../runtime/src/work-events.ts';
 import { visualReferenceTime } from '../../runtime/src/visual-reference-time.ts';
 import { type ExpiredPublicationPreview, type PreviewSourceDetails, type ProjectionInput, type PublicationCandidate, type PublicationListEntry,
   type PublicationPreview, type PublicationWithdrawalReceipt, type PublishedRecord, type PublicTarget, type SavedPublicationPreview, sourceTarget } from './editions.ts';
-import { readPublicSnapshot, reservedPublicSlugs } from './public-records.ts';
+import { readPublicSnapshot } from './public-records.ts';
 import { renderPublicationSource } from './projection.ts';
 
 const previewLifetime = 30 * 60 * 1000;
@@ -56,8 +56,9 @@ async function review(db: Executor, actor: Principal, input: PublicationCandidat
     ) AS edition_recorded
     FROM publication_series s
     WHERE s.workspace_id = $1 AND (s.slug = $2 OR (s.source_kind, s.source_id) = ($3, $4))
+    UNION ALL SELECT slug, 'imported', id, false FROM imported_public_editions WHERE workspace_id = $1 AND slug = $2
   `, [actor.workspaceId, input.slug, source.kind, source.id, source.versionId ?? null]);
-  if (reservedPublicSlugs.has(input.slug) || rows.some((row) => row.slug === input.slug && (row.source_kind !== source.kind || row.source_id !== source.id))) {
+  if (rows.some((row) => row.slug === input.slug && (row.source_kind !== source.kind || row.source_id !== source.id))) {
     blockers.push('This public address is already assigned. Choose another address.');
   } else if (rows.some((row) => row.slug !== input.slug)) {
     blockers.push('This record already has a public address. Use its existing address for the next edition.');

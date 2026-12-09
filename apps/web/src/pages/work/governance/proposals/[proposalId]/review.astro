@@ -105,12 +105,14 @@ const draft = replace && !readOnlyDraft && !entry.displaced && proposal && compa
   : preparing ? <ProposalLayout title="Prepare ballot" displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="proposals">
     <ProposalHeader slot="header" title="Prepare ballot" caption={`${proposal.title} · Candidate v${comparison.candidateVersion.number}`}
       back={{ path: proposal.reviewPath, label: 'Review proposal' }}
+      bindingBallot={preview?.mode === 'binding'}
       status={{ label: proposalStates[proposal.state], stage: proposal.state }} />
-    <div class="proposal-detail"><BallotPreparation {detail} {preview} {failure} {policyNumber}
+    <div class:list={['proposal-detail', { 'binding-preparation': preview?.mode === 'binding' }]}><BallotPreparation {detail} {preview} {failure} {policyNumber}
       csrf={csrfForRequest(Astro.request) ?? ''} endpoint={expandPath(apiEndpoint('openBallot'), { proposalId: proposal.id })} /></div>
   </ProposalLayout> : <ProposalPage {entry} />}
 
 <style>
+  .binding-preparation { margin-top: 20px; }
   .pinned-review { display: grid; gap: 15px; }
   .pinned-review .proposal-panel { margin: 0; padding: 20px 22px; border-radius: 9px; }
   .pinned-review h2 { margin: 0; font-size: clamp(23px, 2.15vw, 31px); font-weight: 650; letter-spacing: -.038em; }

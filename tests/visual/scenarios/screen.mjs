@@ -3,7 +3,10 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { signIn } from '../../acceptance/browser/sign-in.ts';
 import { readReference } from '../catalog.mjs';
 import { compareImages } from '../images.mjs';
-import { artifacts, visualEnvironment } from '../session.mjs';
+import { artifacts, visualEnvironment, websiteVisualOrigin } from '../session.mjs';
+
+const corporatePages = new Set(['corporate-home', 'what-we-do', 'purpose', 'cooperative', 'membership', 'public-record',
+  'public-edition', 'public-version', 'get-involved', 'investor-inquiries', 'public-fallback']);
 
 async function stableImage(page, fullPage, region, clip) {
   const options = { animations: 'disabled', caret: 'hide', scale: 'css' };
@@ -65,8 +68,10 @@ export async function verifyCopiedCitation(page, region, expected, {
 }
 
 export async function verify({ slug, variant = process.argv[3] ?? 'default', cases, desktop = [1440, 868],
-  mobileHeight = 844, ignoreHTTPSErrors = false, desktopChromium = false, partialRaster = true }) {
-  const { origin: baseURL } = visualEnvironment();
+  mobileHeight = 844, ignoreHTTPSErrors = false, desktopChromium = false, desktopContext = desktopChromium, partialRaster = true, authenticate = signIn }) {
+  const { origin } = visualEnvironment();
+  const website = corporatePages.has(slug) && websiteVisualOrigin();
+  const baseURL = website || origin;
   const output = artifacts(`captures/${slug}/${variant}/`);
   await mkdir(output, { recursive: true });
   const args = desktopChromium ? ['--hide-scrollbars', '--disable-gpu'] : [];
@@ -78,7 +83,7 @@ export async function verify({ slug, variant = process.argv[3] ?? 'default', cas
     // The fixture assertions may depend on the wide case running first.
     for (const profile of ['desktop', 'mobile']) {
       const nominal = profile === 'desktop' ? desktop[0] : 390;
-      const { defaultBrowserType, ...device } = devices[profile === 'desktop' || desktopChromium ? 'Desktop Chrome' : 'Pixel 7'];
+      const { defaultBrowserType, ...device } = devices[profile === 'desktop' || desktopContext ? 'Desktop Chrome' : 'Pixel 7'];
       const pages = new Map();
       try {
         for (const item of cases) {
@@ -102,7 +107,7 @@ export async function verify({ slug, variant = process.argv[3] ?? 'default', cas
               page = await browser.newPage({ ...device, viewport: { width, height }, baseURL, deviceScaleFactor: 1,
                 locale: 'en-US', timezoneId: 'America/New_York', ignoreHTTPSErrors });
               page.setDefaultTimeout(10_000);
-              if (role !== 'visitor') await signIn(page, '/work/account', item.signInAs ?? role);
+              if (role !== 'visitor') await authenticate(page, website ? new URL('/work/account', origin).href : '/work/account', item.signInAs ?? role);
               pages.set(key, page);
             }
             const parameters = { width, variant };
@@ -168,4 +173,5 @@ export async function verify({ slug, variant = process.argv[3] ?? 'default', cas
   }
   const failed = rows.filter((row) => row.error).length;
   if (failed) throw new Error(`${failed} ${slug} interactions failed.`);
+  return rows;
 }

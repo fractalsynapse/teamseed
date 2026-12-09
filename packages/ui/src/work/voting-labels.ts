@@ -1,5 +1,5 @@
 import type { VotingRules } from '../../../governance/src/voting-tally.ts';
-import { classNames } from './membership-labels.ts';
+import { chamberLabel } from './membership-labels.ts';
 
 export const ballotLabels = { open: 'Open', scheduled: 'Scheduled', closed: 'Closed', finalized: 'Finalized', cancelled: 'Cancelled' };
 export const outcomeLabels = { adopted: 'Adopted', rejected: 'Rejected', no_quorum: 'No quorum' };
@@ -12,5 +12,5 @@ export function thresholdLabel(rule: { basisPoints: number; comparison: string }
 export function approvalLabel(aggregation: VotingRules['aggregation']) {
   return aggregation.method === 'weighted_class_share'
     ? `${thresholdLabel(aggregation.approval)} combined approval`
-    : `Consent from ${aggregation.requiredClasses.map((entry) => classNames[entry]).join(', ')}`;
+    : `Consent from ${aggregation.requiredClasses.map(entry => chamberLabel(entry)).join(', ')}`;
 }

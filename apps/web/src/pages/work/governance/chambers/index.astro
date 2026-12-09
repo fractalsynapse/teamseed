@@ -1,6 +1,8 @@
 ---
 import ChamberShelf from '../../../../../../../packages/ui/src/work/ChamberShelf.astro';
 import ProposalLayout from '../../../../../../../packages/ui/src/work/ProposalLayout.astro';
+import WorkspaceLayout from '../../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
+import type { WebLocals } from '../../../../server.ts';
 import '../../../../../../../packages/ui/src/work/proposals.css';
 import type { listChambers } from '../../../../../../../packages/governance/src/chambers.ts';
 import { sitePath } from '../../../../../../../packages/contracts/src/site.ts';
@@ -17,11 +19,18 @@ if (!response.ok) return Astro.rewrite('/404');
 const records: Awaited<ReturnType<typeof listChambers>> = await response.json();
 const href = sitePath('chambers');
 const intro = 'Each chamber represents one class of cooperative members. Open a chamber to see the activity you can access.';
+const compact = (Astro.locals as WebLocals).fractalSynapseCompatibility === false;
+const Layout = compact ? WorkspaceLayout : ProposalLayout;
 ---
-<ProposalLayout title="Chambers" {intro} displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="chambers">
-  <ChamberShelf chambers={records.items} />
+<Layout title="Chambers" intro={compact ? undefined : intro} profileLayout={compact}
+  displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="chambers">
+  {compact && <>
+    <a class="workspace-back" href={sitePath('governance')}>← Governance</a>
+    <header class="workspace-heading"><div><h1>Chambers</h1><p>Find chambers, their activity, and your verified memberships.</p></div></header>
+  </>}
+  <ChamberShelf chambers={records.items} {compact} />
   {(cursor || records.nextCursor) && <nav class="proposal-views" aria-label="Chamber pages">
     {cursor && <a class="secondary-action" href={href}>First page</a>}
     {records.nextCursor && <a class="secondary-action" href={`${href}?${new URLSearchParams({ cursor: records.nextCursor })}`}>Next page</a>}
   </nav>}
-</ProposalLayout>
+</Layout>

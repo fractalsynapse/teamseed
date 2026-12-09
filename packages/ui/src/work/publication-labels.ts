@@ -5,3 +5,6 @@ export function publicationWithdrawalTime(value: string) {
   const instant = new Date(value);
   return `${utcDate.format(instant)} at ${utcTime.format(instant)} UTC`;
 }
+export function publicationAddress(path: string, externalOrigin?: string) {
+  return externalOrigin ? new URL(path, externalOrigin).href : path;
+}

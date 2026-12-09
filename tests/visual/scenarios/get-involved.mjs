@@ -2,6 +2,8 @@ import { expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { verify } from './screen.mjs';
 import { clearPinnedInquiry, expectSavedInquiry, pinInquirySubmission } from './inquiry-receipt.mjs';
+import { websiteVisualOrigin } from '../session.mjs';
+const website = websiteVisualOrigin();
 const path='/get-involved';
 const endpoint='/api/v1/public/inquiries';
 const receiptId = 'inquiry_00000000-0000-4000-8000-000000000041';
@@ -39,7 +41,8 @@ await verify({slug:'get-involved',desktopChromium:true,desktop:[1440,900],mobile
     await expect(page.getByRole('heading',{level:1,name:'Get involved'})).toBeVisible();
     expect(await page.getByRole('article').getByRole('heading').allTextContents()).toEqual(['Use our software','Participate as a member','Work with us as a supplier']);
     await expect(page.getByRole('link',{name:'Visit Platfolio'})).toHaveAttribute('href','https://platfolio.dev/');
-    await expect(page.getByRole('link',{name:'Check membership'})).toHaveAttribute('href','/sign-in?continue=%2Fwork%2Faccount%2Fmembership');
+    const memberOrigin = website ? process.env.TEAMSEED_ACCEPTANCE_ORIGIN : '';
+    await expect(page.getByRole('link',{name:'Check membership'})).toHaveAttribute('href',`${memberOrigin}/sign-in?continue=%2Fwork%2Faccount%2Fmembership`);
     await expect(page.getByRole('link',{name:'Contact us'})).toHaveAttribute('href',`${path}?topic=supplier#contact`);
     await expect(form(page).getByLabel('Topic')).toHaveValue('');
   }),
@@ -93,7 +96,7 @@ await verify({slug:'get-involved',desktopChromium:true,desktop:[1440,900],mobile
     const csrf=await form(page).getAttribute('data-csrf');
     for(let i=0;i<5;i++) {
       const write=await page.request.post(endpoint,{data:{name:'Casey Morgan',email,topic:'supplier',message},headers:{
-        Origin:process.env.TEAMSEED_ACCEPTANCE_ORIGIN, 'Idempotency-Key':randomUUID(),'X-CSRF-Token':csrf,
+        Origin:website || process.env.TEAMSEED_ACCEPTANCE_ORIGIN, 'Idempotency-Key':randomUUID(),'X-CSRF-Token':csrf,
       }});
       expect(write.status(),await write.text()).toBe(201);
     }

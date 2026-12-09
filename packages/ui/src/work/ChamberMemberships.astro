@@ -2,12 +2,15 @@
 import type { ChamberMembership } from '../../../governance/src/chambers.ts';
 import { membershipStates } from './membership-labels.ts';
 
-interface Props { memberships: ChamberMembership[]; activeInHeader?: boolean }
-const { memberships, activeInHeader } = Astro.props;
+interface Props { memberships: ChamberMembership[]; activeInHeader?: boolean; compact?: boolean }
+const { memberships, activeInHeader, compact = false } = Astro.props;
 ---
-{memberships.length ? <ul>{memberships.map((membership) => <li>
-  <p><strong>{membership.organizationName ? `Representing ${membership.organizationName}` : (
-    membership.class === 'employee' ? 'Employee at Fractal Synapse' : 'Individual membership')}</strong></p>
+{memberships.length ? <ul class:list={{ compact }}>{memberships.map((membership) => <li>
+  {compact ? <p>{membership.organizationName
+    ? membership.state === 'active' ? `${membership.organizationName} · Authorized representative` : membership.organizationName
+    : 'Individual membership'}</p> : <p><strong>{membership.organizationName ? `Representing ${membership.organizationName}` : (
+    membership.class === 'employee' ? `Employee at ${Astro.locals.publicProfile.name}` : 'Individual membership')}</strong></p>
+  }
   {(!activeInHeader || membership.state !== 'active') && <span class="membership-state" data-state={membership.state}>{membershipStates[membership.state]}</span>}
 </li>)}</ul> : <p>No membership in this chamber.</p>}
 
@@ -18,4 +21,5 @@ const { memberships, activeInHeader } = Astro.props;
   strong { font-weight: 650; }
   .membership-state { padding: 3px 8px; border-radius: 4px; background: var(--subtle); color: var(--secondary); font-size: .825rem; font-weight: 650; }
   .membership-state[data-state="active"] { background: var(--positive-tint); color: var(--primary); }
+  .compact li { border: 0; padding: 0; }
 </style>

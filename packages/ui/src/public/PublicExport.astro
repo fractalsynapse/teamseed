@@ -9,8 +9,9 @@ interface Props {
   selectedShelves: string[];
   initiallyOpen: boolean;
   manifest?: PublicKnowledgeExportManifest | null;
+  compactReader?: boolean;
 }
-const { action, root, filters, selectedShelves, initiallyOpen, manifest } = Astro.props;
+const { action, root, filters, selectedShelves, initiallyOpen, manifest, compactReader } = Astro.props;
 const selected = publicShelves.filter(({ id }) => !selectedShelves.length || selectedShelves.includes(id));
 const change = new URLSearchParams(filters);
 change.set('export', 'choose');
@@ -58,7 +59,8 @@ const cutoff = manifest ? new Date(manifest.asOf) : undefined;
 </div> : <div class="public-export editorial-intro" data-public-export>
   <div class="export-intro"><slot /></div>
   <button type="button" class="primary-action editorial-button" aria-expanded={initiallyOpen ? "true" : "false"} aria-controls="public-export-options" data-open-export hidden={initiallyOpen}>
-    Export knowledge <span aria-hidden="true">↓</span>
+    {compactReader ? <span>Export knowledge <span aria-hidden="true">↓</span></span> :
+      <>Export knowledge <span aria-hidden="true">↓</span></>}
   </button>
   <section id="public-export-options" aria-labelledby="public-export-title" hidden={!initiallyOpen}>
     <h2 id="public-export-title" tabindex="-1">Export knowledge</h2>
@@ -146,6 +148,9 @@ const cutoff = manifest ? new Date(manifest.asOf) : undefined;
   button { border: 0; cursor: pointer; font: inherit; font-weight: 650; }
   button:disabled { opacity: .55; cursor: default; }
   .cancel-export { display: inline-flex; align-items: center; background: transparent; color: var(--primary); text-decoration: underline; min-height: 44px; font-weight: 650; }
+  :global(.cooperative-public) .editorial-intro { display: block; margin-bottom: 22px; }
+  :global(.cooperative-public) .editorial-intro .export-intro :global(p) { margin: 9px 0 0; font-size: 16px; }
+  :global(.cooperative-public) [data-open-export] { margin-top: 15px; min-height: 44px; }
   @media (max-width: 760px) {
     .public-export, .pack-details { grid-template-columns: 1fr; }
     .snapshot h2 { max-inline-size: 15rem; }

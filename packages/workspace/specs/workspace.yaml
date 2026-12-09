@@ -1,5 +1,13 @@
 title: Teamseed workspace service
 interfaces:
+  readOrganizationSettings:
+    input: Verified browser participant with workspace authority and local deployment configuration
+    result: {$ref: '../../../docs/openapi.yaml#/components/schemas/OrganizationSettings'}
+  saveOrganizationSettings:
+    input: OrganizationSettingsInput from the approved HTTP contract, verified browser participant, and idempotency key
+    result: {$ref: '../../../docs/openapi.yaml#/components/schemas/OrganizationSettings'}
+    effects: Record the normalized profile, new revision, actor, audit event, and retry receipt in one transaction.
+    errors: Reject missing workspace authority, a stale revision, or external reader mode without a distinct deployment origin.
   getSession:
     input: Verified browser participant and current authority
     affiliations: Compose source-authorized activity and the latest readable private receipt into the exact former holding. Read both in the account snapshot and keep the affiliation separate from current memberships and voting eligibility.

@@ -1,6 +1,6 @@
 # Design draft. Teamseed browser routes and shared contract approval.
 contract: teamseed.sitemap
-version: 0.16.0-draft
+version: 0.22.0-draft
 governance:
   state: draft
   appliesTo: [sitemap.yaml, openapi.yaml, mcp.yaml]
@@ -32,7 +32,16 @@ governance:
       Preserve archived editions and scope.
 references: {openapi: openapi.yaml, mcp: mcp.yaml, product: design.md, service: workflows.md}
 address:
-  origin: The active Teamseed deployment origin is part of every address.
+  origin: >-
+    The configured Teamseed origin is the address for the workspace, sign-in, HTTP API, and MCP.
+    Resolve public record paths on publicRecordOrigin from getPublicWorkspaceProfile. Use the Teamseed
+    origin in built_in reader mode and the separately configured external origin in external mode.
+  installationEntry: >-
+    Before a fresh installation completes founding setup, send home and normal browser work entry to
+    founding-setup. Keep the bundled verification and recovery entry available. Once initialized, send
+    signed-out home traffic to Teamseed sign-in and authorized sessions to Work Home. Corporate routes
+    belong to the independent website. Use the generic unavailable state at retired corporate paths on
+    the Teamseed origin.
   placeholders: >-
     Braces mark complete encoded path segments. Resolve IDs on the active origin. Only public record routes use
     slugs. IDs convey identity and never grant access.
@@ -42,11 +51,16 @@ address:
   access: {public: Approved public content only, signed_in: Valid Teamseed session with permitted account or workspace
       context, record_policy: 'Resolve the actor, scope, capability, and exact resource policy', authorized_operator: Explicit
       operation-level human authority, authentication_entry: Resolve identity provider and stored intent, verified_handoff: Verify
-      native callback and browser-bound intent}
+      native callback and browser-bound intent, founding_context: Resolve installation state and the separately
+      verified founding browser proof before displaying private setup values}
   signIn: >-
     When authorized, open the requested page directly. With no current session, resume through a verified provider.
     Existing customers and suppliers can use configured Platfolio sign-in. Employee and investor invitations use
-    Teamseed-managed sign-in. Identity alone confers no chamber membership.
+    Teamseed-managed sign-in. A managed chamber invitation can resume after bundled-provider email verification.
+    Establish a Teamseed participant only for the verified issuer and subject and matching live invitation.
+    Identity alone confers no chamber membership. For founding-setup, accept only the configured bundled
+    issuer and a verified email on a bundled account. Issue only a short-lived setup browser session until
+    a recorded founding completion establishes ordinary Teamseed authority.
   continuations: >-
     Use a short-lived browser-bound server record containing an allowlisted route ID and permitted parameters.
     Recheck target authority after sign-in. If hidden, use a generic unavailable state. Retain invitation handles
@@ -55,89 +69,58 @@ address:
     knowledge, document-new, document, document-version, document-revision, governance, proposals, proposal, proposal-review,
     ballots, ballot, vote-receipt, decisions, decision, chambers, chamber, progress, measures, measure,
     strategy-progress, administration, admin-memberships, admin-member, admin-authority, admin-identity, admin-identity-recovery,
-    admin-policies, admin-publications, publication-preview, agent-grants, admin-audit]
+    admin-policies, admin-publications, publication-preview, agent-grants, admin-audit, admin-organization, admin-chambers, admin-chamber, founding-setup]
+websiteHandoff:
+  mode: Fractal Synapse compatibility with the external public reader selected.
+  origin: Configured canonical publicRecordOrigin. Only fixed public website paths leave Teamseed.
+  signIn: The public site link and Fractal Synapse wordmark open the website home. Provider choice and continuations stay on Teamseed.
+  recoverSignIn: The wordmark opens the website home. Contact Fractal Synapse opens /get-involved?topic=account_access#contact. Back to sign in stays on Teamseed.
+  accountMembership: When the existing Learn about investor membership link is available, it opens /cooperative/membership/investors on the website.
+  compatibility: Apply the existing generic shell and public library links when no Fractal Synapse website handoff is enabled.
+  inquiryOwnership: The separate website accepts and delivers its own inquiries. Teamseed retains investor invitation and admission authority.
 navigation:
   header: [workspace, search, notices, account]
   unreadNotices: >-
     Read unreadNoticeCount through the shared signed-in getSession binding. Show the exact count beside Notices
     when positive and include it in the accessible name. Omit the badge at zero. Refresh after successful
     markNoticeRead or saveNoticePreferences and on subsequent session reads.
-  public: [home, what-we-do, purpose, cooperative, public-record, get-involved]
+  public: [public-record]
   anonymousAction: sign-in
   sidebar: [workspace, knowledge, governance, progress, administration]
+  workspaceProfile: >-
+    Use getPublicWorkspaceProfile for the shared organization name and the Public site destination.
+    Link to the canonical public library by default. With the Fractal Synapse website handoff enabled,
+    link to the configured corporate homepage.
   governance: [proposals, ballots, decisions, chambers]
   progress: [measures]
   account: [account, membership-request, notices, agent-grants]
-  administration: [admin-memberships, admin-authority, admin-identity, admin-policies, admin-publications, admin-audit]
+  administration: [admin-memberships, admin-authority, admin-identity, admin-policies, admin-publications, admin-audit, admin-organization, admin-chambers]
   continuation: {operations: [createContinuation], usage: Resume the exact authorized task through SSO}
   search: {operations: [search, listPublicRecords], selection: Open the canonical result in its authorized scope,
     compact: Reuse the wide-layout capabilities}
+chamberEvidence: >-
+  Use current registry names on membership and directory screens. Use the saved labels in exact policy editions.
+  Freeze chamber labels with the electorate at opening, including zero-seat chambers, and use them in ballots,
+  receipts and decision tallies. Show recorded chamber names on authorized arguments, comments, moderation
+  and audit evidence. Archived chambers keep their exact links. Preserve existing class identifiers, paths,
+  tally visibility and private receipt authorization.
 routes:
   home:
-    label: Fractal Synapse
+    label: Teamseed
     path: /
     role: visitor
     access: public
-    operations: [getPublicSite, listPublicRecords, getSession]
-    primaryAction: {label: Get involved, to: get-involved}
-  what-we-do:
-    label: What we do
-    path: /what-we-do
-    parent: home
-    role: visitor
-    access: public
-    operations: [getPublicSite]
-  purpose:
-    label: Purpose
-    path: /purpose
-    parent: home
-    role: visitor
-    access: public
-    operations: [listPublicRecords]
+    operations: [getPublicWorkspaceProfile, getSession]
     roleNotes: >-
-      Filter published purpose and objectives and link only to their authorized public relations.
-  cooperative:
-    label: Cooperative
-    path: /cooperative
-    parent: home
-    role: visitor
-    access: public
-    operations: [getPublicSite, listPublicRecords]
-    primaryAction: {label: Explore membership, to: membership}
-  membership:
-    label: Membership
-    path: /cooperative/membership
-    parent: cooperative
-    role: visitor
-    access: public
-    operations: [getPublicSite]
-    primaryAction: {label: Get involved, to: get-involved}
-  investor-inquiries:
-    label: Investing in Fractal Synapse
-    path: /cooperative/membership/investors
-    parent: membership
-    role: visitor
-    access: public
-    operations: [submitPublicInquiry, downloadInvestorProspectus]
-    roleNotes: >-
-      Publish the approved investor copy and offer the prospectus before asking for contact information.
-      Require name and reply email. Discussion text is optional. Inquiry intake does not issue an invitation.
-    navigation: false
-  investor-prospectus:
-    label: Download mini prospectus
-    path: /cooperative/membership/investors/mini-prospectus.pdf
-    parent: investor-inquiries
-    role: visitor
-    access: public
-    operations: [downloadInvestorProspectus]
-    navigation: false
+      On an uninitialized installation, continue to founding setup. On an initialized installation, signed-in
+      visitors continue to workspace and signed-out visitors continue to sign-in.
   public-record:
     label: Public record
     path: /record
     parent: home
     role: visitor
     access: public
-    operations: [listPublicRecords, previewPublicKnowledgeExport, downloadPublicKnowledgeExport]
+    operations: [getPublicWorkspaceProfile, listPublicRecords, previewPublicKnowledgeExport, downloadPublicKnowledgeExport]
     roleNotes: >-
       Show Bylaws, Purpose and objectives, Goals, and Strategies. Bind type=goal to the Goals shelf. Keep
       objectiveSlug and goalSlug in the URL. Use type=goal with objectiveSlug to list available goals for an
@@ -145,50 +128,48 @@ routes:
       link inside the card. Export knowledge selects shelves in this page. Show the authorized preview cutoff
       and included editions before download. Download rechecks visibility and uses its own cutoff. Shelf selection
       is independent of library search and pagination.
-      Show the document edition number on each numbered book card.
+      Show the document edition number on each numbered book card. In external reader mode, redirect with 307
+      to the same library path on the configured public record origin, preserving supported library and export
+      parameters. Public record and export API responses remain served by Teamseed.
   public-edition:
     label: Published record
     path: /record/{slug}
     parent: public-record
     role: visitor
     access: public
-    operations: [getPublicRecord]
+    operations: [getPublicWorkspaceProfile, getPublicRecord]
     roleNotes: >-
       Show permitted parent and immediate supporting books from current published editions. Show a goal's success
       criterion in its book.
-      Display the current published document edition number beside its publication date.
+      Display the current published document edition number beside its publication date. In external reader
+      mode, resolve publication visibility before redirecting an available record with 307 to the same path on
+      the configured public record origin. Keep the generic unavailable page for hidden records.
   public-version:
     label: Published edition
     path: /record/{slug}/versions/{versionId}
     parent: public-edition
     role: visitor
     access: public
-    operations: [getPublicRecord]
+    operations: [getPublicWorkspaceProfile, getPublicRecord]
     roleNotes: >-
       Bind the route’s versionId to the API query. Preserve exact edition identity and publication visibility.
       Show a goal's saved success criterion and link to exact related editions when independently public.
       Use the exact published document edition number in the heading metadata and citation. Omit the label if null.
+      In external reader mode, redirect an available exact edition with 307 to its exact path on the configured
+      public record origin. Keep the generic unavailable page for a hidden or withdrawn edition.
     navigation: false
-  get-involved:
-    label: Get involved
-    path: /get-involved
-    parent: home
-    role: visitor
-    access: public
-    operations: [getPublicSite, createContinuation, submitPublicInquiry]
-    roleNotes: >-
-      Choose the relevant public contact or membership path. Store the authorized continuation where sign-in
-      is needed. Project, supplier and account-access entry points carry the selected topic into the contact form.
   sign-in:
     label: Sign in
     path: /sign-in
     parent: home
     role: visitor
     access: authentication_entry
-    operations: [createContinuation, getSession]
+    operations: [createContinuation, getSession, getPublicWorkspaceProfile]
     roleNotes: >-
       Reuse a current session. Resolve the intended provider and return intent. Show Teamseed-managed sign-in
-      and verified Platfolio broker when available.
+      and verified Platfolio broker when available. Name the configured cooperative in the branded sign-in
+      and bundled provider chrome. Generic installations offer bundled sign-in and show an optional broker only
+      after verification and enablement. See websiteHandoff for the external public site links.
   identity-return:
     label: Identity return
     path: /auth/oidc/callback
@@ -200,15 +181,32 @@ routes:
       Native OIDC callback. Verify the identity response and one-use state before resuming the allowlisted route.
       Keep provider and OAuth data out of the destination URL.
     navigation: false
+  founding-setup:
+    label: Set up Teamseed
+    path: /setup
+    parent: home
+    role: founding_operator
+    access: founding_context
+    operations: [getInstallationSetup, claimInstallationSetup, saveInstallationSetup, completeInstallationSetup, createContinuation]
+    roleNotes: >-
+      Offer the welcome screen on an uninitialized installation. Use bundled Keycloak verification before
+      accepting the one-time local credential. A verified setup session alone opens no workspace records.
+      Show the saved organization, chambers, founding documents, or review step to the claim owner.
+      Confirm the exact draft revision and already-ratified sources. On conflict preserve input and reload
+      the saved revision before confirming. After success open the saved receipt and link to the exact
+      bylaws, policy, workspace, and new invitation when authorized. Other accounts receive only a generic
+      unavailable or configured state. Use the same route for interrupted return and completed replay.
+    navigation: false
   account-recovery:
     label: Recover sign-in
     path: /sign-in/recovery
     parent: sign-in
     role: visitor
     access: authentication_entry
-    operations: [createContinuation]
+    operations: [createContinuation, getPublicWorkspaceProfile]
     roleNotes: >-
       Delegate recovery to the corresponding identity provider and resume the original authorized task.
+      See websiteHandoff for the account-access contact link.
     navigation: false
   workspace:
     label: Home
@@ -279,7 +277,8 @@ routes:
     role: participant
     access: signed_in
     operations: [listInvitations]
-    roleNotes: Open the investor invitation list from Account Membership. Preserve direct invitation review links.
+    roleNotes: Open Invitations from Account Membership. Keep the investor wording in the compatibility profile.
+      Show the recorded chamber name and preserve direct invitation review links.
     navigation: false
   invitation:
     label: Review invitation
@@ -288,6 +287,9 @@ routes:
     role: participant
     access: record_policy
     operations: [getInvitation, acceptInvitation]
+    roleNotes: >-
+      Resume after verified sign-in. Display the named chamber, expiry, organization and pending admission
+      after acceptance. Keep affiliation separate from representative authority. Recheck recipient and invitation state.
     navigation: false
   membership-request:
     label: Membership request
@@ -306,7 +308,8 @@ routes:
       on this page with membershipId and outcomeId. Recheck both IDs on every read.
       A completed verified Platfolio sync with no qualifying holding shows Activity checked and invites the
       participant to explore Platfolio. A first sync still pending shows Membership check.
-      Link to Invitations from Account Membership so recipients can find their existing investor invitations.
+      Link to Invitations from Account Membership so recipients can find their existing invitations. Show custom chamber names for managed holdings and
+      their exact member-readable admission outcomes. See websiteHandoff for the investor information link.
   knowledge:
     label: Knowledge
     path: /work/knowledge
@@ -372,7 +375,7 @@ routes:
     parent: document
     role: participant
     access: record_policy
-    operations: [getDocument, getDocumentVersion, getProposal, listDocuments, listMeasures, getObservation, evaluateVotingPolicy,
+    operations: [getDocument, getDocumentVersion, getProposal, listDocuments, listMeasures, getObservation, evaluateVotingPolicy, listChambers,
       createDocumentVersion, createProposal, sendProposalForReview]
     roleNotes: >-
       Reopen the signed-in author's exact readable private draft with draftVersionId after confirming it
@@ -438,7 +441,9 @@ routes:
       the returned candidate and let reviewers switch to the governing base. If the base changed, preserve draft text
       and require the author to confirm the new base before sending the revised candidate. Authorized ballot operators
       see the exact candidate, the one policy edition in force and projected class eligibility before confirming.
-      Require renewed confirmation when the expected policy changes. The replacement editor uses getDocument
+      For a confirmed founding installation, name the Binding ballot mode returned by the preview. Explain
+      that an adopted result applies the exact edition. Keep the existing sandbox presentation for sandbox
+      installations. Require renewed confirmation when the expected policy changes. The replacement editor uses getDocument
       for the governing edition and listDocuments for authorized OGSM parents and other exact related records.
       Use evaluateVotingPolicy for an authorized sandbox test when editing a replacement voting policy candidate.
     navigation: false
@@ -505,6 +510,9 @@ routes:
     role: participant
     access: record_policy
     operations: [listChambers]
+    roleNotes: >-
+      Show active chambers by their recorded names and preserve the released relative order of Fractal Synapse’s
+      four legacy entries. Sort other entries by name and stable key. Archived chambers reopen through exact addresses.
   chamber:
     label: Chamber
     path: /work/governance/chambers/{chamberId}
@@ -514,6 +522,8 @@ routes:
     operations: [getChamber]
     roleNotes: >-
       Render the exact candidateNumber returned on a visible activity record when available.
+      Show the recorded archival instant for an archived chamber. Keep readable historic activity available
+      and show the saved chamber label when an opened ballot or recorded decision returns it.
   progress:
     label: Progress
     path: /work/progress
@@ -579,17 +589,57 @@ routes:
       For an operator with membership:admin, request class=investor, state=pending, order=oldest_pending and limit=1.
       If a record is returned, show the Investor admission to review priority above the administration destinations,
       with the authorized holder display name and Review membership linking to admin-member by membershipId.
-      Describe the state as Pending admission. An empty or unavailable result leaves the destinations available.
+      Describe the state as Pending admission. On a generic installation omit class from that query and show
+      Admission to review with the returned chamber name. An empty or unavailable result leaves the destinations available.
+  admin-organization:
+    label: Organization settings
+    path: /work/admin/organization
+    parent: administration
+    role: operator
+    access: authorized_operator
+    operations: [getOrganizationSettings, saveOrganizationSettings]
+    roleNotes: >-
+      Require workspace-wide authority:admin. Show the saved cooperative name and public reader mode.
+      Show the configured Teamseed origin and available external origin as deployment-owned values.
+      Name the destination for each available choice. Make external unavailable when no external origin is
+      configured. Save with the displayed revision and show the recorded result. Preserve input on failure
+      and require the operator to load the saved settings before retrying a revision conflict.
+  admin-chambers:
+    label: Chambers
+    path: /work/admin/chambers
+    parent: administration
+    role: operator
+    access: authorized_operator
+    operations: [listManagedChambers, createChamber]
+    roleNotes: >-
+      Require workspace-wide authority:admin. List active and archived entries and current policy coverage.
+      Name the exact governing policy edition when the operator may read it.
+      Create a named chamber and open its saved address. Invitations can precede a policy rule in force.
+  admin-chamber:
+    label: Chamber settings
+    path: /work/admin/chambers/{chamberId}
+    parent: admin-chambers
+    role: operator
+    access: authorized_operator
+    operations: [getManagedChamber, updateChamber, listVotingPolicies]
+    roleNotes: >-
+      Keep the stable chamber address and show the saved revision. Review active holdings, pending invitations,
+      and governing policy blockers before archiving. Show a readable policy blocker’s exact title, edition,
+      and effective instant. Preserve edits on revision conflict. Archived records
+      remain readable here and through their exact authorized member address.
   admin-memberships:
     label: Memberships
     path: /work/admin/memberships
     parent: administration
     role: operator
     access: authorized_operator
-    operations: [listMemberships, listInvitationOrganizationOptions, createInvitation, listManagedInvitations, revokeInvitation]
+    operations: [listMemberships, listInvitationChambers, listInvitationOrganizationOptions, createMembershipOrganization,
+      createInvitation, listManagedInvitations, revokeInvitation, retryInvitationAccountSetup]
     roleNotes: >-
       Show saved recipient labels in managed invitations when available. Resolve an eligible organization
-      by name with listInvitationOrganizationOptions and submit the selected ID. Keep individual invitations available.
+      by name with listInvitationOrganizationOptions or record a new one inline. Show chamber, checked affiliation
+      evidence input for a managed organization invitation, and account setup state where returned.
+      Keep the compatibility profile’s investor invitation shortcut and wording.
   admin-member:
     label: Membership review
     path: /work/admin/memberships/{membershipId}
@@ -597,11 +647,14 @@ routes:
     role: operator
     access: authorized_operator
     operations: [getMembership, decideMembership, listRepresentations, listRepresentativeOptions, createRepresentation,
-      revokeRepresentation]
+      revokeRepresentation, recordOrganizationAffiliation, recordMembershipAdmissionEvidence, listDecisions, getDecision]
     roleNotes: >-
+      Show the applicable admission rule. Where a governing decision is required, record and review exact
+      evidence before applying the outcome. Label eligible decisions with their returned pinned document title
+      and link to each exact decision for review. Record affiliation separately from granting representation.
       Show the verified source-decision evidence, people by capacity, authorized sibling holdings, and the
       affected readable open ballot links from reviewContext. Keep actions on the exact holding. Allow an
-      optional investor-facing summary separate from the operator's private reason.
+      optional member-facing summary separate from the operator's private reason.
       For representation changes, search eligible verified people by name within this membership’s organization.
       Submit the selected participant ID to createRepresentation and recheck the role before granting authority.
   admin-authority:
@@ -644,7 +697,7 @@ routes:
     parent: administration
     role: operator
     access: authorized_operator
-    operations: [listVotingPolicies, getVotingPolicy, evaluateVotingPolicy, getDocumentVersion]
+    operations: [listVotingPolicies, getVotingPolicy, evaluateVotingPolicy, getDocumentVersion, listChambers]
     roleNotes: >-
       Open a revision of the designated cooperative policy document for any policy change. Amend it through
       ordinary governance under the policy already in force. Preview sample votes independently of the electorate
@@ -656,18 +709,19 @@ routes:
     parent: administration
     role: operator
     access: authorized_operator
-    operations: [listPublications, createPublicationPreview, withdrawEdition, listDocuments, listDecisions, getDecision, getDocumentVersion]
+    operations: [listPublications, createPublicationPreview, withdrawEdition, listDocuments, listDecisions, getDecision, getDocumentVersion, getPublicWorkspaceProfile]
     roleNotes: >-
       Use current, earlier and withdrawn publicSeriesState labels for exact publication rows.
       For withdrawal, review the exact address and current address effect before asking for the reason.
       Return to the refreshed publication list after recording the withdrawal. Show the recorded UTC withdrawal instant.
+      Resolve public opens and withdrawal addresses on the canonical public record origin. Workspace links stay on Teamseed.
   publication-preview:
     label: Preview public edition
     path: /work/admin/publications/previews/{previewId}
     parent: admin-publications
     role: operator
     access: authorized_operator
-    operations: [getPublicationPreview, publishEdition]
+    operations: [getPublicationPreview, publishEdition, getPublicWorkspaceProfile]
     roleNotes: >-
       On a decision preview, show its exact recorded time and the adopted edition's type, ordinal and
       citation from sourceDetails.adoptedPublicEdition when that public link remains available.
@@ -676,6 +730,7 @@ routes:
       preview of that same source and slug. For a changed projection show the 409 review reason and request
       a new preview. Use the confirmed publication returned on a valid preview read to restore its Published state.
       A missing or hidden source uses the generic unavailable page.
+      Use the canonical public record origin for review addresses and the confirmed open and copy public link actions.
     navigation: false
   agent-grants:
     label: Agent grants
@@ -705,13 +760,13 @@ routes:
       and keep the IDs available when reviewing the exact event. The agent handoff view filters by proposal
       and candidate. The moderation view filters by argument. Preserve filters with the cursor.
 workflowReview:
-  discoverAndAccess: [home, purpose, public-edition, get-involved, sign-in, identity-return, invitation, membership-request]
+  discoverAndAccess: [home, public-record, public-edition, sign-in, identity-return, invitation, membership-request]
   readAndCite: [knowledge, document, document-version, search, public-version]
   proposeAndDeliberate: [document-revision, document-new, proposal, proposal-review]
   voteAndDecide: [workspace, proposal-review, ballot, vote-receipt, decision]
   publish: [decision, document-version, admin-publications, publication-preview, public-edition]
   progress: [workspace, progress, measures, measure, strategy-progress, document]
-  manageAuthority: [account, chamber, admin-memberships, admin-member, admin-authority, admin-identity, admin-policies,
+  manageAuthority: [account, chamber, admin-chambers, admin-chamber, admin-memberships, admin-member, admin-authority, admin-identity, admin-policies,
     admin-audit]
   delegateAndResume: [agent-grants, proposal-review, document-version, progress]
 legacy:

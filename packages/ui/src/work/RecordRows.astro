@@ -5,14 +5,15 @@ interface Props {
   empty?: string;
   action?: { label: string; href: string; arrow?: boolean; placement?: 'first-row' };
   stackStatus?: boolean;
-  layout?: 'tasks' | 'teams' | 'documents' | 'search';
+  layout?: 'tasks' | 'teams' | 'documents' | 'search' | 'directory';
 }
 const { heading, items, empty, action, stackStatus, layout } = Astro.props;
 ---
 <section class:list={['record-panel', layout]} aria-label={heading}>
   <header><h2>{heading}</h2>{action && action.placement !== 'first-row' && <a href={action.href}>{action.label}{action.arrow && <span aria-hidden="true"> →</span>}</a>}</header>
+  <slot name="filters" />
   {items.length ? <ul>{items.map(({ title, path, actionLabel, caption, detail, supporting, status }, index) => <li class:list={{ 'with-status': status, 'with-supporting': supporting?.length, 'stack-status': stackStatus, 'with-action': actionLabel || (index === 0 && action?.placement === 'first-row') }}>
-    <div>{layout ? <h3>{index === 0 && action?.placement === 'first-row' ? title : <a href={path}>{title}{layout === 'teams' && <span aria-hidden="true">→</span>}</a>}</h3>
+    <div>{layout && layout !== 'directory' ? <h3>{index === 0 && action?.placement === 'first-row' ? title : <a href={path}>{title}{layout === 'teams' && <span aria-hidden="true">→</span>}</a>}</h3>
       : actionLabel ? <strong>{title}</strong> : <a href={path}>{title}</a>}{caption && <p>{caption}</p>}{detail && <p class="record-detail">{detail}</p>}</div>
     {supporting?.length ? <div class="record-supporting">{supporting.map((line) => <p>{line}</p>)}</div> : null}
     {status && <span class:list={['record-status', status.tone]}>{status.label}</span>}
@@ -41,6 +42,16 @@ const { heading, items, empty, action, stackStatus, layout } = Astro.props;
   .record-detail { color: var(--text); }
   header + p { margin-top: 12px; }
   .record-panel:is(.tasks, .teams, .documents) { padding: 20px 22px; border-radius: 9px; }
+  .record-panel.directory { padding: 21px 22px; border-radius: 9px; }
+  .directory h2 { font-size: clamp(23px, 2.2vw, 31px); font-weight: 700; letter-spacing: -.038em; line-height: 1.12; }
+  .directory ul { margin-top: 14px; border-top: 1px solid var(--divider); }
+  .directory li { padding: 11px 0; border-top: 0; border-bottom: 1px solid var(--divider); }
+  .directory .with-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 18px; }
+  .directory li > div { min-width: 0; }
+  .directory li p { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+  .directory li a { text-underline-offset: 4px; }
+  .directory .record-status { padding: 3px 7px; font-size: 13px; white-space: nowrap; }
+  .directory .record-status.attention { color: var(--text); }
   :is(.tasks, .teams, .documents) h2 { font-size: clamp(23px, 2.15vw, 31px); }
   :is(.tasks, .teams, .documents, .search) :is(h2, h3) { font-weight: 650; letter-spacing: -.038em; }
   :is(.tasks, .teams, .documents, .search) h3 { margin: 0; font-size: 18px; }
@@ -67,7 +78,7 @@ const { heading, items, empty, action, stackStatus, layout } = Astro.props;
     .with-supporting { grid-template-columns: minmax(0, 1fr) minmax(0, max-content); }
     .record-supporting { max-width: 17ch; }
     .stack-status .record-status { justify-self: start; }
-    .record-panel:is(.tasks, .teams, .documents) { padding: 16px 15px; }
+    .record-panel:is(.tasks, .teams, .documents, .directory) { padding: 16px 15px; }
     .tasks .with-action { flex-direction: row; align-items: center; }
   }
   @media (max-width: 620px) {

@@ -5,11 +5,12 @@ import PublicExport from '../../../../../packages/ui/src/public/PublicExport.ast
 import { publicTypes } from '../../../../../packages/ui/src/public/public-record-labels.ts';
 import { sitePath } from '../../../../../packages/contracts/src/site.ts';
 import type { PublicBooks } from '../../../../../packages/publication/src/public-records.ts';
-import { objectives as corporateObjectives } from '../../../../../packages/publication/src/corporate.ts';
 import type { PublicKnowledgeExportManifest } from '../../../../../packages/publication/src/public-export.ts';
 import { publicShelves } from '../../../../../packages/publication/src/shelves.ts';
 import { apiEndpoint, fetchOperation } from '../../api-client.ts';
 import { publicFilterChoices } from '../../public-library.ts';
+import { publicReaderDestination } from '../../public-reader.ts';
+import type { WebLocals } from '../../server.ts';
 
 Astro.response.headers.set('Cache-Control', 'no-store');
 const query = new URLSearchParams();
@@ -21,6 +22,13 @@ const root = sitePath('public-record');
 const action = apiEndpoint('downloadPublicKnowledgeExport');
 const exportState = Astro.url.searchParams.get('export');
 const selectedShelves = Astro.url.searchParams.getAll('shelves');
+const readerQuery = new URLSearchParams(query);
+if (exportState === 'preview' || exportState === 'choose') {
+  readerQuery.set('export', exportState);
+  for (const shelf of selectedShelves) if (publicShelves.some(({ id }) => id === shelf)) readerQuery.append('shelves', shelf);
+}
+const external = publicReaderDestination((Astro.locals as WebLocals).publicProfile, root, readerQuery);
+if (external) return Astro.redirect(external, 307);
 const exportProps = { action, root, filters: [...query], selectedShelves };
 let manifest: PublicKnowledgeExportManifest | null | undefined;
 if (exportState === 'preview') {
@@ -50,16 +58,14 @@ if (listing.nextCursor) query.set('cursor', listing.nextCursor);
 const selectedGoal = goals.find((book) => book.slug === goal);
 const strategyCount = filters && response?.ok && selectedGoal && query.get('type') === 'strategy'
   ? `${listing.items.length} ${listing.items.length === 1 ? 'strategy' : 'strategies'} for ${selectedGoal.title}${hadCursor || listing.nextCursor ? ' on this page' : ''}` : undefined;
-const purposeOrder = new Map(['purpose', ...corporateObjectives.map(({ slug }) => slug)].map((slug, rank) => [slug, rank]));
-const purposeRank = (book: PublicBooks['items'][number]) => purposeOrder.get(book.slug) ?? purposeOrder.size;
 const isLibrary = manifest === undefined;
 ---
-<PublicLayout title={isLibrary ? 'Governance documents' : 'Export knowledge'} editorial={isLibrary}
+<PublicLayout title={isLibrary ? 'Governance documents' : 'Export knowledge'}
     mainClass={isLibrary ? 'editorial-study' : undefined}>
   <section class={isLibrary ? 'public-library' : 'editorial-section public-preview'}>
-    <PublicExport {...exportProps} initiallyOpen={exportState === 'choose'} {manifest}>
+    <PublicExport {...exportProps} initiallyOpen={exportState === 'choose'} {manifest} compactReader>
       <h1>Governance documents</h1>
-      <p>Read our bylaws and follow our public benefit objectives through goals, strategies, and measures.</p>
+      <p>Read and cite the cooperative’s published bylaws, purpose, goals, and strategies.</p>
     </PublicExport>
     {isLibrary && <>
     <form class="public-search" action={root} role="search" aria-label="Governance library">
@@ -88,8 +94,7 @@ const isLibrary = manifest === undefined;
     {listing.items.length ? publicShelves.map(({ id, title, types }) => {
       const books = listing.items.filter((book) => types.some((type) => type === book.documentType)
         || (id === 'other_documents' && book.kind === 'decision'));
-      if (id === 'purpose_and_objectives') books.sort((left, right) => purposeRank(left) - purposeRank(right));
-      return <PublicBookShelf {title} {books} />;
+      return <PublicBookShelf {title} {books} compactReader />;
     }) : <p role="status">{response?.ok ? 'No public documents match this search.' : 'Governance documents are unavailable right now.'}</p>}
     {(hadCursor || listing.nextCursor) && <nav class="public-pages" aria-label="Governance document pages">
       {hadCursor && <a class="editorial-action" href={previous}>First page</a>}
@@ -136,6 +141,20 @@ const isLibrary = manifest === undefined;
   .filter-summary a:only-child { margin-inline-start: auto; }
   .public-pages { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 24px; }
   .public-search + :global(.book-shelf) { margin-top: 24px; }
+  :global(.cooperative-public) .public-library { padding-bottom: 0; }
+  :global(.cooperative-public) .public-search {
+    grid-template-columns: 2fr 1fr 1fr 1fr auto; gap: 11px 17px; padding: 38px 22px 21px;
+  }
+  :global(.cooperative-public) .public-search > div { gap: 5px; }
+  :global(.cooperative-public) .public-search label { font-weight: 650; }
+  :global(.cooperative-public) .public-search :is(input, select) { min-height: 44px; padding: 8px 11px; font-size: 14px; font-weight: 650; }
+  :global(.cooperative-public) .public-search button { min-height: 44px; }
+  :global(.cooperative-public) .public-search + :global(.book-shelf) { margin-top: 22px; }
+  @media (max-width: 760px) {
+    :global(.cooperative-public) .public-search { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 17px; padding: 33px 15px 16px; }
+    :global(.cooperative-public) .public-search button { grid-column: 2; justify-self: stretch; }
+    :global(.cooperative-public) #record-goal { padding-block: 8px; }
+  }
   @media (max-width: 900px) {
     .public-search { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .search-book { grid-column: 1 / -1; }

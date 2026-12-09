@@ -1,5 +1,5 @@
 import type { getBallot } from '../../../packages/governance/src/ballot-detail.ts';
-import { classNames } from '../../../packages/ui/src/work/membership-labels.ts';
+import { chamberLabel } from '../../../packages/ui/src/work/membership-labels.ts';
 import { sitePath } from '../../../packages/contracts/src/site.ts';
 import { fetchOperation } from './api-client.ts';
 
@@ -14,5 +14,5 @@ export async function loadBallotPriority(request: Request, task?: { targetId: st
   const slot = task.dueAt ? eligible[0] : slots.find(({ receiptId }) => receiptId
     && task.path === sitePath('vote-receipt', { ballotId: ballot.id, receiptId }));
   if (slot) return { edition: candidate.number,
-    capacity: `${classNames[slot.class]} chamber${slot.representedName ? ` · ${slot.representedName}` : ''}` };
+    capacity: `${chamberLabel(slot.class, slot.chamberName, true)}${slot.representedName ? ` · ${slot.representedName}` : ''}` };
 }

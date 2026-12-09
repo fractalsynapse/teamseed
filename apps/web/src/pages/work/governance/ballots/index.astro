@@ -3,7 +3,7 @@ import ProposalLayout from '../../../../../../../packages/ui/src/work/ProposalLa
 import GovernanceRows from '../../../../../../../packages/ui/src/work/GovernanceRows.astro';
 import CollectionPager from '../../../../../../../packages/ui/src/work/CollectionPager.astro';
 import { ballotLabels } from '../../../../../../../packages/ui/src/work/voting-labels.ts';
-import { classNames, membershipDate, membershipDeadline } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
+import { chamberLabel, membershipDate, membershipDeadline } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
 import '../../../../../../../packages/ui/src/work/governance-directory.css';
 import '../../../../../../../packages/ui/src/work/proposals.css';
 import { sitePath } from '../../../../../../../packages/contracts/src/site.ts';
@@ -33,8 +33,8 @@ const items = await Promise.all(page.items.map(async (ballot) => {
     : `Closed ${membershipDate(ballot.closesAt)}`;
   const accepted = detail?.slots.find(({ receiptId }) => receiptId);
   const eligible = detail?.slots.filter(({ state }) => state === 'eligible') ?? [];
-  const participation = accepted ? `Vote received · ${classNames[accepted.class]} chamber`
-    : eligible.length === 1 ? `Eligible to vote · ${classNames[eligible[0].class]} chamber`
+  const participation = accepted ? `Vote received · ${chamberLabel(accepted.class, accepted.chamberName, true)}`
+    : eligible.length === 1 ? `Eligible to vote · ${chamberLabel(eligible[0].class, eligible[0].chamberName, true)}`
     : eligible.length > 1 ? 'Eligible to vote · Choose a capacity on the ballot' : 'View only';
   return { label: detail?.candidate.title ?? 'Review ballot', path: ballot.path, status: ballotLabels[ballot.state], state: ballot.state, outcome: ballot.state,
     caption: [detail && `Candidate v${detail.candidate.number}`, time, ballot.mode === 'sandbox' && 'Sandbox'].filter(Boolean).join(' · '),

@@ -5,6 +5,7 @@ import { signIn } from '../../acceptance/browser/sign-in.ts';
 import { capturePublicReaders, publicReader, publicUnavailable } from './reader.mjs';
 import { pinReaderFixture, withEarlierOwnershipEdition, withSupportingBooks } from './reader-fixtures.mjs';
 import { catalogGoals } from './catalog-goals.mjs';
+import { websiteVisualOrigin } from '../session.mjs';
 
 const phase = process.argv[2];
 const project = process.env.TEAMSEED_AUDIT_PROJECT;
@@ -12,6 +13,7 @@ expect(project).toMatch(/^teamseed-audit-\d+$/);
 expect(project).toBe(process.env.TEAMSEED_ACCEPTANCE_PROJECT);
 expect(project).toBe(process.env.COMPOSE_PROJECT_NAME);
 const origin = process.env.TEAMSEED_ACCEPTANCE_ORIGIN;
+const publicOrigin = websiteVisualOrigin() ?? origin;
 const browser = await chromium.launch();
 const timeline = 'supplier-onboarding';
 const ownershipSlug = 'individual-ownership';
@@ -28,7 +30,7 @@ const captureCurrent = (state, path, check) => capturePublicReaders(state, [publ
 const editionStatus = (page, title) => expect(page.getByText(title, {exact: true})).toBeVisible();
 const editionLink = (page, title, href) => expect(page.getByRole('link', {name: title, exact: true})).toHaveAttribute('href', href);
 const readPublished = async (page, slug, params) => {
-  const response = await page.request.get(`/api/v1/public/records/${slug}`, { params });
+  const response = await page.request.get(`${origin}/api/v1/public/records/${slug}`, { params });
   expect(response.status()).toBe(200);
   return response.json();
 };
@@ -199,9 +201,9 @@ try {
           await page.getByRole('button', { name: 'Copy citation' }).click();
           await expect(page.getByText('Citation copied.', { exact: true })).toBeVisible();
           expect(await page.evaluate(() => navigator.clipboard.readText()))
-            .toBe(new URL(`${earlierPath}#onboarding-commitment`, origin).href);
+            .toBe(new URL(`${earlierPath}#onboarding-commitment`, publicOrigin).href);
           await page.getByRole('link', { name: 'Read current publication · Edition 4', exact: true }).click();
-          await expect(page).toHaveURL(new URL(series, origin).href);
+          await expect(page).toHaveURL(new URL(series, publicOrigin).href);
           await editionStatus(page, 'Edition 4');
         },
       }, publicReader('current-v4-exact', recentPath, async (page) => {
@@ -226,14 +228,14 @@ try {
       await capturePublicReaders('withdrawn-supplier-citation', [{
         ...publicUnavailable('withdrawn-link', recentPath),
         async after(page) {
-          const withdrawn = await page.request.get(`/api/v1/public/records/${timeline}?versionId=${recent}`);
+          const withdrawn = await page.request.get(`${origin}/api/v1/public/records/${timeline}?versionId=${recent}`);
           expect(withdrawn.status()).toBe(404);
           expect(await withdrawn.text()).not.toContain('10 business days');
           const earlier = await readPublished(page, timeline, { versionId: prior });
           expect(earlier).toMatchObject({ versionId: prior, editionNumber: 3, editionPath: earlierPath });
         },
       }], {
-        ...exactPage, desktop: [1440, 900], mobileHeight: 820,
+        ...exactPage, desktop: [1440, 900], mobileHeight: 820, partialRaster: !websiteVisualOrigin(),
       });
     } finally {
       fixture(`UPDATE publications SET withdrawn_at=NULL WHERE id='${unpublishedDecision}';`);

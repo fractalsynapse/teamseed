@@ -28,11 +28,11 @@ export async function sponsoredToken(gateway: 'api' | 'mcp'): Promise<string> {
   return clientCredentialsToken(issuer, `teamseed-sponsored-${gateway}`, secret);
 }
 
-export function sandboxMcpClient(token: string) {
+export function sandboxMcpClient(token: string, resource = endpoint) {
   const client = new Client({ name: 'teamseed-acceptance', version: '1.0.0' }, {
     versionNegotiation: { mode: { pin: '2026-07-28' } },
   });
-  const transport = new StreamableHTTPClientTransport(endpoint, {
+  const transport = new StreamableHTTPClientTransport(resource, {
     requestInit: { headers: { Authorization: `Bearer ${token}` } },
   });
   return { client, transport };

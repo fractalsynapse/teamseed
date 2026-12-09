@@ -12,9 +12,13 @@ function shortLabel(label?: string | null) {
   return chars.length > 240 ? `${chars.slice(0, 239).join('')}…` : chars.join('') || undefined;
 }
 
+function directoryLabel(id: string | null, recordedName: string | null) {
+  return shortLabel(recordedName) ?? (id ? shortLabel(participantName(id)) : undefined);
+}
+
 function targetName(actor: Principal, snapshot: BookSnapshot, row: AuditRow) {
   const permits = (capability: string, teamId: string | null = null) => scopedCapability(actor, capability, teamId);
-  const participant = () => row.target_participant ? participantName(row.target_participant) : undefined;
+  const participant = () => directoryLabel(row.target_participant, row.target_participant_name);
   switch (row.target_kind) {
     case 'publication': return permits('publication:manage') ? row.label : undefined;
     case 'identity_connection': return permits('identity:admin') ? row.label : undefined;
@@ -48,8 +52,8 @@ function targetName(actor: Principal, snapshot: BookSnapshot, row: AuditRow) {
 
 export function auditLabels(actor: Principal, snapshot: BookSnapshot, row: AuditRow) {
   // Actor and sponsor references come from the already scoped event, using only the directory's display names.
-  const actorLabel = shortLabel(participantName(row.actor_id));
-  const onBehalfOfLabel = row.sponsor_id && shortLabel(participantName(row.sponsor_id));
+  const actorLabel = directoryLabel(row.actor_id, row.actor_name);
+  const onBehalfOfLabel = directoryLabel(row.sponsor_id, row.sponsor_name);
   const targetLabel = shortLabel(targetName(actor, snapshot, row));
   const book = row.document_id ? snapshot.books.get(row.document_id) : undefined;
   const edition = book && row.candidate_version_id && scopedCapability(actor, 'knowledge:read', book.team_id)

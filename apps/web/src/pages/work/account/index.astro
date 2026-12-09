@@ -54,7 +54,7 @@ const memberships = [...account.memberships].sort((left, right) => membershipOrd
 ---
 <WorkspaceLayout title="Account" displayName={account.displayName} capabilities={account.capabilities}>
   <header class="account-heading">
-    <div><h1>Account</h1><p>{account.displayName} · Fractal Synapse</p></div>
+    <div><h1>Account</h1><p>{account.displayName} · {Astro.locals.publicProfile.name}</p></div>
     <form action={`${sitePath('sign-in')}?sign-out=1`} method="POST">
       <input type="hidden" name="csrf" value={csrf} />
       <button type="submit" class="secondary-action editorial-button">Sign out</button>

@@ -53,7 +53,7 @@ type MeasureDefinition = { id: string; title: string; unit: string };
 const singleLine = (value: string) => value.replace(/[\r\n]+/g, ' ');
 
 function* markdown(snapshot: BookSnapshot, entries: { entry: EditionEntry; edition: Edition }[],
-  definitions: Map<string, MeasureDefinition>) {
+  definitions: Map<string, MeasureDefinition>, organizationName: string) {
   const included = new Map(entries.map(({ entry }) => [entry.documentId, entry]));
   const children = new Map<string, EditionEntry[]>();
   for (const { entry, edition } of entries) {
@@ -63,7 +63,7 @@ function* markdown(snapshot: BookSnapshot, entries: { entry: EditionEntry; editi
     related.push(entry);
     children.set(parent.id, related);
   }
-  yield `# Fractal Synapse knowledge pack\n\nApproved workspace editions in force as of ${snapshot.at.toISOString()}.\n\n`;
+  yield `# ${singleLine(organizationName)} knowledge pack\n\nApproved workspace editions in force as of ${snapshot.at.toISOString()}.\n\n`;
   for (const { entry, edition } of entries) {
     yield `## ${entry.title.replace(/[\r\n]+/g, ' ')}\n\nEdition ${edition.number} · Effective ${entry.effectiveAt}\n\nCitation: ${entry.citationUri}\n\n`;
     if (edition.content.successCriterion) yield `### Success criterion\n\n${edition.content.successCriterion}\n\n`;
@@ -85,7 +85,8 @@ function* markdown(snapshot: BookSnapshot, entries: { entry: EditionEntry; editi
   }
 }
 
-export function createExports(pool: Pool, artifacts: ArtifactStore, locations: (id: string) => Pick<ExportReceipt, 'downloadPath' | 'resourceUri'>) {
+export function createExports(pool: Pool, artifacts: ArtifactStore, locations: (id: string) => Pick<ExportReceipt, 'downloadPath' | 'resourceUri'>,
+  fractalSynapseCompatibility = false) {
   return {
     create(principal: Principal, selected: string[] | undefined, idempotencyKey: string, origin?: OperationChannel) {
       const selection = selected ? [...selected].sort() : undefined;
@@ -101,6 +102,8 @@ export function createExports(pool: Pool, artifacts: ArtifactStore, locations: (
         },
         async execute(transaction) {
           const cutoff = visualReferenceTime() ?? new Date();
+          const { rows: [workspace] } = await transaction.query<{ name: string }>('SELECT name FROM workspaces WHERE id=$1', [principal.workspaceId]);
+          if (!workspace) throw unavailableRecord();
           const snapshot = await readBooks(transaction, principal, cutoff);
           const eligible = selectEditions(snapshot, selection);
           const editions = eligible.map(({ entry }) => entry);
@@ -110,9 +113,10 @@ export function createExports(pool: Pool, artifacts: ArtifactStore, locations: (
           const { rows: definitions } = await transaction.query<MeasureDefinition>(
             'SELECT id, title, unit FROM strategy_measures WHERE id = ANY($1::text[]) AND document_id = ANY($2::text[])',
             [ids, editions.map(({ documentId }) => documentId)]);
-          const sha256 = await artifacts.write(exportId, markdown(snapshot, eligible, new Map(definitions.map((measure) => [measure.id, measure]))));
+          const sha256 = await artifacts.write(exportId, markdown(snapshot, eligible, new Map(definitions.map((measure) => [measure.id, measure])), workspace.name));
+          const prefix = fractalSynapseCompatibility ? 'fractalsynapse' : 'teamseed';
           const receipt: ExportReceipt = {
-            exportId, asOf, documentCount: editions.length, filename: `fractalsynapse-knowledge-${asOf.slice(0, 10)}.md`, sha256,
+            exportId, asOf, documentCount: editions.length, filename: `${prefix}-knowledge-${asOf.slice(0, 10)}.md`, sha256,
             selection: selection ? 'selected_documents' : 'all_authorized', ...(origin ? { origin } : {}),
             previewPath: `${sitePath('knowledge')}?${new URLSearchParams({ export: exportId })}`, ...locations(exportId),
           };

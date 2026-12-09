@@ -4,14 +4,20 @@ import PublicBookContent from '../public/PublicBookContent.astro';
 import PublicBookHeading from '../public/PublicBookHeading.astro';
 import { publicEditionLabel, publicTypeLabel } from '../public/public-record-labels.ts';
 import { membershipDate, membershipDeadline } from './membership-labels.ts';
+import { publicationAddress } from './publication-labels.ts';
 import './record-facts.css';
 
-interface Props { preview: PublicationPreview; renewed?: boolean }
-const { preview, renewed } = Astro.props;
+interface Props { preview: PublicationPreview; renewed?: boolean; externalOrigin?: string; compactReader?: boolean }
+const { preview, renewed, externalOrigin, compactReader } = Astro.props;
 const { path, effectiveAt, adoptionDecision, decisionRecordedAt, adoptedPublicEdition } = preview.sourceDetails;
 const projected = preview.publication?.edition ?? preview.edition;
-const book = projected.kind === 'decision' ? { ...projected, links: projected.links.flatMap((link) => adoptedPublicEdition?.path === link.path
+const selected = projected.kind === 'decision' ? { ...projected, links: projected.links.flatMap((link) => adoptedPublicEdition?.path === link.path
   ? [{ ...link, title: `${link.title} · ${publicTypeLabel(adoptedPublicEdition.documentType)} · ${publicEditionLabel(adoptedPublicEdition.editionNumber)}` }] : []) } : projected;
+const related = <T extends { path: string }>(link: T): T => ({ ...link, path: publicationAddress(link.path, externalOrigin) });
+const book = externalOrigin ? { ...selected, links: selected.links.map(related), ...(selected.ogsm && {
+  ogsm: { children: selected.ogsm.children.map(related), parent: selected.ogsm.parent && related(selected.ogsm.parent) },
+}) } : selected;
+const address = publicationAddress(book.editionPath, externalOrigin);
 const edition = publicEditionLabel(book.editionNumber);
 const decision = book.kind === 'decision';
 const reviewDeadline = !book.publishedAt && (renewed || decision);
@@ -25,18 +31,18 @@ const publicationDate = book.publishedAt ? new Intl.DateTimeFormat('en-US', { da
   {!decision && effectiveAt && <div><dt>Effective date</dt><dd><time datetime={effectiveAt}>{membershipDate(effectiveAt)}</time></dd></div>}
   {decision && decisionRecordedAt && <div><dt>Decision recorded</dt><dd><time datetime={decisionRecordedAt}>{membershipDeadline(decisionRecordedAt)}</time></dd></div>}
   {reviewDeadline && <div><dt>Review deadline</dt><dd><time datetime={preview.expiresAt}>{membershipDeadline(preview.expiresAt)}</time></dd></div>}
-  <div class="exact-preview-address"><dt>{decision || renewed ? 'Exact public link' : 'Exact edition link'}</dt><dd>{preview.publication ? <a href={book.editionPath}>{book.editionPath}</a> : <span>{book.editionPath}</span>}</dd></div>
+  <div class="exact-preview-address"><dt>{decision || renewed ? 'Exact public link' : 'Exact edition link'}</dt><dd>{preview.publication ? <a href={address}>{address}</a> : <span>{address}</span>}</dd></div>
 </dl>
-<section class="publication-projection" aria-label="What visitors will read">
+<section class:list={['publication-projection', { 'profile-visitor': compactReader }]} aria-label="What visitors will read">
   <header><h2>Visitor view</h2>
     {!decision && !renewed && <p>{preview.publication ? 'The text and links currently visible to visitors.' : 'Review the text and links that will be visible to visitors.'}</p>}
   </header>
-  <PublicBookContent {book} preview>
-    <PublicBookHeading slot="header" {book} preview>
+  <PublicBookContent {book} preview {compactReader}>
+    <PublicBookHeading slot="header" {book} preview {compactReader}>
       <div class="preview-address">
         {preview.publication && <span class:list={['edition-state', { earlier: preview.publicSeriesState === 'earlier' }]}>
-          {preview.publicSeriesState === 'earlier' ? 'Earlier public edition' : 'Current publication'}</span>}
-        {edition && <span>{edition}</span>}
+          {preview.publicSeriesState === 'earlier' ? 'Earlier public edition' : 'Current publication'}{compactReader && edition && ` · ${edition}`}</span>}
+        {edition && !compactReader && <span>{edition}</span>}
         {publicationDate ? <span>Published <time datetime={book.publishedAt}>{publicationDate}</time></span>
           : decision && decisionRecordedAt ? <span>Decision recorded <time datetime={decisionRecordedAt}>{membershipDeadline(decisionRecordedAt)}</time></span>
           : !decision && <span>Publication date set when published</span>}
@@ -58,4 +64,10 @@ const publicationDate = book.publishedAt ? new Intl.DateTimeFormat('en-US', { da
   .preview-address { display: flex; flex-wrap: wrap; gap: 7px 18px; align-items: center; margin-top: 22px; color: var(--secondary); font-size: 14px; }
   .edition-state { padding: 4px 8px; border: 1px solid #a6c7af; border-radius: 4px; font-weight: 650; color: var(--primary); background: var(--surface); }
   .edition-state.earlier { border-color: #d4ba91; background: var(--attention-tint); color: var(--attention-text); }
+  .profile-visitor { padding: 0; }
+  .profile-visitor > header { margin-bottom: 16px; }
+  .profile-visitor > header h2 { font-size: clamp(23px, 2.2vw, 31px); font-weight: 700; line-height: 1.12; }
+  .profile-visitor > header p { margin: 0; color: var(--secondary); }
+  .profile-visitor .preview-address { display: grid; gap: 2px; margin-top: 16px; font-size: 15px; }
+  .profile-visitor .edition-state { padding: 0; background: none; border: 0; color: var(--text); font-size: 14px; }
 </style>

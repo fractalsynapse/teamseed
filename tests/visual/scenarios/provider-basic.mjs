@@ -1,19 +1,24 @@
 import { expect } from '@playwright/test';
 import { verify } from './screen.mjs';
 import { submitProvider } from '../../acceptance/browser/sign-in.ts';
+import { completeNeutralSignIn, provisionNeutralOperator } from '../../acceptance/neutral-fixture.ts';
+import { requirePhaseOneCaptures, riverbendProfile, riverbendProviderPair } from './phase-1-references.mjs';
 const slug=process.argv[2];
 const team='docs/mockups/realms/teamseed';
 const heading=(page,name)=>expect(page.getByRole('heading',{level:1,name,exact:true})).toBeVisible();
+const teamseedLoginHeading=riverbendProfile?'Sign in to your account':'Use your Teamseed account';
+const resetLabel=riverbendProfile?'Reset Teamseed password':'Recover a Teamseed account';
+const neutralOperator=riverbendProfile&&slug==='provider-teamseed-login'?await provisionNeutralOperator():undefined;
 const states={
-  'provider-teamseed-login':[{state:'default',path:'/sign-in?provider=teamseed',mockup:{1280:`${team}/protocol/openid-connect/auth/index.png`,390:`${team}/protocol/openid-connect/auth/mobile.png`},
+  'provider-teamseed-login':[{state:'default',path:'/sign-in?provider=teamseed',mockup:riverbendProfile?riverbendProviderPair('index'):{1280:`${team}/protocol/openid-connect/auth/index.png`,390:`${team}/protocol/openid-connect/auth/mobile.png`},
     async check(page,{width}) {
-      await heading(page,'Use your Teamseed account');
+      await heading(page,teamseedLoginHeading);
       await expect(page).toHaveURL(/\/realms\/teamseed\/protocol\/openid-connect\/auth\?/);
       await expect(page.getByLabel('Username or email')).toBeVisible();
       await expect(page.getByLabel('Password',{exact:true})).toHaveAttribute('type','password');
       await expect(page.getByRole('link',{name:/Forgot password/i})).toBeVisible();
       await expect(page.getByRole('link',{name:'Back to sign-in options'})).toHaveAttribute('href',/\/sign-in$/i);
-      if(width===390) {
+      if(width===390 && !riverbendProfile) {
         const measured=await page.locator('#kc-page-title').evaluate(node=>{
           const text=Array.from(node.childNodes).find(item=>item.nodeType===Node.TEXT_NODE && item.textContent.includes('Teamseed'));
           if(!text) return null;
@@ -29,15 +34,16 @@ const states={
       await expect(password).toHaveAttribute('type','text');
       await page.getByRole('button',{name:'Hide password'}).click();
       await expect(password).toHaveAttribute('type','password');
-      await submitProvider(page,'employee');
+      if(neutralOperator) await completeNeutralSignIn(page,neutralOperator);
+      else await submitProvider(page,'employee');
       await expect(page).toHaveURL(/\/work$/);
     }}],
-  'provider-invalid-credentials':[{state:'invalid-credentials',path:'/sign-in?provider=teamseed',mockup:{1280:`${team}/login-actions/authenticate/invalid-credentials.png`},async check(page){
-    const invalidAccount='avery@example.com';
+  'provider-invalid-credentials':[{state:'invalid-credentials',path:'/sign-in?provider=teamseed',mockup:riverbendProfile?riverbendProviderPair('invalid-credentials'):{1280:`${team}/login-actions/authenticate/invalid-credentials.png`},async check(page){
+    const invalidAccount=riverbendProfile?'avery@example.invalid':'avery@example.com';
     await page.getByLabel('Username or email').fill(invalidAccount);
     await page.getByLabel('Password',{exact:true}).fill('incorrect-local-fixture');
     await page.getByRole('button',{name:/^sign in$/i}).click();
-    await heading(page,'Use your Teamseed account');
+    await heading(page,teamseedLoginHeading);
     await expect(page).toHaveURL(/\/realms\/teamseed\/login-actions\/authenticate\?/);
     await expect(page.getByRole('alert')).toContainText('The username or password was incorrect. Try again or reset your password.');
     await expect(page.getByLabel('Username or email')).toHaveValue(invalidAccount);
@@ -60,14 +66,14 @@ const states={
     await submitProvider(page,'supplier');
     await expect(page).toHaveURL(/\/work\/knowledge$/);
   }}],
-  'provider-reset-credentials':[{state:'default',path:'/sign-in/recovery',mockup:{1280:`${team}/login-actions/reset-credentials/index.png`},async check(page){
-    await page.getByRole('link',{name:'Recover a Teamseed account'}).click();
+  'provider-reset-credentials':[{state:'default',path:'/sign-in/recovery',mockup:riverbendProfile?riverbendProviderPair('password-reset'):{1280:`${team}/login-actions/reset-credentials/index.png`},async check(page){
+    await page.getByRole('link',{name:resetLabel}).click();
     await heading(page,'Reset your password');
     await expect(page.getByRole('textbox',{name:'Email address',exact:true})).toBeVisible();
     await expect(page.getByRole('button',{name:'Send reset link'})).toBeVisible();
-  }},{state:'check-email',path:'/sign-in/recovery',mockup:{1280:`${team}/login-actions/reset-credentials/check-email.png`},async check(page){
-    await page.getByRole('link',{name:'Recover a Teamseed account'}).click();
-    await page.getByRole('textbox',{name:'Email address',exact:true}).fill('employee-author@example.invalid');
+  }},{state:'check-email',path:'/sign-in/recovery',mockup:riverbendProfile?riverbendProviderPair('check-email'):{1280:`${team}/login-actions/reset-credentials/check-email.png`},async check(page){
+    await page.getByRole('link',{name:resetLabel}).click();
+    await page.getByRole('textbox',{name:'Email address',exact:true}).fill(riverbendProfile?'unknown@example.invalid':'employee-author@example.invalid');
     await page.getByRole('button',{name:'Send reset link'}).click();
     await heading(page,'Check your email');
     await expect(page.getByText('If the address matches a Teamseed account, we’ll send a password reset link.')).toBeVisible();
@@ -77,5 +83,7 @@ const states={
     await page.mouse.move(0,0);
   }}],
 };
-await verify({slug,desktopChromium:true,
-  desktop:[1280,slug==='provider-invalid-credentials'?770:750],mobileHeight:714,cases:states[slug]});
+const captures=await verify({slug,desktopChromium:!riverbendProfile,desktopContext:true,
+  ...(riverbendProfile&&{variant:'riverbend-bundled'}),
+  desktop:[1280,!riverbendProfile&&slug==='provider-invalid-credentials'?770:750],mobileHeight:riverbendProfile?750:714,cases:states[slug]});
+if(riverbendProfile) requirePhaseOneCaptures(slug, captures);

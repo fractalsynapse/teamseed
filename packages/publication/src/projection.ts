@@ -47,8 +47,13 @@ export async function renderPublicationSource(db: Executor, actor: Principal, in
     const title = `${bookTitle} v${candidate.number} ${adopted ? 'adoption' : 'decision'}`;
     const summary = adopted ? `The adoption decision for ${bookTitle}.` : `Outcome: ${titles[row.outcome]}.`;
     const edition = `${bookTitle} version ${candidate.number}`;
-    const outcome = adopted ? `Fractal Synapse adopted ${edition} on ${decisionDate.format(row.decided_at)}.`
-      : `${summary} Recorded ${decisionDate.format(row.decided_at)}.`;
+    let outcome = `${summary} Recorded ${decisionDate.format(row.decided_at)}.`;
+    if (adopted) {
+      const { rows: [workspace] } = await db.query<{ name: string }>('SELECT name FROM workspaces WHERE id = $1', [actor.workspaceId]);
+      if (!workspace) throw unavailableRecord();
+      const name = workspace.name.replace(/[\\`*_{}\[\]()#+.!<>|~-]/g, '\\$&');
+      outcome = `${name} adopted ${edition} on ${decisionDate.format(row.decided_at)}.`;
+    }
     const body = [`## Outcome\n\n${outcome}`];
     if (row.effective_at) {
       const timing = row.effective_at <= now ? 'took effect' : 'takes effect';

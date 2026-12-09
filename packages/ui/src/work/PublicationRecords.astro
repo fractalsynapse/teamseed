@@ -2,7 +2,7 @@
 import type { PublicationListEntry } from '../../../publication/src/editions.ts';
 import { publicEditionLabel, publicTypeLabel } from '../public/public-record-labels.ts';
 import { membershipDate, membershipDeadline } from './membership-labels.ts';
-import { publicationWithdrawalTime } from './publication-labels.ts';
+import { publicationAddress, publicationWithdrawalTime } from './publication-labels.ts';
 
 interface Props {
   records: PublicationListEntry[];
@@ -13,8 +13,9 @@ interface Props {
   showPreview?: boolean;
   nextCursor?: string | null;
   cursor?: string | null;
+  externalOrigin?: string;
 }
-const { records, root, manage, canWithdraw, selected, showPreview, nextCursor, cursor } = Astro.props;
+const { records, root, manage, canWithdraw, selected, showPreview, nextCursor, cursor, externalOrigin } = Astro.props;
 const management = manage || Boolean(selected);
 const listing = records.filter((record) => management || record.state === 'published');
 const state = (id: string, key: 'record' | 'withdraw') => `${root}?${new URLSearchParams({ [key]: id })}`;
@@ -43,7 +44,7 @@ const page = (cursor?: string) => {
     const publicationTime = selected?.id === record.id && current ? membershipDeadline(edition.publishedAt) : membershipDate(edition.publishedAt);
     return <li class="publication-edition">
       <div>
-        <h3>{published ? <a href={edition.editionPath}>{title}</a> : title}</h3>
+        <h3>{published ? <a href={publicationAddress(edition.editionPath, externalOrigin)}>{title}</a> : title}</h3>
         <p>{!selected && `${publicTypeLabel(edition.documentType)} · `}{withdrawnAt ? 'Withdrawn' : 'Published'}{' '}
           <time datetime={withdrawnAt ?? edition.publishedAt}>{withdrawnAt ? publicationWithdrawalTime(withdrawnAt) : publicationTime}</time>
         </p>

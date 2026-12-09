@@ -9,9 +9,10 @@ import type { Principal } from './principal.ts';
 import { accountMemberships } from './membership/memberships.ts';
 import { readAccountActivity } from './membership/activity.ts';
 import { accountRecoveries, mayProveRecovery } from './identity-recovery.ts';
+import { fractalSynapseWorkspaceId } from '../../runtime/src/installation.ts';
 
 export async function readAccount(pool: Pick<Pool, 'query'>, principal: Principal) {
-  const displayName = participantName(principal.id);
+  const displayName = principal.displayName ?? participantName(principal.id);
   if (!displayName) throw unavailableRecord();
   const query = await pool.query<{ id: string; provider: IdentityProvider; linked_at: Date }>(`
     SELECT id, provider, linked_at FROM participant_identities WHERE participant_id = $1 AND revoked_at IS NULL ORDER BY provider, id
@@ -19,7 +20,9 @@ export async function readAccount(pool: Pick<Pool, 'query'>, principal: Principa
   const memberships = await accountMemberships(pool, principal);
   return {
     participantId: principal.id, displayName, capabilities: principal.capabilities,
-    identities: query.rows.map((item) => ({ id: item.id, provider: item.provider, label: item.provider === 'platfolio' ? 'Platfolio' : 'Fractal Synapse', linkedAt: item.linked_at.toISOString() })),
+    identities: query.rows.map((item) => ({ id: item.id, provider: item.provider,
+      label: item.provider === 'platfolio' ? 'Platfolio' : principal.workspaceId === fractalSynapseWorkspaceId ? 'Fractal Synapse' : 'Teamseed',
+      linkedAt: item.linked_at.toISOString() })),
     memberships, nextPath: sitePath('workspace'),
     platfolioActivity: await readAccountActivity(pool, principal.workspaceId, principal.id,
       query.rows.some(({ provider }) => provider === 'platfolio'), memberships.flatMap(({ activity }) => activity ? [activity] : [])),

@@ -27,8 +27,8 @@ const changedPolicy = candidate.votingRules && JSON.stringify(base?.votingRules)
   <MeasureChangeRows changes={targets} />
 </dl>}
 {changedPolicy && <div class="change-columns paired" aria-label="Voting rule changes">
-  {base?.votingRules && <VotingPolicySummary title={`Base policy · v${base.number}`} stateLabel="Governing base" rules={base.votingRules} />}
-  <VotingPolicySummary title={`Candidate policy · v${candidate.number}`} stateLabel="Proposed voting rules" rules={candidate.votingRules!} />
+  {base?.votingRules && <VotingPolicySummary title={`Base policy · v${base.number}`} stateLabel="Governing base" rules={base.votingRules} chamberLabels={base.votingChamberLabels} />}
+  <VotingPolicySummary title={`Candidate policy · v${candidate.number}`} stateLabel="Proposed voting rules" rules={candidate.votingRules!} chamberLabels={candidate.votingChamberLabels} />
 </div>}
 <SectionDiff {changes} baseNumber={base?.number} candidateLabel={`${historical || previousCandidate ? 'Later' : proposal ? 'Proposed' : 'Candidate'} · v${candidate.number}`}
   {historical} {proposal} {previousCandidate} {sectionTargets} />

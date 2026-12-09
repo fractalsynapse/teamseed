@@ -2,6 +2,7 @@ import { expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { verify } from './screen.mjs';
 import { clearPinnedInquiry, expectSavedInquiry, pinInquirySubmission } from './inquiry-receipt.mjs';
+import { websiteVisualOrigin } from '../session.mjs';
 const path='/cooperative/membership/investors';
 const folder='docs/mockups'+path;
 const endpoint='/api/v1/public/inquiries';
@@ -75,7 +76,7 @@ await verify({slug:'investor-inquiries',desktopChromium:true,desktop:[1440,900],
     await fill(page,email,note);
     const csrf=await form(page).getAttribute('data-csrf');
     for(let i=0;i<5;i++) {
-      const response=await page.request.post(endpoint,{data:{name:'Riley Brooks',email,topic:'investor'},headers:{Origin:process.env.TEAMSEED_ACCEPTANCE_ORIGIN,'Idempotency-Key':randomUUID(),'X-CSRF-Token':csrf}});
+      const response=await page.request.post(endpoint,{data:{name:'Riley Brooks',email,topic:'investor'},headers:{Origin:websiteVisualOrigin() ?? process.env.TEAMSEED_ACCEPTANCE_ORIGIN,'Idempotency-Key':randomUUID(),'X-CSRF-Token':csrf}});
       expect(response.status(),await response.text()).toBe(201);
     }
     const result=page.waitForResponse(res=>new URL(res.url()).pathname===endpoint && res.status()===429);

@@ -1,6 +1,8 @@
 import { sql } from '../db.mjs';
 import { expect } from '@playwright/test';
 import { verify } from './screen.mjs';
+import { websiteVisualOrigin } from '../session.mjs';
+const corporateOrigin=websiteVisualOrigin() ?? '';
 const project=process.env.TEAMSEED_AUDIT_PROJECT;
 const unavailable=process.argv[4]==='unavailable';
 expect(project).toMatch(/^teamseed-audit-\d+$/);
@@ -25,7 +27,7 @@ await verify({slug:'sign-in',desktopChromium:true,desktop:[1280,750],mobileHeigh
 }]:[{
   state:'default',path:'/sign-in',warmDesktop:true,mockup:{1280:file('index'),390:file('mobile')},async check(page,{width}){
     await expect(page.getByRole('heading',{level:1,name:'Sign in to Teamseed'})).toBeVisible();
-    await expect(page.getByRole('link',{name:'Public site'})).toHaveAttribute('href','/');
+    await expect(page.getByRole('link',{name:'Public site'})).toHaveAttribute('href',`${corporateOrigin}/`);
     const main=page.getByRole('main');
     await expect(main.getByRole('link',{name:'Continue with Platfolio'})).toHaveAttribute('href','/sign-in?provider=platfolio');
     await expect(main.getByRole('link',{name:'Use your Teamseed account'})).toHaveAttribute('href','/sign-in?provider=teamseed');

@@ -33,6 +33,7 @@ async function recordRevision(transaction: PoolClient, argumentId: string, numbe
 export async function postArgument(pool: Pool, actor: Principal, proposalId: string, input: ArgumentInput, key: string) {
   const wording = normalizeWording(input);
   let authorClass: ChamberClass | null = null;
+  let authorChamberName: string | null = null;
   return commitIntent<ReturnType<typeof projectArgument>>(pool, {
     workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'postArgument', targetId: proposalId, idempotencyKey: key,
     normalizedInput: { ...input, ...wording },
@@ -47,6 +48,7 @@ export async function postArgument(pool: Pool, actor: Principal, proposalId: str
       const member = await activeArgumentMember(transaction, actor);
       if (!member) throw unavailableRecord();
       authorClass = member.authorClass;
+      authorChamberName = member.authorChamberName;
     },
     async execute(transaction) {
       const { proposal } = await proposalDiscussion(transaction, actor, proposalId, 'arguments:post', true);
@@ -61,8 +63,9 @@ export async function postArgument(pool: Pool, actor: Principal, proposalId: str
           throw new OperationProblem(422, 'invalid_input', 'Select wording from the exact candidate or its governing base.');
       }
       const id = `arg_${randomUUID()}`;
-      await transaction.query(`INSERT INTO proposal_arguments (id, proposal_id, candidate_version_id, position, author_id, author_class, anchor)
-        VALUES ($1,$2,$3,$4,$5,$6,$7)`, [id, proposalId, input.candidateVersionId, input.position, actor.id, authorClass, anchor ? JSON.stringify(anchor) : null]);
+      await transaction.query(`INSERT INTO proposal_arguments (id, proposal_id, candidate_version_id, position, author_id, author_class, author_chamber_name, anchor)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, [id, proposalId, input.candidateVersionId, input.position, actor.id, authorClass,
+        authorChamberName, anchor ? JSON.stringify(anchor) : null]);
       await recordRevision(transaction, id, 1, wording);
       return projectArgument(await argumentById(transaction, proposalId, id));
     },

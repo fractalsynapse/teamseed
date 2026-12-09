@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Teamseed product API
-  version: 0.16.0-draft
+  version: 0.22.0-draft
   summary: Target contract for public knowledge, cooperative governance, and scoped work
   description: >-
     Design draft for joint review. Teamseed is greenfield. The contract is a proposed implementation target, pending
@@ -21,7 +21,15 @@ x-design:
     and MCP protocol endpoints retain their protocol contracts.
   deployment: >-
     Build and accept scoped reads and writes using sandbox fixtures first. Enable binding operations only with
-    authorized production policy and configured identity mappings. Phases gate operation availability, not shape.
+    authorized production policy and configured identity mappings. A normal installation completed through
+    founding setup opens binding ballots under its governing policy. Existing sandbox and compatibility
+    installations and explicit nonproduction fixtures keep their sandbox mode. Phases gate operation availability, not shape.
+  installationGate: >-
+    A new installation exposes founding setup, the browser continuation needed for that setup,
+    and the public workspace profile needed for the bundled identity handoff. While setup is
+    incomplete other product HTTP operations return the generic unavailable response. Native
+    identity and health endpoints remain available. Initialized installations keep their
+    existing HTTP authority and record shapes.
   policyEvaluation:
     readScope: >-
       Check current actor, capability, record relationships, version, and publication audience before rendering
@@ -36,7 +44,9 @@ x-design:
       targets, and revocation on every request. MCP resolves the same domain principal after independently verifying
       its own audience.
     cooperativeVotingPolicy: >-
-      Each cooperative has one designated organization-wide policy document. Amend it through ordinary document
+      Each cooperative has one designated organization-wide policy document. Founding setup records externally
+      ratified bylaws and the first policy as in-force editions with a distinct recorded source. Founding creates
+      no ballot or decision. Amend the policy through ordinary document
       versioning, proposal, deliberation, vote and adoption. A future candidate, standalone policy book, or sandbox
       evaluation cannot set the governing rule. Schedule or open every ballot under the policy edition in force at
       that transition, including a ballot on the policy itself. Reject an expected policy ID that no longer matches
@@ -190,21 +200,169 @@ tags:
 - {name: Administration}
 - {name: Agents}
 paths:
-  /public/site:
+  /installation/setup:
     get:
-      operationId: getPublicSite
-      summary: Read Fractal Synapse’s public site content and participation paths
+      operationId: getInstallationSetup
+      summary: Read the permitted first-run setup state
+      description: >-
+        Return only the next public action for a visitor. Show the claim form only after verification from
+        the bundled provider. Show the saved draft only to its verified issuer-and-subject owner. An
+        installation already configured before this feature exposes no founding receipt. After completion,
+        return the receipt only to the recorded founding participant or their still-valid setup session.
+        Send Cache-Control private, no-store. Refuse bearer grants.
+      tags: [Installation]
+      security: [{}, {SetupBrowserSession: []}, {BrowserSession: []}]
+      x-phase: setup
+      x-policy: {actor: browser_context, scope: installation, capability: 'setup:state', effect: read}
+      responses:
+        '200':
+          description: Permitted setup state
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InstallationSetupState'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /installation/setup/claim:
+    post:
+      operationId: claimInstallationSetup
+      summary: Claim an uninitialized installation for the verified founding subject
+      description: >-
+        Require a verified bundled setup session, matching CSRF, and the credential issued by the local
+        installation operator. The credential expires after 30 minutes and may be replaced locally
+        before a claim. Consume the credential when reserving the only claim. A lost reply can
+        recover the existing draft through getInstallationSetup or equivalent replay by its owner. A
+        competing account cannot reserve or read the draft. Refuse bearer grants. Do not retain the raw
+        credential in the draft, replies, audit, or idempotency records.
+      tags: [Installation]
+      security: [{SetupBrowserSession: []}]
+      x-phase: setup
+      x-policy: {actor: browser_context, scope: installation, capability: 'setup:claim', effect: create}
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/InstallationSetupClaimInput'}
+      responses:
+        '200':
+          description: The owner’s saved setup draft and verified browser context
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InstallationSetupEditing'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /installation/setup/draft:
+    put:
+      operationId: saveInstallationSetup
+      summary: Save the exact revision of the claimant’s setup draft
+      description: >-
+        Require the verified claim owner and matching CSRF. Replace the draft with the supplied complete
+        draft snapshot. Incomplete steps may be absent. Validate values that were supplied, preserve
+        stable chamber keys through edits, and compute nextStep from the saved draft. A stale revision
+        yields 409 version_conflict. A draft establishes no authority and has no governance effect.
+      tags: [Installation]
+      security: [{SetupBrowserSession: []}]
+      x-phase: setup
+      x-policy: {actor: browser_context, scope: installation, capability: 'setup:save', effect: update}
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/InstallationSetupSaveInput'}
+      responses:
+        '200':
+          description: Saved draft
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InstallationSetupEditing'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /installation/setup/complete:
+    post:
+      operationId: completeInstallationSetup
+      summary: Record the reviewed founding ratification and initialize the cooperative
+      description: >-
+        Require the verified claim owner, matching CSRF, and the exact saved draft revision at review.
+        In one transaction save the profile, active chambers, the first ratified bylaws and voting policy,
+        exact source evidence, founding administrator grant, audit event, and immutable completion receipt.
+        Both editions take effect at the recorded completion instant. Designate the one initial policy.
+        Validate all policy chamber rules against the submitted registry. The grant confers no membership
+        or ballot seat. Do not publish a public edition or create a ballot or decision. Issue the ordinary
+        browser session only after the transaction succeeds. Permit the owner to recover the same receipt
+        and session after a lost reply. A different claimant or a stale revision cannot replace a completion.
+      tags: [Installation]
+      security: [{SetupBrowserSession: []}]
+      x-phase: setup
+      x-policy: {actor: browser_context, scope: installation, capability: 'setup:complete', effect: bind}
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/InstallationSetupCompleteInput'}
+      responses:
+        '200':
+          description: The original founding completion receipt
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+            Set-Cookie:
+              description: Ordinary browser session after committed completion when one is needed.
+              schema: {type: string}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InstallationSetupReceipt'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /public/workspace:
+    get:
+      operationId: getPublicWorkspaceProfile
+      summary: Read the public cooperative name and configured reader location
+      description: >-
+        Return only the public profile of the active installation. Join published record paths to
+        publicRecordOrigin for citations, links, and reader handoff. Use appOrigin for Teamseed workspace
+        and authentication entry. These origins come from the installation and are independent of request headers.
+        In Fractal Synapse compatibility with the external reader selected, publicRecordOrigin also resolves the
+        fixed corporate home, account-access inquiry and investor information links in the sitemap. The website
+        owns those pages and their own inquiry intake. The profile does not provide authentication authority.
       tags: [Public]
       security: []
       x-phase: knowledge
       x-policy: {actor: public, scope: public, capability: 'public:read', effect: read}
       responses:
         '200':
-          description: Result
+          description: Public profile
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/PublicSite'}
-        '400': {$ref: '#/components/responses/Invalid'}
+              schema: {$ref: '#/components/schemas/PublicWorkspaceProfile'}
         '404': {$ref: '#/components/responses/Hidden'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/Unavailable'}
@@ -221,6 +379,8 @@ paths:
         or withdrawn edition cannot enter the selection even if an earlier exact link remains public. Independently
         published decision records can be cited through allowed links. A decision's body, private goal or strategy
         updates, and nonpublic measures or observations are outside the pack. Use no Teamseed file size limit.
+        Use the cooperative name and canonical public record origin active at the selection cutoff. Keep saved
+        workspace exports and their stored Markdown and checksums independent of profile changes.
         Stream complete UTF-8 Markdown with a cutoff in the file. A new request, including a retry, evaluates a new
         cutoff. The public download has no server-retained pack ID and does not modify saved workspace exports.
       tags: [Public]
@@ -309,6 +469,8 @@ paths:
         exact OGSM relationship projection and include the success criterion for a goal edition.
         Return editionNumber from the exact document version selected for this projection. Do not derive it from
         versionId, publication order, or the current edition. Decision records have no edition number.
+        Public paths remain relative to the canonical public record origin from getPublicWorkspaceProfile.
+        The API stays on Teamseed in either reader mode.
       tags: [Public]
       security: []
       x-phase: knowledge
@@ -325,59 +487,6 @@ paths:
         '400': {$ref: '#/components/responses/Invalid'}
         '404': {$ref: '#/components/responses/Hidden'}
         '429': {$ref: '#/components/responses/Throttled'}
-        '503': {$ref: '#/components/responses/Unavailable'}
-  /public/inquiries:
-    post:
-      operationId: submitPublicInquiry
-      summary: Record a public contact message or investor inquiry
-      description: >-
-        Accept anonymous same-origin submissions. Commit intake and delivery intent together and return a
-        receipt before attempting staff delivery. Equivalent retries return the saved receipt. A reused key
-        with changed values conflicts. Retries of staff delivery require no repeat submission. An inquiry
-        is independent from membership or admission.
-      tags: [Public]
-      security: []
-      x-phase: administration
-      x-policy: {actor: browser_context, scope: public, capability: 'public:read', effect: create}
-      parameters:
-      - {$ref: '#/components/parameters/IdempotencyKey'}
-      - {$ref: '#/components/parameters/CsrfToken'}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/PublicInquiryInput'}
-      responses:
-        '201':
-          description: Durable receipt
-          headers:
-            Cache-Control: {required: true, schema: {type: string, const: 'private, no-store'}}
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/PublicInquiryReceipt'}
-        '400': {$ref: '#/components/responses/Invalid'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '409': {$ref: '#/components/responses/Conflict'}
-        '422': {$ref: '#/components/responses/Validation'}
-        '429': {$ref: '#/components/responses/Throttled'}
-        '503': {$ref: '#/components/responses/Unavailable'}
-  /public/investor-prospectus:
-    get:
-      operationId: downloadInvestorProspectus
-      summary: Download the published mini prospectus PDF
-      tags: [Public]
-      security: []
-      x-phase: administration
-      x-policy: {actor: public, scope: public, capability: 'public:read', effect: read}
-      responses:
-        '200':
-          description: Approved prospectus available without an account or inquiry
-          headers:
-            Content-Disposition: {required: true, schema: {type: string}}
-          content:
-            application/pdf:
-              schema: {type: string, format: binary}
-        '404': {$ref: '#/components/responses/Hidden'}
         '503': {$ref: '#/components/responses/Unavailable'}
   /me:
     get:
@@ -541,7 +650,8 @@ paths:
   /account/invitations:
     get:
       operationId: listInvitations
-      summary: List invitations the actor can accept
+      summary: List invitations for the verified actor
+      description: Include still-readable accepted invitations for Teamseed-managed chambers and preserve legacy investor selection.
       tags: [Account]
       security:
       - {BrowserSession: []}
@@ -590,8 +700,10 @@ paths:
       operationId: acceptInvitation
       summary: Accept the invitation as the verified recipient
       description: >-
-        Apply the invitation’s approved class and scope. Return the resulting membership status. Acceptance can
-        leave a membership pending when admission requires a separate decision.
+        Apply the invitation’s approved class and scope. Create or reopen the exact pending holding and keep admission
+        pending for its separate decision. On first creating a managed pending holding, record the chamber admission mode
+        with the holding. Reopening a pending holding preserves that rule across later chamber configuration changes.
+        In managed organization invitations bind the checked affiliation to the verified recipient. Representation requires a separate grant. Recheck the live invitation, membership source and revision.
       tags: [Account]
       security:
       - {BrowserSession: []}
@@ -623,7 +735,7 @@ paths:
   /account/memberships/{membershipId}/outcomes/{outcomeId}:
     get:
       operationId: getMembershipOutcome
-      summary: Read an exact investor membership outcome
+      summary: Read an exact member-facing membership outcome
       description: >-
         Allow the verified individual holder or verified current representative of the exact organization
         holding, including a holder whose membership is no longer active. Check identity, holding and outcome
@@ -657,7 +769,8 @@ paths:
       summary: Request membership or resolve missing admission evidence
       description: >-
         Reuse a pending application for the same actor, requested class, and organization. Record authorized evidence
-        on that request and return the next step.
+        on that request and return the next step. Teamseed-managed chambers require an accepted invitation to create
+        a pending holding. This operation cannot create those holdings or replace their saved admission rule.
       tags: [Account]
       security:
       - {BrowserSession: []}
@@ -1919,6 +2032,7 @@ paths:
       description: >-
         Return authorized draft sample, effective and historical editions of the same designated policy document.
         The effective edition is resolved from authorized adoption at read time. Exclude unrelated policy books.
+        Preserve each exact edition’s recorded chamber labels across later registry edits.
       tags: [Governance]
       security:
       - {BrowserSession: []}
@@ -1967,7 +2081,7 @@ paths:
       operationId: evaluateVotingPolicy
       summary: Evaluate an explicit sample electorate as a sandbox result
       description: >-
-        Validate nonnegative weights, unique class rules, valid totals, and coverage of referenced classes. Return
+        Validate nonnegative weights, unique chamber rules, valid totals, active registry entries and exact coverage. Return
         evidence for review without creating a ballot or decision.
       tags: [Governance]
       security:
@@ -2052,7 +2166,8 @@ paths:
         Require the current authorized operator, an active deliberating candidate and its current governing
         base. Resolve this cooperative's policy in force at read time. Assess aggregate eligibility with
         current verified records and that policy. The result is provisional and creates no ballot or
-        snapshot. Return a conflict if the candidate or base changed or no applicable policy is in force.
+        snapshot. Return the server-selected mode used by ballot creation. Return a conflict if the
+        candidate or base changed or no applicable policy is in force.
       tags: [Governance]
       security:
       - {BrowserSession: []}
@@ -2086,7 +2201,8 @@ paths:
         409 version_conflict and require renewed operator confirmation. Freeze the electorate and its weights at
         opensAt. Permit one scheduled or unfinalized ballot
         per document. An adopted successor awaiting effect also blocks opening. The server derives sandbox or
-        binding mode from the approved deployment and applicable policy.
+        binding mode from the approved deployment and applicable policy, using its recorded founding state.
+        The browser cannot choose or promote the mode.
       tags: [Governance]
       security:
       - {BrowserSession: []}
@@ -2155,6 +2271,7 @@ paths:
     get:
       operationId: getVoteReceipt
       summary: Read the caller’s own vote receipt
+      description: Include the caller’s chamber label as frozen at ballot opening. Do not expose other voters or choices.
       tags: [Governance]
       security:
       - {BrowserSession: []}
@@ -2867,13 +2984,310 @@ paths:
         '404': {$ref: '#/components/responses/Hidden'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/organization:
+    get:
+      operationId: getOrganizationSettings
+      summary: Read the saved cooperative settings and available reader origins
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: workspace, capability: 'authority:admin', effect: read}
+      responses:
+        '200':
+          description: Current settings
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrganizationSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    put:
+      operationId: saveOrganizationSettings
+      summary: Record the cooperative name and public reader selection
+      description: >-
+        Require a browser session with workspace-wide authority:admin, the expected current revision, and
+        request-bound CSRF proof. Store the normalized name and reader mode with the revision, actor, audit event,
+        and successful idempotency receipt in one transaction. A retry reuses the recorded result after rechecking
+        authority. Return 409 on a stale revision. Reject external mode when no distinct external origin is configured.
+        The installation supplies both origins. The request cannot set them.
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: workspace, capability: 'authority:admin', effect: write}
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OrganizationSettingsInput'}
+      responses:
+        '200':
+          description: Saved settings
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrganizationSettings'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/chambers:
+    get:
+      operationId: listManagedChambers
+      summary: List chamber configuration
+      description: >-
+        Require workspace-wide authority. Return active and archived entries and current policy coverage.
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: workspace, capability: 'authority:admin', effect: read}
+      parameters:
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+      responses:
+        '200':
+          description: Result
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ManagedChamberPage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    post:
+      operationId: createChamber
+      summary: Create a chamber
+      description: >-
+        Require workspace-wide authority. Allocate the stable key and ID once per accepted intent. Record the saved name and admission mode with creator and recorded time.
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: workspace, capability: 'authority:admin', effect: create}
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ChamberCreateInput'}
+      responses:
+        '201':
+          description: Result
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ManagedChamber'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/chambers/{chamberId}:
+    get:
+      operationId: getManagedChamber
+      summary: Read a chamber and its archive blockers
+      description: >-
+        Require workspace-wide authority. Show blocker types, counts, and authorized destinations. Exclude private holder and invitation recipient details.
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: workspace, capability: 'authority:admin', effect: read}
+      parameters:
+      - {name: chamberId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '200':
+          description: Result
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ManagedChamber'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    patch:
+      operationId: updateChamber
+      summary: Rename a chamber, change admission mode, or archive
+      description: >-
+        Require workspace-wide authority and the displayed revision. Recheck archive blockers inside the write transaction.
+        Reject archive with transition_conflict and chamberArchiveBlockers for active holdings, unexpired pending invitations,
+        or governing or future-effective voting-policy references. Record the actor, prior and saved values, revision and time.
+        Admission mode changes apply to new pending holdings. Archival makes registry settings read-only.
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: workspace, capability: 'authority:admin', effect: update}
+      parameters:
+      - {name: chamberId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ChamberUpdateInput'}
+      responses:
+        '200':
+          description: Result
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ManagedChamber'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/memberships/{membershipId}/admission-evidence:
+    post:
+      operationId: recordMembershipAdmissionEvidence
+      summary: Verify an adopted decision for the exact pending holding
+      description: >-
+        Require workspace-wide membership authority and access to the exact binding decision and adopted edition.
+        Require an adopted outcome already effective. The operator explicitly verifies that the decision authorizes the
+        selected admit or decline outcome for this holding. Record the permitted outcome, operator, statement and time.
+        Update the holding revision and preserve previous evidence. The holding stays pending until decideMembership.
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: membership, capability: 'membership:admin', effect: bind}
+      parameters:
+      - {name: membershipId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MembershipAdmissionEvidenceInput'}
+      responses:
+        '200':
+          description: Result
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Membership'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/membership-organizations:
+    post:
+      operationId: createMembershipOrganization
+      summary: Record an organization for managed membership
+      description: >-
+        Require workspace-wide membership authority. Return the stable organization ID and verified operator-entered name.
+        Registration establishes neither a personal affiliation nor representative authority.
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: membership, capability: 'membership:admin', effect: create}
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MembershipOrganizationInput'}
+      responses:
+        '201':
+          description: Result
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MembershipOrganization'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/membership-organizations/{organizationId}/affiliations:
+    post:
+      operationId: recordOrganizationAffiliation
+      summary: Record an independently verified organization affiliation
+      description: >-
+        Require workspace-wide membership authority. Resolve an exact verified bundled email to one existing subject and
+        participant. Reject absent or ambiguous proof. Record evidence, operator and time. Preserve ownership of external roles.
+        Affiliation does not confer authority to represent the organization.
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: membership, capability: 'membership:admin', effect: bind}
+      parameters:
+      - {name: organizationId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OrganizationAffiliationInput'}
+      responses:
+        '201':
+          description: Result
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrganizationAffiliationReceipt'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /admin/memberships:
     get:
       operationId: listMemberships
       summary: List membership states and admission queue
       description: >-
-        With order=oldest_pending, require class=investor and state=pending, and select only pending investor admission
-        records from this workspace. Return 400 when this order is used with any other class or state. Order by pendingSince
+        With order=oldest_pending, require state=pending and select pending Teamseed-managed admissions in this workspace.
+        Preserve the legacy investor-only query and result. Other supplied classes restrict the queue to the matching chamber.
+        Order by pendingSince
         ascending, null last, and stable membership ID ascending
         as the tie-breaker. Bind cursors to order and filters. The default ordering is unchanged. Include the holder
         display name in authorized results. A pending record indicates work to review and conveys no admission outcome.
@@ -2928,10 +3342,12 @@ paths:
       operationId: decideMembership
       summary: Apply the authorized admission or revocation decision
       description: >-
-        For investor decisions, persist a separately addressable immutable outcome containing this holding,
+        For investor and Teamseed-managed decisions, persist a separately addressable immutable outcome containing this holding,
         the recorded decision and timestamp, and any memberSummary. A matching idempotent replay returns
         the original result and preserves that outcome. A later status change does not replace earlier outcomes.
-        The private operator reason remains in its existing authorized record.
+        The private operator reason remains in its authorized record. When applying an initial admit or decline outcome
+        under a saved governing-decision rule, require matching verified evidence. Recheck the holding revision and evidence.
+        Keep the existing revocation authority and require the exact holding revision.
       tags: [Administration]
       security:
       - {BrowserSession: []}
@@ -2963,11 +3379,13 @@ paths:
   /admin/invitations:
     post:
       operationId: createInvitation
-      summary: Issue an invitation in an explicitly authorized class
+      summary: Issue an invitation in an explicitly authorized chamber
       description: >-
         For a selected organization, recheck the same current eligibility and issuer visibility used by
         listInvitationOrganizationOptions before issuing. Persist the optional administrative recipient label
-        separately from the verified-recipient email.
+        separately from the verified-recipient email. Require an active Teamseed-managed chamber or legacy investor flow.
+        Bind checked affiliation evidence to the intended organization recipient when required. Queue first-time bundled
+        account verification and password setup after commit. Existing accounts reuse normal sign-in.
       tags: [Administration]
       security:
       - {BrowserSession: []}
@@ -3018,13 +3436,79 @@ paths:
         '404': {$ref: '#/components/responses/Hidden'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/invitations/{invitationId}/account-setup:
+    post:
+      operationId: retryInvitationAccountSetup
+      summary: Retry first-time bundled account setup
+      description: >-
+        Require workspace-wide membership authority, a live managed invitation and the expected revision. Retry only when
+        the saved delivery state needs review. Reuse the enrollment and preserve invitation expiry. Do not expose credentials.
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: membership, capability: 'membership:admin', effect: update}
+      parameters:
+      - {name: invitationId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExpectedRevisionInput'}
+      responses:
+        '200':
+          description: Result
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Invitation'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/invitations/chambers:
+    get:
+      operationId: listInvitationChambers
+      summary: List eligible chambers for an invitation
+      description: >-
+        Require workspace-wide membership authority. Return only active Teamseed-managed and legacy investor invitation choices. Exclude archive blockers, roster and policy metadata.
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: membership, capability: 'membership:admin', effect: read}
+      parameters:
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+      responses:
+        '200':
+          description: Result
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InvitationChamberPage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /admin/invitations/organization-options:
     get:
       operationId: listInvitationOrganizationOptions
-      summary: Find eligible organizations by name for investor invitations
+      summary: Find eligible organizations by name for the selected chamber
       description: >-
-        Return distinct verified organizations eligible for an investor invitation and visible to this issuer
-        under membership administration. Match organization name by q or resolve a selected organizationId
+        With omitted class or the legacy investor chamber, keep the existing verified-organization eligibility.
+        For a managed chamber include registered workspace organizations. At invitation issuance verify or record the
+        intended recipient’s separate affiliation evidence. Return only organizations visible to this issuer. Match organization name by q or resolve a selected organizationId
         exactly under the same rules. Paginate after applying both eligibility and search. Use name then ID
         order. A hidden or ineligible selection returns an empty page. No participant or invitation records
         appear in this lookup.
@@ -3034,6 +3518,7 @@ paths:
       x-phase: administration
       x-policy: {actor: human, scope: workspace, capability: 'membership:admin', effect: read}
       parameters:
+      - {name: class, in: query, schema: {$ref: '#/components/schemas/ChamberClass'}}
       - {name: organizationId, in: query, schema: {$ref: '#/components/schemas/Id'}}
       - {$ref: '#/components/parameters/ChoiceQuery'}
       - {$ref: '#/components/parameters/ChoiceCursor'}
@@ -3751,6 +4236,8 @@ components:
   securitySchemes:
     BrowserSession: {type: apiKey, in: cookie, name: teamseed_session, description: Same-origin session authenticated
         by the configured Keycloak realm}
+    SetupBrowserSession: {type: apiKey, in: cookie, name: teamseed_setup_session, description: Short-lived verified
+        bundled-provider browser session scoped to founding setup}
     ApiGrant: {type: http, scheme: bearer, description: Scoped OAuth access token with the API resource audience}
   parameters:
     PublicExportShelves:
@@ -3861,7 +4348,273 @@ components:
     Revision: {type: integer, minimum: 1}
     DocumentType: {type: string, enum: [purpose, objective, goal, bylaw, strategy, policy, guide, report]}
     RecordKind: {type: string, enum: [document, proposal, decision, measure]}
-    ChamberClass: {type: string, enum: [employee, customer, supplier, investor]}
+    ChamberClass:
+      type: string
+      minLength: 1
+      maxLength: 64
+      pattern: '^[a-z][a-z0-9_-]*$'
+      description: Stable registry key. The four legacy values keep their existing meanings.
+    ChamberAdmissionMode: {type: string, enum: [administrator_review, recorded_governance_decision]}
+    ChamberMembershipSource: {type: string, enum: [teamseed_invitation, platfolio, employee_system, investor_admission]}
+    ChamberStatus: {type: string, enum: [active, archived]}
+    ChamberLabel:
+      type: object
+      additionalProperties: false
+      required: [class, name]
+      properties:
+        class: {$ref: '#/components/schemas/ChamberClass'}
+        name: {$ref: '#/components/schemas/ShortText'}
+    InstallationSetupState:
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [state, signInPath]
+        properties:
+          state: {const: sign_in}
+          signInPath: {$ref: '#/components/schemas/SitePath'}
+      - type: object
+        additionalProperties: false
+        required: [state, accountLabel, csrfToken]
+        properties:
+          state: {const: claim}
+          accountLabel: {$ref: '#/components/schemas/ShortText'}
+          csrfToken: {type: string, minLength: 16, maxLength: 256}
+      - $ref: '#/components/schemas/InstallationSetupEditing'
+      - type: object
+        additionalProperties: false
+        required: [state, receipt]
+        properties:
+          state: {const: completed}
+          receipt: {$ref: '#/components/schemas/InstallationSetupReceipt'}
+      - type: object
+        additionalProperties: false
+        required: [state, workspacePath]
+        properties:
+          state: {const: configured}
+          workspacePath: {$ref: '#/components/schemas/SitePath'}
+      - type: object
+        additionalProperties: false
+        required: [state, signInPath]
+        properties:
+          state: {const: unavailable}
+          signInPath: {$ref: '#/components/schemas/SitePath'}
+    InstallationSetupEditing:
+      type: object
+      additionalProperties: false
+      required: [state, accountLabel, csrfToken, revision, savedAt, nextStep, draft]
+      properties:
+        state: {const: editing}
+        accountLabel: {$ref: '#/components/schemas/ShortText'}
+        csrfToken: {type: string, minLength: 16, maxLength: 256}
+        revision: {$ref: '#/components/schemas/Revision'}
+        savedAt: {$ref: '#/components/schemas/Timestamp'}
+        nextStep: {type: string, enum: [organization, chambers, documents, review]}
+        draft: {$ref: '#/components/schemas/InstallationSetupDraft'}
+    InstallationSetupDraft:
+      type: object
+      additionalProperties: false
+      required: [chambers]
+      properties:
+        organizationName: {$ref: '#/components/schemas/ShortText'}
+        chambers:
+          type: array
+          items: {$ref: '#/components/schemas/FoundingChamberDraft'}
+          description: Preserve draft class keys through rename. Compare uniqueness and policy references by key.
+        bylaws: {$ref: '#/components/schemas/FoundingDocumentDraft'}
+        policy:
+          type: object
+          additionalProperties: false
+          required: [document, rules]
+          properties:
+            document: {$ref: '#/components/schemas/FoundingDocumentDraft'}
+            rules: {$ref: '#/components/schemas/VotingRules'}
+    FoundingChamberDraft:
+      type: object
+      additionalProperties: false
+      required: [class, name, admissionMode]
+      properties:
+        class: {$ref: '#/components/schemas/ChamberClass'}
+        name: {$ref: '#/components/schemas/ShortText'}
+        admissionMode: {$ref: '#/components/schemas/ChamberAdmissionMode'}
+    FoundingDocumentDraft:
+      type: object
+      additionalProperties: false
+      required: [title, summary, bodyMarkdown, ratifiedOn, ratificationReference]
+      properties:
+        title: {$ref: '#/components/schemas/ShortText'}
+        summary: {$ref: '#/components/schemas/Explanation'}
+        bodyMarkdown: {$ref: '#/components/schemas/Markdown'}
+        ratifiedOn: {type: string, format: date, description: Civil date on which the cooperative ratified the document.}
+        ratificationReference:
+          $ref: '#/components/schemas/Explanation'
+          description: Exact source reference supplied by the founder. Keep private and treat as text.
+    InstallationSetupClaimInput:
+      type: object
+      additionalProperties: false
+      required: [credential]
+      properties:
+        credential: {type: string, pattern: '^[A-Za-z0-9_-]{43}$', writeOnly: true}
+    InstallationSetupSaveInput:
+      type: object
+      additionalProperties: false
+      required: [expectedRevision, draft]
+      properties:
+        expectedRevision: {$ref: '#/components/schemas/Revision'}
+        draft: {$ref: '#/components/schemas/InstallationSetupDraft'}
+    InstallationSetupCompleteInput:
+      type: object
+      additionalProperties: false
+      required: [expectedRevision, confirmRatified]
+      properties:
+        expectedRevision: {$ref: '#/components/schemas/Revision'}
+        confirmRatified: {const: true}
+    InstallationSetupReceipt:
+      type: object
+      additionalProperties: false
+      required: [id, organizationName, recordedAt, recordedById, recordedBy, workspacePath, invitationPath, bylaws, policy]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        organizationName: {$ref: '#/components/schemas/ShortText'}
+        recordedAt: {$ref: '#/components/schemas/Timestamp'}
+        recordedById: {$ref: '#/components/schemas/Id', description: Saved founding participant ID.}
+        recordedBy: {$ref: '#/components/schemas/ShortText', description: Saved display name of the recorded actor.}
+        workspacePath: {$ref: '#/components/schemas/SitePath'}
+        invitationPath: {$ref: '#/components/schemas/SitePath'}
+        bylaws: {$ref: '#/components/schemas/FoundingEditionReceipt'}
+        policy: {$ref: '#/components/schemas/FoundingEditionReceipt'}
+    FoundingEditionReceipt:
+      type: object
+      additionalProperties: false
+      required: [documentId, versionId, editionNumber, title, path, ratifiedOn, ratificationReference]
+      properties:
+        documentId: {$ref: '#/components/schemas/Id'}
+        versionId: {$ref: '#/components/schemas/Id'}
+        editionNumber: {const: 1}
+        title: {$ref: '#/components/schemas/ShortText'}
+        path: {$ref: '#/components/schemas/SitePath'}
+        ratifiedOn: {type: string, format: date}
+        ratificationReference: {$ref: '#/components/schemas/Explanation'}
+    ChamberArchiveBlocker:
+      type: object
+      additionalProperties: false
+      required: [kind, count]
+      properties:
+        kind: {type: string, enum: [active_holdings, pending_invitations, governing_policy, future_policy]}
+        count: {type: integer, minimum: 1}
+        path: {$ref: '#/components/schemas/SitePath', description: Only an authorized destination.}
+        policy: {$ref: '#/components/schemas/ChamberPolicyReference', description: Exact readable policy for a governing or future policy blocker.}
+    ChamberPolicyReference:
+      type: object
+      additionalProperties: false
+      required: [title, editionNumber, effectiveAt, path]
+      properties:
+        title: {$ref: '#/components/schemas/ShortText'}
+        editionNumber: {$ref: '#/components/schemas/Revision'}
+        effectiveAt: {$ref: '#/components/schemas/Timestamp'}
+        path: {$ref: '#/components/schemas/SitePath'}
+    ManagedChamber:
+      type: object
+      additionalProperties: false
+      required: [id, class, name, state, source, admissionMode, revision, updatedAt, policyInForce, path]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        class: {$ref: '#/components/schemas/ChamberClass'}
+        name: {$ref: '#/components/schemas/ShortText'}
+        state: {$ref: '#/components/schemas/ChamberStatus'}
+        source: {$ref: '#/components/schemas/ChamberMembershipSource'}
+        admissionMode: {anyOf: [{$ref: '#/components/schemas/ChamberAdmissionMode'}, {type: 'null'}]}
+        revision: {$ref: '#/components/schemas/Revision'}
+        updatedAt: {$ref: '#/components/schemas/Timestamp'}
+        policyInForce: {type: boolean, description: The effective adopted policy currently covers this chamber.}
+        governingPolicy: {$ref: '#/components/schemas/ChamberPolicyReference', description: Effective policy when readable whether or not it covers this chamber.}
+        path: {$ref: '#/components/schemas/SitePath'}
+        archiveBlockers:
+          type: array
+          description: Returned on the exact administration detail.
+          items: {$ref: '#/components/schemas/ChamberArchiveBlocker'}
+    ManagedChamberPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/ManagedChamber'}}
+        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+    ChamberCreateInput:
+      type: object
+      additionalProperties: false
+      required: [name, admissionMode]
+      properties:
+        name: {$ref: '#/components/schemas/ShortText'}
+        admissionMode: {$ref: '#/components/schemas/ChamberAdmissionMode'}
+    ChamberUpdateInput:
+      type: object
+      additionalProperties: false
+      required: [expectedRevision]
+      properties:
+        expectedRevision: {$ref: '#/components/schemas/Revision'}
+        name: {$ref: '#/components/schemas/ShortText'}
+        admissionMode: {$ref: '#/components/schemas/ChamberAdmissionMode'}
+        state: {const: archived}
+      oneOf:
+      - required: [state]
+        not:
+          anyOf: [{required: [name]}, {required: [admissionMode]}]
+      - anyOf: [{required: [name]}, {required: [admissionMode]}]
+        not: {required: [state]}
+    InvitationChamberPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [class, name, admissionMode]
+            properties:
+              class: {$ref: '#/components/schemas/ChamberClass'}
+              name: {$ref: '#/components/schemas/ShortText'}
+              admissionMode: {$ref: '#/components/schemas/ChamberAdmissionMode'}
+        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+    MembershipOrganizationInput:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: {$ref: '#/components/schemas/ShortText'}
+    MembershipOrganization:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        name: {$ref: '#/components/schemas/ShortText'}
+    OrganizationAffiliationInput:
+      type: object
+      additionalProperties: false
+      required: [email, evidenceReference]
+      properties:
+        email: {type: string, format: email, maxLength: 254}
+        evidenceReference: {$ref: '#/components/schemas/Explanation'}
+    OrganizationAffiliationReceipt:
+      type: object
+      additionalProperties: false
+      required: [organizationId, participantId, displayName, verifiedAt]
+      properties:
+        organizationId: {$ref: '#/components/schemas/Id'}
+        participantId: {$ref: '#/components/schemas/Id'}
+        displayName: {$ref: '#/components/schemas/ShortText'}
+        verifiedAt: {$ref: '#/components/schemas/Timestamp'}
+    MembershipAdmissionEvidenceInput:
+      type: object
+      additionalProperties: false
+      required: [expectedRevision, decisionId, authorizedOutcome, verificationStatement]
+      properties:
+        expectedRevision: {$ref: '#/components/schemas/Revision'}
+        decisionId: {$ref: '#/components/schemas/Id'}
+        authorizedOutcome: {type: string, enum: [admit, decline]}
+        verificationStatement: {$ref: '#/components/schemas/Explanation'}
     ProposalState: {type: string, enum: [draft, in_review, deliberation, voting, decided]}
     BallotState: {type: string, enum: [scheduled, open, closed, finalized, cancelled]}
     VoteChoice: {type: string, enum: [approve, reject, abstain]}
@@ -3886,6 +4639,7 @@ components:
       type: object
       additionalProperties: false
       properties:
+        chamberArchiveBlockers: {type: array, items: {$ref: '#/components/schemas/ChamberArchiveBlocker'}}
         fields: {type: array, items: {type: object, additionalProperties: false, required: [field, message], properties: {
               field: {$ref: '#/components/schemas/ShortText'}, message: {$ref: '#/components/schemas/ShortText'}}},
           maxItems: 50}
@@ -3961,19 +4715,37 @@ components:
       properties:
         parent: {anyOf: [{$ref: '#/components/schemas/PublicOgsmBookLink'}, {type: 'null'}]}
         children: {type: array, items: {$ref: '#/components/schemas/PublicOgsmBookLink'}}
-    PublicSite:
+    DeploymentOrigin:
+      type: string
+      format: uri
+      maxLength: 255
+      description: Configured HTTP or HTTPS origin without credentials, path, query, or fragment.
+    PublicReaderMode: {type: string, enum: [built_in, external]}
+    PublicWorkspaceProfile:
       type: object
       additionalProperties: false
-      required: [name, summary, offerings, participation]
+      required: [name, appOrigin, publicReaderMode, publicRecordOrigin]
       properties:
         name: {$ref: '#/components/schemas/ShortText'}
-        summary: {$ref: '#/components/schemas/Explanation'}
-        offerings: {type: array, items: {type: object, additionalProperties: false, required: [title, summary,
-              path], properties: {title: {$ref: '#/components/schemas/ShortText'}, summary: {$ref: '#/components/schemas/Explanation'},
-              path: {$ref: '#/components/schemas/SitePath'}}}}
-        participation: {type: array, items: {type: object, additionalProperties: false, required: [title, summary,
-              path], properties: {title: {$ref: '#/components/schemas/ShortText'}, summary: {$ref: '#/components/schemas/Explanation'},
-              path: {$ref: '#/components/schemas/SitePath'}}}}
+        appOrigin: {$ref: '#/components/schemas/DeploymentOrigin'}
+        publicReaderMode: {$ref: '#/components/schemas/PublicReaderMode'}
+        publicRecordOrigin: {$ref: '#/components/schemas/DeploymentOrigin'}
+    OrganizationSettings:
+      type: object
+      additionalProperties: false
+      required: [profile, revision, externalReaderOrigin]
+      properties:
+        profile: {$ref: '#/components/schemas/PublicWorkspaceProfile'}
+        revision: {$ref: '#/components/schemas/Revision'}
+        externalReaderOrigin: {anyOf: [{$ref: '#/components/schemas/DeploymentOrigin'}, {type: 'null'}]}
+    OrganizationSettingsInput:
+      type: object
+      additionalProperties: false
+      required: [name, publicReaderMode, expectedRevision]
+      properties:
+        name: {$ref: '#/components/schemas/ShortText'}
+        publicReaderMode: {$ref: '#/components/schemas/PublicReaderMode'}
+        expectedRevision: {$ref: '#/components/schemas/Revision'}
     PublicLink:
       type: object
       additionalProperties: false
@@ -4066,26 +4838,6 @@ components:
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/PublicEditionSummary'}}
         nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
-    PublicInquiryInput:
-      type: object
-      additionalProperties: false
-      required: [topic, name, email]
-      properties:
-        topic: {type: string, enum: [general, project, supplier, account_access, investor]}
-        name: {type: string, minLength: 1, maxLength: 120, pattern: '\S'}
-        email: {type: string, format: email, maxLength: 254}
-        message: {type: string, maxLength: 4000, pattern: '\S'}
-      allOf:
-      - if: {properties: {topic: {not: {const: investor}}}, required: [topic]}
-        then: {required: [message]}
-    PublicInquiryReceipt:
-      type: object
-      additionalProperties: false
-      required: [id, receivedAt]
-      properties:
-        id: {$ref: '#/components/schemas/Id'}
-        receivedAt: {$ref: '#/components/schemas/Timestamp'}
-      description: Evidence of durable intake with no contact data or staff delivery status.
     ContinuationInput:
       type: object
       additionalProperties: false
@@ -4109,6 +4861,9 @@ components:
       additionalProperties: false
       required: [id, participantId, class, state, organizationId, organizationName, revision, updatedAt, nextPath]
       properties:
+        chamberName:
+          $ref: "#/components/schemas/ShortText"
+          description: Current registry label for the holding.
         reviewContext:
           $ref: '#/components/schemas/MembershipReviewContext'
           description: Included only by getMembership for an authorized operator reviewing this exact holding.
@@ -4137,15 +4892,16 @@ components:
       type: object
       additionalProperties: false
       properties:
+        admissionMode: {$ref: '#/components/schemas/ChamberAdmissionMode', description: Rule recorded when the managed pending holding was created.}
         sourceDecision:
           type: object
           additionalProperties: false
           description: >-
-            Exact prior decision already verified and linked by the admissions authority for this investor
-            holding. Include only when this operator may read that decision. Never infer it from the pending
+            Exact decision already verified for this holding. Include only when this operator may read it. Never infer it from the pending
             timestamp or the invitation. This is evidence for applying the authorized outcome.
           required: [path, recordedAt]
           properties:
+            authorizedOutcome: {type: string, enum: [admit, decline], description: Recorded evidence outcome when available.}
             path: {$ref: '#/components/schemas/SitePath'}
             recordedAt: {$ref: '#/components/schemas/Timestamp'}
         people:
@@ -4200,6 +4956,9 @@ components:
       additionalProperties: false
       required: [id, membershipId, decision, recordedAt, path]
       properties:
+        chamberName:
+          $ref: "#/components/schemas/ShortText"
+          description: Label recorded when the member outcome was written.
         id: {$ref: '#/components/schemas/Id'}
         membershipId: {$ref: '#/components/schemas/Id'}
         decision: {type: string, enum: [admit, decline, revoke]}
@@ -4209,8 +4968,8 @@ components:
           description: Account Membership with membershipId and outcomeId set to this exact outcome.
         memberSummary:
           $ref: '#/components/schemas/Explanation'
-          description: Summary explicitly entered for the affected investor. Excludes the private operator reason.
-    MembershipSource: {type: string, enum: [platfolio, employee_system, investor_admission]}
+          description: Summary explicitly entered for the affected holder. Excludes the private operator reason.
+    MembershipSource: {type: string, enum: [platfolio, employee_system, investor_admission, teamseed_invitation]}
     MembershipActivityMoney:
       type: object
       additionalProperties: false
@@ -4491,6 +5250,16 @@ components:
       additionalProperties: false
       required: [id, class, state, organizationName, expiresAt, revision, path]
       properties:
+        accountSetup:
+          type: string
+          enum: [existing_account, pending, sent, needs_review]
+          description: Managed invitation issuer view only. Setup and acceptance are separate.
+        admissionMode:
+          $ref: "#/components/schemas/ChamberAdmissionMode"
+          description: On an authorized managed invitation read, return the current chamber rule until acceptance and the saved holding rule afterward.
+        chamberName:
+          $ref: "#/components/schemas/ShortText"
+          description: Label recorded when the invitation was issued.
         recipientDisplayName:
           $ref: '#/components/schemas/ShortText'
           description: >-
@@ -4530,6 +5299,9 @@ components:
       additionalProperties: false
       required: [email, class]
       properties:
+        affiliationEvidence:
+          $ref: "#/components/schemas/Explanation"
+          description: Private checked evidence for this intended organization affiliate when required.
         recipientDisplayName:
           $ref: '#/components/schemas/ShortText'
           description: Optional administrative label. The invitation still binds to the verified email.
@@ -4558,7 +5330,7 @@ components:
       properties:
         memberSummary:
           $ref: '#/components/schemas/Explanation'
-          description: Optional investor-facing explanation deliberately entered for the affected holder.
+          description: Optional member-facing explanation deliberately entered for the affected holder.
         expectedRevision: {$ref: '#/components/schemas/Revision'}
         decision: {type: string, enum: [admit, decline, revoke]}
         reason: {$ref: '#/components/schemas/Explanation'}
@@ -4686,6 +5458,9 @@ components:
       additionalProperties: false
       required: [target, title, stateLabel, path]
       properties:
+        chamberName:
+          $ref: '#/components/schemas/ShortText'
+          description: For authorized chamber activity, the exact chamber label frozen at ballot opening.
         documentType:
           $ref: '#/components/schemas/DocumentType'
           description: Permitted document type of the exact document row or the proposal's exact candidate.
@@ -4888,6 +5663,7 @@ components:
       required: [id, documentId, number, parentVersionId, title, bodyMarkdown, summary, links, authorId, createdAt,
         effectiveAt, decisionId, status, path, citationUri, measureTargets]
       properties:
+        votingChamberLabels: {type: array, readOnly: true, items: {$ref: '#/components/schemas/ChamberLabel'}, description: Labels saved with this exact voting policy edition.}
         draftReviewContext:
           $ref: '#/components/schemas/DraftReviewContext'
           description: >-
@@ -5103,6 +5879,9 @@ components:
       required: [id, proposalId, candidateVersionId, position, title, bodyMarkdown, evidence, authorId, authorClass,
         createdAt]
       properties:
+        authorChamberName:
+          $ref: "#/components/schemas/ShortText"
+          description: Label saved with this author attribution when disclosure permits.
         authorLabel:
           $ref: '#/components/schemas/ShortText'
           description: >-
@@ -5265,6 +6044,9 @@ components:
       additionalProperties: false
       required: [id, argumentRevisionId, createdAt, authorId, bodyMarkdown, parentId, replyCount]
       properties:
+        authorChamberName:
+          $ref: "#/components/schemas/ShortText"
+          description: Label saved with this author attribution when disclosure permits.
         authorLabel:
           $ref: '#/components/schemas/ShortText'
           description: >-
@@ -5310,6 +6092,8 @@ components:
       additionalProperties: false
       required: [id, class, name, memberships, path]
       properties:
+        state: {$ref: '#/components/schemas/ChamberStatus'}
+        archivedAt: {$ref: '#/components/schemas/Timestamp', description: Recorded archival instant for an archived chamber.}
         id: {$ref: '#/components/schemas/Id'}
         class: {$ref: '#/components/schemas/ChamberClass'}
         name: {$ref: '#/components/schemas/ShortText'}
@@ -5368,7 +6152,7 @@ components:
       required: [method, classWeights, approval, requireAllClassQuorums]
       properties:
         method: {const: weighted_class_share}
-        classWeights: {type: array, items: {$ref: '#/components/schemas/ChamberWeight'}, minItems: 1, maxItems: 4}
+        classWeights: {type: array, items: {$ref: '#/components/schemas/ChamberWeight'}, minItems: 1}
         approval: {$ref: '#/components/schemas/Threshold'}
         requireAllClassQuorums: {type: boolean}
     VotingRules:
@@ -5376,7 +6160,7 @@ components:
       additionalProperties: false
       required: [chambers, aggregation, multiClass, allowAbstention, tallyVisibility, effectiveTiming]
       properties:
-        chambers: {type: array, items: {$ref: '#/components/schemas/ChamberRule'}, minItems: 1, maxItems: 4}
+        chambers: {type: array, items: {$ref: '#/components/schemas/ChamberRule'}, minItems: 1}
         aggregation:
           oneOf:
           - {$ref: '#/components/schemas/ChamberConsent'}
@@ -5390,6 +6174,7 @@ components:
       additionalProperties: false
       required: [id, documentId, title, state, rules, path]
       properties:
+        chamberLabels: {type: array, items: {$ref: '#/components/schemas/ChamberLabel'}, description: Labels saved with this exact policy edition.}
         id: {$ref: '#/components/schemas/Id'}
         documentId: {$ref: '#/components/schemas/Id'}
         title: {$ref: '#/components/schemas/ShortText'}
@@ -5421,13 +6206,16 @@ components:
       required: [rules, chambers]
       properties:
         rules: {$ref: '#/components/schemas/VotingRules'}
-        chambers: {type: array, items: {$ref: '#/components/schemas/SandboxVote'}, maxItems: 4}
+        chambers: {type: array, items: {$ref: '#/components/schemas/SandboxVote'}}
     ClassTally:
       type: object
       additionalProperties: false
       required: [class, eligibleWeight, countedWeight, approve, reject, abstain, eligibleSlots, castSlots, quorumMet,
         approvalMet]
       properties:
+        chamberName:
+          $ref: "#/components/schemas/ShortText"
+          description: Frozen opening label for binding results or current registry label for sandbox results.
         class: {$ref: '#/components/schemas/ChamberClass'}
         eligibleWeight: {$ref: '#/components/schemas/VoteWeight'}
         countedWeight: {$ref: '#/components/schemas/VoteWeight'}
@@ -5489,6 +6277,9 @@ components:
       additionalProperties: false
       required: [id, class, representedName, weight, state, receiptId]
       properties:
+        chamberName:
+          $ref: "#/components/schemas/ShortText"
+          description: Label frozen at ballot opening.
         id: {$ref: '#/components/schemas/Id'}
         class: {$ref: '#/components/schemas/ChamberClass'}
         representedName: {anyOf: [{$ref: '#/components/schemas/ShortText'}, {type: 'null'}]}
@@ -5500,6 +6291,9 @@ components:
       additionalProperties: false
       required: [class, eligibleSlots, eligibleWeight]
       properties:
+        chamberName:
+          $ref: "#/components/schemas/ShortText"
+          description: Current label for a projection or label frozen at ballot opening.
         class: {$ref: '#/components/schemas/ChamberClass'}
         eligibleSlots: {type: integer, minimum: 0}
         eligibleWeight: {$ref: '#/components/schemas/VoteWeight'}
@@ -5512,7 +6306,7 @@ components:
         asOf:
           $ref: '#/components/schemas/Timestamp'
           description: Current evaluation instant for a projection or opensAt for a frozen result.
-        classes: {type: array, items: {$ref: '#/components/schemas/BallotElectorateClass'}, maxItems: 4}
+        classes: {type: array, items: {$ref: '#/components/schemas/BallotElectorateClass'}}
     BallotPreparation:
       type: object
       additionalProperties: false
@@ -5525,13 +6319,17 @@ components:
         electorate:
           $ref: '#/components/schemas/BallotElectorate'
           description: Always projected. Include configured classes with zero eligible slots.
+        mode:
+          type: string
+          enum: [sandbox, binding]
+          description: Server-selected mode returned by the founding-capable service. Older previews may omit it.
     BallotFinalizationPreview:
       type: object
       additionalProperties: false
       required: [outcome, classTallies]
       properties:
         outcome: {$ref: '#/components/schemas/Outcome'}
-        classTallies: {type: array, items: {$ref: '#/components/schemas/ClassTally'}, maxItems: 4}
+        classTallies: {type: array, items: {$ref: '#/components/schemas/ClassTally'}}
     BallotDetail:
       type: object
       additionalProperties: false
@@ -5553,6 +6351,7 @@ components:
               membershipId: {$ref: '#/components/schemas/Id'}
               organizationName: {$ref: '#/components/schemas/ShortText'}
               class: {$ref: '#/components/schemas/ChamberClass'}
+              chamberName: {$ref: '#/components/schemas/ShortText'}
               grantedAt: {$ref: '#/components/schemas/Timestamp'}
         ballot: {$ref: '#/components/schemas/Ballot'}
         candidate: {$ref: '#/components/schemas/DocumentVersion'}
@@ -5588,6 +6387,10 @@ components:
       additionalProperties: false
       required: [id, ballotId, candidateVersionId, participationId, receivedAt, path]
       properties:
+        class: {$ref: '#/components/schemas/ChamberClass'}
+        chamberName:
+          $ref: "#/components/schemas/ShortText"
+          description: Label frozen with the voter’s own slot.
         id: {$ref: '#/components/schemas/Id'}
         ballotId: {$ref: '#/components/schemas/Id'}
         candidateVersionId: {$ref: '#/components/schemas/Id'}
@@ -5626,6 +6429,7 @@ components:
         effectiveAt: {anyOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]}
         adoptedVersionId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
         classTallies: {type: array, items: {$ref: '#/components/schemas/ClassTally'}}
+        documentTitle: {$ref: '#/components/schemas/ShortText', description: Display title from the decision’s exact pinned candidate.}
         path: {$ref: '#/components/schemas/SitePath'}
         citationUri: {$ref: '#/components/schemas/ResourceUri'}
     DecisionPage:
@@ -6109,7 +6913,7 @@ components:
       required: [kind, id]
       properties:
         kind: {type: string, enum: [document, proposal, decision, ballot, argument, publication, measure, observation, progress_update,
-            membership, invitation, representation, authority_grant, agent_grant, identity_connection, argument_comment]}
+            membership, invitation, representation, authority_grant, agent_grant, identity_connection, argument_comment, chamber, membership_organization]}
         id: {$ref: '#/components/schemas/Id'}
         versionId: {$ref: '#/components/schemas/Id'}
     AuditEvent:
@@ -6117,6 +6921,9 @@ components:
       additionalProperties: false
       required: [id, event, target, actorId, onBehalfOfId, occurredAt, result]
       properties:
+        chamberName:
+          $ref: "#/components/schemas/ShortText"
+          description: Recorded label for a chamber or authorized moderation event.
         candidate:
           type: object
           additionalProperties: false

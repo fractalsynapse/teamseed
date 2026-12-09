@@ -32,4 +32,4 @@ interfaces:
     audit: Store the actor, reason, exact root and argument revision, visibility, and time with the moderation change.
   auditReads:
     operationId: listAuditEvents
-    projection: Keep recorded IDs, revision references, and event access. Resolve optional actor and sponsor names from the workspace event, and return target labels only under the target's current read policy. Use the recorded version when present.
+    projection: Keep recorded IDs, revision references, and event access. Resolve optional actor and sponsor names in the current workspace directory. Return target labels only under the target's current read policy. Use the recorded version when present.

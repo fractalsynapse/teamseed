@@ -9,9 +9,12 @@ import { beginConnectionCheck, brokerAvailable, reportConnectionCheck } from '..
 import { completeIdentityLink, consumeLinkIntent } from '../../../packages/access/src/identity-management.ts';
 import { freshAuthentication, openIdentityRecovery, recordRecoveryProof } from '../../../packages/access/src/identity-recovery.ts';
 import { consumeBrowserIntent, readBrowserCookie } from '../../../packages/access/src/browser-intents.ts';
-import { safeResume } from '../../../packages/access/src/return-paths.ts';
+import { identifyResume, safeResume } from '../../../packages/access/src/return-paths.ts';
+import { recordVerifiedInvitationIdentity } from '../../../packages/access/src/membership/invited-identity.ts';
 import { sitePath } from '../../../packages/contracts/src/site.ts';
+import { issueFoundingProof, proofSeconds, revokeFoundingProof, setupCookie } from '../../../packages/founding/src/proof.ts';
 import type { LocalConfig } from '../../../packages/runtime/src/local-config.ts';
+import { fractalSynapseWorkspaceId, normalizeOrganizationName } from '../../../packages/runtime/src/installation.ts';
 
 const proofCookie = 'teamseed_oidc_proof';
 const signInPath = sitePath('sign-in');
@@ -20,7 +23,7 @@ const accountPath = sitePath('account');
 const adminIdentityPath = sitePath('admin-identity');
 
 export const localSignInGateway = {
-  inject: ['teamseedMounts', 'teamseedPool', 'teamseedPrincipals'],
+  inject: ['teamseedMounts', 'teamseedPool', 'teamseedPrincipals', 'teamseedInstallation'],
   async apply(ctx: Context, config: LocalConfig) {
     const oidcConfig = await oidc.discovery(config.issuer, 'teamseed-web', { token_endpoint_auth_method: 'none' }, oidc.None(), {
       execute: config.issuer.protocol === 'http:' ? [oidc.allowInsecureRequests, oidc.enableNonRepudiationChecks] : [oidc.enableNonRepudiationChecks],
@@ -34,9 +37,15 @@ export const localSignInGateway = {
     });
     const continuations = createContinuations(ctx.teamseedPool);
     const sessions = createBrowserSessions(ctx.teamseedPool);
+    const useLegacyAccounts = ctx.teamseedInstallation.workspaceId === fractalSynapseWorkspaceId;
     const app = new Hono();
     const callback = new URL(returnPath, config.origin);
     const cookies = { path: '/', secure: config.origin.protocol === 'https:', httpOnly: true, sameSite: 'Lax' as const };
+    async function clearFoundingProof(c: HonoContext) {
+      if (!getCookie(c, setupCookie)) return;
+      await revokeFoundingProof(ctx.teamseedPool, ctx.teamseedInstallation.workspaceId, c.req.raw);
+      setCookie(c, setupCookie, '', { ...cookies, maxAge: 0 });
+    }
     function providerRecovery(destination?: string) {
       const query = new URLSearchParams({ issue: 'provider' });
       const resume = safeResume(destination, config.origin);
@@ -45,10 +54,10 @@ export const localSignInGateway = {
     }
 
     async function startProvider(c: HonoContext, input: {
-      provider: IdentityProvider; destination: string; recover?: boolean; logoutHint?: string;
+      provider: IdentityProvider; destination: string; recover?: boolean; logoutHint?: string; verifyFounding?: boolean;
       linkParticipantId?: string; linkSessionProof?: string; connectionCheckId?: string; connectionCheckRevision?: number; recoveryId?: string;
     }) {
-      const { provider, recover, logoutHint, ...handoff } = input;
+      const { provider, recover, logoutHint, verifyFounding, ...handoff } = input;
       const state = oidc.randomState();
       const verifier = oidc.randomPKCECodeVerifier();
       const nonce = oidc.randomNonce();
@@ -65,6 +74,7 @@ export const localSignInGateway = {
         ...(handoff.recoveryId ? { max_age: '0' } : {}),
         ...(provider === 'platfolio' ? { kc_idp_hint: 'platfolio' } : {}),
         ...(recover && provider === 'teamseed' ? { kc_action: 'UPDATE_PASSWORD' } : {}),
+        ...(verifyFounding ? { kc_action: 'VERIFY_EMAIL' } : {}),
       }).href);
     }
 
@@ -73,8 +83,12 @@ export const localSignInGateway = {
       const csrf = (await c.req.formData()).get('csrf');
       const logoutHint = await sessions.providerLogoutHint(c.req.raw);
       if (!await sessions.end(c.req.raw, typeof csrf === 'string' ? csrf : null)) return c.body(null, 403);
+      await clearFoundingProof(c);
       setCookie(c, sessionCookie, '', { ...cookies, maxAge: 0 });
-      const destination = sitePath('home');
+      const resume = safeResume(c.req.query('continue'), config.origin);
+      const destination = identifyResume(resume)?.routeId === 'invitation'
+        ? `${signInPath}?${new URLSearchParams({ provider: 'teamseed', continue: resume })}`
+        : sitePath('home');
       if (logoutHint) return startProvider(c, { provider: 'teamseed', destination, logoutHint });
       return c.redirect(destination, 303);
     });
@@ -82,6 +96,13 @@ export const localSignInGateway = {
     app.get(signInPath, async (c) => {
       const provider = c.req.query('provider');
       if (provider !== 'teamseed' && provider !== 'platfolio') return c.redirect(`${signInPath}?issue=provider`);
+      if (await ctx.teamseedInstallation.setupRequired()) {
+        const destination = sitePath('founding-setup');
+        if (provider !== 'teamseed') return c.redirect(`${destination}?verification=required`, 303);
+        await clearFoundingProof(c);
+        const recover = c.req.query('recover') === '1';
+        return startProvider(c, { provider, destination, recover, verifyFounding: !recover });
+      }
       const requestedLink = c.req.query('link');
       const check = c.req.query('test-connection');
       const linkSession = requestedLink || check ? await sessions.resolve(c.req.header('cookie') ?? null) : null;
@@ -133,6 +154,18 @@ export const localSignInGateway = {
           ...(intent.recoveryId ? { maxAge: 600 } : {}),
         });
         const claims = tokens.claims();
+        if (await ctx.teamseedInstallation.setupRequired()) {
+          const destination = sitePath('founding-setup');
+          const subject = intent.provider === 'teamseed' && claims?.iss === config.issuer.href && verifiedSubject('teamseed', claims);
+          const email = typeof claims?.email === 'string' && normalizeOrganizationName(claims.email);
+          if (!subject || !email || !tokens.id_token) return c.redirect(`${destination}?verification=required`, 303);
+          const displayName = typeof claims?.name === 'string' && normalizeOrganizationName(claims.name);
+          const cookie = await issueFoundingProof(ctx.teamseedPool, ctx.teamseedInstallation.workspaceId, {
+            issuer: config.issuer.href, subject, email, display_name: displayName || email, logout_hint: tokens.id_token,
+          });
+          setCookie(c, setupCookie, cookie, { ...cookies, maxAge: proofSeconds });
+          return c.redirect(destination, 303);
+        }
         if (intent.connectionCheckId && intent.connectionCheckRevision && current) {
           const admin = await ctx.teamseedPrincipals.api(c.req.raw);
           if (!admin) return c.redirect(`${adminIdentityPath}?test=unavailable`, 303);
@@ -151,7 +184,7 @@ export const localSignInGateway = {
           return c.redirect(`${accountPath}?${proved ? 'recovery=verified' : 'issue=recovery'}`, 303);
         }
         if (current) {
-          const bound = claims && await linkLocalSubject(ctx.teamseedPool, intent.provider, config.issuer.href, claims);
+          const bound = claims && await linkLocalSubject(ctx.teamseedPool, intent.provider, config.issuer.href, claims, useLegacyAccounts);
           if (bound && bound.participantId !== current.participantId && current.identityId) {
             const actor = await ctx.teamseedPrincipals.api(c.req.raw);
             if (!actor) return c.redirect(`${accountPath}?issue=link`, 303);
@@ -163,7 +196,12 @@ export const localSignInGateway = {
           if (linked && tokens.id_token) await sessions.updateProviderLogoutHint(c.req.raw, tokens.id_token);
           return c.redirect(`${accountPath}?${linked ? `connected=${intent.provider}` : 'issue=link'}`, 303);
         }
-        const identity = claims ? await linkLocalSubject(ctx.teamseedPool, intent.provider, config.issuer.href, claims) : null;
+        const existing = claims ? await linkLocalSubject(ctx.teamseedPool, intent.provider, config.issuer.href, claims, useLegacyAccounts) : null;
+        const resume = identifyResume(new URL(intent.destination, config.origin).pathname);
+        const identity = claims ? await recordVerifiedInvitationIdentity(ctx.teamseedPool, {
+          workspaceId: ctx.teamseedInstallation.workspaceId, invitationId: resume?.routeId === 'invitation' ? resume.params.invitationId : undefined,
+          existing, provider: intent.provider, issuer: config.issuer.href, claims,
+        }) : null;
         if (!identity || !tokens.id_token) return c.redirect(`${signInPath}?issue=account`, 303);
         const session = await sessions.issue(identity.participantId, new Date(Date.now() + 8 * 60 * 60 * 1000), { id: identity.id, logoutHint: tokens.id_token });
         setCookie(c, sessionCookie, session.identifier, { ...cookies, expires: session.expiresAt });

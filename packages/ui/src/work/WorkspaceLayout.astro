@@ -2,14 +2,20 @@
 import './named-picker.css';
 import PageFrame from '../PageFrame.astro';
 import { sitePath } from '../../../contracts/src/site.ts';
+import type { PublicWorkspaceProfile } from '../../../runtime/src/installation.ts';
 
-interface Props { title: string; displayName?: string; capabilities?: string[]; limited?: boolean; admission?: boolean }
-const { workspaceAccount, sessionPath } = Astro.locals as {
+interface Props { title: string; displayName?: string; capabilities?: string[]; limited?: boolean; admission?: boolean; profileLayout?: boolean;
+  accountNotices?: boolean }
+const { workspaceAccount, sessionPath, publicProfile, fractalSynapseCompatibility } = Astro.locals as {
   workspaceAccount?: { displayName: string; capabilities: string[]; unreadNoticeCount: number };
   sessionPath?: string;
+  publicProfile?: PublicWorkspaceProfile;
+  fractalSynapseCompatibility?: boolean;
 };
+const library = sitePath('public-record');
+const publicPath = publicProfile ? new URL(library, publicProfile.publicRecordOrigin).href : library;
 const { title, displayName = workspaceAccount?.displayName, capabilities = workspaceAccount?.capabilities ?? [],
-  limited = false, admission = false } = Astro.props;
+  limited = false, admission = false, profileLayout = fractalSynapseCompatibility === false, accountNotices = false } = Astro.props;
 const unreadNoticeCount = workspaceAccount?.unreadNoticeCount ?? 0;
 const initials = displayName?.split(/\s+/).slice(0, 2).map((word) => word[0]).join('');
 const current = (id: string) => Astro.url.pathname === sitePath(id) ? 'page' : undefined;
@@ -18,16 +24,16 @@ const can = (capability: string) => !limited && capabilities.includes(capability
 const administrative = !limited && capabilities.some((ability) => ability.endsWith(':admin') || ability === 'publication:manage');
 ---
 <PageFrame title={title}>
-  <header class:list={['work-header', { admission }]}>
+  <header class:list={['work-header', { admission, 'profile-layout': profileLayout }]}>
     <div class="workspace-brand">
       <a href={sitePath('workspace')} class="teamseed-brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Teamseed</a>
-      <span class="workspace-name">Fractal Synapse</span>
+      <span class="workspace-name">{publicProfile?.name ?? 'Teamseed'}</span>
     </div>
     <nav class="work-utilities" aria-label="Workspace tools">
       {can('workspace:read') && <a class="work-search" href={sitePath('search')} aria-current={current('search')} aria-label="Search" aria-keyshortcuts="/">
         <span class="search-icon" aria-hidden="true"></span><span class="search-label" aria-hidden="true">Search</span>
       </a>}
-      {can('account:read') && <a class="work-notices" href={sitePath('notices')} aria-current={current('notices')}
+      {(!limited || accountNotices) && capabilities.includes('account:read') && <a class="work-notices" href={sitePath('notices')} aria-current={current('notices')}
         data-session={sessionPath} aria-label={unreadNoticeCount ? `Notices, ${unreadNoticeCount} unread` : 'Notices'}>
         Notices<span class="notice-count" aria-hidden="true" hidden={unreadNoticeCount === 0}>{unreadNoticeCount}</span>
       </a>}
@@ -40,14 +46,14 @@ const administrative = !limited && capabilities.some((ability) => ability.endsWi
       {can('knowledge:export') && <a class="primary-action editorial-button export-action" href={`${sitePath('knowledge')}?export=new`}>Export</a>}
     </div>
   </header>
-  <div class:list={['workspace', { limited, admission }]}>
+  <div class:list={['workspace', { limited, admission, 'profile-layout': profileLayout }]}>
     <nav id="work-nav" aria-label="Workspace" class="work-nav">
       <a href={sitePath('workspace')} aria-current={current('workspace') ?? (Astro.params.teamId ? 'location' : undefined)}>Home</a>
       {can('knowledge:read') && <a href={sitePath('knowledge')} aria-current={section('knowledge')}>Knowledge</a>}
       {can('proposals:read') && <a href={sitePath('governance')} aria-current={section('governance')}>Governance</a>}
       {can('progress:read') && <a href={sitePath('progress')} aria-current={section('progress')}>Progress</a>}
       {administrative && <a href={sitePath('administration')} aria-current={section('administration')}>Administration</a>}
-      <a class="public-site-link" href={sitePath('what-we-do')}>Public site</a>
+      <a class="public-site-link" href={publicPath}>Public site</a>
     </nav>
     <main id="main"><slot /></main>
   </div>
@@ -183,5 +189,43 @@ const administrative = !limited && capabilities.some((ability) => ability.endsWi
     .admission .work-nav { gap: 4px; padding: 8px 16px; border-right: 0; border-bottom: 1px solid var(--divider); }
     .work-header.admission:has(.work-menu:not([hidden]):not([open])) + .workspace .work-nav { display: none; }
     .admission main { padding-inline: 16px; padding-block-end: 24px; }
+  }
+
+  .profile-layout .workspace-brand, .profile-layout .work-utilities { gap: 16px; }
+  .profile-layout .teamseed-brand { gap: 10px; font-size: 17px; font-weight: 720; letter-spacing: normal; }
+  .profile-layout .workspace-name { padding-left: 16px; }
+  .profile-layout .work-utilities a { font-weight: 500; }
+  @media (min-width: 761px) {
+    .profile-layout .work-notices { gap: 4px; }
+    .profile-layout .notice-count { line-height: normal; }
+  }
+  .profile-layout .account-link { gap: 8px; border: 0; padding: 0; }
+  .profile-layout .search-icon { flex: 0 0 auto; width: 12px; height: 12px; border-width: 1px; margin: 0; }
+  .profile-layout .search-icon::after {
+    top: auto; bottom: -1px; left: auto; right: -3px; width: 4px; height: 1px;
+    border-top: 1px solid currentColor; background: none;
+  }
+  .profile-layout .export-action.editorial-button {
+    justify-content: center; gap: 12px; min-height: 44px; padding: 8px 16px; border: 1px solid var(--primary);
+    font-size: 14px; font-weight: 680; line-height: 1.55;
+  }
+  .workspace.profile-layout { grid-template-columns: 215px minmax(0, 1fr); }
+  .profile-layout .work-nav { display: block; }
+  .profile-layout .work-nav a { display: block; min-height: 0; padding: 11px; margin-bottom: 3px; font-size: 14px; font-weight: 650; }
+  .profile-layout .work-nav a.public-site-link { margin-top: 16px; }
+  .profile-layout main { width: 100%; padding: 34px clamp(22px, 3vw, 44px) 54px; }
+  @media (max-width: 760px) {
+    .work-header.profile-layout { position: relative; min-height: 95px; grid-template-rows: 46px 48px; }
+    .work-header.profile-layout::after { position: absolute; top: 46px; inset-inline: 0; border-top: 1px solid var(--divider); content: ''; }
+    .profile-layout .work-controls { align-self: stretch; align-items: start; padding-top: 1px; }
+    .profile-layout .mark { grid-template-rows: none; }
+    .profile-layout .work-menu:not([hidden]) { align-self: stretch; border: 0; }
+    .profile-layout .work-menu summary { min-height: 44px; padding: 0; display: flex; gap: 3px; align-items: center; font-weight: 650; }
+    .profile-layout .work-menu summary::before { content: '▸'; }
+    .profile-layout .work-menu[open] summary::before { transform: rotate(90deg); }
+    .profile-layout .work-controls .export-action.editorial-button { margin: 0; }
+    .profile-layout .work-utilities { gap: 12px; }
+    .profile-layout .work-utilities .work-search, .profile-layout .work-utilities .account-link { min-width: 0; }
+    .profile-layout main { padding: 22px 15px 36px; }
   }
 </style>

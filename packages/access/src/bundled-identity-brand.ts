@@ -1,0 +1,30 @@
+import type { Context } from 'cordis';
+import { requireInstallationWorkspace } from '../../runtime/src/installation.ts';
+import type { LocalConfig } from '../../runtime/src/local-config.ts';
+import { pollTask } from '../../runtime/src/poll-task.ts';
+import { bundledKeycloakAdmin } from './bundled-keycloak-admin.ts';
+
+export const bundledIdentityBrand = {
+  inject: ['teamseedPool'],
+  async apply(ctx: Context, config: LocalConfig) {
+    const admin = bundledKeycloakAdmin(config);
+    if (!admin) return;
+    let lastName: string | undefined;
+
+    const sync = async () => {
+      const { name } = await requireInstallationWorkspace(ctx.teamseedPool);
+      if (name === lastName) return;
+      const realm = await admin();
+      const current = await realm();
+      if (!current.ok) throw new Error('The bundled identity realm is unavailable.');
+      if ((await current.json()).displayName !== name) {
+        const updated = await realm('', { method: 'PUT', body: { displayName: name } });
+        if (!updated.ok) throw new Error('The bundled identity realm name could not be updated.');
+      }
+      lastName = name;
+    };
+
+    await sync();
+    ctx.effect(() => pollTask(sync, () => console.error('The bundled identity profile could not be synchronized.'), 2_000));
+  },
+};

@@ -28,7 +28,7 @@ test('reports retain historical editions, scope, evidence, and attribution acros
     return id;
   }
   try {
-    await pool.query("INSERT INTO local_fixture_manifests (workspace_id, manifest) VALUES ($1,'{}')", [workspaceId]);
+    await pool.query("INSERT INTO workspaces (id, name) VALUES ($1, 'Acceptance cooperative')", [workspaceId]);
     await pool.query('INSERT INTO library_cursor_keys (workspace_id) VALUES ($1)', [workspaceId]);
     await pool.query(`INSERT INTO governance_books (id, workspace_id, document_type, title, team_id, visibility)
       VALUES ($1,$4,'goal','Goal',NULL,'organization'),($2,$4,'strategy','Strategy',NULL,'organization'),($3,$4,'report','Report','reporting-team','team')`,

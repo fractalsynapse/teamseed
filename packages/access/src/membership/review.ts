@@ -6,28 +6,32 @@ import { scopedCapability } from '../authority.ts';
 import { participantName } from '../local-accounts.ts';
 import type { Principal } from '../principal.ts';
 import { membershipById, projectMembership, type MembershipRow } from './memberships.ts';
+import { currentAdmissionEvidence, verifyEffectiveAdmissionDecision } from './managed-admission.ts';
 import type { ChamberClass, Executor, MembershipState } from './records.ts';
 
-type Person = { participant_id: string; id: string | null; verified_at: Date | null; role_ended: Date | null; grant_ended: Date | null };
+type Person = { participant_id: string; id: string | null; verified_at: Date | null; role_ended: Date | null; grant_ended: Date | null;
+  display_name: string | null };
 
 async function organizationPeople(db: Executor, holding: MembershipRow, at: Date) {
   const { rows } = await db.query<Person>(`
-    SELECT person.participant_id, representation.id, proof.verified_at, proof.revoked_at AS role_ended, representation.revoked_at AS grant_ended
+    SELECT person.participant_id, representation.id, proof.verified_at, proof.revoked_at AS role_ended, representation.revoked_at AS grant_ended,
+      participant.display_name
     FROM (
-      SELECT v.participant_id FROM verified_organization_roles v WHERE v.organization_id = $1
+      SELECT v.participant_id FROM organization_affiliation_evidence v WHERE v.organization_id = $1
         AND v.verified_source = $3 AND v.verified_at <= $4 AND v.revoked_at IS NULL
       UNION
       SELECT r.participant_id FROM membership_representations r WHERE r.organization_id = $1 AND r.membership_id = $2
     ) person
-    LEFT JOIN verified_organization_roles proof ON proof.organization_id = $1 AND proof.participant_id = person.participant_id
+    LEFT JOIN workspace_participants participant ON participant.id = person.participant_id AND participant.workspace_id = $5
+    LEFT JOIN organization_affiliation_evidence proof ON proof.organization_id = $1 AND proof.participant_id = person.participant_id
       AND proof.verified_source = $3 AND proof.verified_at <= $4
     LEFT JOIN LATERAL (
       SELECT r.id, r.revoked_at FROM membership_representations r WHERE r.organization_id = $1 AND r.membership_id = $2
         AND r.participant_id = person.participant_id AND r.created_at <= $4
       ORDER BY (r.revoked_at IS NULL) DESC, r.created_at DESC, r.id LIMIT 1
-    ) representation ON true`, [holding.organization_id, holding.id, holding.source, at]);
+    ) representation ON true`, [holding.organization_id, holding.id, holding.source, at, holding.workspace_id]);
   return rows.flatMap((row) => {
-    const displayName = participantName(row.participant_id);
+    const displayName = row.display_name ?? participantName(row.participant_id);
     const current = row.verified_at && !row.role_ended;
     const ended = row.id ? row.grant_ended ?? row.role_ended : undefined;
     const authorized = row.id && current && !ended && holding.state === 'active' && holding.effective_at && holding.effective_at <= at;
@@ -42,13 +46,25 @@ async function organizationPeople(db: Executor, holding: MembershipRow, at: Date
 async function relatedOrganizationHoldings(db: Executor, actor: Principal, holding: MembershipRow, at: Date) {
   const { rows } = await db.query<{ id: string; class: ChamberClass; state: MembershipState }>(`
     SELECT m.id, m.class, m.state FROM memberships m WHERE m.workspace_id = $1 AND m.organization_id = $2 AND m.id <> $3
-      AND EXISTS (SELECT 1 FROM verified_organization_roles proof WHERE proof.organization_id = $2
+      AND EXISTS (SELECT 1 FROM organization_affiliation_evidence proof WHERE proof.organization_id = $2
         AND proof.verified_source = $4 AND proof.verified_at <= $5 AND proof.revoked_at IS NULL)
     ORDER BY m.class, m.id`, [actor.workspaceId, holding.organization_id, holding.id, holding.source, at]);
   return rows.map(({ id, class: chamber, state }) => ({ membershipId: id, class: chamber, state, path: sitePath('admin-member', { membershipId: id }) }));
 }
 
 async function sourceAdmissionDecision(db: Executor, actor: Principal, holding: MembershipRow, at: Date) {
+  if (holding.source === 'teamseed_invitation') {
+    const evidence = await currentAdmissionEvidence(db, holding.id, at);
+    if (!evidence) return undefined;
+    try {
+      const row = await verifyEffectiveAdmissionDecision(db, actor, evidence.decision_id, at);
+      return { path: sitePath('decision', { decisionId: row.id }), recordedAt: row.decided_at.toISOString(),
+        authorizedOutcome: evidence.authorized_outcome };
+    } catch (error) {
+      if (error instanceof OperationProblem && [404, 409].includes(error.status)) return undefined;
+      throw error;
+    }
+  }
   if (holding.class !== 'investor' || holding.source !== 'investor_admission') return undefined;
   const { rows: [evidence] } = await db.query<{ decision_id: string; verified_at: Date }>(`
     SELECT decision_id, verified_at FROM membership_admission_evidence WHERE membership_id = $1 AND verified_at <= $2`,
@@ -74,6 +90,7 @@ export async function getMembershipReview(db: Executor, actor: Principal, member
     openBallotsForHolding(db, actor, holding.id, at),
     sourceAdmissionDecision(db, actor, holding, at),
   ]);
-  return { ...membership, reviewContext: { ...(people && { people }), ...(relatedHoldings && { relatedHoldings }), openBallotImpact,
-    ...(sourceDecision && { sourceDecision }) } };
+  return { ...membership, ...(holding.holder_name && { holderDisplayName: holding.holder_name }),
+    reviewContext: { ...(people && { people }), ...(relatedHoldings && { relatedHoldings }), openBallotImpact,
+    ...(holding.admission_mode && { admissionMode: holding.admission_mode }), ...(sourceDecision && { sourceDecision }) } };
 }

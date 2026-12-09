@@ -27,6 +27,7 @@ Use the recipes for layout selection and the linked index entry for every illust
 | --- | --- | --- |
 | **Public site** | Fractal Synapse masthead, public navigation, sign-in entry, content container, and footer. Applies to editorial pages, published shelves and books, inquiries, and the public fallback. | Keep the same destinations and reading order. Use the compact public menu and stack editorial columns without shrinking body text. The public fallback stays inside the brand shell. [Home](mockups/index.png) · [Public fallback](mockups/404/mobile.png) |
 | **Sign-in entry** | Minimal Fractal Synapse masthead, a return link, and one centered panel for provider choice, recovery direction, or continuation feedback. | Give the panel the available width. Keep provider choice, recovery, and the public-site return in the same order. [Sign-in](mockups/sign-in/index.png) · [Recovery](design-index.md#account-recovery) |
+| **Founding setup** | The Teamseed brand and Setup label frame a narrow entry or receipt and a wider saved-step editor. The step navigation, form panels, and recovery messages share the same shell. | Wrap setup progress and stack paired fields as space narrows. Keep the current step, saved values, and retry or continuation action visible. [Founding setup](design-index.md#founding-setup) |
 | **Workspace** | Teamseed header with organization, Search, Notices, Account, and authorized **Export**. Side navigation groups Home, Knowledge, Governance, Progress, and Administration for operators. The content region accepts a page header and optional area navigation. | Replace the rail with a labeled menu. Keep Export visible when authorized and the same destinations reachable. Stack the main region and supporting panels in the order needed to complete the task. [Work Home](mockups/work/index.png) · [Mobile Work Home](mockups/work/mobile.png) |
 | **Provider theme** | Keycloak’s native authentication frame, form fields, credentials, validation, and required actions. Share the Teamseed visual tokens and brand treatment through its theme. Platfolio remains its own provider. | Retain provider form behavior and controls. These images are provider acceptance references. [Provider screens](design-index.md#provider-hosted-sign-in-and-recovery) |
 | **External client reference** | MCP response and handoff examples. Reuse the concepts of outcome, exact target, and next authorized link in Teamseed’s own surfaces. | The host client controls its rendering. The `/mcp` path serves the protocol. [MCP walkthroughs](design-index.md#mcp-client) |
@@ -95,6 +96,7 @@ Each row links to the full image list and contract status for the indexed entry.
 | [Exact public reader](design-index.md#public-version) | 10 | Public site · Reader or Result | Exact edition path, current-edition link where available, earlier published editions, and withdrawn-link fallback. |
 | [Get involved](design-index.md#get-involved) | 20 | Public site · Editorial and Edit and review | Software first, participation cards, preset inquiry topics, inline validation, sending, receipt, rate limit and retry. |
 | [Sign in](design-index.md#sign-in) | 5 | Sign-in entry · Edit and review or Result | Provider choices, expired continuation and unavailable Platfolio recovery. |
+| [Founding setup](design-index.md#founding-setup) | 32 | Founding setup · Edit and review or Result | Verify, claim, and edit the saved setup. Reuse the voting rules fields, show the last saved state on return, and link the immutable receipt to its exact editions. |
 | [Identity return](design-index.md#identity-return) | 0 | Native handoff | Use provider and sign-in states to verify continuation and return. |
 | [Account recovery](design-index.md#account-recovery) | 3 | Sign-in entry · Result | Recovery choice and linked-account recovery with an authorized next step. |
 | [Investor inquiries](design-index.md#investor-inquiries) | 14 | Public site · Editorial and Edit and review | Investor article, independent downloadable prospectus, contextual contact form and shared submission outcomes. |
@@ -109,7 +111,7 @@ Each row links to the full image list and contract status for the indexed entry.
 | [Invalid credentials](design-index.md#provider-invalid-credentials) | 1 | Provider theme · Edit and review | Login form with provider error presentation. |
 | [Platfolio login](design-index.md#provider-platfolio-login) | 1 | Provider theme · Edit and review | Upstream branding and verified return. |
 | [Reset credentials](design-index.md#provider-reset-credentials) | 2 | Provider theme · Edit and review or Result | Reset request and check-email confirmation. |
-| [Required action](design-index.md#provider-required-action) | 2 | Provider theme · Edit and review | Shared password entry for initial and updated credentials. |
+| [Required action](design-index.md#provider-required-action) | 6 | Provider theme · Edit and review | Shared password entry for initial and updated credentials, plus the bundled verification prompt and sent state at both widths. |
 | [Expired token](design-index.md#provider-expired-token) | 1 | Provider theme · Result | Expired-link state and recovery action. |
 | [First broker login](design-index.md#provider-first-broker-login) | 2 | Provider theme · Edit and review | Account-link proof and profile review within the provider. |
 
@@ -135,7 +137,7 @@ Each row links to the full image list and contract status for the indexed entry.
 | [New document](design-index.md#document-new) | 4 | Workspace · Edit and review | Shared edition fields, linked records and draft review details beside the document. |
 | [Official document](design-index.md#document) | 10 | Workspace · Reader and Record detail | Document, Versions and applicable Progress or Updates sections. Goal Updates uses the same report rows as Strategy progress, with exact edition and evidence links. |
 | [Exact document edition](design-index.md#document-version) | 10 | Workspace · Reader | Historical, in-force, candidate, and policy editions, including version comparison and relevant exact links. |
-| [Propose revision](design-index.md#document-revision) | 16 | Workspace · Edit and review | Section editor and comparison, linked target input, stale-base recovery, submitted state, and policy amendment with a sandbox test. |
+| [Propose revision](design-index.md#document-revision) | 20 | Workspace · Edit and review | Shared section editor, comparison, linked target, and stale-base recovery. The reusable policy editor uses two panels with separate add and edit selectors, a live chamber summary, disclosures, and the shared sandbox. |
 
 ### Governance
 
@@ -143,13 +145,13 @@ Each row links to the full image list and contract status for the indexed entry.
 | --- | ---: | --- | --- |
 | [Governance](design-index.md#governance) | 4 | Workspace · Overview | Priority ballot or receipt, open proposals, recent decisions and the member’s chambers. |
 | [Proposals](design-index.md#proposals) | 6 | Workspace · Collection | Stage and document filtering, active and past lists, and page navigation. |
-| [Proposal](design-index.md#proposal) | 62 | Workspace · Record detail and Reader | Overview comparison and full document, separate Arguments view, stance filters, single-argument reader with revision and discussion states, passage composer, moderation and older candidate views. |
+| [Proposal](design-index.md#proposal) | 64 | Workspace · Record detail and Reader | Overview comparison and full document, separate Arguments view, stance filters, single-argument reader with revision and discussion states, passage composer, moderation and older candidate views. Riverbend reads the frozen chamber label in the same argument dialog. |
 | [Proposal review](design-index.md#proposal-review) | 34 | Workspace · Edit and review | Comparison and full document, agent attribution and handoff, unavailable earlier candidate, request changes, resubmission, replacement, pinned ballot, scheduling and open-now review. |
 | [Ballots](design-index.md#ballots) | 8 | Workspace · Collection | Open, scheduled and past groups, filter and page states, no matches and receipt entry. |
-| [Ballot](design-index.md#ballot) | 33 | Workspace · Record detail and Edit and review | Pinned candidate and policy, eligible capacity, neutral choices, scheduled/open/ineligible or closed states, receipt, operator cancellation, finalization and results. |
-| [Vote receipt](design-index.md#vote-receipt) | 4 | Workspace · Result | Private receipt with permitted facts and a return to the exact ballot. |
+| [Ballot](design-index.md#ballot) | 39 | Workspace · Record detail and Edit and review | Pinned candidate, exact comparison, deadline and policy alongside the electorate or voting capacity. Reuse the vote form, cancellation review, and policy disclosure. Finalization and receipts preserve exact governance records. |
+| [Vote receipt](design-index.md#vote-receipt) | 6 | Workspace · Result | Shared receipt fields with the pinned candidate, opening capacity, and exact ballot return. The reusable workspace uses a full-width panel and the shared Governance tabs. |
 | [Decisions](design-index.md#decisions) | 6 | Workspace · Collection | Outcome rows, document filter and archive pagination. |
-| [Decision](design-index.md#decision) | 6 | Workspace · Record detail | Outcome, effective date, permitted tally, governing edition, policy, and publisher entry. Includes rejected and no-quorum states. |
+| [Decision](design-index.md#decision) | 10 | Workspace · Record detail | Shared Governance tabs, citation, and pinned evidence. Riverbend uses the two-panel layout with the chamber summary and expandable totals. Released states include rejected and no-quorum. |
 | [Chambers](design-index.md#chambers) | 2 | Workspace · Collection | Class cards with the same title, scope, status and direct link slots. |
 | [Chamber detail](design-index.md#chamber) | 8 | Workspace · Record detail | Same layout across four chambers for activity, recent decisions, and the reader’s permitted capacity. |
 
@@ -166,7 +168,8 @@ Each row links to the full image list and contract status for the indexed entry.
 
 | Page | Screens | Shell and layout | Reuse on this page |
 | --- | ---: | --- | --- |
-| [Administration](design-index.md#administration) | 2 | Workspace · Overview | Authorized task entry and grid of administrative destinations. |
+| [Administration](design-index.md#administration) | 4 | Workspace · Overview | Authorized destination grid in the neutral and compatibility profiles, with the latter showing the oldest pending investor admission. |
+| [Organization settings](design-index.md#admin-organization) | 10 | Workspace · Edit and review | Shared profile form, saved reader address, inline notice, and retry or conflict recovery. The form uses the settings operation and shared browser mutation handling. |
 | [Memberships](design-index.md#admin-memberships) | 14 | Workspace · Collection and Edit and review | Membership holder rows, since/status fields, filtered list, and investor invitation create, list and revoke. |
 | [Membership record](design-index.md#admin-member) | 28 | Workspace · Record detail and Edit and review | Individual and organization facts, activity, affiliation and representation, impact on open ballots, admission review and recorded outcomes. |
 | [Authority](design-index.md#admin-authority) | 6 | Workspace · Collection and Edit and review | Scope-filtered human grants with add or revoke review. |
@@ -175,7 +178,7 @@ Each row links to the full image list and contract status for the indexed entry.
 | [Voting policy](design-index.md#admin-policies) | 4 | Workspace · Record detail and Edit and review | One governing policy with version link and a sample electorate test labeled Sandbox. |
 | [Publications](design-index.md#admin-publications) | 14 | Workspace · Collection and Edit and review | Exact source selection, publication queue, edition management, withdrawal impact, reason and outcome. |
 | [Publication preview](design-index.md#publication-preview) | 16 | Workspace · Reader and Edit and review | Real visitor projection beneath exact source and audience facts, readiness, waiting, expired, changed, renewed and published states. |
-| [Audit](design-index.md#admin-audit) | 8 | Workspace · Collection and Record detail | Expandable events with actor, time, result and source, including handoff and moderation. |
+| [Audit](design-index.md#admin-audit) | 10 | Workspace · Collection and Record detail | Shared Audit layout with resolved workspace names and exact record links. Focused moderation events show the frozen chamber name when the reader has moderation authority. |
 
 ### Connected and external surfaces
 

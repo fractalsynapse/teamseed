@@ -1,9 +1,10 @@
 ---
 import { displayApproval, type tallyElectorate, type VotingRules } from '../../../governance/src/voting-tally.ts';
-import { classNames } from './membership-labels.ts';
+import { chamberLabel } from './membership-labels.ts';
 import { outcomeLabels, thresholdLabel } from './voting-labels.ts';
 
-interface Props { title: string; tally: ReturnType<typeof tallyElectorate>; rules?: VotingRules;
+type Tally = ReturnType<typeof tallyElectorate>;
+interface Props { title: string; tally: Omit<Tally, 'classTallies'> & { classTallies: (Tally['classTallies'][number] & { chamberName?: string })[] }; rules?: VotingRules;
   policy?: { title: string; path: string }; policyEdition?: number; editorial?: boolean; decision?: boolean }
 const { title, tally, rules, policy, policyEdition, editorial, decision } = Astro.props;
 const approval = rules && displayApproval(rules, tally.classTallies);
@@ -20,7 +21,7 @@ const requiredApproval = weightedRule && (editorial && weightedRule.approval.com
 const Detail = editorial ? 'p' : 'small';
 const ChamberHeading = editorial ? 'h3' : 'strong';
 const ScoreHeading = editorial ? 'h3' : 'span';
-const missed = tally.classTallies.filter(({ quorumMet }) => !quorumMet).map(({ class: chamber }) => classNames[chamber]);
+const missed = tally.classTallies.filter(({ quorumMet }) => !quorumMet).map(row => chamberLabel(row.class, row.chamberName));
 ---
 <section class:list={['proposal-panel', { editorial, decision }]} aria-label={title}>
   <h2>{title}</h2>
@@ -38,7 +39,7 @@ const missed = tally.classTallies.filter(({ quorumMet }) => !quorumMet).map(({ c
     const share = weightedRule?.classWeights.find((weight) => weight.class === row.class);
     const usesWeight = !editorial || rules?.chambers.find((chamber) => chamber.class === row.class)?.weightBy !== 'eligible_member';
     return <li>
-      <div><ChamberHeading>{classNames[row.class]}</ChamberHeading>{share && totalShare > 0 && <Detail>{`${percent.format(Number(share.weight) / totalShare)} of combined result`}</Detail>}</div>
+      <div><ChamberHeading>{chamberLabel(row.class, row.chamberName)}</ChamberHeading>{share && totalShare > 0 && <Detail>{`${percent.format(Number(share.weight) / totalShare)} of combined result`}</Detail>}</div>
       <div>{classApproval != null && (editorial ? <p><strong>{approvalFormat.format(classApproval)}</strong> approval</p> : <strong>{approvalFormat.format(classApproval)} approval</strong>)}
         <Detail>{`${row.approve} approve · ${row.reject} reject · ${row.abstain} abstain${usesWeight ? ' (weight)' : ''}`}</Detail></div>
       <div>{editorial ? <p><strong>{`${row.castSlots} of ${row.eligibleSlots}`}</strong> voted</p> : <strong>{`${row.castSlots} of ${row.eligibleSlots} voted`}</strong>}

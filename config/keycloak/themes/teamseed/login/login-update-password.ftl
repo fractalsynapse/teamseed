@@ -7,7 +7,7 @@
 <#assign first = message?has_content && message.summary == msg("updatePasswordMessage")>
 <#assign reset = message?has_content && message.summary == msg("resetPasswordMessage")>
 <#assign heading = first?then("Set your Teamseed password", "Choose a new password")>
-<#assign intro = first?then("Finish setting up your Fractal Synapse account.", "Set a new password for your Teamseed account.")>
+<#assign intro = first?then("Finish setting up your " + theme.organization + " account.", "Set a new password for your Teamseed account.")>
 <@theme.page title=heading intro=intro displayMessage=!first && !reset && !messagesPerField.existsError("password", "password-confirm")>
   <form id="kc-passwd-update-form" class="${properties.kcFormClass!}" action="${url.loginAction}" method="post" novalidate="novalidate">
     <@field.password name="password-new" label=msg("passwordNew") fieldName="password" autocomplete="new-password"

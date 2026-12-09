@@ -7,7 +7,7 @@ import { commitIntent } from '../../runtime/src/idempotency.ts';
 import { appendWorkEvent } from '../../runtime/src/work-events.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 import { ballotById, ballotState, projectBallot, type BallotRow } from './ballot-records.ts';
-import { ballotPreparationContext } from './ballot-preparation.ts';
+import { ballotPreparationContext, installationBallotMode } from './ballot-preparation.ts';
 import { freezeBallot } from './ballot-snapshot.ts';
 import { proposalById, readProposalContext, canWriteProposal } from './proposal-records.ts';
 import { getVotingPolicy } from './voting-policy.ts';
@@ -64,9 +64,10 @@ export async function openBallot(pool: Pool, actor: Principal, proposalId: strin
       if (active) throw conflict('This document already has a scheduled or unfinalized ballot.');
       const { rows: [ballot] } = await transaction.query<BallotRow>(`INSERT INTO ballots
         (id, document_id, proposal_id, candidate_version_id, policy_version_id, opens_at, closes_at, effective_at_if_adopted, mode, created_at, created_by)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'sandbox',$9,$10)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
         ON CONFLICT (document_id) WHERE terminal_state IS NULL DO NOTHING RETURNING *`,
-      [`ballot_${randomUUID()}`, row.document_id, row.id, input.candidateVersionId, policy.id, opensAt, closesAt, effectiveAt, now, actor.id]);
+      [`ballot_${randomUUID()}`, row.document_id, row.id, input.candidateVersionId, policy.id, opensAt, closesAt, effectiveAt,
+        await installationBallotMode(transaction, actor.workspaceId), now, actor.id]);
       if (!ballot) throw conflict('This document already has a scheduled or unfinalized ballot.');
       await transaction.query(`UPDATE proposals SET state = 'voting', ballot_id = $2, revision = revision + 1 WHERE id = $1`, [proposalId, ballot.id]);
       await freezeBallot(transaction, ballot, actor.workspaceId, policy.rules, now);

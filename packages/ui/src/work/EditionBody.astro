@@ -21,7 +21,8 @@ const content = renderBookMarkdown(edition.bodyMarkdown, idPrefix, { sectionNumb
 const source = { sourceType: 'document' as const, sourceId: edition.documentId, versionId: edition.id };
 ---
 {edition.successCriterion && !omitCriterion && <section class="criterion"><h3>Success criterion</h3><p>{edition.successCriterion}</p></section>}
-{edition.votingRules && !omitVotingRules && <VotingPolicySummary rules={edition.votingRules} title={`Voting rules · v${edition.number}`} stateLabel={edition.status === 'in_force' ? 'In force' : 'Exact edition'} />}
+{edition.votingRules && !omitVotingRules && <VotingPolicySummary rules={edition.votingRules} chamberLabels={edition.votingChamberLabels}
+  title={`Voting rules · v${edition.number}`} stateLabel={edition.status === 'in_force' ? 'In force' : 'Exact edition'} />}
 {!omitTargets && edition.measureTargets.length > 0 && <section class="criterion" aria-label="Measure targets">
   <h3>Measure targets</h3>
   <ul>{edition.measureTargets.map((target) => {

@@ -3,7 +3,7 @@ import WorkspaceLayout from '../../../../../../../packages/ui/src/work/Workspace
 import { PublicationSourceForm, WithdrawPublication } from '../../../../../../../packages/ui/src/work/PublicationControls.tsx';
 import PublicationRecords from '../../../../../../../packages/ui/src/work/PublicationRecords.astro';
 import { membershipDeadline } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
-import { publicationWithdrawalTime } from '../../../../../../../packages/ui/src/work/publication-labels.ts';
+import { publicationAddress, publicationWithdrawalTime } from '../../../../../../../packages/ui/src/work/publication-labels.ts';
 import { publicEditionLabel } from '../../../../../../../packages/ui/src/public/public-record-labels.ts';
 import ParticipationPriority from '../../../../../../../packages/ui/src/work/ParticipationPriority.astro';
 import '../../../../../../../packages/ui/src/work/book-actions.css';
@@ -16,6 +16,7 @@ import type { listPublications } from '../../../../../../../packages/publication
 import { workspaceEntry } from '../../../../workspace-entry.ts';
 import { apiEndpoint, fetchOperation } from '../../../../api-client.ts';
 import { loadPublicationChoices, loadPublicationPriority, loadPublicationHistory, publicationSourcePath, readPublicationEdition, sourceFromSearch } from '../../../../publication-client.ts';
+import type { WebLocals } from '../../../../server.ts';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const entry = await workspaceEntry(Astro.request, Astro.url);
@@ -50,25 +51,29 @@ const priority = !choosing && !selected && !manage ? await loadPublicationPriori
 const { choices, pinned, nextCursor } = choosing ? await loadPublicationChoices(Astro.request, query, publications.items) : { choices: [] };
 const csrf = csrfForRequest(Astro.request) ?? '';
 const root = sitePath('admin-publications');
+const { publicProfile } = Astro.locals as WebLocals;
+const externalOrigin = publicProfile?.publicReaderMode === 'external' ? publicProfile.publicRecordOrigin : undefined;
 const sourceKind = source?.kind ?? (query.get('source') === 'decision' ? 'decision' : 'document');
 const prior = withdrawing ? records.slice(records.findIndex(({ id }) => id === selection) + 1)
   .find(({ state, edition }) => state === 'published' && edition.editionNumber !== null) : undefined;
-const earlier = prior ? { label: `Earlier edition ${prior.edition.editionNumber}`, path: prior.edition.editionPath } : undefined;
+const earlier = prior ? { label: `Earlier edition ${prior.edition.editionNumber}`, path: publicationAddress(prior.edition.editionPath, externalOrigin) } : undefined;
 const officialEdition = withdrawing && selected?.source.kind === 'document' ? await readPublicationEdition(Astro.request, selected.source) : undefined;
 const official = officialEdition && selected ? {
-  heading: selected.edition.documentType === 'strategy' ? 'Official strategy' : 'Official document',
+  heading: selected.edition.documentType === 'strategy' ? 'Official strategy'
+    : externalOrigin && selected.edition.documentType === 'bylaw' ? 'Official bylaws' : 'Official document',
   label: `Version ${officialEdition.number}${officialEdition.status === 'in_force' ? ' in force' : ''}`,
   path: officialEdition.path,
 } : undefined;
 const review = query.get('review');
 const previewLink = sitePath('publication-preview', { previewId: 'preview-placeholder' }) +
   (pinned && (review === 'again' || review === 'projection') ? `?review=${review}` : '');
-const publicPaths = { decision: sitePath('public-edition', { slug: 'slug-placeholder' }),
-  document: sitePath('public-version', { slug: 'slug-placeholder', versionId: 'version-placeholder' }) };
+const publicPaths = { decision: publicationAddress(sitePath('public-edition', { slug: 'slug-placeholder' }), externalOrigin),
+  document: publicationAddress(sitePath('public-version', { slug: 'slug-placeholder', versionId: 'version-placeholder' }), externalOrigin) };
 const summary = withdrawing && selected ? [selected.edition.title, publicEditionLabel(selected.edition.editionNumber)].filter(Boolean).join(' · ')
   : !choosing && !selected && !manage && !priority ? 'See which editions are available on the public site.' : undefined;
 ---
 <WorkspaceLayout title="Publications" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
+  <div class:list={['publication-view', { 'profile-publication profile-withdrawal': withdrawing && externalOrigin }]}>
   <a class="book-back" href={sitePath('administration')}>← Administration</a>
   <h1 class="book-heading">Publications</h1>
   {summary && <p class="book-context">{summary}</p>}
@@ -90,8 +95,9 @@ const summary = withdrawing && selected ? [selected.edition.title, publicEdition
     endpoint={apiEndpoint('createPublicationPreview')} {previewLink} />
   : withdrawing && selected ? <WithdrawPublication client:load record={selected} {csrf} {root}
     endpoint={expandPath(apiEndpoint('withdrawEdition'), { publicationId: selected.id })}
-    keepPath={`${root}?${new URLSearchParams({ record: selected.id })}`} {earlier} {official} />
-  : <PublicationRecords {records} {selected} {root} {manage} {canWithdraw} {cursor} nextCursor={publications.nextCursor}
+    keepPath={`${root}?${new URLSearchParams({ record: selected.id })}`} {earlier} {official} {externalOrigin} />
+  : <PublicationRecords {records} {selected} {root} {manage} {canWithdraw} {cursor} {externalOrigin} nextCursor={publications.nextCursor}
     showPreview={Boolean(selected || priority || manage)} />}
+  </div>
   </div>
 </WorkspaceLayout>

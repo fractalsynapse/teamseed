@@ -3,9 +3,10 @@ import ProposalLayout from '../../../../../../../packages/ui/src/work/ProposalLa
 import ProposalHeader from '../../../../../../../packages/ui/src/work/ProposalHeader.astro';
 import ParticipationPriority from '../../../../../../../packages/ui/src/work/ParticipationPriority.astro';
 import VotingTallies from '../../../../../../../packages/ui/src/work/VotingTallies.astro';
-import { CopyText } from '../../../../../../../packages/ui/src/work/CopyCitation.tsx';
+import FocusedDecision from '../../../../../../../packages/ui/src/work/FocusedDecision.astro';
+import { CopyCitation, CopyText } from '../../../../../../../packages/ui/src/work/CopyCitation.tsx';
 import { outcomeLabels, thresholdLabel } from '../../../../../../../packages/ui/src/work/voting-labels.ts';
-import { classNames, membershipDate, membershipShortDate } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
+import { chamberLabel, membershipDate, membershipShortDate } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
 import { publicTypes } from '../../../../../../../packages/ui/src/public/public-record-labels.ts';
 import '../../../../../../../packages/ui/src/work/proposals.css';
 import { sitePath } from '../../../../../../../packages/contracts/src/site.ts';
@@ -47,7 +48,7 @@ const previewEdition = previewPath && decision.adoptedVersionId
 const governingAction = inForce ? `Read version ${inForce.number} in force` : decision.adoptedVersionId ? 'Read adopted edition' : 'Read the governance book';
 const actionPath = previewEdition ?? inForce?.path ?? (decision.adoptedVersionId ? editionPath : documentPath);
 const action = previewEdition ? 'Preview public edition' : governingAction;
-const missed = (decision.classTallies ?? []).filter((row) => !row.quorumMet).map((row) => classNames[row.class]);
+const missed = (decision.classTallies ?? []).filter((row) => !row.quorumMet).map(row => chamberLabel(row.class, row.chamberName));
 const aggregation = ballot?.policy.rules.aggregation;
 const approvalThreshold = aggregation?.method === 'weighted_class_share' ? aggregation.approval : undefined;
 const rejectionReason = approvalThreshold && (approvalThreshold.comparison === 'at_least'
@@ -63,15 +64,31 @@ const candidateNumber = ballot?.candidate.number;
 const editionLabel = decision.adoptedVersionId
   ? `Adopted ${documentType?.toLowerCase() ?? 'edition'}${candidateNumber ? ` · v${candidateNumber}` : ''}`
   : candidateNumber ? `Candidate v${candidateNumber}` : 'Read exact candidate';
+const reusable = Astro.locals.fractalSynapseCompatibility === false;
+const ballotPath = sitePath('ballot', { ballotId: decision.ballotId });
+const decisionsPath = sitePath('decisions');
+const publicationLinks = [
+  ...(previewEdition ? [{ path: previewEdition, label: 'Preview public edition' }] : []),
+  ...(previewPath ? [{ path: previewPath, label: 'Preview public decision' }] : []),
+];
 ---
-<ProposalLayout {title} displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="decisions">
-  <ProposalHeader slot="header" {title} back={{ path: sitePath('decisions'), label: 'Decisions' }}
+<ProposalLayout title={reusable ? 'Decision' : title} displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="decisions">
+  <Fragment slot="header">
+    {reusable ? <>
+      <a class="workspace-back" href={decisionsPath}>← Decisions</a>
+      <header class="workspace-heading focused-decision-heading">
+        <div><h1>Decision</h1>{ballot && <p>{ballot.candidate.title} · Candidate v{ballot.candidate.number}</p>}</div>
+        <CopyCitation client:load citation={decision.citationUri} buttonClass="secondary-action editorial-button" />
+      </header>
+    </> : <ProposalHeader {title} back={{ path: decisionsPath, label: 'Decisions' }}
     status={{ label: outcomeLabels[decision.outcome], stage: decision.outcome }} contextStatus={binding ? undefined : 'Sandbox'}>
     <Fragment slot="caption">
       {documentType && `${documentType} revision · `}{!adopted && candidateNumber && `Candidate v${candidateNumber} · `}Decided <time datetime={decision.decidedAt}>{membershipDate(decision.decidedAt)}</time>
     </Fragment>
-  </ProposalHeader>
-  <div class="decision-detail">
+    </ProposalHeader>}
+  </Fragment>
+  {reusable ? <FocusedDecision {decision} {ballot} {editionPath} {ballotPath} {proposalPath} {publicationLinks}
+    currentEdition={inForce ? { path: inForce.path, label: `${inForce.title} · v${inForce.number}` } : undefined} /> : <div class="decision-detail">
     {binding && <ParticipationPriority regionLabel="Recorded outcome" title={outcomeTitle} path={actionPath} {action} layout="callout" outline={!previewEdition} arrow>
       <Fragment slot="heading">{decision.effectiveAt ? <>{effectHeading} <time datetime={decision.effectiveAt}>{shortEffectDate}</time></> : outcomeTitle}</Fragment>
       {decision.outcome === 'no_quorum' && quorumReason && <p>{quorumReason}</p>}
@@ -87,17 +104,21 @@ const editionLabel = decision.adoptedVersionId
         <ul>
           <li><a href={editionPath}>{editionLabel}</a></li>
           <li><a href={proposalPath}>{adopted ? 'Proposal and changes' : 'Review proposal and changes'}</a></li>
-          <li><a href={sitePath('ballot', { ballotId: decision.ballotId })}>View the finalized ballot</a></li>
+          <li><a href={ballotPath}>View the finalized ballot</a></li>
           {ballot && <li><a href={ballot.policy.path}>Read pinned policy v{ballot.policyEditionNumber}</a></li>}
           {previewPath && <li><a href={previewPath}>Preview public decision</a></li>}
         </ul>
         <CopyText client:load text={decision.citationUri} label="Copy decision citation" confirmation="Citation copied." className="copy-citation" />
       </section>
     </div>
-  </div>
+  </div>}
 </ProposalLayout>
 
 <style>
+  .focused-decision-heading :global(button.editorial-button) {
+    padding: 8px 16px; border: 1px solid var(--primary); background: var(--surface); font-weight: 680; line-height: 1.55; text-decoration: none;
+  }
+  .focused-decision-heading :global(button.editorial-button:hover) { background: var(--positive-tint); }
   .decision-detail, .decision-grid { display: grid; gap: 15px; align-items: start; }
   .decision-grid > :global(.proposal-panel) { margin: 0; padding: 20px 22px; border-radius: 9px; }
   .decision-grid :global(h2) { margin: 0; font-size: clamp(23px, 2.15vw, 31px); font-weight: 650; letter-spacing: -.038em; }

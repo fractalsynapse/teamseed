@@ -11,6 +11,8 @@ export type OperationInput = {
   body?: unknown;
   browserCookie?: string;
   browserOrigin?: string;
+  browserRequest?: Request;
+  setBrowserSession?: (identifier: string, expiresAt: Date) => void;
 };
 
 export type OperationChannel = 'api' | 'mcp';

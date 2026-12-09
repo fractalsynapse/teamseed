@@ -14,17 +14,21 @@ type CommentInput = { argumentRevisionId: string; bodyMarkdown: string; parentId
 type ThreadInput = { argumentRevisionId: string; reason: string; visibility: Visibility; expectedVisibility: Visibility };
 type CommentRow = { id: string; argument_revision_id: string; parent_id: string | null; root_id: string; author_id: string;
   author_class: ChamberClass | null; body_markdown: string; anchor: PassageAnchor | null; visibility: Visibility;
+  author_chamber_name: string | null; author_display_name: string | null;
   root_visibility: Visibility; created_at: Date; reply_count: number };
 
-const selectComments = `SELECT c.*, root.visibility AS root_visibility,
+const selectComments = `SELECT c.*, root.visibility AS root_visibility, participant.display_name AS author_display_name,
     (SELECT count(*)::int FROM proposal_argument_comments reply WHERE reply.parent_id = c.id) AS reply_count
-  FROM proposal_argument_comments c JOIN proposal_argument_comments root ON root.id = c.root_id`;
+  FROM proposal_argument_comments c JOIN proposal_argument_comments root ON root.id = c.root_id
+  LEFT JOIN workspace_participants participant ON participant.id = c.author_id`;
 
 function projectComment(row: CommentRow, moderator: boolean, showAuthor = true) {
-  const authorLabel = showAuthor && row.root_visibility === 'visible' ? participantName(row.author_id) : undefined;
+  const showAttribution = showAuthor && row.root_visibility === 'visible';
+  const authorLabel = showAttribution ? row.author_display_name ?? participantName(row.author_id) : undefined;
   return { id: row.id, argumentRevisionId: row.argument_revision_id, parentId: row.parent_id, replyCount: row.reply_count,
     authorId: row.author_id, ...(row.author_class ? { authorClass: row.author_class } : {}), bodyMarkdown: row.body_markdown,
     ...(authorLabel && { authorLabel }),
+    ...(showAttribution && row.author_chamber_name && { authorChamberName: row.author_chamber_name }),
     createdAt: row.created_at.toISOString(), ...(row.anchor ? { anchor: row.anchor } : {}),
     ...(moderator ? { visibility: row.root_visibility } : {}) };
 }
@@ -76,9 +80,9 @@ export async function postArgumentComment(pool: Pool, actor: Principal, proposal
       const parent = input.parentId ? await commentById(transaction, input.argumentRevisionId, input.parentId, false) : undefined;
       const id = `comment_${randomUUID()}`;
       await transaction.query(`INSERT INTO proposal_argument_comments
-        (id, argument_revision_id, parent_id, root_id, author_id, author_class, body_markdown, anchor)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, [id, input.argumentRevisionId, parent?.id ?? null, parent?.root_id ?? id,
-        actor.id, context.member.authorClass, bodyMarkdown, anchor ? JSON.stringify(anchor) : null]);
+        (id, argument_revision_id, parent_id, root_id, author_id, author_class, author_chamber_name, body_markdown, anchor)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [id, input.argumentRevisionId, parent?.id ?? null, parent?.root_id ?? id,
+        actor.id, context.member.authorClass, context.member.authorChamberName, bodyMarkdown, anchor ? JSON.stringify(anchor) : null]);
       return projectComment(await commentById(transaction, input.argumentRevisionId, id, false), false);
     },
   });

@@ -94,7 +94,9 @@ function readSource(edition: typeof candidateVersion, label: string): PassageEdi
 const handoffEditions = argumentsView && composition ? [readSource(candidateVersion, `Proposed v${candidateVersion.number}`),
   ...(baseVersion ? [readSource(baseVersion, `Governing base v${baseVersion.number}`)] : [])] : [];
 const postingClasses = activeChamberClasses(account.memberships);
-const postingByline = discussionBylineText({ authorLabel: account.displayName, authorClass: postingClasses.length === 1 ? postingClasses[0] : undefined });
+const postingClass = postingClasses.length === 1 ? postingClasses[0] : undefined;
+const postingChamber = account.memberships.find(({ class: key }) => key === postingClass);
+const postingByline = discussionBylineText({ authorLabel: account.displayName, authorClass: postingClass, authorChamberName: postingChamber?.chamberName });
 const reviewSubject = displaced || returnedVersion || reviewReturned || provenance ? candidateVersion.title : proposal.title;
 const reviewCaption = `${reviewSubject} · ${displaced ? 'Candidate link' : `Candidate v${candidateVersion.number}`}`;
 const headerStatus = displaced ? { label: 'Candidate changed', stage: 'displaced' }

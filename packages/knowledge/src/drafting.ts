@@ -5,6 +5,8 @@ import { scopedCapability } from '../../access/src/authority.ts';
 import { requireActiveGrant, selectRecordAuthority } from '../../access/src/agent-grants.ts';
 import { sitePath } from '../../contracts/src/site.ts';
 import { validateVotingRules } from '../../contracts/src/voting-rules.ts';
+import { lockChamberRegistry, requireRegisteredVotingChambers } from '../../access/src/membership/chamber-registry.ts';
+import { chamberLabelsAt } from '../../access/src/membership/chamber-labels.ts';
 import { commitIntent, type Json } from '../../runtime/src/idempotency.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 import { readBooks, type Book, type BookSnapshot, type DocumentType, type EditionContent, type MeasureTarget } from './books.ts';
@@ -110,7 +112,14 @@ export async function createEdition(pool: Pool, principal: Principal, documentId
         throw new OperationProblem(409, 'version_conflict', 'The governing edition has changed.', base ? { currentVersionId: base.id } : undefined);
       }
       const links = verifyLinks(book, input, snapshot);
-      if (input.votingRules) validateVotingRules(input.votingRules);
+      let chamberLabels;
+      if (input.votingRules) {
+        validateVotingRules(input.votingRules);
+        const classes = input.votingRules.chambers.map(rule => rule.class);
+        await lockChamberRegistry(transaction, principal.workspaceId);
+        await requireRegisteredVotingChambers(transaction, principal.workspaceId, classes);
+        chamberLabels = await chamberLabelsAt(transaction, principal.workspaceId, classes, new Date());
+      }
       else if (book.document_type === 'policy' && documentId === await designatedPolicyId(transaction, principal.workspaceId)) {
         throw invalidDraft('Provide voting rules for the cooperative policy amendment.');
       }
@@ -129,9 +138,10 @@ export async function createEdition(pool: Pool, principal: Principal, documentId
       const id = `ver_${randomUUID()}`;
       const grant = selectRecordAuthority(principal, 'knowledge:draft', documentId, book.team_id, book.visibility);
       const { rows: [entry] } = await transaction.query(`
-        INSERT INTO governance_editions (id, document_id, number, parent_version_id, author_id, created_at, content, grant_id, sponsor_id)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *
-      `, [id, documentId, number, input.baseVersionId, principal.id, now, content, grant?.id ?? null, grant?.sponsorId ?? null]);
+        INSERT INTO governance_editions (id, document_id, number, parent_version_id, author_id, created_at, content, grant_id, sponsor_id, chamber_labels)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *
+      `, [id, documentId, number, input.baseVersionId, principal.id, now, content, grant?.id ?? null, grant?.sponsorId ?? null,
+        chamberLabels ? JSON.stringify(chamberLabels) : null]);
       return { ...projectEdition(snapshot, book, { ...entry, effectiveAt: null, decisionId: null }),
         ...(draftReviewContext && { draftReviewContext }) } as Json;
     },

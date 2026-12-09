@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Teamseed founding setup review</title>
+  <link rel="stylesheet" href="./phase-2.css">
+  <link rel="stylesheet" href="./phase-3.css">
+</head>
+<body>
+  <div id="view"></div>
+  <script type="module">
+    import { render } from './phase-3-screens.mjs';
+    document.getElementById('view').innerHTML = render(new URLSearchParams(location.search).get('state') ?? 'welcome');
+  </script>
+</body>
+</html>

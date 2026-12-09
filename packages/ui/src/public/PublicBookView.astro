@@ -6,6 +6,7 @@ import { publicEditionLabel } from './public-record-labels.ts';
 import { CopyCitation } from '../work/CopyCitation';
 import { sitePath } from '../../../contracts/src/site.ts';
 import type { PublicBook } from '../../../publication/src/editions.ts';
+import type { PublicWorkspaceProfile } from '../../../runtime/src/installation.ts';
 
 interface Props { book: PublicBook; exact?: boolean; current?: Pick<PublicBook, 'versionId' | 'editionNumber'> | null; adoptedHeading?: string }
 const { book, exact, current, adoptedHeading } = Astro.props;
@@ -15,23 +16,27 @@ const publicationState = !exact || current !== undefined;
 const edition = publicEditionLabel(book.editionNumber);
 const currentEdition = current && publicEditionLabel(current.editionNumber);
 const objective = book.documentType === 'objective';
-const caption = 'The citation includes a link to this exact edition.';
-const citation = `Fractal Synapse. ${book.kind === 'document' ? `“${book.title}.”` : `${book.title}.`}${edition ? ` ${edition}.` : ''} Published ${published}.`;
+const { publicProfile } = Astro.locals as { publicProfile?: PublicWorkspaceProfile };
+const mediumPublished = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'America/New_York' }).format(new Date(book.publishedAt));
+const publicationLabel = earlier ? 'Earlier published edition' : 'Current publication';
+const citation = `${publicProfile?.name ?? 'Teamseed'}. ${book.kind === 'document' ? `“${book.title}.”` : `${book.title}.`}${edition ? ` ${edition}.` : ''} Published ${published}.`;
 const editionLinks = book.links.filter(({ path }) => path.startsWith(`${book.publicPath}/versions/`) && path !== book.editionPath);
 const readerBook = { ...book, links: book.links.filter((link) => !editionLinks.includes(link)) };
 ---
-<PublicLayout title={book.title} editorial>
-  <section class="editorial-section public-reader">
+<PublicLayout title={book.title}>
+  <section class="editorial-section public-reader compact-reader">
     <nav class="reader-nav" aria-label="Document navigation">
-      <a href={sitePath('public-record')}><span aria-hidden="true">←</span> Governance documents</a>
+      <a href={sitePath('public-record')} aria-label="Governance documents">← Governance documents</a>
     </nav>
-    <PublicBookContent book={readerBook} {adoptedHeading}>
-      <PublicBookHeading slot="header" {book}>
+    <PublicBookContent book={readerBook} {adoptedHeading} compactReader>
+      <PublicBookHeading slot="header" {book} compactReader>
         <div class="edition-controls">
           <div class="edition-metadata">
-            {book.versionId && publicationState && <strong class:list={['edition-status', { earlier }]}>{earlier ? 'Earlier published edition' : objective || book.documentType === 'bylaw' ? 'Current published edition' : 'Current publication'}</strong>}
-            {edition && <span>{edition}</span>}
-            <span>Published <time datetime={book.publishedAt}>{published}</time></span>
+            {book.versionId && publicationState && <strong class:list={['edition-status', { earlier }]}>
+              {edition ? `${publicationLabel} · ${edition}` : publicationLabel}
+            </strong>}
+            {edition && !publicationState && <span>{edition}</span>}
+            <span>Published <time datetime={book.publishedAt}>{mediumPublished}</time></span>
           </div>
           <div class="editorial-actions reader-actions">
             <CopyCitation client:load citation={book.editionPath} includeSection buttonClass="primary-action editorial-button" />
@@ -42,8 +47,7 @@ const readerBook = { ...book, links: book.links.filter((link) => !editionLinks.i
         <section class="cite-edition" aria-labelledby="cite-public-edition">
           <h2 id="cite-public-edition">{book.kind === 'decision' ? 'Cite this decision' : 'Cite this edition'}</h2>
           <p>{citation}</p>
-          {book.versionId && <p class="reference-caption">{exact ? caption :
-            <a href={book.editionPath} aria-label="Read exact edition">{caption}</a>}</p>}
+          {book.versionId && <p class="reference-caption exact-edition-link"><a href={book.editionPath}>Exact edition link</a></p>}
         </section>
         {((earlier && current?.versionId) || editionLinks.length > 0) && <section aria-labelledby="other-public-editions">
           <h2 id="other-public-editions">Other editions</h2>
@@ -77,8 +81,23 @@ const readerBook = { ...book, links: book.links.filter((link) => !editionLinks.i
   .edition-reference .reference-caption { font-size: 13px; color: var(--secondary); }
   .edition-reference .reference-caption a { color: inherit; text-decoration: none; }
   .edition-reference a:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 4px; }
+  .compact-reader { padding: 0; }
+  .compact-reader .reader-nav { display: block; margin-bottom: 30px; }
+  .compact-reader .reader-nav a { display: inline-flex; min-height: 36px; font-size: 14px; font-weight: 650; }
+  .compact-reader .edition-controls { display: block; margin-top: 18px; }
+  .compact-reader .edition-metadata { display: block; font-size: 15px; }
+  .compact-reader .edition-status { display: block; margin-bottom: 2px; padding: 0; background: none; border: 0; font-size: 14px; font-weight: 650; color: var(--text); }
+  .compact-reader .edition-metadata > span:last-child { display: block; }
+  .compact-reader .reader-actions { margin-top: 15px; }
+  .compact-reader .edition-reference section { padding: 21px 22px; }
+  .compact-reader .edition-reference h2 { font-size: clamp(23px, 2.2vw, 31px); font-weight: 700; }
+  .compact-reader .edition-reference p { margin-top: 8px; color: var(--secondary); }
+  .compact-reader .exact-edition-link { font-size: inherit; }
+  .compact-reader .exact-edition-link a { color: var(--primary); font-weight: 650; text-decoration: underline; text-underline-offset: 4px; }
   @media (max-width: 680px) {
-    .public-reader { padding-block: 16px 38px; }
+    .public-reader:not(.compact-reader) { padding-block: 16px 38px; }
     .reader-nav { margin-bottom: 10px; }
+    .compact-reader .reader-nav { margin-bottom: 26px; }
+    .compact-reader .edition-reference section { padding: 16px 15px; }
   }
 </style>

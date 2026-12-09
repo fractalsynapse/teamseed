@@ -3,10 +3,11 @@ import { sql } from '../db.mjs';
 
 export const referenceReceiptId = 'rcpt_supplier_v4_avery';
 
-export function pinVoteReceipt(receipt) {
+export function pinVoteReceipt(receipt, referenceId = referenceReceiptId) {
   const { ballotId, id } = receipt;
   expect(ballotId).toMatch(/^ballot_[a-f0-9-]+$/);
   expect(id).toMatch(/^receipt_[a-f0-9-]+$/);
+  expect(referenceId).toMatch(/^[a-z0-9_]+$/);
   function rename(previousId, nextId) {
     const path = `/work/governance/ballots/${ballotId}/receipts/${nextId}`;
     sql(`BEGIN;
@@ -16,5 +17,5 @@ export function pinVoteReceipt(receipt) {
       COMMIT;`);
     return path;
   }
-  return { path: rename(id, referenceReceiptId), restore: () => rename(referenceReceiptId, id) };
+  return { path: rename(id, referenceId), restore: () => rename(referenceId, id) };
 }

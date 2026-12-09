@@ -14,12 +14,12 @@ expect(token.status).toBe(200);
 const headers={Authorization:`Bearer ${(await token.json()).access_token}`,'Content-Type':'application/json'};
 const created=[];
 export const identityAdmin=(path,options={})=>fetch(new URL(path,issuer),{...options,headers});
-export async function addUser(realm, {nickname='audit-fixture', email, requiredActions=[], firstName='Audit', lastName='Fixture'}={}) {
+export async function addUser(realm, {nickname='audit-fixture', email, emailVerified=true, requiredActions=[], firstName='Audit', lastName='Fixture'}={}) {
   const username=`${nickname}-${randomUUID().slice(0,8)}`;
   const address=email??`${username}@example.invalid`;
   const password=randomUUID();
   const response=await identityAdmin(`/admin/realms/${realm}/users`,{method:'POST',body:JSON.stringify({username,email:address,
-    emailVerified:true,enabled:true,firstName,lastName,requiredActions,credentials:[{type:'password',value:password,temporary:false}],
+    emailVerified,enabled:true,firstName,lastName,requiredActions,credentials:[{type:'password',value:password,temporary:false}],
   })});
   expect(response.status).toBe(201);
   const path=new URL(response.headers.get('location')).pathname;

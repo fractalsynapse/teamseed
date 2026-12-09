@@ -3,7 +3,7 @@ import { sql } from './db.mjs';
 const readAt = '2001-01-01T00:00:00Z';
 const prefix = 'visual_notice_count_';
 
-function markExistingRead(participant) {
+export function markExistingRead(participant) {
   return `INSERT INTO notice_reads (event_id, participant_id, read_at)
     SELECT id, '${participant}', '${readAt}' FROM work_events WHERE notice_topic IS NOT NULL
     ON CONFLICT DO NOTHING;`;

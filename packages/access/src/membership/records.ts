@@ -3,7 +3,7 @@ import type { Principal } from '../principal.ts';
 import { listCursor } from '../../../knowledge/src/cursors.ts';
 import { OperationProblem, unavailableRecord } from '../../../runtime/src/problem.ts';
 
-export type ChamberClass = 'employee' | 'customer' | 'supplier' | 'investor';
+export type ChamberClass = string;
 export type MembershipState = 'pending' | 'active' | 'declined' | 'revoked';
 export type Executor = Pick<Pool, 'query'>;
 export type PageInput = { cursor?: string; limit?: number };

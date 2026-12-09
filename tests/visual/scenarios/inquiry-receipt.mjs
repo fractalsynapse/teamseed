@@ -1,5 +1,10 @@
 import { expect } from '@playwright/test';
-import { sql } from '../db.mjs';
+import { sql as execute } from '../db.mjs';
+import { websiteVisualOrigin } from '../session.mjs';
+
+function sql(statement) {
+  return execute(statement, websiteVisualOrigin() ? { service: 'website-db', database: 'website', user: 'website' } : undefined);
+}
 
 const receiptPattern = /^inquiry_[0-9a-f-]+$/;
 

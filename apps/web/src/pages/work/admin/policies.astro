@@ -1,10 +1,14 @@
 ---
 import WorkspaceLayout from '../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
 import VotingPolicySummary from '../../../../../../packages/ui/src/work/VotingPolicySummary.astro';
+import VotingPolicyChambers from '../../../../../../packages/ui/src/work/VotingPolicyChambers.astro';
 import { VotingSandbox } from '../../../../../../packages/ui/src/work/VotingSandbox.tsx';
 import '../../../../../../packages/ui/src/work/proposals.css';
 import '../../../../../../packages/ui/src/work/record-command.css';
 import '../../../../../../packages/ui/src/work/book-actions.css';
+import '../../../../../../packages/ui/src/work/organization-settings.css';
+import '../../../../../../packages/ui/src/work/chamber-settings.css';
+import '../../../../../../packages/ui/src/work/workspace-heading.css';
 import type { listVotingPolicies } from '../../../../../../packages/governance/src/voting-policy.ts';
 import type { BookEdition } from '../../../../../../packages/knowledge/src/projection.ts';
 import { csrfForRequest } from '../../../../../../packages/access/src/browser-sessions.ts';
@@ -26,25 +30,52 @@ const current = (firstPage ?? page).items.find((edition) => edition.state === 'e
 const history = page.items.filter((edition) => edition.state !== 'effective');
 const exactResponse = current && await fetchOperation(Astro.request, 'getDocumentVersion', { documentId: current.documentId, versionId: current.id });
 const exact: BookEdition | undefined = exactResponse?.ok ? await exactResponse.json() : undefined;
-const policyTitle = current && (exact?.id === current.id && exact.documentId === current.documentId ? `${current.title} · v${exact.number}` : current.title);
+const editionNumber = current && exact?.id === current.id && exact.documentId === current.documentId ? exact.number : undefined;
+const policyTitle = current && (editionNumber ? `${current.title} · v${editionNumber}` : current.title);
 const csrf = csrfForRequest(Astro.request);
 const canEvaluate = Boolean(csrf && entry.account.capabilities.includes('policies:evaluate'));
+const canDraft = entry.account.capabilities.includes('knowledge:draft');
 const path = sitePath('admin-policies');
+const neutral = Astro.locals.fractalSynapseCompatibility === false;
+const showTest = neutral && Astro.url.searchParams.get('test') === '1';
+if (showTest && (!current || !csrf || !canEvaluate)) return Astro.rewrite('/404');
+const organization = Astro.locals.publicProfile?.name ?? 'the cooperative';
 ---
 <WorkspaceLayout title="Voting policy" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
+  {neutral && current && policyTitle ? <>
+    <a class="workspace-back" href={showTest ? path : sitePath('administration')}>← {showTest ? 'Voting policy' : 'Administration'}</a>
+    <header class="workspace-heading"><div><h1>{showTest ? 'Test voting rules' : 'Voting policy'}</h1>
+      <p>{showTest ? `Sample votes · ${policyTitle} · In force` : `${policyTitle} · In force`}</p></div>
+      {!showTest && canDraft && <a class="primary-action editorial-button" href={sitePath('document-revision', { documentId: current.documentId })}>Propose revision</a>}
+    </header>
+    <div class="organization-settings chamber-settings focused-policy">
+      {showTest && csrf ? <VotingSandbox client:load endpoint={apiEndpoint('evaluateVotingPolicy')} rules={current.rules}
+        chamberLabels={current.chamberLabels} {csrf} editorial focused /> : <div class="organization-panels">
+        <VotingPolicyChambers rules={current.rules} chamberLabels={current.chamberLabels} />
+        <section class="organization-panel" aria-label="Exact policy">
+          <h2>Exact policy</h2>
+          {editionNumber && <a href={current.path}>Read cooperative voting policy v{editionNumber}</a>}
+          {current.chamberLabels && <p>The names shown in this edition were recorded with its rules.</p>}
+          {canEvaluate && <a class="policy-sandbox-link" href={`${path}?test=1`}>Test with sample votes</a>}
+        </section>
+      </div>}
+    </div>
+  </> : <>
   <a class="book-back" href={sitePath('administration')}>← Administration</a>
   <h1 class="book-heading">Voting policy</h1>
-  <p class="book-context">Review the voting rules in force for Fractal Synapse.</p>
+  <p class="book-context">Review the voting rules in force for {organization}.</p>
   <div class="policy-grid">
-    {current && policyTitle && <VotingPolicySummary title={policyTitle} rules={current.rules} stateLabel="Fractal Synapse’s single voting policy applies to every new ballot." exactPath={current.path} inForce editorial sandboxPath={canEvaluate ? '#sample-electorate' : undefined}
-      amendmentPath={entry.account.capabilities.includes('knowledge:draft') ? sitePath('document-revision', { documentId: current.documentId }) : undefined} />}
+    {current && policyTitle && <VotingPolicySummary title={policyTitle} rules={current.rules} chamberLabels={current.chamberLabels}
+      stateLabel={`${organization === 'the cooperative' ? 'The cooperative' : organization}’s single voting policy applies to every new ballot.`} exactPath={current.path} inForce editorial sandboxPath={canEvaluate ? '#sample-electorate' : undefined}
+      amendmentPath={canDraft ? sitePath('document-revision', { documentId: current.documentId }) : undefined} />}
     {current && csrf && canEvaluate && <section id="sample-electorate" class="proposal-panel" aria-label="Test a sample electorate">
       <header class="sample-heading"><div><h2>Test a sample electorate</h2>
         <p>Use sample vote counts to see how this rule behaves.</p></div><span>Sandbox</span></header>
-      <VotingSandbox client:load endpoint={apiEndpoint('evaluateVotingPolicy')} rules={current.rules} {csrf} editorial />
+      <VotingSandbox client:load endpoint={apiEndpoint('evaluateVotingPolicy')} rules={current.rules} chamberLabels={current.chamberLabels} {csrf} editorial />
     </section>}
   </div>
-  {(history.length > 0 || cursor || page.nextCursor) && <section class="proposal-panel policy-history" aria-label="Policy history">
+  </>}
+  {!showTest && (history.length > 0 || cursor || page.nextCursor) && <section class="proposal-panel policy-history" aria-label="Policy history">
     <h2>Policy history</h2>
     {history.length > 0 && <ul>{history.map((edition) => <li>
       <a href={edition.path}>{edition.title} · {edition.id}</a> · {edition.state === 'historical' ? 'Historical edition' : 'Draft'}
@@ -58,6 +89,13 @@ const path = sitePath('admin-policies');
 </WorkspaceLayout>
 
 <style>
+  .policy-sandbox-link { display: inline-block; margin-top: 12px; }
+  .focused-policy :global(.sample-fields) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 8px; }
+  .focused-policy :global(.sandbox-form label) { min-width: 0; gap: 5px; font-size: 14px; }
+  .focused-policy :global(.sandbox-form input) { min-width: 0; }
+  .focused-policy :global(.focused-sample-outcome) { margin-top: 12px; }
+  .focused-policy :global(.focused-sample-outcome .chamber-config-status) { display: inline-flex; }
+  .focused-policy :global(.focused-sample-edit) { margin-top: 12px; }
   .policy-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; align-items: start; }
   .policy-grid > .proposal-panel { margin: 0; padding: 20px 22px; border-radius: 9px; }
   .sample-heading, .policy-grid :global(.summary-title) { display: flex; justify-content: space-between; align-items: center; gap: 13px 20px; }
@@ -86,6 +124,7 @@ const path = sitePath('admin-policies');
     .policy-grid > .proposal-panel { padding: 16px 15px; }
   }
   @media (max-width: 600px) {
+    .focused-policy :global(.sample-fields) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .policy-grid :global(.sample-fields) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .policy-grid :global(.commands) { flex-direction: column; align-items: start; }
   }

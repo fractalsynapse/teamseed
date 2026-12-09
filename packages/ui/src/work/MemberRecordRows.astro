@@ -2,7 +2,7 @@
 import type { projectMembership } from '../../../access/src/membership/memberships.ts';
 import { sitePath } from '../../../contracts/src/site.ts';
 import { chamberPath } from '../../../governance/src/chambers.ts';
-import { classNames, membershipDate, membershipSources, membershipStates, sourceNames } from './membership-labels.ts';
+import { chamberLabel, membershipDate, membershipSources, membershipStates, sourceNames } from './membership-labels.ts';
 import { providerLabels } from './recovery-labels.ts';
 import MembershipActivity from './MembershipActivity.astro';
 import MembershipCard from './MembershipCard.astro';
@@ -16,6 +16,7 @@ interface Props {
 }
 const { items, heading, admin = false, details = false, chambers = false, delayed = false, ownName, summary = false,
   capacities = {}, outcomes = {}, membershipFacts = false } = Astro.props;
+const organizationName = Astro.locals.publicProfile.name;
 const staleHolding = delayed && items.length === 1 && items[0].activity?.asOf ? items[0] : undefined;
 ---
 {staleHolding?.activity ? <section class="member-records last-verified" aria-label={heading}>
@@ -24,7 +25,7 @@ const staleHolding = delayed && items.length === 1 && items[0].activity?.asOf ? 
   <MembershipActivity activity={staleHolding.activity} delayedHolding={{
     name: staleHolding.organizationName ?? ownName ?? staleHolding.participantId,
     source: sourceNames[staleHolding.source] ?? membershipSources[staleHolding.class],
-    chamber: classNames[staleHolding.class],
+    chamber: chamberLabel(staleHolding.class, staleHolding.chamberName),
     capacity: capacities[staleHolding.id] && capacityLabels[capacities[staleHolding.id]],
   }} />
 </section> : <section class:list={['member-records', { 'record-cards': details, 'membership-summary': summary, 'admin-member-records': admin, delayed }]} aria-label={heading}>
@@ -49,34 +50,35 @@ const staleHolding = delayed && items.length === 1 && items[0].activity?.asOf ? 
     const chamber = chambers && active && capacity !== 'affiliation_only';
     if (compact || identityCard) {
       const capacityLabel = capacity && (capacity !== 'individual' || employeeSummary && !identityCard) ? capacityLabels[capacity] : undefined;
-      const subtitle = employeeSummary ? (identityCard ? 'Managed in the employee system.' : 'Fractal Synapse')
+      const subtitle = employeeSummary ? (identityCard ? 'Managed in the employee system.' : organizationName)
         : identityCard ? undefined
         : investorSummary && !item.organizationId ? capacityLabels.individual
         : holder + (item.activity?.level?.label ? ` · ${item.activity.level.label}` : '');
       const status = membershipStates[item.state] + (identityCard ? ` · ${item.organizationId ? 'Organization' : 'Individual'}` : '');
-      return <li class="membership-card"><MembershipCard title={classNames[item.class]} {subtitle} {status} {active}
+      return <li class="membership-card"><MembershipCard title={chamberLabel(item.class, item.chamberName)} {subtitle} {status} {active}
         capacity={capacityLabel} activity={item.activity} employment={employeeSummary && !identityCard}
         holdingFacts={identityCard ? { holder, date: displayDate, dateLabel } : undefined}
-        outcome={active ? outcomes[item.id] : undefined} chamber={chamber ? {
-          path: chamberPath(item.class), label: `Open ${identityCard ? classNames[item.class] : item.class} chamber`,
+        outcome={active || item.source === 'teamseed_invitation' ? outcomes[item.id] : undefined} chamber={chamber ? {
+          path: chamberPath(item.class), label: `Open ${identityCard || item.source === 'teamseed_invitation'
+            ? chamberLabel(item.class, item.chamberName, true) : item.class + ' chamber'}`,
           button: identityCard && !employeeSummary, arrow: !identityCard || !employeeSummary,
         } : undefined} /></li>;
     }
     return <li class:list={{ 'investment-card': investmentCard }}>
       <div class="holder">{summary ? <><strong>{chambers && item.state === 'active' && capacity && capacity !== 'affiliation_only'
-        ? <a href={chamberPath(item.class)}>{classNames[item.class]}</a> : classNames[item.class]}</strong>
-        <span>{item.class === 'employee' ? 'Fractal Synapse' : item.class === 'investor' && !item.organizationId
+        ? <a href={chamberPath(item.class)}>{chamberLabel(item.class, item.chamberName)}</a> : chamberLabel(item.class, item.chamberName)}</strong>
+        <span>{item.class === 'employee' ? organizationName : item.class === 'investor' && !item.organizationId
           ? capacityLabels.individual : holder}{item.activity?.level?.label && ` · ${item.activity.level.label}`}</span></> : <>
-        {details && <h3>{classNames[item.class]}</h3>}
+        {details && <h3>{chamberLabel(item.class, item.chamberName)}</h3>}
         {admin ? <h3><a href={sitePath('admin-member', { membershipId: item.id })}>{holder}</a></h3>
           : !investment && <strong>{holder}</strong>}
-        {!details && <span>{item.organizationId ? 'Organization' : 'Individual'} · {classNames[item.class]}{admin && (item.class === 'employee'
+        {!details && <span>{item.organizationId ? 'Organization' : 'Individual'} · {chamberLabel(item.class, item.chamberName)}{admin && (item.class === 'employee'
           ? ` · ${providerLabels.teamseed}` : item.activity?.level?.label && ` · ${item.activity.level.label}`)}</span>}</>}</div>
       {investmentCard && <dl class="record-facts investment-facts">
         <div><dt>Holder</dt><dd>{holder} · {item.organizationId ? 'Organization' : 'Individual'}</dd></div>
         <div><dt>{dateLabel}</dt><dd>{displayDate ? <time datetime={displayDate}>{membershipDate(displayDate)}</time> : 'Unavailable'}</dd></div>
         {!statusChanged && <div><dt>{pending ? 'Next step' : 'Membership source'}</dt>
-          <dd>{pending ? 'Check this page for the admission outcome' : 'Fractal Synapse admission'}</dd></div>}
+          <dd>{pending ? 'Check this page for the admission outcome' : `${organizationName} admission`}</dd></div>}
       </dl>}
       {!summary && (!investment || admin) && <span class="source">{admin && item.source === 'platfolio' ? membershipSources[item.class] : sourceNames[item.source] ?? membershipSources[item.class]}</span>}
       {!summary && (!investment || admin) && <div class="time"><span>{dateLabel}</span>
@@ -87,9 +89,11 @@ const staleHolding = delayed && items.length === 1 && items[0].activity?.asOf ? 
       {details && capacity && capacity !== 'individual' && <dl class="card-activity capacity">
         <div><dt>Your role</dt><dd>{capacityLabels[capacity]}</dd></div>
       </dl>}
-      {details && outcomes[item.id] && item.state === 'active' && <a class="card-activity chamber-link" href={outcomes[item.id]}>Read admission decision</a>}
+      {details && outcomes[item.id] && (item.state === 'active' || item.source === 'teamseed_invitation') &&
+        <a class="card-activity chamber-link" href={outcomes[item.id]}>Read admission decision</a>}
       {details && item.activity && <div class="card-activity"><MembershipActivity activity={item.activity} /></div>}
-      {!summary && chamber && <a class="card-activity chamber-link" href={chamberPath(item.class)}>Open {item.class} chamber <span aria-hidden="true">→</span></a>}
+      {!summary && chamber && <a class="card-activity chamber-link" href={chamberPath(item.class)}>Open {item.source === 'teamseed_invitation'
+        ? chamberLabel(item.class, item.chamberName, true) : item.class + ' chamber'} <span aria-hidden="true">→</span></a>}
     </li>;
   })}</ul> : <p>No membership records to show.</p>}
   <slot />

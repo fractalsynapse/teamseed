@@ -20,7 +20,7 @@ const quorum = aggregation?.method === 'weighted_class_share' && aggregation.req
   : 'quorum under the pinned policy';
 ---
 {preview ? <>
-  <div class="preparation-grid">
+  <div class:list={['preparation-grid', { 'binding-mode': preview.mode === 'binding' }]}>
     <section class="proposal-panel" aria-label="Voting window"><ScheduleBallot client:load {endpoint} {csrf} {preview}
       back={detail.proposal.reviewPath} candidateNumber={detail.comparison.candidateVersion.number} /></section>
     <div class="ballot-preparation-context">
@@ -34,9 +34,10 @@ const quorum = aggregation?.method === 'weighted_class_share' && aggregation.req
             <dd><a href={preview.policy.path}>{preview.policy.title}{policyNumber && ` · v${policyNumber}`}</a></dd></div>
           <div><dt>Decision rule</dt><dd>{approval} and {quorum}</dd></div>
         </dl>
+        {preview.mode === 'binding' && <p><strong>Binding ballot</strong> · An adopted result applies the candidate at the policy’s effective time.</p>}
         <a class="proposal-and-arguments" href={detail.proposal.path}>Review proposal and arguments <span aria-hidden="true">→</span></a>
       </section>
-      <ElectorateSummary electorate={preview.electorate} />
+      <ElectorateSummary electorate={preview.electorate} multiClass={preview.policy.rules.multiClass} />
     </div>
   </div>
 </> : <p role="alert">{failure ?? 'This ballot preview is unavailable.'}</p>}
@@ -61,6 +62,32 @@ const quorum = aggregation?.method === 'weighted_class_share' && aggregation.req
   .preparation-grid :global(.command-actions button.editorial-button) { font-size: 14px; font-weight: 700; line-height: 1.45; border: 1px solid var(--primary); }
   .preparation-grid :global(.command-actions a), .proposal-and-arguments, .candidate-policy a { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 650; text-underline-offset: 4px; }
   .candidate-policy { margin-block-start: 13px; }
+  .binding-mode :global(.proposal-panel) { padding: 22px; }
+  .binding-mode :global(h2) { font-size: clamp(23px, 2.3vw, 30px); font-weight: 690; line-height: 1.12; }
+  .binding-mode :global(.record-command) { gap: 15px; }
+  .binding-mode :global(.schedule-intro p), .binding-mode h2 + p { margin: 15px 0 0; }
+  .binding-mode :global(.record-command legend) { margin-bottom: 5px; padding-inline: 4px; font-weight: 650; }
+  .binding-mode :global(.record-command fieldset .check-option) { min-height: 44px; }
+  .binding-mode :global(.record-command fieldset .check-option + .check-option) { margin-top: 8px; }
+  .binding-mode :global(.record-command fieldset .check-option input) { width: 13px; height: 13px; flex-basis: 13px; }
+  .binding-mode :global(.record-command label:has(input[type="datetime-local"])) { font-weight: 650; }
+  .binding-mode :global(.record-command input[type="datetime-local"]) { padding: 8px 11px; font: inherit; }
+  .binding-mode :global(.schedule-help) { margin: 0; font-size: 15px; }
+  .binding-mode :global(.command-actions) { gap: 9px 16px; }
+  .binding-mode :global(.command-actions button.editorial-button) { padding: 8px 16px; font-weight: 680; line-height: 1.55; }
+  .binding-mode :global(.command-actions a), .binding-mode .proposal-and-arguments, .binding-mode .candidate-policy a {
+    display: inline; font-size: 15px;
+  }
+  .binding-mode .candidate-policy { gap: 10px 14px; margin: 15px 0; padding: 0; border: 0; }
+  .binding-mode .candidate-policy dt { font-weight: 650; }
+  .binding-mode .candidate-policy dd { margin-top: 3px; font-weight: 400; }
+  .binding-mode .candidate-policy + p { margin: 0; }
+  .binding-mode :global(.summary p) { margin: 15px 0 0; }
+  .binding-mode :global(.summary dl) { margin: 15px 0 0; }
+  .binding-mode :global(.summary dl > div) { align-items: center; }
+  .binding-mode :global(.summary dt) { font-weight: 650; }
+  .binding-mode :global(.summary dd) { margin-top: 3px; color: var(--text); }
+  .binding-mode :global(.summary .capacity-note) { margin: 15px 0 0; font-size: 15px; }
   @media (max-width: 900px) { .preparation-grid { grid-template-columns: 1fr; } }
   @media (max-width: 760px) { .preparation-grid :global(.proposal-panel) { padding: 16px 15px; } }
 </style>

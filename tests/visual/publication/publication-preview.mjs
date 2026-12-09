@@ -1,5 +1,5 @@
 import { sql as fixture } from '../db.mjs';
-import { artifacts } from '../session.mjs';
+import { artifacts, websiteVisualOrigin } from '../session.mjs';
 import { chromium, devices, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -15,8 +15,9 @@ const documentId = 'doc_supplier_onboarding';
 const version3 = 'ver_supplier_onboarding_3';
 const version4 = 'ver_supplier_onboarding_4';
 const slug = 'supplier-onboarding';
-const oldLink = `/record/${slug}/versions/${version3}`;
-const newLink = `/record/${slug}/versions/${version4}`;
+const publicOrigin = websiteVisualOrigin() ?? '';
+const oldLink = `${publicOrigin}/record/${slug}/versions/${version3}`;
+const newLink = `${publicOrigin}/record/${slug}/versions/${version4}`;
 const browser = await chromium.launch();
 const output = new URL('preview-live/', artifacts('publication/'));
 const views = [];
