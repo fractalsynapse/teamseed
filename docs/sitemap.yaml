@@ -1,6 +1,6 @@
 # Design draft. Teamseed browser routes and shared contract approval.
 contract: teamseed.sitemap
-version: 0.22.0-draft
+version: 0.23.0-draft
 governance:
   state: draft
   appliesTo: [sitemap.yaml, openapi.yaml, mcp.yaml]
@@ -70,14 +70,36 @@ address:
     ballots, ballot, vote-receipt, decisions, decision, chambers, chamber, progress, measures, measure,
     strategy-progress, administration, admin-memberships, admin-member, admin-authority, admin-identity, admin-identity-recovery,
     admin-policies, admin-publications, publication-preview, agent-grants, admin-audit, admin-organization, admin-chambers, admin-chamber, founding-setup]
+branding:
+  profileOperation: getPublicWorkspaceProfile
+  assetOperation: getPublicBrandAsset
+  assetPath: /api/v1/public/workspace/brand/{asset}/{digest}
+  policy: Only a verified human with workspace-wide authority:admin may upload, replace, or remove cooperative artwork.
+  defaults: Show the cooperative name when no wordmark is saved. Use the saved favicon, then the saved logo, then Teamseed's built-in favicon.
+  signInAndRecovery: Show one cooperative identity with the saved logo alongside the wordmark or name. Link to the same public destination as the header link.
+  workspace: Use the same single cooperative identity in the workspace header.
+  otherSurfaces: Apply the same policy to founding setup, the built-in reader, the unavailable page, and bundled Keycloak sign-in and recovery.
+  uploadOperations: [saveOrganizationBrandAsset, removeOrganizationBrandAsset]
+signInPresentation:
+  profileOperation: getPublicWorkspaceProfile
+  adminOperations: [getSignInSettings, saveSignInSettings, listIdentityConnections, listIdentityConnectionOptions, saveIdentityConnection, verifyIdentityConnection, disableIdentityConnection]
+  access: Require identity:admin for connection and sign-in presentation writes.
+  order: Display the configured option order. Include local sign-in and only enabled, verified external providers.
+  copy: Show the configured heading, button labels, and optional help text. Use Sign in when the heading is absent.
+  layout: >-
+    Use the released sign-in layout for all cooperatives. Show the cooperative masthead and public destination,
+    then the centered sign-in panel with full-width choices, help below each, and account recovery below the divider.
+    The first available choice uses the filled action and the rest use outlined actions. Configuration supplies
+    the content and ordering. A provider or cooperative identifier does not select a different layout.
+  fallback: Always offer local sign-in, with the default label when local copy is absent. Provider IDs are stable. Keep teamseed and platfolio continuations valid.
 websiteHandoff:
-  mode: Fractal Synapse compatibility with the external public reader selected.
-  origin: Configured canonical publicRecordOrigin. Only fixed public website paths leave Teamseed.
-  signIn: The public site link and Fractal Synapse wordmark open the website home. Provider choice and continuations stay on Teamseed.
-  recoverSignIn: The wordmark opens the website home. Contact Fractal Synapse opens /get-involved?topic=account_access#contact. Back to sign in stays on Teamseed.
-  accountMembership: When the existing Learn about investor membership link is available, it opens /cooperative/membership/investors on the website.
-  compatibility: Apply the existing generic shell and public library links when no Fractal Synapse website handoff is enabled.
-  inquiryOwnership: The separate website accepts and delivers its own inquiries. Teamseed retains investor invitation and admission authority.
+  mode: External reader selected and the corresponding public website link configured for this installation.
+  origin: Resolve the allowed relative paths from getPublicWorkspaceProfile on publicRecordOrigin.
+  signIn: The Public site link and cooperative masthead go to websiteLinks.homePath when present. Provider choice and continuations stay on Teamseed.
+  recoverSignIn: Offer the configured websiteLinks.accountAccessPath with Contact followed by the saved cooperative name when present. Back to sign in stays on Teamseed.
+  accountMembership: When the existing Learn about investor membership link is authorized and websiteLinks.investorInformationPath is present, open that path.
+  fallback: Use the canonical public library for the masthead and omit absent optional website actions.
+  inquiryOwnership: The separate website accepts and delivers its own inquiries. Teamseed retains invitation and admission authority.
 navigation:
   header: [workspace, search, notices, account]
   unreadNotices: >-
@@ -88,9 +110,8 @@ navigation:
   anonymousAction: sign-in
   sidebar: [workspace, knowledge, governance, progress, administration]
   workspaceProfile: >-
-    Use getPublicWorkspaceProfile for the shared organization name and the Public site destination.
-    Link to the canonical public library by default. With the Fractal Synapse website handoff enabled,
-    link to the configured corporate homepage.
+    Use getPublicWorkspaceProfile for the shared organization name, configured brand images, and Public site
+    destination. Link to the canonical public library by default. See branding and websiteHandoff.
   governance: [proposals, ballots, decisions, chambers]
   progress: [measures]
   account: [account, membership-request, notices, agent-grants]
@@ -167,9 +188,11 @@ routes:
     operations: [createContinuation, getSession, getPublicWorkspaceProfile]
     roleNotes: >-
       Reuse a current session. Resolve the intended provider and return intent. Show Teamseed-managed sign-in
-      and verified Platfolio broker when available. Name the configured cooperative in the branded sign-in
-      and bundled provider chrome. Generic installations offer bundled sign-in and show an optional broker only
-      after verification and enablement. See websiteHandoff for the external public site links.
+      and the verified enabled providers in signInPresentation. Show the label and optional help under each choice.
+      Use one cooperative identity in Teamseed and bundled provider chrome. The external broker owns its provider pages.
+      The provider query value selects a stable configured key. Recheck eligibility before starting and on
+      callback. Retain the safe continuation through recovery when the provider is unavailable.
+      See websiteHandoff for the optional public site link.
   identity-return:
     label: Identity return
     path: /auth/oidc/callback
@@ -511,8 +534,8 @@ routes:
     access: record_policy
     operations: [listChambers]
     roleNotes: >-
-      Show active chambers by their recorded names and preserve the released relative order of Fractal Synapse’s
-      four legacy entries. Sort other entries by name and stable key. Archived chambers reopen through exact addresses.
+      Show active chambers by their recorded names. Keep chambers with a recorded display order in that order.
+      Sort the remaining chambers by saved name and stable key. Archived chambers reopen through exact addresses.
   chamber:
     label: Chamber
     path: /work/governance/chambers/{chamberId}
@@ -597,10 +620,20 @@ routes:
     parent: administration
     role: operator
     access: authorized_operator
-    operations: [getOrganizationSettings, saveOrganizationSettings]
+    operations: [getOrganizationSettings, saveOrganizationSettings, getPublicBrandAsset, saveOrganizationBrandAsset,
+      removeOrganizationBrandAsset, getSignInSettings, saveSignInSettings, listIdentityConnections, listIdentityConnectionOptions,
+      saveIdentityConnection, verifyIdentityConnection, disableIdentityConnection]
     roleNotes: >-
       Require workspace-wide authority:admin. Show the saved cooperative name and public reader mode.
       Show the configured Teamseed origin and available external origin as deployment-owned values.
+      Use Profile by default. The tab query accepts profile, branding, or sign-in. Ignore unrecognized tab values.
+      In Branding, preview, upload, replace, or remove each PNG independently. Explain which image is used as
+      the favicon. Save a slot against the displayed organization revision and update the preview from the result.
+      Preserve a selected file on validation or conflict and let the operator reload before retrying.
+      In Sign-in options, show a public-page preview, editable labels and guidance, and provisioned external
+      connection controls to identity:admin. Edit, test, enable, or disable in that section using the same operations
+      as Identity connections. Preview only enabled verified providers and the always-available local choice.
+      Public website destinations remain deployment-owned.
       Name the destination for each available choice. Make external unavailable when no external origin is
       configured. Save with the displayed revision and show the recorded result. Preserve input on failure
       and require the operator to load the saved settings before retrying a revision conflict.
@@ -675,10 +708,13 @@ routes:
     parent: administration
     role: operator
     access: authorized_operator
-    operations: [listIdentityConnections, saveIdentityConnection, verifyIdentityConnection, disableIdentityConnection, listIdentityRecoveryCases, listIdentityConnectionOptions]
+    operations: [listIdentityConnections, saveIdentityConnection, verifyIdentityConnection, disableIdentityConnection,
+      listIdentityRecoveryCases, listIdentityConnectionOptions, getSignInSettings, saveSignInSettings]
     roleNotes: >-
+      Reuse the Sign-in options editor from Organization settings for identity administrators.
       Load provisioned settings through listIdentityConnectionOptions when editing a connection.
       Submit the issuer, clientId and credentialRef from one listed option with the expected revision.
+      Keep labels and guidance separate from connection credentials and the verified configuration revision.
   admin-identity-recovery:
     label: Identity recovery review
     path: /work/admin/identity/recoveries/{recoveryId}
