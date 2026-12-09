@@ -97,3 +97,16 @@ Teamseed now serves the portal, built-in reader, and public governance API. The 
 | New cooperative | Fresh run `teamseed-audit-2615628` verified both admission modes, a first binding weighted decision, exact HTTP and MCP exports, public reading, and publication in the cooperative’s own name. All 38 founding references closed. The separate Phase 5 run covers live chamber consent. |
 
 The retained Phase 4 image used for inquiry migration is tagged locally as `teamseed-local:phase-4-cutover-source`. Its image ID is `sha256:034951ed679e1d142253ee3d971fb4d65c26421b053a9bc2509121a35dee93cd`. Verify that image’s Phase 4 contract lock before using it. The migration test accepts an explicitly retained equivalent through `TEAMSEED_CUTOVER_SOURCE_IMAGE`. [Inquiry migration and rollback](../../fractalsynapse-website/docs/inquiry-cutover.md)
+
+Audit `teamseed-audit-2626055` tested that retained image against the new website. It passed forward transfer, delivery reconciliation, and reverse reconciliation after the website accepted a new inquiry. Audit `teamseed-audit-2642757` passed the intended invitation recipient and unrelated member checks, both home entry gates, website intake integration, and the Keycloak portal move. Audit `teamseed-audit-2659765` passed fresh setup and the chamber-consent decision and export path.
+
+Both repositories passed `npm test`. All 38 Teamseed package integration cases passed in `teamseed-audit-2670573`, including the adopted decision’s organization name in an isolated workspace. The website’s delivery integration and four desktop and mobile inquiry and prospectus cases passed in the combined audits. Both repositories build independently with their approved locks.
+
+## Local release pair
+
+| Application | Runtime source revision | Approved contract |
+| --- | --- | --- |
+| Teamseed | `9ee94148e4cbce32d4ca12063a0b987821a4f7b3` | `41df3ba38bfd995b1bf66d6c088cda54e7c5fc32` |
+| Fractal Synapse website | `36966631033fa437cfc23d66ad0bd0c44093fc90` | `eabaf1ba9f728c4ca924ee76906cb68111c9f974` |
+
+Start either checkout independently, or use the website’s [combined local Compose command](../../fractalsynapse-website/README.md#run-with-teamseed-locally). The cutover tests used disposable data. An existing installation can use the [inquiry transfer and rollback procedure](../../fractalsynapse-website/docs/inquiry-cutover.md) and [retained Keycloak client updates](#retarget-the-existing-bundled-realm) with its own saved backups and recorded origins.

@@ -73,7 +73,7 @@ The split uses Teamseed’s original checkout and the separate Fractal Synapse w
 - [x] **Split phase 6 portal origin rehearsal** Retained the Keycloak issuer, client, and database while moving the portal to a different loopback origin. Verified both sign-in providers, sign-out, saved memberships, and access to the same exact edition over HTTP and MCP with the new token audiences. [Realm and origin evidence](split-phase-6-review.md#retarget-the-existing-bundled-realm)
 - [x] **Split phase 6 contract candidates** Applied the approved patches and verified both candidate commits against the exact review diffs. [Candidate revisions](split-phase-6-review.md#contract-changes-for-review)
 - [x] **Split phase 6 approved locks** Verified and committed the two approved revisions and kept the mockups as the acceptance baseline. [Approved revisions](split-phase-6-review.md#contract-changes-for-review)
-- [ ] **Split phase 6** Verify both pinned releases and remove superseded corporate application code after the replacement passes. Record migration and rollback evidence.
+- [x] **Split phase 6** Verified the pinned local release pair, retired seven Teamseed corporate paths and three website-owned API operations, and verified all 42 member bookmark templates plus both sign-in aliases. Closed the corporate and portal visual checks and rehearsed the inquiry and identity cutovers and rollback. [Release pins and evidence](split-phase-6-review.md#local-release-pair)
 
 This checklist follows the repository split plan. The original implementation milestones below remain the audit trail for the combined release.
 
@@ -81,10 +81,10 @@ This checklist follows the repository split plan. The original implementation mi
 
 | Field | Current state |
 | --- | --- |
-| Next task | Verify the assembled Phase 6 builds, transfer and rollback, and final visual references. [Release acceptance](split-phase-6-review.md#route-by-route-release-acceptance) |
-| Last verified implementation revision | Phase 5 working trees on Teamseed lock commit `620ca81` and website lock commit `204771d`. The comparison release for both repositories is `c30e6c7`. |
+| Split status | Phases 0–6 passed local acceptance. [Release acceptance](split-phase-6-review.md#phase-6-implementation-evidence) |
+| Last verified implementation revision | Teamseed `9ee9414` and Fractal Synapse website `3696663`. The comparison release was `c30e6c7`. [Exact release pins](split-phase-6-review.md#local-release-pair) |
 | Active branch or worktree | Teamseed `codex/teamseed-phase-2` and Fractal Synapse website `codex/website-phase-4`. |
-| Compose project and fixture | Phase 5 acceptance used fresh and upgraded disposable projects, including both applications with separate data volumes in the upgraded track. The runner removed the test containers and volumes. |
+| Compose project and fixture | Phase 6 acceptance used fresh and upgraded disposable projects with separate data volumes for each application. The runner removed the test containers and volumes. |
 | Blocker or approval in progress | Phase 6 awaits exact patch approval for both repositories. |
 
 At the start of a session, read the latest handoff and confirm the branch, effective lock, and Compose project. Before pausing, update the next task, revision, environment, and blocker above. Link evidence in the log below. For unfinished work, include the exact next command or step and any retained containers or volumes needed to reproduce it. Keep credentials within the local secret configuration.

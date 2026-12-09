@@ -134,7 +134,7 @@ All 39 Teamseed package integration cases passed in `teamseed-audit-2248526`. Th
 
 The final combined portal run in `teamseed-audit-2259121` verified the live website and its external handoffs again. All five Sign in and three Recover sign-in references matched exactly on Teamseed with the external Fractal Synapse reader selected. [Portal visual report](../.teamseed/visual/teamseed-audit-2259121-KPZuEK/report.md)
 
-The Phase 6 draft records the corporate cutover and the old member bookmark handoff. It awaits approval before any of the Phase 6 contract files are edited. [Cutover review](split-phase-6-review.md)
+The Phase 6 locks and implementation separate corporate intake and the governance portal. The release tracks cover preserved member bookmarks, canonical citations, inquiry transfer and rollback, and fresh cooperative setup. [Cutover evidence and local release pair](split-phase-6-review.md#local-release-pair)
 
 ## Acceptance for the first implementation slice
 
