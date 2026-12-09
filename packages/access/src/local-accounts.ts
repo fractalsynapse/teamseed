@@ -7,27 +7,22 @@ type LocalAccount = {
   username: string;
   displayName: string;
   email: string;
-  provider: 'teamseed' | 'platfolio';
-  chamber: 'employee' | 'supplier' | 'customer' | 'investor';
+  provider: string;
+  chamber: string;
+  capabilities: string[];
+  requireHolding?: boolean;
   teamIds: string[];
 };
 
-export const localAccounts: Record<string, LocalAccount> = Object.fromEntries(([
-  { username: 'employee-author', displayName: 'Morgan Author', email: 'employee-author@example.invalid', provider: 'teamseed', chamber: 'employee', teamIds: ['team_supplier_operations', 'team_operations'] },
-  { username: 'supplier-delegate', displayName: 'Sam Supplier', email: 'supplier-delegate@example.invalid', provider: 'platfolio', chamber: 'supplier', teamIds: ['team_supplier_operations'] },
-  { username: 'customer-delegate', displayName: 'Casey Customer', email: 'customer-delegate@example.invalid', provider: 'platfolio', chamber: 'customer', teamIds: [] },
-  { username: 'platfolio-observer', displayName: 'Taylor Observer', email: 'platfolio-observer@example.invalid', provider: 'platfolio', chamber: 'customer', teamIds: [] },
-  { username: 'investor-delegate', displayName: 'Jules Investor', email: 'investor-delegate@example.invalid', provider: 'teamseed', chamber: 'investor', teamIds: [] },
-  { username: 'investor-applicant', displayName: 'Riley Applicant', email: 'investor-applicant@example.invalid', provider: 'teamseed', chamber: 'investor', teamIds: [] },
-  { username: 'governance-operator', displayName: 'Alex Operator', email: 'governance-operator@example.invalid', provider: 'teamseed', chamber: 'employee', teamIds: ['team_operations', 'team_supplier_operations'] },
-] satisfies LocalAccount[]).map((account) => [account.username, account]));
+const demoFile = process.env.TEAMSEED_DEMO_ACCOUNTS_FILE;
+export const localAccounts: Record<string, LocalAccount> = demoFile ? JSON.parse(readFileSync(demoFile, 'utf8')) : {};
 
-export type IdentityProvider = LocalAccount['provider'];
+export type IdentityProvider = string;
 export type IdentityProof = { sub?: unknown; email?: unknown; email_verified?: unknown; teamseed_provider?: unknown };
 
 export function verifiedSubject(provider: IdentityProvider, claims: IdentityProof) {
   const source = claims.teamseed_provider;
-  const matches = provider === 'teamseed' ? source === undefined : source === 'platfolio';
+  const matches = provider === 'teamseed' ? source === undefined : source === provider;
   return matches && claims.email_verified === true && typeof claims.sub === 'string' && claims.sub ? claims.sub : null;
 }
 

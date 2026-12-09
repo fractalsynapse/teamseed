@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { createPool } from '../../runtime/src/postgres.ts';
-import { supplierFixture } from '../../knowledge/src/fixtures.ts';
+import { supplierFixture } from '../../../tests/fixtures/supplier-onboarding.ts';
 import type { Principal } from '../src/principal.ts';
 import { acceptInvitation, createInvitation, getInvitation, revokeInvitation } from '../src/membership/invitations.ts';
 import { accountMemberships, decideMembership, listMemberships } from '../src/membership/memberships.ts';

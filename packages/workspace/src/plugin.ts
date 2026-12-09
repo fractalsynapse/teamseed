@@ -21,6 +21,9 @@ import { agentDraftAttribution, type AgentDraftAttribution } from './agent-draft
 import { getTeam, pageTeams } from './teams.ts';
 import { searchWorkspace, type SearchQuery } from './search.ts';
 import { getNoticePreferences, listNotices, markNoticeRead, saveNoticePreferences, unreadNoticeCount, type NoticePreferences } from './notices.ts';
+import { changeBrandImage, readBrandImage } from './branding.ts';
+import { getSignInSettings, saveSignInSettings } from './sign-in-settings.ts';
+import type { BrandSlot } from '../../runtime/src/presentation.ts';
 import { readOrganizationSettings, saveOrganizationSettings, type OrganizationSettingsInput } from './organization.ts';
 
 type HomeTask = {
@@ -106,6 +109,15 @@ export const workspacePlugin = {
     ctx.effect(() => ctx.teamseedOperations.register('getPublicWorkspaceProfile', () => readPublicProfile(pool, config)));
     register('getOrganizationSettings', (_input, principal) => readOrganizationSettings(pool, config, principal));
     register('saveOrganizationSettings', ({ body }, principal, key) => saveOrganizationSettings(pool, config, principal, body as OrganizationSettingsInput, key));
+    ctx.effect(() => ctx.teamseedOperations.register('getPublicBrandAsset',
+      ({ path }) => readBrandImage(pool, path.asset as BrandSlot, String(path.digest))));
+    register('saveOrganizationBrandAsset', ({ path, query, body }, principal, key) =>
+      changeBrandImage(pool, config, principal, path.asset as BrandSlot, Number(query.expectedRevision), key, body as Buffer));
+    register('removeOrganizationBrandAsset', ({ path, query }, principal, key) =>
+      changeBrandImage(pool, config, principal, path.asset as BrandSlot, Number(query.expectedRevision), key));
+    register('getSignInSettings', (_input, principal) => getSignInSettings(pool, principal));
+    register('saveSignInSettings', ({ body }, principal, key) =>
+      saveSignInSettings(pool, config, principal, body as Parameters<typeof saveSignInSettings>[3], key));
     register('getWorkHome', (_input, principal) => workHome(pool, principal));
     register('listTeams', ({ query }, principal) => pageTeams(pool, principal, query));
     register('getTeam', ({ path }, principal) => getTeam(principal, String(path.teamId)));

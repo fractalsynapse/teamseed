@@ -4,13 +4,14 @@ import { createHash, randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { promisify } from 'node:util';
 import { chromium, expect } from '@playwright/test';
-import legacyEditions from '../../fixtures/fractal-synapse-public-editions.json' with { type: 'json' };
+import { publicEditions } from '../fixtures/public-editions.ts';
 import { signIn } from './browser/sign-in.ts';
 import { captureInstallationSnapshot, restoreInstallationSnapshot } from './installation-snapshot.ts';
 import { origin, sandboxMcpClient, sandboxToken } from './live-clients.ts';
 import { readReleasedGovernance, recordReleasedGovernance } from './released-governance.ts';
 import { verifyMigratedWebsite } from './website-upgrade.ts';
 
+const legacyEditions = publicEditions();
 const baselineImage = process.env.TEAMSEED_UPGRADE_BASELINE_IMAGE;
 const project = process.env.TEAMSEED_AUDIT_PROJECT;
 const rollbackProject = process.env.TEAMSEED_UPGRADE_RESTORE_PROJECT;
@@ -88,7 +89,9 @@ test('Phase 1 preserves the released workspace, published editions, identities, 
   assert.equal(baselineImage, `${project}:phase-1-baseline`);
   if (rollbackProject) assert.equal(rollbackProject, `${project}-restored`);
   const compose = (args: string[], image?: string, name = project!) => run('docker', ['compose', '-p', name, ...args], {
-    timeout: 170_000, env: image ? { ...process.env, TEAMSEED_IMAGE: image } : process.env,
+    timeout: 170_000, env: image ? {
+      ...process.env, TEAMSEED_IMAGE: image, COMPOSE_FILE: process.env.TEAMSEED_UPGRADE_BASELINE_COMPOSE,
+    } : process.env,
   });
   const start = (image?: string, name?: string) => compose(['up', '--no-build', '--wait', '--wait-timeout', '150'], image, name);
   const hash = (bytes: Uint8Array | string) => createHash('sha256').update(bytes).digest('hex');

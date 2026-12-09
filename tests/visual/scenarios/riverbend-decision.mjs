@@ -14,7 +14,7 @@ import { exactPath as policyPath, renamedChamber, sample, versionId as policyVer
 import { verify, verifyCopiedCitation } from './screen.mjs';
 
 const { origin } = visualEnvironment();
-if (process.env.TEAMSEED_FIXTURE_PROFILE || process.env.TEAMSEED_ORGANIZATION_NAME !== 'Riverbend Cooperative') {
+if (process.env.TEAMSEED_DEMO_WORKSPACE_ID || process.env.TEAMSEED_ORGANIZATION_NAME !== 'Riverbend Cooperative') {
   throw new Error('Use the neutral visual single-stack audit for Riverbend Decision detail.');
 }
 

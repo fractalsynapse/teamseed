@@ -22,6 +22,8 @@ The [proposed Phase 4 website handoffs](split-review.md#phase-4-website-handoffs
 
 The [Phase 6 review](split-phase-6-review.md#route-by-route-release-acceptance) identifies the released corporate routes owned by the [Fractal Synapse website](../../fractalsynapse-website/docs/design-index.md#public-site-and-sign-in). Their original artwork remains here as migration evidence. Use the website catalog for live corporate page acceptance.
 
+[Branding and sign-in acceptance states](branding-split-review.md#visual-review-and-design-index) cover the uploads, default artwork, cooperative header, provider settings, and both the configured and single-provider sign-in screens.
+
 ## Workflow map
 
 The service guide supplies [shared journey rules](workflows.md#shared-rules-for-every-journey), [interaction targets](workflows.md#interaction-targets), and the [decisions still under review](workflows.md#decisions-from-the-workflow-review). The sitemap review lists highlight contract checkpoints. Each table below also includes supporting pages used by the service workflow.
@@ -2236,8 +2238,8 @@ Run the [visual acceptance gate](local-development.md#verify-mockup-parity) thro
 
 | Asset | Used by |
 | --- | --- |
-| [Fractal Synapse wordmark](mockups/assets/fractalsynapse-wordmark.png) | [Public site and sign-in](#public-site-and-sign-in) |
-| [Platfolio wordmark](mockups/assets/platfolio-wordmark.png) | [What we do](#what-we-do) |
+| [Fractal Synapse wordmark](../../fractalsynapse-website/docs/mockups/assets/fractalsynapse-wordmark.png) | [Public site and sign-in](#public-site-and-sign-in) |
+| [Platfolio wordmark](../../fractalsynapse-website/docs/mockups/assets/platfolio-wordmark.png) | [What we do](#what-we-do) |
 | [Teamseed logo](../packages/ui/src/assets/teamseed-logo.png) | Teamseed browser favicon on Workspace, sign-in, and the built-in reader. Page placement is in visual review. |
 | [Teamseed color palette](color-palette.png) | [Visual language](design.md#visual-language) |
 | [Investor copy](mockups/cooperative/membership/investors/copy.md) · [Mini prospectus PDF](mockups/cooperative/membership/investors/mini-prospectus.pdf) | [Investor page](#investor-inquiries) |

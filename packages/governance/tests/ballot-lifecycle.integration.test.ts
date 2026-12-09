@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import type { Principal } from '../../access/src/principal.ts';
 import { readBooks, type DocumentType, type EditionContent } from '../../knowledge/src/books.ts';
 import { createBook, createEdition } from '../../knowledge/src/drafting.ts';
-import { supplierFixture } from '../../knowledge/src/fixtures.ts';
+import { supplierFixture } from '../../../tests/fixtures/supplier-onboarding.ts';
 import { createPool } from '../../runtime/src/postgres.ts';
 import { createPublicationPreview, publishEdition } from '../../publication/src/publication-writes.ts';
 import { openPublicRecord } from '../../publication/src/public-records.ts';

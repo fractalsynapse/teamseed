@@ -11,8 +11,8 @@ import { signInRiverbend } from './riverbend-ballot-fixture.mjs';
 import { verify } from './screen.mjs';
 
 visualEnvironment();
-const riverbend = !process.env.TEAMSEED_FIXTURE_PROFILE && process.env.TEAMSEED_ORGANIZATION_NAME === 'Riverbend Cooperative';
-if (!riverbend && process.env.TEAMSEED_FIXTURE_PROFILE !== 'fractal_synapse') throw new Error('Select a Phase 2 audit profile.');
+const riverbend = !process.env.TEAMSEED_DEMO_WORKSPACE_ID && process.env.TEAMSEED_ORGANIZATION_NAME === 'Riverbend Cooperative';
+if (!riverbend && process.env.TEAMSEED_DEMO_WORKSPACE_ID !== 'ws_fractal_synapse') throw new Error('Select a Phase 2 audit profile.');
 const phaseTwo = 'docs/split-mockups/phase-2/work/admin/admin-';
 const path = '/work/admin';
 const pending = riverbend ? 'mem_delivery_northline' : 'parity_admin_oldest';

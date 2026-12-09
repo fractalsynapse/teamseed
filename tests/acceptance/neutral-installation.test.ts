@@ -5,7 +5,7 @@ import { chromium, expect } from '@playwright/test';
 import { origin } from './live-clients.ts';
 import { completeNeutralSignIn, enterNeutralProvider, provisionNeutralOperator } from './neutral-fixture.ts';
 
-const neutral = process.env.TEAMSEED_ORGANIZATION_NAME === 'Riverbend Cooperative' && !process.env.TEAMSEED_FIXTURE_PROFILE;
+const neutral = process.env.TEAMSEED_ORGANIZATION_NAME === 'Riverbend Cooperative' && !process.env.TEAMSEED_DEMO_WORKSPACE_ID;
 const get = (path: string) => fetch(new URL(path, origin), { redirect: 'manual' });
 
 test('a fresh installation has its own profile and reader with corporate fixtures disabled', { skip: !neutral }, async () => {

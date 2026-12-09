@@ -33,9 +33,10 @@ if (target) {
 }
 const capacities = Object.fromEntries(account.membershipParticipation.map(({ membershipId, capacity }) => [membershipId, capacity]));
 const outcomes = Object.fromEntries(account.membershipOutcomeLinks.map(({ membershipId, path }) => [membershipId, path]));
-const { fractalSynapseCompatibility, platfolioSignIn, corporateSiteOrigin } = Astro.locals as WebLocals;
-const legacy = fractalSynapseCompatibility !== false;
-const investorLink = corporateSiteOrigin ? new URL('/cooperative/membership/investors', corporateSiteOrigin).href : undefined;
+const { retainedWorkspaceLayout, platfolioSignIn, publicProfile } = Astro.locals as WebLocals;
+const legacy = retainedWorkspaceLayout !== false;
+const investorPath = publicProfile.websiteLinks?.investorInformationPath;
+const investorLink = investorPath ? new URL(investorPath, publicProfile.publicRecordOrigin).href : undefined;
 const outcomeHolding = outcome && account.memberships.find(holding => holding.id === outcome?.membershipId);
 const managedOutcome = outcome && (!legacy || outcomeHolding?.source === 'teamseed_invitation');
 const endedAffiliation = account.membershipAffiliations.find(({ representationEndedAt }) => representationEndedAt);

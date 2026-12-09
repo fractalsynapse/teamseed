@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { chromium, expect } from '@playwright/test';
-import legacyEditions from '../../fixtures/fractal-synapse-public-editions.json' with { type: 'json' };
+import { publicEditions } from '../fixtures/public-editions.ts';
+const legacyEditions = publicEditions();
 
 export async function verifyMigratedWebsite(canonicalOrigin: string) {
   assert.equal(process.env.TEAMSEED_WEBSITE_AUDIT, '1');

@@ -35,3 +35,27 @@
   .organization-panel { padding: 16px 15px; }
   .organization-banner { padding: 13px 15px; }
 }
+
+.organization-tabs { display: flex; gap: 20px; margin-top: 18px; border-bottom: 1px solid var(--divider); }
+.organization-tabs a { min-height: 44px; display: flex; align-items: center; text-decoration: none; font-weight: 650; }
+.organization-tabs [aria-current] { border-bottom: 2px solid var(--primary); }
+.branding-panels, .sign-in-settings { align-items: start; }
+.brand-slot { border-top: 1px solid var(--divider); padding-block: 12px; }
+.brand-slot img { display: block; max-width: min(100%, 267px); max-height: 44px; object-fit: contain; margin-bottom: 8px; }
+.brand-slot-logo img { max-width: 48px; }
+.brand-slot-favicon img { max-width: 32px; }
+.brand-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.brand-picker { display: grid; gap: 4px; max-width: 100%; }
+.brand-picker input { max-width: 100%; }
+.brand-preview { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.brand-preview-logo { width: 32px; height: 32px; object-fit: contain; }
+.brand-preview-wordmark { max-width: min(100%, 267px); max-height: 44px; object-fit: contain; }
+.sign-in-settings-form { display: grid; gap: 12px; }
+.presentation-preview { margin-top: 14px; }
+.presentation-preview .primary-action, .presentation-preview .secondary-action { display: flex; justify-content: space-between; }
+.brand-picker { position: relative; display: inline-flex; align-items: center; cursor: pointer; }
+.brand-picker input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.brand-picker:focus-within { outline: 2px solid var(--focus); outline-offset: 3px; }
+.sign-in-option-header { display: flex; gap: 12px; justify-content: space-between; align-items: baseline; }
+.sign-in-option-state { background: var(--positive-tint); color: var(--primary); font-size: 13px; border-radius: 5px; padding: 4px 8px; }
+.sign-in-connection-actions { margin-bottom: 8px; }

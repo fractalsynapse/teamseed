@@ -10,7 +10,7 @@ import { exactPath as policyPath, renamedChamber, rules, sample, versionId as po
 import { verify } from './screen.mjs';
 
 const { origin } = visualEnvironment();
-if (process.env.TEAMSEED_FIXTURE_PROFILE || process.env.TEAMSEED_ORGANIZATION_NAME !== 'Riverbend Cooperative') {
+if (process.env.TEAMSEED_DEMO_WORKSPACE_ID || process.env.TEAMSEED_ORGANIZATION_NAME !== 'Riverbend Cooperative') {
   throw new Error('Use the neutral visual single-stack audit for Riverbend ballot.');
 }
 

@@ -74,7 +74,7 @@ const decisionSummary = !matchingDecision ? 'Voting has ended.'
 const lateRepresentations = detail.postOpeningRepresentations ?? [];
 const lateOnly = ballot.state === 'open' && !voter && !managing && lateRepresentations.length > 0;
 const voting = ballot.state === 'open' && voter;
-const focused = Astro.locals.fractalSynapseCompatibility === false && managing !== voting;
+const focused = Astro.locals.retainedWorkspaceLayout === false && managing !== voting;
 const canCancel = entry.account.capabilities.includes('ballots:manage') && managing;
 const subjectTitle = managing || lateOnly ? 'Pinned candidate' : voting ? 'What you’re voting on' : 'Ballot candidate';
 const ballotStage = ballot.state === 'finalized' && matchingDecision?.outcome === 'adopted' ? 'adopted' : ballot.state;

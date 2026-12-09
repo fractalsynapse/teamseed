@@ -47,7 +47,7 @@ const moreChildren = children.slice(shownChildren.length);
 const candidateReader = exact && edition.status === 'proposed';
 const effectivePolicy = exact && edition.status === 'in_force' ? edition.votingRules : undefined;
 const canReadPolicyAdmin = effectivePolicy && capabilities?.includes('policies:read');
-const genericWorkspace = Astro.locals.fractalSynapseCompatibility === false;
+const genericWorkspace = Astro.locals.retainedWorkspaceLayout === false;
 const organizationName = Astro.locals.publicProfile?.name ?? 'The cooperative';
 const editionStatus = edition.status === 'in_force' ? `Version ${edition.number} in force${date ? ` · Effective ${date}` : ''}` :
   `Version ${edition.number} · ${status}`;

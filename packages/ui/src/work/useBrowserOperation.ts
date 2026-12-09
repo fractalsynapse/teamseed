@@ -21,13 +21,15 @@ export function useBrowserOperation(csrf: string) {
     inFlight.current = true;
     setBusy(true);
     clearFailure();
-    const body = values ? JSON.stringify(values) : undefined;
-    const intent = JSON.stringify([method, endpoint, body ?? null]);
-    const key = keys.current.get(intent) ?? crypto.randomUUID();
-    keys.current.set(intent, key);
     try {
+      const file = values instanceof File ? values : undefined;
+      const body = file ?? (values ? JSON.stringify(values) : undefined);
+      const fingerprint = file ? Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()))).join(',') : body;
+      const intent = JSON.stringify([method, endpoint, fingerprint ?? null]);
+      const key = keys.current.get(intent) ?? crypto.randomUUID();
+      keys.current.set(intent, key);
       const response = await fetch(endpoint, {
-        method, body, headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key, 'X-CSRF-Token': csrf },
+        method, body, headers: { 'Content-Type': file ? 'image/png' : 'application/json', 'Idempotency-Key': key, 'X-CSRF-Token': csrf },
       });
       const result = await response.json();
       if (!response.ok) {

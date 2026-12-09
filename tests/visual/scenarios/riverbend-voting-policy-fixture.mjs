@@ -1,4 +1,4 @@
-import { supplierFixture } from '../../../packages/knowledge/src/fixtures.ts';
+import { supplierFixture } from '../../fixtures/supplier-onboarding.ts';
 import { sql } from '../db.mjs';
 
 export const documentId = 'doc_riverbend_voting_policy';

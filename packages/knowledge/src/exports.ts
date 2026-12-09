@@ -86,7 +86,7 @@ function* markdown(snapshot: BookSnapshot, entries: { entry: EditionEntry; editi
 }
 
 export function createExports(pool: Pool, artifacts: ArtifactStore, locations: (id: string) => Pick<ExportReceipt, 'downloadPath' | 'resourceUri'>,
-  fractalSynapseCompatibility = false) {
+  filenamePrefix = 'teamseed') {
   return {
     create(principal: Principal, selected: string[] | undefined, idempotencyKey: string, origin?: OperationChannel) {
       const selection = selected ? [...selected].sort() : undefined;
@@ -114,9 +114,8 @@ export function createExports(pool: Pool, artifacts: ArtifactStore, locations: (
             'SELECT id, title, unit FROM strategy_measures WHERE id = ANY($1::text[]) AND document_id = ANY($2::text[])',
             [ids, editions.map(({ documentId }) => documentId)]);
           const sha256 = await artifacts.write(exportId, markdown(snapshot, eligible, new Map(definitions.map((measure) => [measure.id, measure])), workspace.name));
-          const prefix = fractalSynapseCompatibility ? 'fractalsynapse' : 'teamseed';
           const receipt: ExportReceipt = {
-            exportId, asOf, documentCount: editions.length, filename: `${prefix}-knowledge-${asOf.slice(0, 10)}.md`, sha256,
+            exportId, asOf, documentCount: editions.length, filename: `${filenamePrefix}-knowledge-${asOf.slice(0, 10)}.md`, sha256,
             selection: selection ? 'selected_documents' : 'all_authorized', ...(origin ? { origin } : {}),
             previewPath: `${sitePath('knowledge')}?${new URLSearchParams({ export: exportId })}`, ...locations(exportId),
           };

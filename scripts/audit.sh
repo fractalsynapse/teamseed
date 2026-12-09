@@ -58,19 +58,28 @@ TEAMSEED_ACCEPTANCE_PROJECT=$TEAMSEED_AUDIT_PROJECT
 TEAMSEED_ACCEPTANCE_ORIGIN=http://127.0.0.1:$TEAMSEED_PORT
 TEAMSEED_ACCEPTANCE_ISSUER=http://127.0.0.1:$TEAMSEED_IDENTITY_PORT/realms/teamseed
 TEAMSEED_ACCEPTANCE_MAIL=http://127.0.0.1:$TEAMSEED_MAIL_PORT
-TEAMSEED_FIXTURE_PROFILE=fractal_synapse
 TEAMSEED_PREPARED_SANDBOX=0
 if [ "$mode" = neutral ] || [ "$mode" = neutral-visual ] || [ "$mode" = founding ] || [ "$mode" = founding-visual ]; then
-  TEAMSEED_FIXTURE_PROFILE=
   if [ "$mode" = neutral ] || [ "$mode" = neutral-visual ]; then TEAMSEED_PREPARED_SANDBOX=1; fi
   TEAMSEED_ORGANIZATION_NAME='Riverbend Cooperative'
   export TEAMSEED_ORGANIZATION_NAME
 else
-  COMPOSE_FILE="$COMPOSE_FILE:$PWD/compose.fractal-synapse.yaml"
+  deployment_checkout=$(cd "${TEAMSEED_WEBSITE_CHECKOUT:-../fractalsynapse-website}" && pwd)
+  FRACTAL_SYNAPSE_DEPLOYMENT_DIR=$deployment_checkout/deployment/fractal-synapse
+  FRACTAL_SYNAPSE_PRIMARY_REALM=$FRACTAL_SYNAPSE_DEPLOYMENT_DIR/keycloak/teamseed-realm.json
+  FRACTAL_SYNAPSE_WORDMARK_FILE=$deployment_checkout/docs/mockups/assets/fractalsynapse-wordmark.png
+  TEAMSEED_DEMO_WORKSPACE_ID=ws_fractal_synapse
+  TEAMSEED_DEMO_ACCOUNTS_CONTAINER_FILE=/app/deployment/fractal-synapse/fixtures/demo-accounts.json
+  TEAMSEED_DEMO_ACCOUNTS_FILE=$FRACTAL_SYNAPSE_DEPLOYMENT_DIR/fixtures/demo-accounts.json
+  TEAMSEED_DEMO_FIXTURE_FILE=$FRACTAL_SYNAPSE_DEPLOYMENT_DIR/fixtures/supplier-onboarding.json
+  TEAMSEED_DEMO_PUBLIC_EDITIONS_FILE=$FRACTAL_SYNAPSE_DEPLOYMENT_DIR/fixtures/fractal-synapse-public-editions.json
+  export FRACTAL_SYNAPSE_DEPLOYMENT_DIR FRACTAL_SYNAPSE_PRIMARY_REALM FRACTAL_SYNAPSE_WORDMARK_FILE TEAMSEED_DEMO_WORKSPACE_ID
+  export TEAMSEED_DEMO_ACCOUNTS_CONTAINER_FILE TEAMSEED_DEMO_ACCOUNTS_FILE TEAMSEED_DEMO_FIXTURE_FILE TEAMSEED_DEMO_PUBLIC_EDITIONS_FILE
+  COMPOSE_FILE="$COMPOSE_FILE:$FRACTAL_SYNAPSE_DEPLOYMENT_DIR/teamseed.compose.yaml"
 fi
 export TEAMSEED_AUDIT_PROJECT TEAMSEED_PORT TEAMSEED_IDENTITY_PORT TEAMSEED_MAIL_PORT
 export TEAMSEED_ACCEPTANCE_PROJECT TEAMSEED_ACCEPTANCE_ORIGIN TEAMSEED_ACCEPTANCE_ISSUER TEAMSEED_ACCEPTANCE_MAIL
-export COMPOSE_FILE COMPOSE_PROJECT_NAME TEAMSEED_FIXTURE_PROFILE TEAMSEED_PREPARED_SANDBOX
+export COMPOSE_FILE COMPOSE_PROJECT_NAME TEAMSEED_PREPARED_SANDBOX
 
 stack() { docker compose -p "$TEAMSEED_AUDIT_PROJECT" "$@"; }
 
@@ -84,7 +93,7 @@ cleanup() {
   if [ -n "$baseline_image" ]; then docker image rm "$baseline_image" || result=1; fi
   if [ -n "$fixture_dir" ]; then
     rm -f "$fixture_dir/compose.json" "$fixture_dir/website-compose.json" "$fixture_dir/profile-names.json" "$fixture_dir/profile-names.next" \
-      "$fixture_dir/reference-time.txt" "$fixture_dir/reference-time.next"
+      "$fixture_dir/reference-time.txt" "$fixture_dir/reference-time.next" "$fixture_dir/baseline-compose.json"
     rmdir "$fixture_dir" || result=1
   fi
   exit "$result"
@@ -94,7 +103,8 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
 
-if [ "$mode" = visual ] || [ "$mode" = neutral-visual ] || [ "$mode" = phase-4-website ] || [ "$mode" = phase-5-website-upgrade ]; then
+if [ "$mode" = visual ] || [ "$mode" = neutral-visual ] || [ "$mode" = phase-4-website ] || [ "$mode" = phase-5-website-upgrade ] ||
+  [ "$mode" = phase-1-upgrade ] || [ "$mode" = phase-1-rollback ]; then
   mkdir -p .teamseed
   fixture_dir=$(mktemp -d "$PWD/.teamseed/audit-fixtures.XXXXXX")
   chmod 755 "$fixture_dir"
@@ -155,15 +165,20 @@ case "$mode" in
     ;;
   phase-1-upgrade|phase-1-rollback|phase-5-website-upgrade)
     if [ "$mode" = phase-5-website-upgrade ]; then stack build website; fi
+    printf '%s\n' '{"services":{"migrate":{"command":["node","scripts/prepare-local.ts"]}}}' > "$fixture_dir/baseline-compose.json"
     image=$TEAMSEED_AUDIT_PROJECT:phase-1-baseline
     git archive c30e6c759860bc5a48fae444aeb08d3510f62d31 | docker build --tag "$image" -
     baseline_image=$image
     TEAMSEED_UPGRADE_BASELINE_IMAGE=$baseline_image TEAMSEED_UPGRADE_RESTORE_PROJECT=$restored_project \
+      TEAMSEED_UPGRADE_BASELINE_COMPOSE="$COMPOSE_FILE:$fixture_dir/baseline-compose.json" \
       node --test tests/acceptance/profile-upgrade.test.ts
     ;;
   phase-4-website)
     shift
     stack build website
+    if [ -n "${TEAMSEED_AUDIT_RESTORE_DIR:-}" ]; then
+      sh tests/acceptance/restore-branding-backup.sh
+    fi
     if ! stack up --wait --wait-timeout 150; then
       stack logs --no-color --tail 35 website-db website-migrate website >&2
       exit 1
@@ -171,7 +186,7 @@ case "$mode" in
     if [ "$#" -gt 0 ]; then
       "$@"
     else
-      node --test tests/acceptance/website-split.test.mjs
+      node --test --test-concurrency=1 tests/acceptance/website-split.test.mjs tests/acceptance/branding-settings.test.mjs tests/acceptance/branding-sign-in.visual.test.mjs
       stack exec -T -e TEAMSEED_ISOLATED_ACCEPTANCE=1 website node --test packages/inquiries/tests/intake.integration.test.ts
       (cd "$website_root" && npm run test:acceptance:browser && node tests/visual/website-recovery.mjs)
     fi

@@ -5,7 +5,7 @@ import { schemaType } from './schema.ts';
 type Parameter = { name: string; in: 'path' | 'query' | 'header'; required?: boolean; schema: AnySchema };
 type Ref = { $ref: string };
 type Header = { schema?: { const?: string } };
-type JsonContent = { content?: { 'application/json'?: { schema: AnySchema } }; headers?: Record<string, Ref | Header> };
+type JsonContent = { content?: { 'application/json'?: { schema: AnySchema }; 'image/png'?: { schema: AnySchema } }; headers?: Record<string, Ref | Header> };
 
 export function operationMethod(contracts: ApprovedContracts, id: string) {
   const mapped = contracts.operations.get(id);
@@ -46,6 +46,7 @@ export function operationMethod(contracts: ApprovedContracts, id: string) {
   return {
     ...mapped, parameters, parameterChecks, queryTypes, status: Number(status), responseHeaders,
     requiredBody: request?.required ?? false,
+    pngBody: Boolean(request?.content?.['image/png']),
     validateBody: body === undefined ? undefined : compileSchema(contracts.bundle(body)),
     validateResult: result === undefined ? undefined : compileSchema(contracts.bundle(result)),
   };

@@ -32,7 +32,7 @@ const path = sitePath('admin-memberships');
 const invitationList = `${path}?view=invitations`;
 const input = Astro.url.searchParams;
 const managed = input.get('view') === 'invitations';
-const legacy = (Astro.locals as WebLocals).fractalSynapseCompatibility !== false;
+const legacy = (Astro.locals as WebLocals).retainedWorkspaceLayout !== false;
 const choiceResponse = await fetchOperation(Astro.request, 'listInvitationChambers', {}, new URLSearchParams({ limit: '100' }));
 const choices: Awaited<ReturnType<typeof listInvitationChambers>>['items'] = choiceResponse.ok ? (await choiceResponse.json()).items : [];
 const custom = legacy ? choices.filter(item => item.class !== 'investor') : choices;

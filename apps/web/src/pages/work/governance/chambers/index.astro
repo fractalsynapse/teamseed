@@ -19,7 +19,7 @@ if (!response.ok) return Astro.rewrite('/404');
 const records: Awaited<ReturnType<typeof listChambers>> = await response.json();
 const href = sitePath('chambers');
 const intro = 'Each chamber represents one class of cooperative members. Open a chamber to see the activity you can access.';
-const compact = (Astro.locals as WebLocals).fractalSynapseCompatibility === false;
+const compact = (Astro.locals as WebLocals).retainedWorkspaceLayout === false;
 const Layout = compact ? WorkspaceLayout : ProposalLayout;
 ---
 <Layout title="Chambers" intro={compact ? undefined : intro} profileLayout={compact}

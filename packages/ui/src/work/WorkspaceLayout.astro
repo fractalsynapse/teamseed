@@ -1,21 +1,22 @@
 ---
 import './named-picker.css';
+import CooperativeBrand from '../public/CooperativeBrand.astro';
 import PageFrame from '../PageFrame.astro';
 import { sitePath } from '../../../contracts/src/site.ts';
 import type { PublicWorkspaceProfile } from '../../../runtime/src/installation.ts';
 
 interface Props { title: string; displayName?: string; capabilities?: string[]; limited?: boolean; admission?: boolean; profileLayout?: boolean;
   accountNotices?: boolean }
-const { workspaceAccount, sessionPath, publicProfile, fractalSynapseCompatibility } = Astro.locals as {
+const { workspaceAccount, sessionPath, publicProfile, retainedWorkspaceLayout } = Astro.locals as {
   workspaceAccount?: { displayName: string; capabilities: string[]; unreadNoticeCount: number };
   sessionPath?: string;
   publicProfile?: PublicWorkspaceProfile;
-  fractalSynapseCompatibility?: boolean;
+  retainedWorkspaceLayout?: boolean;
 };
 const library = sitePath('public-record');
 const publicPath = publicProfile ? new URL(library, publicProfile.publicRecordOrigin).href : library;
 const { title, displayName = workspaceAccount?.displayName, capabilities = workspaceAccount?.capabilities ?? [],
-  limited = false, admission = false, profileLayout = fractalSynapseCompatibility === false, accountNotices = false } = Astro.props;
+  limited = false, admission = false, profileLayout = retainedWorkspaceLayout === false, accountNotices = false } = Astro.props;
 const unreadNoticeCount = workspaceAccount?.unreadNoticeCount ?? 0;
 const initials = displayName?.split(/\s+/).slice(0, 2).map((word) => word[0]).join('');
 const current = (id: string) => Astro.url.pathname === sitePath(id) ? 'page' : undefined;
@@ -26,8 +27,7 @@ const administrative = !limited && capabilities.some((ability) => ability.endsWi
 <PageFrame title={title}>
   <header class:list={['work-header', { admission, 'profile-layout': profileLayout }]}>
     <div class="workspace-brand">
-      <a href={sitePath('workspace')} class="teamseed-brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Teamseed</a>
-      <span class="workspace-name">{publicProfile?.name ?? 'Teamseed'}</span>
+      <CooperativeBrand href={sitePath('workspace')} size="workspace" />
     </div>
     <nav class="work-utilities" aria-label="Workspace tools">
       {can('workspace:read') && <a class="work-search" href={sitePath('search')} aria-current={current('search')} aria-label="Search" aria-keyshortcuts="/">
@@ -103,13 +103,6 @@ const administrative = !limited && capabilities.some((ability) => ability.endsWi
   .work-header { display: flex; gap: 16px; align-items: center; min-height: 64px; padding: 0 27px; background: var(--surface); border-bottom: 1px solid var(--divider); }
   .workspace-brand, .work-utilities { display: flex; align-items: center; gap: 15px; }
   .work-utilities { margin-left: auto; }
-  .teamseed-brand { display: inline-flex; gap: 11px; align-items: center; min-height: 44px; text-decoration: none; color: var(--text); font-size: 17px; font-weight: 700; letter-spacing: -.024em; white-space: nowrap; }
-  .mark { display: grid; grid-template: repeat(2, 1fr) / repeat(2, 1fr); gap: 2px; width: 25px; height: 25px; }
-  .mark i { background: var(--primary); border-radius: 100% 100% 20% 100%; }
-  .mark i:nth-child(2) { transform: rotate(90deg); }
-  .mark i:nth-child(3) { transform: rotate(-90deg); }
-  .mark i:nth-child(4) { transform: rotate(180deg); }
-  .workspace-name { color: var(--secondary); border-left: 1px solid var(--divider); padding-left: 15px; font-size: 14px; }
   .work-utilities a { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; color: var(--text); font-size: 14px; text-decoration: none; }
   .member, .notice-count { display: inline-grid; place-items: center; border-radius: 50%; background: var(--positive-tint); color: var(--primary); min-width: 31px; height: 31px; font-size: 12px; font-weight: 700; }
   .notice-count { min-width: 20px; height: 20px; }
@@ -140,8 +133,6 @@ const administrative = !limited && capabilities.some((ability) => ability.endsWi
     .workspace { display: block; }
     .work-header { display: grid; grid-template-columns: auto 1fr; padding: 0 15px; gap: 0 12px; }
     .workspace-brand { grid-column: 1; grid-row: 1; }
-    .teamseed-brand { font-size: 16px; gap: 8px; }
-    .mark { width: 21px; height: 21px; }
     .work-utilities { grid-column: 2; grid-row: 1; justify-content: end; gap: 8px; }
     .work-controls { display: grid; grid-column: 1 / -1; grid-template-columns: 1fr auto; align-items: center; }
     .work-menu:not([hidden]) { display: block; grid-column: 1 / -1; grid-row: 1; border-top: 1px solid var(--divider); }
@@ -163,10 +154,6 @@ const administrative = !limited && capabilities.some((ability) => ability.endsWi
   .work-header.admission, .workspace.admission { font-size: inherit; line-height: normal; }
   .work-header.admission { padding-inline: 24px 40px; }
   .admission .workspace-brand { gap: 16px; }
-  .admission .teamseed-brand { gap: 10px; font-size: 16px; font-weight: 725; letter-spacing: normal; }
-  .admission .mark { width: 24px; height: 24px; }
-  .admission .mark i { border-radius: 65% 65% 20% 65%; }
-  .admission .workspace-name { padding-left: 16px; }
   .admission .account-link { gap: 8px; color: var(--link); padding: 0; border: 0; }
   .admission .member { display: inline; height: auto; min-width: auto; padding: 8px; background: var(--subtle); font-size: inherit; font-weight: 650; }
   .workspace.admission { grid-template-columns: 214px minmax(0, 1fr); min-height: calc(100svh - 64px); }
@@ -192,8 +179,6 @@ const administrative = !limited && capabilities.some((ability) => ability.endsWi
   }
 
   .profile-layout .workspace-brand, .profile-layout .work-utilities { gap: 16px; }
-  .profile-layout .teamseed-brand { gap: 10px; font-size: 17px; font-weight: 720; letter-spacing: normal; }
-  .profile-layout .workspace-name { padding-left: 16px; }
   .profile-layout .work-utilities a { font-weight: 500; }
   @media (min-width: 761px) {
     .profile-layout .work-notices { gap: 4px; }
@@ -218,7 +203,6 @@ const administrative = !limited && capabilities.some((ability) => ability.endsWi
     .work-header.profile-layout { position: relative; min-height: 95px; grid-template-rows: 46px 48px; }
     .work-header.profile-layout::after { position: absolute; top: 46px; inset-inline: 0; border-top: 1px solid var(--divider); content: ''; }
     .profile-layout .work-controls { align-self: stretch; align-items: start; padding-top: 1px; }
-    .profile-layout .mark { grid-template-rows: none; }
     .profile-layout .work-menu:not([hidden]) { align-self: stretch; border: 0; }
     .profile-layout .work-menu summary { min-height: 44px; padding: 0; display: flex; gap: 3px; align-items: center; font-weight: 650; }
     .profile-layout .work-menu summary::before { content: '▸'; }

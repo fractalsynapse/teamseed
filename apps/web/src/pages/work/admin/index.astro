@@ -12,7 +12,7 @@ const entry = await workspaceEntry(Astro.request, Astro.url);
 if (entry.redirect) return Astro.redirect(entry.redirect);
 if (!entry.account) return Astro.rewrite('/404');
 const { account } = entry;
-const legacy = (Astro.locals as WebLocals).fractalSynapseCompatibility !== false;
+const legacy = (Astro.locals as WebLocals).retainedWorkspaceLayout !== false;
 const sections = [
   { title: 'Memberships', id: 'admin-memberships', capability: 'membership:admin', caption: 'Review membership sources, admission decisions, and representatives.' },
   { title: 'Authority', id: 'admin-authority', capability: 'authority:admin', caption: 'Review and delegate specific permissions for people and teams.' },

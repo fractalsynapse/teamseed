@@ -36,7 +36,15 @@ export function loadContracts() {
     for (const [method, operation] of Object.entries(methods)) {
       if (!operation.operationId) continue;
       if (operations.has(operation.operationId)) throw new Error(`Duplicate operation ${operation.operationId}.`);
-      operations.set(operation.operationId, { path, method: method.toUpperCase(), operation });
+      const inherited = methods.parameters as unknown as unknown[] | undefined;
+      const overrides = operation.parameters as unknown[] | undefined;
+      const parameters = new Map<string, unknown>();
+      for (const parameter of [...inherited ?? [], ...overrides ?? []]) {
+        const { $ref, name, in: location } = parameter as { $ref?: string; name?: string; in?: string };
+        parameters.set($ref ?? `${location}:${name}`, parameter);
+      }
+      operations.set(operation.operationId, { path, method: method.toUpperCase(),
+        operation: parameters.size ? { ...operation, parameters: [...parameters.values()] } : operation });
     }
   }
 

@@ -1,3 +1,4 @@
+import { readBrokers } from './broker-config.ts';
 import { normalizeOrganizationName } from './installation.ts';
 
 export function readLocalConfig(env: NodeJS.ProcessEnv = process.env) {
@@ -6,7 +7,6 @@ export function readLocalConfig(env: NodeJS.ProcessEnv = process.env) {
   const identityOrigin = new URL(env.TEAMSEED_OIDC_INTERNAL_ORIGIN ?? issuer.origin);
   const externalReaderOrigin = env.TEAMSEED_PUBLIC_READER_ORIGIN ? new URL(env.TEAMSEED_PUBLIC_READER_ORIGIN) : undefined;
   const initialOrganizationName = normalizeOrganizationName(env.TEAMSEED_ORGANIZATION_NAME ?? 'Teamseed');
-  const fixtureProfile = env.TEAMSEED_FIXTURE_PROFILE || undefined;
   const port = Number(env.PORT ?? '4321');
 
   if (!['http:', 'https:'].includes(origin.protocol) || !['127.0.0.1', 'localhost', '[::1]'].includes(origin.hostname) || origin.href !== `${origin.origin}/`) {
@@ -23,11 +23,24 @@ export function readLocalConfig(env: NodeJS.ProcessEnv = process.env) {
   if (!initialOrganizationName) {
     throw new Error('The initial organization name must be one line of up to 240 characters.');
   }
-  if (fixtureProfile && fixtureProfile !== 'fractal_synapse') throw new Error('The local fixture profile is unknown.');
 
-  return { origin, issuer, identityOrigin, port, host: env.HOST ?? '127.0.0.1', externalReaderOrigin, initialOrganizationName,
-    fixtureProfile, preparedSandbox: env.TEAMSEED_PREPARED_SANDBOX === '1',
-    fractalSynapseCompatibility: fixtureProfile === 'fractal_synapse' || env.TEAMSEED_FRACTAL_SYNAPSE_COMPATIBILITY === '1' };
+  const links = {
+    homePath: env.TEAMSEED_WEBSITE_HOME_PATH,
+    accountAccessPath: env.TEAMSEED_WEBSITE_ACCOUNT_ACCESS_PATH,
+    investorInformationPath: env.TEAMSEED_WEBSITE_INVESTOR_PATH,
+  };
+  const websiteLinks = Object.fromEntries(Object.entries(links).filter(([, path]) => path).map(([key, path]) => {
+    if (!externalReaderOrigin || !path || !/^\/(?!\/)[^\\\s]*$/.test(path) || path.length > 1024 ||
+        /(?:^|\/)\.\.?(?:\/|$)|%(?:2e|2f|5c|25)/i.test(path.split(/[?#]/)[0]) ||
+        new URL(path, externalReaderOrigin).origin !== externalReaderOrigin.origin) throw new Error('Invalid public website link.');
+    return [key, path];
+  }));
+  const knowledgeExportFilenamePrefix = env.TEAMSEED_KNOWLEDGE_EXPORT_PREFIX || 'teamseed';
+  if (!/^[a-z0-9][a-z0-9-]{0,47}$/.test(knowledgeExportFilenamePrefix)) throw new Error('Invalid knowledge export filename prefix.');
+  const brokers = readBrokers(env.TEAMSEED_OIDC_BROKERS);
+  return { origin, issuer, websiteLinks, brokers, knowledgeExportFilenamePrefix, identityOrigin, port, host: env.HOST ?? '127.0.0.1', externalReaderOrigin, initialOrganizationName,
+    demoWorkspaceId: env.TEAMSEED_DEMO_WORKSPACE_ID || undefined,
+    preparedSandbox: env.TEAMSEED_PREPARED_SANDBOX === '1', retainedWorkspaceLayout: env.TEAMSEED_RETAINED_WORKSPACE_LAYOUT === '1' };
 }
 
 export type LocalConfig = ReturnType<typeof readLocalConfig>;

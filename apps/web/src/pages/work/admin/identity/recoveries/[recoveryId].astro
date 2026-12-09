@@ -52,13 +52,13 @@ const capacity = { individual: 'Individual membership', authorized_representativ
       const expired = awaitingProof && proof.expiresAt && Date.parse(proof.expiresAt) <= reviewedAt;
       return <li class="proof-row">
       <div><strong>{proofHeadings[proof.provider]}</strong>
-        <p>{proof.accountSummary?.displayName && `${proof.accountSummary.displayName} · `}{proof.provider === 'teamseed' ? 'Teamseed' : providerLabels[proof.provider]} sign-in</p>
+        <p>{proof.accountSummary?.displayName && `${proof.accountSummary.displayName} · `}{proof.provider === 'teamseed' ? 'Teamseed' : providerLabels[proof.provider] ?? proof.provider} sign-in</p>
         {proof.accountSummary?.holdings?.map((holding) => <p class="verified-holding">
           {holding.organizationName && `${holding.organizationName} · `}{classNames[holding.class]} · {membershipStates[holding.state]} · {capacity[holding.capacity]}
         </p>)}
         {proof.verifiedAt ? <p>Verified <time datetime={proof.verifiedAt}>{membershipDeadline(proof.verifiedAt)}</time>
           {proof.expiresAt && <> · Expires <time datetime={proof.expiresAt}>{membershipDeadline(proof.expiresAt)}</time></>}</p>
-          : <p>Confirm the person’s control through {providerLabels[proof.provider]}.</p>}</div>
+          : <p>Confirm the person’s control through {providerLabels[proof.provider] ?? proof.provider}.</p>}</div>
       <span class:list={['proof-status', { verified: proof.verifiedAt && !expired }]}>
         {expired ? 'Proof expired' : proof.verifiedAt ? 'Proof recorded' : 'Proof pending'}</span>
     </li>;

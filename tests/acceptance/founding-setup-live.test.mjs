@@ -32,7 +32,7 @@ const mutation = (context, path, csrf, data, { key = randomUUID(), method = 'POS
   } });
 
 test('fresh installation verifies a founder, secures the draft, and records the ratified setup once', {
-  skip: !auditProject || Boolean(process.env.TEAMSEED_FIXTURE_PROFILE),
+  skip: !auditProject || Boolean(process.env.TEAMSEED_DEMO_WORKSPACE_ID),
   timeout: 180_000,
 }, async () => {
   const provider = await import('../visual/scenarios/provider-fixture.mjs');

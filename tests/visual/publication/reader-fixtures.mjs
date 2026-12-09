@@ -1,8 +1,9 @@
 import { expect } from '@playwright/test';
 import { sql } from '../db.mjs';
-import { supplierFixture } from '../../../packages/knowledge/src/fixtures.ts';
+import { supplierFixture } from '../../fixtures/supplier-onboarding.ts';
 import { publicEditionPaths } from '../../../packages/publication/src/editions.ts';
-import legacyEditions from '../../../fixtures/fractal-synapse-public-editions.json' with { type: 'json' };
+import { publicEditions } from '../../fixtures/public-editions.ts';
+const legacyEditions = publicEditions();
 import { assistedSetup, catalogGoals } from './catalog-goals.mjs';
 import { clearPublications, seedPublications } from './seed-publications.mjs';
 

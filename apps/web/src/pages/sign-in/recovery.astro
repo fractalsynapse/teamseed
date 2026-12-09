@@ -6,14 +6,16 @@ import type { WebLocals } from '../../server.ts';
 const resume = Astro.url.searchParams.get('continue');
 const linked = Astro.url.searchParams.get('linked') === '1';
 const continuation = resume ? { continue: resume } : {};
-const { teamseedPasswordReset, platfolioSignIn, fractalSynapseCompatibility, corporateSiteOrigin } = Astro.locals as WebLocals;
-const generic = fractalSynapseCompatibility === false;
+const { teamseedPasswordReset, publicProfile } = Astro.locals as WebLocals;
+const externalOptions = publicProfile.signInOptions?.filter(choice => choice.provider !== 'teamseed') ?? [];
+const generic = externalOptions.length === 0 && !publicProfile.websiteLinks?.accountAccessPath;
 const signIn = sitePath('sign-in');
 const path = (provider: string) => `${signIn}?${new URLSearchParams({ provider, ...continuation })}`;
 const recoverTeamseed = resume ? path('teamseed') : teamseedPasswordReset ?? path('teamseed');
 const back = { href: resume ? `${signIn}?${new URLSearchParams(continuation)}` : signIn, label: linked ? 'Back to sign in' : 'Back to sign-in options' };
 const recoveryPath = (query: URLSearchParams) => `${sitePath('account-recovery')}${query.size ? `?${query}` : ''}`;
-const contactLink = corporateSiteOrigin ? new URL('/get-involved?topic=account_access#contact', corporateSiteOrigin).href : undefined;
+const help = publicProfile.websiteLinks?.accountAccessPath;
+const contactLink = help ? new URL(help, publicProfile.publicRecordOrigin).href : undefined;
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 ---
 <AuthLayout title={linked && !generic ? 'Recover access to a linked account' : 'Recover sign-in'} {back} recoveryOptions={!linked && !generic}>
@@ -25,7 +27,7 @@ Astro.response.headers.set('Cache-Control', 'private, no-store');
   </> : linked ? <>
     <h1>Recover access to a linked account</h1>
     <p class="auth-intro">If you have two accounts or lost access to your only sign-in method, we’ll help you verify control before changing a link.</p>
-    {contactLink && <a href={contactLink} class="primary-action editorial-button">Contact Fractal Synapse <span aria-hidden="true">→</span></a>}
+    {contactLink && <a href={contactLink} class="primary-action editorial-button">Contact {publicProfile.name} <span aria-hidden="true">→</span></a>}
     <div class="auth-support"><a href={recoveryPath(new URLSearchParams(continuation))}>Reset a password instead</a></div>
   </> : <>
   <h1>Recover sign-in</h1>
@@ -35,10 +37,10 @@ Astro.response.headers.set('Cache-Control', 'private, no-store');
       <a class="primary-action" href={recoverTeamseed}>Recover a Teamseed account <span aria-hidden="true">→</span></a>
       <p>Get a reset link for your Teamseed sign-in.</p>
     </div>
-    {platfolioSignIn && <div class="auth-option">
-      <a href={path('platfolio')} class="secondary-action">Go to Platfolio recovery <span aria-hidden="true">→</span></a>
-      <p>Manage your Platfolio sign-in with Platfolio.</p>
-    </div>}
+    {externalOptions.map(({ provider, label, helpText }) => <div class="auth-option">
+      <a href={path(provider)} class="secondary-action">{label} <span aria-hidden="true">→</span></a>
+      {helpText && <p>{helpText}</p>}
+    </div>)}
   </div>
   <div class="auth-support"><a class="editorial-action" href={recoveryPath(new URLSearchParams({ ...continuation, linked: '1' }))}>Recover a linked account</a></div>
   </>}

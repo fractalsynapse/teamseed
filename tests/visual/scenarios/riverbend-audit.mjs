@@ -11,7 +11,7 @@ import { signInRiverbend } from './riverbend-ballot-fixture.mjs';
 import { verify } from './screen.mjs';
 
 const { origin } = visualEnvironment();
-if (process.env.TEAMSEED_FIXTURE_PROFILE || process.env.TEAMSEED_ORGANIZATION_NAME !== 'Riverbend Cooperative') {
+if (process.env.TEAMSEED_DEMO_WORKSPACE_ID || process.env.TEAMSEED_ORGANIZATION_NAME !== 'Riverbend Cooperative') {
   throw new Error('Use the neutral visual single-stack audit for Riverbend Audit.');
 }
 

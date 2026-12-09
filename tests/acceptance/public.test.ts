@@ -3,7 +3,8 @@ import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import type { PublicKnowledgeExportManifest } from '../../packages/publication/src/public-export.ts';
 import type { PublicBook } from '../../packages/publication/src/public-records.ts';
-import legacyEditions from '../../fixtures/fractal-synapse-public-editions.json' with { type: 'json' };
+import { publicEditions } from '../fixtures/public-editions.ts';
+const legacyEditions = publicEditions();
 import { origin } from './live-clients.ts';
 
 test('Teamseed retires website operations while retaining public governance projections', async () => {

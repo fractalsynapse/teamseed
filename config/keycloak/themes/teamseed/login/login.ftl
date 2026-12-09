@@ -20,7 +20,7 @@
 <#elseif expired>
   <@theme.expiredResetPage resetUrl=url.loginResetCredentialsUrl />
 <#else>
-  <#assign title = theme.managed?then(theme.corporate?then("Use your Teamseed account", "Sign in to your account"), "Sign in to Platfolio")>
+  <#assign title = theme.managed?then(theme.retainedLayout?then("Use your Teamseed account", "Sign in to your account"), "Sign in to Platfolio")>
   <#assign intro = theme.managed?then("Sign in with the account " + theme.organization + " set up for you.", "Use your Platfolio account to continue to Teamseed.")>
   <#assign invalidCredentials = messagesPerField.existsError("username", "password")>
   <@theme.page title=title intro=intro displayMessage=!invalidCredentials>

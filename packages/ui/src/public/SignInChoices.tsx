@@ -1,17 +1,14 @@
 import { useRef, useState, type MouseEvent } from 'react';
 
-export function SignInChoices({ signInPath, resume, intent, endpoint, csrf, platfolio, showCaptions, fullWidth }: {
+import type { SignInChoice } from '../../../runtime/src/presentation.ts';
+
+export function SignInChoices({ signInPath, resume, intent, endpoint, csrf, choices }: {
   signInPath: string; resume?: string; intent?: { routeId: string; params: Record<string, string> }; endpoint: string;
-  csrf: string; platfolio: boolean; showCaptions: boolean; fullWidth?: boolean;
+  csrf: string; choices: SignInChoice[];
 }) {
   const key = useRef<string | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const choices = [
-    { id: 'platfolio', label: 'Continue with Platfolio', caption: 'For customers and suppliers with a Platfolio account.' },
-    { id: 'teamseed', label: 'Use your Teamseed account', caption: 'For employees and investors with an account set up by Fractal Synapse.' },
-  ].filter(({ id }) => id !== 'platfolio' || platfolio);
-
   async function continueTo(event: MouseEvent<HTMLAnchorElement>, provider: string) {
     if (!intent || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
@@ -34,12 +31,12 @@ export function SignInChoices({ signInPath, resume, intent, endpoint, csrf, plat
   }
 
   return <>
-    <div className={showCaptions || fullWidth ? 'auth-options' : 'auth-options auth-options-compact'}>{choices.map(({ id, label, caption }, index) => <div className="auth-option" key={id}>
+    <div className="auth-options">{choices.map(({ provider: id, label, helpText }, index) => <div className="auth-option" key={id}>
       <a className={`editorial-button ${index === 0 ? 'primary-action' : 'secondary-action'}`} href={`${signInPath}?${new URLSearchParams({ provider: id, ...(resume ? { continue: resume } : {}) })}`}
-        onClick={(event) => void continueTo(event, id)} aria-disabled={busy} aria-describedby={showCaptions ? `sign-in-option-${id}` : undefined}>
-        {fullWidth ? <span>{label}{' '}<span aria-hidden="true">→</span></span> : <>{label}<span aria-hidden="true">→</span></>}
+        onClick={(event) => void continueTo(event, id)} aria-disabled={busy} aria-describedby={helpText ? `sign-in-option-${id}` : undefined}>
+        {label}<span aria-hidden="true">→</span>
       </a>
-      {showCaptions && <p id={`sign-in-option-${id}`}>{caption}</p>}
+      {helpText && <p id={`sign-in-option-${id}`}>{helpText}</p>}
     </div>)}</div>
     {error && <p role="alert">{error}</p>}
   </>;

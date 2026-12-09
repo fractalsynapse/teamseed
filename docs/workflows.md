@@ -23,6 +23,12 @@ An operator with workspace-wide authority administration opens **Administration 
 
 Save from the same screen and show the recorded result and current public reader address. Retain the edits and the current saved address if saving fails. Offer a retry with the same request key when the result is unknown. When another operator has saved a newer revision, ask the operator to reload the saved settings before applying their changes. The public name appears on the next eligible workspace and sign-in read. **Done when** the operator can verify the saved settings and open the intended public library.
 
+### Set cooperative branding and sign-in options
+
+An authorized administrator opens **Organization settings → Branding**, selects a PNG, and saves the previewed slot. A concurrent change preserves the selected file and offers **Review current settings** before retry. A separate favicon takes precedence over the logo. With no wordmark, the header shows the cooperative name.
+
+An identity administrator opens **Sign-in options** to edit the page heading, labels, guidance, and order. A connection uses the credentials provisioned in Keycloak for its stable provider key. Test the exact connection before enabling it. Sign-in always offers the local account path. [Branding and sign-in design](branding-split-review.md)
+
 ### Follow a public record and return to the member portal
 
 A visitor opens the current library, a pinned edition, or a public citation. The built-in reader serves Teamseed’s published projection. With a separate website, the same relative record paths resolve on the configured public origin. The website reads the current or exact publication from Teamseed. It displays a public 404 for a hidden or withdrawn edition and a retryable unavailable state for a temporary service failure.

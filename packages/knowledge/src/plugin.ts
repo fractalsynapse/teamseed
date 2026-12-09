@@ -1,4 +1,5 @@
 import type { Context } from 'cordis';
+import type { LocalConfig } from '../../runtime/src/local-config.ts';
 import { mkdir } from 'node:fs/promises';
 import { expandPath } from '../../contracts/src/path.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
@@ -14,7 +15,7 @@ import { readableDraftReview } from './draft-review.ts';
 
 export const knowledgePlugin = {
   inject: ['teamseedOperations', 'teamseedPool', 'teamseedAuthorizeDraftReview', 'teamseedInstallation'],
-  async apply(ctx: Context) {
+  async apply(ctx: Context, config: LocalConfig) {
     const operations = ctx.teamseedOperations;
     const pool = ctx.teamseedPool;
     const directory = process.env.TEAMSEED_EXPORT_DIRECTORY ?? '.teamseed/exports';
@@ -25,7 +26,7 @@ export const knowledgePlugin = {
     const exports = createExports(pool, localArtifacts(directory), (exportId) => ({
       downloadPath: `/api/v1${expandPath(download.path, { exportId })}`,
       resourceUri: expandPath(template, { exportId }),
-    }), ctx.teamseedInstallation.fractalSynapseCompatibility);
+    }), config.knowledgeExportFilenamePrefix);
     ctx.effect(() => operations.register('createKnowledgeExport', async ({ body, header }, principal, channel) => {
       if (!principal) throw unavailableRecord();
       return exports.create(principal, (body as { documentIds?: string[] }).documentIds, String(header['Idempotency-Key']), channel);

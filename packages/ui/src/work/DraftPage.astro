@@ -22,7 +22,7 @@ const replacement = editor.proposal?.replacement;
 const savedDraft = replacement?.saved ?? editor.candidate;
 const strategy = editor.current && editor.type === 'strategy' && !replacement;
 const policy = Boolean(editor.current?.votingRules && !replacement);
-const focusedPolicy = policy && Astro.locals.fractalSynapseCompatibility === false;
+const focusedPolicy = policy && Astro.locals.retainedWorkspaceLayout === false;
 const destination = replacement ? { path: sitePath('proposals'), label: 'Proposals' } : back;
 ---
 <WorkspaceLayout title={title} displayName={account?.displayName} capabilities={account?.capabilities}>

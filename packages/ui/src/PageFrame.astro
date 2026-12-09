@@ -2,18 +2,22 @@
 import '@fontsource-variable/geist';
 import '@fontsource-variable/space-grotesk';
 import './tokens.css';
+import type { PublicWorkspaceProfile } from '../../runtime/src/installation.ts';
 import teamseedLogo from './assets/teamseed-logo.png';
 
 interface Props { title: string; teamseedIcon?: boolean }
 const { title, teamseedIcon = true } = Astro.props;
-const name = (Astro.locals as { publicProfile?: { name: string } }).publicProfile?.name ?? 'Teamseed';
+const { publicProfile } = Astro.locals as { publicProfile?: PublicWorkspaceProfile };
+const name = publicProfile?.name ?? 'Teamseed';
+const iconPath = publicProfile?.branding?.faviconPath ?? publicProfile?.branding?.logoPath;
+const icon = iconPath ? new URL(iconPath, publicProfile?.appOrigin).href : teamseedLogo.src;
 ---
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    {teamseedIcon && <link rel="icon" type="image/png" href={teamseedLogo.src} />}
+    {teamseedIcon && <link rel="icon" type="image/png" href={icon} />}
     <title>{title} · {name}</title>
   </head>
   <body>
