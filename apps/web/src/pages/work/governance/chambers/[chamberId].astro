@@ -20,7 +20,7 @@ const response = await fetchOperation(Astro.request, 'getChamber', { chamberId: 
 if (!response.ok) return Astro.rewrite('/404');
 const record: Awaited<ReturnType<typeof getChamber>> = await response.json();
 const { chamber } = record;
-const compact = (Astro.locals as WebLocals).fractalSynapseCompatibility === false;
+const compact = (Astro.locals as WebLocals).retainedWorkspaceLayout === false;
 ---
 {compact ? <WorkspaceLayout title={chamber.name} displayName={entry.account.displayName} capabilities={entry.account.capabilities} profileLayout>
   <ChamberDetail {record} compact />

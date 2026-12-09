@@ -22,7 +22,7 @@ const receipt: Awaited<ReturnType<typeof getVoteReceipt>> = await result.json();
 const ballot = entry.account.capabilities.includes('ballots:read') ? await fetchOperation(Astro.request, 'getBallot', { ballotId }) : undefined;
 const detail: Awaited<ReturnType<typeof getBallot>> | undefined = ballot?.ok ? await ballot.json() : undefined;
 const ballotPath = sitePath('ballot', { ballotId });
-const reusable = Astro.locals.fractalSynapseCompatibility === false;
+const reusable = Astro.locals.retainedWorkspaceLayout === false;
 ---
 <ProposalLayout title="Vote receipt" displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="ballots">
   <Fragment slot="header">

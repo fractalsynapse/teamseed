@@ -1,4 +1,5 @@
-import legacyEditions from '../../../fixtures/fractal-synapse-public-editions.json' with { type: 'json' };
+import { publicEditions } from '../../fixtures/public-editions.ts';
+const legacyEditions = publicEditions();
 import { publicEditionPaths } from '../../../packages/publication/src/editions.ts';
 import { assistedSetup, catalogGoals } from '../publication/catalog-goals.mjs';
 import { clearPublications, seedPublications } from '../publication/seed-publications.mjs';

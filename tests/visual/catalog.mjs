@@ -48,7 +48,7 @@ export async function readCatalog() {
 export async function readReference(file) {
   const path = resolve(file);
   const name = relative(resolve('docs'), path);
-  if (!/^(?:mockups|split-mockups)\/.+\.png$/.test(name)) throw new Error('Invalid mockup path: ' + file);
+  if (!/^(?:mockups|split-mockups|branding-split-mockups)\/.+\.png$/.test(name)) throw new Error('Invalid mockup path: ' + file);
   const png = await readFile(path);
   if (png.length < 24 || png.toString('hex', 0, 8) !== '89504e470d0a1a0a' || png.toString('ascii', 12, 16) !== 'IHDR') {
     throw new Error('Invalid mockup PNG: ' + file);

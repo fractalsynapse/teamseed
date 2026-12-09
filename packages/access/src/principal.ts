@@ -6,7 +6,6 @@ import type { Pool } from 'pg';
 import { accountMemberships } from './membership/memberships.ts';
 import { effectiveAuthority } from './authority.ts';
 import { resolveSponsoredAgent, type GrantAuthority } from './agent-grants.ts';
-import { fractalSynapseWorkspaceId } from '../../runtime/src/installation.ts';
 
 export type Principal = {
   id: string;
@@ -28,15 +27,11 @@ export const employeeFixtureId = 'employee-author';
 
 export function createSandboxPrincipals(config: LocalConfig, identity: LocalIdentity, sessions: ReturnType<typeof createBrowserSessions>, workspaceId: string, pool: Pool) {
   const accountCapabilities = ['account:read', 'account:write'];
-  const legacyAccounts = workspaceId === fractalSynapseWorkspaceId;
+  const legacyAccounts = workspaceId === config.demoWorkspaceId;
   function human(id: string): Principal | null {
     const account = legacyAccounts && Object.hasOwn(localAccounts, id) ? localAccounts[id] : undefined;
     if (!account) return null;
-    const capabilities = ['account:read', 'account:write', 'knowledge:read', 'knowledge:export', 'workspace:read', 'search:read', 'agents:manage'];
-    capabilities.push('proposals:read', 'arguments:read', 'arguments:post', 'chambers:read', 'ballots:read', 'ballots:cast', 'decisions:read', 'progress:read');
-    if (account.chamber === 'employee') capabilities.push('knowledge:draft', 'proposals:draft', 'proposals:submit', 'proposals:read_review', 'progress:update');
-    if (id === 'governance-operator') capabilities.push('membership:admin', 'authority:admin', 'identity:admin', 'proposals:review', 'arguments:moderate', 'audit:read', 'policies:read', 'policies:evaluate', 'ballots:manage', 'ballots:finalize', 'publication:manage', 'publication:withdraw', 'progress:manage');
-    return { id, kind: 'human', workspaceId, teamIds: sandboxTeamIds(account), capabilities };
+    return { id, kind: 'human', workspaceId, teamIds: sandboxTeamIds(account), capabilities: [...account.capabilities] };
   }
 
   async function resolveHuman(id: string) {
@@ -53,10 +48,10 @@ export function createSandboxPrincipals(config: LocalConfig, identity: LocalIden
       }
       return effectiveAuthority(pool, actor);
     }
-    if (localAccounts[id].chamber === 'investor') {
+    if (localAccounts[id].requireHolding) {
       const memberships = await accountMemberships(pool, principal);
-      if (!memberships.some((membership) => membership.class === 'investor' && membership.state === 'active')) {
-        const acceptedBefore = memberships.some((membership) => membership.class === 'investor' && membership.effectiveAt);
+      if (!memberships.some((membership) => membership.class === localAccounts[id].chamber && membership.state === 'active')) {
+        const acceptedBefore = memberships.some((membership) => membership.class === localAccounts[id].chamber && membership.effectiveAt);
         return { ...principal, capabilities: ['account:read', 'account:write', ...(acceptedBefore ? ['ballots:cast'] : [])] };
       }
     }
@@ -68,7 +63,7 @@ export function createSandboxPrincipals(config: LocalConfig, identity: LocalIden
     const token = await identity.serviceToken(request.headers.get('authorization'), audience);
     if (!token) return null;
     if (token.client === `teamseed-sandbox-${gateway}`) {
-      if (config.fixtureProfile !== 'fractal_synapse') return null;
+      if (!legacyAccounts) return null;
       const fixture = human(employeeFixtureId);
       if (!fixture) return null;
       return { ...fixture, capabilities: fixture.capabilities.filter((scope) => !scope.startsWith('proposals:') && !scope.startsWith('arguments:')), kind: 'agent',

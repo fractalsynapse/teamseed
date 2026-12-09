@@ -1,6 +1,6 @@
 # Design draft. Teamseed MCP catalog bound to the reviewed OpenAPI operations.
 contract: teamseed.mcp
-version: 0.22.0-draft
+version: 0.23.0-draft
 governanceRef: sitemap.yaml#/governance
 sources: [design.md, workflows.md]
 specification: {protocolVersion: '2026-07-28', tools: 'https://modelcontextprotocol.io/specification/2026-07-28/server/tools',
@@ -52,6 +52,7 @@ bindings:
     listMemberships, getMembership, decideMembership, createInvitation, listManagedInvitations,
     revokeInvitation, listRepresentations, createRepresentation, revokeRepresentation, listAuthorityGrants, createAuthorityGrant,
     revokeAuthorityGrant, listIdentityConnections, saveIdentityConnection, verifyIdentityConnection, disableIdentityConnection,
+    saveOrganizationBrandAsset, removeOrganizationBrandAsset, getSignInSettings, saveSignInSettings,
     beginIdentityRecoveryProof, listIdentityRecoveryCases, getIdentityRecoveryCase, recordIdentityRecoveryDisposition,
     listAuditEvents, listAgentGrants, createAgentGrant, revokeAgentGrant,
     listProposalDocumentOptions, listDecisionDocumentOptions, listAuthorityParticipantOptions, listRepresentativeOptions,
@@ -79,8 +80,9 @@ bindings:
     Public edition numbers are part of the public HTTP publication projections. Workspace document versions
     continue to expose their existing number. Publication preview recovery and identity settings choices are
     protected browser operations. The anonymous manifest preview and public workspace profile are public HTTP
-    reads without MCP bindings. Organization settings require a browser session and workspace-wide authority;
-    agents cannot administer the cooperative profile or reader selection. Existing knowledge export tools and
+    reads without MCP bindings. Public brand images, website links, and sign-in option copy are HTTP presentation.
+    No MCP tool or resource binds to getPublicBrandAsset. Branding writes require a verified browser session
+    and workspace-wide authority. Connection and sign-in presentation changes require identity administration. Existing knowledge export tools and
     resource URIs keep their bindings. Saved packs retain their bytes after organization settings change.
     Corporate site and inquiry handoffs use the website's browser and public HTTP surfaces. The website
     exposes no MCP endpoint. Agent authority and governance tool and resource links remain on Teamseed.

@@ -68,7 +68,7 @@ export function provisionNeutralOperator() {
 export async function enterNeutralProvider(page: Page) {
   await expect(page.getByRole('banner').getByText('Riverbend Cooperative')).toBeVisible();
   await expect(page.getByRole('link', { name: /Continue with Platfolio/ })).toHaveCount(0);
-  await page.getByRole('link', { name: 'Use your Teamseed account' }).click();
+  await page.getByRole('link', { name: 'Use your cooperative account' }).click();
   await expect(page.getByRole('heading', { name: 'Sign in to your account' })).toBeVisible();
   await expect(page.getByText('Sign in with the account Riverbend Cooperative set up for you.')).toBeVisible();
 }

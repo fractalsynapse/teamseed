@@ -8,10 +8,10 @@ import { visualEnvironment } from '../session.mjs';
 import { withReferenceTime } from '../reference-time.mjs';
 import { sql } from '../db.mjs';
 import { verify } from './screen.mjs';
-import { supplierFixture } from '../../../packages/knowledge/src/fixtures.ts';
+import { supplierFixture } from '../../fixtures/supplier-onboarding.ts';
 
 visualEnvironment();
-if (process.env.TEAMSEED_FIXTURE_PROFILE || process.env.TEAMSEED_ORGANIZATION_NAME !== 'Riverbend Cooperative') {
+if (process.env.TEAMSEED_DEMO_WORKSPACE_ID || process.env.TEAMSEED_ORGANIZATION_NAME !== 'Riverbend Cooperative') {
   throw new Error('Use the neutral visual single-stack runner for Riverbend chamber administration.');
 }
 

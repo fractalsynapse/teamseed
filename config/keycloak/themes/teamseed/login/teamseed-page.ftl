@@ -1,7 +1,7 @@
 <#import "template.ftl" as layout>
 <#assign managed = realm.name == "teamseed">
-<#assign corporate = (properties.teamseedFixtureProfile!"") == "fractal_synapse" || (properties.teamseedCorporateCompatibility!"") == "1">
-<#assign cooperative = managed && !corporate>
+<#assign retainedLayout = (properties.teamseedRetainedLayout!"") == "1">
+<#assign cooperative = managed && !retainedLayout>
 <#assign organization = realm.displayName!"Teamseed">
 <#assign signIn = properties.teamseedOrigin + "/sign-in">
 <#assign freshReset = properties.teamseedIssuer + "/login-actions/reset-credentials?client_id=teamseed-web">
@@ -12,9 +12,10 @@
       <#if mailIcon><span class="teamseed-mail" aria-hidden="true">✉</span></#if>
       ${title}
     <#elseif section == "form">
-      <div class="teamseed-provider"<#if !managed> data-platfolio<#elseif cooperative> data-cooperative</#if>>
+      <div class="teamseed-provider"<#if !managed> data-broker<#elseif cooperative> data-cooperative</#if>>
         <div class="teamseed-masthead">
-          <a class="teamseed-provider-name" href="${signIn}"><#if managed && corporate><span class="teamseed-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Teamseed<#elseif managed>${organization}<#else>Platfolio</#if></a>
+          <a class="teamseed-provider-name" href="${signIn}"<#if managed> data-cooperative-brand</#if>>${organization}</a>
+          <#if managed><script defer src="${url.resourcesPath}/js/cooperative-brand.js"></script></#if>
           <a href="${signIn}"><#if backLabel?has_content>${backLabel}<#elseif managed>Back to sign-in options<#else>Back to Teamseed</#if></a>
         </div>
         <#if intro?has_content><p class="teamseed-intro">${intro}</p></#if>

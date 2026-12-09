@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createPool } from '../../runtime/src/postgres.ts';
-import { supplierFixture } from '../../knowledge/src/fixtures.ts';
+import { supplierFixture } from '../../../tests/fixtures/supplier-onboarding.ts';
 import { searchWorkspace } from '../src/search.ts';
 import { getTeam, pageTeams } from '../src/teams.ts';
 import type { Principal } from '../../access/src/principal.ts';

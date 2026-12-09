@@ -26,6 +26,30 @@ async function readJson(request: Request): Promise<unknown> {
   catch { throw new OperationProblem(400, 'invalid_request', 'The request body must be JSON.'); }
 }
 
+async function readPng(request: Request) {
+  if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'image/png') {
+    throw new OperationProblem(415, 'invalid_request', 'Choose a PNG image.');
+  }
+  const reader = request.body?.getReader();
+  if (!reader) throw new OperationProblem(422, 'invalid_input', 'Choose a PNG image.');
+  let length = 0;
+  const chunks: Uint8Array[] = [];
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) return Buffer.concat(chunks, length);
+      length += value.byteLength;
+      if (length > 1_048_576) {
+        void reader.cancel().catch(() => {});
+        throw new OperationProblem(413, 'invalid_input', 'Choose a PNG up to 1 MiB.');
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 const decimal = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/;
 
 function decode(request: Request, path: Record<string, string>, method: ContractMethod): OperationInput & { readBody?: () => Promise<unknown> } {
@@ -45,7 +69,7 @@ function decode(request: Request, path: Record<string, string>, method: Contract
     if (value !== null) header[parameter.name] = value;
   }
 
-  return { path, query, header, readBody: request.body && method.validateBody ? () => readJson(request) : undefined,
+  return { path, query, header, readBody: method.pngBody ? () => readPng(request) : request.body && method.validateBody ? () => readJson(request) : undefined,
     browserCookie: readBrowserCookie(request.headers.get('cookie')),
     browserOrigin: request.headers.get('origin') ?? undefined };
 }
@@ -54,8 +78,16 @@ export const apiGateway = {
   inject: ['teamseedMounts', 'teamseedOperations', 'teamseedPrincipals', 'teamseedInstallation'],
   apply(ctx: Context, config: LocalConfig) {
     const app = new Hono().basePath(apiPrefix);
-    app.use('/public/workspace', noStoreRecords);
+    app.use('/public/workspace', async (context, next) => {
+      await noStoreRecords(context, next);
+      if (context.req.header('Origin') === config.issuer.origin) {
+        context.header('Access-Control-Allow-Origin', config.issuer.origin);
+      }
+      context.header('Vary', 'Origin', { append: true });
+    });
+    app.use('/public/workspace/brand/*', noStoreRecords);
     app.use('/admin/organization', noStoreRecords);
+    app.use('/admin/organization/*', noStoreRecords);
     app.use('/public/knowledge-export', noStoreRecords);
     app.use('/public/knowledge-export/preview', noStoreRecords);
     app.use('/public/records', noStoreRecords);
@@ -78,7 +110,7 @@ export const apiGateway = {
       app.on(method.method, method.path.replace(/\{([^}]+)\}/g, ':$1'), async (c) => {
         const founding = foundingOperations.has(id);
         if (founding) c.header('Cache-Control', 'private, no-store');
-        if (!founding && id !== 'createContinuation' && id !== 'getPublicWorkspaceProfile' && await ctx.teamseedInstallation.setupRequired()) {
+        if (!founding && id !== 'createContinuation' && id !== 'getPublicWorkspaceProfile' && id !== 'getPublicBrandAsset' && await ctx.teamseedInstallation.setupRequired()) {
           throw new OperationProblem(503, 'unavailable', 'This capability is unavailable.');
         }
         const principal = await ctx.teamseedPrincipals.api(c.req.raw);

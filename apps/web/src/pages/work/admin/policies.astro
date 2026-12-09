@@ -36,7 +36,7 @@ const csrf = csrfForRequest(Astro.request);
 const canEvaluate = Boolean(csrf && entry.account.capabilities.includes('policies:evaluate'));
 const canDraft = entry.account.capabilities.includes('knowledge:draft');
 const path = sitePath('admin-policies');
-const neutral = Astro.locals.fractalSynapseCompatibility === false;
+const neutral = Astro.locals.retainedWorkspaceLayout === false;
 const showTest = neutral && Astro.url.searchParams.get('test') === '1';
 if (showTest && (!current || !csrf || !canEvaluate)) return Astro.rewrite('/404');
 const organization = Astro.locals.publicProfile?.name ?? 'the cooperative';

@@ -1,4 +1,4 @@
-export const riverbendProfile = process.env.TEAMSEED_ORGANIZATION_NAME === 'Riverbend Cooperative' && !process.env.TEAMSEED_FIXTURE_PROFILE;
+export const riverbendProfile = process.env.TEAMSEED_ORGANIZATION_NAME === 'Riverbend Cooperative' && !process.env.TEAMSEED_DEMO_WORKSPACE_ID;
 
 export function riverbendProviderPair(state) {
   const root = 'docs/split-mockups/sign-in/provider';

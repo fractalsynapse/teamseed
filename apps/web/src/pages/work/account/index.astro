@@ -86,6 +86,7 @@ const memberships = [...account.memberships].sort((left, right) => membershipOrd
       </MemberRecordRows>
       <AccountLinks client:load methods={account.identities} sessionIdentityId={account.sessionIdentityId} displayName={account.displayName} linkEndpoint={apiEndpoint('beginIdentityLink')} unlinkEndpoints={unlinkEndpoints}
         csrf={csrf} result={result} conflict={conflict} recoveryPath={accountRecovery} protectedView={protectedView}
+        availableProviders={Astro.locals.publicProfile.signInOptions?.map(({ provider }) => provider)}
         protectionPath={solePlatfolio ? `${sitePath('account')}?sign-in=protected` : undefined} editable={account.capabilities.includes('account:write')} />
     </div>
     {!protectedView && account.identityRecoveries?.length > 0 && <section class="recovery-panel account-recovery-panel" aria-label="Identity recovery">
@@ -95,7 +96,7 @@ const memberships = [...account.memberships].sort((left, right) => membershipOrd
         <strong>{recoveryStates[recovery.state]}</strong>
         {recovery.state === 'proof_required' && !recovery.proofRequired && <p>Your proof is recorded.</p>}
         {recovery.proofRequired && <RecordCommand client:load endpoint={expandPath(apiEndpoint('beginIdentityRecoveryProof'), { recoveryId: recovery.id })}
-          csrf={csrf} actions={account.identities.map(({ provider }) => ({ label: `Verify ${providerLabels[provider]}`, input: { provider } }))} />}
+          csrf={csrf} actions={account.identities.map(({ provider }) => ({ label: `Verify ${providerLabels[provider] ?? provider}`, input: { provider } }))} />}
       </li>)}</ul>
     </section>}
     <section id="notice-preferences" class="preferences" aria-labelledby="notice-preferences-title">

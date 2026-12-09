@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Teamseed product API
-  version: 0.22.0-draft
+  version: 0.23.0-draft
   summary: Target contract for public knowledge, cooperative governance, and scoped work
   description: >-
     Design draft for joint review. Teamseed is greenfield. The contract is a proposed implementation target, pending
@@ -345,14 +345,15 @@ paths:
   /public/workspace:
     get:
       operationId: getPublicWorkspaceProfile
-      summary: Read the public cooperative name and configured reader location
+      summary: Read the public cooperative name, branding, and configured reader location
       description: >-
-        Return only the public profile of the active installation. Join published record paths to
-        publicRecordOrigin for citations, links, and reader handoff. Use appOrigin for Teamseed workspace
-        and authentication entry. These origins come from the installation and are independent of request headers.
-        In Fractal Synapse compatibility with the external reader selected, publicRecordOrigin also resolves the
-        fixed corporate home, account-access inquiry and investor information links in the sitemap. The website
-        owns those pages and their own inquiry intake. The profile does not provide authentication authority.
+        Return only the public profile of the active installation. Join published records and any returned
+        websiteLinks to publicRecordOrigin. Return websiteLinks only in external reader mode. Use appOrigin
+        for Teamseed workspace and authentication entry and to resolve each returned branding asset path,
+        including when the public reader is external. Omit absent images and links. When returned, signInOptions
+        contains the local choice plus only verified enabled external providers in the configured display order.
+        Never expose filesystem paths, unpublished assets, credentials, issuers, or test details through signInOptions.
+        The profile does not provide authentication authority.
       tags: [Public]
       security: []
       x-phase: knowledge
@@ -363,6 +364,35 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/PublicWorkspaceProfile'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /public/workspace/brand/{asset}/{digest}:
+    get:
+      operationId: getPublicBrandAsset
+      summary: Read a configured public cooperative image
+      description: >-
+        Serve only the verified PNG for the requested slot and current SHA-256 digest of the installation.
+        A missing slot, mismatched digest, or replaced image returns 404. Never fetch an external URL and
+        never open a path supplied by the caller. A successful response has immutable bytes for that URL.
+      tags: [Public]
+      security: []
+      x-phase: knowledge
+      x-policy: {actor: public, scope: public, capability: 'public:read', effect: read}
+      parameters:
+      - {name: asset, in: path, required: true, schema: {type: string, enum: [logo, wordmark, favicon]}}
+      - {name: digest, in: path, required: true, schema: {type: string, pattern: '^[0-9a-f]{64}$'}}
+      responses:
+        '200':
+          description: Current verified image
+          headers:
+            Cache-Control:
+              required: true
+              schema: {type: string, const: 'public, max-age=31536000, immutable'}
+          content:
+            image/png:
+              schema: {type: string, format: binary}
+        '400': {$ref: '#/components/responses/Invalid'}
         '404': {$ref: '#/components/responses/Hidden'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/Unavailable'}
@@ -1982,6 +2012,9 @@ paths:
     get:
       operationId: listChambers
       summary: List visible chambers and the actor’s memberships
+      description: >-
+        For active chambers, use the saved display order when present, then saved name and stable key for the
+        rest. Display order is presentation metadata and does not determine rights, ballot order, or weight.
       tags: [Governance]
       security:
       - {BrowserSession: []}
@@ -2987,7 +3020,7 @@ paths:
   /admin/organization:
     get:
       operationId: getOrganizationSettings
-      summary: Read the saved cooperative settings and available reader origins
+      summary: Read the saved cooperative settings, effective branding, and available reader origins
       tags: [Administration]
       security:
       - {BrowserSession: []}
@@ -3012,7 +3045,8 @@ paths:
         request-bound CSRF proof. Store the normalized name and reader mode with the revision, actor, audit event,
         and successful idempotency receipt in one transaction. A retry reuses the recorded result after rechecking
         authority. Return 409 on a stale revision. Reject external mode when no distinct external origin is configured.
-        The installation supplies both origins. The request cannot set them.
+        The installation supplies both origins and website links. Brand images have separate upload and removal
+        operations. The request cannot set any of these fields.
       tags: [Administration]
       security:
       - {BrowserSession: []}
@@ -3862,10 +3896,141 @@ paths:
         '422': {$ref: '#/components/responses/Validation'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/organization/branding/{asset}:
+    parameters:
+    - {name: asset, in: path, required: true, schema: {type: string, enum: [logo, wordmark, favicon]}}
+    - {name: expectedRevision, in: query, required: true, schema: {$ref: '#/components/schemas/Revision'}}
+    put:
+      operationId: saveOrganizationBrandAsset
+      summary: Upload or replace a cooperative brand image
+      description: >-
+        Require a verified browser session with workspace-wide authority:admin and request-bound CSRF proof.
+        Accept at most 1048576 request bytes and a single decodable PNG no larger than 2048 pixels on either axis.
+        Normalize to a static PNG without ancillary metadata. Commit the bytes, digest, organization revision,
+        audit record, and idempotency receipt atomically. Reuse a receipt only for the same slot, expected revision,
+        and submitted bytes after rechecking authority. Keep the previous image on validation or revision failure.
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: workspace, capability: 'authority:admin', effect: write}
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          image/png:
+            schema: {type: string, format: binary}
+      responses:
+        '200':
+          description: Current saved cooperative profile and revision
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrganizationSettings'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {description: PNG request exceeds 1048576 bytes}
+        '415': {description: Upload must use image/png}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    delete:
+      operationId: removeOrganizationBrandAsset
+      summary: Remove cooperative artwork and show the applicable fallback
+      description: >-
+        Require the same authority, proof and expected organization revision as upload. Commit the slot removal,
+        organization revision, audit record and successful idempotency receipt together. Recheck authority on
+        retry. Removing an already absent slot at the current revision returns the current profile.
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: workspace, capability: 'authority:admin', effect: write}
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      responses:
+        '200':
+          description: Current saved cooperative profile and revision
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrganizationSettings'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/organization/sign-in:
+    get:
+      operationId: getSignInSettings
+      summary: Read the saved sign-in heading, option presentation, and revision
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: identity, capability: 'identity:admin', effect: read}
+      responses:
+        '200':
+          description: Saved copy and order, including choices that are not currently public
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SignInSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    put:
+      operationId: saveSignInSettings
+      summary: Save the sign-in heading, button labels, help text, and order
+      description: >-
+        Accept at most one entry per provisioned provider key and at most one entry for the local choice. The list order
+        is display order. Unlisted choices use defaults and follow listed choices in stable key order, with
+        local sign-in first among the unlisted choices. Always offer local sign-in. External choices appear
+        only after a successful test and enablement. Save against the presentation revision with request-bound
+        proof and transactional idempotency. An omitted heading restores the default Sign in heading. Editing
+        copy or order leaves verified connection revisions alone.
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: identity, capability: 'identity:admin', effect: write}
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SignInSettingsInput'}
+      responses:
+        '200':
+          description: Saved presentation
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SignInSettings'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /admin/identity-connections:
     get:
       operationId: listIdentityConnections
-      summary: Read identity connection status and verification evidence
+      summary: Read provisioned identity connections, status, and verification evidence
+      description: >-
+        List external OIDC connections registered for this installation, including those awaiting configuration.
+        Provider keys and connection IDs are deployment-owned and stable. Local Teamseed sign-in has no
+        editable broker credential and remains available.
       tags: [Administration]
       security:
       - {BrowserSession: []}
@@ -3920,8 +4085,9 @@ paths:
       operationId: saveIdentityConnection
       summary: Configure the preprovisioned broker connection
       description: >-
-        Use an approved issuer and resolve an already provisioned opaque credential reference in the deployment
-        custody boundary. Return no secret. An unverified connection does not appear as a sign-in option.
+        For the named provisioned OIDC connection, use its approved issuer and resolve an existing opaque
+        credential reference in the deployment custody boundary. Return no secret. A changed connection
+        configuration requires a new test and enablement. An unverified connection does not appear on sign-in.
       tags: [Administration]
       security:
       - {BrowserSession: []}
@@ -4620,7 +4786,34 @@ components:
     VoteChoice: {type: string, enum: [approve, reject, abstain]}
     ArgumentPosition: {type: string, enum: [support, oppose]}
     MembershipState: {type: string, enum: [pending, active, declined, revoked]}
-    SignInProvider: {type: string, enum: [teamseed, platfolio]}
+    SignInProvider:
+      type: string
+      pattern: '^[a-z][a-z0-9_-]{0,63}$'
+      description: Stable configured identity provider key. teamseed is reserved for bundled sign-in and the existing platfolio key is preserved.
+    SignInOption:
+      type: object
+      additionalProperties: false
+      required: [provider, label]
+      properties:
+        provider: {$ref: '#/components/schemas/SignInProvider'}
+        label: {type: string, minLength: 1, maxLength: 80}
+        helpText: {type: string, minLength: 1, maxLength: 240}
+    SignInSettings:
+      type: object
+      additionalProperties: false
+      required: [choices, revision]
+      properties:
+        heading: {type: string, minLength: 1, maxLength: 80}
+        choices: {type: array, items: {$ref: '#/components/schemas/SignInOption'}}
+        revision: {$ref: '#/components/schemas/Revision'}
+    SignInSettingsInput:
+      type: object
+      additionalProperties: false
+      required: [choices, expectedRevision]
+      properties:
+        heading: {type: string, minLength: 1, maxLength: 80}
+        choices: {type: array, items: {$ref: '#/components/schemas/SignInOption'}}
+        expectedRevision: {$ref: '#/components/schemas/Revision'}
     Capability: {type: string, maxLength: 96, pattern: '^[a-z][a-z_]*:[a-z][a-z_]*$'}
     DeliveryPhase: {type: string, enum: [knowledge, deliberation, governance, progress, administration]}
     GrantScope: {type: string, enum: ['knowledge:read', 'knowledge:draft', 'knowledge:export', 'proposals:read', 'proposals:draft',
@@ -4730,6 +4923,27 @@ components:
         appOrigin: {$ref: '#/components/schemas/DeploymentOrigin'}
         publicReaderMode: {$ref: '#/components/schemas/PublicReaderMode'}
         publicRecordOrigin: {$ref: '#/components/schemas/DeploymentOrigin'}
+        branding: {$ref: '#/components/schemas/PublicBranding'}
+        websiteLinks: {$ref: '#/components/schemas/PublicWebsiteLinks'}
+        signInHeading: {type: string, minLength: 1, maxLength: 80}
+        signInOptions: {type: array, minItems: 1, items: {$ref: '#/components/schemas/SignInOption'}}
+    PublicBranding:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        logoPath: {type: string, pattern: '^/api/v1/public/workspace/brand/logo/[0-9a-f]{64}$'}
+        wordmarkPath: {type: string, pattern: '^/api/v1/public/workspace/brand/wordmark/[0-9a-f]{64}$'}
+        faviconPath: {type: string, pattern: '^/api/v1/public/workspace/brand/favicon/[0-9a-f]{64}$'}
+    PublicWebsiteLinks:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: Browser destinations configured by the deployment operator and verified to resolve on publicRecordOrigin.
+      properties:
+        homePath: {$ref: '#/components/schemas/SitePath'}
+        accountAccessPath: {$ref: '#/components/schemas/SitePath'}
+        investorInformationPath: {$ref: '#/components/schemas/SitePath'}
     OrganizationSettings:
       type: object
       additionalProperties: false
@@ -5244,7 +5458,7 @@ components:
       properties:
         expiresAt: {$ref: '#/components/schemas/Timestamp'}
         nextPath: {$ref: '#/components/schemas/SitePath'}
-      description: First-party browser route for proof of account control
+      description: First-party browser route for proof of account control using a configured provider key
     Invitation:
       type: object
       additionalProperties: false
@@ -6897,7 +7111,7 @@ components:
         provider: {$ref: '#/components/schemas/SignInProvider'}
         issuer: {$ref: '#/components/schemas/ResourceUri'}
         clientId: {$ref: '#/components/schemas/ShortText'}
-        state: {type: string, enum: [configured, verified, failed, disabled]}
+        state: {type: string, enum: [unconfigured, configured, verified, failed, disabled]}
         checkedAt: {anyOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]}
         revision: {$ref: '#/components/schemas/Revision'}
     IdentityConnectionPage:

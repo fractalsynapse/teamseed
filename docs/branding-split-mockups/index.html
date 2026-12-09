@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Teamseed branding review</title>
+<link rel="stylesheet" href="../../packages/ui/src/tokens.css">
+<style>
+  @font-face { font-family: 'Geist Variable'; src: url('../../config/keycloak/themes/teamseed/login/resources/fonts/geist.woff2'); font-weight: 100 900; }
+  @font-face { font-family: 'Space Grotesk Variable'; src: url('../../config/keycloak/themes/teamseed/login/resources/fonts/space-grotesk.woff2'); font-weight: 300 700; }
+  body { font-size: 15px; }
+  h1, h2 { margin: 0 0 12px; letter-spacing: -.035em; }
+  h2 { font-size: 28px; }
+  p { line-height: 1.53; color: var(--secondary); margin: 0 0 16px; }
+  button, input { font: inherit; }
+  input[type=radio] { accent-color: var(--primary); }
+  button { border: 0; cursor: pointer; font-weight: 650; }
+  .logo { display: inline-grid; flex-shrink: 0; place-items: center; width: 32px; height: 32px; border-radius: 7px; background: var(--primary); color: var(--surface); font: 700 19px var(--heading-font); }
+  .wordmark { display: inline-flex; align-items: center; gap: 10px; color: var(--text); font: 700 25px var(--heading-font); letter-spacing: -.035em; text-decoration: none; }
+  .auth-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--divider); width: min(calc(100% - 112px), 1280px); margin: 0 auto; min-height: 70px; }
+  .auth-header a:last-child { font-size: 14px; font-weight: 650; white-space: nowrap; }
+  .auth-panel { width: min(498px, calc(100% - 36px)); margin: 61px auto; }
+  .auth-panel h1 { margin: 0; font-size: 43px; font-weight: 650; letter-spacing: -.038em; }
+  .auth-panel > p { margin: 13px 0 22px; }
+  .auth-panel .sign-in-copy { margin-bottom: 24px; }
+  .auth-panel footer { font-size: 13px; line-height: 1.55; }
+  .auth-panel .primary-action { display: flex; width: 100%; margin: 20px 0; }
+  .auth-panel footer, .metadata { border-top: 1px solid var(--divider); padding-top: 12px; font-weight: 650; }
+  .provider-label { display: block; font-weight: 650; margin-top: 14px; }
+  .card { background: var(--surface); border: 1px solid var(--divider); border-radius: 9px; padding: 22px; }
+  .auth-panel.card { padding: 33px 35px 30px; border-radius: 10px; line-height: 1.55; }
+  .work-header, .workspace-brand, .utilities { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .work-header { min-height: 64px; justify-content: space-between; padding: 8px 26px; background: var(--surface); border-bottom: 1px solid var(--divider); }
+  .work-header a { text-decoration: none; color: var(--text); font-weight: 650; }
+  .work-header a.primary-action { color: var(--on-primary); }
+  .product { display: flex; align-items: center; gap: 8px; font-size: 18px; }
+  .product-mark { width: 24px; height: 24px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; }
+  .product-mark i { border-radius: 80% 80% 30% 80%; background: var(--primary); }
+  .cooperative { display: flex; align-items: center; gap: 8px; font-size: 18px; }
+  .wordmark.image { width: min(234px, 55vw); flex: none; }
+  .wordmark.image img { display: block; width: 100%; height: auto; }
+  .auth-header .wordmark.image { width: min(267px, 56vw + 40px); }
+  .auth-header .wordmark.image img { max-width: none; mix-blend-mode: multiply; filter: brightness(.74) contrast(3.7); }
+  .settings select { font: inherit; }
+  .settings-tabs { display: flex; gap: 22px; margin: 18px 0 12px; border-bottom: 1px solid var(--divider); }
+  .settings-tabs a { padding: 11px 0; color: var(--secondary); font-weight: 650; text-decoration: none; }
+  .settings-tabs [aria-current] { color: var(--primary); border-bottom: 2px solid var(--primary); }
+  .slot { padding: 10px 0; border-top: 1px solid var(--divider); }
+  .slot .sample { display: inline-flex; gap: 8px; align-items: center; margin: 6px 0; }
+  .slot-actions a.secondary { text-decoration: none; }
+  .slot-actions { margin-top: 5px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  .secondary { border: 1px solid var(--control-border); background: var(--surface); color: var(--primary); border-radius: 6px; padding: 0 12px; min-height: 44px; }
+  .sign-in-cards { display: grid; gap: 12px; }
+  .sign-in-choice { display: flex; gap: 12px; align-items: baseline; justify-content: space-between; }
+  .badge { font-size: 13px; background: var(--positive-tint); color: var(--primary); border-radius: 5px; font-weight: 650; padding: 4px 8px; }
+  .sign-in-choice-row + .sign-in-choice-row { margin-top: 16px; }
+  .sign-in-option { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px;
+    min-height: 44px; padding: 0 17px; border-radius: 6px; color: var(--primary); border: 1px solid var(--primary);
+    font-size: 14px; font-weight: 650; text-decoration: none; }
+  .sign-in-option.filled { background: var(--primary); color: var(--on-primary); }
+  .sign-in-copy p { margin: 6px 0 0; font-size: 13px; }
+  .preview .slot p { font-size: 14px; }
+  .preview .slot h3 { margin: 0; font-size: 16px; }
+  .form-preview { margin-bottom: 14px; }
+  .pending-image { border-radius: 6px; padding: 8px; background: var(--subtle); font-size: 14px; }
+  @media (max-width: 420px) {
+    .work-header .wordmark img, .auth-header .wordmark img { max-width: 190px; }
+    .work-header .cooperative { font-size: 16px; }
+  }
+  .cooperative .logo { width: 24px; height: 24px; font-size: 15px; }
+  .initials { display: inline-grid; border-radius: 50%; background: var(--positive-tint); width: 30px; height: 30px; place-items: center; font-size: 12px; font-weight: 650; }
+  .mobile-menu { display: none; }
+  .work-grid { display: grid; grid-template-columns: 214px 1fr; min-height: calc(100vh - 64px); }
+  .sidebar { background: var(--subtle); border-right: 1px solid var(--divider); padding: 24px 16px; }
+  .sidebar a { display: block; padding: 12px; text-decoration: none; font-weight: 650; color: var(--text); margin-bottom: 4px; }
+  .sidebar a[aria-current] { border-radius: 6px; color: var(--primary); background: var(--positive-tint); }
+  .work-main { padding: 42px; }
+  .work-main h1 { margin: 24px 0 10px; font-size: clamp(34px, 4.3vw, 60px); }
+  .settings { display: grid; grid-template-columns: 1.53fr 1fr; align-items: start; gap: 16px; margin-top: 20px; }
+  .settings label { display: block; font-weight: 650; }
+  .text { margin: 6px 0 16px; padding: 10px 12px; width: 100%; min-height: 44px; border-radius: 6px; color: var(--text); background: var(--surface); border: 1px solid var(--control-border); }
+  .reader { margin: 8px 0; padding: 12px; border: 1px solid var(--divider); border-radius: 6px; }
+  .reader:has(:checked) { background: var(--positive-tint); border-color: var(--primary); }
+  .reader small, .metadata small { display: block; color: var(--secondary); margin: 4px 0 0 23px; font-weight: 400; }
+  .metadata small { margin-left: 0; }
+  .save { margin-top: 10px; }
+  .preview { margin-top: 0; }
+  .preview p { margin-bottom: 0; }
+  .brand-rows { display: grid; gap: 12px; margin: 14px 0; }
+  .brand-rows div { display: flex; align-items: center; gap: 10px; min-height: 34px; }
+  .brand-rows .mini { width: 20px; height: 20px; border-radius: 4px; font-size: 13px; }
+  .tasks { display: grid; gap: 12px; margin-top: 20px; max-width: 640px; }
+  @media (max-width: 740px) {
+    .auth-header { width: calc(100% - 32px); flex-wrap: wrap; min-height: 64px; padding: 6px 0; gap: 6px 11px; }
+    .auth-header .wordmark.image { width: clamp(180px, 58vw, 236px); }
+    .wordmark { font-size: 20px; }
+    .auth-panel.card { padding: 24px 22px; margin: 34px auto; }
+    .auth-panel h1 { font-size: 36px; }
+    .work-header { padding: 8px 16px; gap: 8px; }
+    .workspace-brand, .utilities { gap: 8px; }
+    .work-header .desktop, .sidebar { display: none; }
+    .mobile-menu { display: inline-flex; align-items: center; min-height: 44px; }
+    .work-grid, .settings { grid-template-columns: 1fr; }
+    .work-main { padding: 22px 16px; }
+    .settings .card { padding: 16px; }
+  }
+</style>
+<body>
+<script>
+  const mode = new URLSearchParams(location.search).get('view') ?? 'sign-in';
+  const custom = !['admin-default','sign-in-default'].includes(mode);
+  const fractal = ['sign-in', 'provider', 'admin-sign-in', 'admin-connection'].includes(mode);
+  const name = fractal ? 'Fractal Synapse' : 'Riverbend Cooperative';
+  const logo = '<span class="logo" aria-hidden="true">R</span>';
+  const mark = fractal
+    ? '<img src="../../../fractalsynapse-website/docs/mockups/assets/fractalsynapse-wordmark.png" alt="">'
+    : `${custom ? logo : ''}<span>${name}</span>`;
+  const publicDestination = fractal ? 'http://127.0.0.1:4322/' : '/record';
+  const wordmark = `<a class="wordmark ${fractal ? 'image' : ''}" aria-label="${name}" href="${publicDestination}">${mark}</a>`;
+  const heading = fractal ? 'Sign in to Teamseed' : 'Sign in';
+  const choices = fractal ? [
+    { provider: 'Platfolio', label: 'Continue with Platfolio', help: 'For customers and suppliers with a Platfolio account.', status: 'Verified' },
+    { provider: 'Local account', label: 'Use your Teamseed account', help: 'For employees and investors with an account set up by Fractal Synapse.', status: 'Available' },
+  ] : [{ provider: 'Local account', label: 'Use your cooperative account', status: 'Available' }];
+  const publicOptions = () => `<div class="sign-in-copy">${choices.map((choice,index) =>
+    `<div class="sign-in-choice-row"><a class="sign-in-option ${index === 0 ? 'filled' : ''}" href="/sign-in">
+    ${choice.label}<span aria-hidden="true">→</span></a>${choice.help ? `<p>${choice.help}</p>` : ''}</div>`).join('')}</div>`;
+  function settingsHeader(active) {
+    return `<a href="/work/admin">← Administration</a><h1>Organization settings</h1>
+      <p>Manage your cooperative’s identity, sign-in, and public reader.</p>
+      <nav class="settings-tabs" aria-label="Organization settings">
+        <a href="?view=profile" ${active === 'profile' ? 'aria-current="page"' : ''}>Profile</a>
+        <a href="?view=admin-custom" ${active === 'branding' ? 'aria-current="page"' : ''}>Branding</a>
+        <a href="?view=admin-sign-in" ${active === 'sign-in' ? 'aria-current="page"' : ''}>Sign-in options</a></nav>`;
+  }
+  function signInSettings() {
+    return `${settingsHeader('sign-in')}<div class="settings"><form class="sign-in-cards">
+      <section class="card"><label>Sign-in heading<input class="text" value="${heading}"></label></section>
+      ${choices.map(choice => `<section class="card">
+        <div class="sign-in-choice"><h2>${choice.provider}</h2><span class="badge">${choice.status}</span></div>
+        <label>Button label<input class="text" value="${choice.label}"></label>
+        <label>Help text<input class="text" value="${choice.help}"></label>
+        ${choice.provider === 'Platfolio' ? '<div class="slot-actions"><a class="secondary primary-action" href="?view=admin-connection">Edit connection</a><button type="button" class="secondary">Test sign-in</button><a href="#disable">Disable</a></div>' : ''}
+        <div class="slot-actions"><button type="button" class="secondary">${choice.provider === 'Platfolio' ? 'Move down' : 'Move up'}</button></div>
+      </section>`).join('')}
+      <div><button type="button" class="primary-action">Save sign-in options</button></div>
+    </form><section class="card form-preview"><h2>Sign-in preview</h2><p><strong>${heading}</strong></p>${publicOptions()}</section></div>`;
+  }
+  function branding() {
+    const slot = (label, sample, note, pending = false) => `<div class="slot">
+      <h3>${label}</h3><div class="sample">${sample || note}</div>
+      ${pending ? '<p class="pending-image">Selected file: riverbend-logo.png</p>' : ''}
+      <div class="slot-actions">
+        <button type="button" class="secondary">${pending ? 'Choose another PNG' : sample ? 'Replace' : 'Choose PNG'}</button>
+        ${pending ? '<button type="button" class="primary-action">Save image</button><a href="?view=admin-custom">Cancel</a>' :
+          sample ? '<a href="#remove">Remove</a>' : ''}
+      </div></div>`;
+    return `<section class="card preview"><h2>Branding</h2>
+      <p>PNG up to 1 MiB and 2048 pixels per side.</p>
+      ${slot('Logo', custom ? logo : '', 'Optional', custom)}
+      ${slot('Wordmark', custom ? wordmark : '', 'Uses the cooperative name')}
+      ${slot('Favicon', '', custom ? 'Uses the logo' : 'Uses the default icon')}
+      </section>`;
+  }
+  function authPage() {
+    const provider = mode === 'provider';
+    return `<header class="auth-header">${wordmark}<a href="${provider ? '/sign-in' : publicDestination}">${provider ? 'Back to sign-in options' : fractal ? 'Public site' : 'Public library'}</a></header>
+      <main class="card auth-panel">
+      ${provider ? `<h1>Sign in</h1><form><label class="provider-label">Username or email<input class="text" autocomplete="username"></label>
+        <label class="provider-label">Password<input type="password" class="text" autocomplete="current-password"></label><button type="button" class="primary-action">Sign in</button></form>
+        <footer><a href="/sign-in/recovery">Forgot password?</a></footer>`
+      : `<h1>${heading}</h1><p>Access the cooperative’s documents, proposals, and decisions.</p>
+        ${publicOptions()}<footer><a href="/sign-in/recovery">Trouble signing in?</a></footer>`}
+      </main>`;
+  }
+  function editConnection() {
+    return `${settingsHeader('sign-in')}<div class="settings">
+      <section class="card"><h2>Edit Platfolio connection</h2>
+        <p>Choose the settings provisioned for this connection.</p>
+        <label>Issuer<select class="text"><option>Platfolio</option></select></label>
+        <label>Client<select class="text"><option>Fractal Synapse member portal</option></select></label>
+        <label>Credential<select class="text"><option>Provisioned broker credential</option></select></label>
+        <div class="slot-actions"><button class="primary-action">Save connection</button><a href="?view=admin-sign-in">Cancel</a></div>
+      </section>
+      <section class="card"><h2>Current connection</h2>
+        <p><span class="badge">Verified</span></p><p>Changing connection settings requires a new test before sign-in is available through Platfolio.</p>
+      </section></div>`;
+  }
+  function brandingSettings() {
+    return `${settingsHeader('branding')}<div class="settings">
+      ${branding()}<section class="card"><h2>Header preview</h2><p>${wordmark}</p>
+        <p>Favicon: ${custom ? 'uses the logo' : 'uses the default icon'}</p></section></div>`;
+  }
+  function admin() {
+    return `${settingsHeader('profile')}<div class="settings">
+        <section class="card"><h2>Cooperative profile</h2><label>Cooperative name<input class="text" value="${name}"></label>
+          <strong>Public reader</strong>
+          <label class="reader"><input type="radio" name="reader" checked> Use Teamseed<small>http://127.0.0.1:4321/record</small></label>
+          <label class="reader"><input type="radio" name="reader"> Use your website<small>http://127.0.0.1:4322/record</small></label>
+          <button type="button" class="primary-action save">Save settings</button>
+        </section>
+        <div><section class="card"><h2>Public addresses</h2>
+          <p class="metadata">Teamseed<small>http://127.0.0.1:4321</small></p>
+          <p class="metadata">Current reader<small>http://127.0.0.1:4321/record</small></p>
+          <a href="/record">Open public library →</a></section>
+          </div>
+      </div>`;
+  }
+  function workspace() {
+    const home = mode === 'workspace';
+    const navigation = ['Home', 'Knowledge', 'Governance', 'Progress', 'Administration', 'Public site'];
+    return `<header class="work-header"><div class="workspace-brand">
+      <a class="wordmark cooperative ${fractal ? 'image' : ''}" aria-label="${name}" href="/work">${mark}</a></div>
+      <nav class="utilities"><a class="desktop" href="/work/search">Search</a><a class="desktop" href="/work/account/notices">Notices</a>
+      <a aria-label="Account for Jordan Rivera" href="/work/account"><span class="initials">JR</span> <span class="desktop">Jordan Rivera</span></a>
+      <a href="/work/knowledge" class="primary-action desktop">Export</a><a class="mobile-menu" href="/work">Menu</a></nav></header>
+      <div class="work-grid"><nav class="sidebar" aria-label="Workspace navigation">${navigation.map((label, index) => `<a ${index === (home ? 0 : 4) ? 'aria-current="page"' : ''} href="/work">${label}</a>`).join('')}</nav>
+      <main class="work-main">${home ? `<h1>Work Home</h1><div class="tasks">
+        <section class="card"><h2>Knowledge</h2><p>Find approved documents and follow the decisions that put them in force.</p><a href="/work/knowledge">Browse Knowledge →</a></section>
+        <section class="card"><h2>Governance</h2><p>Review proposals, ballots, and recent decisions.</p><a href="/work/governance">Open Governance →</a></section></div>` : mode === 'admin-sign-in' ? signInSettings() : mode === 'admin-connection' ? editConnection() : mode === 'profile' ? admin() : brandingSettings()}</main></div>`;
+  }
+  document.body.innerHTML = ['sign-in', 'sign-in-default', 'provider'].includes(mode) ? authPage() : workspace();
+</script>
+</body>
+</html>

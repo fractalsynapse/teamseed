@@ -22,7 +22,7 @@ if (!response.ok) return Astro.rewrite('/404');
 const page: Awaited<ReturnType<typeof listInvitations>> = await response.json();
 const { account } = entry;
 const limited = !account.capabilities.includes('workspace:read');
-const generic = Astro.locals.fractalSynapseCompatibility === false;
+const generic = Astro.locals.retainedWorkspaceLayout === false;
 const states = {
   pending: { label: 'Ready to accept', tone: 'attention' },
   accepted: { label: 'Accepted', tone: 'positive' },

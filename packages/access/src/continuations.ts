@@ -3,7 +3,7 @@ import type { Pool } from 'pg';
 import { inTransaction } from '../../runtime/src/postgres.ts';
 
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
-type Intent = { state: string; verifier: string; nonce: string; destination: string; provider: 'teamseed' | 'platfolio';
+type Intent = { state: string; verifier: string; nonce: string; destination: string; provider: string;
   linkParticipantId?: string; linkSessionProof?: string; afterProviderLogout?: boolean;
   connectionCheckId?: string; connectionCheckRevision?: number; recoveryId?: string };
 

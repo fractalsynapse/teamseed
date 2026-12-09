@@ -5,14 +5,15 @@ import { chromium, expect } from '@playwright/test';
 import { origin } from './live-clients.ts';
 import { completeNeutralSignIn, enterNeutralProvider, provisionNeutralOperator } from './neutral-fixture.ts';
 
-const neutral = process.env.TEAMSEED_ORGANIZATION_NAME === 'Riverbend Cooperative' && !process.env.TEAMSEED_FIXTURE_PROFILE;
+const neutral = process.env.TEAMSEED_ORGANIZATION_NAME === 'Riverbend Cooperative' && !process.env.TEAMSEED_DEMO_WORKSPACE_ID;
 const get = (path: string) => fetch(new URL(path, origin), { redirect: 'manual' });
 
 test('a fresh installation has its own profile and reader with corporate fixtures disabled', { skip: !neutral }, async () => {
   const response = await get('/api/v1/public/workspace');
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { name: 'Riverbend Cooperative', appOrigin: origin.origin,
-    publicReaderMode: 'built_in', publicRecordOrigin: origin.origin });
+    publicReaderMode: 'built_in', publicRecordOrigin: origin.origin,
+    signInOptions: [{ provider: 'teamseed', label: 'Use your cooperative account' }] });
   const home = await get('/');
   assert.ok([302, 303, 307].includes(home.status));
   assert.equal(home.headers.get('location'), '/sign-in');

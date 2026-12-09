@@ -15,6 +15,3 @@ docs/*
 !docs/mcp.yaml
 !docs/openapi.yaml
 !docs/sitemap.yaml
-!docs/mockups/
-docs/mockups/*
-!docs/mockups/assets/

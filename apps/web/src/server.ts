@@ -10,7 +10,7 @@ import { readPublicProfile, type PublicWorkspaceProfile } from '../../../package
 
 type NodeHandler = (request: IncomingMessage, response: ServerResponse) => void | Promise<void>;
 export type WebLocals = { mcpEndpoint: string; platfolioSignIn?: boolean; teamseedPasswordReset?: string;
-  publicProfile: PublicWorkspaceProfile; fractalSynapseCompatibility: boolean; corporateSiteOrigin?: string };
+  publicProfile: PublicWorkspaceProfile; retainedWorkspaceLayout: boolean; wordmarkTreatment?: { brightness: number; contrast: number } };
 type AstroHandler = (request: IncomingMessage, response: ServerResponse, next?: undefined, locals?: WebLocals) => Promise<void>;
 
 declare module 'cordis' {
@@ -29,7 +29,7 @@ export const webGateway = {
     const passwordReset = new URL(`${config.issuer.pathname}/login-actions/reset-credentials`, config.issuer);
     passwordReset.searchParams.set('client_id', 'teamseed-web');
 
-    const { fractalSynapseCompatibility } = ctx.teamseedInstallation;
+    const { retainedWorkspaceLayout } = ctx.teamseedInstallation;
     async function render(request: IncomingMessage, response: ServerResponse) {
       const path = new URL(request.url ?? '/', config.origin).pathname;
       if ((path === '/' || path === '/work' || path.startsWith('/work/')) && await ctx.teamseedInstallation.setupRequired()) {
@@ -38,11 +38,13 @@ export const webGateway = {
       }
       const showProvider = path === sitePath('sign-in') || path === sitePath('account-recovery');
       const publicProfile = await readPublicProfile(ctx.teamseedPool, config);
-      const corporateSiteOrigin = fractalSynapseCompatibility && publicProfile.publicReaderMode === 'external'
-        ? publicProfile.publicRecordOrigin : undefined;
-      const locals: WebLocals = { mcpEndpoint, publicProfile, fractalSynapseCompatibility, corporateSiteOrigin };
-      if (showProvider || (!fractalSynapseCompatibility && path === sitePath('membership-request'))) {
-        locals.platfolioSignIn = await brokerAvailable(ctx.teamseedPool, config).catch(() => false);
+      const wordmark = publicProfile.branding?.wordmarkPath;
+      const treatment = wordmark ? await ctx.teamseedPool.query<{ brightness: number; contrast: number }>(
+        "SELECT brightness, contrast FROM organization_brand_assets WHERE workspace_id = $1 AND asset = 'wordmark' AND digest = $2 AND brightness IS NOT NULL AND contrast IS NOT NULL",
+        [ctx.teamseedInstallation.workspaceId, wordmark.split('/').at(-1)]) : undefined;
+      const locals: WebLocals = { mcpEndpoint, publicProfile, retainedWorkspaceLayout, wordmarkTreatment: treatment?.rows[0] };
+      if (showProvider || (!retainedWorkspaceLayout && path === sitePath('membership-request'))) {
+        locals.platfolioSignIn = await brokerAvailable(ctx.teamseedPool, config, 'platfolio').catch(() => false);
       }
       if (showProvider) locals.teamseedPasswordReset = passwordReset.href;
       await handler(request, response, undefined, locals);

@@ -8,6 +8,20 @@ interfaces:
     result: {$ref: '../../../docs/openapi.yaml#/components/schemas/OrganizationSettings'}
     effects: Record the normalized profile, new revision, actor, audit event, and retry receipt in one transaction.
     errors: Reject missing workspace authority, a stale revision, or external reader mode without a distinct deployment origin.
+  publicBrandImage:
+    operation: '../../../docs/openapi.yaml#/paths/~1public~1workspace~1brand~1{asset}~1{digest}/get'
+    output: Validated PNG for the matching current digest, with immutable caching.
+  changeBrandImage:
+    input: Verified browser administrator, brand slot, expected organization revision, idempotency key, and optional PNG.
+    output: Updated organization settings with the current public asset references.
+    effects: Change the PNG, revision, audit record, and receipt in one transaction.
+  getSignInSettings:
+    input: Verified identity administrator.
+    result: {$ref: '../../../docs/openapi.yaml#/components/schemas/SignInSettings'}
+  saveSignInSettings:
+    input: Verified identity administrator and SignInSettingsInput from the approved contract.
+    effects: Change the public sign-in presentation at its own revision without changing connection verification.
+    result: {$ref: '../../../docs/openapi.yaml#/components/schemas/SignInSettings'}
   getSession:
     input: Verified browser participant and current authority
     affiliations: Compose source-authorized activity and the latest readable private receipt into the exact former holding. Read both in the account snapshot and keep the affiliation separate from current memberships and voting eligibility.

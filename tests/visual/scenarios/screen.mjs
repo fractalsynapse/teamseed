@@ -8,7 +8,7 @@ import { artifacts, visualEnvironment, websiteVisualOrigin } from '../session.mj
 const corporatePages = new Set(['corporate-home', 'what-we-do', 'purpose', 'cooperative', 'membership', 'public-record',
   'public-edition', 'public-version', 'get-involved', 'investor-inquiries', 'public-fallback']);
 
-async function stableImage(page, fullPage, region, clip) {
+export async function stableImage(page, fullPage, region, clip) {
   const options = { animations: 'disabled', caret: 'hide', scale: 'css' };
   let previous;
   for (let attempt = 0; attempt < 6; attempt++) {

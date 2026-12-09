@@ -64,7 +64,7 @@ const candidateNumber = ballot?.candidate.number;
 const editionLabel = decision.adoptedVersionId
   ? `Adopted ${documentType?.toLowerCase() ?? 'edition'}${candidateNumber ? ` · v${candidateNumber}` : ''}`
   : candidateNumber ? `Candidate v${candidateNumber}` : 'Read exact candidate';
-const reusable = Astro.locals.fractalSynapseCompatibility === false;
+const reusable = Astro.locals.retainedWorkspaceLayout === false;
 const ballotPath = sitePath('ballot', { ballotId: decision.ballotId });
 const decisionsPath = sitePath('decisions');
 const publicationLinks = [

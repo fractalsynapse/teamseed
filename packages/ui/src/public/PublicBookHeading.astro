@@ -5,8 +5,8 @@ import { publicTypeLabel } from './public-record-labels.ts';
 interface Props { book: Pick<PublicBook, 'documentType' | 'title' | 'summary'>; preview?: boolean; compactReader?: boolean }
 const { book, preview, compactReader } = Astro.props;
 const Title = preview ? 'h3' : 'h1';
-const { fractalSynapseCompatibility } = Astro.locals as { fractalSynapseCompatibility?: boolean };
-const typeLabel = book.documentType === 'objective' && fractalSynapseCompatibility !== false
+const { retainedWorkspaceLayout } = Astro.locals as { retainedWorkspaceLayout?: boolean };
+const typeLabel = book.documentType === 'objective' && retainedWorkspaceLayout !== false
   ? 'Public benefit objective' : publicTypeLabel(book.documentType);
 ---
 <header class:list={['edition-heading', { preview, 'compact-reader-heading': compactReader }]}>

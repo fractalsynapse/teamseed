@@ -82,7 +82,7 @@ body:has(.teamseed-provider :is(#kc-form-login, #kc-reset-password-form, #kc-pas
     .teamseed-masthead { font-size: 13px; }
   }
 
-  &:has(.teamseed-provider[data-platfolio]) {
+  &:has(.teamseed-provider[data-broker]) {
     --provider-sans: system-ui, sans-serif;
     --provider-display: var(--provider-sans);
     --provider-field-text: #18243a;

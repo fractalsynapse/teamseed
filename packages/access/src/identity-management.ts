@@ -9,7 +9,7 @@ import type { Principal } from './principal.ts';
 import { accountMemberships } from './membership/memberships.ts';
 import { readAccountActivity } from './membership/activity.ts';
 import { accountRecoveries, mayProveRecovery } from './identity-recovery.ts';
-import { fractalSynapseWorkspaceId } from '../../runtime/src/installation.ts';
+import { requireInstallationWorkspace } from '../../runtime/src/installation.ts';
 
 export async function readAccount(pool: Pick<Pool, 'query'>, principal: Principal) {
   const displayName = principal.displayName ?? participantName(principal.id);
@@ -18,10 +18,11 @@ export async function readAccount(pool: Pick<Pool, 'query'>, principal: Principa
     SELECT id, provider, linked_at FROM participant_identities WHERE participant_id = $1 AND revoked_at IS NULL ORDER BY provider, id
   `, [principal.id]);
   const memberships = await accountMemberships(pool, principal);
+  const organizationName = (await requireInstallationWorkspace(pool)).name;
   return {
     participantId: principal.id, displayName, capabilities: principal.capabilities,
     identities: query.rows.map((item) => ({ id: item.id, provider: item.provider,
-      label: item.provider === 'platfolio' ? 'Platfolio' : principal.workspaceId === fractalSynapseWorkspaceId ? 'Fractal Synapse' : 'Teamseed',
+      label: item.provider === 'teamseed' ? organizationName : item.provider === 'platfolio' ? 'Platfolio' : item.provider,
       linkedAt: item.linked_at.toISOString() })),
     memberships, nextPath: sitePath('workspace'),
     platfolioActivity: await readAccountActivity(pool, principal.workspaceId, principal.id,
@@ -114,8 +115,9 @@ export async function unlinkIdentity(pool: Pool, principal: Principal, identityI
       const account = await readAccount(transaction, principal);
       if (!account.identities.some((identity) => identity.id === identityId)) return account;
       const remaining = account.identities.filter((identity) => identity.id !== identityId);
-      const { rowCount } = await transaction.query(`SELECT 1 FROM identity_connections WHERE provider = 'platfolio' AND workspace_id = $1 AND enabled FOR SHARE`, [principal.workspaceId]);
-      if (!remaining.some(({ provider }) => provider === 'teamseed' || Boolean(rowCount))) throw identityConflict('Keep at least one usable sign-in method.');
+      const { rows } = await transaction.query<{ provider: string }>(`SELECT provider FROM identity_connections
+        WHERE workspace_id = $1 AND enabled AND state = 'verified' FOR SHARE`, [principal.workspaceId]);
+      if (!remaining.some(({ provider }) => provider === 'teamseed' || rows.some(row => row.provider === provider))) throw identityConflict('Keep at least one usable sign-in method.');
       await transaction.query('UPDATE participant_identities SET revoked_at = now() WHERE id = $1', [identityId]);
       await transaction.query('DELETE FROM browser_sessions WHERE identity_id = $1', [identityId]);
       return { ...await readAccount(transaction, principal), nextPath: accountPath };
