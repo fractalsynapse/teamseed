@@ -7,7 +7,6 @@ import { readAuthorizedDecision } from '../../governance/src/decision-records.ts
 import { readBooks } from '../../knowledge/src/books.ts';
 import { authoredParent } from '../../knowledge/src/projection.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
-import { requireInstallationWorkspace } from '../../runtime/src/installation.ts';
 import { publicEditionPaths, type PreviewSourceDetails, type ProjectionInput, type PublicationCandidate, type PublicTarget } from './editions.ts';
 
 const markdown = new MarkdownIt({ html: false, linkify: false });
@@ -50,8 +49,8 @@ export async function renderPublicationSource(db: Executor, actor: Principal, in
     const edition = `${bookTitle} version ${candidate.number}`;
     let outcome = `${summary} Recorded ${decisionDate.format(row.decided_at)}.`;
     if (adopted) {
-      const workspace = await requireInstallationWorkspace(db);
-      if (workspace.id !== actor.workspaceId) throw unavailableRecord();
+      const { rows: [workspace] } = await db.query<{ name: string }>('SELECT name FROM workspaces WHERE id = $1', [actor.workspaceId]);
+      if (!workspace) throw unavailableRecord();
       const name = workspace.name.replace(/[\\`*_{}\[\]()#+.!<>|~-]/g, '\\$&');
       outcome = `${name} adopted ${edition} on ${decisionDate.format(row.decided_at)}.`;
     }

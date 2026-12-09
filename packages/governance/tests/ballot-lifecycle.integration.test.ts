@@ -220,7 +220,7 @@ test('a sandbox decision records the tally under its pinned rule and leaves the 
     assert.equal(publicDecision.edition.versionId, null);
     assert.equal(publicDecision.edition.editionNumber, null);
     assert.ok(publicDecision.edition.bodyMarkdown.startsWith(
-      `## Outcome\n\nFractal Synapse adopted ${inForce!.content.title} version ${inForce!.number} on `));
+      `## Outcome\n\nAcceptance cooperative adopted ${inForce!.content.title} version ${inForce!.number} on `));
     assert.match(publicDecision.edition.bodyMarkdown, /## Effective date\n\nThe adopted edition took effect on /);
     assert.doesNotMatch(publicDecision.edition.bodyMarkdown, /classTallies|employee-member|multi-member/);
     const document = await createPublicationPreview(pool, operator, { source: { kind: 'document', documentId: strategy.documentId, versionId: candidateVersionId },
