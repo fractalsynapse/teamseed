@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Teamseed product API
-  version: 0.21.0-draft
+  version: 0.22.0-draft
   summary: Target contract for public knowledge, cooperative governance, and scoped work
   description: >-
     Design draft for joint review. Teamseed is greenfield. The contract is a proposed implementation target, pending
@@ -366,27 +366,6 @@ paths:
         '404': {$ref: '#/components/responses/Hidden'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/Unavailable'}
-  /public/site:
-    get:
-      operationId: getPublicSite
-      summary: Read Fractal Synapse’s public site content and participation paths
-      description: >-
-        Compatibility operation for the existing corporate routes during website extraction.
-        Return 404 when the Fractal Synapse compatibility profile is disabled.
-      tags: [Public]
-      security: []
-      x-phase: knowledge
-      x-policy: {actor: public, scope: public, capability: 'public:read', effect: read}
-      responses:
-        '200':
-          description: Result
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/PublicSite'}
-        '400': {$ref: '#/components/responses/Invalid'}
-        '404': {$ref: '#/components/responses/Hidden'}
-        '429': {$ref: '#/components/responses/Throttled'}
-        '503': {$ref: '#/components/responses/Unavailable'}
   /public/knowledge-export:
     get:
       operationId: downloadPublicKnowledgeExport
@@ -508,59 +487,6 @@ paths:
         '400': {$ref: '#/components/responses/Invalid'}
         '404': {$ref: '#/components/responses/Hidden'}
         '429': {$ref: '#/components/responses/Throttled'}
-        '503': {$ref: '#/components/responses/Unavailable'}
-  /public/inquiries:
-    post:
-      operationId: submitPublicInquiry
-      summary: Record a public contact message or investor inquiry
-      description: >-
-        Accept anonymous same-origin submissions. Commit intake and delivery intent together and return a
-        receipt before attempting staff delivery. Equivalent retries return the saved receipt. A reused key
-        with changed values conflicts. Retries of staff delivery require no repeat submission. An inquiry
-        is independent from membership or admission.
-      tags: [Public]
-      security: []
-      x-phase: administration
-      x-policy: {actor: browser_context, scope: public, capability: 'public:read', effect: create}
-      parameters:
-      - {$ref: '#/components/parameters/IdempotencyKey'}
-      - {$ref: '#/components/parameters/CsrfToken'}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/PublicInquiryInput'}
-      responses:
-        '201':
-          description: Durable receipt
-          headers:
-            Cache-Control: {required: true, schema: {type: string, const: 'private, no-store'}}
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/PublicInquiryReceipt'}
-        '400': {$ref: '#/components/responses/Invalid'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '409': {$ref: '#/components/responses/Conflict'}
-        '422': {$ref: '#/components/responses/Validation'}
-        '429': {$ref: '#/components/responses/Throttled'}
-        '503': {$ref: '#/components/responses/Unavailable'}
-  /public/investor-prospectus:
-    get:
-      operationId: downloadInvestorProspectus
-      summary: Download the published mini prospectus PDF
-      tags: [Public]
-      security: []
-      x-phase: administration
-      x-policy: {actor: public, scope: public, capability: 'public:read', effect: read}
-      responses:
-        '200':
-          description: Approved prospectus available without an account or inquiry
-          headers:
-            Content-Disposition: {required: true, schema: {type: string}}
-          content:
-            application/pdf:
-              schema: {type: string, format: binary}
-        '404': {$ref: '#/components/responses/Hidden'}
         '503': {$ref: '#/components/responses/Unavailable'}
   /me:
     get:
@@ -4820,19 +4746,6 @@ components:
         name: {$ref: '#/components/schemas/ShortText'}
         publicReaderMode: {$ref: '#/components/schemas/PublicReaderMode'}
         expectedRevision: {$ref: '#/components/schemas/Revision'}
-    PublicSite:
-      type: object
-      additionalProperties: false
-      required: [name, summary, offerings, participation]
-      properties:
-        name: {$ref: '#/components/schemas/ShortText'}
-        summary: {$ref: '#/components/schemas/Explanation'}
-        offerings: {type: array, items: {type: object, additionalProperties: false, required: [title, summary,
-              path], properties: {title: {$ref: '#/components/schemas/ShortText'}, summary: {$ref: '#/components/schemas/Explanation'},
-              path: {$ref: '#/components/schemas/SitePath'}}}}
-        participation: {type: array, items: {type: object, additionalProperties: false, required: [title, summary,
-              path], properties: {title: {$ref: '#/components/schemas/ShortText'}, summary: {$ref: '#/components/schemas/Explanation'},
-              path: {$ref: '#/components/schemas/SitePath'}}}}
     PublicLink:
       type: object
       additionalProperties: false
@@ -4925,26 +4838,6 @@ components:
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/PublicEditionSummary'}}
         nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
-    PublicInquiryInput:
-      type: object
-      additionalProperties: false
-      required: [topic, name, email]
-      properties:
-        topic: {type: string, enum: [general, project, supplier, account_access, investor]}
-        name: {type: string, minLength: 1, maxLength: 120, pattern: '\S'}
-        email: {type: string, format: email, maxLength: 254}
-        message: {type: string, maxLength: 4000, pattern: '\S'}
-      allOf:
-      - if: {properties: {topic: {not: {const: investor}}}, required: [topic]}
-        then: {required: [message]}
-    PublicInquiryReceipt:
-      type: object
-      additionalProperties: false
-      required: [id, receivedAt]
-      properties:
-        id: {$ref: '#/components/schemas/Id'}
-        receivedAt: {$ref: '#/components/schemas/Timestamp'}
-      description: Evidence of durable intake with no contact data or staff delivery status.
     ContinuationInput:
       type: object
       additionalProperties: false

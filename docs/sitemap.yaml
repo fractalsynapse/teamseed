@@ -1,6 +1,6 @@
 # Design draft. Teamseed browser routes and shared contract approval.
 contract: teamseed.sitemap
-version: 0.21.0-draft
+version: 0.22.0-draft
 governance:
   state: draft
   appliesTo: [sitemap.yaml, openapi.yaml, mcp.yaml]
@@ -36,14 +36,12 @@ address:
     The configured Teamseed origin is the address for the workspace, sign-in, HTTP API, and MCP.
     Resolve public record paths on publicRecordOrigin from getPublicWorkspaceProfile. Use the Teamseed
     origin in built_in reader mode and the separately configured external origin in external mode.
-  corporateCompatibility: >-
-    Only the explicitly enabled Fractal Synapse compatibility profile serves the existing corporate home,
-    What we do, Purpose, Cooperative, Membership, investor entry, prospectus, and Get involved routes.
-    Keep them available during the website migration. Other profiles send signed-out home traffic to
-    Teamseed sign-in and use the generic unavailable state for the remaining corporate routes.
+  installationEntry: >-
     Before a fresh installation completes founding setup, send home and normal browser work entry to
-    founding-setup. Keep the bundled verification and recovery entry available. Existing initialized profiles
-    use their approved home, sign-in, and workspace routes.
+    founding-setup. Keep the bundled verification and recovery entry available. Once initialized, send
+    signed-out home traffic to Teamseed sign-in and authorized sessions to Work Home. Corporate routes
+    belong to the independent website. Use the generic unavailable state at retired corporate paths on
+    the Teamseed origin.
   placeholders: >-
     Braces mark complete encoded path segments. Resolve IDs on the active origin. Only public record routes use
     slugs. IDs convey identity and never grant access.
@@ -78,21 +76,21 @@ websiteHandoff:
   signIn: The public site link and Fractal Synapse wordmark open the website home. Provider choice and continuations stay on Teamseed.
   recoverSignIn: The wordmark opens the website home. Contact Fractal Synapse opens /get-involved?topic=account_access#contact. Back to sign in stays on Teamseed.
   accountMembership: When the existing Learn about investor membership link is available, it opens /cooperative/membership/investors on the website.
-  compatibility: Built-in mode keeps the existing links during the transition. Generic installations keep their public library and provider links.
-  inquiryOwnership: The separate website accepts and delivers its own inquiries. Teamseed retains investor invitation and admission authority and its compatibility routes during migration.
+  compatibility: Apply the existing generic shell and public library links when no Fractal Synapse website handoff is enabled.
+  inquiryOwnership: The separate website accepts and delivers its own inquiries. Teamseed retains investor invitation and admission authority.
 navigation:
   header: [workspace, search, notices, account]
   unreadNotices: >-
     Read unreadNoticeCount through the shared signed-in getSession binding. Show the exact count beside Notices
     when positive and include it in the accessible name. Omit the badge at zero. Refresh after successful
     markNoticeRead or saveNoticePreferences and on subsequent session reads.
-  public: [home, what-we-do, purpose, cooperative, public-record, get-involved]
+  public: [public-record]
   anonymousAction: sign-in
   sidebar: [workspace, knowledge, governance, progress, administration]
   workspaceProfile: >-
     Use getPublicWorkspaceProfile for the shared organization name and the Public site destination.
-    Link to the canonical public library for a generic profile. Preserve the legacy Public site destination
-    while the Fractal Synapse compatibility profile is enabled.
+    Link to the canonical public library by default. With the Fractal Synapse website handoff enabled,
+    link to the configured corporate homepage.
   governance: [proposals, ballots, decisions, chambers]
   progress: [measures]
   account: [account, membership-request, notices, agent-grants]
@@ -108,66 +106,14 @@ chamberEvidence: >-
   tally visibility and private receipt authorization.
 routes:
   home:
-    label: Fractal Synapse
+    label: Teamseed
     path: /
     role: visitor
     access: public
-    operations: [getPublicSite, getPublicWorkspaceProfile, listPublicRecords, getSession]
-    primaryAction: {label: Get involved, to: get-involved}
+    operations: [getPublicWorkspaceProfile, getSession]
     roleNotes: >-
-      Signed-in visitors continue to workspace. With the Fractal Synapse compatibility profile enabled,
-      serve its existing public homepage. For another profile, signed-out visitors continue to sign-in.
-  what-we-do:
-    label: What we do
-    path: /what-we-do
-    parent: home
-    role: visitor
-    access: public
-    operations: [getPublicSite]
-  purpose:
-    label: Purpose
-    path: /purpose
-    parent: home
-    role: visitor
-    access: public
-    operations: [listPublicRecords]
-    roleNotes: >-
-      Filter published purpose and objectives and link only to their authorized public relations.
-  cooperative:
-    label: Cooperative
-    path: /cooperative
-    parent: home
-    role: visitor
-    access: public
-    operations: [getPublicSite, listPublicRecords]
-    primaryAction: {label: Explore membership, to: membership}
-  membership:
-    label: Membership
-    path: /cooperative/membership
-    parent: cooperative
-    role: visitor
-    access: public
-    operations: [getPublicSite]
-    primaryAction: {label: Get involved, to: get-involved}
-  investor-inquiries:
-    label: Investing in Fractal Synapse
-    path: /cooperative/membership/investors
-    parent: membership
-    role: visitor
-    access: public
-    operations: [submitPublicInquiry, downloadInvestorProspectus]
-    roleNotes: >-
-      Publish the approved investor copy and offer the prospectus before asking for contact information.
-      Require name and reply email. Discussion text is optional. Inquiry intake does not issue an invitation.
-    navigation: false
-  investor-prospectus:
-    label: Download mini prospectus
-    path: /cooperative/membership/investors/mini-prospectus.pdf
-    parent: investor-inquiries
-    role: visitor
-    access: public
-    operations: [downloadInvestorProspectus]
-    navigation: false
+      On an uninitialized installation, continue to founding setup. On an initialized installation, signed-in
+      visitors continue to workspace and signed-out visitors continue to sign-in.
   public-record:
     label: Public record
     path: /record
@@ -212,16 +158,6 @@ routes:
       In external reader mode, redirect an available exact edition with 307 to its exact path on the configured
       public record origin. Keep the generic unavailable page for a hidden or withdrawn edition.
     navigation: false
-  get-involved:
-    label: Get involved
-    path: /get-involved
-    parent: home
-    role: visitor
-    access: public
-    operations: [getPublicSite, createContinuation, submitPublicInquiry]
-    roleNotes: >-
-      Choose the relevant public contact or membership path. Store the authorized continuation where sign-in
-      is needed. Project, supplier and account-access entry points carry the selected topic into the contact form.
   sign-in:
     label: Sign in
     path: /sign-in
@@ -824,7 +760,7 @@ routes:
       and keep the IDs available when reviewing the exact event. The agent handoff view filters by proposal
       and candidate. The moderation view filters by argument. Preserve filters with the cursor.
 workflowReview:
-  discoverAndAccess: [home, purpose, public-edition, get-involved, sign-in, identity-return, invitation, membership-request]
+  discoverAndAccess: [home, public-record, public-edition, sign-in, identity-return, invitation, membership-request]
   readAndCite: [knowledge, document, document-version, search, public-version]
   proposeAndDeliberate: [document-revision, document-new, proposal, proposal-review]
   voteAndDecide: [workspace, proposal-review, ballot, vote-receipt, decision]
