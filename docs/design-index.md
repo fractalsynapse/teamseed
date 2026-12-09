@@ -8,7 +8,7 @@ Design reference for architecture, implementation, and acceptance testing. The [
 
 The workflow map links to page entries. Each contracted page entry identifies its sitemap route, HTTP operations, MCP bindings, and tracked mockups. HTTP addresses include the `/api/v1` prefix. An arrow in the MCP column points to the tool or resource’s declared `uiRoute` when that differs from the current page. **Browser only** comes from the MCP catalog. A dash indicates an absent binding or image for that column. Concrete IDs and slugs in mockup paths are fixtures. Proposed, native, and external surfaces have their own labels.
 
-The locked contracts cover 50 routes, 128 HTTP operations, 27 MCP tools, and [five MCP resource templates](#mcp-resource-templates). The approved references include the combined release and the Phase 1 and Phase 2 split states. See [Shared design assets](#shared-design-assets) for wordmarks and investor material.
+The locked contracts cover 50 routes, 133 HTTP operations, 27 MCP tools, and [five MCP resource templates](#mcp-resource-templates). The approved references include the combined release and the split review states. See [Shared design assets](#shared-design-assets) for wordmarks and investor material.
 
 [HTTP authorization and compatibility](openapi.yaml#L25) · [MCP authority and human handoffs](mcp.yaml#L38) · [Route continuations](sitemap.yaml#L50)
 
@@ -411,15 +411,16 @@ The message confirmation shows the saved receipt reference and **Send another me
 
 #### sign-in
 
-**Sign in** · `/sign-in` · `visitor` / `authentication_entry` · [Sitemap](sitemap.yaml#L203)
+**Sign in** · `/sign-in` · `visitor` / `authentication_entry` · [Sitemap](sitemap.yaml#L182)
 
 The page starts continuation and chooses the identity provider. [Teamseed Keycloak](#provider-teamseed-login) · [Platfolio Keycloak](#provider-platfolio-login) · [Identity return](#identity-return).
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
-| [`GET /api/v1/public/workspace`](openapi.yaml#L194) · `getPublicWorkspaceProfile` | — |
-| [`POST /api/v1/account/continuations`](openapi.yaml#L441) · `createContinuation` | Browser only |
-| [`GET /api/v1/me`](openapi.yaml#L411) · `getSession` | Browser only |
+| [`GET /api/v1/public/workspace`](openapi.yaml#L347) · `getPublicWorkspaceProfile` | — |
+| [`GET /api/v1/public/workspace/brand/{asset}/{digest}`](openapi.yaml#L372) · `getPublicBrandAsset` | — |
+| [`POST /api/v1/account/continuations`](openapi.yaml#L553) · `createContinuation` | Browser only |
+| [`GET /api/v1/me`](openapi.yaml#L523) · `getSession` | Browser only |
 
 **Mockups**
 
@@ -1720,14 +1721,21 @@ The [Phase 1 visual matrix](split-review.md#phase-1-image-review) preserves the 
 
 #### admin-organization
 
-**Organization settings** · `/work/admin/organization` · Workspace-wide authority administrator · [Sitemap](sitemap.yaml#L606)
+**Organization settings** · `/work/admin/organization` · Workspace-wide authority administrator · [Sitemap](sitemap.yaml#L617)
 
 Edit the saved cooperative name and reader choice. Display the deployed origins and the currently selected public address. Preserve pending input through an unavailable response or a revision conflict. [Manage the organization profile and public reader](workflows.md#manage-the-organization-profile-and-public-reader)
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
-| [`GET /api/v1/admin/organization`](openapi.yaml#L2899) · `getOrganizationSettings` | Browser only |
-| [`PUT /api/v1/admin/organization`](openapi.yaml#L2918) · `saveOrganizationSettings` | Browser only |
+| [`GET /api/v1/admin/organization`](openapi.yaml#L3022) · `getOrganizationSettings` | Browser only |
+| [`PUT /api/v1/admin/organization`](openapi.yaml#L3041) · `saveOrganizationSettings` | Browser only |
+| [`PUT /api/v1/admin/organization/branding/{asset}`](openapi.yaml#L3904) · `saveOrganizationBrandAsset` | Browser only |
+| [`DELETE /api/v1/admin/organization/branding/{asset}`](openapi.yaml#L3942) · `removeOrganizationBrandAsset` | Browser only |
+| [`GET /api/v1/public/workspace/brand/{asset}/{digest}`](openapi.yaml#L372) · `getPublicBrandAsset` | — |
+| [`GET /api/v1/admin/organization/sign-in`](openapi.yaml#L3971) · `getSignInSettings` | Browser only |
+| [`PUT /api/v1/admin/organization/sign-in`](openapi.yaml#L3990) · `saveSignInSettings` | Browser only |
+
+Sign-in options uses the broker operations listed under [Identity connections](#admin-identity). Compare the new tabs against the [branding references](#branding-and-sign-in-verification).
 
 The [Phase 1 visual matrix](split-review.md#phase-1-image-review) pins the built-in, saved external, unavailable external origin, concurrent update, and retryable save states at both widths.
 
@@ -1916,18 +1924,20 @@ The operator comparison uses four saved grants. The Operations form displays all
 
 #### admin-identity
 
-**Identity connections** · `/work/admin/identity` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L655)
+**Identity connections** · `/work/admin/identity` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L705)
 
 This route configures, tests, and disables provider connections. Editing uses provisioned issuer, client, and credential choices. The saved revision is checked again on submission. Disable opens a focused review above the provider record. A failed or disabled connection keeps the independent Teamseed sign-in available. The page lists available recovery cases for operator review. [Identity recovery scope](#identity-and-membership-projections)
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
-| [`GET /api/v1/admin/identity-connections`](openapi.yaml#L3465) · `listIdentityConnections` | Browser only |
-| [`PUT /api/v1/admin/identity-connections/{connectionId}`](openapi.yaml#L3518) · `saveIdentityConnection` | Browser only |
-| [`POST /api/v1/admin/identity-connections/{connectionId}/verify`](openapi.yaml#L3553) · `verifyIdentityConnection` | Browser only |
-| [`POST /api/v1/admin/identity-connections/{connectionId}/disable`](openapi.yaml#L3588) · `disableIdentityConnection` | Browser only |
-| [`GET /api/v1/admin/identity-recoveries`](openapi.yaml#L3623) · `listIdentityRecoveryCases` | Browser only |
-| [`GET /api/v1/admin/identity-connections/{connectionId}/options`](openapi.yaml#L3489) · `listIdentityConnectionOptions` | Browser only |
+| [`GET /api/v1/admin/identity-connections`](openapi.yaml#L4028) · `listIdentityConnections` | Browser only |
+| [`PUT /api/v1/admin/identity-connections/{connectionId}`](openapi.yaml#L4085) · `saveIdentityConnection` | Browser only |
+| [`POST /api/v1/admin/identity-connections/{connectionId}/verify`](openapi.yaml#L4121) · `verifyIdentityConnection` | Browser only |
+| [`POST /api/v1/admin/identity-connections/{connectionId}/disable`](openapi.yaml#L4156) · `disableIdentityConnection` | Browser only |
+| [`GET /api/v1/admin/identity-recoveries`](openapi.yaml#L4191) · `listIdentityRecoveryCases` | Browser only |
+| [`GET /api/v1/admin/identity-connections/{connectionId}/options`](openapi.yaml#L4056) · `listIdentityConnectionOptions` | Browser only |
+| [`GET /api/v1/admin/organization/sign-in`](openapi.yaml#L3971) · `getSignInSettings` | Browser only |
+| [`PUT /api/v1/admin/organization/sign-in`](openapi.yaml#L3990) · `saveSignInSettings` | Browser only |
 
 **Mockups**
 
