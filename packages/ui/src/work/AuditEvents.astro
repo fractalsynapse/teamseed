@@ -16,6 +16,7 @@ const eventLabels: Record<string, string> = {
   'agent_grant.created': 'Agent grant issued', 'agent_grant.revoked': 'Agent grant revoked',
   'authority_grant.created': 'Authority grant issued', 'authority_grant.revoked': 'Authority grant revoked',
   'membership.decided': 'Membership decision recorded', 'identity_connection.changed': 'Identity connection changed',
+  'installation.founded': 'Founding setup recorded',
 };
 function eventTitle(event: Event) {
   if (moderationLabels.has(event.event)) {

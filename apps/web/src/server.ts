@@ -10,7 +10,7 @@ import { readPublicProfile, type PublicWorkspaceProfile } from '../../../package
 
 type NodeHandler = (request: IncomingMessage, response: ServerResponse) => void | Promise<void>;
 export type WebLocals = { mcpEndpoint: string; platfolioSignIn?: boolean; teamseedPasswordReset?: string;
-  publicProfile: PublicWorkspaceProfile; fractalSynapseCompatibility: boolean };
+  publicProfile: PublicWorkspaceProfile; fractalSynapseCompatibility: boolean; corporateSiteOrigin?: string };
 type AstroHandler = (request: IncomingMessage, response: ServerResponse, next?: undefined, locals?: WebLocals) => Promise<void>;
 
 declare module 'cordis' {
@@ -32,13 +32,19 @@ export const webGateway = {
     const { fractalSynapseCompatibility } = ctx.teamseedInstallation;
     async function render(request: IncomingMessage, response: ServerResponse) {
       const path = new URL(request.url ?? '/', config.origin).pathname;
+      if ((path === '/' || path === '/work' || path.startsWith('/work/')) && await ctx.teamseedInstallation.setupRequired()) {
+        response.writeHead(303, { Location: sitePath('founding-setup'), 'Cache-Control': 'no-store' }).end();
+        return;
+      }
       const showProvider = path === sitePath('sign-in') || path === sitePath('account-recovery');
       const publicProfile = await readPublicProfile(ctx.teamseedPool, config);
-      const locals: WebLocals = { mcpEndpoint, publicProfile, fractalSynapseCompatibility };
-      if (showProvider) {
+      const corporateSiteOrigin = fractalSynapseCompatibility && publicProfile.publicReaderMode === 'external'
+        ? publicProfile.publicRecordOrigin : undefined;
+      const locals: WebLocals = { mcpEndpoint, publicProfile, fractalSynapseCompatibility, corporateSiteOrigin };
+      if (showProvider || (!fractalSynapseCompatibility && path === sitePath('membership-request'))) {
         locals.platfolioSignIn = await brokerAvailable(ctx.teamseedPool, config).catch(() => false);
-        locals.teamseedPasswordReset = passwordReset.href;
       }
+      if (showProvider) locals.teamseedPasswordReset = passwordReset.href;
       await handler(request, response, undefined, locals);
     }
 

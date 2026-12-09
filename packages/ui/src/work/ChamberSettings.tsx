@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import type { AdmissionMode, getManagedChamber } from '../../../access/src/membership/chamber-registry.ts';
 import type { ChamberArchiveBlocker } from '../../../runtime/src/problem.ts';
-import { membershipDate } from './membership-labels.ts';
+import { membershipDate, membershipDeadline } from './membership-labels.ts';
 import { useBrowserOperation } from './useBrowserOperation.ts';
 
 type Chamber = Awaited<ReturnType<typeof getManagedChamber>>;
@@ -27,7 +27,7 @@ function blockerDescription({ kind, count }: ChamberArchiveBlocker) {
 }
 
 function ChamberHeading({ title, description }: { title: string; description?: string }) {
-  return <header className="chamber-config-header"><div><h1>{title}</h1>{description && <p>{description}</p>}</div></header>;
+  return <header className="workspace-heading"><div><h1>{title}</h1>{description && <p>{description}</p>}</div></header>;
 }
 
 function ArchiveReview({ chamber, blockers, csrf, endpoint, historyPath }: {
@@ -50,8 +50,11 @@ function ArchiveReview({ chamber, blockers, csrf, endpoint, historyPath }: {
       {!archived && outstanding.length > 0
         ? <section className="organization-panel"><h2>Archive blockers</h2>
           <ul className="chamber-config-rows">{outstanding.map(blocker =>
-            <li key={blocker.kind}><div><strong>{blockerLabels[blocker.kind][0]}</strong><p>{blockerDescription(blocker)}</p></div>
-              {blocker.path && <a href={blocker.path}>{blockerLabels[blocker.kind][1]}</a>}</li>)}</ul>
+            <li key={blocker.kind}><div><strong>{blockerLabels[blocker.kind][0]}</strong>
+              {blocker.policy ? <p>{blocker.policy.title} · v{blocker.policy.editionNumber} · Effective{' '}
+                <time dateTime={blocker.policy.effectiveAt}>{membershipDeadline(blocker.policy.effectiveAt)}</time>
+                {blocker.count > 1 && ` · ${blockerDescription(blocker)}`}</p> : <p>{blockerDescription(blocker)}</p>}</div>
+              {blocker.path && <a href={blocker.path}>{blockerLabels[blocker.kind][1]}{blocker.policy && ` v${blocker.policy.editionNumber}`}</a>}</li>)}</ul>
         </section>
         : <section className="organization-panel"><h2>Effect of archive</h2>
           <dl className="organization-addresses">
@@ -72,8 +75,8 @@ function ArchiveReview({ chamber, blockers, csrf, endpoint, historyPath }: {
   </>;
 }
 
-export function ChamberSettings({ chamber, endpoint, csrf, directory, policy, holdingsPath, historyPath, archive, created }: {
-  chamber?: Chamber; endpoint: string; csrf: string; directory: string; policy?: { label: string; path: string };
+export function ChamberSettings({ chamber, endpoint, csrf, directory, holdingsPath, historyPath, archive, created }: {
+  chamber?: Chamber; endpoint: string; csrf: string; directory: string;
   holdingsPath?: string; historyPath?: string; archive?: boolean; created?: boolean;
 }) {
   const [name, setName] = useState(chamber?.name ?? '');
@@ -167,7 +170,9 @@ export function ChamberSettings({ chamber, endpoint, csrf, directory, policy, ho
         <section className="organization-panel"><h2>Voting eligibility</h2>
           {!record ? <p>An adopted voting policy must include the chamber before its members receive ballot slots.</p> :
             <><dl className="organization-addresses">
-              <div><dt>Policy in force</dt><dd>{policy ? <a href={policy.path}>{policy.label}</a> : 'Awaiting an adopted policy'}</dd></div>
+              <div><dt>Policy in force</dt><dd>{record.governingPolicy
+                ? <a href={record.governingPolicy.path}>{record.governingPolicy.title} · v{record.governingPolicy.editionNumber}</a>
+                : record.policyInForce ? 'Policy details unavailable' : 'Policy edition unavailable'}</dd></div>
               <div><dt>Coverage</dt><dd>{record.policyInForce ? 'Included in this edition' : 'Awaiting policy adoption'}</dd></div>
               {holdingsPath && <div><dt>Related membership</dt><dd><a href={holdingsPath}>View holdings</a></dd></div>}
               {record !== chamber && !confirmed && <div><dt>Current saved name</dt><dd>{record.name} · {membershipDate(record.updatedAt)}</dd></div>}

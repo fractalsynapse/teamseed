@@ -71,18 +71,19 @@ try {
     });
     const capacity=await post(author,'oppose','Check reviewer capacity first',capacityArgument,
       anchor(record.version.bodyMarkdown,'review-ownership-and-escalation','document',documentId,record.version.id));
-    const support=await post(author,'support','Give applicants a clear next step','A specific point of contact gives applicants a clear place to ask for help.');
+    const support=await post(supplier,'support','Give applicants a clear next step','A specific point of contact gives applicants a clear place to ask for help.');
+    expect(support).toMatchObject({authorClass:'supplier',authorChamberName:'Supplier chamber'});
     const other=await post(customer,'support','Make the target measurable',measureCommitment);
     const delays=await post(author,'support','Catch delays before they miss the target',flagDelays);
     const receiptClockArgument=await post(customer,'oppose','Define what starts the review clock',receiptClock);
     const contact=await post(supplier,'support','Make help easier to find',moveContact);
     await customer.write('setArgumentUpvote',{argumentRevisionId:capacity.argumentRevisionId,upvoted:true},{...params,argumentId:capacity.id});
-    const revised=await author.write('reviseArgument',{expectedArgumentRevisionId:support.argumentRevisionId,title:support.title,
+    const revised=await supplier.write('reviseArgument',{expectedArgumentRevisionId:support.argumentRevisionId,title:support.title,
       bodyMarkdown:clearStep,evidence:[]},{...params,argumentId:support.id});
     // Retained arguments carry the authors and capacities shown in the approved examples.
-    sql(`UPDATE proposal_arguments SET author_id=fixture.author_id, author_class=COALESCE(fixture.author_class,proposal_arguments.author_class)
-      FROM (VALUES ('${support.id}', 'visual_morgan_lee', 'supplier'), ('${delays.id}', 'visual_jordan_bell', NULL),
-        ('${receiptClockArgument.id}', 'visual_drew_adams', NULL), ('${contact.id}', 'visual_sam_patel', NULL)) AS fixture(id, author_id, author_class)
+    sql(`UPDATE proposal_arguments SET author_id=fixture.author_id
+      FROM (VALUES ('${support.id}', 'visual_morgan_lee'), ('${delays.id}', 'visual_jordan_bell'),
+        ('${receiptClockArgument.id}', 'visual_drew_adams'), ('${contact.id}', 'visual_sam_patel')) AS fixture(id, author_id)
       WHERE proposal_arguments.id=fixture.id;`);
     // Retained support from other members predates Avery’s live interaction.
     const counts=[[against,20],[capacity,20],[revised,24],[other,9],[delays,16],[receiptClockArgument,7],[contact,5]];
@@ -99,8 +100,8 @@ try {
       const proposal=await submitCandidate(author,operator,{documentId,title,rationale,baseVersionId:record.base.id,candidateVersionId:record.version.id});
       // Seed the discussion that accompanied the ballot before its voting window.
       sql(`BEGIN;
-        INSERT INTO proposal_arguments (id,proposal_id,candidate_version_id,position,author_id,author_class,created_at,visibility,anchor)
-        SELECT id||'_voting','${proposal.id}',candidate_version_id,position,author_id,author_class,created_at,visibility,anchor
+        INSERT INTO proposal_arguments (id,proposal_id,candidate_version_id,position,author_id,author_class,author_chamber_name,created_at,visibility,anchor)
+        SELECT id||'_voting','${proposal.id}',candidate_version_id,position,author_id,author_class,author_chamber_name,created_at,visibility,anchor
         FROM proposal_arguments WHERE proposal_id='${record.proposal.id}';
         INSERT INTO proposal_argument_revisions (id,argument_id,revision,title,body_markdown,evidence,created_at)
         SELECT r.id||'_voting',r.argument_id||'_voting',r.revision,r.title,r.body_markdown,r.evidence,r.created_at
@@ -142,7 +143,8 @@ try {
       const byAuthor=await withProfileNames(retainedAuthors,()=>call('teamseed_list_arguments',{q:'Drew Adams'}));
       expect(byAuthor.items.map(({authorLabel})=>authorLabel)).toEqual(['Drew Adams']);
       const history=await withProfileNames(retainedAuthors,()=>call('teamseed_list_argument_revisions',{argumentId:support.id}));
-      expect(history.items.map(({authorLabel})=>authorLabel)).toEqual(['Morgan Lee','Morgan Lee']);
+      expect(history.items.map(({authorLabel,authorClass,authorChamberName})=>({authorLabel,authorClass,authorChamberName})))
+        .toEqual(Array.from({length:2},()=>({authorLabel:'Morgan Lee',authorClass:'supplier',authorChamberName:'Supplier chamber'})));
       const comments=await call('teamseed_list_argument_comments',{argumentId:against.id,argumentRevisionId:against.argumentRevisionId});
       expect(comments.items[0].authorLabel).toBe('Sam Supplier');
       console.log('MCP proposal, argument counts, original revisions, and comment attribution verified.');

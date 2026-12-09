@@ -20,15 +20,10 @@ const sections = [
   { title: 'Voting policy', id: 'admin-policies', capability: 'policies:read', caption: 'Read the cooperative’s voting rules and test them with sample votes.' },
   { title: 'Publications', id: 'admin-publications', capability: 'publication:manage', caption: 'Open and share the exact editions available to visitors.' },
   { title: 'Audit', id: 'admin-audit', capability: 'audit:read', caption: 'Trace administrative and governance actions to their records.' },
+  { title: 'Organization settings', id: 'admin-organization', capability: 'authority:admin', caption: 'Set the cooperative name and public reader.' },
+  { title: 'Chambers', id: 'admin-chambers', capability: 'authority:admin', caption: 'Configure chamber names, admission rules, and archival.' },
 ];
 const visible = sections.filter((section) => account.capabilities.includes(section.capability));
-if (account.capabilities.includes('authority:admin')) {
-  const settings = await fetchOperation(Astro.request, 'getOrganizationSettings').catch(() => undefined);
-  if (settings?.ok) {
-    visible.push({ title: 'Organization settings', id: 'admin-organization', capability: 'authority:admin', caption: 'Set the cooperative name and public reader.' });
-    visible.push({ title: 'Chambers', id: 'admin-chambers', capability: 'authority:admin', caption: 'Configure chamber names, admission rules, and archival.' });
-  }
-}
 if (!visible.length) return Astro.rewrite('/404');
 let pending: Awaited<ReturnType<typeof listMemberships>>['items'][number] | undefined;
 if (account.capabilities.includes('membership:admin')) {
@@ -60,8 +55,9 @@ if (account.capabilities.includes('membership:admin')) {
 <style>
   .admin-index-title { margin: 0; font-size: clamp(36px, 4.2vw, 60px); font-weight: 700; line-height: 1.12; letter-spacing: -.038em; }
   .summary { margin: 9px 0 0; color: var(--secondary); font-size: 16px; }
-  .admission-priority { margin-top: 18px; }
+  .admission-priority { margin-top: 20px; }
   ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin: 22px 0 0; padding: 0; list-style: none; }
+  .admission-priority + nav ul { margin-top: 20px; }
   li { border-top: 1px solid var(--divider); padding: 17px 2px 6px; }
   h2 { margin: 0; font-size: 23px; line-height: 1.12; font-weight: 700; letter-spacing: -.038em; }
   li a { font-weight: 650; text-underline-offset: 4px; }

@@ -1,8 +1,6 @@
 title: Teamseed publication
 source: ../../../docs/openapi.yaml
 operations:
-  getPublicSite:
-    result: Public corporate name, offering descriptions, and participation paths.
   listPublicRecords:
     result: Current visible editions with public parent references, filtered before pagination.
     order: Bylaws, purpose and objectives, goals, strategies, then other records. Order records in each shelf by slug.
@@ -31,9 +29,6 @@ operations:
     reviewConflicts: Report a changed projection, expired deadline, or required review after authorizing the exact source.
   withdrawEdition:
     result: An audited withdrawal of the expected exact edition with the operator's reason and the original recorded time on replay.
-  downloadInvestorProspectus:
-    result: The byte-identical approved mini prospectus served as a PDF attachment to any visitor.
-    source: ../../../docs/mockups/cooperative/membership/investors/mini-prospectus.pdf
 projection:
   edition: Immutable public text from a reviewed source. The public reference uses a stable slug and exact edition ID.
   editionNumber: Use the positive ordinal of the exact source document version. Use null for decisions or a historical edition whose original ordinal is unavailable.

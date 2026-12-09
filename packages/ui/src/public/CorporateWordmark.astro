@@ -2,9 +2,9 @@
 import wordmark from '../../../../docs/mockups/assets/fractalsynapse-wordmark.png';
 import { sitePath } from '../../../contracts/src/site.ts';
 
-const { compact = false, editorial = false } = Astro.props;
+const { compact = false, editorial = false, href = sitePath('home') } = Astro.props;
 ---
-<a href={sitePath('home')} class:list={['corporate-wordmark', { compact, editorial }]}>
+<a {href} class:list={['corporate-wordmark', { compact, editorial }]}>
   <img src={wordmark.src} alt="Fractal Synapse" width={wordmark.width} height={wordmark.height} />
 </a>
 

@@ -23,8 +23,8 @@ if (!response.ok) Astro.response.status = response.status;
 const data: Awaited<ReturnType<typeof listManagedChambers>> | undefined = response.ok ? await response.json() : undefined;
 ---
 <WorkspaceLayout title={creating ? 'New chamber' : 'Chambers'} profileLayout>
-  <a class="chamber-config-back" href={creating ? path : sitePath('administration')}>← {creating ? 'Chambers' : 'Administration'}</a>
-  {(!creating || !data) && <header class="chamber-config-header"><div>
+  <a class="workspace-back" href={creating ? path : sitePath('administration')}>← {creating ? 'Chambers' : 'Administration'}</a>
+  {(!creating || !data) && <header class="workspace-heading"><div>
     <h1>{creating ? 'New chamber' : 'Chambers'}</h1>
     {!creating && <p>Manage the chambers that hold membership and participate in governance.</p>}
   </div>{!creating && data && <a class="primary-action editorial-button" href={path + '?new=1'}>New chamber</a>}</header>}
@@ -36,7 +36,10 @@ const data: Awaited<ReturnType<typeof listManagedChambers>> | undefined = respon
         {rows.length ? <ul class="chamber-config-rows">{rows.map(row => <li><div><strong><a href={row.path}>{row.name}</a></strong>
           <p>{state === 'archived' ? `Archived ${membershipDate(row.updatedAt)}`
             : `${row.admissionMode ? admissionModes[row.admissionMode].title : 'External membership source'} · ${row.policyInForce
-              ? 'Included in policy' : 'Awaiting policy adoption'}`}</p>
+              ? 'Included in policy' : 'Awaiting policy adoption'}`}{state === 'active' && row.governingPolicy &&
+            (row.policyInForce
+              ? <span title={row.governingPolicy.title} aria-label={`${row.governingPolicy.title}, edition ${row.governingPolicy.editionNumber}`}> v{row.governingPolicy.editionNumber}</span>
+              : <span> · {row.governingPolicy.title} · v{row.governingPolicy.editionNumber}</span>)}</p>
         </div><span class:list={['chamber-config-status', state]}>{state === 'active' ? 'Active' : 'Archived'}</span></li>)}</ul> :
           <p>No {state} chambers on this page.</p>}
       </section>;

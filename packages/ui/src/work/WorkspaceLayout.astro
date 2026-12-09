@@ -4,17 +4,18 @@ import PageFrame from '../PageFrame.astro';
 import { sitePath } from '../../../contracts/src/site.ts';
 import type { PublicWorkspaceProfile } from '../../../runtime/src/installation.ts';
 
-interface Props { title: string; displayName?: string; capabilities?: string[]; limited?: boolean; admission?: boolean; profileLayout?: boolean }
+interface Props { title: string; displayName?: string; capabilities?: string[]; limited?: boolean; admission?: boolean; profileLayout?: boolean;
+  accountNotices?: boolean }
 const { workspaceAccount, sessionPath, publicProfile, fractalSynapseCompatibility } = Astro.locals as {
   workspaceAccount?: { displayName: string; capabilities: string[]; unreadNoticeCount: number };
   sessionPath?: string;
   publicProfile?: PublicWorkspaceProfile;
   fractalSynapseCompatibility?: boolean;
 };
-const publicPath = publicProfile && (fractalSynapseCompatibility === false || publicProfile.publicReaderMode === 'external')
-  ? new URL(sitePath('public-record'), publicProfile.publicRecordOrigin).href : sitePath('what-we-do');
+const library = sitePath('public-record');
+const publicPath = publicProfile ? new URL(library, publicProfile.publicRecordOrigin).href : library;
 const { title, displayName = workspaceAccount?.displayName, capabilities = workspaceAccount?.capabilities ?? [],
-  limited = false, admission = false, profileLayout = fractalSynapseCompatibility === false } = Astro.props;
+  limited = false, admission = false, profileLayout = fractalSynapseCompatibility === false, accountNotices = false } = Astro.props;
 const unreadNoticeCount = workspaceAccount?.unreadNoticeCount ?? 0;
 const initials = displayName?.split(/\s+/).slice(0, 2).map((word) => word[0]).join('');
 const current = (id: string) => Astro.url.pathname === sitePath(id) ? 'page' : undefined;
@@ -32,7 +33,7 @@ const administrative = !limited && capabilities.some((ability) => ability.endsWi
       {can('workspace:read') && <a class="work-search" href={sitePath('search')} aria-current={current('search')} aria-label="Search" aria-keyshortcuts="/">
         <span class="search-icon" aria-hidden="true"></span><span class="search-label" aria-hidden="true">Search</span>
       </a>}
-      {can('account:read') && <a class="work-notices" href={sitePath('notices')} aria-current={current('notices')}
+      {(!limited || accountNotices) && capabilities.includes('account:read') && <a class="work-notices" href={sitePath('notices')} aria-current={current('notices')}
         data-session={sessionPath} aria-label={unreadNoticeCount ? `Notices, ${unreadNoticeCount} unread` : 'Notices'}>
         Notices<span class="notice-count" aria-hidden="true" hidden={unreadNoticeCount === 0}>{unreadNoticeCount}</span>
       </a>}

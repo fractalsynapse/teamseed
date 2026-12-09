@@ -42,8 +42,10 @@ check_project_available() {
   fi
 }
 check_project_available "$TEAMSEED_AUDIT_PROJECT"
-if [ "$mode" = export-recovery ]; then
-  check_project_available "$TEAMSEED_AUDIT_PROJECT-restored"
+restored_project=
+if [ "$mode" = export-recovery ] || [ "$mode" = phase-1-rollback ]; then
+  restored_project=$TEAMSEED_AUDIT_PROJECT-restored
+  check_project_available "$restored_project"
 fi
 COMPOSE_FILE="$PWD/compose.yaml"
 fixture_dir=
@@ -57,8 +59,10 @@ TEAMSEED_ACCEPTANCE_ORIGIN=http://127.0.0.1:$TEAMSEED_PORT
 TEAMSEED_ACCEPTANCE_ISSUER=http://127.0.0.1:$TEAMSEED_IDENTITY_PORT/realms/teamseed
 TEAMSEED_ACCEPTANCE_MAIL=http://127.0.0.1:$TEAMSEED_MAIL_PORT
 TEAMSEED_FIXTURE_PROFILE=fractal_synapse
-if [ "$mode" = neutral ] || [ "$mode" = neutral-visual ]; then
+TEAMSEED_PREPARED_SANDBOX=0
+if [ "$mode" = neutral ] || [ "$mode" = neutral-visual ] || [ "$mode" = founding ] || [ "$mode" = founding-visual ]; then
   TEAMSEED_FIXTURE_PROFILE=
+  if [ "$mode" = neutral ] || [ "$mode" = neutral-visual ]; then TEAMSEED_PREPARED_SANDBOX=1; fi
   TEAMSEED_ORGANIZATION_NAME='Riverbend Cooperative'
   export TEAMSEED_ORGANIZATION_NAME
 else
@@ -66,20 +70,20 @@ else
 fi
 export TEAMSEED_AUDIT_PROJECT TEAMSEED_PORT TEAMSEED_IDENTITY_PORT TEAMSEED_MAIL_PORT
 export TEAMSEED_ACCEPTANCE_PROJECT TEAMSEED_ACCEPTANCE_ORIGIN TEAMSEED_ACCEPTANCE_ISSUER TEAMSEED_ACCEPTANCE_MAIL
-export COMPOSE_FILE COMPOSE_PROJECT_NAME TEAMSEED_FIXTURE_PROFILE
+export COMPOSE_FILE COMPOSE_PROJECT_NAME TEAMSEED_FIXTURE_PROFILE TEAMSEED_PREPARED_SANDBOX
 
 stack() { docker compose -p "$TEAMSEED_AUDIT_PROJECT" "$@"; }
 
 cleanup() {
   result=$?
   trap - EXIT
-  if [ "$mode" = export-recovery ]; then
-    docker compose -p "$TEAMSEED_AUDIT_PROJECT-restored" down --volumes --remove-orphans || result=1
+  if [ -n "$restored_project" ]; then
+    docker compose -p "$restored_project" down --volumes --remove-orphans || result=1
   fi
   stack down --volumes --remove-orphans || result=1
   if [ -n "$baseline_image" ]; then docker image rm "$baseline_image" || result=1; fi
   if [ -n "$fixture_dir" ]; then
-    rm -f "$fixture_dir/compose.json" "$fixture_dir/profile-names.json" "$fixture_dir/profile-names.next" \
+    rm -f "$fixture_dir/compose.json" "$fixture_dir/website-compose.json" "$fixture_dir/profile-names.json" "$fixture_dir/profile-names.next" \
       "$fixture_dir/reference-time.txt" "$fixture_dir/reference-time.next"
     rmdir "$fixture_dir" || result=1
   fi
@@ -90,7 +94,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
 
-if [ "$mode" = visual ] || [ "$mode" = neutral-visual ]; then
+if [ "$mode" = visual ] || [ "$mode" = neutral-visual ] || [ "$mode" = phase-4-website ] || [ "$mode" = phase-5-website-upgrade ]; then
   mkdir -p .teamseed
   fixture_dir=$(mktemp -d "$PWD/.teamseed/audit-fixtures.XXXXXX")
   chmod 755 "$fixture_dir"
@@ -112,6 +116,30 @@ JS
   export TEAMSEED_AUDIT_PROFILE_DIR="$fixture_dir"
 fi
 
+if [ "$mode" = phase-4-website ] || [ "$mode" = phase-5-website-upgrade ]; then
+  if [ -n "$(docker ps -q --filter label=com.docker.compose.service=website)" ]; then
+    printf '%s\n' 'Stop the running Fractal Synapse website before starting an integrated audit.' >&2
+    exit 1
+  fi
+  website_root=$(cd "${TEAMSEED_WEBSITE_CHECKOUT:-../fractalsynapse-website}" && pwd)
+  test -f "$website_root/compose.yaml"
+  WEBSITE_PORT=${TEAMSEED_AUDIT_WEBSITE_PORT:-14325}
+  WEBSITE_MAIL_PORT=${TEAMSEED_AUDIT_WEBSITE_MAIL_PORT:-18089}
+  WEBSITE_ORIGIN=http://127.0.0.1:$WEBSITE_PORT
+  WEBSITE_ACCEPTANCE_MAIL=http://127.0.0.1:$WEBSITE_MAIL_PORT
+  TEAMSEED_PUBLIC_API_ORIGIN=http://app:4321
+  TEAMSEED_BROWSER_ORIGIN=$TEAMSEED_ACCEPTANCE_ORIGIN
+  TEAMSEED_PUBLIC_READER_ORIGIN=$WEBSITE_ORIGIN
+  TEAMSEED_WEBSITE_AUDIT=1
+  export WEBSITE_PORT WEBSITE_MAIL_PORT WEBSITE_ORIGIN WEBSITE_ACCEPTANCE_MAIL
+  export TEAMSEED_PUBLIC_API_ORIGIN TEAMSEED_BROWSER_ORIGIN TEAMSEED_PUBLIC_READER_ORIGIN TEAMSEED_WEBSITE_AUDIT
+  node - "$COMPOSE_FILE" "$website_root/compose.yaml" > "$fixture_dir/website-compose.json" <<'JS'
+const [teamseed, website] = process.argv.slice(2);
+console.log(JSON.stringify({ include: [{ path: teamseed.split(':') }, { path: website }] }));
+JS
+  COMPOSE_FILE="$fixture_dir/website-compose.json"
+fi
+
 stack build app
 case "$mode" in
   visual)
@@ -125,16 +153,41 @@ case "$mode" in
   export-recovery)
     sh tests/acceptance/export-recovery.sh
     ;;
-  phase-1-upgrade)
+  phase-1-upgrade|phase-1-rollback|phase-5-website-upgrade)
+    if [ "$mode" = phase-5-website-upgrade ]; then stack build website; fi
     image=$TEAMSEED_AUDIT_PROJECT:phase-1-baseline
     git archive c30e6c759860bc5a48fae444aeb08d3510f62d31 | docker build --tag "$image" -
     baseline_image=$image
-    TEAMSEED_UPGRADE_BASELINE_IMAGE=$baseline_image node --test tests/acceptance/profile-upgrade.test.ts
+    TEAMSEED_UPGRADE_BASELINE_IMAGE=$baseline_image TEAMSEED_UPGRADE_RESTORE_PROJECT=$restored_project \
+      node --test tests/acceptance/profile-upgrade.test.ts
+    ;;
+  phase-4-website)
+    shift
+    stack build website
+    if ! stack up --wait --wait-timeout 150; then
+      stack logs --no-color --tail 35 website-db website-migrate website >&2
+      exit 1
+    fi
+    if [ "$#" -gt 0 ]; then
+      "$@"
+    else
+      node --test tests/acceptance/website-split.test.mjs
+      stack exec -T -e TEAMSEED_ISOLATED_ACCEPTANCE=1 website node --test packages/inquiries/tests/intake.integration.test.ts
+      (cd "$website_root" && npm run test:acceptance:browser && node tests/visual/website-recovery.mjs)
+    fi
     ;;
   neutral|neutral-visual)
     shift
     stack up --wait --wait-timeout 150
     if [ "$#" -gt 0 ]; then "$@"; else node --test tests/acceptance/neutral-installation.test.ts; fi
+    ;;
+  founding|founding-visual)
+    shift
+    if [ "$mode" = founding-visual ]; then export TEAMSEED_FOUNDING_VISUAL=gate; fi
+    stack up --wait --wait-timeout 150
+    if [ "$#" -gt 0 ]; then "$@"; else
+      node --test --test-concurrency=1 tests/acceptance/founding-provider.test.mjs tests/acceptance/founding-setup-live.test.mjs
+    fi
     ;;
   *)
     stack up --wait --wait-timeout 150

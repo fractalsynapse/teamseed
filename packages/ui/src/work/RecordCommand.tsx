@@ -1,20 +1,21 @@
-import { useState, type FormEvent } from 'react';
+import { Fragment, useState, type FormEvent } from 'react';
 import { useBrowserOperation } from './useBrowserOperation.ts';
 import { NamedPicker, type NamedOption } from './NamedPicker.tsx';
 import { CopyText } from './CopyCitation.tsx';
 import { classNames, membershipDeadline } from './membership-labels.ts';
 
-type Choice = { value: string; label: string };
+type Choice = { value: string; label: string; path?: string };
 type Field = { name: string; label: string; kind?: 'text' | 'email' | 'textarea' | 'select' | 'checkboxes' | 'lookup';
-  endpoint?: string; placeholder?: string; rows?: number; maxLength?: number;
-  choices?: Choice[]; scopedChoices?: { field: string; byValue: Record<string, Choice[]> }; required?: boolean; initial?: string };
+  endpoint?: string; placeholder?: string; rows?: number; maxLength?: number; appearance?: 'select';
+  choices?: Choice[]; choiceLinkLabel?: string; scopedChoices?: { field: string; byValue: Record<string, Choice[]> };
+  required?: boolean; initial?: string };
 type Action = { label: string; accessibleLabel?: string; input?: Record<string, string | number | boolean> };
 type CommandResult = { id?: string; nextPath?: string; path?: string; expiresAt?: string; recipientDisplayName?: string;
   organizationName?: string | null; class?: keyof typeof classNames; state?: string };
 
-export function RecordCommand({ endpoint, csrf, input, next, nextRecordParam, followResultPath, linkReceipt, fields = [], actions, method, cancel, editorial }: {
+export function RecordCommand({ endpoint, csrf, input, next, nextRecordParam, nextStateParam, followResultPath, linkReceipt, fields = [], actions, method, cancel, editorial }: {
   endpoint: string; csrf: string; input?: Record<string, string | number | boolean>; next?: string;
-  followResultPath?: boolean; nextRecordParam?: string;
+  followResultPath?: boolean; nextRecordParam?: string; nextStateParam?: string;
   linkReceipt?: { title: string; linkLabel: string; copyLabel: string; copied: string; doneLabel: string; message?: string; recipientField?: string };
   fields?: Field[]; actions: Action[]; method?: string; cancel?: { label: string; path: string }; editorial?: boolean;
 }) {
@@ -24,6 +25,10 @@ export function RecordCommand({ endpoint, csrf, input, next, nextRecordParam, fo
   const [selectValues, setSelectValues] = useState<Record<string, string>>({});
   const scopeValue = (field: Field) => field.scopedChoices ? (selectValues[field.scopedChoices.field] ?? '') : '';
   const choicesFor = (field: Field) => field.scopedChoices ? field.scopedChoices.byValue[scopeValue(field)] ?? [] : field.choices ?? [];
+  function selectedChoicePath(field: Field) {
+    const value = selectValues[field.name] ?? field.initial ?? field.choices?.[0]?.value;
+    return field.choices?.find(choice => choice.value === value)?.path;
+  }
   const missingSelection = fields.some((field) => field.kind === 'lookup' && (field.required ?? true) && !selectedOptions[field.name]);
   function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -44,11 +49,11 @@ export function RecordCommand({ endpoint, csrf, input, next, nextRecordParam, fo
         return;
       }
       const destination = next ?? result.nextPath ?? (followResultPath ? result.path : undefined) ?? window.location.href;
-      if (nextRecordParam && result.id) {
-        const location = new URL(destination, window.location.origin);
-        location.searchParams.set(nextRecordParam, result.id);
-        window.location.assign(location);
-      } else window.location.assign(destination);
+      if (!nextRecordParam && !nextStateParam) return window.location.assign(destination);
+      const location = new URL(destination, window.location.origin);
+      if (nextRecordParam && result.id) location.searchParams.set(nextRecordParam, result.id);
+      if (nextStateParam && result.state) location.searchParams.set(nextStateParam, result.state);
+      window.location.assign(location);
     }, method);
   }
 
@@ -77,16 +82,19 @@ export function RecordCommand({ endpoint, csrf, input, next, nextRecordParam, fo
   return <form className="record-command" onSubmit={send} data-csrf={csrf}>
     {fields.map((field) => field.kind === 'lookup' && field.endpoint ? <NamedPicker key={field.name}
       name={field.name} label={field.label} endpoint={field.endpoint} placeholder={field.placeholder ?? 'Choose a person'}
-      allowClear={field.required === false}
+      allowClear={field.required === false} appearance={field.appearance}
       onSelect={(selected) => setSelectedOptions((current) => ({ ...current, [field.name]: selected }))} /> : field.kind === 'checkboxes' ? <fieldset key={`${field.name}:${scopeValue(field)}`}><legend>{field.label}</legend>
       {choicesFor(field).map((choice) => <label className="check-option" key={choice.value}><input type="checkbox" name={field.name} value={choice.value} />{choice.label}</label>)}
       {field.scopedChoices && choicesFor(field).length === 0 && <p>No permissions are available in this scope.</p>}</fieldset>
-      : <label key={field.name}>{field.label}{field.kind === 'textarea'
+      : <Fragment key={field.name}><label>{field.label}{field.kind === 'textarea'
       ? <textarea name={field.name} required={field.required ?? true} rows={field.rows ?? 3} maxLength={field.maxLength ?? 2000} />
       : field.kind === 'select' ? <select name={field.name} required={field.required ?? true}
+        defaultValue={field.initial}
         onChange={(event) => setSelectValues({ ...selectValues, [field.name]: event.currentTarget.value })}>
         {field.choices?.map((choice) => <option value={choice.value} key={choice.value}>{choice.label}</option>)}</select>
-      : <input name={field.name} type={field.kind ?? 'text'} defaultValue={field.initial} maxLength={254} required={field.required ?? true} />}</label>)}
+      : <input name={field.name} type={field.kind ?? 'text'} defaultValue={field.initial} maxLength={field.maxLength ?? 254} required={field.required ?? true} />}</label>
+      {field.choiceLinkLabel && selectedChoicePath(field) &&
+        <a href={selectedChoicePath(field)} target="_blank" rel="noopener">{field.choiceLinkLabel}</a>}</Fragment>)}
     {error && <p role="alert">{error}</p>}
     <div className="command-actions">{actions.map(({ label, accessibleLabel }, index) => <button className={`${index === 0 ? 'primary-action' : 'secondary-action'}${editorial ? ' editorial-button' : ''}`}
       value={index} type="submit" key={label} aria-label={accessibleLabel} disabled={busy || missingSelection}>{label}</button>)}

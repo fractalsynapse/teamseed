@@ -16,8 +16,8 @@ import { loadContracts } from '../packages/contracts/src/approved.ts';
 import { knowledgePlugin } from '../packages/knowledge/src/plugin.ts';
 import { publicSitePlugin } from '../packages/publication/src/plugin.ts';
 import { progressPlugin } from '../packages/progress/src/plugin.ts';
-import { inquiryPlugin } from '../packages/inquiries/src/plugin.ts';
 import { governancePlugin } from '../packages/governance/src/plugin.ts';
+import { foundingPlugin } from '../packages/founding/src/plugin.ts';
 import { authorizeDraftReview } from '../packages/governance/src/draft-review.ts';
 import type { AuthorizeDraftReview } from '../packages/knowledge/src/draft-review.ts';
 import { readLocalConfig, type LocalConfig } from '../packages/runtime/src/local-config.ts';
@@ -79,14 +79,12 @@ const root = new Context();
 
 try {
   await root.use(localServices, config);
-  for (const feature of [bundledIdentityBrand, invitationDeliveryPlugin, knowledgePlugin, accountPlugin, workspacePlugin, membershipPlugin, governancePlugin, progressPlugin]) {
+  for (const feature of [bundledIdentityBrand, invitationDeliveryPlugin, knowledgePlugin, accountPlugin, workspacePlugin, membershipPlugin, governancePlugin, progressPlugin, foundingPlugin]) {
     requireServices(root, feature.inject);
     await root.use(feature, config);
   }
   requireServices(root, publicSitePlugin.inject);
   await root.use(publicSitePlugin, config);
-  requireServices(root, inquiryPlugin.inject);
-  await root.use(inquiryPlugin, config);
   for (const gateway of [apiGateway, mcpGateway, localSignInGateway]) {
     requireServices(root, gateway.inject);
     await root.use(gateway, config);

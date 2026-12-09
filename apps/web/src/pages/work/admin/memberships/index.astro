@@ -1,6 +1,8 @@
 ---
 import WorkspaceLayout from '../../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
 import MemberRecordRows from '../../../../../../../packages/ui/src/work/MemberRecordRows.astro';
+import ManagedInvitationReceipt from '../../../../../../../packages/ui/src/work/ManagedInvitationReceipt.astro';
+import ManagedMembershipDirectory from '../../../../../../../packages/ui/src/work/ManagedMembershipDirectory.astro';
 import { RecordCommand } from '../../../../../../../packages/ui/src/work/RecordCommand';
 import { ManagedInvitationForm, setupLabels } from '../../../../../../../packages/ui/src/work/ManagedInvitationForm.tsx';
 import { CopyText } from '../../../../../../../packages/ui/src/work/CopyCitation.tsx';
@@ -9,6 +11,7 @@ import '../../../../../../../packages/ui/src/work/book-actions.css';
 import '../../../../../../../packages/ui/src/work/governance-directory.css';
 import '../../../../../../../packages/ui/src/work/organization-settings.css';
 import '../../../../../../../packages/ui/src/work/chamber-settings.css';
+import '../../../../../../../packages/ui/src/work/managed-invitations.css';
 import { classNames, membershipDeadline, membershipStates } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
 import { sitePath } from '../../../../../../../packages/contracts/src/site.ts';
 import { expandPath } from '../../../../../../../packages/contracts/src/path.ts';
@@ -26,6 +29,7 @@ if (entry.redirect) return Astro.redirect(entry.redirect);
 if (!entry.account?.capabilities.includes('membership:admin')) return Astro.rewrite('/404');
 const { account } = entry;
 const path = sitePath('admin-memberships');
+const invitationList = `${path}?view=invitations`;
 const input = Astro.url.searchParams;
 const managed = input.get('view') === 'invitations';
 const legacy = (Astro.locals as WebLocals).fractalSynapseCompatibility !== false;
@@ -39,9 +43,31 @@ for (const key of managed ? ['cursor'] : ['cursor', 'class', 'state']) {
 const response = await fetchOperation(Astro.request, managed ? 'listManagedInvitations' : 'listMemberships', {}, filters);
 if (!response.ok) return Astro.rewrite('/404');
 const memberships: Awaited<ReturnType<typeof listMemberships>> | undefined = !managed ? await response.json() : undefined;
-const invitations: Awaited<ReturnType<typeof listInvitations>> | undefined = managed ? await response.json() : undefined;
-const invitation = invitations?.items.find((item) => item.id === input.get('invitation'));
-const invitationToRevoke = invitations?.items.find((item) => item.id === input.get('revoke') && item.state === 'pending');
+type InvitationPage = Awaited<ReturnType<typeof listInvitations>>;
+const invitations: InvitationPage | undefined = managed ? await response.json() : undefined;
+const selectedId = input.get('revoke') ?? input.get('invitation');
+async function findInvitation(id: string, current: InvitationPage) {
+  const query = new URLSearchParams({ limit: '100' });
+  let selected = current.items.find(item => item.id === id);
+  if (selected || (!filters.has('cursor') && !current.nextCursor)) return selected;
+  // The receipt is keyed to the ID even if the invitation has moved off the selected list page.
+  let cursor: string | null = '';
+  do {
+    if (cursor) query.set('cursor', cursor);
+    const batch = await fetchOperation(Astro.request, 'listManagedInvitations', {}, query);
+    if (!batch.ok) return;
+    const page: InvitationPage = await batch.json();
+    selected = page.items.find(item => item.id === id);
+    cursor = page.nextCursor;
+  } while (!selected && cursor);
+  return selected;
+}
+const selected = selectedId && invitations ? await findInvitation(selectedId, invitations) : undefined;
+const invitation = input.has('revoke') ? undefined : selected;
+const invitationToRevoke = input.has('revoke') && selected?.state === 'pending' ? selected : undefined;
+const managedReceipt = invitation?.accountSetup ? invitation : undefined;
+if (managed && selectedId && !selected && !legacy) return Astro.rewrite('/404');
+const receiptPath = (id: string) => `${invitationList}&${new URLSearchParams({ invitation: id })}`;
 const revokeRecipient = invitationToRevoke?.recipientDisplayName ?? invitationToRevoke?.organizationName;
 const createInvitation = managed && input.get('new') === '1';
 const createManaged = createInvitation && (!legacy || input.get('kind') === 'managed');
@@ -53,10 +79,13 @@ const invitationsPath = `${path}?${nextFilters}`;
 if (next) nextFilters.set('cursor', next);
 ---
 <WorkspaceLayout title="Memberships" displayName={account.displayName} capabilities={account.capabilities}>
-  {!managed && <a class="book-back" href={sitePath('administration')}>← Administration</a>}
-  <h1 class="book-heading">Memberships</h1>
-  {!managed && <p class="summary">Review membership status and the source behind each record.</p>}
-  {memberships && <>
+  {memberships && !legacy ? <ManagedMembershipDirectory invitations={invitationList} choices={custom} holdings={memberships.items}
+    selected={input.get('class')} state={input.get('state')} /> : !createManaged && !managedReceipt && <>
+    {!managed && <a class="book-back" href={sitePath('administration')}>← Administration</a>}
+    <h1 class="book-heading">Memberships</h1>
+    {!managed && <p class="summary">Review membership status and the source behind each record.</p>}
+  </>}
+  {memberships && legacy && <>
     <section class="invitation-entry" aria-labelledby="invitation-entry-title">
       <div><h2 id="invitation-entry-title">{legacy ? 'Investor invitations' : 'Invitations'}</h2><p>{legacy ? 'Invite a recipient into the investor admission process.' : 'Review sent invitations and account setup.'}</p></div>
       <div class="invitation-entry-actions"><a class="primary-action editorial-button" href={`${path}?view=invitations&new=1`}>{legacy ? 'Create investor invitation' : 'New invitation'} <span aria-hidden="true">→</span></a>
@@ -73,14 +102,19 @@ if (next) nextFilters.set('cursor', next);
     </form>
     <MemberRecordRows items={memberships.items} heading="Membership records" admin />
   </>}
-  {invitation?.state === 'revoked' && <div class="invite-confirmation" role="status">
+  {invitation?.state === 'revoked' && !managedReceipt && <div class="invite-confirmation" role="status">
       <h2>Investor invitation revoked</h2><p>The earlier link can no longer be accepted.</p>
   </div>}
-  {createManaged ? <section aria-label="New invitation"><h2>New invitation</h2><p>Invite a verified recipient to a specific chamber.</p>
+  {createManaged ? <section aria-label="New invitation">
+    <a class="workspace-back" href={path}>← Memberships</a>
+    <header class="workspace-heading"><div><h1>New invitation</h1><p>Invite a verified recipient to a specific chamber.</p></div></header>
     <ManagedInvitationForm client:load chambers={custom} createEndpoint={apiEndpoint('createInvitation')}
       organizationEndpoint={apiEndpoint('listInvitationOrganizationOptions')} registerEndpoint={apiEndpoint('createMembershipOrganization')}
-      {csrf} directory={path} invitations={invitationsPath} />
-  </section> : createInvitation ? <section class="managed invitation-form" aria-label="New investor invitation">
+      {csrf} directory={path} invitations={invitationList} />
+  </section> : managedReceipt ? <ManagedInvitationReceipt invitation={managedReceipt} {csrf}
+    retryEndpoint={expandPath(apiEndpoint('retryInvitationAccountSetup'), { invitationId: managedReceipt.id })}
+    receipt={receiptPath(managedReceipt.id)} revoke={`${invitationList}&${new URLSearchParams({ revoke: managedReceipt.id })}`} />
+    : createInvitation ? <section class="managed invitation-form" aria-label="New investor invitation">
       <h2>New investor invitation</h2>
       <p>Admission requires a separate authorized decision.</p>
       <RecordCommand client:load editorial endpoint={apiEndpoint('createInvitation')} csrf={csrf} input={{ class: 'investor' }}
@@ -94,15 +128,16 @@ if (next) nextFilters.set('cursor', next);
             placeholder: 'Search eligible organizations', endpoint: apiEndpoint('listInvitationOrganizationOptions') }]}
         actions={[{ label: 'Create investor invitation' }]} />
   </section> : invitationToRevoke ? <section class="managed revoke-form" aria-label="Review invitation revocation">
-    <h2>{revokeRecipient ? `Revoke ${revokeRecipient}’s invitation?` : 'Revoke investor invitation?'}</h2>
-    <p>{revokeRecipient ?? 'The recipient'} will need a fresh invitation link to continue investor admission.</p>
+    <h2>{revokeRecipient ? `Revoke ${revokeRecipient}’s invitation?` : invitationToRevoke.accountSetup ? 'Revoke invitation?' : 'Revoke investor invitation?'}</h2>
+    <p>{revokeRecipient ?? 'The recipient'} will need a fresh invitation link to continue {invitationToRevoke.accountSetup ? 'admission' : 'investor admission'}.</p>
     <RecordCommand client:load editorial endpoint={expandPath(apiEndpoint('revokeInvitation'), { invitationId: invitationToRevoke.id })}
       csrf={csrf} input={{ expectedRevision: invitationToRevoke.revision }} next={`${invitationsPath}&${new URLSearchParams({ invitation: invitationToRevoke.id })}`}
-      cancel={{ path: invitationsPath, label: 'Keep invitation' }} actions={[{ label: 'Revoke invitation' }]} />
+      cancel={{ path: invitationToRevoke.accountSetup ? receiptPath(invitationToRevoke.id) : invitationsPath, label: 'Keep invitation' }} actions={[{ label: 'Revoke invitation' }]} />
   </section> : invitations && <section class="managed" aria-label={legacy ? 'Investor invitations' : 'Invitations'}>
     <header><h2>{legacy ? 'Investor invitations' : 'Invitations'}</h2><a class="secondary-action editorial-button" href={`${invitationsPath}&new=1`}>{legacy ? 'Create investor invitation' : 'New invitation'}</a></header>
     {invitations.items.length ? <ul>{invitations.items.map((item) => <li>
-      <div><strong>{item.recipientDisplayName ?? item.organizationName ?? 'Individual investor'}</strong>
+      <div>{item.accountSetup ? <a href={receiptPath(item.id)}>{item.recipientDisplayName ?? item.organizationName ?? 'Individual recipient'}</a>
+        : <strong>{item.recipientDisplayName ?? item.organizationName ?? 'Individual investor'}</strong>}
         <p>{item.accountSetup ? item.chamberName ?? item.class : 'Investor'} · {item.organizationName ? 'Organization' : 'Individual'}{item.state !== 'accepted' && <> · Expires <time datetime={item.expiresAt}>{membershipDeadline(item.expiresAt)}</time></>}</p>
         {item.accountSetup && <p>{setupLabels[item.accountSetup]}</p>}</div>
       <div class="invitation-row-actions">
@@ -114,10 +149,10 @@ if (next) nextFilters.set('cursor', next);
             {csrf} input={{ expectedRevision: item.revision }} next={invitationsPath} actions={[{ label: 'Retry account setup' }]} />}
         </>}
       </div>
-    </li>)}</ul> : <p>No investor invitations have been issued.</p>}
+    </li>)}</ul> : <p>{legacy ? 'No investor invitations have been issued.' : 'No invitations have been issued.'}</p>}
     <a class="invite-back" href={path}>Back to membership records</a>
   </section>}
-  {next && !createInvitation && !invitationToRevoke && <p><a href={`${path}?${nextFilters}`}>Next page</a></p>}
+  {next && !createInvitation && !invitationToRevoke && !managedReceipt && <p><a href={`${path}?${nextFilters}`}>Next page</a></p>}
 </WorkspaceLayout>
 
 <script>

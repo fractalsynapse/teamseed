@@ -455,5 +455,185 @@
       "fixture": "riverbend-external-reader",
       "viewport": { "width": 1440, "height": 879 }
     }
+  },
+  {
+    "page": "admin-chambers",
+    "mockup": "docs/split-mockups/phase-2/work/admin/chambers/validation.png",
+    "digest": "f46ec5e19dec786378d42da66288286a445b7538c38f005155bfac59d25d72e9",
+    "approval": "Maintainer approved this exact Phase 2 desktop rendering on 2026-12-08. See the chamber administration rendering review.",
+    "capture": {
+      "digests": [
+        "3815cf251ce5745fcbc07a367cbb0f84e54df7efe6b731066ab9492194e6f9e6"
+      ],
+      "state": "validation",
+      "role": "operator",
+      "fixture": "riverbend-chamber-administration",
+      "viewport": {
+        "width": 1440,
+        "height": 868
+      }
+    }
+  },
+  {
+    "page": "admin-chamber",
+    "mockup": "docs/split-mockups/phase-2/work/admin/chambers/chamber_delivery-partners/created.png",
+    "digest": "b69b95d2e57bd74f8f4de5808231e6dd361d632ffadfa6021e9345686fb5d8b1",
+    "approval": "Maintainer approved this exact Phase 2 desktop rendering on 2026-12-08. See the chamber administration rendering review.",
+    "capture": {
+      "digests": [
+        "a5bd2f84c45aaa73d48358334a66deb28a359483c54f18012658dc2a22e44fb7"
+      ],
+      "state": "created",
+      "role": "operator",
+      "fixture": "riverbend-chamber-administration",
+      "viewport": {
+        "width": 1440,
+        "height": 868
+      }
+    }
+  },
+  {
+    "page": "admin-chamber",
+    "mockup": "docs/split-mockups/phase-2/work/admin/chambers/chamber_delivery-partners/settings.png",
+    "digest": "80e73781e05f8c7a737ef3d3818a69fb7da33de0d64035044d6fcced007b77a9",
+    "approval": "Maintainer approved this exact Phase 2 desktop rendering on 2026-12-08. See the chamber administration rendering review.",
+    "capture": {
+      "digests": [
+        "336e2ea6b29b83e2548e40f65956b1af30f220c9d6769afc5a4fd28b1293d858"
+      ],
+      "state": "settings",
+      "role": "operator",
+      "fixture": "riverbend-chamber-administration",
+      "viewport": {
+        "width": 1440,
+        "height": 868
+      }
+    }
+  },
+  {
+    "page": "admin-chamber",
+    "mockup": "docs/split-mockups/phase-2/work/admin/chambers/chamber_delivery-partners/stale.png",
+    "digest": "add37653903aac9733c1ac9f8553b5a46e8eb867a671b53aa4be2a0fdf1bd1cb",
+    "approval": "Maintainer approved this exact Phase 2 desktop rendering on 2026-12-08. See the chamber administration rendering review.",
+    "capture": {
+      "digests": [
+        "e2f6aca270aea90768d52f41312cd12f52fa670dd4bec514b13c3e0cc0519248"
+      ],
+      "state": "stale",
+      "role": "operator",
+      "fixture": "riverbend-chamber-administration",
+      "viewport": {
+        "width": 1440,
+        "height": 868
+      }
+    }
+  },
+  {
+    "page": "admin-chamber",
+    "mockup": "docs/split-mockups/phase-2/work/admin/chambers/chamber_delivery-partners/saved.png",
+    "digest": "43dd940e044d0d73df694a2c68b17d8f3c233f413de2f714af27268c84618f2a",
+    "approval": "Maintainer approved this exact Phase 2 desktop rendering on 2026-12-08. See the chamber administration rendering review.",
+    "capture": {
+      "digests": [
+        "b762c34096a075ee24c14f95c32d2e082d67889fe18c368f90ad650e589ff3f3"
+      ],
+      "state": "saved",
+      "role": "operator",
+      "fixture": "riverbend-chamber-administration",
+      "viewport": {
+        "width": 1440,
+        "height": 868
+      }
+    }
+  },
+  {
+    "page": "admin-chamber",
+    "mockup": "docs/split-mockups/phase-2/work/admin/chambers/chamber_delivery-partners/archive-blocked.png",
+    "digest": "67d8eb4db95b10b96320b9b93961840a6144094f549816d20c696bb962aedd6e",
+    "approval": "Maintainer approved this exact Phase 2 desktop rendering on 2026-12-08. See the chamber administration rendering review.",
+    "capture": {
+      "digests": [
+        "63dfcd4ab6d901ff7aa0fd4e2e0732e270695d7fe9e99854f441a964ed941e56"
+      ],
+      "state": "archive-blocked",
+      "role": "operator",
+      "fixture": "riverbend-chamber-administration",
+      "viewport": {
+        "width": 1440,
+        "height": 868
+      }
+    }
+  },
+  {
+    "page": "admin-member",
+    "mockup": "docs/split-mockups/phase-2/work/admin/memberships/mem_delivery_robin/admin-admission.png",
+    "digest": "c0ec46b9c921d0c44bf6684dfc18fc18d9770159061545178e2f09c5786e9964",
+    "approval": "Maintainer approved this exact Phase 2 Membership review desktop rendering on 2026-12-08.",
+    "capture": {
+      "digests": [
+        "ae3d4a5655440b4429884d0bd3e22a9197bfc371cf04f7a0e10deb2348057e9b"
+      ],
+      "state": "administrator-review",
+      "role": "membership administrator",
+      "fixture": "riverbend-managed-review",
+      "viewport": {
+        "width": 1440,
+        "height": 868
+      }
+    }
+  },
+  {
+    "page": "admin-member",
+    "mockup": "docs/split-mockups/phase-2/work/admin/memberships/mem_delivery_northline/verify-affiliation.png",
+    "digest": "5f04adab0755ccfe7e07d940a94f0545d2cad096251f3546cb0fdb8551396e65",
+    "approval": "Maintainer approved this exact Phase 2 Membership review desktop rendering on 2026-12-08.",
+    "capture": {
+      "digests": [
+        "242dabda2ec26965aabb344e2945e6c8b0b2c3e637563d8fd62ba5bcb720da8a"
+      ],
+      "state": "additional-affiliate",
+      "role": "membership administrator",
+      "fixture": "riverbend-managed-review",
+      "viewport": {
+        "width": 1440,
+        "height": 868
+      }
+    }
+  },
+  {
+    "page": "admin-member",
+    "mockup": "docs/split-mockups/phase-2/work/admin/memberships/mem_delivery_northline/grant-representation.png",
+    "digest": "68846a03896f0ce8dd60887284782d5895a6c73ec99199e36e086cd695c3f6f4",
+    "approval": "Maintainer approved this exact Phase 2 Membership review desktop rendering on 2026-12-08.",
+    "capture": {
+      "digests": [
+        "6c6b7089c68086bfbe7b44c44f235dc0b309a737c2b2f57cc9f13818c67f832c"
+      ],
+      "state": "verified-affiliate",
+      "role": "membership administrator",
+      "fixture": "riverbend-managed-review",
+      "viewport": {
+        "width": 1440,
+        "height": 868
+      }
+    }
+  },
+  {
+    "page": "admin-member",
+    "mockup": "docs/split-mockups/phase-2/work/admin/memberships/mem_delivery_northline/governance-admission.png",
+    "digest": "109c4f55abc542512c4d5232ccc9f0799a57ccb5001da0feb7f8783c8fb0e547",
+    "approval": "Maintainer approved this exact Phase 2 Membership review desktop rendering on 2026-12-08.",
+    "capture": {
+      "digests": [
+        "aa26313bf54e1f67c228f1bafaad85aebf4ceb1e76fc9bc5867a4e914ad70615"
+      ],
+      "state": "verified-decision",
+      "role": "membership administrator",
+      "fixture": "riverbend-managed-review",
+      "viewport": {
+        "width": 1440,
+        "height": 868
+      }
+    }
   }
 ]

@@ -36,7 +36,10 @@ const visualCases = Object.entries(cases).map(([state, example]) => {
       expect(data.visibleActivity.map(({ title, candidateNumber }) => `${title} · v${candidateNumber}`)).toEqual([
         example.openTitle, example.decisionTitle,
       ]);
+      expect(data.visibleActivity.find(item => item.path === example.decisionPath).chamberName).toBeUndefined();
       if (supplier) {
+        await expect(open(page).getByText('Ballot · Supplier chamber at ballot opening')).toBeVisible();
+        expect(data.visibleActivity.find(item => item.path === example.openPath).chamberName).toBe('Supplier chamber');
         await expect(roster(page).getByRole('listitem')).toHaveText(['Harbor Relay', 'Northline Systems']);
         expect(data.roster.length).toBe(2);
       } else {

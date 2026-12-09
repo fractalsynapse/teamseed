@@ -26,7 +26,8 @@ export function readLocalConfig(env: NodeJS.ProcessEnv = process.env) {
   if (fixtureProfile && fixtureProfile !== 'fractal_synapse') throw new Error('The local fixture profile is unknown.');
 
   return { origin, issuer, identityOrigin, port, host: env.HOST ?? '127.0.0.1', externalReaderOrigin, initialOrganizationName,
-    fixtureProfile, fractalSynapseCompatibility: fixtureProfile === 'fractal_synapse' || env.TEAMSEED_FRACTAL_SYNAPSE_COMPATIBILITY === '1' };
+    fixtureProfile, preparedSandbox: env.TEAMSEED_PREPARED_SANDBOX === '1',
+    fractalSynapseCompatibility: fixtureProfile === 'fractal_synapse' || env.TEAMSEED_FRACTAL_SYNAPSE_COMPATIBILITY === '1' };
 }
 
 export type LocalConfig = ReturnType<typeof readLocalConfig>;

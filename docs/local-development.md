@@ -18,7 +18,13 @@ The `migrate` service should exit with status zero. To inspect startup or a fail
 
 Every service has a hard memory limit and a matching memory-plus-swap limit. The caps are 2 GiB for Keycloak, 768 MiB for the app, 512 MiB for PostgreSQL, 384 MiB for migrations, and 128 MiB for Mailpit. Keycloak uses at most half its limit for the JVM heap to leave room for native memory and startup. [Compose settings](../compose.yaml) · [Docker memory and swap limits](https://docs.docker.com/reference/compose-file/services/#memswap_limit) · [Keycloak JVM memory settings](https://www.keycloak.org/server/containers#_specifying_different_memory_settings)
 
-The default stack creates an empty cooperative with its own workspace ID, a built-in public reader, and a bundled Keycloak realm. Set `TEAMSEED_ORGANIZATION_NAME` before the first startup. The saved organization name and reader mode are editable in **Administration → Organization settings** after an operator has been provisioned. Guided founder provisioning belongs to the setup slice. Set `TEAMSEED_PUBLIC_READER_ORIGIN` to offer a separate public reader address in settings.
+The default stack reserves a workspace and starts its bundled Keycloak realm. On a fresh installation, the home and workspace URLs open `/setup`. Set `TEAMSEED_ORGANIZATION_NAME` before starting if you want a cooperative name on the initial sign-in screen.
+
+1. In the local Keycloak administration console, create the founder’s account in the `teamseed` realm with a working email address and an initial password. The account can verify its email from setup. In the local stack, the verification message goes to Mailpit.
+2. Run `docker compose exec app npm run setup:credential` from the installation checkout. Enter the credential on the verified setup screen within 30 minutes. Re-running the command replaces the previous unused credential.
+3. Enter the cooperative name, chambers and admission rules, and the ratified text and source for the bylaws and voting policy. Review and confirm the exact saved draft. The receipt opens the two editions and the invitation form. To resume an interrupted draft, sign in with the same verified account.
+
+The founding administrator can invite members and prepare regular binding ballots. To cast a vote, the founder needs a separately admitted membership. The built-in public reader starts enabled. **Administration → Organization settings** lets an authorized operator edit the name or select a separate public reader when `TEAMSEED_PUBLIC_READER_ORIGIN` is configured. [Founding workflow](workflows.md#establish-the-cooperative-and-invite-members)
 
 Start the Fractal Synapse demo in a separate Compose project with fresh volumes and free loopback ports. The fixture includes a bundled employee account, known public editions, and sandbox API and MCP clients.
 
@@ -27,7 +33,7 @@ TEAMSEED_FIXTURE_PROFILE=fractal_synapse docker compose -p teamseed-fractal-demo
   -f compose.yaml -f compose.fractal-synapse.yaml up --build --wait
 ````
 
-An upgrade of an existing Fractal Synapse installation keeps its volumes and workspace ID. Set `TEAMSEED_FRACTAL_SYNAPSE_COMPATIBILITY=1` to continue serving its corporate routes. Keep the original provider issuer and the restored Keycloak database for the existing identity links. Reserve `TEAMSEED_FIXTURE_PROFILE=fractal_synapse` for disposable demos and audits. [Phase 1 migration](split-profile-migration.md) · [Fixture manifest](../fixtures/supplier-onboarding.json)
+An upgrade of an existing Fractal Synapse installation keeps its volumes and workspace ID. Run its [separate website and Teamseed portal](../../fractalsynapse-website/README.md#run-with-teamseed-locally) on distinct origins. Keep the original provider issuer and the restored Keycloak database for the existing identity links. Reserve `TEAMSEED_FIXTURE_PROFILE=fractal_synapse` for disposable demos and audits. [Cutover procedure](split-phase-6-review.md#local-deployment-and-portal-origin) · [Phase 1 migration](split-profile-migration.md) · [Fixture manifest](../fixtures/supplier-onboarding.json)
 
 The Platfolio sign-in choice uses a second, representative Keycloak realm with supplier and customer fixtures. Check Keycloak recovery and verification messages in the [local Mailpit inbox](http://127.0.0.1:18084). Start a new Compose project to exercise changed realm fixtures with a fresh database. Existing Keycloak databases keep the settings from their first import. [Keycloak import behavior](https://www.keycloak.org/server/importExport)
 
@@ -43,14 +49,23 @@ npm run audit
 npm run audit -- lifecycle
 npm run audit -- export-recovery
 npm run audit -- neutral
+npm run audit -- founding
 npm run audit -- phase-1-upgrade
+npm run audit -- phase-1-rollback
+npm run audit -- phase-4-website
 ```
 
-The default audit uses the Fractal Synapse fixtures for live HTTP and MCP, desktop and mobile Playwright, and package integration tests. The neutral audit starts an empty Riverbend installation and provisions its operator only inside the disposable test. For a focused check, pass a foreground command such as `npm run audit -- npx playwright test progress.spec.ts --workers=1`. Audit defaults use loopback ports `14324` for Teamseed, `18087` for Keycloak, and `18088` for Mailpit. Override these with `TEAMSEED_AUDIT_PORT`, `TEAMSEED_AUDIT_IDENTITY_PORT`, and `TEAMSEED_AUDIT_MAIL_PORT`. The runner sets the acceptance URLs and Compose project for the command.
+The default audit uses the Fractal Synapse fixtures for live HTTP and MCP, desktop and mobile Playwright, and package integration tests. The neutral audit starts a prepared Riverbend sandbox and provisions its operator inside the disposable test. The founding audit starts an unclaimed Riverbend installation. It provisions the provider identities, exercises setup, and uses the resulting ordinary browser session. For a focused check, pass a foreground command such as `npm run audit -- npx playwright test progress.spec.ts --workers=1`. Audit defaults use loopback ports `14324` for Teamseed, `18087` for Keycloak, and `18088` for Mailpit. Override these with `TEAMSEED_AUDIT_PORT`, `TEAMSEED_AUDIT_IDENTITY_PORT`, and `TEAMSEED_AUDIT_MAIL_PORT`. The runner sets the acceptance URLs and Compose project for the command.
 
 The lifecycle audit verifies volume retention through restart, then removes its working database before running the deliberately failing migration. The export recovery audit checks a pack over 2 MiB and brings down the source stack before starting the restore. Both run under the same host lock. [Implementation evidence](checklist.md#evidence-and-handoffs)
 
 The Phase 1 upgrade audit builds the released tree at `c30e6c7`, saves an export, then starts the current build against the same disposable volumes. It compares the published records, the verified Platfolio holding, and the saved export across HTTP and MCP. [Phase 1 upgrade evidence](split-profile-migration.md#phase-1-implementation-evidence)
+
+The Phase 1 rollback audit adds a pre-migration snapshot of the Teamseed and Keycloak databases and export volume. After the upgrade checks, it stops the source stack and restores that snapshot with the released image in a separate disposable project. It checks the released migration ledger, both identity providers, exact editions, saved exports, and export retry. A finalized ballot also exercises its pinned candidate and voting policy, the decision, and private receipt access through the upgrade and restore. [Rollback evidence](split-review.md#released-build-rollback)
+
+The website audit adds the sibling Fractal Synapse website and its separate inquiry database and mail inbox to the same disposable project. Install Node dependencies and Chromium in both checkouts. The audit uses website port `14325` and website mail port `18089` by default. Set `TEAMSEED_WEBSITE_CHECKOUT` for a different website checkout. The runner holds the same host lock and tears down both applications. [Website implementation](../../fractalsynapse-website/docs/website-split-review.md#local-implementation)
+
+Use `npm run audit -- phase-5-website-upgrade` to rehearse the released Fractal Synapse upgrade in that combined project. The runner builds Teamseed at `c30e6c7`, creates governance and knowledge-export evidence on the released app, then starts the current Teamseed build against the same data. It checks the website’s exact citations and new inquiry receipt after selecting the external reader.
 
 Run the Phase 1 visual profiles sequentially. Each command stops at the first page with an interaction or pixel difference. The scenario produces the fresh capture, diff, and per-viewport results in its disposable audit’s evidence directory. The Fractal Synapse Administration state runs in the regular gate.
 
@@ -66,6 +81,8 @@ npm run audit -- visual administration
 
 Run `npm run audit -- visual` from the repository root. The gate walks the [design index](design-index.md#page-catalog) in order. A failed scenario, missing reference, missing capture, unapproved difference, or failed check for an approved exception makes the command exit nonzero. A focused run such as `npm run audit -- visual document-new` checks the selected page and any pages needed to prepare its fixtures.
 
+Run `npm run audit -- founding-visual` for the founding references. This path starts an unclaimed installation and verifies the 32 setup references, four native verification references, and two binding ballot preparation references against their catalog entries. The initialized fixture used by the other visual scenarios starts past first-run setup. The run writes the three page reports under `.teamseed/visual/<audit-project>/founding/`. [Founding scenarios](split-phase-3-review.md#implementation-evidence)
+
 Open the report in the fresh run directory printed by the command. Each capture records its role, fixture scenario, viewport, interaction, and linked mockup. The gate compares the full image dimensions and decoded pixels with the artwork. It saves the rendered image and highlights differences. Unvisited states stay open if the run stops early.
 
 Each page report links to its acceptance command logs and records their exit statuses. Use those logs to verify behavior without a capture, including live MCP checks for approved external-client references.
@@ -74,11 +91,13 @@ Visual scenarios can set fictional display names and restrict a sandbox account'
 
 Each page starts from the seeded database or from the saved state of its declared prerequisite. Cases on the same page can share records as they move through a workflow. A different page inherits those records only through its declared prerequisite. This keeps temporary grants, draft records, and consumed edition numbers out of unrelated cases while using one Compose stack. The Playwright logs and captures stay in the run report. [Fixture plan](../tests/visual/plan.mjs) · [Snapshot options](https://www.postgresql.org/docs/18/app-pgdump.html) · [Restore transaction](https://www.postgresql.org/docs/18/app-psql.html)
 
+For focused neutral-profile reruns, group compatible scenarios in one audit and run them in sequence. Use `tests/visual/isolated-browser.mjs` between independent fixtures to restore disposable Teamseed records, and give each scenario a separate evidence directory. Keycloak remains up between scenarios, so use distinct generated identities or split checks that need the same verified address. Keep existing evidence for states whose application code, shared layout, fixture, renderer, and reference are unchanged. The split integration rehearsal can run one Fractal Synapse website alongside one Teamseed installation. [Snapshot wrapper](../tests/visual/isolated-browser.mjs)
+
 Date-sensitive scenarios can use the reference instant mounted by the visual runner or store the approved dates in disposable fixture records. This lets the browser verify the dates supplied by the running application. Each scenario restores the previous clock setting before the runner moves to the next page.
 
 The public editorial cases use full Chromium and follow the source mockups’ wide-to-compact render sequence. Cases whose artwork was rendered after another page first visit the public homepage in the same browser context so shared images rasterize consistently. The homepage gate checks the complete desktop and mobile images, including the approved Goals panel, and also checks the panel by itself. [Public page references](design-index.md#public-site-and-sign-in)
 
-Proposal detail, Proposal review, and Document revision captures disable Chromium partial raster. The capture report records that setting with the browser version. [Chromium renderer switches](https://chromium.googlesource.com/chromium/src.git/+/refs/heads/main/third_party/blink/common/switches.cc)
+Proposal detail, Proposal review, Document revision, and Riverbend Membership review captures disable Chromium partial raster. The capture report records that setting with the browser version. [Chromium renderer switches](https://chromium.googlesource.com/chromium/src.git/+/refs/heads/main/third_party/blink/common/switches.cc)
 
 Refresh artwork only after the maintainer approves the exact design change. The public export preview verifies the manifest and streamed file against the fixture cutoff. The external MCP client exceptions are tied to the exact reference images and still require their live protocol checks. A rendering exception requires the approved reference, an exact decoded capture, its recorded browser scenario, and passing interactions. The report retains the capture, diff, and approval for review. [Approved exceptions](../tests/visual/exceptions.json)
 
@@ -103,16 +122,9 @@ The bundled Platfolio broker forwards the authentication maximum age for recover
 
 ## Verify public inquiries
 
-Use **Get involved** to send a contact message. The investor page opens from **Membership** and offers the approved PDF before the form. The visitor gets a receipt as soon as the inquiry and delivery record commit. The app retries delivery to the bundled Mailpit inbox. Investor follow-up and membership admission remain separate. [Inquiry package contract](../packages/inquiries/specs/intake.yaml) · [Approved investor copy](mockups/cooperative/membership/investors/copy.md)
+The separate Fractal Synapse website owns Get involved, investor inquiries, receipts, and mail delivery. Teamseed still owns membership invitations and admission. Use the [website integration audit](../../fractalsynapse-website/README.md#verify) for browser intake and its isolated delivery test.
 
-The delivery recovery check stops Mailpit in the audit project, submits a message, observes its queued delivery, then starts Mailpit and checks the investor inbox for the same receipt reference. [Mailpit send API](https://mailpit.axllent.org/docs/api-v1/) · [Restarting Compose services](https://docs.docker.com/reference/cli/docker/compose/start/)
-
-```sh
-npm run audit -- sh -ec '
-  TEAMSEED_INQUIRY_RECOVERY_PROJECT="$TEAMSEED_ACCEPTANCE_PROJECT" \
-    node --test --test-name-pattern "during local mail" tests/acceptance/inquiries.test.ts
-'
-```
+The [inquiry transfer and rollback procedure](../../fractalsynapse-website/docs/inquiry-cutover.md) covers moving historical receipt and delivery records. The cutover rehearsal requires an explicitly retained pre-retirement Teamseed image that still serves the old inquiry form and worker. This checkout starts Teamseed without those routes.
 
 ## Verify notice delivery after restart
 
@@ -161,10 +173,43 @@ Open `/readyz`, sign in, then reopen a saved knowledge pack and compare its SHA-
 
 ## Verify the Phase 2 chamber and admission slice
 
-Use the existing single-stack runner. The focused functional run exercises the Fractal Synapse operator profile, bundled Keycloak enrollment in the disposable mailbox, and the released chamber directory after test data is closed. The visual run compares Riverbend’s registry and settings with the approved wide and compact references. Run the released-data rehearsal independently so it can restart the stack from its baseline image. [Phase 2 visual matrix](split-phase-2-review.md#visual-references)
+Use the existing single-stack runner. The focused functional run exercises the Fractal Synapse operator profile, bundled Keycloak enrollment in the disposable mailbox, and the released chamber directory after test data is closed. The Riverbend visual checks cover the registry, chamber settings, Administration, invitations, Account Membership, and Voting policy administration. The invitation checks use verified accounts for the intended recipient and a different account that cannot read the invitation. Run the released-data rehearsal independently so it can restart the stack from its baseline image. [Phase 2 visual matrix](split-phase-2-review.md#visual-references)
 
 ```sh
 npm run audit -- sh -c 'node --test --test-concurrency=1 tests/acceptance/chambers.test.ts tests/acceptance/managed-admissions.test.ts && npm run test:acceptance:browser -- --workers=1 chambers.spec.ts'
 npm run audit -- neutral-visual node tests/visual/scenarios/chamber-administration.mjs
+npm run audit -- neutral-visual node tests/visual/scenarios/administration.mjs
+npm run audit -- neutral-visual node tests/visual/scenarios/managed-invitations.mjs
+npm run audit -- neutral-visual node tests/visual/scenarios/managed-membership.mjs
+npm run audit -- neutral-visual node tests/visual/scenarios/managed-memberships-admin.mjs
+npm run audit -- neutral-visual node tests/visual/scenarios/managed-membership-review.mjs
+npm run audit -- neutral-visual node tests/visual/scenarios/riverbend-admin-policies.mjs
+npm run audit -- neutral-visual node tests/visual/scenarios/riverbend-policy-edition.mjs
+npm run audit -- neutral-visual node tests/visual/scenarios/riverbend-policy-editor.mjs
+npm run audit -- neutral-visual node tests/visual/scenarios/riverbend-ballot.mjs
+npm run audit -- neutral-visual node tests/visual/scenarios/riverbend-vote-receipt.mjs
+npm run audit -- neutral-visual node tests/visual/scenarios/riverbend-decision.mjs
+npm run audit -- neutral-visual node tests/visual/scenarios/riverbend-proposal.mjs
+npm run audit -- neutral-visual node tests/visual/scenarios/riverbend-audit.mjs
+npm run audit -- visual administration
+npm run audit -- visual invitations invitation
+npm run audit -- visual membership-request
+npm run audit -- visual admin-memberships
+npm run audit -- visual admin-member
+npm run audit -- visual admin-policies
+npm run audit -- visual document-version
+npm run audit -- visual document-revision
+npm run audit -- visual ballot
+npm run audit -- visual vote-receipt
 npm run audit -- phase-1-upgrade
 ```
+
+The invitation, Account Membership, membership administration, and policy administration routes have references for both profiles. The Fractal Synapse runs check the released references. Their reports list the Riverbend images as missing because the separate neutral runs check those images. Closing the routes requires evidence from both profiles. The neutral Membership review command covers administrator admission, affiliation, and representation. The governing-decision states remain recorded separately in the review packet. [Phase 2 visual results](split-phase-2-review.md#implementation-evidence)
+
+The Riverbend ballot run schedules a ballot through the API, pins its opening with the audit clock, and reads the projected and frozen electorate. The disposable fixture promotes the scheduled sandbox ballot to binding for comparison with the approved binding artwork. The representative casts through the live page and reopens their exact receipt. Phase 3 covers creating a binding ballot through the normal founding workflow. [Ballot visual states](split-phase-2-review.md#visual-references)
+
+The Riverbend decision run uses the live API to schedule and open a ballot, rename a chamber, and cast one vote as the representative. The fixture supplies votes for the other four chambers so finalization can record the adopted edition. A temporary MCP client and document-scoped grant in the disposable installation let the gate compare the exact decision resource and both decision tools with the browser and HTTP record. [Decision visual states](design-index.md#decision)
+
+The Riverbend Proposal run posts an argument as a representative before renaming their chamber. The current composer and saved argument use their respective chamber labels. The moderator reviews the restriction in the exact dialog, can cancel it, and can record a reason. The fixture verifies the resulting access and frozen attribution over HTTP, MCP, and Audit. [Proposal visual states](design-index.md#proposal)
+
+The Riverbend Audit run opens the recorded visibility change on the filtered Audit page and follows the exact argument revision. It checks the saved chamber name and operator label and exercises a member and an audit reader without moderation authority. Run the released Audit references separately with `npm run audit -- visual admin-audit`. [Audit visual states](design-index.md#admin-audit)

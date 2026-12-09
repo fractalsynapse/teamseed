@@ -6,12 +6,11 @@ import type { PublicBook } from '../../packages/publication/src/public-records.t
 import legacyEditions from '../../fixtures/fractal-synapse-public-editions.json' with { type: 'json' };
 import { origin } from './live-clients.ts';
 
-test('the public API exposes approved corporate paths and permits citation without a session', async () => {
-  const response = await fetch(new URL('/api/v1/public/site', origin));
-  assert.equal(response.status, 200);
-  const site = await response.json();
-  assert.equal(site.name, 'Fractal Synapse');
-  assert.ok(site.offerings.some((project: { title: string }) => project.title === 'Platfolio'));
+test('Teamseed retires website operations while retaining public governance projections', async () => {
+  for (const [path, method] of [['site', 'GET'], ['investor-prospectus', 'GET'], ['inquiries', 'POST']]) {
+    const response = await fetch(new URL(`/api/v1/public/${path}`, origin), { method });
+    assert.equal(response.status, 404, path);
+  }
 });
 
 test('the four published corporate books preserve edition bodies, relationships, and citation paths', async () => {

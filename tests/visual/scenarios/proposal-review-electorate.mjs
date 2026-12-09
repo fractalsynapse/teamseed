@@ -1,7 +1,8 @@
 import { expect } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
 import { sql } from '../db.mjs';
 
-const fixture = 'review_electorate_fixture_';
+const fixture = `review_electorate_fixture_${randomUUID()}_`;
 export const reviewSlotCounts = { supplier: 25, customer: 16, employee: 15, investor: 6 };
 const sources = { supplier: 'platfolio', customer: 'platfolio', employee: 'employee_system', investor: 'investor_admission' };
 
@@ -35,10 +36,16 @@ export function stageReviewElectorate(classes, effectiveAt) {
 
 export function clearReviewElectorate() {
   sql(`BEGIN;
-    DELETE FROM membership_capital_interests WHERE starts_with(membership_id,'${fixture}');
-    DELETE FROM membership_representations WHERE starts_with(membership_id,'${fixture}');
-    DELETE FROM verified_organization_roles WHERE starts_with(organization_id,'${fixture}');
-    DELETE FROM memberships WHERE starts_with(id,'${fixture}');
-    DELETE FROM membership_organizations WHERE starts_with(id,'${fixture}');
+    CREATE TEMP TABLE discard_review_electorate ON COMMIT DROP AS
+      SELECT m.id FROM memberships m WHERE starts_with(m.id,'${fixture}')
+      AND NOT EXISTS (SELECT 1 FROM ballot_seats s WHERE s.membership_id = m.id);
+    -- A different ballot can freeze this temporary roster. Preserve its references while excluding the roster from later projections.
+    UPDATE memberships SET state = 'revoked', updated_at = effective_at
+      WHERE starts_with(id,'${fixture}') AND id NOT IN (SELECT id FROM discard_review_electorate);
+    DELETE FROM membership_capital_interests WHERE membership_id IN (SELECT id FROM discard_review_electorate);
+    DELETE FROM membership_representations WHERE membership_id IN (SELECT id FROM discard_review_electorate);
+    DELETE FROM verified_organization_roles WHERE organization_id IN (SELECT id FROM discard_review_electorate);
+    DELETE FROM memberships WHERE id IN (SELECT id FROM discard_review_electorate);
+    DELETE FROM membership_organizations WHERE id IN (SELECT id FROM discard_review_electorate);
     COMMIT;`);
 }

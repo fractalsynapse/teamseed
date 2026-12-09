@@ -4,6 +4,8 @@ import ProposalHeader from '../../../../../../../../packages/ui/src/work/Proposa
 import VotingPolicySummary from '../../../../../../../../packages/ui/src/work/VotingPolicySummary.astro';
 import VotingTallies from '../../../../../../../../packages/ui/src/work/VotingTallies.astro';
 import ElectorateSummary from '../../../../../../../../packages/ui/src/work/ElectorateSummary.astro';
+import BallotCancellation from '../../../../../../../../packages/ui/src/work/BallotCancellation.astro';
+import FocusedBallot from '../../../../../../../../packages/ui/src/work/FocusedBallot.astro';
 import { RecordCommand } from '../../../../../../../../packages/ui/src/work/RecordCommand.tsx';
 import { BallotVote } from '../../../../../../../../packages/ui/src/work/BallotVote.tsx';
 import CandidateSummary from '../../../../../../../../packages/ui/src/work/CandidateSummary.astro';
@@ -72,6 +74,8 @@ const decisionSummary = !matchingDecision ? 'Voting has ended.'
 const lateRepresentations = detail.postOpeningRepresentations ?? [];
 const lateOnly = ballot.state === 'open' && !voter && !managing && lateRepresentations.length > 0;
 const voting = ballot.state === 'open' && voter;
+const focused = Astro.locals.fractalSynapseCompatibility === false && managing !== voting;
+const canCancel = entry.account.capabilities.includes('ballots:manage') && managing;
 const subjectTitle = managing || lateOnly ? 'Pinned candidate' : voting ? 'What you’re voting on' : 'Ballot candidate';
 const ballotStage = ballot.state === 'finalized' && matchingDecision?.outcome === 'adopted' ? 'adopted' : ballot.state;
 const lifecycle = {
@@ -88,15 +92,22 @@ const lifecycle = {
 }[ballot.state];
 ---
 <ProposalLayout {title} displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="ballots">
-  <ProposalHeader slot="header" {title} stackedStatus back={lateOnly ? undefined : { path: proposalPath, label: 'Proposal' }}
+  <Fragment slot="header">
+  {focused ? <>
+    <a class="workspace-back" href={proposalPath}>← Proposal</a>
+    <header class="workspace-heading"><div><h1>{ballot.state === 'scheduled' ? 'Review scheduled ballot' : candidate.title}</h1>
+      <p>Candidate v{candidate.number} · {ballot.state === 'scheduled' ? 'Scheduled' : 'Voting open'}{ballot.mode === 'sandbox' && ' · Sandbox'}</p></div></header>
+  </> : <ProposalHeader {title} stackedStatus back={lateOnly ? undefined : { path: proposalPath, label: 'Proposal' }}
     contextStatus={ballot.mode === 'sandbox' ? 'Sandbox' : undefined}
     status={lateOnly ? undefined : { label: ballotLabels[ballot.state], stage: ballotStage }}>
     <Fragment slot="caption">
       {lateOnly ? `Candidate v${candidate.number} · Voting open` : `${candidate.title} · Candidate v${candidate.number}`}
       {voting && !managing && <> · Closes <time datetime={ballot.closesAt}>{membershipDeadline(ballot.closesAt)}</time></>}
     </Fragment>
-  </ProposalHeader>
-  <div class="ballot-content">
+  </ProposalHeader>}
+  </Fragment>
+  {focused ? <FocusedBallot detail={votingDetail} receipts={receipts.filter(receipt => !!receipt)} {changes} {compareLabel} {csrf}
+    castEndpoint={bind('castVote')} cancelEndpoint={canCancel ? bind('cancelBallot') : undefined} /> : <div class="ballot-content">
   {lifecycle && !finalizationPreview && <section class:list={['ballot-lifecycle', { 'late-representation': lateOnly }]} aria-label={lifecycle[0]}>
     <div class="ballot-lifecycle-message"><h2>{lifecycle[0]}</h2>
       <p>{ballot.cancelledAt && <>Cancelled <time datetime={ballot.cancelledAt}>{membershipDeadline(ballot.cancelledAt)}</time>. </>}{lifecycle[1]}</p>
@@ -109,14 +120,7 @@ const lifecycle = {
       {ballot.state === 'open' && !managing && !voter && <a class:list={{ 'secondary-action editorial-button': lateOnly }} href={sitePath('membership-request')}>
         {lateOnly ? 'View your current memberships' : 'View your memberships'}{lateOnly && <span aria-hidden="true">→</span>}</a>}
     </div>
-    {entry.account.capabilities.includes('ballots:manage') && managing && <details class="cancel-ballot">
-      <summary class="secondary-action editorial-button">Review cancellation</summary>
-      <h2>Cancel voting on v{candidate.number}?</h2>
-      <p>{`Cancellation ends voting and returns v${candidate.number} to deliberation. Members can still open their private receipts.`}</p>
-      <RecordCommand client:load editorial endpoint={bind('cancelBallot')} {csrf} input={{ candidateVersionId: candidate.id }}
-        next={ballot.path} fields={[{ name: 'reason', label: 'Reason for cancellation', kind: 'textarea' }]}
-        actions={[{ label: 'Cancel ballot' }]} cancel={{ label: 'Back to ballot', path: ballot.path }} />
-    </details>}
+    {canCancel && <BallotCancellation number={candidate.number} candidateId={candidate.id} endpoint={bind('cancelBallot')} {csrf} path={ballot.path} />}
   </section>}
   {lateRepresentations.length > 0 && <section class="proposal-panel" aria-label="Representation granted after opening">
     <header class="representation-heading"><h2>{candidate.title} v{candidate.number}</h2>{lateOnly && <span class="proposal-status">View only</span>}</header>
@@ -150,7 +154,7 @@ const lifecycle = {
         <a href={proposalDiscussionPath(ballot.proposalId, candidate.id)}>Read arguments for and against</a>
         {managing && <a href={policy.path}>{policyLabel}</a>}</div>
     </section>
-    {managing && electorate && <div class="managed-electorate"><ElectorateSummary {electorate} editorial /></div>}
+    {managing && electorate && <div class="managed-electorate"><ElectorateSummary {electorate} multiClass={policy.rules.multiClass} editorial /></div>}
     {voting && <section class="proposal-panel voting" aria-label="Your vote">
       {detail.choices.length > 0 && <h2 class="choice-heading">Your vote</h2>}
       <BallotVote client:load detail={votingDetail} endpoint={bind('castVote')} {csrf} receipts={receipts.filter((receipt) => !!receipt)} />
@@ -158,16 +162,10 @@ const lifecycle = {
     </section>}
     {!managing && <div class="policy" id="how-votes-count"><VotingPolicySummary title="How votes count" rules={policy.rules} chamberLabels={policy.chamberLabels}
       stateLabel={policyLabel} exactPath={policy.path} sandbox={ballot.mode === 'sandbox'} compact editorial /></div>}
-    {!managing && electorate && <ElectorateSummary {electorate} />}
+    {!managing && electorate && <ElectorateSummary {electorate} multiClass={policy.rules.multiClass} />}
   </div>}
-  </div>
+  </div>}
 </ProposalLayout>
-<script>
-  const cancellation = document.querySelector<HTMLDetailsElement>('.cancel-ballot');
-  cancellation?.addEventListener('toggle', () => {
-    if (cancellation.open) cancellation.querySelector('textarea')?.focus();
-  });
-</script>
 <style>
   .ballot-content { display: grid; gap: 15px; }
   .ballot-content > :global(.proposal-panel), .ballot-grid > :global(.proposal-panel), .managed-electorate > :global(.proposal-panel),
@@ -192,19 +190,10 @@ const lifecycle = {
     display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 650; text-underline-offset: 4px;
   }
   .ballot-lifecycle-actions:empty { display: none; }
-  .cancel-ballot summary { display: inline-flex; cursor: pointer; }
-  .ballot-lifecycle:has(.cancel-ballot[open]) { background: var(--surface); border: 1px solid var(--divider); padding: 20px 22px; border-radius: 9px; }
-  .ballot-lifecycle:has(.cancel-ballot[open]) > :is(.ballot-lifecycle-message, .ballot-lifecycle-actions) { display: none; }
-  .ballot-lifecycle:has(.cancel-ballot[open]) + .ballot-grid { grid-template-columns: 1fr; }
-  .ballot-lifecycle:has(.cancel-ballot[open]) + .ballot-grid .managed-electorate { display: none; }
-  .cancel-ballot[open] { flex-basis: 100%; }
-  .cancel-ballot[open] summary { display: none; }
-  .cancel-ballot[open] h2 { font-size: clamp(23px, 2.15vw, 31px); }
-  .cancel-ballot :global(form) { margin-top: 13px; gap: 13px; }
-  .cancel-ballot :global(.command-actions) { gap: 6px 14px; }
-  .cancel-ballot :global(label) { gap: 5px; font-size: 14px; font-weight: 670; }
-  .cancel-ballot :global(textarea) { padding: 9px 10px; font-size: 15px; line-height: 1.55; }
-  .cancel-ballot :global(.command-cancel) { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 650; text-underline-offset: 4px; }
+  .ballot-lifecycle:has(:global(.cancel-ballot[open])) { background: var(--surface); border: 1px solid var(--divider); padding: 20px 22px; border-radius: 9px; }
+  .ballot-lifecycle:has(:global(.cancel-ballot[open])) > :is(.ballot-lifecycle-message, .ballot-lifecycle-actions) { display: none; }
+  .ballot-lifecycle:has(:global(.cancel-ballot[open])) + .ballot-grid { grid-template-columns: 1fr; }
+  .ballot-lifecycle:has(:global(.cancel-ballot[open])) + .ballot-grid .managed-electorate { display: none; }
   .policy { grid-column: 1; }
   .ballot-grid:not(.read-only-ballot) .policy :global(.compact-rule + .compact-rule) { margin-top: 9px; }
   .finalization-grid .proposal-panel > p { margin: 6px 0 13px; color: var(--secondary); }
@@ -241,7 +230,6 @@ const lifecycle = {
   .voting :global(:is(.check-option, .capacity):has(input:checked)) { background: var(--positive-tint); border-color: var(--primary); }
   .voting :global(.vote-choices:disabled .check-option) { background: var(--subtle); border-color: var(--divider); color: var(--secondary); cursor: default; }
   .ballot-content :global(.command-actions button.editorial-button) { font-size: 14px; font-weight: 700; line-height: 1.45; border: 1px solid var(--button-fill, var(--primary)); }
-  .cancel-ballot :global(.command-actions button.editorial-button) { --button-fill: var(--error-text); --button-hover: var(--error-text); padding-inline: 16px; font-weight: 680; line-height: 1.35; }
   .voting :global(.command-actions button:disabled) { background: var(--subtle); border-color: var(--divider); color: var(--secondary); cursor: default; }
   .voting :global(.command-actions) { align-items: center; gap: 8px 14px; }
   .voting :global(.command-actions a) { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 650; text-underline-offset: 4px; }
@@ -251,7 +239,7 @@ const lifecycle = {
     .ballot-grid, .finalization-grid { display: flex; flex-direction: column; align-items: stretch; }
     .ballot-lifecycle { padding: 15px; flex-wrap: wrap; }
     .ballot-lifecycle-actions:has(> :nth-child(2)) { flex-shrink: 1; }
-    .ballot-lifecycle:has(.cancel-ballot[open]) { padding: 16px 15px; }
+    .ballot-lifecycle:has(:global(.cancel-ballot[open])) { padding: 16px 15px; }
     .ballot-content :global(.proposal-panel) { padding: 16px 15px; }
   }
   @media (max-width: 850px) { .voting :global(.vote-choice-options) { grid-template-columns: minmax(0, 1fr); } }

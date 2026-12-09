@@ -7,6 +7,7 @@ import { chromium, type Page } from '@playwright/test';
 import { apiEndpoint } from '../../apps/web/src/api-client.ts';
 import { signIn } from './browser/sign-in.ts';
 import { origin, sandboxMcpClient, sandboxToken } from './live-clients.ts';
+import { captureInstallationSnapshot, restoreInstallationSnapshot } from './installation-snapshot.ts';
 
 const project = process.env.TEAMSEED_ACCEPTANCE_EXPORT_PROJECT;
 const run = promisify(execFile);
@@ -92,9 +93,6 @@ test('a saved pack survives a new governing edition, restart, and restoration', 
 test('a disposable Compose restore keeps both sign-in methods, exact citations, and saved exports', { skip: !project }, async () => {
   assert.match(project!, /^teamseed-audit-\d+$/);
   const restored = `${project}-restored`;
-  const compose = (name: string, args: string[], input?: Buffer) => execFileSync('docker', ['compose', '-p', name, ...args], {
-    input, timeout: 160_000, maxBuffer: 32 * 1024 * 1024, stdio: ['pipe', 'pipe', 'pipe'],
-  });
   const composeAsync = (name: string, args: string[]) => run('docker', ['compose', '-p', name, ...args], { timeout: 160_000 });
   const initialToken = await sandboxToken('api');
   const authorization = { Authorization: `Bearer ${initialToken}` };
@@ -148,18 +146,11 @@ test('a disposable Compose restore keeps both sign-in methods, exact citations, 
   assert.equal(published.status, 200);
   const publicEdition = await published.json();
 
-  await composeAsync(project!, ['stop', 'app', 'identity']);
-  const teamseed = compose(project!, ['exec', '-T', 'postgres', 'pg_dump', '-U', 'postgres', '-Fc', 'teamseed']);
-  const keycloak = compose(project!, ['exec', '-T', 'postgres', 'pg_dump', '-U', 'postgres', '-Fc', 'keycloak']);
-  const exports = compose(project!, ['run', '--rm', '--no-deps', '-T', '--entrypoint', 'tar', 'app', '-C', '/var/lib/teamseed/exports', '-cf', '-', '.']);
+  const snapshot = await captureInstallationSnapshot(project!);
   await composeAsync(project!, ['down']);
 
   try {
-    await composeAsync(restored, ['up', '--wait', '--wait-timeout', '120', 'postgres']);
-    for (const [database, archive] of [['teamseed', teamseed], ['keycloak', keycloak]] as const) {
-      compose(restored, ['exec', '-T', 'postgres', 'pg_restore', '--exit-on-error', '-U', 'postgres', '-d', database], archive);
-    }
-    compose(restored, ['run', '--rm', '--no-deps', '-T', '--entrypoint', 'tar', 'app', '-C', '/var/lib/teamseed/exports', '-xf', '-'], exports);
+    await restoreInstallationSnapshot(restored, snapshot);
     await composeAsync(restored, ['up', '--wait', '--wait-timeout', '120']);
 
     assert.equal((await fetch(new URL('/readyz', origin))).status, 200);

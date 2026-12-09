@@ -3,6 +3,8 @@ import { readdir, readFile } from 'node:fs/promises';
 import { resolve, relative } from 'node:path';
 import { loadContracts } from '../../packages/contracts/src/approved.ts';
 
+export const isFoundingReference = ({ file }) => file.startsWith('docs/split-mockups/phase-3/');
+
 export async function readCatalog() {
   const text = await readFile('docs/design-index.md', 'utf8');
   const { routes } = loadContracts();
@@ -13,6 +15,7 @@ export async function readCatalog() {
       id,
       path: routes[id]?.path,
       external: /External service boundary/.test(section),
+      websiteOwned: /External service boundary\. The Fractal Synapse website/.test(section),
       screens: section.split('\n').flatMap((line) => {
         const state = line.match(/^\| ([^|]+) \|/)?.[1];
         return [...line.matchAll(/\[(Desktop|Mobile)\]\(((?:mockups|split-mockups)\/[^)]+\.png)\)/g)].map(([, viewport, file]) =>
@@ -29,7 +32,7 @@ export async function readCatalog() {
     for (const screen of page.screens) Object.assign(screen, await readReference(screen.file));
   }
   const indexed = new Set(pages.flatMap(({ screens }) => screens.map(({ file }) => file)));
-  const roots = ['docs/mockups', 'docs/split-mockups/phase-2'];
+  const roots = ['docs/mockups', 'docs/split-mockups/phase-2', 'docs/split-mockups/phase-3', 'docs/split-mockups/phase-6'];
   const unindexed = (await Promise.all(roots.map(async (root) => {
     const files = await readdir(root, { recursive: true }).catch(error => {
       if (error.code === 'ENOENT' && root.endsWith('/phase-2')) return [];

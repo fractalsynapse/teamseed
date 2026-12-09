@@ -1,0 +1,19 @@
+---
+import PageFrame from '../../../../packages/ui/src/PageFrame.astro';
+import { FoundingSetup } from '../../../../packages/ui/src/founding/Setup.tsx';
+import type { SetupState } from '../../../../packages/founding/src/model.ts';
+import logo from '../../../../packages/ui/src/assets/teamseed-logo.png';
+import { apiEndpoint, fetchOperation } from '../api-client.ts';
+import '../../../../packages/ui/src/founding/setup.css';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const reply = await fetchOperation(Astro.request, 'getInstallationSetup').catch(() => null);
+const initial = reply?.ok ? await reply.json() as SetupState : null;
+const endpoints = { claim: apiEndpoint('claimInstallationSetup'), save: apiEndpoint('saveInstallationSetup'),
+  complete: apiEndpoint('completeInstallationSetup') };
+---
+<PageFrame title="Set up Teamseed">
+  <header class="setup-header"><a href="/setup" class="setup-brand"><img src={logo.src} alt="" />Teamseed</a><span>Setup</span></header>
+  <FoundingSetup client:load {initial} {endpoints} verification={Astro.url.searchParams.get('verification') === 'required'}
+    requested={Astro.url.searchParams.get('step') ?? undefined} />
+</PageFrame>

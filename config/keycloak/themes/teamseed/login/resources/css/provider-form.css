@@ -7,7 +7,7 @@
   font-style: normal; font-weight: 400 700; font-display: swap;
 }
 
-body:has(.teamseed-provider :is(#kc-form-login, #kc-reset-password-form, #kc-passwd-update-form, #kc-register-form, #kc-idp-review-profile-form), .teamseed-mail, .teamseed-reset-expired) {
+body:has(.teamseed-provider :is(#kc-form-login, #kc-reset-password-form, #kc-passwd-update-form, #kc-register-form, #kc-idp-review-profile-form), .teamseed-mail, .teamseed-reset-expired, [data-founding-verification]) {
   --provider-sans: Geist, system-ui, sans-serif;
   --provider-display: 'Space Grotesk', var(--provider-sans);
   --provider-field-text: #182a23;
@@ -158,5 +158,34 @@ body:has(.teamseed-provider :is(#kc-form-login, #kc-reset-password-form, #kc-pas
       .pf-v5-c-login__main-header { padding-top: 22px; }
       .pf-v5-c-login__main-body { padding-bottom: 22px; }
     }
+  }
+}
+
+body#keycloak-bg:has(.teamseed-provider[data-cooperative][data-founding-verification]) {
+  #kc-verify-email-form {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 22px 0 0;
+  }
+  .founding-verify-actions .pf-v5-c-button {
+    display: inline-flex; justify-content: center; align-items: center;
+    min-height: 44px; padding: 10px 17px; border: 1px solid transparent; border-radius: 6px;
+    font: 700 14px/1.45 var(--provider-sans);
+  }
+  .founding-verify-actions .pf-m-primary { color: var(--provider-surface); border-color: var(--provider-primary); }
+  .founding-verify-actions .pf-m-secondary {
+    --pf-v5-c-button--after--BorderColor: transparent;
+    border: 1px solid var(--provider-primary); color: var(--provider-primary); background: var(--provider-surface);
+  }
+  .founding-verify-cancel {
+    min-height: 44px; padding: 0 8px; border: 1px solid transparent; background: none; color: var(--provider-primary);
+    font: 650 15px/1.55 var(--provider-sans); text-decoration: underline; text-underline-offset: .2em;
+  }
+
+  @media (max-width: 680px) {
+    --provider-header: 64px;
+    .pf-v5-c-login__main-header { padding-top: 24px; }
+    .pf-v5-c-login__main-body { padding-bottom: 24px; }
+    .pf-v5-c-login__main { width: min(100%, 498px); }
+    .founding-verify-actions .pf-v5-c-button { width: 100%; }
+    .founding-verify-cancel { padding: 0; }
   }
 }

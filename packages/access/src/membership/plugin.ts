@@ -56,7 +56,7 @@ export const membershipPlugin = {
       String(path.organizationId), body as Parameters<typeof recordOrganizationAffiliation>[3], key, referenceTime(now)));
     register('recordMembershipAdmissionEvidence', ({ path, body }, actor, now, key) => recordMembershipAdmissionEvidence(pool, actor,
       String(path.membershipId), body as Parameters<typeof recordMembershipAdmissionEvidence>[3], key, referenceTime(now)));
-    register('getMembership', ({ path }, actor, now) => getMembershipReview(pool, actor, String(path.membershipId), now));
+    register('getMembership', ({ path }, actor, now) => getMembershipReview(pool, actor, String(path.membershipId), referenceTime(now)));
     register('decideMembership', ({ path, body }, actor, _now, key) => decideMembership(pool, actor, String(path.membershipId), body as Parameters<typeof decideMembership>[3], key, visualReferenceTime()));
     register('listRepresentativeOptions', ({ query, path }, actor) => listRepresentativeOptions(pool, actor, String(path.membershipId), query));
     register('listRepresentations', ({ query }, actor) => listRepresentations(pool, actor, query));

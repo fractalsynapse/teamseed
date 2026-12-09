@@ -3,7 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 import { sitePath } from '../../../contracts/src/site.ts';
 import { commitIntent } from '../../../runtime/src/idempotency.ts';
 import { normalizeOrganizationName } from '../../../runtime/src/installation.ts';
-import { OperationProblem, unavailableRecord, type ChamberArchiveBlocker } from '../../../runtime/src/problem.ts';
+import { OperationProblem, unavailableRecord, type ChamberArchiveBlocker, type ChamberPolicyReference } from '../../../runtime/src/problem.ts';
 import { scopedCapability } from '../authority.ts';
 import type { Principal } from '../principal.ts';
 import { invalid, membershipPage, type Executor, type PageInput, type Revision } from './records.ts';
@@ -17,7 +17,10 @@ type ChamberRow = {
 };
 type ChamberCreate = { name: string; admissionMode: AdmissionMode };
 type ChamberUpdate = Revision & Partial<ChamberCreate> & { state?: 'archived' };
-type PolicyCoverage = { id: string; document_id: string; classes: string[]; effective_at: Date };
+type PolicyCoverage = {
+  id: string; document_id: string; classes: string[]; effective_at: Date; title: string; number: number;
+  team_id: string | null; visibility: 'organization' | 'team';
+};
 
 function requireWorkspaceAuthority(actor: Principal, capability: 'authority:admin' | 'membership:admin') {
   if (actor.kind !== 'human' || !scopedCapability(actor, capability, null)) {
@@ -54,9 +57,11 @@ async function chamberById(db: Executor, workspaceId: string, id: string) {
 }
 
 async function policyCoverage(db: Executor, workspaceId: string, at: Date) {
-  const { rows } = await db.query<PolicyCoverage>(`SELECT e.id, e.document_id, a.effective_at,
+  const { rows } = await db.query<PolicyCoverage>(`SELECT e.id, e.document_id, a.effective_at, e.number,
+      e.content ->> 'title' AS title, book.team_id, book.visibility,
       ARRAY(SELECT rule->>'class' FROM jsonb_array_elements(e.content->'votingRules'->'chambers') rule) AS classes
     FROM cooperative_voting_policies p
+    JOIN governance_books book ON book.id = p.document_id AND book.workspace_id = p.workspace_id
     JOIN governance_adoptions a ON a.document_id = p.document_id
     JOIN governance_editions e ON e.id = a.version_id
     WHERE p.workspace_id = $1 AND (a.effective_at > $2 OR a.effective_at = (
@@ -66,9 +71,19 @@ async function policyCoverage(db: Executor, workspaceId: string, at: Date) {
   return { inForce: rows.find(row => row.effective_at <= at), future: rows.filter(row => row.effective_at > at) };
 }
 
-function projectChamber(row: ChamberRow, policyInForce: boolean) {
+function policyReference(actor: Principal, policy?: PolicyCoverage): ChamberPolicyReference | undefined {
+  if (!policy?.title || !scopedCapability(actor, 'policies:read', null)
+    || !scopedCapability(actor, 'knowledge:read', policy.team_id)
+    || (policy.visibility === 'team' && (!policy.team_id || !actor.teamIds.includes(policy.team_id)))) return;
+  return { title: policy.title, editionNumber: policy.number, effectiveAt: policy.effective_at.toISOString(),
+    path: sitePath('document-version', { documentId: policy.document_id, versionId: policy.id }) };
+}
+
+function projectChamber(row: ChamberRow, actor: Principal, inForce?: PolicyCoverage) {
+  const governingPolicy = policyReference(actor, inForce);
   return { id: row.id, class: row.class, name: row.name, state: row.state, source: row.source, admissionMode: row.admission_mode,
-    revision: row.revision, updatedAt: row.updated_at.toISOString(), policyInForce, path: sitePath('admin-chamber', { chamberId: row.id }) };
+    revision: row.revision, updatedAt: row.updated_at.toISOString(), policyInForce: inForce?.classes.includes(row.class) ?? false,
+    ...(governingPolicy && { governingPolicy }), path: sitePath('admin-chamber', { chamberId: row.id }) };
 }
 
 async function archiveBlockers(db: Executor, actor: Principal, row: ChamberRow, coverage: Awaited<ReturnType<typeof policyCoverage>>, at: Date) {
@@ -83,12 +98,14 @@ async function archiveBlockers(db: Executor, actor: Principal, row: ChamberRow, 
     ...(memberships && { path: memberships + '?' + new URLSearchParams({ class: row.class, state: 'active' }) }) });
   if (counts.invitations) blockers.push({ kind: 'pending_invitations', count: counts.invitations,
     ...(memberships && { path: memberships + '?' + new URLSearchParams({ invitations: '1', class: row.class }) }) });
-  const policyPath = (policy: PolicyCoverage) => scopedCapability(actor, 'policies:read', null)
-    ? { path: sitePath('document-version', { documentId: policy.document_id, versionId: policy.id }) } : {};
+  const policyDetails = (coverage: PolicyCoverage) => {
+    const policy = policyReference(actor, coverage);
+    return policy ? { path: policy.path, policy } : {};
+  };
   const { inForce, future } = coverage;
-  if (inForce?.classes.includes(row.class)) blockers.push({ kind: 'governing_policy', count: 1, ...policyPath(inForce) });
+  if (inForce?.classes.includes(row.class)) blockers.push({ kind: 'governing_policy', count: 1, ...policyDetails(inForce) });
   const pending = future.filter(policy => policy.classes.includes(row.class));
-  if (pending.length) blockers.push({ kind: 'future_policy', count: pending.length, ...policyPath(pending[0]) });
+  if (pending.length) blockers.push({ kind: 'future_policy', count: pending.length, ...policyDetails(pending[0]) });
   return blockers;
 }
 
@@ -97,13 +114,13 @@ export async function listManagedChambers(db: Executor, actor: Principal, input:
   const [rows, coverage] = await Promise.all([chamberRows(db, actor.workspaceId, true), policyCoverage(db, actor.workspaceId, at)]);
   return membershipPage(db, actor, input, ['managed-chambers'], async (after, limit) =>
     rows.slice(rows.findIndex(row => row.id === after) + 1).slice(0, limit)
-      .map(row => projectChamber(row, coverage.inForce?.classes.includes(row.class) ?? false)));
+      .map(row => projectChamber(row, actor, coverage.inForce)));
 }
 
 export async function getManagedChamber(db: Executor, actor: Principal, id: string, at = new Date()) {
   requireWorkspaceAuthority(actor, 'authority:admin');
   const [row, coverage] = await Promise.all([chamberById(db, actor.workspaceId, id), policyCoverage(db, actor.workspaceId, at)]);
-  return { ...projectChamber(row, coverage.inForce?.classes.includes(row.class) ?? false),
+  return { ...projectChamber(row, actor, coverage.inForce),
     archiveBlockers: await archiveBlockers(db, actor, row, coverage, at) };
 }
 
@@ -138,7 +155,7 @@ export function createChamber(pool: Pool, actor: Principal, input: ChamberCreate
         VALUES ($1,$2,$3,$4,'teamseed_invitation',$5,$6) RETURNING *`,
       [actor.workspaceId, 'chamber_' + chamberClass, chamberClass, name, input.admissionMode, at]);
       await recordRevision(transaction, row, actor);
-      return projectChamber(row, false);
+      return projectChamber(row, actor, (await policyCoverage(transaction, actor.workspaceId, at)).inForce);
     },
     workEvent: row => ({ event: 'chamber.created', result: row.state, chamberName: row.name, target: { kind: 'chamber', id: row.id } }),
   });
@@ -172,7 +189,7 @@ export function updateChamber(pool: Pool, actor: Principal, id: string, input: C
           updated_at = GREATEST(updated_at, $6), revision = revision + 1 WHERE workspace_id = $1 AND id = $2 RETURNING *`,
       [actor.workspaceId, id, name ?? null, input.admissionMode ?? null, input.state ?? null, at]);
       await recordRevision(transaction, saved, actor);
-      return projectChamber(saved, coverage.inForce?.classes.includes(saved.class) ?? false);
+      return projectChamber(saved, actor, coverage.inForce);
     },
     workEvent: row => ({ event: row.state === 'archived' ? 'chamber.archived' : 'chamber.updated', result: row.state,
       chamberName: row.name, target: { kind: 'chamber', id: row.id } }),

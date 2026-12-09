@@ -1,6 +1,13 @@
 import { relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+export function websiteVisualOrigin() {
+  if (process.env.TEAMSEED_WEBSITE_AUDIT !== '1') return;
+  const address = new URL(process.env.WEBSITE_ORIGIN);
+  if (address.protocol !== 'http:' || address.hostname !== '127.0.0.1') throw new Error('The website visual origin must be loopback.');
+  return address.origin;
+}
+
 export function visualEnvironment() {
   const { TEAMSEED_AUDIT_PROJECT: project, TEAMSEED_ACCEPTANCE_PROJECT: acceptance,
     COMPOSE_PROJECT_NAME: compose, TEAMSEED_ACCEPTANCE_ORIGIN: address } = process.env;

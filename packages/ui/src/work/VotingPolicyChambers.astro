@@ -1,0 +1,29 @@
+---
+import type { ChamberLabel } from '../../../access/src/membership/chamber-labels.ts';
+import type { VotingRules } from '../../../contracts/src/voting-rules.ts';
+import { chamberLabel } from './membership-labels.ts';
+import { thresholdLabel } from './voting-labels.ts';
+import './chamber-settings.css';
+import './organization-settings.css';
+
+interface Props { rules: VotingRules; chamberLabels?: ChamberLabel[]; heading?: string }
+const { rules, chamberLabels, heading = 'Chambers in this edition' } = Astro.props;
+const { aggregation } = rules;
+const weights = new Map(aggregation.method === 'weighted_class_share'
+  ? aggregation.classWeights.map(({ class: chamber, weight }) => [chamber, Number(weight)]) : []);
+const totalWeight = [...weights.values()].reduce((sum, weight) => sum + weight, 0);
+const percent = new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 2 });
+---
+<section class="organization-panel" aria-label={heading}>
+  <h2>{heading}</h2>
+  <ul class="chamber-config-rows">{rules.chambers.map(rule => {
+    const chamber = rule.class;
+    const required = aggregation.method === 'chamber_consent' && aggregation.requiredClasses.includes(chamber);
+    return <li>
+      <div><strong>{chamberLabel(chamber, chamberLabels?.find(item => item.class === chamber)?.name)}</strong>
+        <p>{totalWeight ? percent.format((weights.get(chamber) ?? 0) / totalWeight)
+          : `Approval ${thresholdLabel(rule.approval).toLowerCase()} · Quorum ${thresholdLabel(rule.quorum).toLowerCase()}`}</p></div>
+      <span class:list={['chamber-config-status', { neutral: !required }]}>{required ? 'Required' : 'Included'}</span>
+    </li>;
+  })}</ul>
+</section>

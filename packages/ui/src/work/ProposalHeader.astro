@@ -6,12 +6,13 @@ interface Props {
   back?: { path: string; label: string };
   contextStatus?: string;
   stackedStatus?: boolean;
+  bindingBallot?: boolean;
   status?: { label: string; stage?: string };
   action?: { path: string; label: string; arrow?: boolean };
 }
-const { title, caption, closeDate, back, contextStatus, stackedStatus, status, action } = Astro.props;
+const { title, caption, closeDate, back, contextStatus, stackedStatus, bindingBallot, status, action } = Astro.props;
 ---
-<header>
+<header class:list={[{ 'binding-ballot': bindingBallot }]}>
   {back && <a class="back" href={back.path}>← {back.label}</a>}
   <div class:list={['title-line', { 'stacked-status': stackedStatus }]}>
     <div>
@@ -36,9 +37,16 @@ const { title, caption, closeDate, back, contextStatus, stackedStatus, status, a
   .status:is([data-stage='voting'], [data-stage='adopted'], [data-stage='open']) { color: var(--primary); background: var(--positive-tint); }
   .status:is([data-stage='returned'], [data-stage='displaced'], [data-stage='cancelled'], [data-stage='no_quorum']) { color: var(--attention-text); background: var(--attention-tint); }
   .editorial-button { flex-shrink: 0; white-space: nowrap; }
+  .binding-ballot .back { min-height: 36px; margin-bottom: 14px; }
+  .binding-ballot .title-line { gap: 10px; flex-wrap: wrap; }
+  .binding-ballot h1 { font-size: clamp(36px, 4.1vw, 56px); font-weight: 700; line-height: 1.12; }
+  .binding-ballot p { margin-top: 12px; font-size: 17px; }
+  .binding-ballot .status { min-height: 0; padding-inline: 7px; font-weight: 650; }
   @media (max-width: 760px) {
     .title-line { flex-wrap: wrap; }
     .stacked-status .stage { flex-basis: 100%; }
     p { font-size: 15px; }
+    .binding-ballot .back { margin-bottom: 10px; }
+    .binding-ballot p { font-size: 16px; }
   }
 </style>

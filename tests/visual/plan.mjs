@@ -4,6 +4,8 @@ const browser = (...args) => ['npx', 'playwright', 'test', '--workers=1', ...arg
 const isolated = (command) => ['node', 'tests/visual/isolated-browser.mjs', ...command];
 
 export const plan = {
+  home: [scenario('installation-entry')],
+  'corporate-home': [scenario('home')],
   'public-record': [
     scenario('library-catalog-fixture', 'seed'),
     scenario('library-catalog'),
@@ -20,7 +22,6 @@ export const plan = {
   'public-version': [publication('public-current', 'exact'), scenario('restore-supplier-fixture')],
   'sign-in': [scenario('sign-in', 'compare', 'default'), scenario('sign-in', 'compare', 'unavailable', 'unavailable')],
   'account-recovery': [scenario('account-recovery', 'compare', 'default'), scenario('account-recovery', 'compare', 'linked')],
-  'investor-prospectus': [browser('public-inquiries.spec.ts', '--grep', 'download the approved prospectus')],
   'provider-teamseed-login': [scenario('provider-basic', 'provider-teamseed-login')],
   'provider-invalid-credentials': [scenario('provider-basic', 'provider-invalid-credentials')],
   'provider-platfolio-login': [scenario('provider-basic', 'provider-platfolio-login')],
@@ -84,7 +85,6 @@ const fixtureParents = {
   'vote-receipt': 'ballot',
   decisions: 'ballots',
   decision: 'decisions',
-  chamber: 'decision',
 };
 
 export function fixtureParent(page) {

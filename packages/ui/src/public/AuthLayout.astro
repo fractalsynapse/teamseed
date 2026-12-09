@@ -6,13 +6,15 @@ import { sitePath } from '../../../contracts/src/site.ts';
 import './editorial.css';
 
 interface Props { title: string; back?: { href: string; label: string }; recoveryOptions?: boolean }
-const { title, back = { href: sitePath('home'), label: 'Public site' }, recoveryOptions = false } = Astro.props;
-const generic = (Astro.locals as { fractalSynapseCompatibility?: boolean }).fractalSynapseCompatibility === false;
+const locals = Astro.locals as { fractalSynapseCompatibility?: boolean; corporateSiteOrigin?: string };
+const generic = locals.fractalSynapseCompatibility === false;
+const home = locals.corporateSiteOrigin ? new URL('/', locals.corporateSiteOrigin).href : sitePath('public-record');
+const { title, back = { href: home, label: 'Public site' }, recoveryOptions = false } = Astro.props;
 ---
 <PageFrame title={title}>
   {generic ? <CooperativeMasthead action={{ href: sitePath('public-record'), label: 'Public library' }} />
   : <header class:list={['auth-header', { 'recovery-options': recoveryOptions }]}>
-    <CorporateWordmark editorial={!recoveryOptions} />
+    <CorporateWordmark href={home} editorial={!recoveryOptions} />
     <a href={back.href} class:list={['auth-return', { 'editorial-action': recoveryOptions }]}>{back.label}</a>
   </header>}
   <main id="main" class:list={['auth-panel', { generic, 'recovery-options': recoveryOptions }]}>

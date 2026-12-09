@@ -31,6 +31,7 @@ objects:
     identity: workspace and immutable class key
     label: current registry name with a revision history
     state: active or archived
+    policyReference: Return the in-force exact edition and readable governing or future archive blocker evidence only under policy and edition read authority.
   Membership:
     governingRule: stored when the managed pending holding is created
     organizationAuthority: separate verified affiliation evidence and representative grant

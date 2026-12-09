@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import sharp from 'sharp';
+import { isFoundingReference, readCatalog } from './catalog.mjs';
 import { compareImages } from './images.mjs';
 import { fixtureParent, pagesFor } from './plan.mjs';
 import { evaluatePage } from './report.mjs';
@@ -12,6 +13,15 @@ const mockup = 'docs/mockups/example.png';
 const page = { id: 'example', path: '/example', screens: [{ file: mockup, digest: 'approved-reference' }] };
 const compared = { mockup, state: 'saved', role: 'operator', fixture: 'saved-edition', path: '/example',
   viewport: { width: 390, height: 844 }, actual: 'fresh-capture.png', referenceDigest: 'approved-reference', comparison: { matches: true } };
+
+test('founding references stay indexed and use the fresh-installation audit', async () => {
+  const catalog = await readCatalog();
+  assert.deepEqual(catalog.flatMap(({ id, screens }) => {
+    const count = screens.filter(isFoundingReference).length;
+    return count ? [[id, count]] : [];
+  }), [['founding-setup', 32], ['provider-required-action', 4], ['proposal-review', 2]]);
+  assert.ok(catalog.find(({ id }) => id === 'proposal-review').screens.some(screen => !isFoundingReference(screen)));
+});
 
 test('every indexed state, interaction, reference revision and fresh comparison must pass to close a page', () => {
   assert.equal(evaluatePage(page, [compared], true, []).closes, true);

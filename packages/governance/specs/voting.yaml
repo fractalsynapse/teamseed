@@ -3,8 +3,8 @@ source: ../../../docs/openapi.yaml
 interfaces:
   chamberReads:
     operations: [listChambers, getChamber]
-    projection: Present the four cooperative classes. Each participant sees their own memberships and verified representations.
-    activity: Show the exact readable candidate number on an authorized ballot, proposal, or decision activity record.
+    projection: Present registered chambers with the recorded archival instant on an exact archived chamber read. Each participant sees their own memberships and verified representations.
+    activity: Show the exact readable candidate number and the saved chamber label from an opened ballot or its recorded decision when available.
     authority: Roster data also requires workspace membership administration authority.
   sandboxEvaluation:
     operationId: evaluateVotingPolicy
@@ -29,6 +29,7 @@ interfaces:
     operations: [listBallots, openBallot, getBallot, castVote, getVoteReceipt, cancelBallot, finalizeBallot, listDecisions, getDecision]
     record: Store the exact proposal candidate and policy edition at scheduling. Keep archived ballot state and exact outcomes after cancellation or finalization.
     detail: Return the pinned policy edition number from the same authorized edition as the rules and exact link.
+    decision: Return the pinned candidate title when readable in HTTP and MCP decisions, including the exact MCP resource.
     freeze: Once eligible, materialize the seat and representative records once from the opening instant. Keep the local gateway in sandbox mode.
     lateRepresentation: After a frozen opening is recorded, show only the reader's own verified current applicable grants made after the opening instant that have no frozen participant slot.
     cancellation: Include the original cancellation instant when recorded. Preserve the private receipt after cancellation.

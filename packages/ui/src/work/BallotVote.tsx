@@ -8,9 +8,9 @@ type Detail = Awaited<ReturnType<typeof getBallot>>;
 type Receipt = Awaited<ReturnType<typeof getVoteReceipt>>;
 type Capacity = Detail['slots'][number];
 
-export function ReceiptFacts({ receipt, link, capacity, candidate, mode, candidatePath, linkLabel }: {
+export function ReceiptFacts({ receipt, link, capacity, candidate, mode, candidatePath, linkLabel, stacked }: {
   receipt: Receipt; link?: boolean; capacity?: Capacity; candidate?: { title: string; number: number };
-  mode?: Detail['ballot']['mode']; candidatePath?: string; linkLabel?: string;
+  mode?: Detail['ballot']['mode']; candidatePath?: string; linkLabel?: string; stacked?: boolean;
 }) {
   const candidateLabel = candidate && `${candidate.title} · v${candidate.number}`;
   const chamber = receipt.class ?? capacity?.class;
@@ -18,7 +18,7 @@ export function ReceiptFacts({ receipt, link, capacity, candidate, mode, candida
   return <div className="vote-receipt">
     <h2>Vote received</h2>
     <p>{mode === 'sandbox' ? 'Your vote was recorded for this sandbox ballot.' : candidate ? `Your vote on v${candidate.number} was recorded.` : 'Your vote was recorded.'}</p>
-    <dl className="record-facts">
+    <dl className={stacked ? 'ballot-facts' : 'record-facts'}>
       <div><dt>Candidate</dt><dd>{candidateLabel && candidatePath ? <a href={candidatePath}>{candidateLabel}</a>
         : candidateLabel ?? <code>{receipt.candidateVersionId}</code>}</dd></div>
       {capacityLabel && <div><dt>Capacity</dt><dd>{capacityLabel}</dd></div>}
@@ -29,7 +29,9 @@ export function ReceiptFacts({ receipt, link, capacity, candidate, mode, candida
   </div>;
 }
 
-export function BallotVote({ detail, endpoint, csrf, receipts }: { detail: Detail; endpoint: string; csrf: string; receipts: Receipt[] }) {
+export function BallotVote({ detail, endpoint, csrf, receipts, focused }: {
+  detail: Detail; endpoint: string; csrf: string; receipts: Receipt[]; focused?: boolean;
+}) {
   const eligible = detail.slots.filter(({ state }) => state === 'eligible');
   const available = detail.policy.rules.chambers.flatMap((chamber) => eligible.filter((slot) => slot.class === chamber.class));
   const [capacity, setCapacity] = useState(available.length === 1 ? available[0].id : '');
@@ -75,6 +77,13 @@ export function BallotVote({ detail, endpoint, csrf, receipts }: { detail: Detai
           const weight = `${slot.weight} ${capital ? 'voting weight' : slot.weight === '1' ? 'vote' : 'votes'}`;
           const chamberShare = share && total > 0 && new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 2 }).format(Number(share.weight) / total);
           const consent = aggregation.method === 'chamber_consent' && aggregation.requiredClasses.includes(slot.class);
+          if (focused && singleCapacity) return <dl className="ballot-facts" key={slot.id}>
+            <div><dt>Chamber</dt><dd>{capacityChamber}</dd></div>
+            <div><dt>{slot.representedName ? 'Representing' : 'Capacity'}</dt><dd>{slot.representedName ?? 'Individual membership'}</dd></div>
+            <div><dt>Your weight in this chamber</dt><dd>{weight}</dd></div>
+            {chamberShare && <div><dt>Chamber share of the combined result</dt><dd>{chamberShare}</dd></div>}
+            {consent && <div><dt>Chamber consent</dt><dd>Required under this policy</dd></div>}
+          </dl>;
           return singleCapacity ? <div className="capacity" key={slot.id}>
             <span className="capacity-heading"><strong>{capacityChamber}</strong><small>Eligible</small></span>
             <p>{slot.representedName ? `Representing ${slot.representedName}` : 'Individual membership'}</p>
@@ -92,15 +101,19 @@ export function BallotVote({ detail, endpoint, csrf, receipts }: { detail: Detai
               </span></label>;
         })}</div>
       </fieldset>
-      <fieldset className="vote-choices" disabled={!capacity || busy}><legend>Your choice</legend>
-        <div className="vote-choice-options">{detail.choices.map((item) => <label className="check-option" key={item}>
-          <input type="radio" name="vote-choice" required checked={choice === item} onChange={() => setChoice(item)} />
-          {item === 'abstain' ? 'Abstain' : `${item === 'approve' ? 'Approve' : 'Reject'} v${detail.candidate.number}`}
-        </label>)}</div>
+      <fieldset className="vote-choices" disabled={!capacity || busy}><legend>{focused ? 'Your vote' : 'Your choice'}</legend>
+        <div className="vote-choice-options">{detail.choices.map((item) => {
+          const label = item === 'abstain' ? 'Abstain' : `${item === 'approve' ? 'Approve' : 'Reject'} v${detail.candidate.number}`;
+          const description = { approve: 'Adopt the exact candidate.', reject: 'Keep the current governing edition.', abstain: 'Participate without choosing a side.' }[item];
+          return <label className={focused ? 'focused-vote-choice' : 'check-option'} key={item}>
+            <input type="radio" name="vote-choice" required checked={choice === item} onChange={() => setChoice(item)} />
+            {focused ? <span><strong>{label}</strong><small>{description}</small></span> : label}
+          </label>;
+        })}</div>
       </fieldset>
       {error && <p role="alert">{error}</p>}
       <div className="command-actions"><button className="primary-action editorial-button" disabled={!capacity || !choice || busy} type="submit">Cast vote</button>
-        <a href="#how-votes-count">How votes count</a></div>
+        {!focused && <a href="#how-votes-count">How votes count</a>}</div>
     </form> : !confirmed.length && <p>{detail.ballot.state === 'scheduled' ? 'Voting starts when the ballot opens.'
       : detail.ballot.state === 'open' ? 'You have no available voting capacity on this ballot.' : 'Voting is closed.'}</p>}
   </>;

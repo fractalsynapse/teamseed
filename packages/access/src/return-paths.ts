@@ -11,7 +11,10 @@ const allowed = sitemap.address.allowedContinuationTargets.map((routeId) => {
 const filters = new Set(['export', 'documentId', 'q', 'kind', 'types', 'teamId', 'edition', 'objectiveId', 'goalId', 'cursor', 'tab']);
 const routeFilters: Record<string, readonly string[]> = {
   notices: ['view'],
-  'admin-memberships': ['view', 'class', 'state'],
+  'membership-request': ['membershipId', 'outcomeId'],
+  'admin-memberships': ['view', 'class', 'state', 'invitation'],
+  'admin-member': ['decision', 'representation', 'representationId'],
+  'admin-policies': ['test'],
   'admin-authority': ['participantId'],
   'admin-publications': ['source', 'sourceCursor', 'versionId', 'decisionId', 'slug'],
   'publication-preview': ['review'],
@@ -42,6 +45,18 @@ export function resolveResume(routeId: string, params: Record<string, string>) {
   return sitePath(routeId, params);
 }
 
+/** Omitted IDs select the membership overview. An incomplete or invalid pair has no reader. */
+export function membershipOutcomeTarget(params: URLSearchParams) {
+  const memberships = params.getAll('membershipId');
+  const outcomes = params.getAll('outcomeId');
+  if (!memberships.length && !outcomes.length) return undefined;
+  const [membershipId] = memberships;
+  const [outcomeId] = outcomes;
+  if (memberships.length !== 1 || outcomes.length !== 1 ||
+    ![membershipId, outcomeId].every((id) => /^[A-Za-z0-9_-]{1,128}$/.test(id))) return null;
+  return { membershipId, outcomeId };
+}
+
 export function safeResume(entry: string | undefined | null, origin: URL) {
   const home = sitePath('workspace');
   if (!entry?.startsWith('/') || entry.length > 1024) return home;
@@ -54,5 +69,6 @@ export function safeResume(entry: string | undefined | null, origin: URL) {
   const route = identifyResume(target.pathname);
   if (target.origin !== origin.origin || !route || target.hash) return home;
   if (Array.from(target.searchParams.keys()).some((key) => !filters.has(key) && !routeFilters[route.routeId]?.includes(key))) return home;
+  if (route.routeId === 'membership-request' && membershipOutcomeTarget(target.searchParams) === null) return home;
   return target.pathname + target.search;
 }

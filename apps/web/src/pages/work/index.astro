@@ -42,7 +42,7 @@ const candidateCaption = (task: (typeof reviews)[number]) => {
 };
 ---
 <WorkspaceLayout title="Home" displayName={account.displayName} capabilities={account.capabilities} {limited}>
-  <header class="home-head"><h1>Home</h1><p>{account.displayName} · Fractal Synapse</p></header>
+  <header class="home-head"><h1>Home</h1><p>{account.displayName} · {Astro.locals.publicProfile.name}</p></header>
   {limited ? <ParticipationPriority tone="attention" layout="callout" arrow
     title={syncing ? 'Waiting for your Platfolio activity' : awaiting ? 'Waiting for a membership decision' : 'Check your membership'}
     path={sitePath('membership-request')} action="Check membership status">

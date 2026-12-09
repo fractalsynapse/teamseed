@@ -1,5 +1,8 @@
 import { expect } from '@playwright/test';
 import { verify } from './screen.mjs';
+import { websiteVisualOrigin } from '../session.mjs';
+const website = websiteVisualOrigin();
+const memberOrigin = website ? process.env.TEAMSEED_ACCEPTANCE_ORIGIN : '';
 const entryRoles = ['employee','supplier','customer','observer','investor','applicant','operator'];
 const evolution = (page) => page.getByRole('region', { name: 'How the cooperative evolves' });
 const footer = (page) => page.getByRole('contentinfo');
@@ -12,7 +15,7 @@ async function checkEvolution(page) {
   await expect(steps.filter({ has: page.getByText('Goals', { exact: true }) })).toContainText('for each objective');
   await expect(steps.filter({ has: page.getByText('Strategies', { exact: true }) })).toContainText('how to reach a goal');
 }
-await verify({slug:'home', desktopChromium: true, cases:[{
+await verify({slug:'corporate-home', desktopChromium: true, cases:[{
   state:'default', path:'/', mockup:{1440:'docs/mockups/index.png',390:'docs/mockups/mobile.png'},
   warmDesktop: true, pageEnd: footer,
   async check(page, {variant}) {
@@ -26,7 +29,7 @@ await verify({slug:'home', desktopChromium: true, cases:[{
     await expect(main.getByRole('link',{name:'Get involved'})).toHaveAttribute('href','/get-involved');
     await expect(main.getByRole('link',{name:'Visit Platfolio'})).toHaveAttribute('href','https://platfolio.dev/');
     await expect(main.getByRole('link',{name:'GitHub'})).toHaveAttribute('href','https://github.com/fractalsynapse/platfolio');
-    await expect(main.getByRole('link',{name:'sign in with Platfolio'})).toHaveAttribute('href','/sign-in?provider=platfolio');
+    await expect(main.getByRole('link',{name:'sign in with Platfolio'})).toHaveAttribute('href',`${memberOrigin}/sign-in?provider=platfolio`);
     await expect(main.getByRole('link',{name:/Learn more about/})).toHaveCount(3);
     await expect(main.getByRole('link',{name:/employees build and maintain/i})).toHaveAttribute('href','/cooperative/membership#employees');
     await expect(main.getByRole('link',{name:'Browse documents'})).toHaveAttribute('href','/record');
@@ -42,6 +45,11 @@ await verify({slug:'home', desktopChromium: true, cases:[{
 }, { state: 'governance-diagram', path: '/', region: evolution, check: checkEvolution,
   mockup: diagramReferences, pageEnd: footer },
 ...entryRoles.map(role=>({state:'signed-in-redirect',path:'/',role,async check(page) {
+  if (website) {
+    await expect(page).toHaveURL(`${website}/`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Build on technology you can own.' })).toBeVisible();
+    await page.getByRole('link', { name: 'Sign in', exact: true }).click();
+  }
   await expect(page).toHaveURL(/\/work\/?$/);
   await expect(page.getByRole('heading',{level:1,name:'Home'})).toBeVisible();
 }}))]});

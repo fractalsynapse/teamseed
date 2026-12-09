@@ -14,6 +14,7 @@ const records = page => page.getByRole('region', { name: 'Membership records' })
 const managed = page => page.getByRole('region', { name: 'Investor invitations' });
 const maya = 'maya@example.com';
 const expiresAt = '2026-12-11T22:00:00.000Z';
+const hiddenWorkspace = 'visual_admin_memberships_other_workspace';
 const issued = new Map();
 const capture = { viewportCapture: true, prepareImage: paintWorkspaceAtReferenceWidths };
 const revokeLink = (page, width) => managed(page).getByRole('link', { name: 'Review revocation' })
@@ -23,7 +24,9 @@ function stageMemberships() {
   sql(`BEGIN;
     CREATE TEMP TABLE visual_admin_membership_sources ON COMMIT DROP AS
       SELECT * FROM memberships WHERE id LIKE 'mem_fixture_%';
-    UPDATE memberships SET workspace_id='visual_admin_memberships_other_workspace'
+    INSERT INTO workspaces (id, name) VALUES ('${hiddenWorkspace}', 'Hidden visual fixture');
+    SELECT initialize_legacy_chambers('${hiddenWorkspace}');
+    UPDATE memberships SET workspace_id='${hiddenWorkspace}'
       WHERE workspace_id=(SELECT workspace_id FROM visual_admin_membership_sources WHERE class='employee');
     UPDATE membership_organizations SET name='Juniper Circuit Fund' WHERE id='org_fixture_investor';
     INSERT INTO memberships(id,workspace_id,participant_id,class,organization_id,state,source,effective_at,pending_since)
@@ -50,7 +53,7 @@ function stageMemberships() {
 
 function resetInvitations() {
   sql(`BEGIN;
-    UPDATE membership_invitations SET workspace_id='visual_admin_invitations_other_workspace'
+    UPDATE membership_invitations SET workspace_id='${hiddenWorkspace}'
       WHERE workspace_id=(SELECT workspace_id FROM memberships WHERE id='mem_visual_admin_5');
     DELETE FROM membership_invitations WHERE id IN ('visual_invitation_1','visual_invitation_2');
     INSERT INTO membership_invitations(id,workspace_id,email,class,organization_id,issued_by,expires_at,state,recipient_display_name,accepted_membership_id)

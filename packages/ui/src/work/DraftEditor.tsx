@@ -15,6 +15,7 @@ import { membershipDate } from './membership-labels.ts';
 import { LinkedSectionEditor } from './LinkedSectionEditor.tsx';
 import { draftOgsmParent, DraftOgsmChanges, type ParentOption } from './OgsmChanges.tsx';
 import { DraftTargetField } from './DraftTargetField.tsx';
+import { StaleRevision } from './StaleRevision.tsx';
 type MeasureOption = { id: string; title: string; unit: string; path: string };
 type Props = {
   current?: BookEdition;
@@ -30,6 +31,8 @@ type Props = {
   exactDocumentPath: string;
   formId?: string;
   policySandbox?: string;
+  workspaceName?: string;
+  focusedPolicy?: boolean;
   availableChambers?: ChamberLabel[];
   savedRebase?: { governing: BookEdition | null };
   initialReceipt?: { reviewPath: string; reviewLink: string; candidate: BookEdition };
@@ -48,7 +51,7 @@ class DraftProblem extends Error {
   }
 }
 export function DraftEditor({ current, candidate, type, parentOptions, measures, csrf, createPath, versionPath, documentPath,
-  relatedRecordsPath, exactDocumentPath, proposal, policySandbox, availableChambers, formId, initialReceipt, savedRebase }: Props) {
+  relatedRecordsPath, exactDocumentPath, proposal, policySandbox, workspaceName, focusedPolicy, availableChambers, formId, initialReceipt, savedRebase }: Props) {
   const replacement = proposal?.replacement;
   const starting = replacement?.saved ?? candidate ?? current;
   const deliberationPath = replacement?.deliberationPath;
@@ -320,8 +323,48 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
         {comparisonBase && <>{strategyRevision && ' · '}<a href={comparisonBase.path}>{`Read version ${comparisonBase.number} in force`}</a></>}</ReceiptLinks>
     </section>
   </div>;
+  const sectionTools = (!newDocument || sections.length > 1) && <div className="section-tools">
+    <label>Section to edit<select value={selected} onChange={(event) => selectSection(Number(event.target.value))}>
+      {sections.map((section, index) => <option key={index} value={index}>{index + 1}. {section.heading || (index === 0 ? 'Introduction' : 'Untitled section')}</option>)}
+    </select></label>
+    <details><summary>Section actions</summary><div className="section-menu" onClick={(event) => {
+      if (event.target instanceof HTMLButtonElement) event.currentTarget.closest('details')?.removeAttribute('open');
+    }}>
+      <button type="button" onClick={addSection}>Add section</button>
+      <button type="button" disabled={selected === 0} onClick={() => moveSection(-1)}>Move earlier</button>
+      <button type="button" disabled={selected === sections.length - 1} onClick={() => moveSection(1)}>Move later</button>
+      <button type="button" disabled={sections.length === 1} onClick={() => {
+        setSections(sections.filter((_, index) => index !== selected));
+        selectSection(Math.max(0, selected - 1));
+      }}>Remove section</button>
+    </div></details>
+  </div>;
+  const sampleAction = (votingRules && policySandbox) && <button ref={sampleTrigger} className="add-draft-section" type="button" onClick={() => setSampleView(true)}>Test draft with sample votes</button>;
+  const sampleEditor = votingRules && policySandbox && sampleView && <DraftVotingSandbox rules={votingRules} csrf={csrf} endpoint={policySandbox} edition={candidate?.number}
+    chamberLabels={candidate?.votingChamberLabels ?? availableChambers}
+    close={() => { setSampleView(false); requestAnimationFrame(() => sampleTrigger.current?.focus()); }}
+    action={policyAmendment && proposal?.submitPath && formId && <button form={formId} className="primary-action editorial-button" type="submit" value="review"
+      disabled={saving || incomplete}>Send for review</button>} />;
+  if (focusedPolicy && votingRules && comparisonBase && !needsRebase) return <div className="focused-policy-amendment">
+    <header className="workspace-heading"><div><h1>Propose voting policy revision</h1><p>{comparisonBase.title} · <a href={comparisonBase.path}>{`Governing base v${comparisonBase.number}`}</a>{candidate && ` · v${candidate.number} draft`}</p></div></header>
+    <form id={formId} className="draft-editor focused-policy-form organization-settings chamber-settings" onSubmit={save} hidden={sampleView}
+      onInvalidCapture={event => {
+        if (event.target instanceof HTMLElement) {
+          const disclosure = event.target.closest('details');
+          if (disclosure) disclosure.open = true;
+        }
+      }}>
+      <fieldset disabled={saving}>
+      <VotingRuleFields rules={votingRules} update={setVotingRules} setMethod={setVotingMethod} availableChambers={availableChambers} savedLabels={starting?.votingChamberLabels}
+        focused={{ wording: <label>Policy document text<textarea rows={3} value={active.body} onChange={event => updateSection({ body: event.target.value })} /></label>,
+          actions: <div className="chamber-config-actions"><button className="primary-action editorial-button" type="submit" value="draft">{saving ? 'Saving…' : 'Save draft'}</button>{sampleAction}</div>,
+          document: <>{sectionTools}<label>Section heading<input value={active.heading} onChange={event => updateSection({ heading: event.target.value })} /></label>{editorMetadata}{summaryField}{relatedRecords}</>,
+          review: proposal && <><p>Members vote on this amendment under the cooperative policy in force for its ballot.</p>{rationaleField}{saveReview}</>, error }} />
+      </fieldset>
+    </form>{sampleEditor}
+  </div>;
   const TextGroup = votingRules ? 'details' : 'div';
-  return <>{policyAmendment && votingRules && !needsRebase && <PolicyAmendmentHeading base={comparisonBase ?? undefined} edition={candidate} rules={votingRules}
+  return <>{policyAmendment && votingRules && !needsRebase && <PolicyAmendmentHeading base={comparisonBase ?? undefined} edition={candidate} rules={votingRules} workspaceName={workspaceName}
     toggle={sampleView ? undefined : () => setVotingMethod(votingRules.aggregation.method === 'weighted_class_share' ? 'chamber_consent' : 'weighted_class_share')} />}
   <form id={formId} className={`draft-editor${newDocument ? ' first-edition' : ''}${strategyRevision ? ' strategy-draft' : ''}${votingRules ? ' policy-draft' : ''}${policyAmendment ? ' policy-amendment' : ''}${focusedReplacement ? ' replacement-editor' : ''}${editorHidden ? ' comparing' : ''}`} onSubmit={save} hidden={sampleView}>
     {showComparison && deliberationPath && candidate && <DraftReplacementComparison previous={candidate} wording={savedWording}
@@ -375,22 +418,7 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
         </header>
         : <h2>{documentType === 'strategy' ? 'Strategy text' : 'Document text'}</h2>)}
       {votingRules && editorMetadata}
-      {(!newDocument || sections.length > 1) && <div className="section-tools">
-        <label>Section to edit<select value={selected} onChange={(event) => selectSection(Number(event.target.value))}>
-          {sections.map((section, index) => <option key={index} value={index}>{index + 1}. {section.heading || (index === 0 ? 'Introduction' : 'Untitled section')}</option>)}
-        </select></label>
-        <details><summary>Section actions</summary><div className="section-menu" onClick={(event) => {
-          if (event.target instanceof HTMLButtonElement) event.currentTarget.closest('details')?.removeAttribute('open');
-        }}>
-          <button type="button" onClick={addSection}>Add section</button>
-          <button type="button" disabled={selected === 0} onClick={() => moveSection(-1)}>Move earlier</button>
-          <button type="button" disabled={selected === sections.length - 1} onClick={() => moveSection(1)}>Move later</button>
-          <button type="button" disabled={sections.length === 1} onClick={() => {
-            setSections(sections.filter((_, index) => index !== selected));
-            selectSection(Math.max(0, selected - 1));
-          }}>Remove section</button>
-        </div></details>
-      </div>}
+      {sectionTools}
       <label className="draft-section-heading">Section heading<input value={active.heading} placeholder={newDocument && sections.length === 1 ? 'Name the first section' : undefined}
         onChange={(event) => updateSection({ heading: event.target.value })} /></label>
       {strategyRevision ? <div className="linked-section-field"><span>Section text</span>
@@ -447,54 +475,15 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
       {policyAmendment ? <div className="draft-stage-actions">
         {saveReview}
         {formId && <button className="secondary-action editorial-button" type="submit" value="draft">Save draft</button>}
-        {votingRules && policySandbox && <button ref={sampleTrigger} className="add-draft-section" type="button" onClick={() => setSampleView(true)}>Test draft with sample votes</button>}
+        {sampleAction}
       </div> : newDocument || strategyRevision ? <div className="draft-handoff">{reviewHandoff}{saveReview}</div> : <>{saveReview}
-        {votingRules && policySandbox && <button ref={sampleTrigger} className="add-draft-section" type="button" onClick={() => setSampleView(true)}>Test draft with sample votes</button>}</>}
+        {sampleAction}</>}
     </DraftPanel>}
-  </form>{votingRules && policySandbox && sampleView && <DraftVotingSandbox rules={votingRules} csrf={csrf} endpoint={policySandbox} edition={candidate?.number}
-    chamberLabels={candidate?.votingChamberLabels ?? availableChambers}
-    close={() => { setSampleView(false); requestAnimationFrame(() => sampleTrigger.current?.focus()); }}
-    action={policyAmendment && proposal?.submitPath && formId && <button form={formId} className="primary-action editorial-button" type="submit" value="review"
-      disabled={saving || incomplete}>Send for review</button>} />}</>;
+  </form>{sampleEditor}</>;
 }
 function DraftPanel({ className, disabled, hidden, asSection, children }: {
   className: string; disabled: boolean; hidden: boolean; asSection: boolean; children: ReactNode;
 }) {
   const fields = <fieldset className={asSection ? 'draft-panel-fields' : className} disabled={disabled} hidden={hidden}>{children}</fieldset>;
   return asSection ? <section className={className} hidden={hidden}>{fields}</section> : fields;
-}
-function StaleRevision({ base, governing, saved, active, continueDraft, strategy }: {
-  base?: BookEdition; governing: BookEdition | null; saved?: BookEdition; active: BookSection; continueDraft: () => void; strategy: boolean;
-}) {
-  const headingId = useId();
-  const currentWording = governing && bookSections(governing.bodyMarkdown).find(({ heading }) => heading === active.heading)?.body;
-  const savedWording = saved && bookSections(saved.bodyMarkdown).find(({ heading }) => heading === active.heading)?.body;
-  const addedByGoverning = currentWording && base && !bookSections(base.bodyMarkdown).some(({ heading }) => heading === active.heading);
-  const comparePath = base && governing && `${governing.path}?${new URLSearchParams({ tab: 'changes', baseVersionId: base.id })}`;
-  return <div className="stale-revision">
-    <div className="draft-stage attention">
-      <div><h2>{governing ? `Version ${governing.number} took effect while you were editing` : 'The governing base changed'}</h2>
-        <p>{saved && governing ? `Your v${saved.number} draft is saved. Start from v${governing.number} and bring forward the changes you still want to propose.` :
-          `${saved ? `Your v${saved.number} draft is saved.` : 'Your draft wording is preserved in this editor.'} Review the current edition and bring forward the changes you still want to propose.`}</p></div>
-      <button className="primary-action editorial-button" type="button" onClick={continueDraft}>
-        {governing ? `Start a draft from v${governing.number}` : 'Continue with the new base'} <span aria-hidden="true">→</span>
-      </button>
-    </div>
-    <section className="draft-review stale-comparison" aria-labelledby={headingId}>
-      <h2 id={headingId}>Compare before you continue</h2>
-      <dl className="record-facts stale-versions">
-        {base && <div><dt>Original base</dt><dd><a href={base.path}>v{base.number} · Earlier edition</a></dd></div>}
-        {governing && <div><dt>Edition in force</dt><dd><a href={governing.path}>v{governing.number} · Current {strategy ? 'strategy' : 'edition'}</a></dd></div>}
-        {saved && <div><dt>Your saved work</dt><dd>v{saved.number} draft{base && ` · Based on v${base.number}`}</dd></div>}
-      </dl>
-      <div className="stale-wording">
-        <div><h3>{governing ? `What v${governing.number} ${addedByGoverning ? 'adds' : 'changes'}` : 'Current version wording'}</h3><p>{currentWording || 'This section is absent from the current edition.'}</p></div>
-        <div><h3>{saved && savedWording === active.body ? `Your saved v${saved.number} wording` : 'Your draft wording'}</h3><p>{active.body}</p></div>
-      </div>
-      {(saved || comparePath) && <div className="draft-stage-actions stale-links">
-        {saved && <a href={saved.path}>Read the saved draft</a>}
-        {base && governing && comparePath && <a href={comparePath}>Compare official v{base.number} and v{governing.number}</a>}
-      </div>}
-    </section>
-  </div>;
 }

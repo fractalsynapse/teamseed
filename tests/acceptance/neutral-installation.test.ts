@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { chromium, expect } from '@playwright/test';
 import { origin } from './live-clients.ts';
@@ -35,6 +36,14 @@ test('a provisioned neutral operator resumes settings after bundled SSO', { skip
     await enterNeutralProvider(page);
     await completeNeutralSignIn(page, operator);
     await expect(page).toHaveURL(new URL('/work/admin/organization', origin).href);
+    const favicon = page.locator('head link[rel="icon"][type="image/png"]');
+    const iconPath = await favicon.getAttribute('href');
+    assert.ok(iconPath);
+    const icon = await page.request.get(iconPath);
+    assert.equal(icon.status(), 200);
+    assert.match(icon.headers()['content-type'], /^image\/png(?:;|$)/);
+    const suppliedIcon = await readFile(new URL('../../packages/ui/src/assets/teamseed-logo.png', import.meta.url));
+    assert.deepEqual(await icon.body(), suppliedIcon);
     await expect(page.getByLabel('Cooperative name')).toHaveValue('Riverbend Cooperative');
     await expect(page.getByRole('radio', { name: /Use your website/ })).toBeDisabled();
     await page.getByLabel('Cooperative name').fill('Riverbend Food Cooperative');
@@ -46,6 +55,9 @@ test('a provisioned neutral operator resumes settings after bundled SSO', { skip
     const fresh = await browser.newPage({ baseURL: origin.href });
     await fresh.goto('/sign-in');
     await expect(fresh.getByRole('banner').getByText('Riverbend Food Cooperative')).toBeVisible();
+    await expect(fresh.locator('head link[rel="icon"]')).toHaveAttribute('href', iconPath);
+    await fresh.goto('/record');
+    await expect(fresh.locator('head link[rel="icon"]')).toHaveAttribute('href', iconPath);
     await expect.poll(async () => {
       await fresh.goto('/sign-in?provider=teamseed');
       return await fresh.getByRole('heading', { name: 'Sign in to your account' }).isVisible() &&

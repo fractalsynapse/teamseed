@@ -1,5 +1,7 @@
 import { expect } from '@playwright/test';
 import { expectViewportContent, verify } from './screen.mjs';
+import { websiteVisualOrigin } from '../session.mjs';
+const memberOrigin = websiteVisualOrigin() ? process.env.TEAMSEED_ACCEPTANCE_ORIGIN : '';
 await verify({slug:'membership',desktopChromium:true,cases:[{state:'default',path:'/cooperative/membership',warmDesktop:true,warmPath:'/',
   pageEnd:(page)=>page.getByRole('contentinfo'),mockup:{1440:'docs/mockups/cooperative/membership/index.png',390:'docs/mockups/cooperative/membership/mobile.png'},
   async check(page,{width}) {
@@ -8,8 +10,8 @@ await verify({slug:'membership',desktopChromium:true,cases:[{state:'default',pat
     await expect(primary).toHaveAttribute('aria-current','location');
     const roles=await page.getByRole('article').getByRole('heading',{level:3}).allTextContents();
     expect(roles).toEqual(['Employees','Customers','Suppliers','Investors']);
-    await expect(page.getByRole('link',{name:'Check customer membership'})).toHaveAttribute('href','/sign-in?provider=platfolio');
-    await expect(page.getByRole('link',{name:'Check supplier membership'})).toHaveAttribute('href','/sign-in?provider=platfolio');
+    await expect(page.getByRole('link',{name:'Check customer membership'})).toHaveAttribute('href',`${memberOrigin}/sign-in?provider=platfolio`);
+    await expect(page.getByRole('link',{name:'Check supplier membership'})).toHaveAttribute('href',`${memberOrigin}/sign-in?provider=platfolio`);
     await expect(page.getByRole('link',{name:'Learn about investor membership'})).toHaveAttribute('href','/cooperative/membership/investors');
     await expect(page.getByRole('link',{name:'Visit Platfolio'})).toHaveAttribute('href','https://platfolio.dev/');
     await expect(page.getByRole('link',{name:'Read the bylaws'})).toHaveAttribute('href','/record?type=bylaw');

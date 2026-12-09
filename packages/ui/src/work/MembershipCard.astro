@@ -18,7 +18,7 @@ const { title, subtitle, status, active, capacity, employment, activity, holding
   {capacity && <dl class="capacity"><div><dt>Your role</dt><dd>{capacity}</dd></div></dl>}
   {activity && <MembershipActivity {activity} compact />}
 </>}
-{employment && <p class="employment">Fractal Synapse manages this membership in its employee system.</p>}
+{employment && <p class="employment">{Astro.locals.publicProfile.name} manages this membership in its employee system.</p>}
 {outcome && <a class="card-link" href={outcome}>Read admission decision</a>}
 {chamber && <div class:list={['chamber-action', { compact: !holdingFacts }]}>
   <a class={chamber.button ? 'secondary-action editorial-button' : 'card-link'} href={chamber.path}>{chamber.label}

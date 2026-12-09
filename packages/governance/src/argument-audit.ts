@@ -9,9 +9,10 @@ import { readVisibleArgument, type Visibility } from './argument-records.ts';
 import { OperationProblem } from '../../runtime/src/problem.ts';
 
 export type AuditRow = { id: string; target_kind: WorkEvent['target']['kind'] | 'argument' | 'argument_comment'; target_id: string; version_id: string | null;
-  actor_id: string; sponsor_id: string | null; event: string; result: string; recorded_at: Date; reason: string | null;
+  actor_id: string; actor_name: string | null; sponsor_id: string | null; sponsor_name: string | null;
+  event: string; result: string; recorded_at: Date; reason: string | null;
   document_id: string | null; proposal: ProposalRow | null; label: string | null; restricted: boolean;
-  target_participant: string | null; target_sponsor: string | null; target_team: string | null;
+  target_participant: string | null; target_participant_name: string | null; target_sponsor: string | null; target_team: string | null;
   publication_slug: string | null; publication_withdrawn: boolean; chamber_name: string | null;
   argument_id: string | null; candidate_version_id: string | null; previous_visibility: Visibility | null; discussion_opened: boolean };
 type AuditFilter = PageInput & { proposalId?: string; candidateVersionId?: string; argumentId?: string };
@@ -90,6 +91,7 @@ export async function listAuditEvents(db: Executor, actor: Principal, input: Aud
           measure.title, observed_measure.title, report.title, holder.name, agent.agent_id,
           CASE WHEN connection.provider = 'platfolio' THEN 'Platfolio' END) AS label,
         COALESCE(membership.participant_id, authority.participant_id) AS target_participant,
+        author.display_name AS actor_name, sponsor.display_name AS sponsor_name, target_person.display_name AS target_participant_name,
         agent.sponsor_id AS target_sponsor, authority.team_id AS target_team,
         pub.slug AS publication_slug, pub.withdrawn_at IS NOT NULL AS publication_withdrawn
       FROM recent e
@@ -106,6 +108,10 @@ export async function listAuditEvents(db: Executor, actor: Principal, input: Aud
       LEFT JOIN authority_grants authority ON e.target_kind = 'authority_grant' AND authority.id = e.target_id AND authority.workspace_id = $1
       LEFT JOIN agent_grants agent ON e.target_kind = 'agent_grant' AND agent.id = e.target_id AND agent.workspace_id = $1
       LEFT JOIN identity_connections connection ON e.target_kind = 'identity_connection' AND connection.id = e.target_id AND connection.workspace_id = $1
+      LEFT JOIN workspace_participants author ON author.id = e.actor_id AND author.workspace_id = $1
+      LEFT JOIN workspace_participants sponsor ON sponsor.id = e.sponsor_id AND sponsor.workspace_id = $1
+      LEFT JOIN workspace_participants target_person ON target_person.id = COALESCE(membership.participant_id, authority.participant_id)
+        AND target_person.workspace_id = $1
       ORDER BY e.recorded_at DESC, e.id COLLATE "C" DESC`,
     [actor.workspaceId, bookIds, after, limit, publicationScope, proposalId ?? null, candidateVersionId ?? null, argumentId ?? null]);
     return rows.map((row) => {

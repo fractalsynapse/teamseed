@@ -1,26 +1,15 @@
 import { expect } from '@playwright/test';
-import { apiEndpoint } from '../../../apps/web/src/api-client.ts';
-import { expandPath } from '../../../packages/contracts/src/path.ts';
 import { signIn } from '../../acceptance/browser/sign-in.ts';
+import { sessionCommands } from '../../acceptance/browser/session-commands.ts';
+
+export { sessionCommands };
 
 export async function session(browser, role, existingPage) {
   const baseURL=process.env.TEAMSEED_ACCEPTANCE_ORIGIN;
   expect(process.env.TEAMSEED_AUDIT_PROJECT).toBe(process.env.TEAMSEED_ACCEPTANCE_PROJECT);
   const page=existingPage ?? await browser.newPage({baseURL});
   await signIn(page,'/work/account',role);
-  const csrf=await page.locator('input[name=csrf]').inputValue();
-  const location=(operation,params)=>expandPath(apiEndpoint(operation),params);
-  const read=async(operation,params={},query=new URLSearchParams())=>{
-    const response=await page.request.get(location(operation,params)+(query.size?'?'+query:''));
-    expect(response.status(),operation).toBe(200);
-    return response.json();
-  };
-  const write=async(operation,data,params={},status=200,method='POST')=>{
-    const response=await page.request.fetch(location(operation,params),{method,headers:{'X-CSRF-Token':csrf,'Idempotency-Key':crypto.randomUUID()},data});
-    expect(response.status(),operation+' '+await response.text()).toBe(status);
-    return response.json();
-  };
-  return {page,read,write};
+  return sessionCommands(page);
 }
 
 export async function proposalFixture(author,operator,{documentId='doc_supplier_onboarding',title='Supplier onboarding parity review',

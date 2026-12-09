@@ -1,7 +1,12 @@
 import type { Context } from 'cordis';
 import { Hono, type MiddlewareHandler } from 'hono';
+import { setCookie } from 'hono/cookie';
+import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { readBrowserCookie } from '../../../packages/access/src/browser-intents.ts';
+import { sessionCookie } from '../../../packages/access/src/browser-sessions.ts';
 import type { ContractMethod } from '../../../packages/contracts/src/method.ts';
+import { foundingOperations } from '../../../packages/founding/src/plugin.ts';
+import type { LocalConfig } from '../../../packages/runtime/src/local-config.ts';
 import type { OperationInput } from '../../../packages/runtime/src/operations.ts';
 import { ExpiredRecord, OperationProblem, unavailableRecord } from '../../../packages/runtime/src/problem.ts';
 
@@ -46,8 +51,8 @@ function decode(request: Request, path: Record<string, string>, method: Contract
 }
 
 export const apiGateway = {
-  inject: ['teamseedMounts', 'teamseedOperations', 'teamseedPrincipals'],
-  apply(ctx: Context) {
+  inject: ['teamseedMounts', 'teamseedOperations', 'teamseedPrincipals', 'teamseedInstallation'],
+  apply(ctx: Context, config: LocalConfig) {
     const app = new Hono().basePath(apiPrefix);
     app.use('/public/workspace', noStoreRecords);
     app.use('/admin/organization', noStoreRecords);
@@ -60,26 +65,37 @@ export const apiGateway = {
     app.use('/publication-previews/*', noStoreRecords);
     app.use('/publication-previews', noStoreRecords);
     app.notFound((c) => c.json(unavailableRecord().toJSON(), 404));
-    app.onError((error) => {
+    app.onError((error, c) => {
       if (error instanceof OperationProblem) {
         const headers = error.status === 401 ? { 'WWW-Authenticate': 'Bearer', ...error.headers } : error.headers;
-        return Response.json(error instanceof ExpiredRecord ? error.recovery : error.toJSON(), { status: error.status, headers });
+        return c.json(error instanceof ExpiredRecord ? error.recovery : error.toJSON(), error.status as ContentfulStatusCode, headers);
       }
       console.error('The Teamseed API request failed.', error);
-      return Response.json({ code: 'unavailable', message: 'This capability is unavailable.' }, { status: 503 });
+      return c.json({ code: 'unavailable', message: 'This capability is unavailable.' }, 503);
     });
 
     for (const [id, { method }] of ctx.teamseedOperations.entries()) {
       app.on(method.method, method.path.replace(/\{([^}]+)\}/g, ':$1'), async (c) => {
+        const founding = foundingOperations.has(id);
+        if (founding) c.header('Cache-Control', 'private, no-store');
+        if (!founding && id !== 'createContinuation' && id !== 'getPublicWorkspaceProfile' && await ctx.teamseedInstallation.setupRequired()) {
+          throw new OperationProblem(503, 'unavailable', 'This capability is unavailable.');
+        }
         const principal = await ctx.teamseedPrincipals.api(c.req.raw);
         const input = decode(c.req.raw, c.req.param(), method);
+        if (founding) {
+          input.browserRequest = c.req.raw;
+          input.setBrowserSession = (value, expires) => setCookie(c, sessionCookie, value, {
+            path: '/', expires, httpOnly: true, sameSite: 'Lax', secure: config.origin.protocol === 'https:',
+          });
+        }
         const { result, status } = await ctx.teamseedOperations.invoke(id, input, principal, 'api');
         if (result instanceof Response) {
           for (const [name, value] of Object.entries(method.responseHeaders)) result.headers.set(name, value);
           return result;
         }
-        const init = { status, headers: method.responseHeaders };
-        return status === 204 ? new Response(null, init) : Response.json(result, init);
+        if (status === 204) return c.body(null, 204, method.responseHeaders);
+        return c.json(result, status as ContentfulStatusCode, method.responseHeaders);
       });
     }
     ctx.effect(() => ctx.teamseedMounts.register(apiPrefix, app.fetch));

@@ -7,6 +7,7 @@ import { readAuthorizedDecision } from '../../governance/src/decision-records.ts
 import { readBooks } from '../../knowledge/src/books.ts';
 import { authoredParent } from '../../knowledge/src/projection.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
+import { requireInstallationWorkspace } from '../../runtime/src/installation.ts';
 import { publicEditionPaths, type PreviewSourceDetails, type ProjectionInput, type PublicationCandidate, type PublicTarget } from './editions.ts';
 
 const markdown = new MarkdownIt({ html: false, linkify: false });
@@ -47,8 +48,13 @@ export async function renderPublicationSource(db: Executor, actor: Principal, in
     const title = `${bookTitle} v${candidate.number} ${adopted ? 'adoption' : 'decision'}`;
     const summary = adopted ? `The adoption decision for ${bookTitle}.` : `Outcome: ${titles[row.outcome]}.`;
     const edition = `${bookTitle} version ${candidate.number}`;
-    const outcome = adopted ? `Fractal Synapse adopted ${edition} on ${decisionDate.format(row.decided_at)}.`
-      : `${summary} Recorded ${decisionDate.format(row.decided_at)}.`;
+    let outcome = `${summary} Recorded ${decisionDate.format(row.decided_at)}.`;
+    if (adopted) {
+      const workspace = await requireInstallationWorkspace(db);
+      if (workspace.id !== actor.workspaceId) throw unavailableRecord();
+      const name = workspace.name.replace(/[\\`*_{}\[\]()#+.!<>|~-]/g, '\\$&');
+      outcome = `${name} adopted ${edition} on ${decisionDate.format(row.decided_at)}.`;
+    }
     const body = [`## Outcome\n\n${outcome}`];
     if (row.effective_at) {
       const timing = row.effective_at <= now ? 'took effect' : 'takes effect';

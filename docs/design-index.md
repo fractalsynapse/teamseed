@@ -4,11 +4,11 @@ Design reference for architecture, implementation, and acceptance testing. The [
 
 [Product design](design.md) · [Service design](workflows.md) · [Sitemap](sitemap.yaml) · [OpenAPI](openapi.yaml) · [MCP catalog](mcp.yaml) · [Mockup guide](mockups/README.md)
 
-[Workflow map](#workflow-map) · [Page catalog](#page-catalog) · [Contract gaps](#contract-gaps-and-proposed-behavior) · [Export and observation bindings](#export-and-observation-bindings) · [Acceptance walkthroughs](#acceptance-walkthroughs) · [Shared assets](#shared-design-assets)
+[Workflow map](#workflow-map) · [Page catalog](#page-catalog) · [Proposed founding setup](#proposed-phase-3-founding-setup) · [Contract gaps](#contract-gaps-and-proposed-behavior) · [Export and observation bindings](#export-and-observation-bindings) · [Acceptance walkthroughs](#acceptance-walkthroughs) · [Shared assets](#shared-design-assets)
 
 The workflow map links to page entries. Each contracted page entry identifies its sitemap route, HTTP operations, MCP bindings, and tracked mockups. HTTP addresses include the `/api/v1` prefix. An arrow in the MCP column points to the tool or resource’s declared `uiRoute` when that differs from the current page. **Browser only** comes from the MCP catalog. A dash indicates an absent binding or image for that column. Concrete IDs and slugs in mockup paths are fixtures. Proposed, native, and external surfaces have their own labels.
 
-The locked contracts cover 56 routes, 127 HTTP operations, 27 MCP tools, and [five MCP resource templates](#mcp-resource-templates). The approved references include the combined release and the Phase 1 and Phase 2 split states. See [Shared design assets](#shared-design-assets) for wordmarks and investor material.
+The locked contracts cover 50 routes, 128 HTTP operations, 27 MCP tools, and [five MCP resource templates](#mcp-resource-templates). The approved references include the combined release and the Phase 1 and Phase 2 split states. See [Shared design assets](#shared-design-assets) for wordmarks and investor material.
 
 [HTTP authorization and compatibility](openapi.yaml#L25) · [MCP authority and human handoffs](mcp.yaml#L38) · [Route continuations](sitemap.yaml#L50)
 
@@ -17,6 +17,10 @@ The locked contracts cover 56 routes, 127 HTTP operations, 27 MCP tools, and [fi
 The [Phase 1 image review](split-review.md#phase-1-image-review) maps the approved organization profile, reader settings, and sign-in references to their visual gate page, fixture, viewport, and required interaction. The [exact contract revision](split-review.md#phase-1-candidate-revision) governs the split acceptance work.
 
 The [Phase 2 workflow and operation map](split-phase-2-review.md#workflow-page-and-contract-map) covers approved custom chambers, invitations, admission, and pinned voting evidence. Its [visual references](split-phase-2-review.md#visual-references) identify each affected route, role, fixture, viewport, and interaction. [Locked Phase 2 revision](split-phase-2-review.md#candidate-revision)
+
+The [proposed Phase 4 website handoffs](split-review.md#phase-4-website-handoffs) map Sign in, Recover sign-in, and Account Membership to their corporate destinations, shared public profile operation, and approved visual references.
+
+The [Phase 6 review](split-phase-6-review.md#route-by-route-release-acceptance) identifies the released corporate routes owned by the [Fractal Synapse website](../../fractalsynapse-website/docs/design-index.md#public-site-and-sign-in). Their original artwork remains here as migration evidence. Use the website catalog for live corporate page acceptance.
 
 ## Workflow map
 
@@ -28,6 +32,7 @@ The service guide supplies [shared journey rules](workflows.md#shared-rules-for-
 
 | Service workflow | Pages and handoffs | Evidence to verify |
 | --- | --- | --- |
+| [Establish the cooperative and invite members](workflows.md#establish-the-cooperative-and-invite-members) | [Founding setup](#founding-setup) · [Provider verification](#provider-required-action) · [Identity return](#identity-return) · [Exact document edition](#document-version) · [Admin Memberships](#admin-memberships) · [Prepare ballot](#proposal-review) | One verified account can claim and resume setup. The receipt opens the two ratified v1 editions, and the first regular ballot pins the in-force policy. |
 | [Understand Fractal Synapse and choose a path](workflows.md#understand-fractal-synapse-and-choose-a-path) | [Public Home](#home) · [What we do](#what-we-do) · [Purpose](#purpose) · [Cooperative](#cooperative) · [Public Membership](#membership) · [Governance documents](#public-record) · [Current public reader](#public-edition) · [Exact public reader](#public-version) · [Get involved](#get-involved) | A visitor can move from the company, a project, or a public benefit objective to the relevant participation path. |
 | [Browse and share governance documents](workflows.md#browse-and-share-governance-documents) | [Governance documents](#public-record) · [Current public reader](#public-edition) · [Exact public reader](#public-version) · [Unavailable page](#public-fallback) | The library opens the current publication. A citation opens the exact public edition or the generic fallback. |
 | [Contact Fractal Synapse](workflows.md#contact-fractal-synapse) | [Get involved](#get-involved) · [Recover sign-in](#account-recovery) | Supplier and recovery entries preselect the topic. Validation preserves entered text and receipt follows accepted intake. [Public inquiry scope](#public-inquiries-and-investor-entry). |
@@ -125,9 +130,15 @@ The service guide supplies [shared journey rules](workflows.md#shared-rules-for-
 
 #### home
 
+**Teamseed entry** · `/` · Sitemap redirect
+
+Use `/` to enter founding setup, sign-in, or Work Home. Fractal Synapse Home is on the corporate website. Verify the redirect for fresh, signed-out, and signed-in sessions and use the destination’s approved reference. [Founding setup](#founding-setup) · [Sign in](#sign-in) · [Work Home](#workspace) · [Corporate home](#corporate-home)
+
+#### corporate-home
+
 **Fractal Synapse** · `/` · `visitor` / `public` · [Sitemap](sitemap.yaml#L88)
 
-Signed-out visitors see the corporate front door. The objective cards use published records to resolve reader links. An active session continues to [Work Home](#workspace). The [Sign in](#sign-in) and [Work Home](#workspace) bindings include session resolution.
+External service boundary. The Fractal Synapse website serves the corporate front door. The objective cards use published records to resolve reader links. The corporate home stays readable regardless of portal session state.
 
 The desktop and mobile references include Goals between Bylaws and Strategies. The gate checks the full page and the governance panel at both widths.
 
@@ -147,6 +158,8 @@ The desktop and mobile references include Goals between Bylaws and Strategies. T
 
 #### what-we-do
 
+External service boundary. The [Fractal Synapse website](../../fractalsynapse-website/docs/design-index.md#what-we-do) owns this page and live acceptance. The references below record the former combined release.
+
 **What we do** · `/what-we-do` · `visitor` / `public` · [Sitemap](sitemap.yaml#L98)
 
 | OpenAPI operation | MCP binding |
@@ -160,6 +173,8 @@ The desktop and mobile references include Goals between Bylaws and Strategies. T
 | Default | [Desktop](mockups/what-we-do/index.png) | [Mobile](mockups/what-we-do/mobile.png) |
 
 #### purpose
+
+External service boundary. The [Fractal Synapse website](../../fractalsynapse-website/docs/design-index.md#purpose) owns this page and live acceptance. The references below record the former combined release.
 
 **Purpose** · `/purpose` · `visitor` / `public` · [Sitemap](sitemap.yaml#L105)
 
@@ -177,6 +192,8 @@ Objective detail pages use the [current public reader](#public-edition). Their s
 
 #### cooperative
 
+External service boundary. The [Fractal Synapse website](../../fractalsynapse-website/docs/design-index.md#cooperative) owns this page and live acceptance. The references below record the former combined release.
+
 **Cooperative** · `/cooperative` · `visitor` / `public` · [Sitemap](sitemap.yaml#L114)
 
 | OpenAPI operation | MCP binding |
@@ -191,6 +208,8 @@ Objective detail pages use the [current public reader](#public-edition). Their s
 | Default | [Desktop](mockups/cooperative/index.png) | [Mobile](mockups/cooperative/mobile.png) |
 
 #### membership
+
+External service boundary. The [Fractal Synapse website](../../fractalsynapse-website/docs/design-index.md#membership) owns this page and live acceptance. The references below record the former combined release.
 
 **Membership** · `/cooperative/membership` · `visitor` / `public` · [Sitemap](sitemap.yaml#L122)
 
@@ -347,6 +366,8 @@ Fixture `/record/supplier-onboarding/versions/ver_supplier_onboarding_4`
 
 #### get-involved
 
+External service boundary. The [Fractal Synapse website](../../fractalsynapse-website/docs/design-index.md#get-involved) owns this page and live acceptance. The references below record the former combined release.
+
 **Get involved** · `/get-involved` · `visitor` / `public` · [Sitemap](sitemap.yaml#L193)
 
 Contact, supplier, and account-access forms are variants of this page. The inquiry submission records a durable receipt and delivery intent. [Public inquiry scope](#public-inquiries-and-investor-entry).
@@ -430,6 +451,8 @@ Riverbend’s bundled-only recovery starts native Keycloak reset and retains a p
 
 #### investor-inquiries
 
+External service boundary. The [Fractal Synapse website](../../fractalsynapse-website/docs/design-index.md#investor-inquiries) owns this page and live acceptance. The references below record the former combined release.
+
 **Investing in Fractal Synapse** · `/cooperative/membership/investors` · `visitor` / `public` · [Sitemap](sitemap.yaml#L130)
 
 Reach this page from [Public Membership](#membership) or the investor link in [Account Membership](#membership-request). [Investor copy](mockups/cooperative/membership/investors/copy.md) · [Mini prospectus PDF](mockups/cooperative/membership/investors/mini-prospectus.pdf) · [Inquiry contract scope](#public-inquiries-and-investor-entry).
@@ -457,6 +480,8 @@ Offer the [mini prospectus](#investor-prospectus) before asking for contact info
 
 #### investor-prospectus
 
+External service boundary. The [Fractal Synapse website](../../fractalsynapse-website/docs/design-index.md#investor-prospectus) owns this page and live acceptance. The references below record the former combined release.
+
 **Download mini prospectus** · `/cooperative/membership/investors/mini-prospectus.pdf` · `visitor` / `public` · [Sitemap](sitemap.yaml#L141)
 
 The public download returns the approved PDF from the investor page without sign-in. [Approved document](mockups/cooperative/membership/investors/mini-prospectus.pdf)
@@ -469,19 +494,50 @@ The public download returns the approved PDF from the investor page without sign
 
 #### public-fallback
 
-**Page not found or unavailable** · `/404` · Sitemap fallback behavior
+**Page not found** · HTTP 404 fallback · Visitor · [Cutover review](split-phase-6-review.md#teamseed-fallback-mockups-for-approval)
 
-Use the same generic fallback for unknown or hidden records and unavailable exact public links. [Sitemap fallback](sitemap.yaml#L716) · [OpenAPI read-scope rule](openapi.yaml#L27).
-
-The ordinary fallback and a withdrawn public edition use the same reference at each width. The gate checks the unknown address and the exact withdrawn edition URL separately. [Original desktop reference](mockups/archive/404/index.png) · [Original mobile reference](mockups/archive/404/mobile.png)
-
-**Related HTTP read** · [`GET /api/v1/public/records/{slug}`](openapi.yaml#L329) · `getPublicRecord`. [Protected records use the same visibility rule](openapi.yaml#L27).
-
-**Mockups**
+Use the cooperative masthead for retired corporate paths, unknown addresses, and unavailable exact public editions at the Teamseed origin. **Back to Teamseed** opens the installation entry and **Browse governance documents** opens the configured reader.
 
 | State | Desktop | Mobile |
 | --- | --- | --- |
-| Default | [Desktop](mockups/404/index.png) | [Mobile](mockups/404/mobile.png) |
+| Riverbend Cooperative · Built-in reader | [Desktop](split-mockups/phase-6/404/riverbend-desktop.png) | [Mobile](split-mockups/phase-6/404/riverbend-mobile.png) |
+| Fractal Synapse · External reader | [Desktop](split-mockups/phase-6/404/fractal-synapse-desktop.png) | [Mobile](split-mockups/phase-6/404/fractal-synapse-mobile.png) |
+
+The website keeps the [corporate fallback](../../fractalsynapse-website/docs/design-index.md#public-fallback), which remains indexed here for the historical combined-release reader fixture. Use the [Phase 6 fallback check](../tests/visual/phase-6-fallback.mjs) at the Teamseed origin.
+
+#### founding-setup
+
+**Set up Teamseed** · `/setup` · `founding_operator` / `founding_context` · [Sitemap](sitemap.yaml#L240)
+
+The [founding workflow](workflows.md#establish-the-cooperative-and-invite-members) starts with [bundled verification](#provider-required-action). The verified claim owner can save a draft, resume the first incomplete step, and record ratified founding editions. The receipt links to the two exact editions, [Membership administration](#admin-memberships), and [Work Home](#workspace).
+
+| OpenAPI operation | MCP binding |
+| --- | --- |
+| [`GET /api/v1/installation/setup`](openapi.yaml#L203) · `getInstallationSetup` | Browser only |
+| [`POST /api/v1/installation/setup/claim`](openapi.yaml#L228) · `claimInstallationSetup` | Browser only |
+| [`PUT /api/v1/installation/setup/draft`](openapi.yaml#L266) · `saveInstallationSetup` | Browser only |
+| [`POST /api/v1/installation/setup/complete`](openapi.yaml#L302) · `completeInstallationSetup` | Browser only |
+
+**Mockups** · [Roles, fixtures, viewports, and interactions](split-phase-3-review.md#mockup-review)
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| `welcome` | [Desktop](split-mockups/phase-3/setup/welcome.png) | [Mobile](split-mockups/phase-3/setup/welcome-mobile.png) |
+| `verification` | [Desktop](split-mockups/phase-3/setup/verification.png) | [Mobile](split-mockups/phase-3/setup/verification-mobile.png) |
+| `claim` | [Desktop](split-mockups/phase-3/setup/claim.png) | [Mobile](split-mockups/phase-3/setup/claim-mobile.png) |
+| `claim-expired` | [Desktop](split-mockups/phase-3/setup/claim-expired.png) | [Mobile](split-mockups/phase-3/setup/claim-expired-mobile.png) |
+| `claimed-elsewhere` | [Desktop](split-mockups/phase-3/setup/claimed-elsewhere.png) | [Mobile](split-mockups/phase-3/setup/claimed-elsewhere-mobile.png) |
+| `unavailable` | [Desktop](split-mockups/phase-3/setup/unavailable.png) | [Mobile](split-mockups/phase-3/setup/unavailable-mobile.png) |
+| `configured` | [Desktop](split-mockups/phase-3/setup/configured.png) | [Mobile](split-mockups/phase-3/setup/configured-mobile.png) |
+| `organization` | [Desktop](split-mockups/phase-3/setup/organization.png) | [Mobile](split-mockups/phase-3/setup/organization-mobile.png) |
+| `conflict` | [Desktop](split-mockups/phase-3/setup/conflict.png) | [Mobile](split-mockups/phase-3/setup/conflict-mobile.png) |
+| `chambers` | [Desktop](split-mockups/phase-3/setup/chambers.png) | [Mobile](split-mockups/phase-3/setup/chambers-mobile.png) |
+| `resumed` | [Desktop](split-mockups/phase-3/setup/resumed.png) | [Mobile](split-mockups/phase-3/setup/resumed-mobile.png) |
+| `documents-weighted` | [Desktop](split-mockups/phase-3/setup/documents-weighted.png) | [Mobile](split-mockups/phase-3/setup/documents-weighted-mobile.png) |
+| `documents-consent` | [Desktop](split-mockups/phase-3/setup/documents-consent.png) | [Mobile](split-mockups/phase-3/setup/documents-consent-mobile.png) |
+| `review` | [Desktop](split-mockups/phase-3/setup/review.png) | [Mobile](split-mockups/phase-3/setup/review-mobile.png) |
+| `review-confirmed` | [Desktop](split-mockups/phase-3/setup/review-confirmed.png) | [Mobile](split-mockups/phase-3/setup/review-confirmed-mobile.png) |
+| `completed` | [Desktop](split-mockups/phase-3/setup/completed.png) | [Mobile](split-mockups/phase-3/setup/completed-mobile.png) |
 
 ### Provider-hosted sign-in and recovery
 
@@ -548,7 +604,7 @@ A known Teamseed provider can handle reset directly. Teamseed’s [recovery entr
 
 **Teamseed Keycloak password setup** · `/realms/teamseed/login-actions/required-action` · Provider-owned fixture
 
-First-time or recovered passwords are a provider step. Return to Teamseed through [Identity return](#identity-return).
+First-time or recovered passwords and founding email verification are provider steps. Return to Teamseed through [Identity return](#identity-return). The [native verification states](split-phase-3-review.md#native-keycloak-verification-supplement) exercise the provider prompt and delivery through Mailpit.
 
 **Backend boundary** · [Native identity surface](openapi.yaml#L174).
 
@@ -558,6 +614,8 @@ First-time or recovered passwords are a provider step. Return to Teamseed throug
 | --- | --- | --- |
 | First password | [Desktop](mockups/realms/teamseed/login-actions/required-action/first-password.png) | — |
 | Update password | [Desktop](mockups/realms/teamseed/login-actions/required-action/update-password.png) | — |
+| Verify email | [Desktop](split-mockups/phase-3/realms/teamseed/login-actions/required-action/verify-email-prompt.png) | [Mobile](split-mockups/phase-3/realms/teamseed/login-actions/required-action/verify-email-prompt-mobile.png) |
+| Verify email after send | [Desktop](split-mockups/phase-3/realms/teamseed/login-actions/required-action/verify-email-sent.png) | [Mobile](split-mockups/phase-3/realms/teamseed/login-actions/required-action/verify-email-sent-mobile.png) |
 
 #### provider-expired-token
 
@@ -725,7 +783,7 @@ The visual gate opens a supplier ballot, sends a versioned agent draft to a huma
 
 #### invitations
 
-**Invitations** · `/work/account/invitations` · `participant` / `signed_in` · [Sitemap](sitemap.yaml#L298)
+**Invitations** · `/work/account/invitations` · `participant` / `signed_in` · [Sitemap](sitemap.yaml#L306)
 
 Open the investor invitation list from [Account Membership](#membership-request). Each record opens its exact [invitation review](#invitation), and direct invitation links lead to the same review.
 
@@ -744,6 +802,8 @@ The visual gate renders the limited applicant workspace with pending, accepted o
 
 Individual records open in [Review invitation](#invitation). Staff manage invitations in [Admin Memberships](#admin-memberships).
 
+The Riverbend fixture uses the recipient’s account-only workspace. Notices remain available, Search requires workspace access, and the compact Menu has a 44 px target.
+
 [Phase 2 role, fixture, and interaction](split-phase-2-review.md#visual-references)
 
 | State | Desktop | Mobile |
@@ -752,11 +812,13 @@ Individual records open in [Review invitation](#invitation). Staff manage invita
 
 #### invitation
 
-**Review invitation** · `/work/account/invitations/{invitationId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L307)
+**Review invitation** · `/work/account/invitations/{invitationId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L316)
 
 The verified recipient uses the exact invitation, with a separate [Account Membership](#membership-request) state after acceptance.
 
 The visual gate uses the Maya Ortiz applicant fixture for the verified and expired cards. It confirms expiry and the one available acceptance action against the live record, verifies the return to Account, and checks that another signed-in account gets the hidden-record response.
+
+The Riverbend fixture verifies acceptance and retry against the exact invitation. The accepted screen confirms receipt and links to Membership for the current outcome. A different verified account gets the same unavailable view as any hidden invitation and can switch accounts to reopen the exact address.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -783,7 +845,7 @@ Fixture `/work/account/invitations/inv_maya_investor`
 
 #### membership-request
 
-**Membership request** · `/work/account/membership` · `participant` / `signed_in` · [Sitemap](sitemap.yaml#L315)
+**Membership request** · `/work/account/membership` · `participant` / `signed_in` · [Sitemap](sitemap.yaml#L327)
 
 The product labels this page **Membership**. It shows current roles and capacities, including Platfolio activity and investor status. Verified affiliations appear separately, and affected investors can open their exact member-facing outcome. [Source-managed membership scope](#identity-and-membership-projections).
 
@@ -820,6 +882,8 @@ The former representative’s affiliation card shows **View your vN vote receipt
 | --- | --- | --- |
 | Verified applicant · `pending-managed-holding` | [Desktop](split-mockups/phase-2/work/account/membership/member-pending.png) | [Mobile](split-mockups/phase-2/work/account/membership/member-pending-mobile.png) |
 | Organization representative · `admitted-managed-holding` | [Desktop](split-mockups/phase-2/work/account/membership/member-outcome.png) | [Mobile](split-mockups/phase-2/work/account/membership/member-outcome-mobile.png) |
+
+The Riverbend states use the shared Account tabs and role-appropriate workspace header. The exact outcome offers **Back to membership** and **View invitations**. The fixture checks that affiliation alone leaves the outcome hidden, the exact outcome link resumes through Keycloak for an authorized representative, and the reader exposes the member-facing explanation and its saved time.
 
 #### agent-grants
 
@@ -1019,7 +1083,7 @@ Fixture `/work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboardin
 
 #### document-revision
 
-**Propose revision** · `/work/knowledge/{documentId}/revise` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L392)
+**Propose revision** · `/work/knowledge/{documentId}/revise` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L405)
 
 The strategy and cooperative voting-policy editors use the same route pattern. A revision saves candidate content, including structured strategy target changes, before handoff. The author can reopen the private wording by `draftVersionId` and the recorded handoff by adding `proposalId`. These reads never repeat the write.
 
@@ -1031,6 +1095,8 @@ The policy editor shows the current policy citation and the proposed rule, with 
 
 The policy editor identifies the governing version while the amendment is unsaved. The sandbox shares the signed-in workspace navigation, uses **Test draft rules** for unsaved amendments, and includes **Edit sample votes**. The editor displays a candidate edition number once the draft has been saved.
 
+The Riverbend editor puts the working controls in **Draft voting rules** and the resulting shares or required chambers in **Chambers in this draft**. **Add active chamber** offers active chambers absent from the draft, and **Chamber to edit** selects an included chamber. **Voting settings**, **Selected chamber settings**, **Sections and document details**, and **Review handoff** expand where needed. The shared navigation marks Knowledge and shows **Voting policy** as the return link for operators who can read policy administration.
+
 For a goal revision, the comparison shows the original and proposed success criteria and links each primary parent to its exact edition. The gate saves the draft and verifies that its criterion and objective edition match the preview.
 
 The strategy gate opens the target editor from the linked value in the wording with both pointer and keyboard, checks the link to the measure, applies the target, and builds the six-section revision through the section controls. Before saving, the comparison shows the computed wording changes, the governing edition link, and the exact before-and-after target with a link to the measure in the affected section. The gate checks navigation from the desktop and compact outlines. A separate check changes the comparison rule at the same numeric target, verifies both rules in the comparison, and confirms the wording stays unchanged. The gate verifies the submitted candidate and reopens the saved review handoff. The stale-base case saves v5 against v3, then reopens it after v4 takes effect and verifies a new draft based on v4.
@@ -1039,16 +1105,17 @@ The linked editor focuses the target amount on open and returns focus to the val
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
-| [`GET /api/v1/documents/{documentId}`](openapi.yaml#L988) · `getDocument` | [`teamseed_get_document`](mcp.yaml#L219) → [Official document](#document) |
-| [`GET /api/v1/documents/{documentId}/versions/{versionId}`](openapi.yaml#L1095) · `getDocumentVersion` | [`teamseed://documents/{documentId}/versions/{versionId}`](mcp.yaml#L123) → [Exact document edition](#document-version) |
-| [`GET /api/v1/proposals/{proposalId}`](openapi.yaml#L1341) · `getProposal` | [`teamseed_get_proposal`](mcp.yaml#L377) → [Proposal](#proposal) |
-| [`GET /api/v1/documents`](openapi.yaml#L918) · `listDocuments` | [`teamseed_search_knowledge`](mcp.yaml#L176) → [Knowledge](#knowledge) |
-| [`GET /api/v1/measures`](openapi.yaml#L2570) · `listMeasures` | — |
-| [`POST /api/v1/documents/{documentId}/versions`](openapi.yaml#L1043) · `createDocumentVersion` | [`teamseed_draft_version`](mcp.yaml#L710) |
-| [`POST /api/v1/proposals`](openapi.yaml#L1275) · `createProposal` | [`teamseed_draft_proposal`](mcp.yaml#L758) → [Review proposal](#proposal-review) |
-| [`POST /api/v1/proposals/{proposalId}/review`](openapi.yaml#L1438) · `sendProposalForReview` | Browser only |
-| [`GET /api/v1/measures/{measureId}/observations/{observationId}`](openapi.yaml#L2742) · `getObservation` | [`teamseed://measures/{measureId}/observations/{observationId}`](mcp.yaml#L150) → [Measure](#measure) |
-| [`POST /api/v1/voting-policy-evaluations`](openapi.yaml#L1994) · `evaluateVotingPolicy` | Browser only |
+| [`GET /api/v1/documents/{documentId}`](openapi.yaml#L993) · `getDocument` | [`teamseed_get_document`](mcp.yaml#L226) → [Official document](#document) |
+| [`GET /api/v1/documents/{documentId}/versions/{versionId}`](openapi.yaml#L1100) · `getDocumentVersion` | [`teamseed://documents/{documentId}/versions/{versionId}`](mcp.yaml#L131) → [Exact document edition](#document-version) |
+| [`GET /api/v1/proposals/{proposalId}`](openapi.yaml#L1346) · `getProposal` | [`teamseed_get_proposal`](mcp.yaml#L384) → [Proposal](#proposal) |
+| [`GET /api/v1/documents`](openapi.yaml#L923) · `listDocuments` | [`teamseed_search_knowledge`](mcp.yaml#L183) → [Knowledge](#knowledge) |
+| [`GET /api/v1/measures`](openapi.yaml#L2577) · `listMeasures` | — |
+| [`POST /api/v1/documents/{documentId}/versions`](openapi.yaml#L1048) · `createDocumentVersion` | [`teamseed_draft_version`](mcp.yaml#L717) |
+| [`POST /api/v1/proposals`](openapi.yaml#L1280) · `createProposal` | [`teamseed_draft_proposal`](mcp.yaml#L765) → [Review proposal](#proposal-review) |
+| [`POST /api/v1/proposals/{proposalId}/review`](openapi.yaml#L1443) · `sendProposalForReview` | Browser only |
+| [`GET /api/v1/measures/{measureId}/observations/{observationId}`](openapi.yaml#L2749) · `getObservation` | [`teamseed://measures/{measureId}/observations/{observationId}`](mcp.yaml#L158) → [Measure](#measure) |
+| [`POST /api/v1/voting-policy-evaluations`](openapi.yaml#L2000) · `evaluateVotingPolicy` | Browser only |
+| [`GET /api/v1/chambers`](openapi.yaml#L1902) · `listChambers` | Browser only |
 
 **Mockups**
 
@@ -1130,7 +1197,7 @@ The list and detail show **Voting** while a ballot is scheduled, open, or awaiti
 
 #### proposal
 
-**Proposal** · `/work/governance/proposals/{proposalId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L428)
+**Proposal** · `/work/governance/proposals/{proposalId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L441)
 
 Comparison, full text, arguments, earlier discussion, and moderation are views of one proposal route. The candidate header shows its authorized ballot close. The stance counts preserve the current search and passage across both sides and pages. Readers see registered names when disclosed on the exact argument, revision, or comment. After a candidate replaces one already in deliberation, the overview can compare it with the governing edition or the preceding candidate. The earlier discussion and its exact argument revisions stay available to authorized readers. [Discussion scope](#discussion-and-moderation).
 
@@ -1152,6 +1219,8 @@ The upvoted reference shows the reader positioned at the vote and the expanded d
 
 The moderation receipt shows the returned recording time. **View argument audit history** opens Audit filtered to that argument. A cited section uses its saved heading and edition number. The restricted reader withholds a member’s name when the response withholds `authorLabel`. A restricted revision with zero readable comments shows **No comments on this revision.** The visual gate checks that cancelling the form returns focus to **Manage visibility**. It records visibility changes against the reference fixture times and checks the receipt against each live response. [Moderation result](openapi.yaml#L5162) · [Audit](#admin-audit) · [Proposal rules](sitemap.yaml#L405)
 
+The Riverbend moderation fixture posts the argument before the chamber rename and opens restriction review on revision 1. Both viewports show **Delivery partners** in the byline, while the live composer uses the current **Logistics partners** label. The gate confirms applicant denial, member and scoped MCP visibility, and the original chamber label on the authorized audit event. [Review artwork](split-mockups/phase-2.html?state=moderation)
+
 **Restrict thread** opens the confirmation beside its root comment. The form explains the scope and requires an audit reason. **Keep thread visible** returns focus to the thread control. The gate checks restriction, restoration, continued access to the argument, and the member view when the response contains zero readable comments. [Thread moderation](openapi.yaml#L1800)
 
 Nine Proposal detail references have approved rendering exceptions. Each requires the exact reference and decoded capture, the recorded browser scenario, and passing interactions. An exact match also passes when a reference has an approved alternate. [Approved exceptions](../tests/visual/exceptions.json)
@@ -1161,15 +1230,15 @@ Nine Proposal detail references have approved rendering exceptions. Each require
 | [`GET /api/v1/proposals/{proposalId}`](openapi.yaml#L1341) · `getProposal` | [`teamseed_get_proposal`](mcp.yaml#L377) |
 | [`GET /api/v1/proposals/{proposalId}/candidates`](openapi.yaml#L1371) · `listProposalCandidates` | [`teamseed_list_proposal_candidates`](mcp.yaml#L445) → [Review proposal](#proposal-review) |
 | [`GET /api/v1/measures`](openapi.yaml#L2570) · `listMeasures` | — |
-| [`GET /api/v1/proposals/{proposalId}/arguments`](openapi.yaml#L1559) · `listArguments` | [`teamseed_list_arguments`](mcp.yaml#L408) |
-| [`POST /api/v1/proposals/{proposalId}/arguments`](openapi.yaml#L1593) · `postArgument` | Browser only |
-| [`GET /api/v1/proposals/{proposalId}/arguments/{argumentId}`](openapi.yaml#L1628) · `getArgument` | [`teamseed_get_argument`](mcp.yaml#L477) |
-| [`GET /api/v1/proposals/{proposalId}/arguments/{argumentId}/revisions`](openapi.yaml#L1694) · `listArgumentRevisions` | [`teamseed_list_argument_revisions`](mcp.yaml#L509) |
+| [`GET /api/v1/proposals/{proposalId}/arguments`](openapi.yaml#L1562) · `listArguments` | [`teamseed_list_arguments`](mcp.yaml#L415) |
+| [`POST /api/v1/proposals/{proposalId}/arguments`](openapi.yaml#L1598) · `postArgument` | Browser only |
+| [`GET /api/v1/proposals/{proposalId}/arguments/{argumentId}`](openapi.yaml#L1631) · `getArgument` | [`teamseed_get_argument`](mcp.yaml#L484) |
+| [`GET /api/v1/proposals/{proposalId}/arguments/{argumentId}/revisions`](openapi.yaml#L1697) · `listArgumentRevisions` | [`teamseed_list_argument_revisions`](mcp.yaml#L516) |
 | [`POST /api/v1/proposals/{proposalId}/arguments/{argumentId}`](openapi.yaml#L1658) · `reviseArgument` | Browser only |
 | [`POST /api/v1/proposals/{proposalId}/arguments/{argumentId}/upvote`](openapi.yaml#L1723) · `setArgumentUpvote` | Browser only |
 | [`GET /api/v1/proposals/{proposalId}/arguments/{argumentId}/comments`](openapi.yaml#L1759) · `listArgumentComments` | [`teamseed_list_argument_comments`](mcp.yaml#L542) |
 | [`POST /api/v1/proposals/{proposalId}/arguments/{argumentId}/comments`](openapi.yaml#L1791) · `postArgumentComment` | Browser only |
-| [`POST /api/v1/proposals/{proposalId}/arguments/{argumentId}/moderation`](openapi.yaml#L1864) · `moderateArgument` | Browser only |
+| [`POST /api/v1/proposals/{proposalId}/arguments/{argumentId}/moderation`](openapi.yaml#L1867) · `moderateArgument` | Browser only |
 | [`POST /api/v1/proposals/{proposalId}/arguments/{argumentId}/comments/{commentId}/moderation`](openapi.yaml#L1827) · `moderateArgumentThread` | Browser only |
 
 **Mockups**
@@ -1282,6 +1351,10 @@ Fixture `/work/governance/proposals/pr_supplier_onboarding_v4/review`
 | Resubmitted | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/resubmitted.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/resubmitted-mobile.png) |
 | Resubmitted against current | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/resubmitted-against-current.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/resubmitted-against-current-mobile.png) |
 
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| `binding-ballot` | [Desktop](split-mockups/phase-3/work/governance/proposals/prop_workshop_booking/review/binding-ballot.png) | [Mobile](split-mockups/phase-3/work/governance/proposals/prop_workshop_booking/review/binding-ballot-mobile.png) |
+
 #### ballots
 
 **Ballots** · `/work/governance/ballots` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L468)
@@ -1306,7 +1379,7 @@ The visual gate checks a supplier before and after a recorded vote, an empty Can
 
 #### ballot
 
-**Review ballot** · `/work/governance/ballots/{ballotId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L475)
+**Review ballot** · `/work/governance/ballots/{ballotId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L488)
 
 Member, operator, state, finalization, cancellation, and representation cases use this route. The back link goes to the [proposal](#proposal). The voting policy link shows the pinned title and edition number returned by `getBallot`. The pinned candidate card shows the affected-section total and the counts of changed, added, removed, and moved sections from the same authorized comparison as the proposal. The comparison link opens Changes on the pinned candidate and stays available if the tally cannot be read. The ballot opens only the reader’s exact receipt and an independently readable decision. A late representation shows its recorded authorization and the frozen opening time. Cancellation shows its recorded time. [Cooperative policy selection](#cooperative-voting-policy).
 
@@ -1314,15 +1387,17 @@ The member can reopen the same receipt facts on the ballot or follow the private
 
 The ballot header identifies the pinned candidate by its document title. The management and cancellation views keep the exact voting-policy link in the pinned candidate panel. The finalization view displays it with the edition and effective date for the decision to record.
 
+The Riverbend ballot keeps a two-panel layout with shared Governance navigation and a link back to the proposal. The pinned candidate panel shows the closing time, scheduled opening when applicable, and links to the exact policy, full candidate, comparison, and discussion. The operator checks projected or frozen eligibility and can open cancellation review. The representative sees the vote's own weight beside the chamber's share, selects a choice to enable **Cast vote**, and can open **How votes count** for the full rule.
+
 | OpenAPI operation | MCP binding |
 | --- | --- |
-| [`GET /api/v1/ballots/{ballotId}`](openapi.yaml#L2053) · `getBallot` | Browser only |
-| [`GET /api/v1/ballots/{ballotId}/receipts/{receiptId}`](openapi.yaml#L2183) · `getVoteReceipt` | Browser only → [Vote receipt](#vote-receipt) |
-| [`GET /api/v1/decisions/{decisionId}`](openapi.yaml#L2340) · `getDecision` | [`teamseed_get_decision`](mcp.yaml#L608) → [Decision](#decision) |
-| [`POST /api/v1/ballots/{ballotId}/cast`](openapi.yaml#L2147) · `castVote` | Browser only |
-| [`POST /api/v1/ballots/{ballotId}/cancel`](openapi.yaml#L2207) · `cancelBallot` | Browser only |
-| [`POST /api/v1/ballots/{ballotId}/finalize`](openapi.yaml#L2242) · `finalizeBallot` | Browser only |
-| [`GET /api/v1/documents/{documentId}/versions/{versionId}/comparison`](openapi.yaml#L1121) · `compareDocumentVersions` | [`teamseed_compare_versions`](mcp.yaml#L313) → [Document edition](#document-version) |
+| [`GET /api/v1/ballots/{ballotId}`](openapi.yaml#L2059) · `getBallot` | Browser only |
+| [`GET /api/v1/ballots/{ballotId}/receipts/{receiptId}`](openapi.yaml#L2189) · `getVoteReceipt` | Browser only → [Vote receipt](#vote-receipt) |
+| [`GET /api/v1/decisions/{decisionId}`](openapi.yaml#L2347) · `getDecision` | [`teamseed_get_decision`](mcp.yaml#L615) → [Decision](#decision) |
+| [`POST /api/v1/ballots/{ballotId}/cast`](openapi.yaml#L2153) · `castVote` | Browser only |
+| [`POST /api/v1/ballots/{ballotId}/cancel`](openapi.yaml#L2214) · `cancelBallot` | Browser only |
+| [`POST /api/v1/ballots/{ballotId}/finalize`](openapi.yaml#L2249) · `finalizeBallot` | Browser only |
+| [`GET /api/v1/documents/{documentId}/versions/{versionId}/comparison`](openapi.yaml#L1126) · `compareDocumentVersions` | [`teamseed_compare_versions`](mcp.yaml#L320) → [Document edition](#document-version) |
 
 **Mockups**
 
@@ -1358,14 +1433,16 @@ Fixture `/work/governance/ballots/ballot_supplier_onboarding_v4`
 
 #### vote-receipt
 
-**Vote receipt** · `/work/governance/ballots/{ballotId}/receipts/{receiptId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L495)
+**Vote receipt** · `/work/governance/ballots/{ballotId}/receipts/{receiptId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L508)
 
 The header identifies the candidate by its pinned document title. The private result repeats the authorized candidate, capacity, received time, and receipt ID from the ballot. The gate reopens a sandbox vote and a binding vote recorded through the API and checks the generic browser 404 for four other roles. The API returns 403 to the applicant who lacks the ballot capability and 404 to the authorized ballot participants who cannot read another voter’s receipt. The gate also checks that cancellation leaves the voter’s own receipt available.
 
+The Riverbend receipt uses the shared workspace header and Governance tabs. Its full-width panel presents the saved fields in one column and links to the pinned candidate and exact ballot. The chamber label remains the opening label after a registry rename.
+
 | OpenAPI operation | MCP binding |
 | --- | --- |
-| [`GET /api/v1/ballots/{ballotId}/receipts/{receiptId}`](openapi.yaml#L2183) · `getVoteReceipt` | Browser only |
-| [`GET /api/v1/ballots/{ballotId}`](openapi.yaml#L2053) · `getBallot` | Browser only |
+| [`GET /api/v1/ballots/{ballotId}/receipts/{receiptId}`](openapi.yaml#L2189) · `getVoteReceipt` | Browser only |
+| [`GET /api/v1/ballots/{ballotId}`](openapi.yaml#L2059) · `getBallot` | Browser only |
 
 **Mockups**
 
@@ -1410,6 +1487,8 @@ Outcome, effective date, and visible chamber totals belong to the decision. If a
 
 The visual gate finalizes three independent v4 candidates against the same v1 voting policy in the disposable stack. The operator sees the pending adoption with both publication links. A supplier sees the rejected and Supplier quorum shortfall results and can copy each exact decision citation. An applicant receives the unavailable-record page.
 
+The Riverbend fixture finalizes an adopted v2 after a chamber rename. The authorized representative opens the exact evidence and expands **See vote totals** without leaving the decision. The summary and totals both retain the chamber names frozen at opening. The gate also confirms applicant denial and compares the exact HTTP and scoped MCP records.
+
 | OpenAPI operation | MCP binding |
 | --- | --- |
 | [`GET /api/v1/decisions/{decisionId}`](openapi.yaml#L2340) · `getDecision` | [`teamseed_get_decision`](mcp.yaml#L608) · [`teamseed://decisions/{decisionId}`](mcp.yaml#L132) |
@@ -1432,6 +1511,7 @@ Fixture `/work/governance/decisions/dec_supplier_onboarding_v4`
 | State | Desktop | Mobile |
 | --- | --- | --- |
 | Authorized member · `decision-after-rename` | [Desktop](split-mockups/phase-2/work/governance/decisions/dec_delivery/historic-decision.png) | [Mobile](split-mockups/phase-2/work/governance/decisions/dec_delivery/historic-decision-mobile.png) |
+| Authorized member · `decision-totals-after-rename` | [Desktop](split-mockups/phase-2/work/governance/decisions/dec_delivery/historic-decision-totals.png) | [Mobile](split-mockups/phase-2/work/governance/decisions/dec_delivery/historic-decision-totals-mobile.png) |
 
 #### chambers
 
@@ -1451,17 +1531,19 @@ The desktop and mobile references pin an employee with a personal investor membe
 
 [Phase 2 role, fixture, and interaction](split-phase-2-review.md#visual-references)
 
+The reusable cooperative directory lists active chambers in saved-name order. The member’s verified capacities appear in the matching rows. Chamber descriptions are specific to the released Fractal Synapse fixtures.
+
 | State | Desktop | Mobile |
 | --- | --- | --- |
 | Representative · `renamed-chamber` | [Desktop](split-mockups/phase-2/work/governance/chambers/member-directory.png) | [Mobile](split-mockups/phase-2/work/governance/chambers/member-directory-mobile.png) |
 
 #### chamber
 
-**Chamber** · `/work/governance/chambers/{chamberId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L531)
+**Chamber** · `/work/governance/chambers/{chamberId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L547)
 
 Customer, Supplier, Employee, and Investor use the same route pattern. The membership or representative determines the person’s capacity.
 
-The activity rows display the exact candidate number supplied for the readable record. The visual gate opens the four scoped examples and checks the links, the reader's own capacity, and roster access. The Supplier roster example uses the membership operator's shared Administration navigation.
+The activity rows display the exact candidate number supplied for the readable record. Open ballots and recorded decisions show the frozen chamber label when returned. The exact archived reader uses the recorded archive time. The visual gate opens the four scoped examples and checks the links, the reader’s own capacity, and roster access. The released Supplier example identifies the chamber at ballot opening and uses the membership operator’s shared Administration navigation.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -1602,25 +1684,18 @@ The employee comparison uses Supplier onboarding v4 in force as of Dec 29. The c
 
 #### administration
 
-**Administration** · `/work/admin` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L594)
+**Administration** · `/work/admin` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L611)
 
-An operator with `membership:admin` sees the oldest pending investor admission above the destination grid when one is available. **Review membership** opens the [exact holding](#admin-member). **Publications** opens the citable list, and **Manage publication records** opens the operator’s management view.
+An operator with `membership:admin` sees the oldest pending admission above the destination grid when one is available. Fractal Synapse prioritizes investor admissions. Other cooperatives show the chamber returned with the managed holding. **Review membership** opens the [exact holding](#admin-member). **Chambers** opens [the registry](#admin-chambers) for authorized operators. **Publications** opens the citable list, and **Manage publication records** opens the operator’s management view.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
-| [`GET /api/v1/me`](openapi.yaml#L411) · `getSession` | Browser only |
-| [`GET /api/v1/admin/memberships`](openapi.yaml#L2955) · `listMemberships` with `class=investor&state=pending&order=oldest_pending&limit=1` | Browser only |
-| [`GET /api/v1/admin/organization`](openapi.yaml#L2899) · `getOrganizationSettings` | Browser only |
+| [`GET /api/v1/me`](openapi.yaml#L412) · `getSession` | Browser only |
+| [`GET /api/v1/admin/memberships`](openapi.yaml#L3202) · `listMemberships` with `state=pending&order=oldest_pending&limit=1`. Fractal Synapse also sends `class=investor`. | Browser only |
 
-**Mockups**
+The operator comparisons pin the oldest pending holding in each profile. Fractal Synapse uses Maya Ortiz’s investor membership. Riverbend uses Northline Logistics’ Delivery partners membership. The checks follow the exact holding, the Chambers directory, and publication management, and confirm that the destinations stay available when the queue is empty. A Riverbend authority administrator sees only their assigned destinations and no admission shortcut. An applicant receives the unavailable page in either profile. Fractal Synapse also checks an employee without administration authority.
 
-| State | Desktop | Mobile |
-| --- | --- | --- |
-| Fractal Synapse with pending admission | [Desktop](split-mockups/work/admin/fractal-synapse.png) | [Mobile](split-mockups/work/admin/fractal-synapse-mobile.png) |
-
-The operator comparison pins Maya Ortiz as the earlier of two pending applications. The browser checks the exact Review membership destination, both publication paths, the empty queue, and denied access for an employee and an applicant.
-
-The [Phase 1 visual matrix](split-review.md#phase-1-image-review) also covers the neutral Riverbend operator. The [combined release artwork](mockups/archive/combined-release/work/admin/index.png) preserves the historical Administration reference.
+The [Phase 1 visual matrix](split-review.md#phase-1-image-review) preserves the earlier Administration artwork for the migration record. The Phase 2 references below include Chambers and use the shared header and the 44 px compact Menu in both profiles.
 
 [Phase 2 role, fixture, and interaction](split-phase-2-review.md#visual-references)
 
@@ -1644,9 +1719,9 @@ The [Phase 1 visual matrix](split-review.md#phase-1-image-review) pins the built
 
 #### admin-chambers
 
-**Chambers** · `/work/admin/chambers` · Workspace-wide authority administrator · [Sitemap route](sitemap.yaml#L635)
+**Chambers** · `/work/admin/chambers` · Workspace-wide authority administrator · [Sitemap route](sitemap.yaml#L638)
 
-Open registered active and archived chambers. Create a chamber with an admission rule and follow the saved stable address. Creation does not enable ballot eligibility until the governing policy includes the chamber. [Set up a chamber](workflows.md#set-up-a-chamber)
+Open registered active and archived chambers. Create a chamber with an admission rule and follow the saved stable address. Creation does not enable ballot eligibility until the governing policy includes it. The list names the edition when the operator can read it. Both widths use the shared workspace header, including the compact Menu. [Set up a chamber](workflows.md#set-up-a-chamber)
 
 | HTTP operation | MCP binding |
 | --- | --- |
@@ -1661,15 +1736,16 @@ Open registered active and archived chambers. Create a chamber with an admission
 
 #### admin-chamber
 
-**Chamber settings** · `/work/admin/chambers/{chamberId}` · Workspace-wide authority administrator · [Sitemap route](sitemap.yaml#L645)
+**Chamber settings** · `/work/admin/chambers/{chamberId}` · Workspace-wide authority administrator · [Sitemap route](sitemap.yaml#L649)
 
-Review the saved settings, rename the chamber, or update the admission rule for new holdings. Review the impact before archiving. An archived chamber remains readable at its existing address. [Archive a chamber](workflows.md#archive-a-chamber)
+Review the saved settings, rename the chamber, or update the admission rule for new holdings. The archive review shows the exact titles, edition numbers, and recorded effective times for readable policy blockers. When access is withheld, it shows the blocker type and count. An archived chamber remains readable at its existing address. [Archive a chamber](workflows.md#archive-a-chamber)
 
 | HTTP operation | MCP binding |
 | --- | --- |
 | `GET /api/v1/admin/chambers/{chamberId}` · `getManagedChamber` | Browser only |
 | `PATCH /api/v1/admin/chambers/{chamberId}` · `updateChamber` | Browser only |
-| `GET /api/v1/voting-policies` · `listVotingPolicies` | Browser only |
+
+The edition links open the [exact document reader](#document-version). Their metadata comes from the chamber read and update projections.
 
 | State | Desktop | Mobile |
 | --- | --- | --- |
@@ -1683,17 +1759,20 @@ Review the saved settings, rename the chamber, or update the admission rule for 
 
 #### admin-memberships
 
-**Memberships** · `/work/admin/memberships` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L619)
+**Memberships** · `/work/admin/memberships` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L658)
 
-Memberships and managed investor invitations appear here. A review or representation change for one membership opens the [membership record](#admin-member). The directory keeps the invitation actions alongside the class and status filters. The form can invite an individual or an eligible organization. The receipt provides the exact invitation address and the saved expiration.
+Memberships and invitations appear here. A review or representation change for one membership opens the [membership record](#admin-member). The Fractal Synapse directory keeps its investor invitation actions and class and status filters. The Riverbend directory follows the locked record order with a chamber filter. Organization invitations use a searchable picker, with issuance available after selecting or saving an eligible organization. The receipt can be reopened to check delivery, copy the exact invitation address, or retry account setup with the saved expiration.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
-| [`GET /api/v1/admin/memberships`](openapi.yaml#L2955) · `listMemberships` | Browser only |
-| [`POST /api/v1/admin/invitations`](openapi.yaml#L3048) · `createInvitation` | Browser only |
-| [`GET /api/v1/admin/invitations`](openapi.yaml#L3082) · `listManagedInvitations` | Browser only |
-| [`POST /api/v1/admin/invitations/{invitationId}/revoke`](openapi.yaml#L3139) · `revokeInvitation` | Browser only |
-| [`GET /api/v1/admin/invitations/organization-options`](openapi.yaml#L3106) · `listInvitationOrganizationOptions` | Browser only |
+| [`GET /api/v1/admin/memberships`](openapi.yaml#L3202) · `listMemberships` | Browser only |
+| [`GET /api/v1/admin/invitations/chambers`](openapi.yaml#L3395) · `listInvitationChambers` | Browser only |
+| [`GET /api/v1/admin/invitations/organization-options`](openapi.yaml#L3423) · `listInvitationOrganizationOptions` | Browser only |
+| [`POST /api/v1/admin/membership-organizations`](openapi.yaml#L3128) · `createMembershipOrganization` | Browser only |
+| [`POST /api/v1/admin/invitations`](openapi.yaml#L3298) · `createInvitation` | Browser only |
+| [`GET /api/v1/admin/invitations`](openapi.yaml#L3334) · `listManagedInvitations` | Browser only |
+| [`POST /api/v1/admin/invitations/{invitationId}/account-setup`](openapi.yaml#L3358) · `retryInvitationAccountSetup` | Browser only |
+| [`POST /api/v1/admin/invitations/{invitationId}/revoke`](openapi.yaml#L3458) · `revokeInvitation` | Browser only |
 
 **Mockups**
 
@@ -1722,20 +1801,24 @@ The default and invitation-entry references use the same operator, record set, a
 
 #### admin-member
 
-**Membership review** · `/work/admin/memberships/{membershipId}` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L629)
+**Membership review** · `/work/admin/memberships/{membershipId}` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L674)
 
 This route contains source, membership status and date, authorized admission outcomes, and person-by-person representation. Admission, decline, and revocation have separate review states on the same route. The supplier representation review explains the opening snapshot and links to each independently readable open ballot that contains the holding. Operator grants use [Authority](#admin-authority).
 
-The exact review response includes verified affiliates, current and former representatives, independent holdings, and frozen ballot impact. The source-decision link requires a verified association to an authorized decision. A separate optional explanation appears on the investor’s exact outcome.
+The exact review response includes verified affiliates, current and former representatives, independent holdings, and frozen ballot impact. For a chamber requiring a recorded governance decision, the picker shows each eligible decision’s pinned document title. **Read selected decision** opens the exact record without discarding the review. Verifying the decision saves the authorized outcome before the operator can apply it. The member-facing explanation remains separate from the private reason. A Teamseed-managed organization records affiliation separately from representative authority.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
-| [`GET /api/v1/admin/memberships/{membershipId}`](openapi.yaml#L2988) · `getMembership` | Browser only |
-| [`POST /api/v1/admin/memberships/{membershipId}/decision`](openapi.yaml#L3011) · `decideMembership` | Browser only |
-| [`GET /api/v1/admin/representations`](openapi.yaml#L3206) · `listRepresentations` | Browser only |
-| [`POST /api/v1/admin/representations`](openapi.yaml#L3230) · `createRepresentation` | Browser only |
-| [`POST /api/v1/admin/representations/{representationId}/revoke`](openapi.yaml#L3267) · `revokeRepresentation` | Browser only |
-| [`GET /api/v1/admin/memberships/{membershipId}/representative-options`](openapi.yaml#L3171) · `listRepresentativeOptions` | Browser only |
+| [`GET /api/v1/admin/memberships/{membershipId}`](openapi.yaml#L3236) · `getMembership` | Browser only |
+| [`POST /api/v1/admin/memberships/{membershipId}/decision`](openapi.yaml#L3259) · `decideMembership` | Browser only |
+| [`POST /api/v1/admin/memberships/{membershipId}/admission-evidence`](openapi.yaml#L3089) · `recordMembershipAdmissionEvidence` | Browser only |
+| [`POST /api/v1/admin/membership-organizations/{organizationId}/affiliations`](openapi.yaml#L3164) · `recordOrganizationAffiliation` | Browser only |
+| [`GET /api/v1/admin/representations`](openapi.yaml#L3525) · `listRepresentations` | Browser only |
+| [`POST /api/v1/admin/representations`](openapi.yaml#L3549) · `createRepresentation` | Browser only |
+| [`POST /api/v1/admin/representations/{representationId}/revoke`](openapi.yaml#L3586) · `revokeRepresentation` | Browser only |
+| [`GET /api/v1/admin/memberships/{membershipId}/representative-options`](openapi.yaml#L3490) · `listRepresentativeOptions` | Browser only |
+| [`GET /api/v1/decisions`](openapi.yaml#L2288) · `listDecisions` | [`teamseed_list_decisions`](mcp.yaml#L584) |
+| [`GET /api/v1/decisions/{decisionId}`](openapi.yaml#L2347) · `getDecision` | [`teamseed_get_decision`](mcp.yaml#L615) and [decision resource](mcp.yaml#L139) |
 
 **Mockups**
 
@@ -1868,16 +1951,17 @@ The visual gate pins a recovery with one fresh Teamseed proof and one pending Pl
 
 #### admin-policies
 
-**Voting policies** · `/work/admin/policies` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L677)
+**Voting policies** · `/work/admin/policies` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L721)
 
 The product presents one cooperative-wide voting policy and its editions. The heading uses the exact version’s ordinal when the reader can open that edition. Start an amendment in the [policy editor](#document-revision), or evaluate a sample ballot. [Policy selection scope](#cooperative-voting-policy).
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
-| [`GET /api/v1/voting-policies`](openapi.yaml#L1944) · `listVotingPolicies` | Browser only |
-| [`GET /api/v1/voting-policies/{policyVersionId}`](openapi.yaml#L1971) · `getVotingPolicy` | Browser only |
-| [`POST /api/v1/voting-policy-evaluations`](openapi.yaml#L1994) · `evaluateVotingPolicy` | Browser only |
-| [`GET /api/v1/documents/{documentId}/versions/{versionId}`](openapi.yaml#L1095) · `getDocumentVersion` | [`teamseed_get_document_version`](mcp.yaml#L282) → [Exact document edition](#document-version) |
+| [`GET /api/v1/voting-policies`](openapi.yaml#L1949) · `listVotingPolicies` | Browser only |
+| [`GET /api/v1/voting-policies/{policyVersionId}`](openapi.yaml#L1977) · `getVotingPolicy` | Browser only |
+| [`POST /api/v1/voting-policy-evaluations`](openapi.yaml#L2000) · `evaluateVotingPolicy` | Browser only |
+| [`GET /api/v1/documents/{documentId}/versions/{versionId}`](openapi.yaml#L1100) · `getDocumentVersion` | [`teamseed_get_document_version`](mcp.yaml#L289) → [Exact document edition](#document-version) |
+| [`GET /api/v1/chambers`](openapi.yaml#L1902) · `listChambers` | Browser only |
 
 **Mockups**
 
@@ -1887,6 +1971,8 @@ The product presents one cooperative-wide voting policy and its editions. The he
 | Sample outcome | [Desktop](mockups/work/admin/policies/sample-outcome.png) | [Mobile](mockups/work/admin/policies/sample-outcome-mobile.png) |
 
 The visual fixture pins the operator to the designated policy's first edition and shows its inclusive approval and quorum thresholds. The browser tests the sample with all four chambers and exercises the rejected and below-quorum outcomes. Each evaluation preserves the exact stored edition.
+
+The Riverbend exact policy card opens the saved v2 and gives authorized operators **Test with sample votes**. That sandbox uses the edition in force and its five saved chamber labels, including a label preserved across a registry rename. Unsaved amendments have their own test entry in the [policy editor](#document-revision). The gate checks that adjusting sample counts leaves the saved edition intact and that a verified applicant cannot open policy administration.
 
 [Phase 2 role, fixture, and interaction](split-phase-2-review.md#visual-references)
 
@@ -1971,17 +2057,19 @@ Fixture `/work/admin/publications/previews/preview_supplier_onboarding_v4_renewe
 
 #### admin-audit
 
-**Audit** · `/work/admin/audit` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L732)
+**Audit** · `/work/admin/audit` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L776)
 
 Audit shows permitted actor, sponsor, and target labels with access to the stored IDs. Reviewers can open event details, follow an exact candidate’s agent handoff from [proposal review](#proposal-review), or open an argument’s visibility history from [deliberation](#proposal). These views filter the operator’s authorized audit results.
 
 The focused moderation view links the readable candidate edition and opens the exact original argument revision. It shows the previous visibility when recorded. The authorized proposal, candidate, and argument filters apply before pagination.
 
+The Riverbend moderation record uses the shared Audit layout. It shows the actor’s authorized workspace name, the originally recorded chamber label, the exact revision ID and candidate link, the time, the visibility change, and the reason. The gate checks that an audit reader without moderation authority cannot read a restricted argument’s events or receive its recorded chamber name. [Review artwork](split-mockups/phase-2.html?state=audit)
+
 The visual fixture pins the recent event order, the expanded decision, two handoff events, and both visibility transitions. It verifies the exact edition and stored IDs, follows the original argument revision, and exercises role denial and cursor navigation. A publication event opens its public permalink while that record is available and opens the authorized publication record after withdrawal.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
-| [`GET /api/v1/admin/audit`](openapi.yaml#L3704) · `listAuditEvents` | Browser only |
+| [`GET /api/v1/admin/audit`](openapi.yaml#L4021) · `listAuditEvents` | Browser only |
 
 **Mockups**
 
@@ -2150,6 +2238,7 @@ Run the [visual acceptance gate](local-development.md#verify-mockup-parity) thro
 | --- | --- |
 | [Fractal Synapse wordmark](mockups/assets/fractalsynapse-wordmark.png) | [Public site and sign-in](#public-site-and-sign-in) |
 | [Platfolio wordmark](mockups/assets/platfolio-wordmark.png) | [What we do](#what-we-do) |
+| [Teamseed logo](../packages/ui/src/assets/teamseed-logo.png) | Teamseed browser favicon on Workspace, sign-in, and the built-in reader. Page placement is in visual review. |
 | [Teamseed color palette](color-palette.png) | [Visual language](design.md#visual-language) |
 | [Investor copy](mockups/cooperative/membership/investors/copy.md) · [Mini prospectus PDF](mockups/cooperative/membership/investors/mini-prospectus.pdf) | [Investor page](#investor-inquiries) |
 | [Original mockup index](mockups/README.md) | Review rounds, approved baseline, and scenario notes |

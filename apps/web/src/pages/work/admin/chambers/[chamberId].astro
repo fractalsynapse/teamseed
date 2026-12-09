@@ -6,7 +6,6 @@ import '../../../../../../../packages/ui/src/work/chamber-settings.css';
 import { sitePath } from '../../../../../../../packages/contracts/src/site.ts';
 import { csrfForRequest } from '../../../../../../../packages/access/src/browser-sessions.ts';
 import type { getManagedChamber } from '../../../../../../../packages/access/src/membership/chamber-registry.ts';
-import type { listVotingPolicies } from '../../../../../../../packages/governance/src/voting-policy.ts';
 import { apiEndpoint, fetchOperation } from '../../../../api-client.ts';
 import { workspaceEntry } from '../../../../workspace-entry.ts';
 
@@ -22,16 +21,11 @@ const chamber: Awaited<ReturnType<typeof getManagedChamber>> | undefined = respo
 const directory = sitePath('admin-chambers');
 const archive = Astro.url.searchParams.get('archive') === 'review' && chamber?.state === 'active';
 const created = Astro.url.searchParams.get('created') === '1';
-const current = chamber && !archive && chamber.state === 'active' && entry.account.capabilities.includes('policies:read')
-  ? await fetchOperation(Astro.request, 'listVotingPolicies', {}, new URLSearchParams({limit:'1'})) : undefined;
-const policies: Awaited<ReturnType<typeof listVotingPolicies>> | undefined = current?.ok ? await current.json() : undefined;
-const effective = policies?.items.find(policy => policy.state === 'effective');
-const policy = effective && { label: effective.title, path: effective.path };
 const title = archive ? 'Review archive' : chamber?.name ?? 'Chamber settings';
 ---
 <WorkspaceLayout {title} profileLayout>
-  <a class="chamber-config-back" href={directory}>← Chambers</a>
-  {chamber ? <ChamberSettings client:load {chamber} {archive} {created} {directory} {policy}
+  <a class="workspace-back" href={directory}>← Chambers</a>
+  {chamber ? <ChamberSettings client:load {chamber} {archive} {created} {directory}
     endpoint={apiEndpoint('getManagedChamber').replace('{chamberId}', chamberId)} csrf={csrfForRequest(Astro.request) ?? ''}
     historyPath={sitePath('chamber', {chamberId})}
     holdingsPath={entry.account.capabilities.includes('membership:admin') ? sitePath('admin-memberships') + '?' + new URLSearchParams({class:chamber.class}) : undefined} /> :

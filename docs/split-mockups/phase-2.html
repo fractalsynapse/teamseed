@@ -5,12 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Teamseed chambers and admission review</title>
   <link rel="stylesheet" href="./phase-2.css">
+  <link rel="stylesheet" href="./phase-2-moderation.css">
 </head>
 <body>
   <div id="view"></div>
   <script type="module">
     import { render } from './phase-2-screens.mjs';
+    import { openModerationArtwork } from './phase-2-moderation.mjs';
     document.getElementById('view').innerHTML = render(new URLSearchParams(location.search).get('state') ?? 'registry');
+    const dialog = document.querySelector('[data-moderation-design]');
+    if (dialog) openModerationArtwork(dialog);
     const menu = document.querySelector('[data-menu]');
     menu?.addEventListener('click', () => {
       const open = menu.getAttribute('aria-expanded') === 'true';

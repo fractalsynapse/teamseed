@@ -13,7 +13,7 @@ interfaces:
   prepareInstallation:
     input: Migration transaction and local deployment configuration
     result: The existing or newly provisioned installation workspace
-    effects: Keep its stable workspace ID and cursor signing key across restarts. A fresh installation has its own organization name and starts with its built-in public reader.
+    effects: Keep its stable workspace ID and cursor signing key across restarts. Reserve the built-in reader and unclaimed founding state for a fresh installation. Preserve the initialized state of an existing workspace and prepare explicit sandbox fixtures as initialized.
   readPublicProfile:
     input: Database snapshot and local deployment configuration
     result: {$ref: '../../../docs/openapi.yaml#/components/schemas/PublicWorkspaceProfile'}

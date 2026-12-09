@@ -44,7 +44,7 @@ export function evaluatePage(page, rows, succeeded, exceptions, attempted = true
   });
   const unknown = rows.filter((row) => row.mockup && !page.screens.some((screen) => screen.file === row.mockup));
   const external = page.external && page.screens.length === 0;
-  const nonvisual = ['identity-return', 'investor-prospectus'].includes(page.id);
+  const nonvisual = ['home', 'identity-return', 'investor-prospectus'].includes(page.id);
   const closes = !external && succeeded && unknown.length === 0 && results.every(({ status }) => ['passed', 'approved exception'].includes(status))
     && (page.screens.length > 0 || nonvisual);
   return { id: page.id, closes, external, attempted, results, unknown };

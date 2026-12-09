@@ -1,0 +1,20 @@
+title: Teamseed cooperative founding setup
+baseline: ../../../docs/openapi.yaml
+interfaces:
+  getInstallationSetup:
+    visibility: Return public entry, the verified account’s claim or draft, or the recorded founder’s receipt.
+    browser: Use the short-lived bundled OIDC proof or the founder’s ordinary browser session for receipt access.
+  claimInstallationSetup:
+    authority: Require the verified bundled issuer and subject, same-origin CSRF, and the current local credential.
+    persistence: Consume the credential and reserve the claim under an installation row lock. Store only its digest.
+  saveInstallationSetup:
+    input: Accept the complete draft snapshot at the expected revision and preserve the supplied stable chamber keys.
+    persistence: Advance the revision and save the draft independently of the browser session.
+  completeInstallationSetup:
+    input: Require the current complete draft and explicit ratification confirmation.
+    persistence: Record the founder, registry, exact editions and sources, policy pointer, and single audit event atomically.
+    receipt: Issue an ordinary browser session after commit and allow the founder to recover the immutable receipt.
+    governance: Give the administrator authority without creating a holding, ballot, decision, or public edition.
+  issueSetupCredential:
+    authority: Run locally with installation database access. Issue or replace the credential while setup is unclaimed.
+    expiry: The current credential is valid for thirty minutes.

@@ -10,4 +10,4 @@ if (!result.editor || (!result.editor.current && !result.editor.candidate)) retu
 const votingRules = (result.editor.candidate ?? result.editor.current)?.votingRules;
 ---
 <DraftPage title={votingRules ? 'Draft a voting policy amendment' : 'Propose revision'} editor={result.editor} account={result.account}
-  back={votingRules && result.editor.policySandbox ? { path: sitePath('admin-policies'), label: 'Voting policy' } : undefined} />
+  back={votingRules && result.account?.capabilities.includes('policies:read') ? { path: sitePath('admin-policies'), label: 'Voting policy' } : undefined} />

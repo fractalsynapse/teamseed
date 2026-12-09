@@ -1,7 +1,5 @@
 import type { Context } from 'cordis';
-import { publicSite } from './corporate.ts';
 import { listPublicRecords, openPublicRecord } from './public-records.ts';
-import { downloadProspectus } from './prospectus.ts';
 import { createPublicationPreview, getPublicationPreview, listPublications, publishEdition, withdrawEdition } from './publication-writes.ts';
 import type { OperationInput } from '../../runtime/src/operations.ts';
 import type { Principal } from '../../access/src/principal.ts';
@@ -17,17 +15,9 @@ export const publicSitePlugin = {
   async apply(ctx: Context, config: LocalConfig) {
     const operations = ctx.teamseedOperations;
     const pool = ctx.teamseedPool;
-    const { workspaceId, fractalSynapseCompatibility } = ctx.teamseedInstallation;
+    const { workspaceId } = ctx.teamseedInstallation;
     const { rows: [workspace] } = await pool.query<{ signing_key: string }>('SELECT signing_key FROM library_cursor_keys WHERE workspace_id=$1', [workspaceId]);
     if (!workspace) throw new Error('Public library pagination is unavailable.');
-    ctx.effect(() => operations.register('getPublicSite', () => {
-      if (!fractalSynapseCompatibility) throw unavailableRecord();
-      return publicSite();
-    }));
-    ctx.effect(() => operations.register('downloadInvestorProspectus', () => {
-      if (!fractalSynapseCompatibility) throw unavailableRecord();
-      return downloadProspectus();
-    }));
     ctx.effect(() => operations.register('listPublicRecords', ({ query }) => listPublicRecords(pool, workspaceId, query, workspace.signing_key)));
     ctx.effect(() => operations.register('previewPublicKnowledgeExport', ({ query }) =>
       previewPublicKnowledgeExport(pool, workspaceId, query.shelves as PublicShelf[] | undefined)));

@@ -5,7 +5,7 @@
 .organization-panel h2 { margin: 0; font-size: clamp(23px, 2.2vw, 31px); font-weight: 700; letter-spacing: -.038em; line-height: 1.12; }
 .organization-panel form { display: grid; gap: 17px; margin-top: 17px; }
 .organization-field { display: grid; gap: 5px; font-size: 14px; font-weight: 650; }
-.organization-field input { width: 100%; min-height: 44px; padding: 8px 11px; border: 1px solid var(--control-border); border-radius: 6px; color: var(--text); background: var(--surface); font: inherit; }
+.organization-field :is(input, select) { width: 100%; min-height: 44px; padding: 8px 11px; border: 1px solid var(--control-border); border-radius: 6px; color: var(--text); background: var(--surface); font: inherit; }
 .organization-panel fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 .organization-panel legend { padding: 0; margin-bottom: 5px; font-size: 14px; font-weight: 700; }
 .organization-options { display: grid; gap: 8px; }
@@ -21,6 +21,10 @@
 .organization-addresses div { padding-top: 10px; border-top: 1px solid var(--divider); }
 .organization-addresses dt { font-size: 13px; color: var(--secondary); font-weight: 650; }
 .organization-addresses dd { margin: 3px 0 0; overflow-wrap: anywhere; font-size: 14px; }
+.record-review .organization-addresses { margin-bottom: 0; }
+.record-review .organization-addresses div { padding-top: 9px; }
+.record-review .organization-addresses dd { font-size: inherit; }
+.record-review p { margin: 12px 0 0; color: var(--secondary); }
 .organization-settings a, .organization-review { font-weight: 650; text-underline-offset: 4px; }
 .organization-banner { padding: 16px 19px; background: var(--positive-tint); border-radius: 6px; margin-bottom: 20px; }
 .organization-banner.attention { background: var(--attention-tint); }

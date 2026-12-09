@@ -18,11 +18,3 @@ docs/*
 !docs/mockups/
 docs/mockups/*
 !docs/mockups/assets/
-!docs/mockups/cooperative/
-docs/mockups/cooperative/*
-!docs/mockups/cooperative/membership/
-docs/mockups/cooperative/membership/*
-!docs/mockups/cooperative/membership/investors/
-docs/mockups/cooperative/membership/investors/*
-!docs/mockups/cooperative/membership/investors/copy.md
-!docs/mockups/cooperative/membership/investors/mini-prospectus.pdf

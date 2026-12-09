@@ -46,7 +46,7 @@ const warning = editSettings || disabling ? '' : broker?.state === 'disabled' ? 
 <WorkspaceLayout title="Identity connections" displayName={account.displayName} capabilities={account.capabilities}>
   {!warning && <a class="book-back" href={sitePath('administration')}>← Administration</a>}
   <h1 class="book-heading">Identity connections</h1>
-  {!warning && <p class="identity-description">Manage the providers people use to sign in to Fractal Synapse.</p>}
+  {!warning && <p class="identity-description">Manage the providers people use to sign in to {Astro.locals.publicProfile.name}.</p>}
   <div class:list={['identity-content', { 'identity-focused': warning }]}>
   {editSettings && broker ? <section class="provider-panel" id="broker-settings">
     <h2>Edit Platfolio connection</h2>
@@ -105,7 +105,7 @@ const warning = editSettings || disabling ? '' : broker?.state === 'disabled' ? 
   </>}
   <section class="provider-panel" aria-labelledby="managed-keycloak">
     <div class="provider-heading"><div><h2 id="managed-keycloak">Teamseed-managed Keycloak</h2>
-      {!warning && <p>Fractal Synapse account</p>}</div><span class="provider-state" data-state="verified">Available</span></div>
+      {!warning && <p>{Astro.locals.publicProfile.name} account</p>}</div><span class="provider-state" data-state="verified">Available</span></div>
     <p>{warning ? 'The local realm provides an independent sign-in path.' : 'Local sign-in serves employees and investors. This deployment manages the realm configuration.'}</p>
   </section>
   {recoveries?.items.length ? <section class="recovery-panel" aria-label="Identity recovery cases">

@@ -7,6 +7,7 @@ import { sitePath } from '../../../contracts/src/site.ts';
 import './draft-editor.css';
 import './section-diff.css';
 import './record-facts.css';
+import './focused-policy-editor.css';
 
 interface Props {
   title: string;
@@ -21,10 +22,11 @@ const replacement = editor.proposal?.replacement;
 const savedDraft = replacement?.saved ?? editor.candidate;
 const strategy = editor.current && editor.type === 'strategy' && !replacement;
 const policy = Boolean(editor.current?.votingRules && !replacement);
+const focusedPolicy = policy && Astro.locals.fractalSynapseCompatibility === false;
 const destination = replacement ? { path: sitePath('proposals'), label: 'Proposals' } : back;
 ---
 <WorkspaceLayout title={title} displayName={account?.displayName} capabilities={account?.capabilities}>
-  <a class:list={['back', { 'first-edition-back': newDocument || strategy || replacement || policy }]} href={destination?.path ?? (editor.current ? sitePath('document', { documentId: editor.current.documentId }) : sitePath('knowledge'))}>← {destination?.label ?? editor.current?.title ?? 'Knowledge'}</a>
+  <a class:list={['back', { 'workspace-back': focusedPolicy, 'first-edition-back': newDocument || strategy || replacement || policy && !focusedPolicy }]} href={destination?.path ?? (editor.current ? sitePath('document', { documentId: editor.current.documentId }) : sitePath('knowledge'))}>← {destination?.label ?? editor.current?.title ?? 'Knowledge'}</a>
   {editor.current && !back && <a class="back stale-back" href={sitePath('knowledge')}>← Knowledge</a>}
   <header class:list={{ 'first-edition-heading': newDocument || strategy || replacement, 'replacement-heading': Boolean(replacement) }}>
     <div>
@@ -47,7 +49,7 @@ const destination = replacement ? { path: sitePath('proposals'), label: 'Proposa
   </header>
   {strategy && <p class="strategy-draft-base">Editing from <a href={editor.current?.path}>version {editor.current?.number} in force</a>.</p>}
   {replacement && account && <GovernanceNav capabilities={account.capabilities} section="proposals" />}
-  <DraftEditor {...editor} {formId} client:load />
+  <DraftEditor {...editor} {formId} {focusedPolicy} workspaceName={Astro.locals.publicProfile?.name} client:load />
 </WorkspaceLayout>
 
 <style>
@@ -80,7 +82,7 @@ const destination = replacement ? { path: sitePath('proposals'), label: 'Proposa
   header:has(~ :global(astro-island .draft-full-comparison)) button,
   header:has(~ :global(astro-island .stale-revision)) button { display: none; }
   p { color: var(--secondary); margin: 0; }
-  header:has(~ :global(astro-island .policy-amendment-heading)) { display: none; }
+  header:has(~ :global(astro-island :is(.policy-amendment-heading, .focused-policy-amendment))) { display: none; }
   @media (max-width: 600px) {
     header:has(~ :global(astro-island .stale-revision)) { display: grid; justify-items: start; margin-bottom: 13px; }
     .first-edition-heading p { font-size: .9375rem; }

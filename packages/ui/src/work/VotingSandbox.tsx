@@ -8,6 +8,7 @@ import { useBrowserOperation } from './useBrowserOperation.ts';
 
 type Result = Awaited<ReturnType<typeof evaluateVotingPolicy>>;
 const outcomes = { adopted: 'Adopted in this test', rejected: 'Rejected in this test', no_quorum: 'Quorum was not met in this test' };
+const focusedOutcomes = { adopted: 'Adopted in this sample', rejected: 'Rejected in this sample', no_quorum: 'Quorum was not met in this sample' };
 const samples = {
   supplier: { eligible: '25', approve: '12', reject: '4', abstain: '2' },
   customer: { eligible: '16', approve: '8', reject: '2', abstain: '1' },
@@ -16,8 +17,8 @@ const samples = {
 };
 const emptySample = { eligible: '0', approve: '0', reject: '0', abstain: '0' };
 
-export function VotingSandbox({ endpoint, csrf, rules, chamberLabels, compactResult = false, runSample = false, editorial = false }: {
-  endpoint: string; csrf: string; rules: VotingRules; chamberLabels?: ChamberLabel[]; compactResult?: boolean; runSample?: boolean; editorial?: boolean;
+export function VotingSandbox({ endpoint, csrf, rules, chamberLabels, compactResult = false, runSample = false, editorial = false, focused = false }: {
+  endpoint: string; csrf: string; rules: VotingRules; chamberLabels?: ChamberLabel[]; compactResult?: boolean; runSample?: boolean; editorial?: boolean; focused?: boolean;
 }) {
   const form = useRef<HTMLFormElement>(null);
   const { submit, busy, error } = useBrowserOperation(csrf);
@@ -25,6 +26,8 @@ export function VotingSandbox({ endpoint, csrf, rules, chamberLabels, compactRes
   const [approval, setApproval] = useState<ReturnType<typeof displayApproval>>();
   const [editingSample, setEditingSample] = useState(false);
   const percent = new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 2 });
+  const nameOf = (chamber: string, currentName?: string) => chamberLabel(chamber,
+    chamberLabels?.find(item => item.class === chamber)?.name ?? currentName);
   useEffect(() => { if (runSample) form.current?.requestSubmit(); }, [runSample]);
   const aggregation = rules.aggregation.method === 'weighted_class_share' ? 'weighted' : 'combined';
   const combined = approval?.combined == null ? null : `${percent.format(approval.combined)} ${aggregation} approval`;
@@ -47,9 +50,53 @@ export function VotingSandbox({ endpoint, csrf, rules, chamberLabels, compactRes
     void submit<Result>(endpoint, { rules, chambers }, (evaluated) => {
       setResult(evaluated);
       setApproval(displayApproval(rules, chambers));
-      if (compactResult) setEditingSample(false);
+      if (compactResult || focused) setEditingSample(false);
     });
   }
+
+  const sampleForm = <form ref={form} className="record-command sandbox-form" onSubmit={evaluate} hidden={compactResult && Boolean(result) && !editingSample}>
+    {rules.chambers.map(({ class: chamber, weightBy }) => {
+      const capital = weightBy === 'eligible_capital_interest';
+      const entry = Object.hasOwn(samples, chamber) ? samples[chamber as keyof typeof samples] : emptySample;
+      const choices = rules.allowAbstention ? ['approve', 'reject', 'abstain'] as const : ['approve', 'reject'] as const;
+      const fields = [{ key: 'eligible', label: 'Eligible slots', value: entry.eligible, integer: true },
+        ...(capital ? [{ key: 'weight', label: 'Eligible weight', value: '0', integer: false },
+          { key: 'cast', label: 'Cast slots', value: '0', integer: true }] : []),
+        ...choices.map((key) => ({
+          key, label: `${key[0].toUpperCase()}${key.slice(1)}`, value: capital ? '0' : entry[key], integer: !capital,
+        }))];
+      return <fieldset key={chamber}>
+        <legend>{nameOf(chamber)}</legend>
+        <div className="sample-fields">{fields.map(({ key, label, value, integer }) => <label key={key}>{label}
+          <input name={`${chamber}-${key}`} type="text" inputMode={integer ? 'numeric' : 'decimal'} required
+            pattern={integer ? '(0|[1-9][0-9]{0,14})' : '(0|[1-9][0-9]{0,17})(\\.[0-9]{1,9})?'} defaultValue={value} />
+        </label>)}</div>
+      </fieldset>;
+    })}
+    {error && <p role="alert">{error}</p>}
+    <div><button className={editorial ? 'primary-action editorial-button' : 'primary-action'} type="submit" disabled={busy}>{busy ? 'Testing…' : 'Test policy'}</button></div>
+  </form>;
+
+  if (focused) return <>
+    <section className="organization-panel record-review" aria-label="Sample votes" hidden={Boolean(result) && !editingSample}>
+      <h2>Sample votes</h2><p>Enter sample counts to evaluate the rule.</p>{sampleForm}
+    </section>
+    {result && !editingSample && <div className="organization-panels">
+      <section className="organization-panel record-review" aria-label="Sample results">
+        <h2>Sample results</h2><p>Outcome with these sample votes</p>
+        <div className="focused-sample-outcome" role="status">
+          <span className={`chamber-config-status${result.outcome === 'adopted' ? '' : ' attention'}`}>{focusedOutcomes[result.outcome]}</span>
+        </div>
+        <button type="button" className="secondary-action editorial-button focused-sample-edit" onClick={() => setEditingSample(true)}>Edit sample votes</button>
+      </section>
+      <section className="organization-panel" aria-label="Sample electorate"><h2>Sample electorate</h2>
+        <ul className="chamber-config-rows">{result.classTallies.map(row => <li key={row.class}>
+          <div><strong>{nameOf(row.class, row.chamberName)}</strong><p>{row.eligibleSlots} eligible</p></div>
+          <span className={`chamber-config-status${row.quorumMet ? '' : ' attention'}`}>{row.quorumMet ? 'Quorum met' : 'Below quorum'}</span>
+        </li>)}</ul>
+      </section>
+    </div>}
+  </>;
 
   return <>
     {result && <div className="sandbox-result" role="status">
@@ -65,33 +112,12 @@ export function VotingSandbox({ endpoint, csrf, rules, chamberLabels, compactRes
         const rate = chamberApproval == null ? '' : `${percent.format(chamberApproval)} approval · `;
         const tally = [rate, row.castSlots, ' of ', row.eligibleSlots, ' voted', row.quorumMet ? '' : ' · Below quorum'];
         return <li key={row.class}>
-          <strong>{chamberLabel(row.class, row.chamberName)}</strong>
+          <strong>{nameOf(row.class, row.chamberName)}</strong>
           <span>{compactResult ? tally : tally.join('')}</span>
         </li>;
       })}</ul>
     </div>}
     {compactResult && result && !editingSample && <button type="button" className="secondary-action" onClick={() => setEditingSample(true)}>Edit sample votes</button>}
-    <form ref={form} className="record-command sandbox-form" onSubmit={evaluate} hidden={compactResult && Boolean(result) && !editingSample}>
-      {rules.chambers.map(({ class: chamber, weightBy }) => {
-        const capital = weightBy === 'eligible_capital_interest';
-        const entry = Object.hasOwn(samples, chamber) ? samples[chamber as keyof typeof samples] : emptySample;
-        const choices = rules.allowAbstention ? ['approve', 'reject', 'abstain'] as const : ['approve', 'reject'] as const;
-        const fields = [{ key: 'eligible', label: 'Eligible slots', value: entry.eligible, integer: true },
-          ...(capital ? [{ key: 'weight', label: 'Eligible weight', value: '0', integer: false },
-            { key: 'cast', label: 'Cast slots', value: '0', integer: true }] : []),
-          ...choices.map((key) => ({
-            key, label: `${key[0].toUpperCase()}${key.slice(1)}`, value: capital ? '0' : entry[key], integer: !capital,
-          }))];
-        return <fieldset key={chamber}>
-          <legend>{chamberLabel(chamber, chamberLabels?.find(item => item.class === chamber)?.name)}</legend>
-          <div className="sample-fields">{fields.map(({ key, label, value, integer }) => <label key={key}>{label}
-            <input name={`${chamber}-${key}`} type="text" inputMode={integer ? 'numeric' : 'decimal'} required
-              pattern={integer ? '(0|[1-9][0-9]{0,14})' : '(0|[1-9][0-9]{0,17})(\\.[0-9]{1,9})?'} defaultValue={value} />
-          </label>)}</div>
-        </fieldset>;
-      })}
-      {error && <p role="alert">{error}</p>}
-      <div><button className={editorial ? 'primary-action editorial-button' : 'primary-action'} type="submit" disabled={busy}>{busy ? 'Testing…' : 'Test policy'}</button></div>
-    </form>
+    {sampleForm}
   </>;
 }

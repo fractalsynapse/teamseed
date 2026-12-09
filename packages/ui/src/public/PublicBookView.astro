@@ -16,29 +16,26 @@ const publicationState = !exact || current !== undefined;
 const edition = publicEditionLabel(book.editionNumber);
 const currentEdition = current && publicEditionLabel(current.editionNumber);
 const objective = book.documentType === 'objective';
-const caption = 'The citation includes a link to this exact edition.';
-const { publicProfile, fractalSynapseCompatibility } = Astro.locals as { publicProfile?: PublicWorkspaceProfile; fractalSynapseCompatibility?: boolean };
-const compactReader = fractalSynapseCompatibility === false;
-const mediumPublished = compactReader ? new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'America/New_York' }).format(new Date(book.publishedAt)) : published;
-const publicationLabel = earlier ? 'Earlier published edition' : !compactReader && (objective || book.documentType === 'bylaw') ? 'Current published edition' : 'Current publication';
+const { publicProfile } = Astro.locals as { publicProfile?: PublicWorkspaceProfile };
+const mediumPublished = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'America/New_York' }).format(new Date(book.publishedAt));
+const publicationLabel = earlier ? 'Earlier published edition' : 'Current publication';
 const citation = `${publicProfile?.name ?? 'Teamseed'}. ${book.kind === 'document' ? `“${book.title}.”` : `${book.title}.`}${edition ? ` ${edition}.` : ''} Published ${published}.`;
 const editionLinks = book.links.filter(({ path }) => path.startsWith(`${book.publicPath}/versions/`) && path !== book.editionPath);
 const readerBook = { ...book, links: book.links.filter((link) => !editionLinks.includes(link)) };
 ---
-<PublicLayout title={book.title} editorial>
-  <section class:list={['editorial-section public-reader', { 'compact-reader': compactReader }]}>
+<PublicLayout title={book.title}>
+  <section class="editorial-section public-reader compact-reader">
     <nav class="reader-nav" aria-label="Document navigation">
-      <a href={sitePath('public-record')} aria-label={compactReader ? 'Governance documents' : undefined}>{compactReader ? '← Governance documents' :
-        <><span aria-hidden="true">←</span> Governance documents</>}</a>
+      <a href={sitePath('public-record')} aria-label="Governance documents">← Governance documents</a>
     </nav>
-    <PublicBookContent book={readerBook} {adoptedHeading} {compactReader}>
-      <PublicBookHeading slot="header" {book} {compactReader}>
+    <PublicBookContent book={readerBook} {adoptedHeading} compactReader>
+      <PublicBookHeading slot="header" {book} compactReader>
         <div class="edition-controls">
           <div class="edition-metadata">
             {book.versionId && publicationState && <strong class:list={['edition-status', { earlier }]}>
-              {compactReader && edition ? `${publicationLabel} · ${edition}` : publicationLabel}
+              {edition ? `${publicationLabel} · ${edition}` : publicationLabel}
             </strong>}
-            {edition && (!compactReader || !publicationState) && <span>{edition}</span>}
+            {edition && !publicationState && <span>{edition}</span>}
             <span>Published <time datetime={book.publishedAt}>{mediumPublished}</time></span>
           </div>
           <div class="editorial-actions reader-actions">
@@ -50,8 +47,7 @@ const readerBook = { ...book, links: book.links.filter((link) => !editionLinks.i
         <section class="cite-edition" aria-labelledby="cite-public-edition">
           <h2 id="cite-public-edition">{book.kind === 'decision' ? 'Cite this decision' : 'Cite this edition'}</h2>
           <p>{citation}</p>
-          {book.versionId && <p class:list={['reference-caption', { 'exact-edition-link': compactReader }]}>{compactReader ? <a href={book.editionPath}>Exact edition link</a> : exact ? caption :
-            <a href={book.editionPath} aria-label="Read exact edition">{caption}</a>}</p>}
+          {book.versionId && <p class="reference-caption exact-edition-link"><a href={book.editionPath}>Exact edition link</a></p>}
         </section>
         {((earlier && current?.versionId) || editionLinks.length > 0) && <section aria-labelledby="other-public-editions">
           <h2 id="other-public-editions">Other editions</h2>

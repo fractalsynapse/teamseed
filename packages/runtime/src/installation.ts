@@ -6,8 +6,14 @@ import { OperationProblem } from './problem.ts';
 export const fractalSynapseWorkspaceId = 'ws_fractal_synapse';
 export type PublicReaderMode = 'built_in' | 'external';
 export type InstallationWorkspace = { id: string; name: string; public_reader_mode: PublicReaderMode; revision: number };
-export type Installation = { workspaceId: string; fractalSynapseCompatibility: boolean };
+export type Installation = { workspaceId: string; fractalSynapseCompatibility: boolean; setupRequired: () => Promise<boolean> };
 type Executor = Pick<Pool, 'query'>;
+
+export async function readFoundingState(db: Executor, workspaceId: string) {
+  const { rows: [row] } = await db.query<{ state: 'legacy' | 'unclaimed' | 'claimed' | 'completed' }>(
+    'SELECT state FROM installation_founding WHERE workspace_id = $1', [workspaceId]);
+  return row?.state;
+}
 
 export function normalizeOrganizationName(value: string) {
   const name = value.normalize('NFC').trim();
@@ -53,6 +59,8 @@ export async function prepareInstallation(client: PoolClient, config: LocalConfi
     const { rows: [created] } = await client.query<InstallationWorkspace>(`INSERT INTO workspaces (id, name)
       VALUES ($1, $2) RETURNING *`, [id, name]);
     await client.query('INSERT INTO installation_workspace (workspace_id) VALUES ($1)', [id]);
+    await client.query('INSERT INTO installation_founding (workspace_id, state) VALUES ($1, $2)',
+      [id, config.fixtureProfile || config.preparedSandbox ? 'legacy' : 'unclaimed']);
     workspace = created;
   }
   if (config.fixtureProfile === 'fractal_synapse' && workspace.id !== fractalSynapseWorkspaceId) {
@@ -67,8 +75,17 @@ export async function loadInstallation(db: Executor, config: LocalConfig): Promi
   if (workspace.public_reader_mode === 'external' && !config.externalReaderOrigin) {
     throw new Error('The saved reader mode requires a distinct external public reader origin.');
   }
+  const isReady = async () => {
+    const state = await readFoundingState(db, workspace.id);
+    return state === 'legacy' || state === 'completed';
+  };
+  let ready = await isReady();
   return {
     workspaceId: workspace.id,
     fractalSynapseCompatibility: workspace.id === fractalSynapseWorkspaceId && config.fractalSynapseCompatibility,
+    async setupRequired() {
+      if (!ready) ready = await isReady();
+      return !ready;
+    },
   };
 }

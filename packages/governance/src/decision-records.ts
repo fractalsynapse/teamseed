@@ -28,7 +28,7 @@ function authorized(actor: Principal, book: Book) {
     || Boolean(selectRecordAuthority(actor, 'decisions:read', book.id, book.team_id, book.visibility)));
 }
 
-async function projectDecision(db: Executor, actor: Principal, book: Book, row: DecisionRow) {
+async function projectDecision(db: Executor, actor: Principal, book: Book, row: DecisionRow, documentTitle?: string) {
   const operator = actor.kind === 'human' && canWriteProposal(actor, book, 'ballots:finalize');
   const memberId = actor.kind === 'human' ? actor.id : selectRecordAuthority(actor, 'decisions:read', book.id, book.team_id, book.visibility)?.sponsorId;
   const member = row.tally_visibility !== 'operator_only' && memberId
@@ -36,6 +36,7 @@ async function projectDecision(db: Executor, actor: Principal, book: Book, row: 
   return { id: row.id, ballotId: row.ballot_id, proposalId: row.proposal_id, documentId: row.document_id,
     candidateVersionId: row.candidate_version_id, policyVersionId: row.policy_version_id, mode: row.mode, outcome: row.outcome,
     decidedAt: row.decided_at.toISOString(), effectiveAt: row.effective_at?.toISOString() ?? null, adoptedVersionId: row.adopted_version_id,
+    ...(documentTitle && { documentTitle }),
     ...(operator || member ? { classTallies: withChamberLabels(row.class_tallies, row.chamber_labels) } : {}),
     path: sitePath('decision', { decisionId: row.id }), citationUri: `teamseed://decisions/${row.id}` };
 }
@@ -50,7 +51,8 @@ export async function listDecisions(db: Executor, actor: Principal, input: PageI
       WHERE b.document_id = ANY($1::text[]) AND ($3::text IS NULL OR b.document_id = $3)
       AND (previous.id IS NULL OR (d.decided_at, d.id COLLATE "C") < (previous.decided_at, previous.id COLLATE "C"))
       ORDER BY d.decided_at DESC, d.id COLLATE "C" DESC LIMIT $4`, [ids, after, input.documentId ?? null, limit]);
-    return Promise.all(rows.map((row) => projectDecision(db, actor, snapshot.book(row.document_id), row)));
+    return Promise.all(rows.map((row) => projectDecision(db, actor, snapshot.book(row.document_id), row,
+      snapshot.exact(row.document_id, row.candidate_version_id)?.content.title)));
   });
 }
 
@@ -80,6 +82,6 @@ export async function readAuthorizedDecision(db: Executor, actor: Principal, id:
 }
 
 export async function getDecision(db: Executor, actor: Principal, id: string, at = new Date()) {
-  const { row, book } = await readAuthorizedDecision(db, actor, id, at);
-  return projectDecision(db, actor, book, row);
+  const { row, book, candidate } = await readAuthorizedDecision(db, actor, id, at);
+  return projectDecision(db, actor, book, row, candidate.content.title);
 }
