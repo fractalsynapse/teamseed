@@ -1,11 +1,11 @@
 {
   "state": "locked",
-  "version": "0.24.0-draft",
-  "approvedRevision": "7c921cc04f3f70cc54bca409b80bf03dcb53f12d",
-  "approval": "The maintainer explicitly approved this exact project integration contract revision on December 9, 2026.",
+  "version": "0.24.1-draft",
+  "approvedRevision": "0c45df3686ab29e9a52d4e60c4c74f8186ffd322",
+  "approval": "The maintainer explicitly approved this exact project integration parity contract revision on December 10, 2026.",
   "files": {
-    "docs/sitemap.yaml": "dc98d33e4c7ec787444a62ca7dcd7a1262364bcf68e62724b10283ee7de0de68",
-    "docs/openapi.yaml": "365827a190ce61fef7da1e3a20b5ad96f1147aedbe27b4d9da44f1f37d03360d",
-    "docs/mcp.yaml": "ba4887d595043d299cd5bb4edc9959abe5af6b51441ceff05b35f35261a9327e"
+    "docs/sitemap.yaml": "ea97b74a3dc589acd7b19ea26ae6a5babaf142ce2cf50ed641d0d9b9c0d24b30",
+    "docs/openapi.yaml": "fa7cc039e0719f5ad6177bc5ad32b00e26c006236fd2cef6a5ac0c326d3d81a4",
+    "docs/mcp.yaml": "050ef44839b03f125fbd48be328018006010aefa9a01b0f9944e71fd72772000"
   }
 }
