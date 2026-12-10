@@ -2181,6 +2181,19 @@ The P8.2 contract authorizes connected reporters, adds version-pinned narrative 
 | Review reports | [`GET /api/v1/progress/updates`](openapi.yaml#L2772) · `listProgressUpdates` | [`teamseed_list_progress_updates`](mcp.yaml#L1052) | [Progress](#progress), [Strategy progress](#strategy-progress), [Goal Updates](#document), or [exact edition](#document-version). |
 | Reopen an exact report | [`GET /api/v1/documents/{documentId}/progress-updates/{updateId}`](openapi.yaml#L2842) · `getProgressUpdate` | [`teamseed://documents/{documentId}/progress-updates/{updateId}`](mcp.yaml#L159) | Open the saved report through its browser link and follow the cited edition and evidence. |
 
+### Project integration · Proposed
+
+The [project workflow](workflows.md#link-projects-and-report-their-progress--proposed) links external delivery work to an existing strategy and attributes exact progress updates to a project. The [review packet](project-integration-review.md) maps the full fixture, interaction, role, and viewport matrix. The [candidate contract patch](project-integration-contract.patch) records the changes awaiting exact-revision lock approval. The [implementation plan](project-integration-plan.md) sets the build and live acceptance order.
+
+| Proposed page or state | HTTP operations | MCP binding | Review references |
+| --- | --- | --- | --- |
+| [Progress Overview](#progress) and [Measures](#measures) · Projects navigation | Existing `listMeasures`, `listProgressUpdates`, and `listMeasureStrategyOptions` | Existing progress tools | [Progress navigation states](project-integration-review.md#progress-navigation-and-directory) |
+| Projects under Progress · `/work/progress/projects` | `listProjects` | `teamseed_list_projects` | [Directory, empty, search, and archived states](project-integration-review.md#progress-navigation-and-directory) |
+| New project and optional Markdown overview · `/work/progress/projects/new` | `createProject`, `listTeams`, `getDocument`, `listProjects` | Project creation and MDXEditor are browser surfaces. The contextual return uses the document read and project list. | [Creation and validation states](project-integration-review.md#profile-creation-and-management) |
+| Project profile, rendered overview, reporting, edit, archive, and restore · `/work/progress/projects/{projectId}` | `getProject`, `listProjectStrategies`, `listProgressUpdates`, `getProgressUpdate`, `updateProject`, `listTeams` | `teamseed_get_project` and `teamseed://projects/{projectId}` return the overview Markdown when saved. `teamseed_list_project_strategies` and existing progress reads provide related records. Profile edits are browser operations. | [Profile, reader, and management states](project-integration-review.md#profile-creation-and-management) |
+| [Strategy progress](#strategy-progress) · Projects view | `getDocument`, `getStrategyProgress`, `listProjects`, `getProject`, `createProject`, `saveStrategyProjectLink` | `teamseed_list_projects` with `strategyId`, `teamseed_get_project`. Link mutations are browser operations. | [Strategy and link states](project-integration-review.md#strategy-projects-and-reports) |
+| Strategy updates and exact project-attributed report | `recordProgressUpdate`, `listProgressUpdates`, `getProgressUpdate` | Optional `projectId` on existing record and list tools. Exact update URI and operation stay stable. | [Strategy reporting states](project-integration-review.md#strategy-projects-and-reports) |
+
 ## Contract gaps and proposed behavior
 
 These entries identify the implemented contract scope and the remaining external dependencies or review items.

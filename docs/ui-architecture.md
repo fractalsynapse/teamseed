@@ -164,6 +164,8 @@ Each row links to the full image list and contract status for the indexed entry.
 | [Measure](design-index.md#measure) | 8 | Workspace · Record detail | Current-target facts, time series and observation rows, exact evidence, pending target and late report states. |
 | [Strategy progress](design-index.md#strategy-progress) | 2 | Workspace · Record detail | Governing commitments, measure list, and versioned strategy evidence. |
 
+**Proposed project integration.** Extend the shared Progress tabs to include Projects on Overview, Measures, and the directory. Use the collection pager and existing search, status, and empty-state patterns for the registry and the strategy link picker. Project detail uses the existing wide reading column and facts panel, which stack in compact view. New project and Edit project share one profile form and one MDXEditor island. Render the saved overview with the existing Markdown styling on the reader. Reuse inline feedback for create, link, validation, stale revision, archive and restore. [Project state matrix](project-integration-review.md#all-image-states) · [Implementation plan](project-integration-plan.md)
+
 ### Administration
 
 | Page | Screens | Shell and layout | Reuse on this page |
