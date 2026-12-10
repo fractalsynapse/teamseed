@@ -519,7 +519,7 @@ Use the cooperative masthead for retired corporate paths, unknown addresses, and
 | Riverbend Cooperative · Built-in reader | [Desktop](split-mockups/phase-6/404/riverbend-desktop.png) | [Mobile](split-mockups/phase-6/404/riverbend-mobile.png) |
 | Fractal Synapse · External reader | [Desktop](split-mockups/phase-6/404/fractal-synapse-desktop.png) | [Mobile](split-mockups/phase-6/404/fractal-synapse-mobile.png) |
 
-The website keeps the [corporate fallback](../../fractalsynapse-website/docs/design-index.md#public-fallback), which remains indexed here for the historical combined-release reader fixture. Use the [Phase 6 fallback check](../tests/visual/phase-6-fallback.mjs) at the Teamseed origin.
+The website keeps the [corporate fallback](../../fractalsynapse-website/docs/design-index.md#public-fallback), which remains indexed here for the historical combined-release reader fixture. Use the [Phase 6 fallback check](../tests/visual/phase-6-fallback.mts) at the Teamseed origin.
 
 #### founding-setup
 
@@ -1615,12 +1615,6 @@ The visual fixture records the Supplier onboarding v4 update through HTTP and th
 | [`GET /api/v1/measures`](openapi.yaml#L2570) · `listMeasures` | — |
 | [`GET /api/v1/progress/updates`](openapi.yaml#L2772) · `listProgressUpdates` | [`teamseed_list_progress_updates`](mcp.yaml#L1052) |
 
-**Mockups**
-
-| State | Desktop | Mobile |
-| --- | --- | --- |
-| Default | [Desktop](mockups/work/progress/index.png) | [Mobile](mockups/work/progress/mobile.png) |
-
 **Project integration mockups**
 
 | State | Desktop | Mobile |
@@ -1637,13 +1631,6 @@ The visual fixtures show December observations for Supplier onboarding v4 and th
 | --- | --- |
 | [`GET /api/v1/measures`](openapi.yaml#L2570) · `listMeasures` | — |
 | [`GET /api/v1/progress/strategy-options`](openapi.yaml#L2536) · `listMeasureStrategyOptions` | [`teamseed_list_measure_strategies`](mcp.yaml#L839) |
-
-**Mockups**
-
-| State | Desktop | Mobile |
-| --- | --- | --- |
-| Default | [Desktop](mockups/work/progress/measures/index.png) | [Mobile](mockups/work/progress/measures/mobile.png) |
-| Supplier onboarding | [Desktop](mockups/work/progress/measures/supplier-onboarding.png) | [Mobile](mockups/work/progress/measures/supplier-onboarding-mobile.png) |
 
 **Project integration mockups**
 
@@ -1697,15 +1684,9 @@ Use the strategy document ID as the API strategy ID. Readers see commitments in 
 | [`GET /api/v1/progress/updates`](openapi.yaml#L2772) · `listProgressUpdates` | [`teamseed_list_progress_updates`](mcp.yaml#L1052) → [Progress](#progress) |
 | [`GET /api/v1/documents/{documentId}/progress-updates/{updateId}`](openapi.yaml#L2842) · `getProgressUpdate` | [`teamseed://documents/{documentId}/progress-updates/{updateId}`](mcp.yaml#L159) → [Progress](#progress) |
 
-**Mockups**
-
 Fixture `/work/knowledge/doc_supplier_onboarding/progress`
 
-| State | Desktop | Mobile |
-| --- | --- | --- |
-| Default | [Desktop](mockups/work/knowledge/doc_supplier_onboarding/progress/index.png) | [Mobile](mockups/work/knowledge/doc_supplier_onboarding/progress/mobile.png) |
-
-The employee comparison uses Supplier onboarding v4 in force as of Dec 29. The commitments retain both exact targets when the measure list moves to another page. The reports link their saved edition and evidence, and **Open exact update** focuses the cited report. The supplier can open an exact report, while an applicant and a goal URL are denied access to this strategy view.
+The employee acceptance check uses Supplier onboarding v4 in force as of Dec 29. The commitments retain both exact targets when the measure list moves to another page. The reports link their saved edition and evidence, and **Open exact update** focuses the cited report. The supplier can open an exact report, while an applicant and a goal URL are denied access to this strategy view.
 
 **Project integration mockups**
 
@@ -1821,9 +1802,9 @@ Edit the saved cooperative name and reader choice. Display the deployed origins 
 | [`GET /api/v1/admin/organization/sign-in`](openapi.yaml#L3971) · `getSignInSettings` | Browser only |
 | [`PUT /api/v1/admin/organization/sign-in`](openapi.yaml#L3990) · `saveSignInSettings` | Browser only |
 
-Sign-in options uses the broker operations listed under [Identity connections](#admin-identity). Compare the new tabs against the [branding references](#branding-and-sign-in-verification).
+Sign-in options uses the broker operations listed under [Identity connections](#admin-identity). Verify the Branding and Sign-in options tabs against the [branding references](#branding-and-sign-in-verification).
 
-The [Phase 1 visual matrix](split-review.md#phase-1-image-review) pins the built-in, saved external, unavailable external origin, concurrent update, and retryable save states at both widths.
+Verify the Profile tab in both Riverbend fixtures. The [Profile visual matrix](split-review.md#phase-1-image-review) pins full-page references for the built-in reader, saved external reader, unavailable external origin, concurrent update, and retryable save.
 
 #### admin-chambers
 

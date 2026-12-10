@@ -133,3 +133,11 @@ Strict single-stack run `1199671` captured all 66 states with zero interaction f
 | Project detail | All 22 interactions pass and seven capture states match exactly. The remaining differences are at rounded edges and in the stale-edit toolbar after editing. [Run 1560157](../.teamseed/visual/teamseed-audit-1560157/report.md) |
 
 Combined strict run `1570957` captured all 66 states and passed all interactions. Thirty-eight captures match exactly and 28 remain open. Progress Overview and Measures are closed. The open states include 23 edge differences, four captures with the live editor toolbar after typing, and the compact exact-update filter. Chromium painted that filter's selected label one pixel lower in the combined run. A fresh browser context reproduced the same offset in a focused Strategy run. The original PNGs and contract lock verified against their approved revisions. [Combined gate](../.teamseed/visual/teamseed-audit-1570957/report.md) · [Focused renderer check](../.teamseed/visual/teamseed-audit-1592741/report.md)
+
+### Visual acceptance closed
+
+The compact exact-update filter now aligns the selected label. The gate opens the cited update in an independent browser context and checks that it receives focus. The Strategy progress gate disables Chromium partial rasterization so the Manage link state matches the reference.
+
+The maintainer approved 27 exact captures on December 10, 2026. Twenty-three differ by 2–19 edge pixels. The other four show the MDXEditor toolbar after tracker validation or a stale edit, with Undo still available. The gate verifies Undo after capturing each error state. Each exception binds the exact PNG and captured pixels to the recorded role, fixture, state, and viewport. [Approved captures](../tests/visual/exceptions.json)
+
+Single-stack run `1737081` closed all six pages. All 66 interactions passed, with 39 exact matches and 27 approved exceptions. The mockups and contract lock verified against their approved revisions. [Final gate](../.teamseed/visual/teamseed-audit-1737081/report.md)

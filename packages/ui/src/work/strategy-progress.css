@@ -314,7 +314,6 @@
   font-size: 15px;
   font-weight: 645;
 }
-#main .strategy-workspace .project-reports:has(.project-cited-update) [data-project-filter] select { padding-block: 8px; }
 #main .strategy-workspace .project-reports:has(.project-cited-update) [data-project-filter] a {
   position: relative;
   font-size: 15px;
@@ -337,8 +336,9 @@
   width: min(255px,100%);
   min-width: 0;
 }
+#main .strategy-workspace .project-reports:where(:has(.project-cited-update)) [data-project-filter] select { padding-block: 8px; }
 @media (max-width: 760px) {
   #main .strategy-workspace :is(.strategy-project-manage + .project-reports, .project-reports:has(.project-cited-update)) header > a { justify-self: start; }
   #main .strategy-workspace .project-reports:has(.project-cited-update) [data-project-filter] label { width: 100%; }
-  #main .strategy-workspace .project-reports:not(:has(.project-cited-update)) [data-project-filter] select { padding-block: 8px 10px; }
+  #main .strategy-workspace .project-reports [data-project-filter] select { padding-block: 8px 10px; }
 }

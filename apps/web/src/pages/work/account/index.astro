@@ -49,6 +49,9 @@ const conflict = query.get('recovery') === 'opened' && account.identityRecoverie
 const message = issue === 'expired' ? 'This link request expired. Start from your sign-in methods again.' : issue === 'recovery'
     ? 'Provider proof could not be verified. Try again using your recorded sign-in.' : '';
 const accountRecovery = `${sitePath('account-recovery')}?linked=1`;
+const recoveryProviderLabel = (provider: string) => provider === 'teamseed'
+  ? Astro.locals.publicProfile.name
+  : providerLabels[provider] ?? provider;
 const membershipOrder = ['customer', 'supplier', 'employee', 'investor'];
 const memberships = [...account.memberships].sort((left, right) => membershipOrder.indexOf(left.class) - membershipOrder.indexOf(right.class));
 ---
@@ -96,7 +99,7 @@ const memberships = [...account.memberships].sort((left, right) => membershipOrd
         <strong>{recoveryStates[recovery.state]}</strong>
         {recovery.state === 'proof_required' && !recovery.proofRequired && <p>Your proof is recorded.</p>}
         {recovery.proofRequired && <RecordCommand client:load endpoint={expandPath(apiEndpoint('beginIdentityRecoveryProof'), { recoveryId: recovery.id })}
-          csrf={csrf} actions={account.identities.map(({ provider }) => ({ label: `Verify ${providerLabels[provider] ?? provider}`, input: { provider } }))} />}
+          csrf={csrf} actions={account.identities.map(({ provider }) => ({ label: `Verify ${recoveryProviderLabel(provider)}`, input: { provider } }))} />}
       </li>)}</ul>
     </section>}
     <section id="notice-preferences" class="preferences" aria-labelledby="notice-preferences-title">

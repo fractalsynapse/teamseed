@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "astro dev",
-    "check:contracts": "node scripts/check-contracts.mjs",
+    "check:contracts": "node scripts/check-contracts.ts",
     "build": "npm run check:contracts && astro build",
     "start": "node scripts/start.ts",
     "setup:credential": "node scripts/setup-credential.ts",
@@ -16,11 +16,12 @@
     "test": "npm run check:contracts && npm run check:types && npm run check:source && npm run test:unit && npm run test:visual-gate",
     "test:acceptance:http": "node --test --test-concurrency=1 tests/acceptance/*.test.ts",
     "test:acceptance:browser": "playwright test",
-    "check:source": "node scripts/check-source-size.mjs",
+    "check:source": "node scripts/check-source-size.ts",
     "check:types": "tsc -p tsconfig.json",
-    "test:visual-gate": "node --test tests/visual/gate.test.mjs",
+    "test:visual-gate": "node --test tests/visual/gate.test.mts",
     "test:unit": "node --test packages/*/tests/*.unit.test.ts",
-    "test:integration": "node --test --test-concurrency=1 packages/*/tests/*.integration.test.ts"
+    "test:integration": "node --test --test-concurrency=1 packages/*/tests/*.integration.test.ts",
+    "mockups": "vite docs --host 127.0.0.1"
   },
   "dependencies": {
     "@astrojs/node": "11.1.15",
@@ -54,6 +55,7 @@
     "@types/pg": "8.23.1",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
-    "typescript": "7.0.2"
+    "typescript": "7.0.2",
+    "vite": "8.4.1"
   }
 }

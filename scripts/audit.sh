@@ -111,17 +111,7 @@ if [ "$mode" = visual ] || [ "$mode" = neutral-visual ] || [ "$mode" = phase-4-w
   printf '{}\n' > "$fixture_dir/profile-names.json"
   touch "$fixture_dir/reference-time.txt"
   chmod 644 "$fixture_dir/profile-names.json" "$fixture_dir/reference-time.txt"
-  node - "$fixture_dir" > "$fixture_dir/compose.json" <<'JS'
-const source = process.argv[2];
-const app = {
-  environment: {
-    TEAMSEED_SANDBOX_PROFILE_NAMES: '/audit-fixtures/profile-names.json',
-    TEAMSEED_AUDIT_REFERENCE_TIME_FILE: '/audit-fixtures/reference-time.txt',
-  },
-  volumes: [{ type: 'bind', source, target: '/audit-fixtures', read_only: true }],
-};
-console.log(JSON.stringify({ services: { app } }));
-JS
+  node scripts/audit-compose.ts fixtures "$fixture_dir" > "$fixture_dir/compose.json"
   COMPOSE_FILE="$COMPOSE_FILE:$fixture_dir/compose.json"
   export TEAMSEED_AUDIT_PROFILE_DIR="$fixture_dir"
 fi
@@ -143,19 +133,16 @@ if [ "$mode" = phase-4-website ] || [ "$mode" = phase-5-website-upgrade ]; then
   TEAMSEED_WEBSITE_AUDIT=1
   export WEBSITE_PORT WEBSITE_MAIL_PORT WEBSITE_ORIGIN WEBSITE_ACCEPTANCE_MAIL
   export TEAMSEED_PUBLIC_API_ORIGIN TEAMSEED_BROWSER_ORIGIN TEAMSEED_PUBLIC_READER_ORIGIN TEAMSEED_WEBSITE_AUDIT
-  node - "$COMPOSE_FILE" "$website_root/compose.yaml" > "$fixture_dir/website-compose.json" <<'JS'
-const [teamseed, website] = process.argv.slice(2);
-console.log(JSON.stringify({ include: [{ path: teamseed.split(':') }, { path: website }] }));
-JS
+  node scripts/audit-compose.ts website "$COMPOSE_FILE" "$website_root/compose.yaml" > "$fixture_dir/website-compose.json"
   COMPOSE_FILE="$fixture_dir/website-compose.json"
 fi
 
-stack build app
+stack build app identity
 case "$mode" in
   visual)
     shift
     stack up --wait --wait-timeout 150
-    node tests/visual/run.mjs "$@"
+    node tests/visual/run.mts "$@"
     ;;
   lifecycle)
     sh tests/acceptance/compose-lifecycle.sh
@@ -192,9 +179,14 @@ case "$mode" in
     if [ "$#" -gt 0 ]; then
       "$@"
     else
-      node --test --test-concurrency=1 tests/acceptance/website-split.test.mjs tests/acceptance/branding-settings.test.mjs tests/acceptance/branding-sign-in.visual.test.mjs
+      node --test --test-concurrency=1 tests/acceptance/website-split.test.mts tests/acceptance/branding-settings.test.mts tests/acceptance/branding-sign-in.visual.test.mts
       stack exec -T -e TEAMSEED_ISOLATED_ACCEPTANCE=1 website node --test packages/inquiries/tests/intake.integration.test.ts
-      (cd "$website_root" && npm run test:acceptance:browser && node tests/visual/website-recovery.mjs)
+      (
+        cd "$website_root"
+        recovery_check=tests/visual/website-recovery.mts
+        if [ ! -f "$recovery_check" ]; then recovery_check=tests/visual/website-recovery.mjs; fi
+        npm run test:acceptance:browser && node "$recovery_check"
+      )
     fi
     ;;
   neutral|neutral-visual)
@@ -207,7 +199,7 @@ case "$mode" in
     if [ "$mode" = founding-visual ]; then export TEAMSEED_FOUNDING_VISUAL=gate; fi
     stack up --wait --wait-timeout 150
     if [ "$#" -gt 0 ]; then "$@"; else
-      node --test --test-concurrency=1 tests/acceptance/founding-provider.test.mjs tests/acceptance/founding-setup-live.test.mjs
+      node --test --test-concurrency=1 tests/acceptance/founding-provider.test.mts tests/acceptance/founding-setup-live.test.mts
     fi
     ;;
   *)

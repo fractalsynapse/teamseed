@@ -59,7 +59,7 @@ const warning = editSettings || disabling ? '' : broker?.state === 'disabled' ? 
   {editSettings && broker ? <section class="provider-panel" id="broker-settings">
     <h2>Edit {selectedName} connection</h2>
     <p>Select the issuer and credential provisioned for this deployment.</p>
-    {options?.items.length ? <IdentityConnectionSettings client:load options={options.items} current={{ issuer: broker.issuer, clientId: broker.clientId }}
+    {options ? <IdentityConnectionSettings client:load options={options.items} current={{ issuer: broker.issuer, clientId: broker.clientId }}
       expectedRevision={broker.revision} endpoint={expandPath(apiEndpoint('saveIdentityConnection'), { connectionId: broker.id })}
       {csrf} cancel={path} /> : <p role="status">Connection settings are unavailable. <a href={path}>Back to identity connections</a></p>}
   </section> : <>

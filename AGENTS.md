@@ -2,7 +2,7 @@
 
 These instructions guide work in this project. Follow the agent environment's
 instruction precedence and applicable scoped project guidance. They do not select
-an architecture, language, framework, repository layout or delivery platform.
+an architecture, framework, repository layout or delivery platform.
 
 ## Authority and scope
 
@@ -29,6 +29,13 @@ Use only skills relevant to the task. Installed skills are optional capabilities
 not a checklist to execute. A missing optional tool or skill is not a reason to
 install it; use a suitable available method and disclose any genuine limitation.
 
+## Source language
+
+Write all first-party JavaScript-family source in TypeScript, including app code,
+browser scripts, build configuration, tests, tooling, and mockup renderers.
+Use Astro's TypeScript script processing in `.astro` files. Compile TypeScript
+to JavaScript where a runtime requires a JavaScript asset.
+
 ## Teamseed design references
 
 Before changing a feature or page, use the design index to identify the affected
@@ -54,6 +61,44 @@ Treat proposed mockup states as design evidence. When the intended behavior
 requires a change to a locked contract, use the maintainer’s exact-revision
 approval process before implementing that change. Link the relevant page and
 workflow evidence in the implementation review. [Contract lock](docs/contract-lock.json)
+
+## Visual acceptance
+
+Use the design index to list every affected page and approved state before
+changing UI or running a parity audit. For each state, pin the installation
+profile, reader mode, identity provider, actor and authority, starting data,
+interaction, browser renderer, viewport, and reference image. Pin the origins,
+clock, and locale when they affect visible content. Treat a missing fixture or
+an incompatible profile as an open verification issue.
+
+Use the fixture runner documented for each state family in the
+[local development guide](docs/local-development.md#verify-mockup-parity).
+Pages that span installations need evidence from each applicable profile, such
+as retained Fractal Synapse, Riverbend, or first-run setup.
+
+Work through the catalog one page at a time. Restore its documented starting
+state, verify the expected data and interactions, then compare the full capture
+to the approved image at zero pixel tolerance. Fix reproducible differences
+and rerun the page before closing it. Keep one disposable Compose stack active at
+a time and use separate runs when installation profiles differ. Reset identity
+and external fixtures between independent states, or make their provisioning
+safe to repeat within the same audit.
+
+Record the fixture and evidence for each state. Close a page only when every
+applicable state passes or has a maintainer-approved exception tied to the
+reference and exact capture. Keep approved references and locks intact during
+investigation. Bring conflicting references or contract requirements to the
+maintainer for an explicit decision before changing them.
+
+When an approved workflow replaces an existing state, update the design index
+and gate together so they point to the active reference and record the earlier
+artwork's disposition.
+
+Recheck all affected pages when shared rendering, browser tooling, or fixture
+setup changes. Apply the same gate to refactors that change how the UI is built.
+Before reporting full parity or releasing a visual change, reconcile all
+applicable page and profile reports with the design index and identify any
+unverified or open states.
 
 ## Preserve work and simplify
 

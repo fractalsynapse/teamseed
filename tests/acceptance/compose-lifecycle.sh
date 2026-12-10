@@ -45,12 +45,7 @@ test "$realm" = "$(keycloak_realm)"
 printf '%s\n' 'Retained database volumes, realm identity, and equivalent fixture retry verified.'
 
 stack stop postgres
-node --input-type=module - "$TEAMSEED_ACCEPTANCE_ORIGIN" <<'JS'
-import assert from 'node:assert/strict';
-const response = await fetch(new URL('/readyz', process.argv[2]), { signal: AbortSignal.timeout(10_000) });
-assert.equal(response.status, 503);
-assert.deepEqual(await response.json(), { status: 'unavailable' });
-JS
+node tests/acceptance/compose-readiness.ts "$TEAMSEED_ACCEPTANCE_ORIGIN"
 stack up --wait --wait-timeout 150
 printf '%s\n' 'Readiness reported PostgreSQL loss and recovered after the database restarted.'
 

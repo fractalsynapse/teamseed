@@ -5,7 +5,6 @@ import MembershipActivity from '../../../../../../../packages/ui/src/work/Member
 import ManagedMembershipReview from '../../../../../../../packages/ui/src/work/ManagedMembershipReview.astro';
 import { chamberLabel, membershipDate, membershipDeadline, membershipStates, sourceNames } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
 import { admissionModes } from '../../../../../../../packages/ui/src/work/ChamberSettings.tsx';
-import { providerLabels } from '../../../../../../../packages/ui/src/work/recovery-labels.ts';
 import { RecordCommand } from '../../../../../../../packages/ui/src/work/RecordCommand';
 import '../../../../../../../packages/ui/src/work/record-command.css';
 import '../../../../../../../packages/ui/src/work/book-actions.css';
@@ -185,7 +184,7 @@ const reviewReason = [{ name: 'reason', label: 'Reason for the record', kind: 't
           <div><dt>Capacity</dt><dd>{holderKind} membership</dd></div></>
           : investor && <div><dt>{active ? 'Membership holder' : 'Holder'}</dt><dd>{title}{!active && ` · ${holderKind}`}</dd></div>}
         {membership.effectiveAt && active && <div><dt>Member since</dt><dd><time datetime={membership.effectiveAt}>{membershipDate(membership.effectiveAt)}</time></dd></div>}
-        {membership.class === 'employee' && <div><dt>Organization</dt><dd>{providerLabels.teamseed}</dd></div>}
+        {membership.class === 'employee' && <div><dt>Organization</dt><dd>{Astro.locals.publicProfile.name}</dd></div>}
         {membership.pendingSince && <div><dt>Pending since</dt><dd><time datetime={membership.pendingSince}>{membershipDate(membership.pendingSince)}</time></dd></div>}
         {!showAdmissionEvidence && <div><dt>{!active ? 'Outcome' : investor ? 'Source' : 'Membership source'}</dt>
           <dd>{!active ? membershipStates[membership.state] : investor && sourceDecision ? 'Authorized investor admission' : sourceNames[membership.source]}</dd></div>}

@@ -9,9 +9,6 @@
 </head>
 <body>
   <div id="view"></div>
-  <script type="module">
-    import { render } from './phase-3-screens.mjs';
-    document.getElementById('view').innerHTML = render(new URLSearchParams(location.search).get('state') ?? 'welcome');
-  </script>
+  <script type="module" src="./phase-3.ts"></script>
 </body>
 </html>
