@@ -1600,7 +1600,7 @@ Fixture `/work/governance/chambers/chamber_supplier`
 
 ### Progress pages
 
-[Progress](#progress) · [Measures](#measures) · [Measure detail](#measure) · [Strategy progress](#strategy-progress)
+[Progress](#progress) · [Measures](#measures) · [Measure detail](#measure) · [Strategy progress](#strategy-progress) · [Projects](#projects) · [New project](#project-new) · [Project detail](#project)
 
 #### progress
 
@@ -1693,6 +1693,24 @@ Fixture `/work/knowledge/doc_supplier_onboarding/progress`
 | Default | [Desktop](mockups/work/knowledge/doc_supplier_onboarding/progress/index.png) | [Mobile](mockups/work/knowledge/doc_supplier_onboarding/progress/mobile.png) |
 
 The employee comparison uses Supplier onboarding v4 in force as of Dec 29. The commitments retain both exact targets when the measure list moves to another page. The reports link their saved edition and evidence, and **Open exact update** focuses the cited report. The supplier can open an exact report, while an applicant and a goal URL are denied access to this strategy view.
+
+#### projects
+
+**Projects** · `/work/progress/projects` · `participant` / `record_policy` · Candidate
+
+Filter active or archived workspace projects through `listProjects` and `teamseed_list_projects`. The directory opens the stable project profile and exposes creation to the authorized manager. [Directory desktop PNG](project-integration-mockups/work/progress/projects/index.png) · [Directory mobile PNG](project-integration-mockups/work/progress/projects/index-mobile.png) · [Navigation and directory states](project-integration-review.md#progress-navigation-and-directory)
+
+#### project-new
+
+**New project** · `/work/progress/projects/new` · `operator` / `authorized_operator` · Candidate
+
+Create a profile with `createProject`. Use `listTeams` for the optional owning team and `getDocument` and `listProjects` to return to the authorized strategy picker. Create and edit share the Markdown editor. [Create desktop PNG](project-integration-mockups/work/progress/projects/new/index.png) · [Create mobile PNG](project-integration-mockups/work/progress/projects/new/index-mobile.png) · [Creation and validation states](project-integration-review.md#profile-creation-and-management)
+
+#### project
+
+**Project** · `/work/progress/projects/{projectId}` · `participant` / `record_policy` · Candidate
+
+Show the profile, Markdown overview, linked strategies, and reports through `getProject`, `listProjectStrategies`, `listProgressUpdates`, and `getProgressUpdate`. Browser management uses `updateProject` and `listTeams`. Agents use the project detail and relationship tools and the stable project resource. [Profile desktop PNG](project-integration-mockups/work/progress/projects/project_application_intake/index.png) · [Profile mobile PNG](project-integration-mockups/work/progress/projects/project_application_intake/index-mobile.png) · [Profile, roles, and management states](project-integration-review.md#profile-creation-and-management)
 
 ### Administration pages
 
