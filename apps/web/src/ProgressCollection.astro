@@ -22,11 +22,15 @@ const cursor = filter.get('cursor');
 filter.delete('cursor');
 const byPriority = (left: NonNullable<typeof page>['items'][number], right: NonNullable<typeof page>['items'][number]) =>
   measureDisplayPriority(left.comparisonStatus) - measureDisplayPriority(right.comparisonStatus);
-const groups = new Map([...new Set(page?.items.map(({ strategyId }) => strategyId))].map((id, index) => [id, index]));
-const items = section === 'progress' ? page?.items.slice().sort(byPriority)
-  : [...(page?.items ?? [])].sort((left, right) => groups.get(left.strategyId)! - groups.get(right.strategyId)! || byPriority(left, right));
+const prioritized = [...(page?.items ?? [])].sort(byPriority);
+const groups = new Map<string, number>();
+for (const item of prioritized) {
+  if (!groups.has(item.strategyId)) groups.set(item.strategyId, groups.size);
+}
+const items = section === 'progress' ? prioritized
+  : prioritized.sort((left, right) => groups.get(left.strategyId)! - groups.get(right.strategyId)!);
 ---
-{entry.account && page && <ProgressLayout {title} {section} displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
+{entry.account && page && <ProgressLayout {title} {section} layout="collection" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
   <p slot="summary" class="subtle">{section === 'progress' ? 'See what goals and strategies are reporting and where measures need review.' : 'Compare the latest reported results with targets in force.'}</p>
   <slot />
   {section === 'measures' && <form class="governance-list-filters measure-filters" action={path} aria-label="Filter measures">
@@ -37,13 +41,25 @@ const items = section === 'progress' ? page?.items.slice().sort(byPriority)
   <section aria-labelledby="progress-measures" class="progress-panel">
     <header class="progress-collection-heading">
       <h2 id="progress-measures">{section === 'progress' ? 'Measures to review' : 'Strategy measures'}</h2>
-      {section === 'progress' && <a href={sitePath('measures')}>Browse measures <span aria-hidden="true">→</span></a>}
+      {section === 'progress' && <a class="browse-measures" href={sitePath('measures')}>Browse measures <span aria-hidden="true">→</span></a>}
     </header>
-    <MeasureRows items={items ?? []} />
+    <MeasureRows {items} />
     <CollectionPager {path} {filter} {cursor} nextCursor={page.nextCursor} label="Measures pages" />
   </section>
 </ProgressLayout>}
 
 <style>
-  .governance-list-filters.measure-filters { margin: 0 0 17px; }
+  .governance-list-filters.measure-filters { margin: 0 0 16px; gap: 14px; }
+  .governance-list-filters.measure-filters :global(.named-picker) { width: min(100%, 270px); }
+  .governance-list-filters.measure-filters :global(.named-picker-label) { font-size: 15px; font-weight: 700; }
+  .governance-list-filters.measure-filters :global(.named-picker-trigger) { padding-block: 8px 10px; font-weight: 600; line-height: normal; }
+  .measure-filters > a { position: relative; display: inline; min-height: 0; font-size: 15px; text-underline-offset: .2em; }
+  .measure-filters > a::before { position: absolute; inset: -11px 0; content: ''; }
+  .progress-collection-heading > .browse-measures { display: inline; position: relative; font-size: 15px; text-underline-offset: .2em; }
+  .progress-collection-heading > .browse-measures::before { position: absolute; inset: -11px 0; content: ''; }
+  @media (max-width: 760px) {
+    .progress-collection-heading:has(> .browse-measures) { display: flex; flex-direction: column; align-items: start; gap: 10px; }
+    .progress-collection-heading > .browse-measures { min-height: 0; }
+    .governance-list-filters.measure-filters { flex-direction: column; align-items: start; }
+  }
 </style>

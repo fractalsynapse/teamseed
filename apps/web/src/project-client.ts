@@ -19,7 +19,8 @@ export async function readProjectList(request: Request, query = new URLSearchPar
 }
 
 export async function readProjectStrategies(request: Request, projectId: string, cursor?: string | null) {
-  const response = await fetchOperation(request, 'listProjectStrategies', { projectId }, new URLSearchParams(cursor ? { cursor } : {}));
+  const response = await fetchOperation(request, 'listProjectStrategies', { projectId },
+    new URLSearchParams({ order: 'link_added', ...(cursor && { cursor }) }));
   return response.ok ? await response.json() as ProjectStrategyPage : undefined;
 }
 

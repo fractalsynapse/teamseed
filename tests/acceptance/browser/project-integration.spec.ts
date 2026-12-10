@@ -81,9 +81,9 @@ test('a manager creates a Markdown project, links it, and reopens an attributed 
     expect(tools.some(tool => tool.name.includes('save_strategy_project_link'))).toBe(false);
     const read = await client.callTool({ name: 'teamseed_get_project', arguments: { projectId } });
     expect(read.structuredContent).toEqual({ ok: true, result: project });
-    const listed = await client.callTool({ name: 'teamseed_list_projects', arguments: { strategyId: strategy, query: title } });
+    const listed = await client.callTool({ name: 'teamseed_list_projects', arguments: { strategyId: strategy, query: title, order: 'link_added' } });
     expect(listed.structuredContent).toMatchObject({ ok:true, result: { items:[{ project: { id:projectId }, link: { strategyId:strategy } }] } });
-    const links = await client.callTool({ name: 'teamseed_list_project_strategies', arguments: { projectId } });
+    const links = await client.callTool({ name: 'teamseed_list_project_strategies', arguments: { projectId, order: 'link_added' } });
     expect(links.structuredContent).toMatchObject({ ok: true, result: { items: [{ link: { projectId, strategyId: strategy } }] } });
     const resource = await client.readResource({ uri: `teamseed://projects/${projectId}` });
     const content = resource.contents[0];

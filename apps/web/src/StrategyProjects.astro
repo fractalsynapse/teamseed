@@ -11,15 +11,15 @@ import { apiEndpoint, fetchOperation } from './api-client.ts';
 import { readAllStrategyProjects, readProject, readProjectList, strategyProjectPath } from './project-client.ts';
 import { loadReportEvidenceTitles, type ProgressPage } from './progress-client.ts';
 
-interface Props { documentId: string; title: string }
-const { documentId, title } = Astro.props;
+interface Props { documentId: string; title: string; measureTitles: Record<string, string> }
+const { documentId, title, measureTitles } = Astro.props;
 const { searchParams } = Astro.url;
 const path = strategyProjectPath(documentId);
 const updatesPath = strategyProjectPath(documentId, { tab: 'updates' });
 const csrf = csrfForRequest(Astro.request) ?? '';
 const cursor = searchParams.get('projectsCursor');
 const filters = new URLSearchParams({ tab: 'projects' });
-const query = new URLSearchParams({ strategyId: documentId, state: 'all', ...(cursor && { cursor }) });
+const query = new URLSearchParams({ strategyId: documentId, state: 'all', order: 'link_added', ...(cursor && { cursor }) });
 const page = await readProjectList(Astro.request, query);
 const requested = searchParams.get('action');
 const mode = page?.canManageStrategyLinks && (requested === 'link' || requested === 'manage' || requested === 'unlink') ? requested : undefined;
@@ -55,13 +55,15 @@ if (!mode && page) {
   }
 }
 const reports = latest && { page: { items: [latest], nextCursor: null }, missingCitation: false };
-const evidenceTitles = reports && await loadReportEvidenceTitles(Astro.request, reports);
+const evidenceTitles = reports && { ...measureTitles, ...await loadReportEvidenceTitles(Astro.request, reports) };
 ---
 {feedback && <p class="project-feedback" role="status">{feedback}</p>}
 {mode && all && (mode === 'link' || selected && savedLink) ? <ProjectLinkForm client:load {mode} project={selected} {savedLink}
   strategy={title} endpoint={apiEndpoint('saveStrategyProjectLink').replace('{strategyId}', encodeURIComponent(documentId))}
   listEndpoint={apiEndpoint('listProjects')} linkedIds={all.map(({ project }) => project.id)}
-  {createPath} backPath={path} {csrf} /> : <section class="progress-panel" aria-labelledby="project-links-heading">
+  {createPath} backPath={path} {csrf} /> : <section class:list={['progress-panel strategy-project-list', {
+    'strategy-project-manage': page?.canManageStrategyLinks && page.items.length && !feedback,
+  }]} aria-labelledby="project-links-heading">
   <header class="project-title-row"><div><h2 id="project-links-heading">Projects</h2>
     <p class="subtle">Projects supporting this strategy in the workspace.</p></div>
     {page?.canManageStrategyLinks && <a class="primary-action editorial-button" href={strategyProjectPath(documentId, { action: 'link' })}>Link project</a>}

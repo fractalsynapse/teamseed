@@ -14,12 +14,14 @@ export type ProjectRow = {
   team_id: string | null; state: ProjectState; revision: number;
 };
 export type LinkRow = { strategy_id: string; project_id: string; contribution: string; state: LinkState; revision: number };
-type ReadRow = ProjectRow & { link: LinkRow | null; last_report_at: Date | null; can_report: boolean };
-export type ProjectFilter = PageInput & {
+type ReadRow = ProjectRow & { link: LinkRow | null; link_added_at: string | null; last_report_at: Date | null; can_report: boolean };
+export type ProjectOrder = PageInput & { order?: 'title' | 'link_added' };
+export type ProjectFilter = ProjectOrder & {
   query?: string; state?: ProjectState | 'all'; strategyId?: string; includeHistorical?: boolean;
 };
 
 export const canManageProjects = (actor: Principal) => actor.kind === 'human' && scopedCapability(actor, 'progress:manage', null);
+export const projectLinkOrderKey = `to_char(link.linked_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.US') AS link_added_at`;
 export const projectPath = (projectId: string) => sitePath('project', { projectId });
 export const projectLink = (row: LinkRow) => ({
   strategyId: row.strategy_id, projectId: row.project_id, contribution: row.contribution, state: row.state, revision: row.revision,
@@ -42,7 +44,7 @@ export async function readableProjectRows(db: Executor, actor: Principal, scope:
   filter: ProjectFilter & { projectId?: string; detail?: boolean }) {
   const { rows } = await db.query<ReadRow>(`
     SELECT p.id, p.title, p.summary, CASE WHEN $10::boolean THEN p.overview_markdown END AS overview_markdown,
-      p.tracker_url, p.team_id, p.state, p.revision, to_jsonb(link) AS link, historical.last_report_at,
+      p.tracker_url, p.team_id, p.state, p.revision, to_jsonb(link) AS link, ${projectLinkOrderKey}, historical.last_report_at,
       p.state = 'active' AND EXISTS (
         SELECT 1 FROM strategy_project_links report_link
         WHERE report_link.project_id = p.id AND report_link.strategy_id = ANY($7::text[]) AND report_link.state = 'linked'

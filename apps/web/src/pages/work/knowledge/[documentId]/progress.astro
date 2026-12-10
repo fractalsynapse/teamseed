@@ -6,6 +6,7 @@ import CollectionPager from '../../../../../../../packages/ui/src/work/Collectio
 import StrategyProjects from '../../../../StrategyProjects.astro';
 import '../../../../../../../packages/ui/src/work/book-actions.css';
 import '../../../../../../../packages/ui/src/work/projects.css';
+import '../../../../../../../packages/ui/src/work/strategy-progress.css';
 import { sitePath } from '../../../../../../../packages/contracts/src/site.ts';
 import { targetText } from '../../../../../../../packages/contracts/src/measure-target.ts';
 import { membershipDate } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
@@ -25,6 +26,7 @@ const documentId = Astro.params.documentId ?? '';
 const cursor = Astro.url.searchParams.get('cursor');
 const tab = Astro.url.searchParams.get('tab');
 const projects = tab === 'projects';
+const projectAction = projects ? Astro.url.searchParams.get('action') : null;
 const projectOptions = tab === 'updates' ? await readAllStrategyProjects(Astro.request, documentId, true) : undefined;
 const projectId = Astro.url.searchParams.get('projectId');
 const invalidProjectFilter = tab === 'updates' && projectId && !projectOptions?.some(({ project }) => project.id === projectId);
@@ -39,6 +41,7 @@ const detail: Detail = await document.json();
 const { effectiveVersion, ogsm } = detail;
 if (detail.document.type !== 'strategy') return Astro.rewrite('/404');
 const updates = tab === 'updates' || Boolean(reports?.cited?.sourceProject);
+const focusedReview = projectAction === 'manage' || projectAction === 'unlink' || Boolean(reports?.cited?.sourceProject);
 const page: ProgressPage<Measure> = await progress.json();
 const path = sitePath('strategy-progress', { documentId });
 const projectsPath = strategyProjectPath(documentId);
@@ -59,21 +62,22 @@ const commitments = effectiveVersion?.measureTargets.flatMap((target) => {
   return measure ? [`${measure.title} · ${targetText(target.target, target.comparison, measure.unit)}`] : [];
 }) ?? [];
 const measures = [...page.items].sort((left, right) => measureDisplayPriority(left.comparisonStatus) - measureDisplayPriority(right.comparisonStatus));
-const evidenceTitles = { ...Object.fromEntries(definitions.map(({ id, title }) => [id, title])), ...documentTitles };
+const measureTitles = Object.fromEntries(definitions.map(({ id, title }) => [id, title]));
+const evidenceTitles = { ...measureTitles, ...documentTitles };
 ---
-<ProgressLayout title={detail.document.title} editorial displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
+<ProgressLayout title={detail.document.title} layout="strategy" review={focusedReview} editorial displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
   <a slot="before" class="book-back" href={sitePath('knowledge')}>← Knowledge</a>
-  <p slot="summary" class="subtle">Strategy {effectiveVersion ? `· Version ${effectiveVersion.number} in force` : 'progress'}
+  <p slot="summary" class="subtle strategy-context">Strategy {effectiveVersion ? `· Version ${effectiveVersion.number} in force` : 'progress'}
     {ogsm?.parent && <> · Supports <a href={ogsm.parent.path}>{ogsm.parent.title}</a></>}</p>
   <nav class="book-actions book-actions-editorial strategy-sections" aria-label="Strategy sections">
     <a href={effectiveVersion?.path ?? current}>Document</a><a href={`${current}?tab=versions`}>Versions</a><a href={path} aria-current="page">Progress</a>
   </nav>
-  <nav class="workspace-tabs strategy-progress-tabs" aria-label="Strategy progress">
+  <nav class:list={['workspace-tabs strategy-progress-tabs', { 'focused-review': focusedReview }]} aria-label="Strategy progress">
     <a href={projectsPath} aria-current={projects ? 'location' : undefined}>Projects</a>
     <a href={updatesPath} aria-current={updates ? 'location' : undefined}>Updates</a>
     <a href={path} aria-current={!projects && !updates ? 'location' : undefined}>Measures</a>
   </nav>
-  {projects && <StrategyProjects {documentId} title={detail.document.title} />}
+  {projects && <StrategyProjects {documentId} {measureTitles} title={detail.document.title} />}
   {!projects && !updates && <><section class="progress-panel" aria-labelledby="commitments">
     <header class="strategy-panel-header commitments-header">
       <div><h2 id="commitments">Commitments in force</h2>
@@ -101,19 +105,19 @@ const evidenceTitles = { ...Object.fromEntries(definitions.map(({ id, title }) =
     <MeasureRows items={measures} showStrategy={false} />
     <CollectionPager {path} filter={measureFilter} {cursor} nextCursor={page.nextCursor} label="Strategy measure pages" />
   </section></>}
-  {!projects && reports && <>
-    {tab === 'updates' && projectOptions && <form class="project-filters" action={path} method="get" data-project-filter>
-      <input type="hidden" name="tab" value="updates" />
-      <label>Project<select name="projectId" aria-label="Project"><option value="">All projects</option>
-        {projectOptions.map(({ project }) => <option value={project.id} selected={project.id === projectId}>{project.title}</option>)}
-      </select></label>
-      {projectId && <a href={updatesPath}>Clear filter</a>}
-      <noscript><button class="secondary-action editorial-button" type="submit">Apply filter</button></noscript>
-    </form>}
-    {invalidProjectFilter ? <p role="status">The selected project is unavailable for this strategy.</p>
+  {!projects && reports && (invalidProjectFilter
+    ? <p role="status">The selected project is unavailable for this strategy. <a href={updatesPath}>Clear filter</a></p>
       : <ProgressReports title="Strategy updates" {reports} strategy project={tab === 'updates' || Boolean(reports.cited?.sourceProject)} {evidenceTitles}
-          empty={projectId && tab === 'updates' ? 'No updates have been reported for this project on this strategy.' : undefined} />}
-  </>}
+          empty={projectId && tab === 'updates' ? 'No updates have been reported for this project on this strategy.' : undefined}>
+        {tab === 'updates' && projectOptions && <form slot="filter" class="project-filters" action={path} method="get" data-project-filter>
+          <input type="hidden" name="tab" value="updates" />
+          <label>Project<select name="projectId" aria-label="Project"><option value="">All projects</option>
+            {projectOptions.map(({ project }) => <option value={project.id} selected={project.id === projectId}>{project.title}</option>)}
+          </select></label>
+          {projectId && <a href={updatesPath}>Clear filter</a>}
+          <noscript><button class="secondary-action editorial-button" type="submit">Apply filter</button></noscript>
+        </form>}
+      </ProgressReports>)}
 </ProgressLayout>
 
 <script>
@@ -122,14 +126,14 @@ const evidenceTitles = { ...Object.fromEntries(definitions.map(({ id, title }) =
 </script>
 
 <style>
-  .strategy-sections { margin-top: 17px; }
-  .strategy-progress-tabs { margin-block: 8px 16px; }
-  .commitments-header { display: flex; justify-content: space-between; align-items: start; gap: 13px 20px; margin-bottom: 13px; }
+  .commitments-header { display: flex; justify-content: space-between; }
   .commitments-header > div { min-width: 0; }
-  .commitments-header p { color: var(--secondary); margin: 6px 0 0; }
+  .commitments-header p { color: var(--secondary); margin-bottom: 0; }
   .strategy-commitments { list-style: none; margin: 0; padding: 0; }
-  .strategy-commitments li { padding-block: 8px; border-top: 1px solid var(--divider); }
-  .strategy-links { margin: 0; gap: 4px 16px; font-size: 14px; font-weight: 650; }
-  .strategy-links a { display: inline-flex; align-items: center; min-height: 44px; text-underline-offset: 4px; }
-  @media (max-width: 760px) { .strategy-sections { margin-top: 13px; } }
+  .strategy-commitments li { border-top: 1px solid var(--divider); }
+  .strategy-links a { display: inline-flex; align-items: center; }
+  @media (max-width: 760px) {
+    .commitments-header { flex-direction: column; }
+    .strategy-links { flex-direction: column; align-items: flex-start; }
+  }
 </style>

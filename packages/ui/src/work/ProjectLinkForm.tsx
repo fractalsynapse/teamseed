@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { Project, ProjectPage, StrategyProjectLink } from '../../../progress/src/project-records.ts';
 import { useBrowserOperation } from './useBrowserOperation.ts';
+import { membershipShortDate } from './membership-labels.ts';
 
 export function ProjectLinkForm({ mode, project, savedLink, strategy, endpoint, listEndpoint, linkedIds, createPath,
   backPath, csrf }: {
@@ -8,6 +9,7 @@ export function ProjectLinkForm({ mode, project, savedLink, strategy, endpoint, 
   endpoint: string; listEndpoint: string; linkedIds: string[]; createPath?: string; backPath: string; csrf: string;
 }) {
   const [query, setQuery] = useState(project && mode === 'link' ? project.title : '');
+  const [searched, setSearched] = useState(false);
   const [selected, setSelected] = useState(project);
   const [choices, setChoices] = useState<Project[]>([]);
   const [cursor, setCursor] = useState<string>();
@@ -65,23 +67,25 @@ export function ProjectLinkForm({ mode, project, savedLink, strategy, endpoint, 
 
   const options = selected && !choices.some(item => item.id === selected.id) && !linkedIds.includes(selected.id)
     ? [selected, ...choices] : choices;
-  return <section className="progress-panel" aria-labelledby="project-link-heading">
+  return <section className="progress-panel project-link-form" aria-labelledby="project-link-heading"
+    data-ready={Boolean(searchable && selected && contribution.trim()) || undefined}>
     <h2 id="project-link-heading">{mode === 'link' ? 'Link a project' : mode === 'manage' ? 'Manage project link' : 'Unlink this project?'}</h2>
     {searchable && <p className="subtle">{strategy} · Current strategy</p>}
-    <form className="project-fields" onSubmit={submit}>
+    <form className="project-fields" onSubmit={submit} data-mode={mode}>
       {searchable ? <>
         <label>Search existing projects<input type="search" value={query} maxLength={240} onChange={event => {
           setQuery(event.currentTarget.value);
+          setSearched(true);
           setCursor(undefined);
           setChoices([]);
           setNext(null);
           setSearchError(false);
           setLoading(true);
         }}/></label>
-        <fieldset className="project-select"><legend>Available projects</legend>
+        <fieldset className="project-select" data-searched={searched || undefined}><legend>Available projects</legend>
           {options.map(item => <label key={item.id}><input type="radio" name="project" checked={selected?.id === item.id}
             onChange={() => choose(item)} /><span><strong>{item.title}</strong><br/><span className="subtle">
-              {item.teamName && `${item.teamName} · `}{item.lastReportAt ? `Last report ${new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'America/New_York' }).format(new Date(item.lastReportAt))}` : 'No reports yet'}
+              {item.teamName && `${item.teamName} · `}{item.lastReportAt ? `Last report ${membershipShortDate(item.lastReportAt)}` : 'No reports yet'}
             </span></span></label>)}
           {loading && <p role="status">Searching projects…</p>}
           {searchError && <p role="alert">Project search is unavailable. <button type="button" className="project-text-button"
@@ -89,11 +93,11 @@ export function ProjectLinkForm({ mode, project, savedLink, strategy, endpoint, 
           {!loading && !searchError && !options.length && !next && <p className="subtle">No available projects match the search.</p>}
           {!loading && next && <button type="button" className="project-text-button" onClick={() => { setLoading(true); setCursor(next); }}>More projects</button>}
         </fieldset>
-      </> : <p><strong>{project?.title}</strong></p>}
-      {mode === 'unlink' ? <>
-        <p>The project will be removed from this strategy’s current project list.</p>
+      </> : mode === 'manage' && <p><strong>{project?.title}</strong></p>}
+      {mode === 'unlink' ? <div>
+        <p>{project?.title} will be removed from this strategy’s current project list.</p>
         <p>Earlier reports on {strategy} remain readable. The project can still report to its other linked strategies.</p>
-      </> : <label>How does this project support the strategy?<textarea rows={2} value={contribution} required
+      </div> : <label>How does this project support the strategy?<textarea rows={2} value={contribution} required
         maxLength={8000} onChange={event => setContribution(event.currentTarget.value)} /></label>}
       {searchable && <p className="subtle">The project link supports coordination. Approved commitments are recorded in the strategy edition.</p>}
       {archived && <p className="subtle">Restore the archived project before changing the contribution.</p>}

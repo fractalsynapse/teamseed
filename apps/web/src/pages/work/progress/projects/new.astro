@@ -23,7 +23,7 @@ const returnPath = strategyId ? strategyProjectPath(strategyId, { action: 'link'
 const cancelPath = returnPath ?? sitePath('projects');
 const { displayName, capabilities } = entry.account;
 ---
-<ProgressLayout title="New project" editorial {displayName} {capabilities}>
+<ProgressLayout title="New project" layout="project" editorial {displayName} {capabilities}>
   <a class="project-back" slot="before" href={cancelPath}>← {returnPath ? 'Link project' : 'Projects'}</a>
   <p class="subtle" slot="summary">Save a profile for the work your team tracks elsewhere.</p>
   <div class="project-form-slot">

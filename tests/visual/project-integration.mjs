@@ -8,7 +8,7 @@ import { withProfileNames } from './profile-names.ts';
 import { withReferenceTime } from './reference-time.mjs';
 import { signInRiverbend } from './scenarios/riverbend-ballot-fixture.mjs';
 import { verify, verifyCopiedCitation } from './scenarios/screen.mjs';
-import { dashboard, guide, intake, projectReport, projectReportingNames, stageProjectVisual, supplier, visualProjectState } from './scenarios/project-integration-fixture.mjs';
+import { dashboard, guide, intake, projectAdoption, projectReport, projectReportingNames, stageProjectVisual, supplier, visualProjectState } from './scenarios/project-integration-fixture.mjs';
 
 const root = 'docs/project-integration-mockups/work/';
 const progress = '/work/progress';
@@ -51,7 +51,14 @@ const newForms = [
     await page.getByRole('textbox', { name: 'What does this project deliver?' }).fill('Update the application checklist and explain the review process.');
     await page.getByRole('textbox', { name: 'Project tracker URL' }).fill('http://github.com/riverbend-example/supplier-guide');
     await page.getByLabel('Owning team').selectOption({ label:'Operations' });
-    await fieldOverview(page).fill('Update the application checklist and explain who to contact during review.');
+    const markdown = fieldOverview(page);
+    await markdown.pressSequentially('### Scope');
+    await markdown.press('Enter');
+    await page.keyboard.insertText('Update the ');
+    await markdown.press('ControlOrMeta+B');
+    await page.keyboard.insertText('application checklist');
+    await markdown.press('ControlOrMeta+B');
+    await page.keyboard.insertText(' and explain who to contact during review.');
     await page.getByRole('button', { name: 'Create project' }).click();
     await expect(page.locator('#tracker-error')).toContainText('starts with https://');
     await expect(fieldOverview(page)).toContainText('application checklist');
@@ -62,8 +69,10 @@ const directory = 'knowledge/doc_supplier_onboarding/progress';
 const projects = [
   caseFor(directory, 'with-projects', strategy, async page => {
     await byHeading('Commitments in force')(page);
+    await expect(page.getByRole('link', { name:'View adoption decision' })).toHaveAttribute('href', '/work/governance/decisions/' + projectAdoption);
     await expect(page.getByRole('navigation', { name: 'Strategy progress' }).getByRole('link', { name:'Projects' })).toHaveAttribute('href', view);
-  }),
+    await expect(page.getByRole('region', { name:'Strategy updates' }).getByRole('article')).toHaveCount(1);
+  }, { before: () => visualProjectState({ overviewReport: true }) }),
   caseFor(directory, 'projects', view, async page => {
     await expect(page.getByRole('link', { name: projectHeading, exact: true }).first()).toHaveAttribute('href', profile);
     await expect(page.getByRole('link', { name: 'Manage link for Supplier status dashboard' })).toHaveAttribute('href', view + '&action=manage&projectId=' + dashboard);
@@ -72,24 +81,31 @@ const projects = [
     await byHeading(projectHeading)(page);
     await expect(page.getByRole('link', { name: /Manage link for/ })).toHaveCount(0);
   }, { role: 'reader' }),
-  caseFor(directory, 'no-linked-projects', view, byText('No projects are linked to this strategy.'), { before: () => visualProjectState({ link:'none' }) }),
+  caseFor(directory, 'no-linked-projects', view, byText('No projects are linked to this strategy.'), { before: () => visualProjectState({ link:'none', attributed:false }) }),
   caseFor(directory, 'link-project', link, async page => {
     await page.getByRole('searchbox').fill('supplier');
     await page.getByRole('radio', { name: /Supplier guide refresh/ }).check();
     await page.getByRole('textbox', { name: 'How does this project support the strategy?' }).fill('Reduce rework by making the application checklist clear.');
+    await page.getByRole('textbox', { name: 'How does this project support the strategy?' }).blur();
+    await page.mouse.move(0, 0);
     await expect(page.getByRole('button', { name: 'Link project', exact:true })).toBeEnabled();
   }),
   caseFor(directory, 'no-matching-projects', link, async page => {
     await page.getByRole('searchbox').fill('warehouse');
     await byText('No available projects match the search.')(page);
     await expect(page.getByRole('button', { name: 'Link project', exact:true })).toBeDisabled();
+    await page.getByRole('searchbox').blur();
   }),
   caseFor(directory, 'created-project-selected', link + '&projectId=' + guide + '&saved=created', async page => {
     await byStatus('Supplier guide refresh was created and is ready to link.')(page);
     await expect(page.getByRole('radio', { name: /Supplier guide refresh/ })).toBeChecked();
     await expect(page.getByText('Searching projects…', { exact:true })).toHaveCount(0);
   }),
-  caseFor(directory, 'project-linked', view + '&saved=linked', byStatus('Project linked to Supplier onboarding.'), { before:() => visualProjectState({ link:'linked' }) }),
+  caseFor(directory, 'project-linked', view + '&saved=linked', async page => {
+    await byStatus('Project linked to Supplier onboarding.')(page);
+    await expect(page.getByRole('region', { name:'Projects', exact:true }).getByRole('heading', { level:3 }))
+      .toHaveText([projectHeading, 'Supplier status dashboard', 'Supplier guide refresh']);
+  }, { before:() => visualProjectState({ link:'linked' }) }),
   caseFor(directory, 'manage-link', view + '&action=manage&projectId=' + intake, async page => {
     await expect(page.getByRole('textbox', { name: 'How does this project support the strategy?' })).toHaveValue('Route complete applications to a named reviewer.');
   }),
@@ -101,10 +117,13 @@ const projects = [
   caseFor(directory, 'no-project-updates', updateView + '&projectId=' + guide, byText('No updates have been reported for this project on this strategy.'),
     { role:'reader', before: () => visualProjectState({ link:'linked' }) }),
   caseFor(directory, 'project-update', exact, async page => {
+    const updates = page.getByRole('region', { name:'Strategy updates' });
+    await expect(updates.getByLabel('Project', { exact:true })).toHaveValue(intake);
+    await expect(updates.getByRole('status').filter({ hasText:'Viewing the exact update' })).toBeVisible();
     const article = page.getByRole('article', { name:'Cited update' });
     await expect(article.getByRole('link', { name: projectHeading })).toHaveAttribute('href', profile);
     await expect(article.getByRole('link', { name: 'Supplier onboarding v4' })).toBeVisible();
-  }, { role:'reader', after: (page) => verifyCopiedCitation(page, page.getByRole('article', { name:'Cited update' }),
+  }, { after: (page) => verifyCopiedCitation(page, page.getByRole('article', { name:'Cited update' }),
     `teamseed://documents/${supplier}/progress-updates/${projectReport}`) }),
 ];
 
@@ -116,6 +135,9 @@ const profiles = [
   }),
   caseFor(profilesRoot, 'index', profile, async page => {
     await byHeading('Project overview')(page);
+    await expect(page.getByRole('region', { name:'Linked strategies' }).getByRole('heading', { level:3 }))
+      .toHaveText(['Supplier onboarding', 'Membership application quality']);
+    await expect(page.getByRole('link', { name:'Application review time', exact:true })).toHaveAttribute('href', '/work/progress/measures/measure_supplier_review_duration');
     await expect(page.getByRole('link', { name:'Open project tracker' })).toHaveAttribute('href','https://github.com/riverbend-example/supplier-intake');
   }, { after: async page => {
     await page.getByRole('link', { name:'Open exact update' }).click();
@@ -129,8 +151,10 @@ const profiles = [
   }, { before: () => visualProjectState({ overview:false }) }),
   caseFor(profilesRoot, 'reader', profile, async page => {
     await byHeading('Project overview')(page);
+    await expect(page.locator('nav[aria-label="Workspace"] a[href="/work/admin"]')).toHaveCount(1);
     await expect(page.getByRole('link', { name:'Edit project' })).toHaveCount(0);
-  }, { role:'reader' }),
+    await expect(page.getByText('Reporting setup', { exact:true })).toHaveCount(0);
+  }, { role:'profile-reader' }),
   caseFor(profilesRoot, 'reporting-setup', profile + '?reporting=1', async page => {
     await byText('Copy project ID')(page);
     await expect(page.getByRole('link', { name:'Edit project' })).toHaveCount(0);
@@ -138,12 +162,20 @@ const profiles = [
     { label:'Copy project ID', confirmation:'Project ID copied.' }) }),
   caseFor(profilesRoot, 'edit', profile + '?edit=1', page => expect(fieldOverview(page)).toContainText('Check submissions for missing documents')),
   caseFor(profilesRoot, 'stale-edit', profile + '?edit=1', async page => {
-    await expect(fieldOverview(page)).toContainText('Check submissions for missing documents');
-    await fieldOverview(page).getByRole('listitem').last().click();
-    await fieldOverview(page).press('Control+End');
-    await fieldOverview(page).press('Enter');
-    await fieldOverview(page).press('Enter');
-    await page.keyboard.insertText('Next: pilot the checklist with five suppliers.');
+    const markdown = fieldOverview(page);
+    await expect(markdown).toContainText('Check submissions for missing documents');
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await markdown.evaluate(async (editor) => {
+      const draft = editor.cloneNode(true);
+      if (draft.lastElementChild?.matches('p') && !draft.lastElementChild.textContent.trim()) draft.lastElementChild.remove();
+      const html = draft.innerHTML + '<p><strong>Next:</strong> pilot the checklist with five suppliers.</p>';
+      await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type:'text/html' }) })]);
+    });
+    await markdown.focus();
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.press('ControlOrMeta+V');
+    await expect(markdown.getByRole('listitem')).toHaveCount(3);
+    await expect(markdown.getByText('pilot the checklist with five suppliers.')).toBeVisible();
     sql(`UPDATE progress_projects SET revision = 2 WHERE id = '${intake}';`);
     await page.getByRole('button', { name:'Save project' }).click();
     await expect(page.getByRole('alert')).toContainText('changed while you were editing');

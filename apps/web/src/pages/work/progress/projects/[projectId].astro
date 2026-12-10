@@ -11,6 +11,7 @@ import { expandPath } from '../../../../../../../packages/contracts/src/path.ts'
 import { renderBookMarkdown } from '../../../../../../../packages/knowledge/src/reader-markdown.ts';
 import { csrfForRequest } from '../../../../../../../packages/access/src/browser-sessions.ts';
 import '../../../../../../../packages/ui/src/work/projects.css';
+import '../../../../../../../packages/ui/src/work/project-profile.css';
 import { apiEndpoint } from '../../../../api-client.ts';
 import { projectTeams, readProject, readProjectStrategies, strategyProjectPath } from '../../../../project-client.ts';
 import { loadProgressReports, loadReportEvidenceTitles } from '../../../../progress-client.ts';
@@ -33,7 +34,7 @@ const [strategies, reports, teams] = await Promise.all([
   project && !edit && !archive ? loadProgressReports(Astro.request, Astro.url, { projectId: id, limit: '10' }) : undefined,
   edit ? projectTeams(Astro.request) : [],
 ]);
-const evidenceTitles = reports && await loadReportEvidenceTitles(Astro.request, reports);
+const evidenceTitles = reports && await loadReportEvidenceTitles(Astro.request, reports, { readMeasures: true });
 const firstStrategy = reports?.page?.items[0]?.documentId ?? strategies?.items[0]?.link.strategyId;
 const updatesPath = firstStrategy && strategyProjectPath(firstStrategy, { tab: 'updates', projectId: id });
 const saved = Astro.url.searchParams.get('saved');
@@ -46,11 +47,13 @@ const reportSetup = Astro.url.searchParams.get('reporting') === '1';
 const title = edit ? 'Edit project' : archive ? 'Archive this project?' : project?.title ?? 'Project unavailable';
 const overview = project?.overviewMarkdown ? renderBookMarkdown(project.overviewMarkdown, 'project-overview-').html : undefined;
 ---
-<ProgressLayout {title} editorial {displayName} {capabilities}>
+<ProgressLayout {title} layout="project" review={archive} editorial {displayName} {capabilities}>
   <a slot="before" class="project-back" href={(edit || archive) && project ? project.path : dir}>← {(edit || archive) && project ? project.title : 'Projects'}</a>
   {project && <p class="subtle" slot="summary">{edit ? 'Save a profile for the work your team tracks elsewhere.' : archive ? project.title : project.summary}</p>}
-  {project && !edit && !archive && <a slot="action" class="primary-action editorial-button" href={project.trackerUrl}>Open project tracker <span aria-hidden="true">↗</span></a>}
-  {!project ? <section class="progress-panel"><h2>{status === 503 ? 'The project service is temporarily unavailable' : 'This project is unavailable'}</h2>
+  {project && !edit && !archive && <a slot="action" class="primary-action editorial-button" href={project.trackerUrl}>
+    <span>Open project tracker <span aria-hidden="true">↗</span></span>
+  </a>}
+  {!project ? <section class="progress-panel project-message project-unavailable"><h2>{status === 503 ? 'The project service is temporarily unavailable' : 'This project is unavailable'}</h2>
     <p>Check the address or return to Projects to find a record you can read.</p>
     <a class="primary-action editorial-button" href={dir}>Browse projects</a>
   </section> : edit ? <div class="project-form-slot">
@@ -58,7 +61,7 @@ const overview = project?.overviewMarkdown ? renderBookMarkdown(project.overview
       readEndpoint={expandPath(apiEndpoint('getProject'), { projectId: id })}>
       <p slot="fallback" role="status">Loading project form…</p>
     </ProjectForm>
-  </div> : archive ? <section class="progress-panel"><h2>Before you archive</h2>
+  </div> : archive ? <section class="progress-panel project-message project-archive-review"><h2>Before you archive</h2>
     <ul><li>Reporters lose the ability to attribute new updates to this project.</li>
       <li>Readers can still open its earlier updates and their exact strategy editions.</li></ul>
     <ProjectStateForm client:load {project} endpoint={update} {csrf} />

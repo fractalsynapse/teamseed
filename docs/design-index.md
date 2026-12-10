@@ -1725,6 +1725,8 @@ The employee comparison uses Supplier onboarding v4 in force as of Dec 29. The c
 | Strategy Progress · Empty project filter | [Desktop](project-integration-mockups/work/knowledge/doc_supplier_onboarding/progress/no-project-updates.png) | [Mobile](project-integration-mockups/work/knowledge/doc_supplier_onboarding/progress/no-project-updates-mobile.png) |
 | Strategy Progress · Exact update | [Desktop](project-integration-mockups/work/knowledge/doc_supplier_onboarding/progress/project-update.png) | [Mobile](project-integration-mockups/work/knowledge/doc_supplier_onboarding/progress/project-update-mobile.png) |
 
+The exact update fixture uses an operator so the desktop navigation includes Administration as shown in the reference. The Projects reader and empty project filter fixtures use the scoped reader.
+
 #### projects
 
 **Projects** · `/work/progress/projects` · `participant` / `record_policy`
@@ -1757,7 +1759,7 @@ Create a profile with `createProject`. Use `listTeams` for the optional owning t
 
 **Project** · `/work/progress/projects/{projectId}` · `participant` / `record_policy`
 
-Show the profile, Markdown overview, linked strategies, and reports through `getProject`, `listProjectStrategies`, `listProgressUpdates`, and `getProgressUpdate`. Browser management uses `updateProject` and `listTeams`. Agents use the project detail and relationship tools and the stable project resource. [Profile desktop PNG](project-integration-mockups/work/progress/projects/project_application_intake/index.png) · [Profile mobile PNG](project-integration-mockups/work/progress/projects/project_application_intake/index-mobile.png) · [Profile, roles, and management states](project-integration-review.md#profile-creation-and-management)
+Show the profile, Markdown overview, linked strategies, and reports through `getProject`, `listProjectStrategies`, `listProgressUpdates`, and `getProgressUpdate`. Request `order=link_added` for linked strategies and resolve readable measure evidence titles with `getMeasure`. Browser management uses `updateProject` and `listTeams`. Agents use the project detail and relationship tools and the stable project resource. [Profile desktop PNG](project-integration-mockups/work/progress/projects/project_application_intake/index.png) · [Profile mobile PNG](project-integration-mockups/work/progress/projects/project_application_intake/index-mobile.png) · [Profile, roles, and management states](project-integration-review.md#profile-creation-and-management)
 
 **Project integration mockups**
 
@@ -1774,6 +1776,8 @@ Show the profile, Markdown overview, linked strategies, and reports through `get
 | Project detail · Archived | [Desktop](project-integration-mockups/work/progress/projects/project_application_intake/archived.png) | [Mobile](project-integration-mockups/work/progress/projects/project_application_intake/archived-mobile.png) |
 | Project detail · Restored | [Desktop](project-integration-mockups/work/progress/projects/project_application_intake/restored.png) | [Mobile](project-integration-mockups/work/progress/projects/project_application_intake/restored-mobile.png) |
 | Project detail · Unavailable | [Desktop](project-integration-mockups/work/progress/projects/project_application_intake/unavailable.png) | [Mobile](project-integration-mockups/work/progress/projects/project_application_intake/unavailable-mobile.png) |
+
+The Project detail reader has scoped progress read access in Operations and membership administration authority. The comparison checks the Administration link shown in the desktop reference and requires the profile to stay read-only.
 
 ### Administration pages
 
@@ -2271,8 +2275,8 @@ The [project workflow](workflows.md#link-projects-and-report-their-progress--pro
 | [Progress Overview](#progress) and [Measures](#measures) · Projects navigation | Existing `listMeasures`, `listProgressUpdates`, and `listMeasureStrategyOptions` | Existing progress tools | [Progress navigation states](project-integration-review.md#progress-navigation-and-directory) |
 | Projects under Progress · `/work/progress/projects` | `listProjects` | `teamseed_list_projects` | [Directory, empty, search, and archived states](project-integration-review.md#progress-navigation-and-directory) |
 | New project and optional Markdown overview · `/work/progress/projects/new` | `createProject`, `listTeams`, `getDocument`, `listProjects` | Project creation and MDXEditor are browser surfaces. The contextual return uses the document read and project list. | [Creation and validation states](project-integration-review.md#profile-creation-and-management) |
-| Project profile, rendered overview, reporting, edit, archive, and restore · `/work/progress/projects/{projectId}` | `getProject`, `listProjectStrategies`, `listProgressUpdates`, `getProgressUpdate`, `updateProject`, `listTeams` | `teamseed_get_project` and `teamseed://projects/{projectId}` return the overview Markdown when saved. `teamseed_list_project_strategies` and existing progress reads provide related records. Profile edits are browser operations. | [Profile, reader, and management states](project-integration-review.md#profile-creation-and-management) |
-| [Strategy progress](#strategy-progress) · Projects view | `getDocument`, `getStrategyProgress`, `listProjects`, `getProject`, `createProject`, `saveStrategyProjectLink` | `teamseed_list_projects` with `strategyId`, `teamseed_get_project`. Link mutations are browser operations. | [Strategy and link states](project-integration-review.md#strategy-projects-and-reports) |
+| Project profile, rendered overview, reporting, edit, archive, and restore · `/work/progress/projects/{projectId}` | `getProject`, `listProjectStrategies` with `order=link_added`, `listProgressUpdates`, `getProgressUpdate`, `getMeasure`, `updateProject`, `listTeams` | `teamseed_get_project` and `teamseed://projects/{projectId}` return the overview Markdown when saved. `teamseed_list_project_strategies` and existing progress reads provide related records. Profile edits are browser operations. | [Profile, reader, and management states](project-integration-review.md#profile-creation-and-management) |
+| [Strategy progress](#strategy-progress) · Projects view | `getDocument`, `getStrategyProgress`, `listProjects` with `order=link_added`, `getProject`, `createProject`, `saveStrategyProjectLink` | `teamseed_list_projects` with `strategyId` and optional `order`, `teamseed_get_project`. Link mutations are browser operations. | [Strategy and link states](project-integration-review.md#strategy-projects-and-reports) |
 | Strategy updates and exact project-attributed report | `recordProgressUpdate`, `listProgressUpdates`, `getProgressUpdate` | Optional `projectId` on existing record and list tools. Exact update URI and operation stay stable. | [Strategy reporting states](project-integration-review.md#strategy-projects-and-reports) |
 
 ## Contract gaps and proposed behavior

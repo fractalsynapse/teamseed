@@ -1,25 +1,31 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import { namedChoice, namedChoices } from '../../access/src/named-choices.ts';
-import { checkRevision, conflict, invalid, type Executor, type PageInput } from '../../access/src/membership/records.ts';
+import { checkRevision, conflict, invalid, type Executor } from '../../access/src/membership/records.ts';
 import type { Principal } from '../../access/src/principal.ts';
 import { sitePath } from '../../contracts/src/site.ts';
 import { commitIntent } from '../../runtime/src/idempotency.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 import { availableTeams, getTeam } from '../../workspace/src/teams.ts';
 import { hasProgressAccess, progressBooks, progressStrategy } from './records.ts';
-import { canManageProjects, findProjectLink, lockProject, projectLink, projectReadScope, projectView, readableProjectRows,
-  requireReadableProject, type LinkRow, type LinkState, type ProjectFilter, type ProjectPage, type ProjectRow,
+import { canManageProjects, findProjectLink, lockProject, projectLink, projectLinkOrderKey, projectReadScope, projectView, readableProjectRows,
+  requireReadableProject, type LinkRow, type LinkState, type ProjectFilter, type ProjectOrder, type ProjectPage, type ProjectRow,
   type ProjectState, type StrategyProjectLink } from './project-records.ts';
 
 export async function listProjects(db: Executor, actor: Principal, filter: ProjectFilter, at: Date): Promise<ProjectPage> {
   if (filter.includeHistorical && !filter.strategyId) throw new OperationProblem(400, 'invalid_request', 'Choose a strategy for historical projects.');
+  const chronological = filter.order === 'link_added';
+  if (chronological && (!filter.strategyId || filter.includeHistorical)) {
+    throw new OperationProblem(400, 'invalid_request', 'Link order requires a strategy and current links.');
+  }
   const scope = await projectReadScope(db, actor, at);
   const book = filter.strategyId ? progressStrategy(scope.books, actor, filter.strategyId, 'progress:read') : undefined;
   const page = await namedChoices(db, actor, { ...filter, q: filter.query },
-    ['projects', filter.state ?? 'active', filter.strategyId ?? null, filter.includeHistorical ?? false, actor.grants ?? [], scope.readIds], undefined,
+    ['projects', filter.state ?? 'active', filter.strategyId ?? null, filter.includeHistorical ?? false, actor.grants ?? [], scope.readIds,
+      ...(chronological ? ['link_added'] : [])], undefined,
     async () => (await readableProjectRows(db, actor, scope, at, filter)).map(row =>
-      namedChoice(row.id, row.title, { project: projectView(actor, row), ...(row.link && { link: projectLink(row.link) }) })));
+      namedChoice(row.id, row.title, { project: projectView(actor, row), ...(row.link && { link: projectLink(row.link) }) },
+        chronological ? row.link_added_at ?? '' : undefined)));
   return { ...page, canCreate: canManageProjects(actor), ...(book && { canManageStrategyLinks: actor.kind === 'human' &&
     Boolean(scope.books.effective(book.id)) && hasProgressAccess(actor, book, 'progress:manage') }) };
 }
@@ -31,13 +37,16 @@ export async function getProject(db: Executor, actor: Principal, id: string, at:
 export type ProjectStrategyPage = { items: { title: string; path: string; link: StrategyProjectLink; versionId: string;
   editionNumber: number; teamName?: string }[]; nextCursor: string | null };
 
-export async function listProjectStrategies(db: Executor, actor: Principal, id: string, page: PageInput, at: Date): Promise<ProjectStrategyPage> {
+export async function listProjectStrategies(db: Executor, actor: Principal, id: string, page: ProjectOrder, at: Date): Promise<ProjectStrategyPage> {
   const scope = await projectReadScope(db, actor, at);
   await requireReadableProject(db, actor, id, at, scope);
-  const { rows } = await db.query<LinkRow>(`SELECT * FROM strategy_project_links
+  const { rows } = await db.query<LinkRow & { link_added_at: string | null }>(`
+    SELECT link.*, ${projectLinkOrderKey} FROM strategy_project_links link
     WHERE project_id = $1 AND strategy_id = ANY($2::text[]) AND state = 'linked'`, [id, scope.readIds]);
   const teams = new Map(availableTeams(actor).map(team => [team.id, team.name]));
-  return namedChoices(db, actor, page, ['project-strategies', id, actor.grants ?? [], scope.readIds], undefined, async () => rows.flatMap(row => {
+  const chronological = page.order === 'link_added';
+  return namedChoices(db, actor, page, ['project-strategies', id, actor.grants ?? [], scope.readIds,
+    ...(chronological ? ['link_added'] : [])], undefined, async () => rows.flatMap(row => {
     const edition = scope.books.effective(row.strategy_id);
     if (!edition) return [];
     const team = scope.books.book(row.strategy_id).team_id;
@@ -45,7 +54,7 @@ export async function listProjectStrategies(db: Executor, actor: Principal, id: 
     return [namedChoice(row.strategy_id, edition.content.title, {
       title: edition.content.title, path: sitePath('strategy-progress', { documentId: row.strategy_id }), link: projectLink(row),
       versionId: edition.id, editionNumber: edition.number, ...(teamName && { teamName }),
-    })];
+    }, chronological ? row.link_added_at ?? '' : undefined)];
   }));
 }
 
@@ -160,10 +169,12 @@ export function saveStrategyProjectLink(pool: Pool, actor: Principal, strategyId
       const wording = input.state === 'linked' ? contribution : link?.contribution;
       if (!wording) throw invalid('Describe how the project supports this strategy.');
       const { rows: [row] } = await db.query<LinkRow>(`INSERT INTO strategy_project_links
-        (workspace_id, project_id, strategy_id, contribution, state) VALUES ($1,$2,$3,$4,$5)
+        (workspace_id, project_id, strategy_id, contribution, state, linked_at) VALUES ($1,$2,$3,$4,$5,$6)
         ON CONFLICT (project_id, strategy_id) DO UPDATE SET contribution = EXCLUDED.contribution, state = EXCLUDED.state,
+          linked_at = CASE WHEN strategy_project_links.state = 'unlinked' AND EXCLUDED.state = 'linked'
+            THEN EXCLUDED.linked_at ELSE strategy_project_links.linked_at END,
           revision = strategy_project_links.revision + 1 RETURNING *`,
-      [actor.workspaceId, id, strategyId, wording, input.state]);
+      [actor.workspaceId, id, strategyId, wording, input.state, at]);
       return projectLink(row);
     },
     workEvent: (result) => ({ event: 'project.strategy_link_saved', target: { kind: 'project', id, versionId }, documentId: strategyId, result: result.state }),

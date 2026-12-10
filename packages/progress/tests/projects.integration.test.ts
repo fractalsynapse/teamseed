@@ -19,8 +19,9 @@ test('project links, visibility, reports and lifecycle stay consistent in Postgr
   const now = new Date('2026-12-29T13:15:00Z');
   const input = { title: 'Application intake automation', summary: 'Route complete applications.',
     trackerUrl: 'https://example.invalid/projects/intake', teamId: 'team_operations', overviewMarkdown: '### Scope\n\n- Route intake.' };
-  const link = (strategy: string, project: string, contribution: string) =>
-    saveStrategyProjectLink(pool, actor, strategy, project, { expectedRevision: null, state: 'linked', contribution }, randomUUID(), now);
+  const link = (strategy: string, project: string, contribution: string, sequence = 0) =>
+    saveStrategyProjectLink(pool, actor, strategy, project, { expectedRevision: null, state: 'linked', contribution },
+      randomUUID(), new Date(now.getTime() + sequence));
   try {
     await pool.query('INSERT INTO workspaces (id,name) VALUES ($1,$2)', [workspaceId, 'Integration cooperative']);
     await pool.query('INSERT INTO library_cursor_keys (workspace_id) VALUES ($1)', [workspaceId]);
@@ -54,11 +55,19 @@ test('project links, visibility, reports and lifecycle stay consistent in Postgr
     await assert.rejects(listProjects(pool, actor, { limit: 1, query: 'supplier', cursor: directory.nextCursor }, now), { status: 400 });
 
     const primary = await link(first, project.id, 'Route complete applications to a named reviewer.');
-    await link(first, extra.id, 'Show application status.');
-    await link(second, project.id, 'Validate applications for consistency.');
+    await link(first, extra.id, 'Show application status.', 1);
+    await link(second, project.id, 'Validate applications for consistency.', 2);
     assert.equal((await listProjects(pool, actor, { strategyId: first }, now)).items.length, 2);
     assert.deepEqual((await listProjectStrategies(pool, actor, project.id, {}, now)).items.map(item => item.title),
       ['Membership quality', 'Supplier onboarding']);
+    const chronological = await listProjectStrategies(pool, actor, project.id, { order: 'link_added', limit: 1 }, now);
+    assert.deepEqual(chronological.items.map(item => item.title), ['Supplier onboarding']);
+    assert.ok(chronological.nextCursor);
+    assert.deepEqual((await listProjectStrategies(pool, actor, project.id, { order: 'link_added', limit: 1, cursor: chronological.nextCursor }, now))
+      .items.map(item => item.title), ['Membership quality']);
+    await assert.rejects(listProjectStrategies(pool, actor, project.id, { limit: 1, cursor: chronological.nextCursor }, now), { status: 400 });
+    await assert.rejects(listProjects(pool, actor, { order: 'link_added' }, now), { status: 400 });
+    await assert.rejects(listProjects(pool, actor, { order: 'link_added', strategyId: first, includeHistorical: true }, now), { status: 400 });
     assert.deepEqual((await listProjectStrategies(pool, scoped, project.id, {}, now)).items.map(item => item.title), ['Supplier onboarding']);
     await assert.rejects(getProject(pool, outsider, project.id, now), { status: 404 });
     assert.equal((await getProject(pool, scoped, project.id, now)).canManage, false);
@@ -94,6 +103,14 @@ test('project links, visibility, reports and lifecycle stay consistent in Postgr
       .items.find(item => item.project.id === project.id)?.link, undefined);
     await updateProject(pool, actor, project.id, { expectedRevision: archived.revision, state: 'active' }, randomUUID(), now);
     assert.equal((await getProject(pool, actor, project.id, now)).canReport, true);
+    const relinked = await saveStrategyProjectLink(pool, actor, first, project.id,
+      { expectedRevision: unlinked.revision, state: 'linked', contribution: 'Resume complete application review.' },
+      randomUUID(), new Date(now.getTime() + 3));
+    await saveStrategyProjectLink(pool, actor, first, extra.id,
+      { expectedRevision: 1, state: 'linked', contribution: 'Keep applicants informed.' }, randomUUID(), new Date(now.getTime() + 4));
+    const ordered = { strategyId: first, order: 'link_added' as const };
+    assert.deepEqual((await listProjects(pool, actor, ordered, now)).items.map(item => item.project.id), [extra.id, project.id]);
+    assert.equal((await listProjects(pool, actor, ordered, now)).items[1].link?.revision, relinked.revision);
 
     const events = await pool.query('SELECT event FROM work_events WHERE workspace_id = $1 AND target_id = $2', [workspaceId, project.id]);
     assert(events.rows.some(({ event }) => event === 'project.archived'));

@@ -88,7 +88,7 @@ The same fields open with the project’s saved values, including the overview i
 
 ## Contract review
 
-The maintainer approved contract commit `7c921cc04f3f70cc54bca409b80bf03dcb53f12d`. The [effective lock](contract-lock.json) records the verified contract bytes for version `0.24.0-draft`. [Exact patch](project-integration-contract.patch) · [Implementation plan](project-integration-plan.md)
+The maintainer approved the initial project integration contract in commit `7c921cc04f3f70cc54bca409b80bf03dcb53f12d` and the parity update in `0c45df3686ab29e9a52d4e60c4c74f8186ffd322`. The [effective lock](contract-lock.json) records version `0.24.1-draft`. [Initial patch](project-integration-contract.patch) · [Implementation plan](project-integration-plan.md)
 
 | Surface | Proposed change |
 | --- | --- |
@@ -108,3 +108,28 @@ The maintainer approved contract commit `7c921cc04f3f70cc54bca409b80bf03dcb53f12
 - The single-stack progress audit passed three PostgreSQL tests, two live protocol tests, and 14 Playwright tests. Two existing progress scenarios create records on desktop only. The project journey verifies Markdown editing after a conflicting save, scoped reads, human-only project writes, linking, API/MCP replay, exact citations, archive, and restore in both viewports.
 - The upgrade audit installed migration 056 over `2272e96a04b7c924b20befdf06fa517e3e1a7ada`, verified a project and its Markdown after restart, and restored a pre-migration snapshot. The legacy exact update, public editions, and saved knowledge pack bytes matched through upgrade and restore.
 - The Riverbend audit covers 33 states across six pages. The maintainer approved the shared workspace header and **Public site** label on December 9, 2026. The project PNGs use that header and navigation label. The exact comparison of page bodies remains open in the local audit report.
+- On December 10, 2026, the maintainer retained the checked-in page bodies as the reference. The implementation uses the warmer canvas for the collections and project profiles and the standard canvas for archive and focused strategy reviews. The Strategy updates panel now contains the project filter and exact-update notice. The approved image and contract hashes are unchanged.
+- Run `761157` captured all 66 states with zero interaction failures. The exact comparison failed in all 66 states. The diff contained 8,216,981 changed pixels across the six pages, down from 30,892,067 against the same image hashes before the layout changes. The run records the capture and diff for each state.
+- Panel geometry and text wrapping contributed to the differences. The audit also identified that the project relationships needed link order and that project profiles needed to resolve readable measure evidence. The approved changes below address both contract gaps. [Locked HTTP operations](openapi.yaml)
+- Run `831638` captured all 66 states against those same references. All interaction checks passed, including the strategy adoption link and retention of the rich-text draft after a conflicting edit. The exact gate remained open on all six pages. The comparison found 7,278,224 changed pixels across the six pages. The measured Progress and Measures panel heights are within two pixels of their references in both viewports. All four New project states have the two panel heights within two pixels.
+
+## Approved parity contract changes
+
+Strategy progress and project profiles request `order=link_added` on their relationship lists. The directory and report filter retain title order. Project profiles resolve measure evidence through `getMeasure` under the viewer’s authority and use the saved reference when the title is unavailable. Both MCP list tools accept the same optional order as HTTP. Migration 057 recovers the start of each current link from its audit history when available. [Approved patch](project-integration-parity-contract.patch)
+
+The contract check verifies the approved revision `0c45df3686ab29e9a52d4e60c4c74f8186ffd322` through lock commit `f276933`. The original page-body PNGs remain the comparison references. The live single-stack integration passed the PostgreSQL project lifecycle test and both browser journeys with live HTTP and MCP reads. The separate migration rehearsal verified unchanged link times after a contribution edit and the new time after an unlink and relink.
+
+Strict single-stack run `1199671` captured all 66 states with zero interaction failures. All 66 states remain open on the pixel comparison. The changed-pixel total fell from 7,278,224 to 5,168,114 against the same references. All three desktop Progress and Measures states had the same panel positions and heights as their mockups. The compact Strategy Manage and Review unlink captures still have a shorter page canvas, and the New project forms still differ in editor and panel rendering. The local [gate report](../.teamseed/visual/teamseed-audit-1199671/report.md) identifies each reference, capture, and diff.
+
+### Focused visual acceptance
+
+| Page | Strict single-stack evidence |
+| --- | --- |
+| Progress Overview | Both captures match exactly. [Run 1335271](../.teamseed/visual/teamseed-audit-1335271/report.md) |
+| Measures | All four default and filtered captures match exactly. [Run 1355119](../.teamseed/visual/teamseed-audit-1355119/report.md) |
+| Strategy progress | All 26 interactions pass. Nineteen captures match exactly and seven have a combined 45 changed edge pixels. The exact update comparison uses the operator shown in its reference. [Run 1444501](../.teamseed/visual/teamseed-audit-1444501/report.md) |
+| Projects | All eight interactions pass. Six captures match exactly. The empty and no-results desktop captures each differ by four pixels. [Run 1477909](../.teamseed/visual/teamseed-audit-1477909/report.md) |
+| New project | All four interactions pass. The blank forms differ at rounded edges. The validation references also show a freshly loaded toolbar, while the exercised editor retains Undo and the selected block after typing. [Run 1511112](../.teamseed/visual/teamseed-audit-1511112/report.md) |
+| Project detail | All 22 interactions pass and seven capture states match exactly. The remaining differences are at rounded edges and in the stale-edit toolbar after editing. [Run 1560157](../.teamseed/visual/teamseed-audit-1560157/report.md) |
+
+Combined strict run `1570957` captured all 66 states and passed all interactions. Thirty-eight captures match exactly and 28 remain open. Progress Overview and Measures are closed. The open states include 23 edge differences, four captures with the live editor toolbar after typing, and the compact exact-update filter. Chromium painted that filter's selected label one pixel lower in the combined run. A fresh browser context reproduced the same offset in a focused Strategy run. The original PNGs and contract lock verified against their approved revisions. [Combined gate](../.teamseed/visual/teamseed-audit-1570957/report.md) · [Focused renderer check](../.teamseed/visual/teamseed-audit-1592741/report.md)
