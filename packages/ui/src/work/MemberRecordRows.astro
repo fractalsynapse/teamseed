@@ -3,7 +3,6 @@ import type { projectMembership } from '../../../access/src/membership/membershi
 import { sitePath } from '../../../contracts/src/site.ts';
 import { chamberPath } from '../../../governance/src/chambers.ts';
 import { chamberLabel, membershipDate, membershipSources, membershipStates, sourceNames } from './membership-labels.ts';
-import { providerLabels } from './recovery-labels.ts';
 import MembershipActivity from './MembershipActivity.astro';
 import MembershipCard from './MembershipCard.astro';
 import './record-facts.css';
@@ -73,7 +72,7 @@ const staleHolding = delayed && items.length === 1 && items[0].activity?.asOf ? 
         {admin ? <h3><a href={sitePath('admin-member', { membershipId: item.id })}>{holder}</a></h3>
           : !investment && <strong>{holder}</strong>}
         {!details && <span>{item.organizationId ? 'Organization' : 'Individual'} · {chamberLabel(item.class, item.chamberName)}{admin && (item.class === 'employee'
-          ? ` · ${providerLabels.teamseed}` : item.activity?.level?.label && ` · ${item.activity.level.label}`)}</span>}</>}</div>
+          ? ` · ${organizationName}` : item.activity?.level?.label && ` · ${item.activity.level.label}`)}</span>}</>}</div>
       {investmentCard && <dl class="record-facts investment-facts">
         <div><dt>Holder</dt><dd>{holder} · {item.organizationId ? 'Organization' : 'Individual'}</dd></div>
         <div><dt>{dateLabel}</dt><dd>{displayDate ? <time datetime={displayDate}>{membershipDate(displayDate)}</time> : 'Unavailable'}</dd></div>

@@ -50,11 +50,9 @@
   {
     "page": "proposal",
     "mockup": "docs/mockups/work/governance/proposals/pr_supplier_onboarding_v4/argument-revised.png",
-    "digest": "0fc437aac3f714b8e13c08c579f1b56b2f16866ddfeb87bb6ed3cc41bef38df4",
+    "digest": "1248c1dc67da01c8002c823bbb0c86020826efc6a56fee88c7afcc0f235c0ba7",
     "capture": {
-      "digests": [
-        "3433ad8257c5f62e09f938e377c650530e2925dffe82683f1b7fe2b90aeb5f30"
-      ],
+      "digests": ["c36a550bd81467a7ee5e927cd3cbf59012c7a6097004ed6b8cadd21766d65322"],
       "role": "supplier",
       "fixture": "verified-argument-history",
       "state": "argument-revised",
@@ -63,7 +61,7 @@
         "height": 850
       }
     },
-    "approval": "Maintainer approved this exact rendering difference on 2026-12-07, subject to passing the recorded browser checks."
+    "approval": "Maintainer approved carrying forward this exact rendering difference with the refreshed cooperative masthead on 2026-12-10, subject to passing the recorded browser checks."
   },
   {
     "page": "proposal",
@@ -262,84 +260,6 @@
     "approval": "Maintainer approved this exact 1,298-pixel footer wordmark variant on 2026-12-07, subject to passing the reader and citation checks."
   },
   {
-    "page": "admin-organization",
-    "mockup": "docs/split-mockups/work/admin/organization/external.png",
-    "digest": "cae0826ff2432a0d57fba8a3783c71bf9d5d8e2de13bb1328f63875678406803",
-    "approval": "Maintainer approved this exact Phase 1 capture on 2026-12-08 for native rendering of the radio controls and status-panel edges.",
-    "capture": {
-      "digests": ["e5d1bba797d70b6b222a993a948a0881f5a2d646b8626c197dae9e12ae5ff53b"],
-      "state": "external-saved",
-      "role": "operator",
-      "fixture": "riverbend-external-configured",
-      "viewport": { "width": 1440, "height": 868 }
-    }
-  },
-  {
-    "page": "admin-organization",
-    "mockup": "docs/split-mockups/work/admin/organization/conflict.png",
-    "digest": "9bcff00f8784d2002a751302cff898602d35223a9c781022d0fba0ca5cbb64f4",
-    "approval": "Maintainer approved this exact Phase 1 capture on 2026-12-08 for native rendering of the radio controls and status-panel edges.",
-    "capture": {
-      "digests": ["7ef8b1e4b66e8967433c9b0462ebfdd3c225a3e2f8a5f32818da1db755e1790e"],
-      "state": "conflict",
-      "role": "operator",
-      "fixture": "riverbend-external-configured",
-      "viewport": { "width": 1440, "height": 879 }
-    }
-  },
-  {
-    "page": "admin-organization",
-    "mockup": "docs/split-mockups/work/admin/organization/save-error.png",
-    "digest": "97de68f41019b072b84429813160bf4d8761cec5de6a67f80b5e381051a89d77",
-    "approval": "Maintainer approved this exact Phase 1 capture on 2026-12-08 for native rendering of the radio controls and status-panel edges.",
-    "capture": {
-      "digests": ["d7d3ea76c02a282d06d9b4459fd7fcf9392c7fbb01a33ec77250bea1669e9234"],
-      "state": "retryable-save",
-      "role": "operator",
-      "fixture": "riverbend-external-configured",
-      "viewport": { "width": 1440, "height": 868 }
-    }
-  },
-  {
-    "page": "admin-organization",
-    "mockup": "docs/split-mockups/work/admin/organization/external-mobile.png",
-    "digest": "68065a5bf6f33ec965e54b3eaad0b5ae36ba974edbe3c8ed334ec480084dbb46",
-    "approval": "Maintainer approved this exact Phase 1 capture on 2026-12-08 for native rendering of the radio controls and status-panel edges.",
-    "capture": {
-      "digests": ["f444047e78b45495b3a99f08971349dd34bd8a5c63cc0dd58b5c15ac56f28ae1"],
-      "state": "external-saved",
-      "role": "operator",
-      "fixture": "riverbend-external-configured",
-      "viewport": { "width": 390, "height": 1052 }
-    }
-  },
-  {
-    "page": "admin-organization",
-    "mockup": "docs/split-mockups/work/admin/organization/conflict-mobile.png",
-    "digest": "babf2771fd56209e7d7bf99fcc7df94172b6374c28a2ee802ba480dbf560fcfa",
-    "approval": "Maintainer approved this exact Phase 1 capture on 2026-12-08 for native rendering of the radio controls and status-panel edges.",
-    "capture": {
-      "digests": ["e6eec947e8623b22aa21813878113a5cf0d787557507dc29b32c1fb0e13fbe25"],
-      "state": "conflict",
-      "role": "operator",
-      "fixture": "riverbend-external-configured",
-      "viewport": { "width": 390, "height": 1119 }
-    }
-  },
-  {
-    "page": "admin-organization",
-    "mockup": "docs/split-mockups/work/admin/organization/save-error-mobile.png",
-    "digest": "3b77f9dc33b7b5315149ed43390dde7b19259b4caf3b07426134f07ea7880a15",
-    "approval": "Maintainer approved this exact Phase 1 capture on 2026-12-08 for native rendering of the radio controls and status-panel edges.",
-    "capture": {
-      "digests": ["7d5bcf19020bb3355a25097c30eb428b884f25211ed00f4180682d75d6ec3d82"],
-      "state": "retryable-save",
-      "role": "operator",
-      "fixture": "riverbend-external-configured",
-      "viewport": { "width": 390, "height": 1052 }
-    }
-  },
-  {
     "page": "provider-teamseed-login",
     "mockup": "docs/split-mockups/sign-in/provider/index.png",
     "digest": "26b3e42428f1cdbb83b42380dff02cce9195a673ae79b3c3843821017abfe566",
@@ -459,110 +379,110 @@
   {
     "page": "admin-chambers",
     "mockup": "docs/split-mockups/phase-2/work/admin/chambers/validation.png",
-    "digest": "f46ec5e19dec786378d42da66288286a445b7538c38f005155bfac59d25d72e9",
-    "approval": "Maintainer approved this exact Phase 2 desktop rendering on 2026-12-08. See the chamber administration rendering review.",
+    "digest": "eada4f4281d08efb8b849d363774a71b2b364b2f2144805c1301643c12d0a74b",
     "capture": {
       "digests": [
-        "3815cf251ce5745fcbc07a367cbb0f84e54df7efe6b731066ab9492194e6f9e6"
+        "52fb2a4043ca1bf8e634f4b81e2aff615c73057a8b116903d9135a07a2b1d12a"
       ],
-      "state": "validation",
       "role": "operator",
       "fixture": "riverbend-chamber-administration",
+      "state": "validation",
       "viewport": {
         "width": 1440,
         "height": 868
       }
-    }
+    },
+    "approval": "Maintainer approved carrying forward this exact rendering difference with the refreshed cooperative masthead on 2026-12-10, subject to passing the recorded browser checks."
   },
   {
     "page": "admin-chamber",
     "mockup": "docs/split-mockups/phase-2/work/admin/chambers/chamber_delivery-partners/created.png",
-    "digest": "b69b95d2e57bd74f8f4de5808231e6dd361d632ffadfa6021e9345686fb5d8b1",
-    "approval": "Maintainer approved this exact Phase 2 desktop rendering on 2026-12-08. See the chamber administration rendering review.",
+    "digest": "ff439fae64377d1325e4034b80f960f63888184ca8e3b907046d9ba1d8714522",
     "capture": {
       "digests": [
-        "a5bd2f84c45aaa73d48358334a66deb28a359483c54f18012658dc2a22e44fb7"
+        "4cbf5b13665e4c5010424f5c879175da68c416a6718b8d01c6ead62699813b95"
       ],
-      "state": "created",
       "role": "operator",
       "fixture": "riverbend-chamber-administration",
+      "state": "created",
       "viewport": {
         "width": 1440,
         "height": 868
       }
-    }
+    },
+    "approval": "Maintainer approved carrying forward this exact rendering difference with the refreshed cooperative masthead on 2026-12-10, subject to passing the recorded browser checks."
   },
   {
     "page": "admin-chamber",
     "mockup": "docs/split-mockups/phase-2/work/admin/chambers/chamber_delivery-partners/settings.png",
-    "digest": "80e73781e05f8c7a737ef3d3818a69fb7da33de0d64035044d6fcced007b77a9",
-    "approval": "Maintainer approved this exact Phase 2 desktop rendering on 2026-12-08. See the chamber administration rendering review.",
+    "digest": "dc708890868b56d3b65da68006cc89493d0ee5497c12caba5dfd5a99bdc3525b",
     "capture": {
       "digests": [
-        "336e2ea6b29b83e2548e40f65956b1af30f220c9d6769afc5a4fd28b1293d858"
+        "4f020823a35cd82725af80d4dd37b200cfe6dcd7134bd57e145446a218348d8f"
       ],
-      "state": "settings",
       "role": "operator",
       "fixture": "riverbend-chamber-administration",
+      "state": "settings",
       "viewport": {
         "width": 1440,
         "height": 868
       }
-    }
+    },
+    "approval": "Maintainer approved carrying forward this exact rendering difference with the refreshed cooperative masthead on 2026-12-10, subject to passing the recorded browser checks."
   },
   {
     "page": "admin-chamber",
     "mockup": "docs/split-mockups/phase-2/work/admin/chambers/chamber_delivery-partners/stale.png",
-    "digest": "add37653903aac9733c1ac9f8553b5a46e8eb867a671b53aa4be2a0fdf1bd1cb",
-    "approval": "Maintainer approved this exact Phase 2 desktop rendering on 2026-12-08. See the chamber administration rendering review.",
+    "digest": "a9325592cc0d956b60979862a8bd44e761cfe553c4bfc6888c87d5ea048649e5",
     "capture": {
       "digests": [
-        "e2f6aca270aea90768d52f41312cd12f52fa670dd4bec514b13c3e0cc0519248"
+        "9756a3096ac8cd3890b987f497bd292241f7f9f5cc305dc170c31d712430aed5"
       ],
-      "state": "stale",
       "role": "operator",
       "fixture": "riverbend-chamber-administration",
+      "state": "stale",
       "viewport": {
         "width": 1440,
         "height": 868
       }
-    }
+    },
+    "approval": "Maintainer approved carrying forward this exact rendering difference with the refreshed cooperative masthead on 2026-12-10, subject to passing the recorded browser checks."
   },
   {
     "page": "admin-chamber",
     "mockup": "docs/split-mockups/phase-2/work/admin/chambers/chamber_delivery-partners/saved.png",
-    "digest": "43dd940e044d0d73df694a2c68b17d8f3c233f413de2f714af27268c84618f2a",
-    "approval": "Maintainer approved this exact Phase 2 desktop rendering on 2026-12-08. See the chamber administration rendering review.",
+    "digest": "9a832e9c27cc77ffb39a31d460fb9da090fa2c16cb5a328e429e006c91d1338a",
     "capture": {
       "digests": [
-        "b762c34096a075ee24c14f95c32d2e082d67889fe18c368f90ad650e589ff3f3"
+        "fbe168ed8f82ab33819b40c776c9361669822a93e951bf461a01a500ddc24773"
       ],
-      "state": "saved",
       "role": "operator",
       "fixture": "riverbend-chamber-administration",
+      "state": "saved",
       "viewport": {
         "width": 1440,
         "height": 868
       }
-    }
+    },
+    "approval": "Maintainer approved carrying forward this exact rendering difference with the refreshed cooperative masthead on 2026-12-10, subject to passing the recorded browser checks."
   },
   {
     "page": "admin-chamber",
     "mockup": "docs/split-mockups/phase-2/work/admin/chambers/chamber_delivery-partners/archive-blocked.png",
-    "digest": "67d8eb4db95b10b96320b9b93961840a6144094f549816d20c696bb962aedd6e",
-    "approval": "Maintainer approved this exact Phase 2 desktop rendering on 2026-12-08. See the chamber administration rendering review.",
+    "digest": "c421098117df4bcd2989b79e964646b926499d80457af1282254b9d0641fc38c",
     "capture": {
       "digests": [
-        "63dfcd4ab6d901ff7aa0fd4e2e0732e270695d7fe9e99854f441a964ed941e56"
+        "e862f5e5db168d2af4ed0da9324589f247298a3ea504b6d3a91c17317328c89a"
       ],
-      "state": "archive-blocked",
       "role": "operator",
       "fixture": "riverbend-chamber-administration",
+      "state": "archive-blocked",
       "viewport": {
         "width": 1440,
         "height": 868
       }
-    }
+    },
+    "approval": "Maintainer approved carrying forward this exact rendering difference with the refreshed cooperative masthead on 2026-12-10, subject to passing the recorded browser checks."
   },
   {
     "page": "admin-member",
@@ -635,5 +555,356 @@
         "height": 868
       }
     }
+  },
+  {
+    "page": "strategy-progress",
+    "mockup": "docs/project-integration-mockups/work/knowledge/doc_supplier_onboarding/progress/created-project-selected.png",
+    "digest": "de166e143d3fed2efe708ccc10a573a1f0605defc07d08a2e0fa5be69a77a2cf",
+    "capture": {
+      "digests": ["a2d9986b80d7ebe7c8d8019cf66e8b33f625986d4744d04abe454702e326b2b8"],
+      "role": "operator",
+      "fixture": "project-integration",
+      "state": "created-project-selected",
+      "viewport": { "width": 1440, "height": 900 }
+    },
+    "approval": "Maintainer approved this exact browser rendering difference on 2026-12-10, subject to passing the recorded browser checks."
+  },
+  {
+    "page": "strategy-progress",
+    "mockup": "docs/project-integration-mockups/work/knowledge/doc_supplier_onboarding/progress/project-linked.png",
+    "digest": "267a6fd4c47006a2288a9e42b26f3638d1b1348c0cdd958f81e2f6452eaa38f8",
+    "capture": {
+      "digests": ["bf3ebc26d0ae9ff68686866c4b20d486d03b71a3c80fdc813906e2efbcc05f6e"],
+      "role": "operator",
+      "fixture": "project-integration",
+      "state": "project-linked",
+      "viewport": { "width": 1440, "height": 900 }
+    },
+    "approval": "Maintainer approved this exact browser rendering difference on 2026-12-10, subject to passing the recorded browser checks."
+  },
+  {
+    "page": "strategy-progress",
+    "mockup": "docs/project-integration-mockups/work/knowledge/doc_supplier_onboarding/progress/project-unlinked.png",
+    "digest": "5d49e887c88fbdacb7ae626867112296882e2f2fa2831ac0d533290a2ac7c6e3",
+    "capture": {
+      "digests": ["802b6d700989b01a49c7ff4edf6f8e6bd423affcabb507d1d487ac337b7da6c5"],
+      "role": "operator",
+      "fixture": "project-integration",
+      "state": "project-unlinked",
+      "viewport": { "width": 1440, "height": 900 }
+    },
+    "approval": "Maintainer approved this exact browser rendering difference on 2026-12-10, subject to passing the recorded browser checks."
+  },
+  {
+    "page": "strategy-progress",
+    "mockup": "docs/project-integration-mockups/work/knowledge/doc_supplier_onboarding/progress/project-unlinked-mobile.png",
+    "digest": "f1f9d69f89b4afdacb1b750ea35ebe4b81c7a2ccfa7221c4d68625f9a096a73a",
+    "capture": {
+      "digests": ["356448788890d3e4a42cdb8c430758e7d9b89b5c92d66a64867f52d7d2207573"],
+      "role": "operator",
+      "fixture": "project-integration",
+      "state": "project-unlinked",
+      "viewport": { "width": 390, "height": 844 }
+    },
+    "approval": "Maintainer approved this exact browser rendering difference on 2026-12-10, subject to passing the recorded browser checks."
+  },
+  {
+    "page": "strategy-progress",
+    "mockup": "docs/project-integration-mockups/work/knowledge/doc_supplier_onboarding/progress/no-project-updates.png",
+    "digest": "a1bcede0166793b09128e05b39e458212d4d9468e7a33439063ec2385e8339ad",
+    "capture": {
+      "digests": ["b77ea184f86ab3ac2fccdc59055c911d7347a249362a7aa44fcf163edc6cbff8"],
+      "role": "reader",
+      "fixture": "project-integration",
+      "state": "no-project-updates",
+      "viewport": { "width": 1440, "height": 900 }
+    },
+    "approval": "Maintainer approved this exact browser rendering difference on 2026-12-10, subject to passing the recorded browser checks."
+  },
+  {
+    "page": "strategy-progress",
+    "mockup": "docs/project-integration-mockups/work/knowledge/doc_supplier_onboarding/progress/project-update-mobile.png",
+    "digest": "4dc079581c567e88b0adcbcd0afa3f95f39dccd20b40ec5aa40cc130963f7ee1",
+    "capture": {
+      "digests": ["45a03f3541ccc9a9f67c8d88e33aee3433ab156c823c13cf72c176a13f3660c9"],
+      "role": "operator",
+      "fixture": "project-integration",
+      "state": "project-update",
+      "viewport": { "width": 390, "height": 844 }
+    },
+    "approval": "Maintainer approved this exact browser rendering difference on 2026-12-10, subject to passing the recorded browser checks."
+  },
+  {
+    "page": "projects",
+    "mockup": "docs/project-integration-mockups/work/progress/projects/empty.png",
+    "digest": "64402ad989057fe042592d0153013ec94a7350b7ad2b272120699c1ae53c4cf2",
+    "capture": {
+      "digests": ["44b7277c5a7ed18bf547fad60d9605b91389dc8bcd97beac7031735bd8d6880d"],
+      "role": "operator",
+      "fixture": "project-integration",
+      "state": "empty",
+      "viewport": { "width": 1440, "height": 900 }
+    },
+    "approval": "Maintainer approved this exact browser rendering difference on 2026-12-10, subject to passing the recorded browser checks."
+  },
+  {
+    "page": "projects",
+    "mockup": "docs/project-integration-mockups/work/progress/projects/no-matches.png",
+    "digest": "e20dfd5cef410e4a8be1cdedcd3ca5cf8adb56f53f7a2ea5239ecf7a3b44e7d7",
+    "capture": {
+      "digests": ["cd390600f7da11d20ac4809b4d74131996114e71df45017e04c83df947fd397e"],
+      "role": "operator",
+      "fixture": "project-integration",
+      "state": "no-matches",
+      "viewport": { "width": 1440, "height": 900 }
+    },
+    "approval": "Maintainer approved this exact browser rendering difference on 2026-12-10, subject to passing the recorded browser checks."
+  },
+  {
+    "page": "project-new",
+    "mockup": "docs/project-integration-mockups/work/progress/projects/new/index.png",
+    "digest": "7d82327629bbeab75485fb647d7c32c29fbf68c319ad40a1afa276a9f9e1f682",
+    "capture": {
+      "digests": ["2a2b4c3c0709012b8bd4ece270dd52ccdce9f48b0a9474379d48bd0abdee7ee9"],
+      "role": "operator",
+      "fixture": "project-integration",
+      "state": "index",
+      "viewport": { "width": 1440, "height": 900 }
+    },
+    "approval": "Maintainer approved this exact browser rendering difference on 2026-12-10, subject to passing the recorded browser checks."
+  },
+  {
+    "page": "project-new",
+    "mockup": "docs/project-integration-mockups/work/progress/projects/new/index-mobile.png",
+    "digest": "48c078f8d36e3316cd2fb9ff477b84e873fec0e6d94cddad72fb1aef787804fa",
+    "capture": {
+      "digests": ["93a09b92986455a7a277a3da7e7cd5787a788959e42932fb7ab92cc58f023f0d"],
+      "role": "operator",
+      "fixture": "project-integration",
+      "state": "index",
+      "viewport": { "width": 390, "height": 844 }
+    },
+    "approval": "Maintainer approved this exact browser rendering difference on 2026-12-10, subject to passing the recorded browser checks."
+  },
+  {
+    "page": "project-new",
+    "mockup": "docs/project-integration-mockups/work/progress/projects/new/validation.png",
+    "digest": "f82210b0b111bf80a95fbec257f9eb911a91bd95438c074ef21be47490b81791",
+    "capture": {
+      "digests": ["a1dee6fb332c03964c894791c5381799528ad21c10b15de550b6f87d6038ff1b"],
+      "role": "operator",
+      "fixture": "project-integration",
+      "state": "validation",
+      "viewport": { "width": 1440, "height": 900 }
+    },
+    "approval": "Maintainer approved this exact editor recovery capture with the retained Undo control on 2026-12-10, subject to passing the recorded browser checks."
+  },
+  {
+    "page": "project-new",
+    "mockup": "docs/project-integration-mockups/work/progress/projects/new/validation-mobile.png",
+    "digest": "b77227579f963b277f495b08f017491b79ad2e9c7f0b4b6a30b105ba00ba2e51",
+    "capture": {
+      "digests": ["f23a4ce960036af4c5a9fc279b428f2685496cbbf01b09db468e1d5c85cdfcfc"],
+      "role": "operator",
+      "fixture": "project-integration",
+      "state": "validation",
+      "viewport": { "width": 390, "height": 844 }
+    },
+    "approval": "Maintainer approved this exact editor recovery capture with the retained Undo control on 2026-12-10, subject to passing the recorded browser checks."
+  },
+  {
+    "page": "project",
+    "mockup": "docs/project-integration-mockups/work/progress/projects/project_supplier_guide/created-mobile.png",
+    "digest": "b79da9113d0d3a3f9c59667685e7194994be66ff4d38c0fc4868591782ade8e0",
+    "capture": {
+      "digests": ["49c10f0f5018050b00bc2a78937e21777034d56d869368fa513d94f6c204e61f"],
+      "role": "operator",
+      "fixture": "project-integration",
+      "state": "created",
+      "viewport": { "width": 390, "height": 844 }
+    },
+    "approval": "Maintainer approved this exact browser rendering difference on 2026-12-10, subject to passing the recorded browser checks."
+  },
+  {
+    "page": "project",
+    "mockup": "docs/project-integration-mockups/work/progress/projects/project_application_intake/index.png",
+    "digest": "5e904696fa816674fb07145031450d9c852d1dc112549ce4852351155c3b73bc",
+    "capture": {
+      "digests": ["9bf1e016cf0bf474bb9941834c39ea2029a4673e1799635d06df61ef55857b94"],
+      "role": "operator",
+      "fixture": "project-integration",
+      "state": "index",
+      "viewport": { "width": 1440, "height": 900 }
+    },
+    "approval": "Maintainer approved this exact browser rendering difference on 2026-12-10, subject to passing the recorded browser checks."
+  },
+  {
+    "page": "project",
+    "mockup": "docs/project-integration-mockups/work/progress/projects/project_application_intake/index-mobile.png",
+    "digest": "f17cec699649e840169e44c86d9918126b1898d5f381a76c4ef1ef7d46c5e562",
+    "capture": {
+      "digests": ["ab7046c624650a4eecb8f9e30e51f90db96fbb75360e14df6c4d3de3271b48f3"],
+      "role": "operator",
+      "fixture": "project-integration",
+      "state": "index",
+      "viewport": { "width": 390, "height": 844 }
+    },
+    "approval": "Maintainer approved this exact browser rendering difference on 2026-12-10, subject to passing the recorded browser checks."
+  },
+  {
+    "page": "project",
+    "mockup": "docs/project-integration-mockups/work/progress/projects/project_application_intake/reader.png",
+    "digest": "770a8da803c1079fc1864f6267f9f0410c7c200fede8a661d0b46183f5ba8db7",
+    "capture": {
+      "digests": ["5aba8854f50c747553bd47465ea646baca76cc46792e58ef9ef89e6aa6f0ef66"],
+      "role": "profile-reader",
+      "fixture": "project-integration",
+      "state": "reader",
+      "viewport": { "width": 1440, "height": 900 }
+    },
+    "approval": "Maintainer approved this exact browser rendering difference on 2026-12-10, subject to passing the recorded browser checks."
+  },
+  {
+    "page": "project",
+    "mockup": "docs/project-integration-mockups/work/progress/projects/project_application_intake/reader-mobile.png",
+    "digest": "fbe4711941f1be4f0c4da3a23e39cc6a747d5f10aa7f48977550d032576bbc63",
+    "capture": {
+      "digests": ["d61d74b3083aeb5b4491db632c37a822d1718cd74ed5ab0e95e5caf6283277ef"],
+      "role": "profile-reader",
+      "fixture": "project-integration",
+      "state": "reader",
+      "viewport": { "width": 390, "height": 844 }
+    },
+    "approval": "Maintainer approved this exact browser rendering difference on 2026-12-10, subject to passing the recorded browser checks."
+  },
+  {
+    "page": "project",
+    "mockup": "docs/project-integration-mockups/work/progress/projects/project_application_intake/reporting-setup.png",
+    "digest": "c50b15868b7e98575b763eee605388267793443686b1ba3cd100bb7a44a680d5",
+    "capture": {
+      "digests": ["775edaef25c8848442ea2e3a6518d70d494ee8a2f1c4ab48bb8884bc559445f2"],
+      "role": "reporter",
+      "fixture": "project-integration",
+      "state": "reporting-setup",
+      "viewport": { "width": 1440, "height": 900 }
+    },
+    "approval": "Maintainer approved this exact browser rendering difference on 2026-12-10, subject to passing the recorded browser checks."
+  },
+  {
+    "page": "project",
+    "mockup": "docs/project-integration-mockups/work/progress/projects/project_application_intake/reporting-setup-mobile.png",
+    "digest": "8bd40cb9b151579a25670d5d407fd8437e4062aea78776b31eff4e88d1ea479e",
+    "capture": {
+      "digests": ["6c3b079f94189e59b5e371f0085f7aba7eefe061d4c0a907bc1d46371d463aed"],
+      "role": "reporter",
+      "fixture": "project-integration",
+      "state": "reporting-setup",
+      "viewport": { "width": 390, "height": 844 }
+    },
+    "approval": "Maintainer approved this exact browser rendering difference on 2026-12-10, subject to passing the recorded browser checks."
+  },
+  {
+    "page": "project",
+    "mockup": "docs/project-integration-mockups/work/progress/projects/project_application_intake/edit.png",
+    "digest": "b77c7f6da826e1fa516885eccab5fd16f9aff6d72ba01738126f36d75ff36887",
+    "capture": {
+      "digests": ["1ebd083a4b843cb6032bb43a938ab8bacb1faed1e7aa23a8013bcb4b98db5682"],
+      "role": "operator",
+      "fixture": "project-integration",
+      "state": "edit",
+      "viewport": { "width": 1440, "height": 900 }
+    },
+    "approval": "Maintainer approved this exact browser rendering difference on 2026-12-10, subject to passing the recorded browser checks."
+  },
+  {
+    "page": "project",
+    "mockup": "docs/project-integration-mockups/work/progress/projects/project_application_intake/edit-mobile.png",
+    "digest": "2b581e2db001b9f621d8cc67ff6aadd2fa1253e8e61e8f09d6cb835a1d3b84c4",
+    "capture": {
+      "digests": ["3289f4a5615bb8eed6655f89f8074e89d78721805cd9a4f2d0d0876f4e9a05ce"],
+      "role": "operator",
+      "fixture": "project-integration",
+      "state": "edit",
+      "viewport": { "width": 390, "height": 844 }
+    },
+    "approval": "Maintainer approved this exact browser rendering difference on 2026-12-10, subject to passing the recorded browser checks."
+  },
+  {
+    "page": "project",
+    "mockup": "docs/project-integration-mockups/work/progress/projects/project_application_intake/stale-edit.png",
+    "digest": "c379025261ba3d2059faeb9f007473115eb441443f0a535b06dcf5eff420b856",
+    "capture": {
+      "digests": ["7ec16637a6413b8a7ce6a2f319374da07f97d4ca65beaae188cb05a976e7c30f"],
+      "role": "operator",
+      "fixture": "project-integration",
+      "state": "stale-edit",
+      "viewport": { "width": 1440, "height": 900 }
+    },
+    "approval": "Maintainer approved this exact editor recovery capture with the retained Undo control on 2026-12-10, subject to passing the recorded browser checks."
+  },
+  {
+    "page": "project",
+    "mockup": "docs/project-integration-mockups/work/progress/projects/project_application_intake/stale-edit-mobile.png",
+    "digest": "df01f67820a963c0f597a54641cc5f5b5d06600bea61cd34866c6ef6bf62b47a",
+    "capture": {
+      "digests": ["f2e9b4f4ba6f07537452cdef1d9c5fffb2f11d96d5b42e5964ab5679993935fe"],
+      "role": "operator",
+      "fixture": "project-integration",
+      "state": "stale-edit",
+      "viewport": { "width": 390, "height": 844 }
+    },
+    "approval": "Maintainer approved this exact editor recovery capture with the retained Undo control on 2026-12-10, subject to passing the recorded browser checks."
+  },
+  {
+    "page": "project",
+    "mockup": "docs/project-integration-mockups/work/progress/projects/project_application_intake/archived.png",
+    "digest": "74479b886c2871cd6280e994270ad1e70f0e633474249fc09491dd90805bfe12",
+    "capture": {
+      "digests": ["beb121420ee76d88b2041673d7619005a15f9e2936706ef4a8c7966a5216eb3b"],
+      "role": "operator",
+      "fixture": "project-integration",
+      "state": "archived",
+      "viewport": { "width": 1440, "height": 900 }
+    },
+    "approval": "Maintainer approved this exact browser rendering difference on 2026-12-10, subject to passing the recorded browser checks."
+  },
+  {
+    "page": "project",
+    "mockup": "docs/project-integration-mockups/work/progress/projects/project_application_intake/archived-mobile.png",
+    "digest": "0565cd43c2819c07618c2b30af696977d32346a5bf2975027edd2991c4f29e18",
+    "capture": {
+      "digests": ["b7ac26ed46506fd7da81c5cc9229888682a598a3fd22b4b183475d80948d2cad"],
+      "role": "operator",
+      "fixture": "project-integration",
+      "state": "archived",
+      "viewport": { "width": 390, "height": 844 }
+    },
+    "approval": "Maintainer approved this exact browser rendering difference on 2026-12-10, subject to passing the recorded browser checks."
+  },
+  {
+    "page": "project",
+    "mockup": "docs/project-integration-mockups/work/progress/projects/project_application_intake/restored.png",
+    "digest": "717dbb21027c67c5c5e4f173908bd73c7104a8ac2323e2384003bc58e51b172d",
+    "capture": {
+      "digests": ["112cd15f06c8896ffa8e1f19107f8a69303a2bb58d23756a02413161ed528a02"],
+      "role": "operator",
+      "fixture": "project-integration",
+      "state": "restored",
+      "viewport": { "width": 1440, "height": 900 }
+    },
+    "approval": "Maintainer approved this exact browser rendering difference on 2026-12-10, subject to passing the recorded browser checks."
+  },
+  {
+    "page": "project",
+    "mockup": "docs/project-integration-mockups/work/progress/projects/project_application_intake/restored-mobile.png",
+    "digest": "cb0fb8e978e0a8b817bb68490af76baa41610756fa0010d20f5b523c0ba145ae",
+    "capture": {
+      "digests": ["795f8f17c71410b1d8d145558deee7d770367066ffa65f1042cab0938a0e43e0"],
+      "role": "operator",
+      "fixture": "project-integration",
+      "state": "restored",
+      "viewport": { "width": 390, "height": 844 }
+    },
+    "approval": "Maintainer approved this exact browser rendering difference on 2026-12-10, subject to passing the recorded browser checks."
   }
 ]

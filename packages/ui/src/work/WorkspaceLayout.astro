@@ -102,6 +102,8 @@ const administrative = !limited && capabilities.some((ability) => ability.endsWi
   .work-header, .workspace { font-size: 15px; line-height: 1.55; }
   .work-header { display: flex; gap: 16px; align-items: center; min-height: 64px; padding: 0 27px; background: var(--surface); border-bottom: 1px solid var(--divider); }
   .workspace-brand, .work-utilities { display: flex; align-items: center; gap: 15px; }
+  /* Keep the wordmark blend within its own surface so it does not affect workspace text. */
+  .workspace-brand { min-width: 0; isolation: isolate; background: var(--surface); }
   .work-utilities { margin-left: auto; }
   .work-utilities a { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; color: var(--text); font-size: 14px; text-decoration: none; }
   .member, .notice-count { display: inline-grid; place-items: center; border-radius: 50%; background: var(--positive-tint); color: var(--primary); min-width: 31px; height: 31px; font-size: 12px; font-weight: 700; }
@@ -131,7 +133,7 @@ const administrative = !limited && capabilities.some((ability) => ability.endsWi
   }
   @media (max-width: 760px) {
     .workspace { display: block; }
-    .work-header { display: grid; grid-template-columns: auto 1fr; padding: 0 15px; gap: 0 12px; }
+    .work-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding: 0 15px; gap: 0 12px; }
     .workspace-brand { grid-column: 1; grid-row: 1; }
     .work-utilities { grid-column: 2; grid-row: 1; justify-content: end; gap: 8px; }
     .work-controls { display: grid; grid-column: 1 / -1; grid-template-columns: 1fr auto; align-items: center; }

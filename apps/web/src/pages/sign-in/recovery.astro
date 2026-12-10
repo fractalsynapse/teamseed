@@ -6,7 +6,7 @@ import type { WebLocals } from '../../server.ts';
 const resume = Astro.url.searchParams.get('continue');
 const linked = Astro.url.searchParams.get('linked') === '1';
 const continuation = resume ? { continue: resume } : {};
-const { teamseedPasswordReset, publicProfile } = Astro.locals as WebLocals;
+const { teamseedPasswordReset, publicProfile, signInBrokerLabels } = Astro.locals as WebLocals;
 const externalOptions = publicProfile.signInOptions?.filter(choice => choice.provider !== 'teamseed') ?? [];
 const generic = externalOptions.length === 0 && !publicProfile.websiteLinks?.accountAccessPath;
 const signIn = sitePath('sign-in');
@@ -37,10 +37,15 @@ Astro.response.headers.set('Cache-Control', 'private, no-store');
       <a class="primary-action" href={recoverTeamseed}>Recover a Teamseed account <span aria-hidden="true">→</span></a>
       <p>Get a reset link for your Teamseed sign-in.</p>
     </div>
-    {externalOptions.map(({ provider, label, helpText }) => <div class="auth-option">
-      <a href={path(provider)} class="secondary-action">{label} <span aria-hidden="true">→</span></a>
-      {helpText && <p>{helpText}</p>}
-    </div>)}
+    {externalOptions.map(({ provider, label, helpText }) => {
+      const name = signInBrokerLabels?.get(provider);
+      const recoveryLabel = name ? `Go to ${name} recovery` : label;
+      const recoveryHelp = name ? `Manage your ${name} sign-in with ${name}.` : helpText;
+      return <div class="auth-option">
+        <a href={path(provider)} class="secondary-action">{recoveryLabel} <span aria-hidden="true">→</span></a>
+        {recoveryHelp && <p>{recoveryHelp}</p>}
+      </div>;
+    })}
   </div>
   <div class="auth-support"><a class="editorial-action" href={recoveryPath(new URLSearchParams({ ...continuation, linked: '1' }))}>Recover a linked account</a></div>
   </>}

@@ -38,7 +38,10 @@ services:
       retries: 30
 
   identity:
-    image: quay.io/keycloak/keycloak:26.7.2@sha256:9d1f1b2b7261ff53c66cb1092dfcdc34a5fb77e81f9e6a6e75b8b6a795de8067
+    image: teamseed-keycloak:local
+    build:
+      context: .
+      dockerfile: config/keycloak/Dockerfile
     mem_limit: 2g
     memswap_limit: 2g
     command: [start-dev, --import-realm]
@@ -66,7 +69,6 @@ services:
       - '127.0.0.1:${TEAMSEED_IDENTITY_PORT:-18081}:8080'
     volumes:
       - ./config/keycloak/neutral-realm.json:/opt/keycloak/data/import/teamseed-realm.json:ro
-      - ./config/keycloak/themes/teamseed:/opt/keycloak/themes/teamseed:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -113,7 +115,7 @@ services:
       identity:
         condition: service_healthy
     healthcheck:
-      test: [CMD, node, -e, "fetch('http://127.0.0.1:4321/readyz').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      test: [CMD, node, scripts/check-readiness.ts, "http://127.0.0.1:4321"]
       interval: 2s
       timeout: 3s
       retries: 30

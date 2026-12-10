@@ -6,6 +6,7 @@ import { unavailableRecord } from '../../runtime/src/problem.ts';
 import { createMeasure, getMeasure, listMeasureStrategyOptions, listMeasures } from './measures.ts';
 import { getObservation, listObservations, recordObservation } from './observations.ts';
 import { getProgressUpdate, listProgressUpdates, recordProgressUpdate } from './updates.ts';
+import { createProject, getProject, listProjects, listProjectStrategies, saveStrategyProjectLink, updateProject } from './projects.ts';
 
 export const progressPlugin = {
   inject: ['teamseedOperations', 'teamseedPool'],
@@ -33,5 +34,14 @@ export const progressPlugin = {
     register('recordProgressUpdate', ({ body, path }, actor, key, channel) =>
       recordProgressUpdate(pool, actor, String(path.documentId), body as Parameters<typeof recordProgressUpdate>[3], key,
         now(), channel));
+    register('listProjects', ({ query }, actor) => listProjects(pool, actor, query, now()));
+    register('getProject', ({ path }, actor) => getProject(pool, actor, String(path.projectId), now()));
+    register('listProjectStrategies', ({ path, query }, actor) => listProjectStrategies(pool, actor, String(path.projectId), query, now()));
+    register('createProject', ({ body }, actor, key) =>
+      createProject(pool, actor, body as Parameters<typeof createProject>[2], key));
+    register('updateProject', ({ path, body }, actor, key) =>
+      updateProject(pool, actor, String(path.projectId), body as Parameters<typeof updateProject>[3], key, now()));
+    register('saveStrategyProjectLink', ({ path, body }, actor, key) =>
+      saveStrategyProjectLink(pool, actor, String(path.strategyId), String(path.projectId), body as Parameters<typeof saveStrategyProjectLink>[4], key, now()));
   },
 };

@@ -19,16 +19,36 @@ async function neutralAuditIdentity() {
 }
 
 export async function provisionNeutralMcpToken() {
-  const { headers } = await neutralAuditIdentity();
+  const { isolated, headers } = await neutralAuditIdentity();
   const clientId = 'teamseed-sponsored-mcp', secret = randomUUID();
-  const created = await fetch(new URL('/admin/realms/teamseed/clients', issuer), { method: 'POST', headers, body: JSON.stringify({
+  const clients = new URL('/admin/realms/teamseed/clients', issuer);
+  const created = await fetch(clients, { method: 'POST', headers, body: JSON.stringify({
     clientId, secret, publicClient: false, standardFlowEnabled: false, directAccessGrantsEnabled: false, serviceAccountsEnabled: true,
+    attributes: { teamseedAuditProject: isolated },
     protocolMappers: [{ name: 'Audit MCP audience', protocol: 'openid-connect', protocolMapper: 'oidc-audience-mapper', config: {
       'included.custom.audience': endpoint.href, 'access.token.claim': 'true', 'id.token.claim': 'false',
     } }],
   }) });
-  assert.equal(created.status, 201);
-  return clientCredentialsToken(issuer, clientId, secret);
+  if (created.status !== 409) {
+    assert.equal(created.status, 201);
+    return clientCredentialsToken(issuer, clientId, secret);
+  }
+
+  // Keycloak stays up when the runner restores Teamseed's database between pages.
+  const lookup = new URL(clients);
+  lookup.searchParams.set('clientId', clientId);
+  const existing = await fetch(lookup, { headers });
+  assert.equal(existing.status, 200);
+  const matching = (await existing.json()).filter((client: { clientId: string }) => client.clientId === clientId);
+  assert.equal(matching.length, 1);
+  const [client] = matching;
+  assert.equal(client.attributes?.teamseedAuditProject, isolated);
+  assert.match(client.id, /^[a-f0-9-]{36}$/i);
+  const credential = await fetch(new URL(`${clients.pathname}/${client.id}/client-secret`, issuer), { headers });
+  assert.equal(credential.status, 200);
+  const { value } = await credential.json();
+  assert.ok(typeof value === 'string' && value.length > 0);
+  return clientCredentialsToken(issuer, clientId, value);
 }
 
 export async function provisionNeutralParticipant({ firstName, lastName, operator = false, verifiedEmail }: {

@@ -1,5 +1,6 @@
 ---
 import { NamedPicker } from '../../../../../../packages/ui/src/work/NamedPicker.tsx';
+import { agentPermissions } from '../../../../../../packages/ui/src/work/agent-permissions.ts';
 import { selectedOption } from '../../../named-picker.ts';
 import WorkspaceLayout from '../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
 import { RecordCommand } from '../../../../../../packages/ui/src/work/RecordCommand';
@@ -42,6 +43,7 @@ const fields = {
   'search:read': 'Search', 'knowledge:export': 'Export knowledge', 'membership:admin': 'Administer memberships',
   'authority:admin': 'Administer authority', 'identity:admin': 'Manage identity connections',
   'proposals:read_review': 'Read proposal reviews', 'proposals:review': 'Review proposals', 'publication:manage': 'Manage publications',
+  'progress:manage': 'Manage projects and measures',
 };
 const queryPath = (state: Record<string, string> = {}) => {
   const params = new URLSearchParams({ ...Object.fromEntries(query), ...state });
@@ -51,7 +53,8 @@ const adding = Astro.url.searchParams.get('add') === '1';
 const grantToRevoke = grants.items.find((grant) =>
   grant.id === Astro.url.searchParams.get('revoke') && grant.state === 'active');
 const editing = adding || Boolean(grantToRevoke);
-const labelFor = (capability: string) => fields[capability as keyof typeof fields] ?? capability;
+const labelFor = (capability: string) => fields[capability as keyof typeof fields]
+  ?? agentPermissions.find(({ id }) => id === capability)?.label ?? capability;
 const grantLabels = (capabilities: string[]) => {
   const combinedReview = capabilities.includes('proposals:read_review') && capabilities.includes('proposals:review');
   return capabilities.flatMap((capability) => combinedReview && capability === 'proposals:read_review' ? ['Read and review proposals']

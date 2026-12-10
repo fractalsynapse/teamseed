@@ -22,14 +22,22 @@ export async function loadStrategyMeasures(request: Request, strategyId: string,
   }
 }
 
-export async function loadReportEvidenceTitles(request: Request, reports: Awaited<ReturnType<typeof loadProgressReports>>) {
+export async function loadReportEvidenceTitles(request: Request, reports: Awaited<ReturnType<typeof loadProgressReports>>,
+  { readMeasures = false } = {}) {
   const evidence = [...(reports.page?.items ?? []), ...(reports.cited ? [reports.cited] : [])].flatMap((report) => report.evidence);
   const versions = new Map(evidence.flatMap(({ type, id, versionId }) => type === 'document' && versionId ? [[versionId, id]] : []));
-  return Object.fromEntries(await Promise.all([...versions].map(async ([versionId, documentId]) => {
+  const measureIds = new Set(readMeasures ? evidence.filter(({ type }) => type === 'measure').map(({ id }) => id) : []);
+  const documentTitles = [...versions].map(async ([versionId, documentId]) => {
     const response = await fetchOperation(request, 'getDocument', { documentId }, new URLSearchParams({ versionId }));
     const detail = response.ok ? await response.json() as { selectedVersion: { title: string } | null } : undefined;
-    return [versionId, detail?.selectedVersion?.title];
-  })));
+    return [versionId, detail?.selectedVersion?.title] as const;
+  });
+  const measureTitles = [...measureIds].map(async (measureId) => {
+    const response = await fetchOperation(request, 'getMeasure', { measureId });
+    const measure: Measure | undefined = response.ok ? await response.json() : undefined;
+    return [measureId, measure?.title] as const;
+  });
+  return Object.fromEntries(await Promise.all([...documentTitles, ...measureTitles]));
 }
 
 export async function loadMeasureCollection(request: Request, url: URL, section: 'progress' | 'measures') {
@@ -53,7 +61,8 @@ export async function loadExactObservation(request: Request, measureId: string, 
   return response.ok ? await response.json() as Observation : undefined;
 }
 
-export async function loadProgressReports(request: Request, url: URL, filter: { documentId?: string; versionId?: string; limit?: string } = {}) {
+export async function loadProgressReports(request: Request, url: URL,
+  filter: { documentId?: string; versionId?: string; projectId?: string; limit?: string } = {}) {
   const cursor = url.searchParams.get('updatesCursor');
   const updateId = filter.documentId ? url.searchParams.get('updateId') : null;
   const query = new URLSearchParams({ ...filter, ...(cursor ? { cursor } : {}) });
@@ -63,6 +72,7 @@ export async function loadProgressReports(request: Request, url: URL, filter: { 
   ]);
   const page: ProgressPage<ProgressUpdate> | undefined = list.ok ? await list.json() : undefined;
   const report: ProgressUpdate | undefined = exact?.ok ? await exact.json() : undefined;
-  const cited = report && (!filter.versionId || report.versionId === filter.versionId) ? report : undefined;
+  const cited = report && (!filter.versionId || report.versionId === filter.versionId) &&
+    (!filter.projectId || report.sourceProject?.projectId === filter.projectId) ? report : undefined;
   return { page, cited, missingCitation: Boolean(updateId && !cited) };
 }

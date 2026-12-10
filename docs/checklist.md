@@ -77,6 +77,16 @@ The split uses Teamseed’s original checkout and the separate Fractal Synapse w
 
 This checklist follows the repository split plan. The original implementation milestones below remain the audit trail for the combined release.
 
+## Project integration
+
+- [x] Lock the approved sitemap, OpenAPI, and MCP revision and verify the recorded hashes.
+- [x] Implement project profiles, Markdown editing, the strategy linking workflow, and exact report attribution.
+- [x] Verify the additive migration, restart with project data, and restore an installation snapshot from the preceding release.
+- [ ] Close exact wide and compact visual acceptance on the six affected pages.
+- [ ] Prepare the verified change for staging review.
+
+[Project integration plan](project-integration-plan.md) · [State matrix and reviewed contracts](project-integration-review.md)
+
 ## Resume here
 
 | Field | Current state |

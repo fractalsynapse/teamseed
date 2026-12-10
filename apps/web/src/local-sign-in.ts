@@ -46,10 +46,11 @@ export const localSignInGateway = {
       await revokeFoundingProof(ctx.teamseedPool, ctx.teamseedInstallation.workspaceId, c.req.raw);
       setCookie(c, setupCookie, '', { ...cookies, maxAge: 0 });
     }
-    function providerRecovery(destination?: string) {
+    function providerRecovery(destination?: string, provider?: IdentityProvider) {
       const query = new URLSearchParams({ issue: 'provider' });
       const resume = safeResume(destination, config.origin);
       if (resume !== sitePath('workspace')) query.set('continue', resume);
+      if (provider && Object.hasOwn(config.brokers, provider)) query.set('unavailable', provider);
       return `${signInPath}?${query}`;
     }
 
@@ -96,7 +97,7 @@ export const localSignInGateway = {
 
     app.get(signInPath, async (c) => {
       const provider = c.req.query('provider');
-      if (provider !== 'teamseed' && (!provider || !Object.hasOwn(config.brokers, provider))) return c.redirect(`${signInPath}?issue=provider`);
+      if (provider !== 'teamseed' && (!provider || !Object.hasOwn(config.brokers, provider))) return c.redirect(providerRecovery(c.req.query('continue')));
       if (await ctx.teamseedInstallation.setupRequired()) {
         const destination = sitePath('founding-setup');
         if (provider !== 'teamseed') return c.redirect(`${destination}?verification=required`, 303);
@@ -120,7 +121,7 @@ export const localSignInGateway = {
             linkParticipantId: linkSession.participantId, linkSessionProof: linkSession.csrfToken, ...configuration });
         } catch { return c.redirect(`${adminIdentityPath}?test=unavailable`); }
       }
-      if (provider !== 'teamseed' && !await brokerAvailable(ctx.teamseedPool, config, provider)) return c.redirect(providerRecovery(c.req.query('continue')));
+      if (provider !== 'teamseed' && !await brokerAvailable(ctx.teamseedPool, config, provider)) return c.redirect(providerRecovery(c.req.query('continue'), provider));
       const link = requestedLink && linkSession ? await consumeLinkIntent(ctx.teamseedPool, {
         id: requestedLink, participantId: linkSession.participantId, provider, sessionProof: linkSession.csrfToken,
       }) : undefined;
@@ -182,7 +183,7 @@ export const localSignInGateway = {
           if (result.searchParams.has('tab') || result.searchParams.has('view')) result.searchParams.set('tested', intent.connectionCheckId);
           return c.redirect(result.pathname + result.search, 303);
         }
-        if (intent.provider !== 'teamseed' && !await brokerAvailable(ctx.teamseedPool, config, intent.provider)) return c.redirect(providerRecovery(intent.destination), 303);
+        if (intent.provider !== 'teamseed' && !await brokerAvailable(ctx.teamseedPool, config, intent.provider)) return c.redirect(providerRecovery(intent.destination, intent.provider), 303);
         if (intent.recoveryId && current) {
           const actor = await ctx.teamseedPrincipals.api(c.req.raw);
           const now = new Date();

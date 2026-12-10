@@ -8,7 +8,7 @@ import { sandboxMcpClient, sponsoredToken } from '../live-clients.ts';
 import { signIn } from './sign-in.ts';
 import { captureHome } from './capture-home.ts';
 import { withProfileNames } from '../../visual/profile-names.ts';
-import { formerRepresentative } from '../../visual/scenarios/former-representative.mjs';
+import { formerRepresentative } from '../../visual/scenarios/former-representative.mts';
 
 if (process.env.TEAMSEED_CAPTURE_AFFILIATION === '1') {
   test.use({ channel: 'chromium', launchOptions: { args: ['--hide-scrollbars', '--disable-gpu'] } });

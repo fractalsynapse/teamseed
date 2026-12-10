@@ -2,9 +2,9 @@ import { useRef, useState, type MouseEvent } from 'react';
 
 import type { SignInChoice } from '../../../runtime/src/presentation.ts';
 
-export function SignInChoices({ signInPath, resume, intent, endpoint, csrf, choices }: {
+export function SignInChoices({ signInPath, resume, intent, endpoint, csrf, choices, compact }: {
   signInPath: string; resume?: string; intent?: { routeId: string; params: Record<string, string> }; endpoint: string;
-  csrf: string; choices: SignInChoice[];
+  csrf: string; choices: SignInChoice[]; compact?: boolean;
 }) {
   const key = useRef<string | null>(null);
   const [error, setError] = useState('');
@@ -31,12 +31,12 @@ export function SignInChoices({ signInPath, resume, intent, endpoint, csrf, choi
   }
 
   return <>
-    <div className="auth-options">{choices.map(({ provider: id, label, helpText }, index) => <div className="auth-option" key={id}>
+    <div className={compact ? 'auth-options auth-options-compact' : 'auth-options'}>{choices.map(({ provider: id, label, helpText }, index) => <div className="auth-option" key={id}>
       <a className={`editorial-button ${index === 0 ? 'primary-action' : 'secondary-action'}`} href={`${signInPath}?${new URLSearchParams({ provider: id, ...(resume ? { continue: resume } : {}) })}`}
-        onClick={(event) => void continueTo(event, id)} aria-disabled={busy} aria-describedby={helpText ? `sign-in-option-${id}` : undefined}>
+        onClick={(event) => void continueTo(event, id)} aria-disabled={busy} aria-describedby={!compact && helpText ? `sign-in-option-${id}` : undefined}>
         {label}<span aria-hidden="true">→</span>
       </a>
-      {helpText && <p id={`sign-in-option-${id}`}>{helpText}</p>}
+      {!compact && helpText && <p id={`sign-in-option-${id}`}>{helpText}</p>}
     </div>)}</div>
     {error && <p role="alert">{error}</p>}
   </>;

@@ -1,6 +1,6 @@
 # Design draft. Teamseed MCP catalog bound to the reviewed OpenAPI operations.
 contract: teamseed.mcp
-version: 0.23.0-draft
+version: 0.24.1-draft
 governanceRef: sitemap.yaml#/governance
 sources: [design.md, workflows.md]
 specification: {protocolVersion: '2026-07-28', tools: 'https://modelcontextprotocol.io/specification/2026-07-28/server/tools',
@@ -41,7 +41,7 @@ bindings:
   approval: >-
     Agents can prepare drafts and permitted progress updates. Send the exact candidate’s reviewPath to a human.
     Deliberation submission, moderation, voting, finalization, publication, membership and grant changes are human
-    operations.
+    operations. Project profile and strategy link mutations are browser operations.
   browserOnly: [getSession, createContinuation, beginIdentityLink, unlinkIdentity, listInvitations, getInvitation,
     acceptInvitation, requestMembership, getWorkHome, listTeams, getTeam, search, listNotices, markNoticeRead,
     getNoticePreferences, saveNoticePreferences, sendProposalForReview, listProposalReviewNotes, requestProposalChanges,
@@ -60,6 +60,7 @@ bindings:
     getAuthorityDelegationOptions, getOrganizationSettings, saveOrganizationSettings, listManagedChambers,
     getManagedChamber, createChamber, updateChamber, createMembershipOrganization, recordOrganizationAffiliation,
     recordMembershipAdmissionEvidence, retryInvitationAccountSetup, listInvitationChambers,
+    createProject, updateProject, saveStrategyProjectLink,
     getInstallationSetup, claimInstallationSetup, saveInstallationSetup, completeInstallationSetup]
   founding: >-
     Founding setup state, credentials, draft and ratification source receipts are browser-only. The setup
@@ -184,6 +185,15 @@ resources:
     schema:
       $ref: openapi.yaml#/components/schemas/ProgressUpdate
     uiRoute: progress
+  project:
+    uriTemplate: teamseed://projects/{projectId}
+    name: Teamseed project profile
+    description: The current authorized profile and optional overview Markdown at a stable project identity
+    mimeType: application/json
+    operationId: getProject
+    argumentBindings: {projectId: 'path:projectId'}
+    schema: {$ref: openapi.yaml#/components/schemas/Project}
+    uiRoute: project
 resourcePolicy: >-
   Resolve custom resource URIs only in the active authorized Teamseed deployment for this MCP connection. Check
   object access for every read. Return generic unavailable for hidden or unknown IDs with JSON-RPC error code
@@ -1067,6 +1077,108 @@ tools:
           ok: {const: false}
           problem: {$ref: openapi.yaml#/components/schemas/Problem}
     uiRoute: strategy-progress
+  teamseed_list_projects:
+    description: Find authorized projects by name, state, or linked strategy
+    audience: product
+    operationId: listProjects
+    phase: progress
+    policy: {actor: human_or_scoped_agent, scope: progress, capability: 'progress:read', effect: read}
+    annotations: {readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false}
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        query: {$ref: openapi.yaml#/components/schemas/ShortText}
+        state: {type: string, enum: [active, archived, all], default: active}
+        strategyId: {$ref: openapi.yaml#/components/schemas/Id}
+        includeHistorical: {type: boolean, default: false}
+        order: {type: string, enum: [title, link_added], default: title}
+        cursor: {$ref: openapi.yaml#/components/schemas/Cursor}
+        limit: {type: integer, minimum: 1, maximum: 100, default: 30}
+      allOf:
+      - if: {required: [order], properties: {order: {const: link_added}}}
+        then: {required: [strategyId], properties: {includeHistorical: {const: false}}}
+    argumentBindings: {query: 'query:query', state: 'query:state', strategyId: 'query:strategyId', includeHistorical: 'query:includeHistorical',
+      order: 'query:order', cursor: 'query:cursor', limit: 'query:limit'}
+    outputSchema:
+      type: object
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [ok, result]
+        properties:
+          ok: {const: true}
+          result: {$ref: openapi.yaml#/components/schemas/ProjectPage}
+      - type: object
+        additionalProperties: false
+        required: [ok, problem]
+        properties:
+          ok: {const: false}
+          problem: {$ref: openapi.yaml#/components/schemas/Problem}
+    uiRoute: projects
+  teamseed_get_project:
+    description: Read an authorized project profile, optional overview Markdown, and its latest report time
+    audience: product
+    operationId: getProject
+    phase: progress
+    policy: {actor: human_or_scoped_agent, scope: progress, capability: 'progress:read', effect: read}
+    annotations: {readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false}
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required: [projectId]
+      properties:
+        projectId: {$ref: openapi.yaml#/components/schemas/Id}
+    argumentBindings: {projectId: 'path:projectId'}
+    outputSchema:
+      type: object
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [ok, result]
+        properties:
+          ok: {const: true}
+          result: {$ref: openapi.yaml#/components/schemas/Project}
+      - type: object
+        additionalProperties: false
+        required: [ok, problem]
+        properties:
+          ok: {const: false}
+          problem: {$ref: openapi.yaml#/components/schemas/Problem}
+    uiRoute: project
+  teamseed_list_project_strategies:
+    description: List the visible strategies currently supported by a project
+    audience: product
+    operationId: listProjectStrategies
+    phase: progress
+    policy: {actor: human_or_scoped_agent, scope: progress, capability: 'progress:read', effect: read}
+    annotations: {readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false}
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required: [projectId]
+      properties:
+        projectId: {$ref: openapi.yaml#/components/schemas/Id}
+        order: {type: string, enum: [title, link_added], default: title}
+        cursor: {$ref: openapi.yaml#/components/schemas/Cursor}
+        limit: {type: integer, minimum: 1, maximum: 100, default: 30}
+    argumentBindings: {projectId: 'path:projectId', order: 'query:order', cursor: 'query:cursor', limit: 'query:limit'}
+    outputSchema:
+      type: object
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [ok, result]
+        properties:
+          ok: {const: true}
+          result: {$ref: openapi.yaml#/components/schemas/ProjectStrategyPage}
+      - type: object
+        additionalProperties: false
+        required: [ok, problem]
+        properties:
+          ok: {const: false}
+          problem: {$ref: openapi.yaml#/components/schemas/Problem}
+    uiRoute: project
   teamseed_list_progress_updates:
     description: List visible progress updates with optional exact edition filtering, saved recording channel and authorized attribution
     audience: product
@@ -1080,9 +1192,10 @@ tools:
       properties:
         documentId: {$ref: openapi.yaml#/components/schemas/Id}
         versionId: {$ref: openapi.yaml#/components/schemas/Id}
+        projectId: {$ref: openapi.yaml#/components/schemas/Id}
         cursor: {$ref: openapi.yaml#/components/schemas/Cursor}
         limit: {type: integer, minimum: 1, maximum: 100, default: 30}
-    argumentBindings: {documentId: 'query:documentId', versionId: 'query:versionId', cursor: 'query:cursor', limit: 'query:limit'}
+    argumentBindings: {documentId: 'query:documentId', versionId: 'query:versionId', projectId: 'query:projectId', cursor: 'query:cursor', limit: 'query:limit'}
     outputSchema:
       type: object
       oneOf:
@@ -1102,7 +1215,9 @@ tools:
   teamseed_record_progress_update:
     description: >-
       Record narrative evidence against an exact goal or strategy edition. The gateway records mcp as the trusted
-      ingress on creation. An equivalent replay preserves the channel of the original successful write.
+      ingress on creation. An optional project ID attributes strategy updates to a currently linked
+      active project. Save the project label and the exact strategy edition. Equivalent replay preserves
+      the recorded attribution and channel of the original successful write.
     audience: product
     operationId: recordProgressUpdate
     phase: progress
@@ -1115,11 +1230,12 @@ tools:
       properties:
         documentId: {$ref: openapi.yaml#/components/schemas/Id}
         versionId: {$ref: openapi.yaml#/components/schemas/Id}
+        projectId: {$ref: openapi.yaml#/components/schemas/Id}
         title: {$ref: openapi.yaml#/components/schemas/ShortText}
         note: {$ref: openapi.yaml#/components/schemas/Explanation}
         evidence: {type: array, items: {$ref: openapi.yaml#/components/schemas/TargetRef}, maxItems: 25}
         idempotencyKey: {type: string, minLength: 16, maxLength: 128, pattern: '^[A-Za-z0-9_-]+$'}
-    argumentBindings: {documentId: 'path:documentId', versionId: 'body:versionId', title: 'body:title',
+    argumentBindings: {documentId: 'path:documentId', versionId: 'body:versionId', projectId: 'body:projectId', title: 'body:title',
       note: 'body:note', evidence: 'body:evidence', idempotencyKey: 'header:Idempotency-Key'}
     outputSchema:
       type: object

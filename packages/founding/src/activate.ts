@@ -11,7 +11,7 @@ const founderAuthority = [
   'authority:admin', 'membership:admin', 'identity:admin', 'chambers:read', 'policies:read', 'policies:evaluate',
   'proposals:read', 'proposals:draft', 'proposals:submit', 'proposals:review', 'arguments:read', 'arguments:moderate',
   'ballots:read', 'ballots:manage', 'ballots:finalize', 'decisions:read', 'audit:read', 'agents:manage',
-  'publication:manage', 'publication:withdraw', 'progress:read',
+  'publication:manage', 'publication:withdraw', 'progress:read', 'progress:manage', 'progress:update',
 ];
 
 export async function activateFoundingDraft(db: PoolClient, workspaceId: string, draft: CompleteDraft, identity: FoundingIdentity) {

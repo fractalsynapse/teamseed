@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Teamseed product API
-  version: 0.23.0-draft
+  version: 0.24.1-draft
   summary: Target contract for public knowledge, cooperative governance, and scoped work
   description: >-
     Design draft for joint review. Teamseed is greenfield. The contract is a proposed implementation target, pending
@@ -2890,6 +2890,226 @@ paths:
         '404': {$ref: '#/components/responses/Hidden'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/Unavailable'}
+  /projects:
+    get:
+      operationId: listProjects
+      summary: List workspace projects or projects supporting a strategy
+      description: >-
+        Apply the reader's progress scope and project visibility before paging. Search names by case-insensitive substring.
+        The default state is active. When strategyId is supplied, require an authorized strategy and return its
+        current links with their contributions. With includeHistorical=true and strategyId, also return readable
+        projects with past attributed reports on that strategy. Omit link when a current link is absent.
+        Use summary in this collection. Omit overviewMarkdown from collection items.
+        By default, sort by folded title then stable ID. With order=link_added, sort current links by
+        when they entered the linked state, oldest first, then by folded title and stable ID. Links
+        without a recorded time sort before timestamped links. Revising a contribution preserves the
+        recorded time. Relinking records a new time. Bind the cursor to actor, scope, filters, and order.
+        Reject includeHistorical=true without strategyId. Reject order=link_added without strategyId
+        or with includeHistorical=true. Hidden explicit IDs return the generic unavailable result.
+      tags: [Progress]
+      security:
+      - {BrowserSession: []}
+      - {ApiGrant: []}
+      x-phase: progress
+      x-policy: {actor: human_or_scoped_agent, scope: progress, capability: 'progress:read', effect: read}
+      parameters:
+      - {name: query, in: query, schema: {$ref: '#/components/schemas/ShortText'}}
+      - {name: state, in: query, schema: {type: string, enum: [active, archived, all], default: active}}
+      - {name: strategyId, in: query, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: includeHistorical, in: query, schema: {type: boolean, default: false}}
+      - {name: order, in: query, schema: {type: string, enum: [title, link_added], default: title}}
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+      responses:
+        '200':
+          description: Authorized result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProjectPage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    post:
+      operationId: createProject
+      summary: Create a project profile
+      description: >-
+        Require a verified human with workspace-wide progress:manage. Validate the optional owning team
+        and the HTTPS tracker address. Store an optional overview as Markdown. Store a stable project ID,
+        revision 1 and active state.
+        Record actor, time and idempotency receipt in the same transaction. Treat the tracker URL as an outbound
+        link and never fetch it. Creating a profile does not create a strategy link.
+      tags: [Progress]
+      security:
+      - {BrowserSession: []}
+      x-phase: progress
+      x-policy: {actor: human, scope: workspace, capability: 'progress:manage', effect: create}
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProjectInput'}
+      responses:
+        '201':
+          description: Authorized result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Project'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /projects/{projectId}:
+    get:
+      operationId: getProject
+      summary: Read one authorized project profile
+      description: >-
+        Return the current profile, including archived projects. For a workspace-wide progress reader allow
+        visible workspace projects. A scoped reader can open a project through an authorized current strategy
+        link or a still-readable historical report. Apply the effective grant and sponsor scope for agents.
+        Owning team is optional metadata. Omit its name and identity when the team is hidden.
+        Return overviewMarkdown when present as Markdown source.
+        Return lastReportAt from the most recent attributed update visible to this caller, or null.
+      tags: [Progress]
+      security:
+      - {BrowserSession: []}
+      - {ApiGrant: []}
+      x-phase: progress
+      x-policy: {actor: human_or_scoped_agent, scope: progress, capability: 'progress:read', effect: read}
+      parameters:
+      - {name: projectId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '200':
+          description: Authorized result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Project'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    patch:
+      operationId: updateProject
+      summary: Edit, archive, or restore a project profile
+      description: >-
+        Require verified human workspace-wide progress:manage, the expected revision, and CSRF proof.
+        Omit overviewMarkdown to keep the saved overview, send null to clear it, or send Markdown to replace it.
+        Record the change, actor, time, and idempotency receipt atomically. Archive blocks new project
+        attribution and new links while preserving the profile's ID, links, reports, and saved captions.
+        Restore reopens new attribution for current links. Return 409 on an outdated revision.
+      tags: [Progress]
+      security:
+      - {BrowserSession: []}
+      x-phase: progress
+      x-policy: {actor: human, scope: workspace, capability: 'progress:manage', effect: update}
+      parameters:
+      - {name: projectId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProjectPatch'}
+      responses:
+        '200':
+          description: Authorized result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Project'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /projects/{projectId}/strategies:
+    get:
+      operationId: listProjectStrategies
+      summary: List current strategies linked to an authorized project
+      description: >-
+        Return linked strategies that the reader may read, with the operational contribution and stable
+        strategy path. Apply visibility before paging, including for archived project profiles. By default
+        sort by folded title then ID. With order=link_added, use the same link chronology as listProjects.
+        Bind the cursor to actor, scope, project and order. Use the current effective strategy title and edition.
+        Omit unlinked strategies from this list.
+      tags: [Progress]
+      security:
+      - {BrowserSession: []}
+      - {ApiGrant: []}
+      x-phase: progress
+      x-policy: {actor: human_or_scoped_agent, scope: progress, capability: 'progress:read', effect: read}
+      parameters:
+      - {name: projectId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: order, in: query, schema: {type: string, enum: [title, link_added], default: title}}
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+      responses:
+        '200':
+          description: Authorized result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProjectStrategyPage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /strategies/{strategyId}/projects/{projectId}:
+    put:
+      operationId: saveStrategyProjectLink
+      summary: Link, edit, or unlink a project on a strategy
+      description: >-
+        Require verified human progress:manage on the strategy, verified read access to the project, and
+        request-bound CSRF proof. The strategy must have an edition in force. The pair identifies
+        one link. Use a null expectedRevision only for a new link and the saved revision otherwise.
+        Require an active project and a contribution for linking or revising an active link. Unlink
+        preserves the previous contribution and blocks new attributed reports for the pair. Keep a
+        revision and audit event with actor, time, and idempotency receipt in the same transaction.
+        Recheck authority and revision on write. Operational links leave adopted documents intact.
+      tags: [Progress]
+      security:
+      - {BrowserSession: []}
+      x-phase: progress
+      x-policy: {actor: human, scope: strategy, capability: 'progress:manage', effect: update}
+      parameters:
+      - {name: strategyId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: projectId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StrategyProjectLinkInput'}
+      responses:
+        '200':
+          description: Authorized result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StrategyProjectLink'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /progress/updates:
     get:
       operationId: listProgressUpdates
@@ -2897,7 +3117,10 @@ paths:
       description: >-
         Return newest recorded updates first, ordered by recordedAt and update ID descending. Apply authority for
         the record, its exact edition, and related evidence. A supplied versionId requires documentId and filters to
-        that exact visible edition. Explicit hidden or mismatched filters return the generic unavailable result.
+        that exact visible edition. Filter by the recorded source with optional projectId. Archived or unlinked
+        project reports remain eligible when readable. With documentId, match the saved report's strategy
+        rather than requiring a current project link. Bind the cursor to projectId and the other filters.
+        Explicit hidden or mismatched filters return the generic unavailable result.
       tags: [Progress]
       security:
       - {BrowserSession: []}
@@ -2907,6 +3130,7 @@ paths:
       parameters:
       - {name: documentId, in: query, schema: {$ref: '#/components/schemas/Id'}}
       - {name: versionId, in: query, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: projectId, in: query, schema: {$ref: '#/components/schemas/Id'}}
       - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
       - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
       responses:
@@ -2929,6 +3153,11 @@ paths:
         Require progress update authority over the document and its exact named edition, and current permission to
         cite each submitted evidence record. The edition must have taken effect by the server recording time.
         Preserve the edition, reporting actor, and authorizing sponsor when an active agent grant applies.
+        Optional projectId identifies an active, readable project with a current link to the strategy.
+        Only strategy updates accept projectId. Check the link and project state in the same transaction
+        as creation. Snapshot the project ID and title. Omit sourceProject on reads when project access is
+        unavailable. Rename, unlink and archive preserve the saved attribution. Existing replay returns
+        the saved result under current read and reporting authority even when new attribution is closed.
         A later adoption leaves the saved update and citations intact. Enforce idempotent replay under current
         authority. Progress updates leave governing documents and public publications intact.
       tags: [Progress]
@@ -6963,6 +7192,123 @@ components:
         items: {type: array, items: {$ref: '#/components/schemas/Measure'}}
         nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
     ReportingChannel: {type: string, enum: [api, mcp]}
+    ProjectTrackerUrl: {type: string, format: uri, pattern: '^https://[^/@?#]+(?:[/?#]|$)', maxLength: 2048,
+      description: Absolute HTTPS tracker link with a hostname and no embedded credentials.}
+    Project:
+      type: object
+      additionalProperties: false
+      required: [id, title, summary, trackerUrl, state, revision, path, lastReportAt, canManage, canReport]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        title: {$ref: '#/components/schemas/ShortText'}
+        summary: {$ref: '#/components/schemas/Explanation'}
+        overviewMarkdown:
+          $ref: '#/components/schemas/Markdown'
+          description: Saved project overview source when present in a detail response.
+        trackerUrl: {$ref: '#/components/schemas/ProjectTrackerUrl'}
+        teamId: {$ref: '#/components/schemas/Id'}
+        teamName: {$ref: '#/components/schemas/ShortText'}
+        state: {type: string, enum: [active, archived]}
+        revision: {$ref: '#/components/schemas/Revision'}
+        path: {$ref: '#/components/schemas/SitePath'}
+        lastReportAt:
+          anyOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]
+          description: Most recent recorded project update time among updates visible to the caller.
+        canManage: {type: boolean, description: The caller can edit and change the project active state in the browser.}
+        canReport: {type: boolean, description: This project is active and the caller can submit project attribution on at least one currently linked strategy.}
+    ProjectInput:
+      type: object
+      additionalProperties: false
+      required: [title, summary, trackerUrl]
+      properties:
+        title: {$ref: '#/components/schemas/ShortText'}
+        summary: {$ref: '#/components/schemas/Explanation'}
+        overviewMarkdown: {$ref: '#/components/schemas/Markdown'}
+        trackerUrl: {$ref: '#/components/schemas/ProjectTrackerUrl'}
+        teamId: {$ref: '#/components/schemas/Id'}
+    ProjectPatch:
+      type: object
+      additionalProperties: false
+      required: [expectedRevision]
+      anyOf: [{required: [title]}, {required: [summary]}, {required: [overviewMarkdown]}, {required: [trackerUrl]},
+        {required: [teamId]}, {required: [state]}]
+      properties:
+        expectedRevision: {$ref: '#/components/schemas/Revision'}
+        title: {$ref: '#/components/schemas/ShortText'}
+        summary: {$ref: '#/components/schemas/Explanation'}
+        overviewMarkdown:
+          anyOf: [{$ref: '#/components/schemas/Markdown'}, {type: 'null'}]
+          description: Set Markdown source, or clear the overview with null.
+        trackerUrl: {$ref: '#/components/schemas/ProjectTrackerUrl'}
+        teamId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+        state: {type: string, enum: [active, archived]}
+    StrategyProjectLinkInput:
+      type: object
+      additionalProperties: false
+      required: [state, expectedRevision]
+      properties:
+        state: {type: string, enum: [linked, unlinked]}
+        expectedRevision: {anyOf: [{$ref: '#/components/schemas/Revision'}, {type: 'null'}]}
+        contribution: {$ref: '#/components/schemas/Explanation'}
+      allOf:
+      - if: {properties: {state: {const: linked}}}
+        then: {required: [contribution]}
+        else:
+          not: {required: [contribution]}
+    StrategyProjectLink:
+      type: object
+      additionalProperties: false
+      required: [strategyId, projectId, state, contribution, revision]
+      properties:
+        strategyId: {$ref: '#/components/schemas/Id'}
+        projectId: {$ref: '#/components/schemas/Id'}
+        state: {type: string, enum: [linked, unlinked]}
+        contribution: {$ref: '#/components/schemas/Explanation'}
+        revision: {$ref: '#/components/schemas/Revision'}
+    ProjectPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor, canCreate]
+      properties:
+        canCreate: {type: boolean, description: The caller can create a project through the browser.}
+        canManageStrategyLinks: {type: boolean, description: The caller can manage links on the requested strategy. Omit without strategyId.}
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [project]
+            properties:
+              project: {$ref: '#/components/schemas/Project'}
+              link: {$ref: '#/components/schemas/StrategyProjectLink'}
+        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+    ProjectStrategyPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [title, path, link, versionId, editionNumber]
+            properties:
+              title: {$ref: '#/components/schemas/ShortText'}
+              path: {$ref: '#/components/schemas/SitePath'}
+              versionId: {$ref: '#/components/schemas/Id'}
+              editionNumber: {$ref: '#/components/schemas/Revision'}
+              teamName: {$ref: '#/components/schemas/ShortText'}
+              link: {$ref: '#/components/schemas/StrategyProjectLink'}
+        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+    ProgressProjectSource:
+      type: object
+      additionalProperties: false
+      required: [projectId, recordedTitle, path]
+      properties:
+        projectId: {$ref: '#/components/schemas/Id'}
+        recordedTitle: {$ref: '#/components/schemas/ShortText'}
+        path: {$ref: '#/components/schemas/SitePath'}
     ProgressUpdateInput:
       type: object
       additionalProperties: false
@@ -6971,12 +7317,14 @@ components:
         versionId: {$ref: '#/components/schemas/Id'}
         title: {$ref: '#/components/schemas/ShortText'}
         note: {$ref: '#/components/schemas/Explanation'}
+        projectId: {$ref: '#/components/schemas/Id'}
         evidence: {type: array, items: {$ref: '#/components/schemas/TargetRef'}, maxItems: 25}
     ProgressUpdate:
       type: object
       additionalProperties: false
       required: [id, documentId, documentType, versionId, title, note, evidence, actorId, sponsorId, recordedAt, path, citationUri]
       properties:
+        sourceProject: {$ref: '#/components/schemas/ProgressProjectSource'}
         actorLabel:
           $ref: '#/components/schemas/ShortText'
           description: Authorized display name of the recorded human, agent or connected reporter, if available.

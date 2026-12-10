@@ -59,7 +59,7 @@ Extend the existing retained-volume upgrade test to take these reads before repl
 
 ### Released visual coverage to rerun
 
-The released compatibility scope covers 30 pages and 338 references, including the fixture setup pages the runner selects automatically. The Phase 2 references add 94 approved captures to the design index. [Visual runner](../tests/visual/run.mjs) · [Fixture dependencies](../tests/visual/plan.mjs)
+The released compatibility scope covers 30 pages and 338 references, including the fixture setup pages the runner selects automatically. The Phase 2 references add 94 approved captures to the design index. [Visual runner](../tests/visual/run.mts) · [Fixture dependencies](../tests/visual/plan.mts)
 
 | Released behavior | Existing gate pages | Compatibility to verify |
 | --- | --- | --- |

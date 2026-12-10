@@ -7,7 +7,7 @@ export type WorkEvent = {
   event: string;
   target: { kind: 'document' | 'proposal' | 'decision' | 'ballot' | 'publication' | 'measure' | 'observation' | 'progress_update'
     | 'membership' | 'invitation' | 'representation' | 'authority_grant' | 'agent_grant' | 'identity_connection' | 'chamber'
-    | 'membership_organization'; id: string; versionId?: string | null };
+    | 'membership_organization' | 'project'; id: string; versionId?: string | null };
   documentId?: string;
   sponsorId?: string | null;
   result: string;

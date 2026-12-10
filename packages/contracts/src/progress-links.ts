@@ -9,11 +9,12 @@ export function progressUpdateCitation(documentId: string, updateId: string) {
 }
 
 export function progressUpdatesPath(documentType: 'goal' | 'strategy', documentId: string,
-  { versionId, updateId }: { versionId?: string; updateId?: string } = {}) {
+  { versionId, updateId, projectId }: { versionId?: string; updateId?: string; projectId?: string } = {}) {
   const route = versionId ? 'document-version' : documentType === 'goal' ? 'document' : 'strategy-progress';
   const path = sitePath(route, { documentId, ...(versionId ? { versionId } : {}) });
   const query = new URLSearchParams();
-  if (route !== 'strategy-progress') query.set('tab', 'updates');
+  if (route !== 'strategy-progress' || projectId) query.set('tab', 'updates');
+  if (route === 'strategy-progress' && projectId) query.set('projectId', projectId);
   if (updateId) query.set('updateId', updateId);
   return query.size ? `${path}?${query}` : path;
 }

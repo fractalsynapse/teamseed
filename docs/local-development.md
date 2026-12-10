@@ -12,6 +12,8 @@ docker compose up --build --wait
 docker compose ps --all
 ```
 
+The Keycloak image builds the login theme from its TypeScript sources and packages the generated browser scripts. Rebuild with the same Compose command when the theme changes. [Keycloak image](../config/keycloak/Dockerfile)
+
 The default Teamseed origin is `http://127.0.0.1:4321`. Its readiness endpoint is `/readyz`, the HTTP API runs under `/api/v1`, and the MCP endpoint is `/mcp`. The canonical provider issuer is `http://127.0.0.1:18081/realms/teamseed`. The app checks discovery over the Compose network and verifies that it advertises the canonical browser issuer.
 
 The `migrate` service should exit with status zero. To inspect startup or a failed migration, run `docker compose logs migrate app identity postgres`. Stop with `docker compose down` to retain the database and export volumes. Repeat startup to reopen the same realm and local records. Set credentials and addresses when creating the local project, since an installed PostgreSQL database and Keycloak realm retain their current settings.
@@ -60,25 +62,38 @@ The Phase 1 rollback audit adds a pre-migration snapshot of the Teamseed and Key
 
 The website audit adds the sibling Fractal Synapse website and its separate inquiry database and mail inbox to the same disposable project. It checks both approved shared sign-in references and the branding settings workflow. Install Node dependencies and Chromium in both checkouts. The audit uses website port `14325` and website mail port `18089` by default. Set `TEAMSEED_WEBSITE_CHECKOUT` for a different website checkout. Set `TEAMSEED_AUDIT_RESTORE_DIR` to rehearse an upgrade from a local backup containing `teamseed.dump`, `keycloak.dump`, `website.dump`, and `exports/`. Use the same origin ports as the backup for its saved identity issuer. The runner holds the same host lock and tears down both applications. [Website implementation](../../fractalsynapse-website/docs/website-split-review.md#local-implementation)
 
-For the branding page gate, pass `node tests/visual/branding-split.mjs fractal` to the website audit with a retained Fractal Synapse backup and its origin ports. Run Riverbend separately with `npm run audit -- neutral-visual node tests/visual/branding-split.mjs riverbend`. The gate checks the live interactions and exact desktop and mobile PNGs. Use `--review` to collect evidence for approval while references are pending. The report records the path, role, fixture, viewport, interaction, and PNG comparison under `.teamseed/visual/`. [Branding page matrix](design-index.md#branding-and-sign-in-verification)
+For the branding page gate, pass `node tests/visual/branding-split.mts fractal` to the website audit with a retained Fractal Synapse backup and its origin ports. Run Riverbend separately with `npm run audit -- neutral-visual node tests/visual/branding-split.mts riverbend`. The gate checks the live interactions and exact desktop and mobile PNGs. Use `--review` to collect evidence for approval while references are pending. The report records the path, role, fixture, viewport, interaction, and PNG comparison under `.teamseed/visual/`. [Branding page matrix](design-index.md#branding-and-sign-in-verification)
 
 Use `npm run audit -- phase-5-website-upgrade` to rehearse the released Fractal Synapse upgrade in that combined project. The runner builds Teamseed at `c30e6c7`, creates governance and knowledge-export evidence on the released app, then starts the current Teamseed build against the same data. It checks the website’s exact citations and new inquiry receipt after selecting the external reader.
 
 Run the Phase 1 visual profiles sequentially. Each command stops at the first page with an interaction or pixel difference. The scenario produces the fresh capture, diff, and per-viewport results in its disposable audit’s evidence directory. The Fractal Synapse Administration state runs in the regular gate.
 
 ```sh
-env -u TEAMSEED_PUBLIC_READER_ORIGIN npm run audit -- neutral-visual node tests/visual/phase-1.mjs
-TEAMSEED_PUBLIC_READER_ORIGIN=http://127.0.0.1:14325 npm run audit -- neutral-visual node tests/visual/phase-1.mjs
+env -u TEAMSEED_PUBLIC_READER_ORIGIN npm run audit -- neutral-visual node tests/visual/phase-1.mts
+TEAMSEED_PUBLIC_READER_ORIGIN=http://127.0.0.1:14325 npm run audit -- neutral-visual node tests/visual/phase-1.mts
 npm run audit -- visual administration
 ```
 
 [Phase 1 states and reference sizes](split-review.md#phase-1-image-review)
 
+To check only the **Profile** tab of Organization settings, run both Riverbend
+commands above with `node tests/visual/scenarios/admin-organization.mts` in place
+of `node tests/visual/phase-1.mts`. The built-in-only run checks the unavailable
+external reader. The configured run checks the initial reader, saving the
+external reader, a stale revision, and retrying a failed save. Pair both runs
+with the separate branding gates when closing Organization settings.
+
 ## Verify mockup parity
+
+Run `npm run mockups` to open the HTML review artwork through Vite. Its browser scripts are authored in TypeScript. The strict gate uses the approved PNGs and the live application.
+
+For the Fractal Synapse fallback references, run `tests/acceptance/website-split.test.mts` before `tests/visual/phase-6-fallback.mts` in the same website audit. The acceptance test selects the external reader used by those references.
 
 Run `npm run audit -- visual` from the repository root. The gate walks the [design index](design-index.md#page-catalog) in order. A failed scenario, missing reference, missing capture, unapproved difference, or failed check for an approved exception makes the command exit nonzero. A focused run such as `npm run audit -- visual document-new` checks the selected page and any pages needed to prepare its fixtures.
 
 Run `npm run audit -- founding-visual` for the founding references. This path starts an unclaimed installation and verifies the 32 setup references, four native verification references, and two binding ballot preparation references against their catalog entries. The initialized fixture used by the other visual scenarios starts past first-run setup. The run writes the three page reports under `.teamseed/visual/<audit-project>/founding/`. [Founding scenarios](split-phase-3-review.md#implementation-evidence)
+
+Run `npm run audit -- neutral-visual node tests/visual/project-integration.mts` for the 33 project integration states in both viewports. Append a page ID such as `project` to focus the run. The audit pins the Riverbend roles and reporting clock and records page captures, interaction failures, and exact comparison results. Run `npm run audit -- project-upgrade` to rehearse installing migration 056 over the preceding Teamseed release, restarting with retained data, and restoring a pre-migration snapshot. [Project image matrix](project-integration-review.md#all-image-states) · [Implementation plan](project-integration-plan.md)
 
 Open the report in the fresh run directory printed by the command. Each capture records its role, fixture scenario, viewport, interaction, and linked mockup. The gate compares the full image dimensions and decoded pixels with the artwork. It saves the rendered image and highlights differences. Unvisited states stay open if the run stops early.
 
@@ -86,9 +101,9 @@ Each page report links to its acceptance command logs and records their exit sta
 
 Visual scenarios can set fictional display names and restrict a sandbox account's default teams in a temporary fixture. The existing identities and access checks still apply. A scenario that needs additional team authority grants it through the live API. The runner removes the fixture directory when it tears down the stack.
 
-Each page starts from the seeded database or from the saved state of its declared prerequisite. Cases on the same page can share records as they move through a workflow. A different page inherits those records only through its declared prerequisite. This keeps temporary grants, draft records, and consumed edition numbers out of unrelated cases while using one Compose stack. The Playwright logs and captures stay in the run report. [Fixture plan](../tests/visual/plan.mjs) · [Snapshot options](https://www.postgresql.org/docs/18/app-pgdump.html) · [Restore transaction](https://www.postgresql.org/docs/18/app-psql.html)
+Each page starts from the seeded database or from the saved state of its declared prerequisite. Cases on the same page can share records as they move through a workflow. A different page inherits those records only through its declared prerequisite. This keeps temporary grants, draft records, and consumed edition numbers out of unrelated cases while using one Compose stack. The Playwright logs and captures stay in the run report. [Fixture plan](../tests/visual/plan.mts) · [Snapshot options](https://www.postgresql.org/docs/18/app-pgdump.html) · [Restore transaction](https://www.postgresql.org/docs/18/app-psql.html)
 
-For focused neutral-profile reruns, group compatible scenarios in one audit and run them in sequence. Use `tests/visual/isolated-browser.mjs` between independent fixtures to restore disposable Teamseed records, and give each scenario a separate evidence directory. Keycloak remains up between scenarios, so use distinct generated identities or split checks that need the same verified address. Keep existing evidence for states whose application code, shared layout, fixture, renderer, and reference are unchanged. The split integration rehearsal can run one Fractal Synapse website alongside one Teamseed installation. [Snapshot wrapper](../tests/visual/isolated-browser.mjs)
+For focused neutral-profile reruns, group compatible scenarios in one audit and run them in sequence. Use `tests/visual/isolated-browser.mts` between independent fixtures to restore disposable Teamseed records, and give each scenario a separate evidence directory. Keycloak remains up between scenarios, so use distinct generated identities or split checks that need the same verified address. Keep existing evidence for states whose application code, shared layout, fixture, renderer, and reference are unchanged. The split integration rehearsal can run one Fractal Synapse website alongside one Teamseed installation. [Snapshot wrapper](../tests/visual/isolated-browser.mts)
 
 Date-sensitive scenarios can use the reference instant mounted by the visual runner or store the approved dates in disposable fixture records. This lets the browser verify the dates supplied by the running application. Each scenario restores the previous clock setting before the runner moves to the next page.
 
@@ -174,20 +189,20 @@ Use the existing single-stack runner. The focused functional run exercises the F
 
 ```sh
 npm run audit -- sh -c 'node --test --test-concurrency=1 tests/acceptance/chambers.test.ts tests/acceptance/managed-admissions.test.ts && npm run test:acceptance:browser -- --workers=1 chambers.spec.ts'
-npm run audit -- neutral-visual node tests/visual/scenarios/chamber-administration.mjs
-npm run audit -- neutral-visual node tests/visual/scenarios/administration.mjs
-npm run audit -- neutral-visual node tests/visual/scenarios/managed-invitations.mjs
-npm run audit -- neutral-visual node tests/visual/scenarios/managed-membership.mjs
-npm run audit -- neutral-visual node tests/visual/scenarios/managed-memberships-admin.mjs
-npm run audit -- neutral-visual node tests/visual/scenarios/managed-membership-review.mjs
-npm run audit -- neutral-visual node tests/visual/scenarios/riverbend-admin-policies.mjs
-npm run audit -- neutral-visual node tests/visual/scenarios/riverbend-policy-edition.mjs
-npm run audit -- neutral-visual node tests/visual/scenarios/riverbend-policy-editor.mjs
-npm run audit -- neutral-visual node tests/visual/scenarios/riverbend-ballot.mjs
-npm run audit -- neutral-visual node tests/visual/scenarios/riverbend-vote-receipt.mjs
-npm run audit -- neutral-visual node tests/visual/scenarios/riverbend-decision.mjs
-npm run audit -- neutral-visual node tests/visual/scenarios/riverbend-proposal.mjs
-npm run audit -- neutral-visual node tests/visual/scenarios/riverbend-audit.mjs
+npm run audit -- neutral-visual node tests/visual/scenarios/chamber-administration.mts
+npm run audit -- neutral-visual node tests/visual/scenarios/administration.mts
+npm run audit -- neutral-visual node tests/visual/scenarios/managed-invitations.mts
+npm run audit -- neutral-visual node tests/visual/scenarios/managed-membership.mts
+npm run audit -- neutral-visual node tests/visual/scenarios/managed-memberships-admin.mts
+npm run audit -- neutral-visual node tests/visual/scenarios/managed-membership-review.mts
+npm run audit -- neutral-visual node tests/visual/scenarios/riverbend-admin-policies.mts
+npm run audit -- neutral-visual node tests/visual/scenarios/riverbend-policy-edition.mts
+npm run audit -- neutral-visual node tests/visual/scenarios/riverbend-policy-editor.mts
+npm run audit -- neutral-visual node tests/visual/scenarios/riverbend-ballot.mts
+npm run audit -- neutral-visual node tests/visual/scenarios/riverbend-vote-receipt.mts
+npm run audit -- neutral-visual node tests/visual/scenarios/riverbend-decision.mts
+npm run audit -- neutral-visual node tests/visual/scenarios/riverbend-proposal.mts
+npm run audit -- neutral-visual node tests/visual/scenarios/riverbend-audit.mts
 npm run audit -- visual administration
 npm run audit -- visual invitations invitation
 npm run audit -- visual membership-request

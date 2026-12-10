@@ -10,6 +10,7 @@ import { readPublicProfile, type PublicWorkspaceProfile } from '../../../package
 
 type NodeHandler = (request: IncomingMessage, response: ServerResponse) => void | Promise<void>;
 export type WebLocals = { mcpEndpoint: string; platfolioSignIn?: boolean; teamseedPasswordReset?: string;
+  signInBrokerLabels?: ReadonlyMap<string, string>;
   publicProfile: PublicWorkspaceProfile; retainedWorkspaceLayout: boolean; wordmarkTreatment?: { brightness: number; contrast: number } };
 type AstroHandler = (request: IncomingMessage, response: ServerResponse, next?: undefined, locals?: WebLocals) => Promise<void>;
 
@@ -30,6 +31,7 @@ export const webGateway = {
     passwordReset.searchParams.set('client_id', 'teamseed-web');
 
     const { retainedWorkspaceLayout } = ctx.teamseedInstallation;
+    const signInBrokerLabels = new Map(Object.entries(config.brokers).map(([key, { label }]) => [key, label]));
     async function render(request: IncomingMessage, response: ServerResponse) {
       const path = new URL(request.url ?? '/', config.origin).pathname;
       if ((path === '/' || path === '/work' || path.startsWith('/work/')) && await ctx.teamseedInstallation.setupRequired()) {
@@ -46,7 +48,10 @@ export const webGateway = {
       if (showProvider || (!retainedWorkspaceLayout && path === sitePath('membership-request'))) {
         locals.platfolioSignIn = await brokerAvailable(ctx.teamseedPool, config, 'platfolio').catch(() => false);
       }
-      if (showProvider) locals.teamseedPasswordReset = passwordReset.href;
+      if (showProvider) {
+        locals.teamseedPasswordReset = passwordReset.href;
+        locals.signInBrokerLabels = signInBrokerLabels;
+      }
       await handler(request, response, undefined, locals);
     }
 

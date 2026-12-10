@@ -1,6 +1,6 @@
 # Design draft. Teamseed browser routes and shared contract approval.
 contract: teamseed.sitemap
-version: 0.23.0-draft
+version: 0.24.1-draft
 governance:
   state: draft
   appliesTo: [sitemap.yaml, openapi.yaml, mcp.yaml]
@@ -68,7 +68,7 @@ address:
   allowedContinuationTargets: [workspace, team, search, account, notices, invitations, invitation, membership-request,
     knowledge, document-new, document, document-version, document-revision, governance, proposals, proposal, proposal-review,
     ballots, ballot, vote-receipt, decisions, decision, chambers, chamber, progress, measures, measure,
-    strategy-progress, administration, admin-memberships, admin-member, admin-authority, admin-identity, admin-identity-recovery,
+    strategy-progress, projects, project-new, project, administration, admin-memberships, admin-member, admin-authority, admin-identity, admin-identity-recovery,
     admin-policies, admin-publications, publication-preview, agent-grants, admin-audit, admin-organization, admin-chambers, admin-chamber, founding-setup]
 branding:
   profileOperation: getPublicWorkspaceProfile
@@ -113,7 +113,7 @@ navigation:
     Use getPublicWorkspaceProfile for the shared organization name, configured brand images, and Public site
     destination. Link to the canonical public library by default. See branding and websiteHandoff.
   governance: [proposals, ballots, decisions, chambers]
-  progress: [measures]
+  progress: [measures, projects]
   account: [account, membership-request, notices, agent-grants]
   administration: [admin-memberships, admin-authority, admin-identity, admin-policies, admin-publications, admin-audit, admin-organization, admin-chambers]
   continuation: {operations: [createContinuation], usage: Resume the exact authorized task through SSO}
@@ -373,6 +373,7 @@ routes:
     roleNotes: >-
       Use getBallot on the visible proposal's pinned ballotId before showing an Open ballot state.
       Show it only for an authorized ballot with state open and a matching candidate.
+      For an authorized strategy reader, link to Projects in Strategy progress.
       Goal Updates shows each saved report's recordedVia and authorized attribution when supplied.
       Show a goal's success criterion and the permitted parent and immediate supporting books for the current edition.
       Goal Updates shows permission-filtered narrative reports and opens an exact update by ID. Each report links its saved goal edition.
@@ -594,13 +595,69 @@ routes:
     parent: document
     role: participant
     access: record_policy
-    operations: [getDocument, getStrategyProgress, listProgressUpdates, getProgressUpdate]
+    operations: [getDocument, getStrategyProgress, listProgressUpdates, getProgressUpdate, listProjects,
+      getProject, saveStrategyProjectLink, createProject]
     roleNotes: >-
       Show the exact update's recordedVia and authorized reporter and sponsor labels when supplied.
       The document must be a strategy. Resolve its document ID as strategyId before binding progress operations.
       Show narrative reports and their exact strategy editions. Authorized integrations register measures and optional
       measurement instructions through the API or MCP. Set targets through the strategy revision.
+      Use tab=projects for the linked work and tab=updates for narrative reports. The default Progress
+      view retains commitments and measures. The Projects view lists current project links and their
+      contributions using listProjects with strategyId and order=link_added. Newly linked projects appear
+      after earlier links. Use canManageStrategyLinks to expose link and unlink actions. Authorized humans can search
+      active projects, select a project, and record how it supports this strategy. Offer Create project
+      when listProjects returns canCreate. Preserve the return to
+      the link form after creating a project. Let authorized managers revise or unlink the contribution
+      using its displayed revision and show the recorded result. These actions leave the strategy edition intact.
+      In Updates, call listProjects with the strategyId, state=all, and includeHistorical=true for
+      the project filter. Reset the update cursor when a filter changes and keep exact update links
+      readable after an unlink or archive. Show the recorded project label and link when authorized.
     navigation: false
+  projects:
+    label: Projects
+    path: /work/progress/projects
+    parent: progress
+    role: participant
+    access: record_policy
+    operations: [listProjects]
+    roleNotes: >-
+      Search projects by name and filter by state, with Active as the default. Reset the cursor
+      when search or state changes. Show owning team and last visible report when available. Open
+      the stable project profile. Offer New project when listProjects returns canCreate.
+  project-new:
+    label: New project
+    path: /work/progress/projects/new
+    parent: projects
+    role: operator
+    access: authorized_operator
+    operations: [createProject, listTeams, getDocument, listProjects]
+    roleNotes: >-
+      Save the name, summary, HTTPS tracker URL, optional owning team, and optional project overview.
+      Edit the overview with MDXEditor and save it as Markdown. Keep entered values on validation
+      or retry. Open the saved project. When entered from a strategy's link form, return
+      to that authorized strategy with the created project selected before the separate link action.
+    navigation: false
+  project:
+    label: Project
+    path: /work/progress/projects/{projectId}
+    parent: projects
+    role: participant
+    access: record_policy
+    operations: [getProject, listProjectStrategies, listProgressUpdates, getProgressUpdate, getMeasure, updateProject, listTeams]
+    roleNotes: >-
+      Show one project profile with its tracker link, owning team, linked strategies and recent
+      attributed updates. Call listProjectStrategies with order=link_added. For measure evidence on each
+      readable report, resolve the title with getMeasure using the current reader's authority. When the
+      measure cannot be read, show its saved reference without a resolved title. When present, render the
+      saved Markdown overview as safe HTML above Linked
+      strategies, with raw HTML and MDX execution disabled. In Edit project, load the saved Markdown
+      in the same MDXEditor used for creation. Clearing the editor removes the overview on save.
+      Use the returned update path to open the exact report. Reporting setup
+      gives actors with canReport the stable project ID and existing API and MCP write
+      surfaces. Show the last authorized report time from Teamseed. Show Edit and archive or restore
+      when canManage is true. Review archive before saving.
+      Keep the exact project path and historical reports readable to authorized users after archive.
   administration:
     label: Administration
     path: /work/admin
@@ -801,7 +858,7 @@ workflowReview:
   proposeAndDeliberate: [document-revision, document-new, proposal, proposal-review]
   voteAndDecide: [workspace, proposal-review, ballot, vote-receipt, decision]
   publish: [decision, document-version, admin-publications, publication-preview, public-edition]
-  progress: [workspace, progress, measures, measure, strategy-progress, document]
+  progress: [workspace, progress, measures, measure, strategy-progress, document, projects, project-new, project]
   manageAuthority: [account, chamber, admin-chambers, admin-chamber, admin-memberships, admin-member, admin-authority, admin-identity, admin-policies,
     admin-audit]
   delegateAndResume: [agent-grants, proposal-review, document-version, progress]

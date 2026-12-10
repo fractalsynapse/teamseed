@@ -77,11 +77,11 @@ Use a Keycloak administrator on the retained realm. Capture the prior settings a
 
 The local Platfolio broker callback targets Keycloak at its existing issuer origin. Keep that address. Check any additional registered clients for portal-specific values and preserve unrelated redirects and audiences. Previously minted tokens contain their original audience. Reconnect clients to the new endpoint and acquire fresh tokens before reopening access. Verify the original profile and membership through both sign-in paths, sign out, then read the same saved edition using both new HTTP and MCP tokens. Use the captured values when rolling the portal origin back. [Platfolio broker fixture](../config/keycloak/platfolio-local-realm.json)
 
-Disposable audit `teamseed-audit-2441556` moved the Teamseed portal from port `14324` to `14424` and placed the website on `14324`. Recreating Keycloak kept the same client ID and old callback and returned HTTP 400 on the first sign-in attempt. Updating the existing client settings restored bundled and Platfolio sign-in and sign-out with the same participants, identity IDs, and memberships. The site linked to the new portal, and new HTTP and MCP credentials read the same exact Supplier onboarding edition. Credentials for the old origin received HTTP 401. The four tested sandbox and sponsored clients issued tokens with the new audiences. The runner exited successfully and removed its resources. This rehearsal used the current Phase 4 builds and a disposable realm. [Executable rehearsal](../tests/acceptance/portal-origin-cutover.test.mjs)
+Disposable audit `teamseed-audit-2441556` moved the Teamseed portal from port `14324` to `14424` and placed the website on `14324`. Recreating Keycloak kept the same client ID and old callback and returned HTTP 400 on the first sign-in attempt. Updating the existing client settings restored bundled and Platfolio sign-in and sign-out with the same participants, identity IDs, and memberships. The site linked to the new portal, and new HTTP and MCP credentials read the same exact Supplier onboarding edition. Credentials for the old origin received HTTP 401. The four tested sandbox and sponsored clients issued tokens with the new audiences. The runner exited successfully and removed its resources. This rehearsal used the current Phase 4 builds and a disposable realm. [Executable rehearsal](../tests/acceptance/portal-origin-cutover.test.mts)
 
 ```sh
 TEAMSEED_KEYCLOAK_ADMIN_PASSWORD=local-keycloak-admin \
-  npm run audit -- phase-4-website node --test tests/acceptance/portal-origin-cutover.test.mjs
+  npm run audit -- phase-4-website node --test tests/acceptance/portal-origin-cutover.test.mts
 ```
 
 ## Phase 6 implementation evidence
