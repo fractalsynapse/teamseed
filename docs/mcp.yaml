@@ -1,6 +1,6 @@
 # Design draft. Teamseed MCP catalog bound to the reviewed OpenAPI operations.
 contract: teamseed.mcp
-version: 0.24.0-draft
+version: 0.24.1-draft
 governanceRef: sitemap.yaml#/governance
 sources: [design.md, workflows.md]
 specification: {protocolVersion: '2026-07-28', tools: 'https://modelcontextprotocol.io/specification/2026-07-28/server/tools',
@@ -1092,9 +1092,14 @@ tools:
         state: {type: string, enum: [active, archived, all], default: active}
         strategyId: {$ref: openapi.yaml#/components/schemas/Id}
         includeHistorical: {type: boolean, default: false}
+        order: {type: string, enum: [title, link_added], default: title}
         cursor: {$ref: openapi.yaml#/components/schemas/Cursor}
         limit: {type: integer, minimum: 1, maximum: 100, default: 30}
-    argumentBindings: {query: 'query:query', state: 'query:state', strategyId: 'query:strategyId', includeHistorical: 'query:includeHistorical', cursor: 'query:cursor', limit: 'query:limit'}
+      allOf:
+      - if: {required: [order], properties: {order: {const: link_added}}}
+        then: {required: [strategyId], properties: {includeHistorical: {const: false}}}
+    argumentBindings: {query: 'query:query', state: 'query:state', strategyId: 'query:strategyId', includeHistorical: 'query:includeHistorical',
+      order: 'query:order', cursor: 'query:cursor', limit: 'query:limit'}
     outputSchema:
       type: object
       oneOf:
@@ -1154,9 +1159,10 @@ tools:
       required: [projectId]
       properties:
         projectId: {$ref: openapi.yaml#/components/schemas/Id}
+        order: {type: string, enum: [title, link_added], default: title}
         cursor: {$ref: openapi.yaml#/components/schemas/Cursor}
         limit: {type: integer, minimum: 1, maximum: 100, default: 30}
-    argumentBindings: {projectId: 'path:projectId', cursor: 'query:cursor', limit: 'query:limit'}
+    argumentBindings: {projectId: 'path:projectId', order: 'query:order', cursor: 'query:cursor', limit: 'query:limit'}
     outputSchema:
       type: object
       oneOf:

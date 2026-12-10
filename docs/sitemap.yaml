@@ -1,6 +1,6 @@
 # Design draft. Teamseed browser routes and shared contract approval.
 contract: teamseed.sitemap
-version: 0.24.0-draft
+version: 0.24.1-draft
 governance:
   state: draft
   appliesTo: [sitemap.yaml, openapi.yaml, mcp.yaml]
@@ -604,7 +604,8 @@ routes:
       measurement instructions through the API or MCP. Set targets through the strategy revision.
       Use tab=projects for the linked work and tab=updates for narrative reports. The default Progress
       view retains commitments and measures. The Projects view lists current project links and their
-      contributions. Use canManageStrategyLinks to expose link and unlink actions. Authorized humans can search
+      contributions using listProjects with strategyId and order=link_added. Newly linked projects appear
+      after earlier links. Use canManageStrategyLinks to expose link and unlink actions. Authorized humans can search
       active projects, select a project, and record how it supports this strategy. Offer Create project
       when listProjects returns canCreate. Preserve the return to
       the link form after creating a project. Let authorized managers revise or unlink the contribution
@@ -643,10 +644,13 @@ routes:
     parent: projects
     role: participant
     access: record_policy
-    operations: [getProject, listProjectStrategies, listProgressUpdates, getProgressUpdate, updateProject, listTeams]
+    operations: [getProject, listProjectStrategies, listProgressUpdates, getProgressUpdate, getMeasure, updateProject, listTeams]
     roleNotes: >-
       Show one project profile with its tracker link, owning team, linked strategies and recent
-      attributed updates. When present, render the saved Markdown overview as safe HTML above Linked
+      attributed updates. Call listProjectStrategies with order=link_added. For measure evidence on each
+      readable report, resolve the title with getMeasure using the current reader's authority. When the
+      measure cannot be read, show its saved reference without a resolved title. When present, render the
+      saved Markdown overview as safe HTML above Linked
       strategies, with raw HTML and MDX execution disabled. In Edit project, load the saved Markdown
       in the same MDXEditor used for creation. Clearing the editor removes the overview on save.
       Use the returned update path to open the exact report. Reporting setup

@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Teamseed product API
-  version: 0.24.0-draft
+  version: 0.24.1-draft
   summary: Target contract for public knowledge, cooperative governance, and scoped work
   description: >-
     Design draft for joint review. Teamseed is greenfield. The contract is a proposed implementation target, pending
@@ -2900,8 +2900,12 @@ paths:
         current links with their contributions. With includeHistorical=true and strategyId, also return readable
         projects with past attributed reports on that strategy. Omit link when a current link is absent.
         Use summary in this collection. Omit overviewMarkdown from collection items.
-        Sort by folded title then stable ID. Bind the cursor to actor, scope, filters, and order.
-        Reject includeHistorical=true without strategyId. Hidden explicit IDs return the generic unavailable result.
+        By default, sort by folded title then stable ID. With order=link_added, sort current links by
+        when they entered the linked state, oldest first, then by folded title and stable ID. Links
+        without a recorded time sort before timestamped links. Revising a contribution preserves the
+        recorded time. Relinking records a new time. Bind the cursor to actor, scope, filters, and order.
+        Reject includeHistorical=true without strategyId. Reject order=link_added without strategyId
+        or with includeHistorical=true. Hidden explicit IDs return the generic unavailable result.
       tags: [Progress]
       security:
       - {BrowserSession: []}
@@ -2913,6 +2917,7 @@ paths:
       - {name: state, in: query, schema: {type: string, enum: [active, archived, all], default: active}}
       - {name: strategyId, in: query, schema: {$ref: '#/components/schemas/Id'}}
       - {name: includeHistorical, in: query, schema: {type: boolean, default: false}}
+      - {name: order, in: query, schema: {type: string, enum: [title, link_added], default: title}}
       - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
       - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
       responses:
@@ -3037,8 +3042,10 @@ paths:
       summary: List current strategies linked to an authorized project
       description: >-
         Return linked strategies that the reader may read, with the operational contribution and stable
-        strategy path. Apply visibility before paging, including for archived project profiles. Sort by folded
-        title then ID. Use the current effective strategy title and edition. Omit unlinked strategies from this list.
+        strategy path. Apply visibility before paging, including for archived project profiles. By default
+        sort by folded title then ID. With order=link_added, use the same link chronology as listProjects.
+        Bind the cursor to actor, scope, project and order. Use the current effective strategy title and edition.
+        Omit unlinked strategies from this list.
       tags: [Progress]
       security:
       - {BrowserSession: []}
@@ -3047,6 +3054,7 @@ paths:
       x-policy: {actor: human_or_scoped_agent, scope: progress, capability: 'progress:read', effect: read}
       parameters:
       - {name: projectId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: order, in: query, schema: {type: string, enum: [title, link_added], default: title}}
       - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
       - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
       responses:
