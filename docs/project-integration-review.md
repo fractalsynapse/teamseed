@@ -1,6 +1,6 @@
 # Project integration review
 
-**Proposed for approval.** The Supplier onboarding example shows a strategy supported by Application intake automation and Supplier status dashboard. Application intake automation also supports Membership application quality. Riverbend is the fictional cooperative used for the review.
+The Supplier onboarding example shows a strategy supported by Application intake automation and Supplier status dashboard. Application intake automation also supports Membership application quality. Riverbend is the fictional cooperative used for the review.
 
 A project is a reusable workspace profile with its external tracker, purpose, optional owning team, and report history. A strategy link records how a project contributes to that strategy. The same project can support several strategies with a different contribution on each link. A human can change these operational links when work changes. To make a project part of the cooperative’s adopted commitments, propose a strategy revision. The tracker owns delivery work. Teamseed owns the adopted strategy, its measures, and versioned evidence.
 
@@ -88,7 +88,7 @@ The same fields open with the project’s saved values, including the overview i
 
 ## Contract review
 
-The [candidate patch](project-integration-contract.patch) sets version `0.24.0-draft` in the review branch’s sitemap, OpenAPI, and MCP catalog. The [effective lock](contract-lock.json) retains the last approved revision until the maintainer approves this exact candidate. The [implementation plan](project-integration-plan.md) starts from that approval.
+The maintainer approved contract commit `7c921cc04f3f70cc54bca409b80bf03dcb53f12d`. The [effective lock](contract-lock.json) records the verified contract bytes for version `0.24.0-draft`. [Exact patch](project-integration-contract.patch) · [Implementation plan](project-integration-plan.md)
 
 | Surface | Proposed change |
 | --- | --- |
@@ -100,4 +100,11 @@ The [candidate patch](project-integration-contract.patch) sets version `0.24.0-d
 
 **History and compatibility.** Each project-attributed update stores the project ID and its displayed title with the existing exact strategy edition. An authorized reader sees that recorded title after rename and can follow the link to the current profile. The optional source is omitted when the project is unavailable to that reader. Existing progress updates keep their current behavior and require no backfill. Numeric observations continue to use the strategy’s measure and can be read alongside a project update. Adopted documents and saved exports retain the commitments recorded in their exact editions.
 
-**Approval and verification.** Review the PNGs and exact contract commit together. The new states have been checked in a browser rendering fixture. Live API, MCP, and exact visual acceptance take place during implementation. [Service workflow](workflows.md#link-projects-and-report-their-progress--proposed) · [Design index](design-index.md#project-integration--proposed)
+**Approval and verification.** Run the neutral visual audit against the PNGs and the live API and MCP checks against the approved contract. Project and strategy-link audit writes are recorded in the database. Displaying them in the administration Audit page requires a contract revision that adds the project target kind. [Service workflow](workflows.md#link-projects-and-report-their-progress--proposed) · [Design index](design-index.md#project-integration--proposed)
+
+## Implementation evidence
+
+- The contract check verifies revision `7c921cc04f3f70cc54bca409b80bf03dcb53f12d`. The progress plugin registration test reproduced the absent operations before implementation and now passes.
+- The single-stack progress audit passed three PostgreSQL tests, two live protocol tests, and 14 Playwright tests. Two existing progress scenarios create records on desktop only. The project journey verifies Markdown editing after a conflicting save, scoped reads, human-only project writes, linking, API/MCP replay, exact citations, archive, and restore in both viewports.
+- The upgrade audit installed migration 056 over `2272e96a04b7c924b20befdf06fa517e3e1a7ada`, verified a project and its Markdown after restart, and restored a pre-migration snapshot. The legacy exact update, public editions, and saved knowledge pack bytes matched through upgrade and restore.
+- The Riverbend audit covers 33 states across six pages. The maintainer approved the shared workspace header and **Public site** label on December 9, 2026. The project PNGs use that header and navigation label. The exact comparison of page bodies remains open in the local audit report.

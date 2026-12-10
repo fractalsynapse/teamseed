@@ -53,7 +53,8 @@ export async function loadExactObservation(request: Request, measureId: string, 
   return response.ok ? await response.json() as Observation : undefined;
 }
 
-export async function loadProgressReports(request: Request, url: URL, filter: { documentId?: string; versionId?: string; limit?: string } = {}) {
+export async function loadProgressReports(request: Request, url: URL,
+  filter: { documentId?: string; versionId?: string; projectId?: string; limit?: string } = {}) {
   const cursor = url.searchParams.get('updatesCursor');
   const updateId = filter.documentId ? url.searchParams.get('updateId') : null;
   const query = new URLSearchParams({ ...filter, ...(cursor ? { cursor } : {}) });
@@ -63,6 +64,7 @@ export async function loadProgressReports(request: Request, url: URL, filter: { 
   ]);
   const page: ProgressPage<ProgressUpdate> | undefined = list.ok ? await list.json() : undefined;
   const report: ProgressUpdate | undefined = exact?.ok ? await exact.json() : undefined;
-  const cited = report && (!filter.versionId || report.versionId === filter.versionId) ? report : undefined;
+  const cited = report && (!filter.versionId || report.versionId === filter.versionId) &&
+    (!filter.projectId || report.sourceProject?.projectId === filter.projectId) ? report : undefined;
   return { page, cited, missingCitation: Boolean(updateId && !cited) };
 }

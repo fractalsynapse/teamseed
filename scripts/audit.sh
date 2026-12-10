@@ -43,7 +43,7 @@ check_project_available() {
 }
 check_project_available "$TEAMSEED_AUDIT_PROJECT"
 restored_project=
-if [ "$mode" = export-recovery ] || [ "$mode" = phase-1-rollback ]; then
+if [ "$mode" = export-recovery ] || [ "$mode" = phase-1-rollback ] || [ "$mode" = project-upgrade ]; then
   restored_project=$TEAMSEED_AUDIT_PROJECT-restored
   check_project_available "$restored_project"
 fi
@@ -159,6 +159,12 @@ case "$mode" in
     ;;
   lifecycle)
     sh tests/acceptance/compose-lifecycle.sh
+    ;;
+  project-upgrade)
+    baseline_image=$TEAMSEED_AUDIT_PROJECT:project-baseline
+    git archive 2272e96a04b7c924b20befdf06fa517e3e1a7ada | docker build --tag "$baseline_image" -
+    TEAMSEED_PROJECT_BASELINE_IMAGE=$baseline_image TEAMSEED_PROJECT_RESTORE=$restored_project \
+      node --test tests/acceptance/project-upgrade.test.ts
     ;;
   export-recovery)
     sh tests/acceptance/export-recovery.sh

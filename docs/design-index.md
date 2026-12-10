@@ -1621,6 +1621,12 @@ The visual fixture records the Supplier onboarding v4 update through HTTP and th
 | --- | --- | --- |
 | Default | [Desktop](mockups/work/progress/index.png) | [Mobile](mockups/work/progress/mobile.png) |
 
+**Project integration mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Progress Overview · /work/progress | [Desktop](project-integration-mockups/work/progress/overview-with-projects.png) | [Mobile](project-integration-mockups/work/progress/overview-with-projects-mobile.png) |
+
 #### measures
 
 **Measures** · `/work/progress/measures` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L550)
@@ -1638,6 +1644,13 @@ The visual fixtures show December observations for Supplier onboarding v4 and th
 | --- | --- | --- |
 | Default | [Desktop](mockups/work/progress/measures/index.png) | [Mobile](mockups/work/progress/measures/mobile.png) |
 | Supplier onboarding | [Desktop](mockups/work/progress/measures/supplier-onboarding.png) | [Mobile](mockups/work/progress/measures/supplier-onboarding-mobile.png) |
+
+**Project integration mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Measures · /work/progress/measures | [Desktop](project-integration-mockups/work/progress/measures/with-projects.png) | [Mobile](project-integration-mockups/work/progress/measures/with-projects-mobile.png) |
+| Measures · Supplier onboarding filter | [Desktop](project-integration-mockups/work/progress/measures/supplier-onboarding-with-projects.png) | [Mobile](project-integration-mockups/work/progress/measures/supplier-onboarding-with-projects-mobile.png) |
 
 #### measure
 
@@ -1694,23 +1707,73 @@ Fixture `/work/knowledge/doc_supplier_onboarding/progress`
 
 The employee comparison uses Supplier onboarding v4 in force as of Dec 29. The commitments retain both exact targets when the measure list moves to another page. The reports link their saved edition and evidence, and **Open exact update** focuses the cited report. The supplier can open an exact report, while an applicant and a goal URL are denied access to this strategy view.
 
+**Project integration mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Strategy progress · /work/knowledge/doc_supplier_onboarding/progress | [Desktop](project-integration-mockups/work/knowledge/doc_supplier_onboarding/progress/with-projects.png) | [Mobile](project-integration-mockups/work/knowledge/doc_supplier_onboarding/progress/with-projects-mobile.png) |
+| Strategy Progress · Projects | [Desktop](project-integration-mockups/work/knowledge/doc_supplier_onboarding/progress/projects.png) | [Mobile](project-integration-mockups/work/knowledge/doc_supplier_onboarding/progress/projects-mobile.png) |
+| Strategy Progress · Reader | [Desktop](project-integration-mockups/work/knowledge/doc_supplier_onboarding/progress/projects-reader.png) | [Mobile](project-integration-mockups/work/knowledge/doc_supplier_onboarding/progress/projects-reader-mobile.png) |
+| Strategy Progress · No links | [Desktop](project-integration-mockups/work/knowledge/doc_supplier_onboarding/progress/no-linked-projects.png) | [Mobile](project-integration-mockups/work/knowledge/doc_supplier_onboarding/progress/no-linked-projects-mobile.png) |
+| Strategy Progress · Link project | [Desktop](project-integration-mockups/work/knowledge/doc_supplier_onboarding/progress/link-project.png) | [Mobile](project-integration-mockups/work/knowledge/doc_supplier_onboarding/progress/link-project-mobile.png) |
+| Strategy Progress · No picker results | [Desktop](project-integration-mockups/work/knowledge/doc_supplier_onboarding/progress/no-matching-projects.png) | [Mobile](project-integration-mockups/work/knowledge/doc_supplier_onboarding/progress/no-matching-projects-mobile.png) |
+| Strategy Progress · New profile selected | [Desktop](project-integration-mockups/work/knowledge/doc_supplier_onboarding/progress/created-project-selected.png) | [Mobile](project-integration-mockups/work/knowledge/doc_supplier_onboarding/progress/created-project-selected-mobile.png) |
+| Strategy Progress · Project linked | [Desktop](project-integration-mockups/work/knowledge/doc_supplier_onboarding/progress/project-linked.png) | [Mobile](project-integration-mockups/work/knowledge/doc_supplier_onboarding/progress/project-linked-mobile.png) |
+| Strategy Progress · Manage link | [Desktop](project-integration-mockups/work/knowledge/doc_supplier_onboarding/progress/manage-link.png) | [Mobile](project-integration-mockups/work/knowledge/doc_supplier_onboarding/progress/manage-link-mobile.png) |
+| Strategy Progress · Review unlink | [Desktop](project-integration-mockups/work/knowledge/doc_supplier_onboarding/progress/unlink-project.png) | [Mobile](project-integration-mockups/work/knowledge/doc_supplier_onboarding/progress/unlink-project-mobile.png) |
+| Strategy Progress · Project unlinked | [Desktop](project-integration-mockups/work/knowledge/doc_supplier_onboarding/progress/project-unlinked.png) | [Mobile](project-integration-mockups/work/knowledge/doc_supplier_onboarding/progress/project-unlinked-mobile.png) |
+| Strategy Progress · Empty project filter | [Desktop](project-integration-mockups/work/knowledge/doc_supplier_onboarding/progress/no-project-updates.png) | [Mobile](project-integration-mockups/work/knowledge/doc_supplier_onboarding/progress/no-project-updates-mobile.png) |
+| Strategy Progress · Exact update | [Desktop](project-integration-mockups/work/knowledge/doc_supplier_onboarding/progress/project-update.png) | [Mobile](project-integration-mockups/work/knowledge/doc_supplier_onboarding/progress/project-update-mobile.png) |
+
 #### projects
 
-**Projects** · `/work/progress/projects` · `participant` / `record_policy` · Candidate
+**Projects** · `/work/progress/projects` · `participant` / `record_policy`
 
 Filter active or archived workspace projects through `listProjects` and `teamseed_list_projects`. The directory opens the stable project profile and exposes creation to the authorized manager. [Directory desktop PNG](project-integration-mockups/work/progress/projects/index.png) · [Directory mobile PNG](project-integration-mockups/work/progress/projects/index-mobile.png) · [Navigation and directory states](project-integration-review.md#progress-navigation-and-directory)
 
+**Project integration mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Projects · /work/progress/projects | [Desktop](project-integration-mockups/work/progress/projects/index.png) | [Mobile](project-integration-mockups/work/progress/projects/index-mobile.png) |
+| Projects · Empty registry | [Desktop](project-integration-mockups/work/progress/projects/empty.png) | [Mobile](project-integration-mockups/work/progress/projects/empty-mobile.png) |
+| Projects · No search results | [Desktop](project-integration-mockups/work/progress/projects/no-matches.png) | [Mobile](project-integration-mockups/work/progress/projects/no-matches-mobile.png) |
+| Projects · Archived filter | [Desktop](project-integration-mockups/work/progress/projects/archived.png) | [Mobile](project-integration-mockups/work/progress/projects/archived-mobile.png) |
+
 #### project-new
 
-**New project** · `/work/progress/projects/new` · `operator` / `authorized_operator` · Candidate
+**New project** · `/work/progress/projects/new` · `operator` / `authorized_operator`
 
 Create a profile with `createProject`. Use `listTeams` for the optional owning team and `getDocument` and `listProjects` to return to the authorized strategy picker. Create and edit share the Markdown editor. [Create desktop PNG](project-integration-mockups/work/progress/projects/new/index.png) · [Create mobile PNG](project-integration-mockups/work/progress/projects/new/index-mobile.png) · [Creation and validation states](project-integration-review.md#profile-creation-and-management)
 
+**Project integration mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| New project · /work/progress/projects/new | [Desktop](project-integration-mockups/work/progress/projects/new/index.png) | [Mobile](project-integration-mockups/work/progress/projects/new/index-mobile.png) |
+| New project · Tracker validation | [Desktop](project-integration-mockups/work/progress/projects/new/validation.png) | [Mobile](project-integration-mockups/work/progress/projects/new/validation-mobile.png) |
+
 #### project
 
-**Project** · `/work/progress/projects/{projectId}` · `participant` / `record_policy` · Candidate
+**Project** · `/work/progress/projects/{projectId}` · `participant` / `record_policy`
 
 Show the profile, Markdown overview, linked strategies, and reports through `getProject`, `listProjectStrategies`, `listProgressUpdates`, and `getProgressUpdate`. Browser management uses `updateProject` and `listTeams`. Agents use the project detail and relationship tools and the stable project resource. [Profile desktop PNG](project-integration-mockups/work/progress/projects/project_application_intake/index.png) · [Profile mobile PNG](project-integration-mockups/work/progress/projects/project_application_intake/index-mobile.png) · [Profile, roles, and management states](project-integration-review.md#profile-creation-and-management)
+
+**Project integration mockups**
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Project created · /work/progress/projects/project_supplier_guide | [Desktop](project-integration-mockups/work/progress/projects/project_supplier_guide/created.png) | [Mobile](project-integration-mockups/work/progress/projects/project_supplier_guide/created-mobile.png) |
+| Project detail · /work/progress/projects/project_application_intake | [Desktop](project-integration-mockups/work/progress/projects/project_application_intake/index.png) | [Mobile](project-integration-mockups/work/progress/projects/project_application_intake/index-mobile.png) |
+| Project detail · Overview omitted | [Desktop](project-integration-mockups/work/progress/projects/project_application_intake/no-overview.png) | [Mobile](project-integration-mockups/work/progress/projects/project_application_intake/no-overview-mobile.png) |
+| Project detail · Reader | [Desktop](project-integration-mockups/work/progress/projects/project_application_intake/reader.png) | [Mobile](project-integration-mockups/work/progress/projects/project_application_intake/reader-mobile.png) |
+| Project detail · Reporting setup | [Desktop](project-integration-mockups/work/progress/projects/project_application_intake/reporting-setup.png) | [Mobile](project-integration-mockups/work/progress/projects/project_application_intake/reporting-setup-mobile.png) |
+| Project detail · Edit | [Desktop](project-integration-mockups/work/progress/projects/project_application_intake/edit.png) | [Mobile](project-integration-mockups/work/progress/projects/project_application_intake/edit-mobile.png) |
+| Project detail · Stale edit | [Desktop](project-integration-mockups/work/progress/projects/project_application_intake/stale-edit.png) | [Mobile](project-integration-mockups/work/progress/projects/project_application_intake/stale-edit-mobile.png) |
+| Project detail · Review archive | [Desktop](project-integration-mockups/work/progress/projects/project_application_intake/archive.png) | [Mobile](project-integration-mockups/work/progress/projects/project_application_intake/archive-mobile.png) |
+| Project detail · Archived | [Desktop](project-integration-mockups/work/progress/projects/project_application_intake/archived.png) | [Mobile](project-integration-mockups/work/progress/projects/project_application_intake/archived-mobile.png) |
+| Project detail · Restored | [Desktop](project-integration-mockups/work/progress/projects/project_application_intake/restored.png) | [Mobile](project-integration-mockups/work/progress/projects/project_application_intake/restored-mobile.png) |
+| Project detail · Unavailable | [Desktop](project-integration-mockups/work/progress/projects/project_application_intake/unavailable.png) | [Mobile](project-integration-mockups/work/progress/projects/project_application_intake/unavailable-mobile.png) |
 
 ### Administration pages
 
@@ -2201,7 +2264,7 @@ The P8.2 contract authorizes connected reporters, adds version-pinned narrative 
 
 ### Project integration · Proposed
 
-The [project workflow](workflows.md#link-projects-and-report-their-progress--proposed) links external delivery work to an existing strategy and attributes exact progress updates to a project. The [review packet](project-integration-review.md) maps the full fixture, interaction, role, and viewport matrix. The [candidate contract patch](project-integration-contract.patch) records the changes awaiting exact-revision lock approval. The [implementation plan](project-integration-plan.md) sets the build and live acceptance order.
+The [project workflow](workflows.md#link-projects-and-report-their-progress--proposed) links external delivery work to an existing strategy and attributes exact progress updates to a project. The [review packet](project-integration-review.md) maps the full fixture, interaction, role, and viewport matrix for the [approved contracts](contract-lock.json). The [implementation plan](project-integration-plan.md) sets the build and live acceptance order.
 
 | Proposed page or state | HTTP operations | MCP binding | Review references |
 | --- | --- | --- | --- |

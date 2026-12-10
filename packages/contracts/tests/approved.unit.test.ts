@@ -5,10 +5,10 @@ import { operationMethod } from '../src/method.ts';
 
 test('every route uses a declared operation and MCP binds only eligible operations', () => {
   const { operations, routes, tools, resources } = loadContracts();
-  assert.equal(Object.keys(routes).length, 50);
-  assert.equal(operations.size, 133);
-  assert.equal(Object.keys(tools).length, 27);
-  assert.equal(Object.keys(resources).length, 5);
+  assert.equal(Object.keys(routes).length, 53);
+  assert.equal(operations.size, 139);
+  assert.equal(Object.keys(tools).length, 30);
+  assert.equal(Object.keys(resources).length, 6);
 });
 
 test('standalone MCP schemas validate data without loading another document', () => {

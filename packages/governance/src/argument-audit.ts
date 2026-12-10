@@ -75,7 +75,7 @@ export async function listAuditEvents(db: Executor, actor: Principal, input: Aud
         FROM work_events w
         LEFT JOIN governance_decisions d ON w.target_kind = 'decision' AND d.id = w.target_id
         LEFT JOIN ballots b ON b.id = (CASE WHEN w.target_kind = 'ballot' THEN w.target_id ELSE d.ballot_id END)
-        WHERE w.workspace_id = $1 AND w.target_kind <> 'publication'
+        WHERE w.workspace_id = $1 AND w.target_kind NOT IN ('publication', 'project')
         AND (w.document_id = ANY($2::text[]) OR (w.document_id IS NULL AND $5::boolean))
       ), recent AS (
         SELECT e.* FROM events e LEFT JOIN events previous ON previous.id = $3

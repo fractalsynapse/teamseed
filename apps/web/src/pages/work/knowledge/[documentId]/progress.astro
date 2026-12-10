@@ -3,7 +3,9 @@ import ProgressLayout from '../../../../../../../packages/ui/src/work/ProgressLa
 import ProgressReports from '../../../../../../../packages/ui/src/work/ProgressReports.astro';
 import MeasureRows from '../../../../../../../packages/ui/src/work/MeasureRows.astro';
 import CollectionPager from '../../../../../../../packages/ui/src/work/CollectionPager.astro';
+import StrategyProjects from '../../../../StrategyProjects.astro';
 import '../../../../../../../packages/ui/src/work/book-actions.css';
+import '../../../../../../../packages/ui/src/work/projects.css';
 import { sitePath } from '../../../../../../../packages/contracts/src/site.ts';
 import { targetText } from '../../../../../../../packages/contracts/src/measure-target.ts';
 import { membershipDate } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
@@ -13,6 +15,7 @@ import type { Detail } from '../../../../knowledge-client.ts';
 import { workspaceEntry } from '../../../../workspace-entry.ts';
 import { fetchOperation } from '../../../../api-client.ts';
 import { loadProgressReports, loadReportEvidenceTitles, loadStrategyMeasures, type ProgressPage } from '../../../../progress-client.ts';
+import { readAllStrategyProjects, strategyProjectPath } from '../../../../project-client.ts';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const entry = await workspaceEntry(Astro.request, Astro.url);
@@ -20,16 +23,26 @@ if (entry.redirect) return Astro.redirect(entry.redirect);
 if (!entry.account?.capabilities.includes('progress:read')) return Astro.rewrite('/404');
 const documentId = Astro.params.documentId ?? '';
 const cursor = Astro.url.searchParams.get('cursor');
+const tab = Astro.url.searchParams.get('tab');
+const projects = tab === 'projects';
+const projectOptions = tab === 'updates' ? await readAllStrategyProjects(Astro.request, documentId, true) : undefined;
+const projectId = Astro.url.searchParams.get('projectId');
+const invalidProjectFilter = tab === 'updates' && projectId && !projectOptions?.some(({ project }) => project.id === projectId);
 const [document, progress, reports] = await Promise.all([
   fetchOperation(Astro.request, 'getDocument', { documentId }),
   fetchOperation(Astro.request, 'getStrategyProgress', { strategyId: documentId }, new URLSearchParams(cursor ? { cursor } : {})),
-  loadProgressReports(Astro.request, Astro.url, { documentId }),
+  !projects ? loadProgressReports(Astro.request, Astro.url, { documentId,
+    ...(tab === 'updates' && projectId && { projectId }) }) : undefined,
 ]);
 if (!document.ok || !progress.ok) return Astro.rewrite('/404');
 const detail: Detail = await document.json();
 const { effectiveVersion, ogsm } = detail;
+if (detail.document.type !== 'strategy') return Astro.rewrite('/404');
+const updates = tab === 'updates' || Boolean(reports?.cited?.sourceProject);
 const page: ProgressPage<Measure> = await progress.json();
 const path = sitePath('strategy-progress', { documentId });
+const projectsPath = strategyProjectPath(documentId);
+const updatesPath = strategyProjectPath(documentId, { tab: 'updates' });
 const current = sitePath('document', { documentId });
 const exportPath = `${sitePath('knowledge')}?${new URLSearchParams({ export: 'new', documentId })}`;
 const measuresPath = `${sitePath('measures')}?${new URLSearchParams({ strategyId: documentId })}`;
@@ -37,7 +50,7 @@ const measureFilter = new URLSearchParams(Astro.url.searchParams);
 measureFilter.delete('cursor');
 measureFilter.delete('updateId');
 const [documentTitles, definitions] = await Promise.all([
-  loadReportEvidenceTitles(Astro.request, reports),
+  reports ? loadReportEvidenceTitles(Astro.request, reports) : {},
   cursor || page.nextCursor ? loadStrategyMeasures(Astro.request, documentId, true).then(({ items }) => items) : page.items,
 ]);
 const defined = new Map(definitions.map(({ id, title, unit }) => [id, { title, unit }]));
@@ -50,11 +63,18 @@ const evidenceTitles = { ...Object.fromEntries(definitions.map(({ id, title }) =
 ---
 <ProgressLayout title={detail.document.title} editorial displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
   <a slot="before" class="book-back" href={sitePath('knowledge')}>← Knowledge</a>
-  <p slot="summary" class="subtle">Strategy progress{ogsm?.parent && ` · Supports ${ogsm.parent.title}`}</p>
+  <p slot="summary" class="subtle">Strategy {effectiveVersion ? `· Version ${effectiveVersion.number} in force` : 'progress'}
+    {ogsm?.parent && <> · Supports <a href={ogsm.parent.path}>{ogsm.parent.title}</a></>}</p>
   <nav class="book-actions book-actions-editorial strategy-sections" aria-label="Strategy sections">
     <a href={effectiveVersion?.path ?? current}>Document</a><a href={`${current}?tab=versions`}>Versions</a><a href={path} aria-current="page">Progress</a>
   </nav>
-  <section class="progress-panel" aria-labelledby="commitments">
+  <nav class="workspace-tabs strategy-progress-tabs" aria-label="Strategy progress">
+    <a href={projectsPath} aria-current={projects ? 'location' : undefined}>Projects</a>
+    <a href={updatesPath} aria-current={updates ? 'location' : undefined}>Updates</a>
+    <a href={path} aria-current={!projects && !updates ? 'location' : undefined}>Measures</a>
+  </nav>
+  {projects && <StrategyProjects {documentId} title={detail.document.title} />}
+  {!projects && !updates && <><section class="progress-panel" aria-labelledby="commitments">
     <header class="strategy-panel-header commitments-header">
       <div><h2 id="commitments">Commitments in force</h2>
         {effectiveVersion && <p>Version {effectiveVersion.number}{effectiveVersion.effectiveAt && <> · Effective <time datetime={effectiveVersion.effectiveAt}>{membershipDate(effectiveVersion.effectiveAt)}</time></>}</p>}
@@ -80,12 +100,30 @@ const evidenceTitles = { ...Object.fromEntries(definitions.map(({ id, title }) =
     </header>
     <MeasureRows items={measures} showStrategy={false} />
     <CollectionPager {path} filter={measureFilter} {cursor} nextCursor={page.nextCursor} label="Strategy measure pages" />
-  </section>
-  <ProgressReports title="Strategy updates" {reports} strategy {evidenceTitles} />
+  </section></>}
+  {!projects && reports && <>
+    {tab === 'updates' && projectOptions && <form class="project-filters" action={path} method="get" data-project-filter>
+      <input type="hidden" name="tab" value="updates" />
+      <label>Project<select name="projectId" aria-label="Project"><option value="">All projects</option>
+        {projectOptions.map(({ project }) => <option value={project.id} selected={project.id === projectId}>{project.title}</option>)}
+      </select></label>
+      {projectId && <a href={updatesPath}>Clear filter</a>}
+      <noscript><button class="secondary-action editorial-button" type="submit">Apply filter</button></noscript>
+    </form>}
+    {invalidProjectFilter ? <p role="status">The selected project is unavailable for this strategy.</p>
+      : <ProgressReports title="Strategy updates" {reports} strategy project={tab === 'updates' || Boolean(reports.cited?.sourceProject)} {evidenceTitles}
+          empty={projectId && tab === 'updates' ? 'No updates have been reported for this project on this strategy.' : undefined} />}
+  </>}
 </ProgressLayout>
+
+<script>
+  const form = document.querySelector<HTMLFormElement>('[data-project-filter]');
+  form?.querySelector('select')?.addEventListener('change', () => form.requestSubmit());
+</script>
 
 <style>
   .strategy-sections { margin-top: 17px; }
+  .strategy-progress-tabs { margin-block: 8px 16px; }
   .commitments-header { display: flex; justify-content: space-between; align-items: start; gap: 13px 20px; margin-bottom: 13px; }
   .commitments-header > div { min-width: 0; }
   .commitments-header p { color: var(--secondary); margin: 6px 0 0; }

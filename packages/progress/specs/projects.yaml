@@ -1,0 +1,22 @@
+contract: teamseed.progress.projects
+schemas:
+  profile: ../../../docs/openapi.yaml#/components/schemas/Project
+  directory: ../../../docs/openapi.yaml#/components/schemas/ProjectPage
+  relationships: ../../../docs/openapi.yaml#/components/schemas/ProjectStrategyPage
+  link: ../../../docs/openapi.yaml#/components/schemas/StrategyProjectLink
+authority:
+  directory: Find active workspace projects or filter by state and authorized strategy. Filter scope before paging.
+  profile: Permit workspace progress readers and scoped readers with a readable strategy relationship or historical report.
+  manage: Require a human workspace progress manager for profile writes and strategy progress management authority for link writes.
+operations:
+  createProject: Save the profile and optional Markdown, allocate its stable ID and start at revision one.
+  getProject: Recheck scope and return the saved Markdown, visible team and latest readable report time.
+  listProjects: Filter by state, title, and optional strategy, including readable history when requested.
+  listProjectStrategies: Return authorized current links with the content and number of each effective strategy.
+  updateProject: Require the expected revision before editing or switching active state.
+  saveStrategyProjectLink: Require the exact pair and revision. Preserve the previous contribution on unlink.
+consistency:
+  - Project writes, link writes, and new attribution use the same project's row lock.
+  - Store project and link events internally with the actor, time and request receipt. The existing Audit API projection
+    has a closed target enumeration and continues to return its supported record types.
+  - Approved strategy editions, publication projections and saved exports keep their recorded contents.

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import sharp from 'sharp';
-import { isFoundingReference, readCatalog } from './catalog.mjs';
+import { isFoundingReference, isProjectReference, readCatalog } from './catalog.mjs';
 import { compareImages } from './images.mjs';
 import { fixtureParent, pagesFor } from './plan.mjs';
 import { evaluatePage } from './report.mjs';
@@ -21,6 +21,14 @@ test('founding references stay indexed and use the fresh-installation audit', as
     return count ? [[id, count]] : [];
   }), [['founding-setup', 32], ['provider-required-action', 4], ['proposal-review', 2]]);
   assert.ok(catalog.find(({ id }) => id === 'proposal-review').screens.some(screen => !isFoundingReference(screen)));
+});
+
+test('project integration references stay indexed on their six affected pages', async () => {
+  const catalog = await readCatalog();
+  assert.deepEqual(catalog.flatMap(({ id, screens }) => {
+    const count = screens.filter(isProjectReference).length;
+    return count ? [[id, count]] : [];
+  }), [['progress', 2], ['measures', 4], ['strategy-progress', 26], ['projects', 8], ['project-new', 4], ['project', 22]]);
 });
 
 test('every indexed state, interaction, reference revision and fresh comparison must pass to close a page', () => {

@@ -14,9 +14,13 @@ interface Props {
   summary?: boolean;
   reader?: boolean;
   strategy?: boolean;
+  project?: boolean;
+  empty?: string;
+  paging?: boolean;
   evidenceTitles?: Record<string, string | undefined>;
 }
-const { title, reports: { page, cited, missingCitation }, summary, reader, strategy, evidenceTitles } = Astro.props;
+const { title, reports: { page, cited, missingCitation }, summary, reader, strategy, project, evidenceTitles,
+  empty = 'No updates have been reported for this view.', paging = true } = Astro.props;
 const { pathname, searchParams } = Astro.url;
 const filter = new URLSearchParams(searchParams);
 const cursor = filter.get('updatesCursor');
@@ -27,10 +31,10 @@ const label = (type: ProgressUpdate['documentType']) => type === 'goal' ? 'Goal'
 const referenceTime = visualReferenceTime() ?? new Date();
 ---
 <section class:list={['progress-panel', { 'reader-reports': reader, 'summary-reports': summary, 'strategy-reports': strategy }]} aria-labelledby="progress-report-heading">
-  <h2 id="progress-report-heading">{title}</h2>
+  <header class:list={[Astro.slots.has('action') && 'progress-collection-heading']}><h2 id="progress-report-heading">{title}</h2><slot name="action" /></header>
   {missingCitation && <p role="status">The requested update is unavailable.</p>}
   {!page && <p role="status">Updates are temporarily unavailable.</p>}
-  {page && !items.length && !cited && <p>No updates have been reported for this view.</p>}
+  {page && !items.length && !cited && <p>{empty}</p>}
   {(cited || items.length > 0) && <ul class="progress-rows progress-reports">
     {[...(cited ? [cited] : []), ...items].map((item) => {
       const selected = item.id === cited?.id;
@@ -44,10 +48,12 @@ const referenceTime = visualReferenceTime() ?? new Date();
           {item.recordedVia && `${strategy ? ' · ' : ' via '}${item.recordedVia.toUpperCase()}`}
           {item.sponsorId && ` · Sponsored by ${item.sponsorLabel ?? item.sponsorId}`}
         </p>
+        {item.sourceProject && <p class="report-project">Project · <a href={item.sourceProject.path}>{item.sourceProject.recordedTitle}</a></p>}
         {!summary && <>
           <p class="report-note">{item.note}</p>
           <div class="progress-actions">
-            <a href={edition}>{strategy && item.editionNumber ? `Strategy v${item.editionNumber}` : reader && !selected && item.editionNumber
+            <a href={edition}>{project && item.documentTitle && item.editionNumber ? `${item.documentTitle} v${item.editionNumber}`
+              : strategy && item.editionNumber ? `Strategy v${item.editionNumber}` : reader && !selected && item.editionNumber
               ? `${label(item.documentType)} edition ${item.editionNumber}`
               : `Read exact ${label(item.documentType).toLowerCase()} edition${item.editionNumber ? ` · v${item.editionNumber}` : ''}`}</a>
             {!selected && <a href={item.path}>Open exact update</a>}
@@ -58,7 +64,7 @@ const referenceTime = visualReferenceTime() ?? new Date();
       </article></li>;
     })}
   </ul>}
-  {page && <CollectionPager path={pathname} {filter} {cursor} nextCursor={page.nextCursor} label={`${title} pages`} cursorParam="updatesCursor" />}
+  {page && paging && <CollectionPager path={pathname} {filter} {cursor} nextCursor={page.nextCursor} label={`${title} pages`} cursorParam="updatesCursor" />}
 </section>
 
 <script>
