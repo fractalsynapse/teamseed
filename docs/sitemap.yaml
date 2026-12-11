@@ -1,6 +1,6 @@
 # Design draft. Teamseed browser routes and shared contract approval.
 contract: teamseed.sitemap
-version: 0.24.1-draft
+version: 0.25.0-draft
 governance:
   state: draft
   appliesTo: [sitemap.yaml, openapi.yaml, mcp.yaml]
@@ -275,8 +275,16 @@ routes:
     parent: workspace
     role: participant
     access: signed_in
-    operations: [getSession, beginIdentityLink, unlinkIdentity, beginIdentityRecoveryProof, getNoticePreferences, saveNoticePreferences, getWorkHome, getBallot]
+    operations: [getSession, beginIdentityLink, unlinkIdentity, beginIdentityRecoveryProof, getNoticePreferences, saveNoticePreferences, getWorkHome, getBallot,
+      getAccountSignInDetails, beginAccountSignInChange, confirmAccountSignInChange]
     roleNotes: >-
+      In standard Account Overview, show Manage sign-in details for the participant's current bundled Teamseed
+      session with account:write. Open /work/account?profile=1 and keep the Account tabs. Render current username
+      and email, separate editors, and a password change form. Complete edits and confirmations inside Teamseed.
+      Use the current verified address for confirmation. Verify the proposed address separately for an email change.
+      Confirm success after the provider saves the change. Keep the current Teamseed session and identity binding.
+      Show inline invalid, expired, delivery, and retry states. Recover lost access through the existing recovery path.
+      Hide the entry in focused link, unlink, and recovery reviews. External-provider sessions do not edit the bundled account.
       Use sessionIdentityId for the In use marker. Display each linked identity's verified organizationLabel
       when present. Do not infer one organization from an account with multiple capacities.
       For a participant with workspace access, use getWorkHome to show the first eligible ballot task with a dueAt.
