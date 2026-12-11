@@ -1,11 +1,11 @@
 {
   "state": "locked",
-  "version": "0.26.0-draft",
-  "approvedRevision": "1c379713b31a8157ca0e7b41f2d09516ea7754ac",
-  "approval": "The maintainer explicitly approved this exact simpler account settings contract revision on December 10, 2026.",
+  "version": "0.27.0-draft",
+  "approvedRevision": "c8add8fd02c28a22a892b44239af4b4b78d32a2f",
+  "approval": "The maintainer explicitly approved this exact draft proposal handoff contract revision on December 11, 2026.",
   "files": {
-    "docs/sitemap.yaml": "ab466ab4ba27c69f2145307adb14bbd693d888d40518ed1eadac48e9272c3880",
-    "docs/openapi.yaml": "f3d4de4652980afb4c2aa4fc41370b95fcb92fe27ff23fc556eaf25ce1583c09",
-    "docs/mcp.yaml": "f6c862c81202830f7a7692e078650683f7bfd7a9adc546201948f441dc9183d7"
+    "docs/sitemap.yaml": "566c937c65f8410165577f0146723447c03693e9d9947036344f404ff93ef896",
+    "docs/openapi.yaml": "ca710a66277619bb5a4b4eb1a495b1da76f8559f227a517f9777380cd6f22837",
+    "docs/mcp.yaml": "c6fd385227ef3506651bc6bff58b6a08200cbdf014b820e047aaa7237c2f534d"
   }
 }
