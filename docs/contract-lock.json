@@ -1,11 +1,11 @@
 {
   "state": "locked",
-  "version": "0.27.0-draft",
-  "approvedRevision": "c8add8fd02c28a22a892b44239af4b4b78d32a2f",
-  "approval": "The maintainer explicitly approved this exact draft proposal handoff contract revision on December 11, 2026.",
+  "version": "0.28.0-draft",
+  "approvedRevision": "e2d242272d37d494905169c33b2ab0f9bdc866b4",
+  "approval": "The maintainer explicitly approved this exact final chamber admissions contract revision on December 11, 2026.",
   "files": {
-    "docs/sitemap.yaml": "566c937c65f8410165577f0146723447c03693e9d9947036344f404ff93ef896",
-    "docs/openapi.yaml": "ca710a66277619bb5a4b4eb1a495b1da76f8559f227a517f9777380cd6f22837",
-    "docs/mcp.yaml": "c6fd385227ef3506651bc6bff58b6a08200cbdf014b820e047aaa7237c2f534d"
+    "docs/sitemap.yaml": "6503d1f3540ee3eb2d761366b3b7d4abec97c672a5807641f6be2e992fd31357",
+    "docs/openapi.yaml": "3854d375a4c0dc3c6e765535a15208014f53e01b77d08d2846df81b8a2776928",
+    "docs/mcp.yaml": "d695b1c2f281db0469eda0d7050194d387f3e665ab12f5b472ed6c19c0c60a34"
   }
 }
