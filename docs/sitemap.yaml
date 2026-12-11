@@ -1,6 +1,6 @@
 # Design draft. Teamseed browser routes and shared contract approval.
 contract: teamseed.sitemap
-version: 0.25.0-draft
+version: 0.26.0-draft
 governance:
   state: draft
   appliesTo: [sitemap.yaml, openapi.yaml, mcp.yaml]
@@ -192,6 +192,8 @@ routes:
       Use one cooperative identity in Teamseed and bundled provider chrome. The external broker owns its provider pages.
       The provider query value selects a stable configured key. Recheck eligibility before starting and on
       callback. Retain the safe continuation through recovery when the provider is unavailable.
+      For sign-in details, accept a one-use verification intent for the originating bundled session. Request fresh
+      authentication through the usual cooperative sign-in and return to the requested editor.
       See websiteHandoff for the optional public site link.
   identity-return:
     label: Identity return
@@ -202,7 +204,9 @@ routes:
     operations: []
     roleNotes: >-
       Native OIDC callback. Verify the identity response and one-use state before resuming the allowlisted route.
-      Keep provider and OAuth data out of the destination URL.
+      Keep provider and OAuth data out of the destination URL. For a sign-in details proof, verify fresh authentication
+      for the exact current bundled identity, rotate the browser session, and preserve the participant and expiry.
+      A mismatched or failed proof returns to the editor without changing the current identity.
     navigation: false
   founding-setup:
     label: Set up Teamseed
@@ -276,13 +280,16 @@ routes:
     role: participant
     access: signed_in
     operations: [getSession, beginIdentityLink, unlinkIdentity, beginIdentityRecoveryProof, getNoticePreferences, saveNoticePreferences, getWorkHome, getBallot,
-      getAccountSignInDetails, beginAccountSignInChange, confirmAccountSignInChange]
+      getAccountSignInDetails, saveAccountSignInDetails, reauthenticateAccountSignInDetails, beginAccountSignInChange, confirmAccountSignInChange]
     roleNotes: >-
       In standard Account Overview, show Manage sign-in details for the participant's current bundled Teamseed
-      session with account:write. Open /work/account?profile=1 and keep the Account tabs. Render current username
-      and email, separate editors, and a password change form. Complete edits and confirmations inside Teamseed.
-      Use the current verified address for confirmation. Verify the proposed address separately for an email change.
-      Confirm success after the provider saves the change. Keep the current Teamseed session and identity binding.
+      session with account:write. Open /work/account?profile=1 and keep the Account tabs. Save the username in one
+      step. Keep the password editor in Teamseed with new and confirmation fields and a live advisory strength indicator.
+      For an email change, send one verification code to the new address and confirm it in Teamseed. Send the former
+      address a notification after saving, with no action required. Use a sign-in from the last 15 minutes to start
+      an email change or set a password. When it is older or unavailable, offer Verify sign-in and resume the same
+      editor after the standard bundled sign-in proof. Discard any entered passwords before leaving the page.
+      Confirm success after the provider saves the change. Keep the Teamseed participant and identity binding.
       Show inline invalid, expired, delivery, and retry states. Recover lost access through the existing recovery path.
       Hide the entry in focused link, unlink, and recovery reviews. External-provider sessions do not edit the bundled account.
       Use sessionIdentityId for the In use marker. Display each linked identity's verified organizationLabel
