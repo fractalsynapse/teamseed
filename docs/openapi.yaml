@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Teamseed product API
-  version: 0.27.0-draft
+  version: 0.28.0-draft
   summary: Target contract for public knowledge, cooperative governance, and scoped work
   description: >-
     Design draft for joint review. Teamseed is greenfield. The contract is a proposed implementation target, pending
@@ -269,8 +269,10 @@ paths:
       summary: Save the exact revision of the claimant’s setup draft
       description: >-
         Require the verified claim owner and matching CSRF. Replace the draft with the supplied complete
-        draft snapshot. Incomplete steps may be absent. Validate values that were supplied, preserve
-        stable chamber keys through edits, and compute nextStep from the saved draft. A stale revision
+        draft snapshot. Incomplete steps may be absent. Validate supplied admission selections against exact
+        rendered section IDs and the SHA-256 digest of the submitted bylaw body as UTF-8 bytes. A changed
+        digest requires confirming the section again. Accept selections only once the draft is eligible for Review. Preserve stable chamber keys through edits, and compute
+        nextStep from the saved draft. Chamber admissions is an optional browser continuation from Review. A stale revision
         yields 409 version_conflict. A draft establishes no authority and has no governance effect.
       tags: [Installation]
       security: [{SetupBrowserSession: []}]
@@ -308,6 +310,11 @@ paths:
         In one transaction save the profile, active chambers, the first ratified bylaws and voting policy,
         exact source evidence, founding administrator grant, audit event, and immutable completion receipt.
         Both editions take effect at the recorded completion instant. Designate the one initial policy.
+        Recheck each saved bylaw digest and resolve citations to the new exact bylaw edition and section. For Human review,
+        record the founder as initial reviewer after verifying the designation and save the selected authority
+        label and decision requirement. Save a Connected system plan as connection_required until a browser
+        administrator binds an enabled deployment connection. New chambers without a choice start unconfigured.
+        Preserve previously saved admissionMode values as legacy settings without inferring a source or citation.
         Validate all policy chamber rules against the submitted registry. The grant confers no membership
         or ballot seat. Do not publish a public edition or create a ballot or decision. Issue the ordinary
         browser session only after the transaction succeeds. Permit the owner to recover the same receipt
@@ -925,7 +932,9 @@ paths:
       description: >-
         Apply the invitation’s approved class and scope. Create or reopen the exact pending holding and keep admission
         pending for its separate decision. On first creating a managed pending holding, record the chamber admission mode
-        with the holding. Reopening a pending holding preserves that rule across later chamber configuration changes.
+        with the holding. For configured Human review, also capture the exact saved bylaw citation used at acceptance.
+        Reject creation of a new pending holding if the chamber no longer accepts invitations. Reopening a pending
+        holding preserves its captured rule and citation across later chamber changes.
         In managed organization invitations bind the checked affiliation to the verified recipient. Representation requires a separate grant. Recheck the live invitation, membership source and revision.
       tags: [Account]
       security:
@@ -3544,7 +3553,9 @@ paths:
       operationId: createChamber
       summary: Create a chamber
       description: >-
-        Require workspace-wide authority. Allocate the stable key and ID once per accepted intent. Record the saved name and admission mode with creator and recorded time.
+        Require workspace-wide authority. Allocate the stable key and ID once per accepted intent. Record
+        the saved name, actor and time. Omission of admissionMode creates an unconfigured chamber. Preserve
+        the existing behavior for a caller explicitly supplying the legacy admissionMode.
       tags: [Administration]
       security:
       - {BrowserSession: []}
@@ -3577,9 +3588,11 @@ paths:
   /admin/chambers/{chamberId}:
     get:
       operationId: getManagedChamber
-      summary: Read a chamber and its archive blockers
+      summary: Read chamber settings, admission authority and archive blockers
       description: >-
-        Require workspace-wide authority. Show blocker types, counts, and authorized destinations. Exclude private holder and invitation recipient details.
+        Require workspace-wide authority. Show blocker types, counts, and authorized destinations. Show the
+        current admission setting and the provisioned admission connections available to this operator on the
+        exact detail. Omit credential material, private holder details and invitation recipient details.
       tags: [Administration]
       security:
       - {BrowserSession: []}
@@ -3603,12 +3616,19 @@ paths:
         '503': {$ref: '#/components/responses/Unavailable'}
     patch:
       operationId: updateChamber
-      summary: Rename a chamber, change admission mode, or archive
+      summary: Rename a chamber, configure admissions, or archive
       description: >-
         Require workspace-wide authority and the displayed revision. Recheck archive blockers inside the write transaction.
         Reject archive with transition_conflict and chamberArchiveBlockers for active holdings, unexpired pending invitations,
         or governing or future-effective voting-policy references. Record the actor, prior and saved values, revision and time.
-        Admission mode changes apply to new pending holdings. Archival makes registry settings read-only.
+        For new admission settings require the exact bylaw edition and rendered section in force for the
+        workspace, readable by the operator. A Human review setting requires distinct active participants
+        with workspace membership administration authority. A Connected system setting requires an enabled
+        provisioned integration for this workspace and chamber. Perform an atomic replacement. Changing the
+        source with active holdings or unexpired invitations is a transition conflict. Prior pending requests
+        keep the captured bylaw citation and evidence requirement. Applying a managed pending outcome also
+        requires current reviewer assignment and authority. Legacy rules without a reviewer list retain
+        existing authority. Archival makes registry settings read-only.
       tags: [Administration]
       security:
       - {BrowserSession: []}
@@ -3639,13 +3659,99 @@ paths:
         '422': {$ref: '#/components/responses/Validation'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/chambers/{chamberId}/admission-holders/{externalHolderId}:
+    put:
+      operationId: saveChamberAdmissionHolder
+      summary: Verify an external holder for the chamber’s selected connection
+      description: >-
+        Require workspace-wide membership administration authority and a configured active connected-system chamber.
+        Verify the externally identified individual or organization against an existing Teamseed holder. Store the
+        evidence reference, actor and instant scoped to the exact chamber, connection and external ID. Require
+        verified person identity or verified organization identity. Reject a conflicting or duplicate holder mapping.
+        Repeat the same mapping idempotently. This operation confers no holding, invitation, or representative authority.
+      tags: [Administration]
+      security: [{BrowserSession: []}]
+      x-phase: administration
+      x-policy: {actor: human, scope: chamber, capability: 'membership:admin', effect: bind}
+      parameters:
+      - {name: chamberId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: externalHolderId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AdmissionHolderInput'}
+      responses:
+        '200':
+          description: Exact mapping as recorded
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdmissionHolder'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /chambers/{chamberId}/membership-eligibility:
+    post:
+      operationId: recordChamberEligibility
+      summary: Record eligibility from the connected system
+      description: >-
+        Require an integration bearer for the gateway audience and membership:sync scope. Match the validated
+        issuer and subject to the enabled source granted for this chamber in this workspace. Source, actor and
+        channel are assigned by the server. After authority checks resolve the exact preverified holder mapping
+        for this chamber and connection. Resolve an already verified mapping from the named built-in adapter
+        when provisioned. An unresolved holder returns generic unavailable and creates no records.
+        In one transaction record eligibility, evidence, revision, source and the saved chamber authority citation,
+        and activate or end only the matching source-owned membership. Ineligibility with no previously owned
+        holding records a receipt without creating a holding. A replay of the same source revision with the same
+        normalized input returns the original receipt. Reject an older revision without a receipt and a reused
+        revision with different input. Reject conflicting ownership and future observations. Preserve exact
+        ballot electorates, prior outcomes, organization representation, and independent human-held memberships.
+        An integration failure without a new verified report leaves the last recorded eligibility in effect.
+      tags: [Administration]
+      security: [{ApiGrant: []}]
+      x-phase: administration
+      x-policy: {actor: integration, scope: chamber, capability: 'membership:sync', effect: bind}
+      parameters:
+      - {name: chamberId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ChamberEligibilityInput'}
+      responses:
+        '200':
+          description: Durable source eligibility receipt
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ChamberEligibilityReceipt'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /admin/memberships/{membershipId}/admission-evidence:
     post:
       operationId: recordMembershipAdmissionEvidence
       summary: Verify an adopted decision for the exact pending holding
       description: >-
         Require workspace-wide membership authority and access to the exact binding decision and adopted edition.
-        Require an adopted outcome already effective. The operator explicitly verifies that the decision authorizes the
+        For a configured Human review chamber, require the current assigned reviewer. Require an adopted outcome
+        already effective. The operator explicitly verifies that the decision authorizes the
         selected admit or decline outcome for this holding. Record the permitted outcome, operator, statement and time.
         Update the holding revision and preserve previous evidence. The holding stays pending until decideMembership.
       tags: [Administration]
@@ -3817,8 +3923,11 @@ paths:
         For investor and Teamseed-managed decisions, persist a separately addressable immutable outcome containing this holding,
         the recorded decision and timestamp, and any memberSummary. A matching idempotent replay returns
         the original result and preserves that outcome. A later status change does not replace earlier outcomes.
-        The private operator reason remains in its authorized record. When applying an initial admit or decline outcome
-        under a saved governing-decision rule, require matching verified evidence. Recheck the holding revision and evidence.
+        The private operator reason remains in its authorized record. For a configured Human review chamber,
+        require the live reviewer assignment for initial admission or decline as well as membership administration
+        authority. Preserve the exact bylaw citation captured for the pending holding in the outcome. When applying
+        an initial admit or decline outcome under a saved governing-decision rule, require matching verified
+        evidence. Recheck the holding revision and evidence.
         Keep the existing revocation authority and require the exact holding revision.
       tags: [Administration]
       security:
@@ -3855,7 +3964,8 @@ paths:
       description: >-
         For a selected organization, recheck the same current eligibility and issuer visibility used by
         listInvitationOrganizationOptions before issuing. Persist the optional administrative recipient label
-        separately from the verified-recipient email. Require an active Teamseed-managed chamber or legacy investor flow.
+        separately from the verified-recipient email. Require an active human-review, legacy Teamseed-managed,
+        or legacy investor invitation chamber. Reject unconfigured and connected-system chambers.
         Bind checked affiliation evidence to the intended organization recipient when required. Queue first-time bundled
         account verification and password setup after commit. Existing accounts reuse normal sign-in.
       tags: [Administration]
@@ -3950,7 +4060,10 @@ paths:
       operationId: listInvitationChambers
       summary: List eligible chambers for an invitation
       description: >-
-        Require workspace-wide membership authority. Return only active Teamseed-managed and legacy investor invitation choices. Exclude archive blockers, roster and policy metadata.
+        Require workspace-wide membership authority. Return only active human-review and legacy investor or
+        Teamseed-managed invitation choices. Omit unconfigured and system-managed chambers. Recheck the same
+        admission setting on creation and acceptance. Capture the saved bylaw citation and decision requirement
+        when a configured human invitation creates a pending holding. Exclude archive blockers, roster and policy metadata.
       tags: [Administration]
       security:
       - {BrowserSession: []}
@@ -4959,7 +5072,7 @@ components:
       pattern: '^[a-z][a-z0-9_-]*$'
       description: Stable registry key. The four legacy values keep their existing meanings.
     ChamberAdmissionMode: {type: string, enum: [administrator_review, recorded_governance_decision]}
-    ChamberMembershipSource: {type: string, enum: [teamseed_invitation, platfolio, employee_system, investor_admission]}
+    ChamberMembershipSource: {type: string, enum: [teamseed_invitation, platfolio, employee_system, investor_admission, connected_system, unconfigured]}
     ChamberStatus: {type: string, enum: [active, archived]}
     ChamberLabel:
       type: object
@@ -5014,6 +5127,10 @@ components:
         savedAt: {$ref: '#/components/schemas/Timestamp'}
         nextStep: {type: string, enum: [organization, chambers, documents, review]}
         draft: {$ref: '#/components/schemas/InstallationSetupDraft'}
+        bylawBodySha256:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+          description: SHA-256 of the saved bylaw Markdown as UTF-8 bytes, returned when bylaws are present.
     InstallationSetupDraft:
       type: object
       additionalProperties: false
@@ -5035,11 +5152,34 @@ components:
     FoundingChamberDraft:
       type: object
       additionalProperties: false
-      required: [class, name, admissionMode]
+      required: [class, name]
       properties:
         class: {$ref: '#/components/schemas/ChamberClass'}
         name: {$ref: '#/components/schemas/ShortText'}
-        admissionMode: {$ref: '#/components/schemas/ChamberAdmissionMode'}
+        admissionMode: {$ref: '#/components/schemas/ChamberAdmissionMode', description: Legacy selection from an older saved draft or client.}
+        admission: {$ref: '#/components/schemas/FoundingChamberAdmission'}
+      not: {required: [admissionMode, admission]}
+    FoundingChamberAdmission:
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [kind, sectionId, bylawBodySha256, authorityLabel, initialReviewer, requiresDecision]
+        properties:
+          kind: {const: human_review}
+          sectionId: {$ref: '#/components/schemas/BylawSectionId'}
+          bylawBodySha256: {type: string, pattern: '^[a-f0-9]{64}$'}
+          authorityLabel: {$ref: '#/components/schemas/ShortText'}
+          initialReviewer: {const: founding_administrator}
+          requiresDecision: {type: boolean}
+      - type: object
+        additionalProperties: false
+        required: [kind, sectionId, bylawBodySha256, sourceLabel]
+        properties:
+          kind: {const: connected_system}
+          sectionId: {$ref: '#/components/schemas/BylawSectionId'}
+          bylawBodySha256: {type: string, pattern: '^[a-f0-9]{64}$'}
+          sourceLabel: {$ref: '#/components/schemas/ShortText'}
+      description: Omit admission to defer it. Section IDs are resolved against the same saved founding bylaw text.
     FoundingDocumentDraft:
       type: object
       additionalProperties: false
@@ -5083,7 +5223,19 @@ components:
         recordedById: {$ref: '#/components/schemas/Id', description: Saved founding participant ID.}
         recordedBy: {$ref: '#/components/schemas/ShortText', description: Saved display name of the recorded actor.}
         workspacePath: {$ref: '#/components/schemas/SitePath'}
-        invitationPath: {$ref: '#/components/schemas/SitePath'}
+        invitationPath: {$ref: '#/components/schemas/SitePath', description: Legacy-compatible destination. Show only when a chamber was open to invitations at completion.}
+        chamberAdmissions:
+          type: array
+          description: Saved status at completion. Older receipts omit this field. Use Chamber settings for current status.
+          items:
+            type: object
+            additionalProperties: false
+            required: [chamberId, name, state, path]
+            properties:
+              chamberId: {$ref: '#/components/schemas/Id'}
+              name: {$ref: '#/components/schemas/ShortText'}
+              state: {type: string, enum: [unconfigured, human_review, connection_required]}
+              path: {$ref: '#/components/schemas/SitePath'}
         bylaws: {$ref: '#/components/schemas/FoundingEditionReceipt'}
         policy: {$ref: '#/components/schemas/FoundingEditionReceipt'}
     FoundingEditionReceipt:
@@ -5098,6 +5250,114 @@ components:
         path: {$ref: '#/components/schemas/SitePath'}
         ratifiedOn: {type: string, format: date}
         ratificationReference: {$ref: '#/components/schemas/Explanation'}
+    BylawSectionId: {type: string, minLength: 1, maxLength: 200, pattern: '^[^#\s]+$'}
+    BylawSectionSelection:
+      type: object
+      additionalProperties: false
+      required: [documentId, versionId, sectionId]
+      properties:
+        documentId: {$ref: '#/components/schemas/Id'}
+        versionId: {$ref: '#/components/schemas/Id'}
+        sectionId: {$ref: '#/components/schemas/BylawSectionId'}
+    BylawSectionReference:
+      type: object
+      additionalProperties: false
+      required: [documentId, versionId, sectionId, sectionTitle, path]
+      properties:
+        documentId: {$ref: '#/components/schemas/Id'}
+        versionId: {$ref: '#/components/schemas/Id'}
+        sectionId: {$ref: '#/components/schemas/BylawSectionId'}
+        sectionTitle: {$ref: '#/components/schemas/ShortText'}
+        path: {$ref: '#/components/schemas/SitePath', description: Exact edition address with the section fragment.}
+    ChamberAdmissionConfiguration:
+      oneOf:
+      - {type: 'null', description: Clear an existing configuration subject to the source transition guards.}
+      - type: object
+        additionalProperties: false
+        required: [kind, bylaw, authorityLabel, reviewerIds, requiresDecision]
+        properties:
+          kind: {const: human_review}
+          bylaw: {$ref: '#/components/schemas/BylawSectionSelection'}
+          authorityLabel: {$ref: '#/components/schemas/ShortText'}
+          reviewerIds: {type: array, minItems: 1, maxItems: 40, uniqueItems: true, items: {$ref: '#/components/schemas/Id'}}
+          requiresDecision: {type: boolean}
+      - type: object
+        additionalProperties: false
+        required: [kind, bylaw, connectionId]
+        properties:
+          kind: {const: connected_system}
+          bylaw: {$ref: '#/components/schemas/BylawSectionSelection'}
+          connectionId: {$ref: '#/components/schemas/Id'}
+    ChamberAdmissionConnection:
+      type: object
+      additionalProperties: false
+      required: [id, label, enabled]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        label: {$ref: '#/components/schemas/ShortText'}
+        enabled: {type: boolean}
+    ManagedChamberAdmission:
+      type: object
+      additionalProperties: false
+      required: [state]
+      properties:
+        state: {type: string, enum: [unconfigured, human_review, connection_required, connected_system]}
+        bylaw: {$ref: '#/components/schemas/BylawSectionReference', description: Omit if the operator lacks read access to this exact edition.}
+        authorityLabel: {$ref: '#/components/schemas/ShortText'}
+        reviewerIds: {type: array, uniqueItems: true, items: {$ref: '#/components/schemas/Id'}}
+        requiresDecision: {type: boolean}
+        sourceLabel: {$ref: '#/components/schemas/ShortText'}
+        connection: {$ref: '#/components/schemas/ChamberAdmissionConnection'}
+      allOf:
+      - if: {properties: {state: {const: human_review}}}
+        then: {required: [authorityLabel, reviewerIds, requiresDecision]}
+      - if: {properties: {state: {const: connection_required}}}
+        then: {required: [sourceLabel]}
+      - if: {properties: {state: {const: connected_system}}}
+        then: {required: [connection]}
+    AdmissionHolderInput:
+      type: object
+      additionalProperties: false
+      required: [holderKind, holderId, evidenceRef]
+      properties:
+        holderKind: {type: string, enum: [individual, organization]}
+        holderId: {$ref: '#/components/schemas/Id'}
+        evidenceRef: {$ref: '#/components/schemas/Explanation'}
+    AdmissionHolder:
+      type: object
+      additionalProperties: false
+      required: [chamberId, connectionId, externalHolderId, holderKind, holderId, verifiedAt]
+      properties:
+        chamberId: {$ref: '#/components/schemas/Id'}
+        connectionId: {$ref: '#/components/schemas/Id'}
+        externalHolderId: {$ref: '#/components/schemas/Id'}
+        holderKind: {type: string, enum: [individual, organization]}
+        holderId: {$ref: '#/components/schemas/Id'}
+        verifiedAt: {$ref: '#/components/schemas/Timestamp'}
+    ChamberEligibilityInput:
+      type: object
+      additionalProperties: false
+      required: [externalHolderId, sourceRevision, eligible, observedAt, evidenceRef]
+      properties:
+        externalHolderId: {$ref: '#/components/schemas/Id'}
+        sourceRevision: {$ref: '#/components/schemas/Revision', description: 'Monotonically increasing per connection, chamber and external holder.'}
+        eligible: {type: boolean}
+        observedAt: {$ref: '#/components/schemas/Timestamp'}
+        evidenceRef: {$ref: '#/components/schemas/Explanation'}
+    ChamberEligibilityReceipt:
+      type: object
+      additionalProperties: false
+      required: [id, chamberId, connectionId, externalHolderId, sourceRevision, eligible, membershipId, recordedAt, recordedVia]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        chamberId: {$ref: '#/components/schemas/Id'}
+        connectionId: {$ref: '#/components/schemas/Id'}
+        externalHolderId: {$ref: '#/components/schemas/Id'}
+        sourceRevision: {$ref: '#/components/schemas/Revision'}
+        eligible: {type: boolean}
+        membershipId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+        recordedAt: {$ref: '#/components/schemas/Timestamp'}
+        recordedVia: {type: string, enum: [api, mcp]}
     ChamberArchiveBlocker:
       type: object
       additionalProperties: false
@@ -5131,6 +5391,11 @@ components:
         updatedAt: {$ref: '#/components/schemas/Timestamp'}
         policyInForce: {type: boolean, description: The effective adopted policy currently covers this chamber.}
         governingPolicy: {$ref: '#/components/schemas/ChamberPolicyReference', description: Effective policy when readable whether or not it covers this chamber.}
+        admission: {$ref: '#/components/schemas/ManagedChamberAdmission', description: Omitted for chambers using compatibility settings.}
+        availableAdmissionConnections:
+          type: array
+          description: Provisioned integration IDs and display labels on the exact chamber detail only.
+          items: {$ref: '#/components/schemas/ChamberAdmissionConnection'}
         path: {$ref: '#/components/schemas/SitePath'}
         archiveBlockers:
           type: array
@@ -5146,7 +5411,7 @@ components:
     ChamberCreateInput:
       type: object
       additionalProperties: false
-      required: [name, admissionMode]
+      required: [name]
       properties:
         name: {$ref: '#/components/schemas/ShortText'}
         admissionMode: {$ref: '#/components/schemas/ChamberAdmissionMode'}
@@ -5158,13 +5423,15 @@ components:
         expectedRevision: {$ref: '#/components/schemas/Revision'}
         name: {$ref: '#/components/schemas/ShortText'}
         admissionMode: {$ref: '#/components/schemas/ChamberAdmissionMode'}
+        admission: {$ref: '#/components/schemas/ChamberAdmissionConfiguration'}
         state: {const: archived}
       oneOf:
       - required: [state]
         not:
-          anyOf: [{required: [name]}, {required: [admissionMode]}]
-      - anyOf: [{required: [name]}, {required: [admissionMode]}]
-        not: {required: [state]}
+          anyOf: [{required: [name]}, {required: [admissionMode]}, {required: [admission]}]
+      - anyOf: [{required: [name]}, {required: [admissionMode]}, {required: [admission]}]
+        not:
+          anyOf: [{required: [state]}, {required: [admissionMode, admission]}]
     InvitationChamberPage:
       type: object
       additionalProperties: false
@@ -5549,6 +5816,7 @@ components:
       additionalProperties: false
       properties:
         admissionMode: {$ref: '#/components/schemas/ChamberAdmissionMode', description: Rule recorded when the managed pending holding was created.}
+        admissionBylaw: {$ref: '#/components/schemas/BylawSectionReference', description: 'Exact authorized citation captured at application time, when readable.'}
         sourceDecision:
           type: object
           additionalProperties: false
@@ -5622,10 +5890,11 @@ components:
         path:
           $ref: '#/components/schemas/SitePath'
           description: Account Membership with membershipId and outcomeId set to this exact outcome.
+        admissionBylaw: {$ref: '#/components/schemas/BylawSectionReference', description: 'Exact authorized citation for the recorded outcome, when readable.'}
         memberSummary:
           $ref: '#/components/schemas/Explanation'
           description: Summary explicitly entered for the affected holder. Excludes the private operator reason.
-    MembershipSource: {type: string, enum: [platfolio, employee_system, investor_admission, teamseed_invitation]}
+    MembershipSource: {type: string, enum: [platfolio, employee_system, investor_admission, teamseed_invitation, connected_system]}
     MembershipActivityMoney:
       type: object
       additionalProperties: false

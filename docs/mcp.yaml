@@ -1,6 +1,6 @@
 # Design draft. Teamseed MCP catalog bound to the reviewed OpenAPI operations.
 contract: teamseed.mcp
-version: 0.27.0-draft
+version: 0.28.0-draft
 governanceRef: sitemap.yaml#/governance
 sources: [design.md, workflows.md]
 specification: {protocolVersion: '2026-07-28', tools: 'https://modelcontextprotocol.io/specification/2026-07-28/server/tools',
@@ -40,8 +40,8 @@ bindings:
     on every call. Writes require an idempotency key. Return attributed record IDs and authorized links.
   approval: >-
     Agents can prepare drafts and permitted progress updates. Send the exact candidate’s reviewPath to a human.
-    Deliberation submission, moderation, voting, finalization, publication, membership and grant changes are human
-    operations. Project profile and strategy link mutations are browser operations. The exact-edition
+    Deliberation submission, moderation, voting, finalization, publication, membership decisions and grant changes are
+    human operations. Connected membership eligibility has a dedicated integration binding. Project profile and strategy link mutations are browser operations. The exact-edition
     draftProposalHandoff is browser-only. Preserve the existing teamseed_draft_proposal inputs and bindings.
   personalSignInDetails: >-
     Bundled sign-in details, fresh sign-in proofs, email verification challenges, passwords, and change receipts
@@ -64,7 +64,7 @@ bindings:
     listIdentityConnectionOptions, previewPublicKnowledgeExport, getMembershipOutcome, listInvitationOrganizationOptions,
     getAuthorityDelegationOptions, getOrganizationSettings, saveOrganizationSettings, listManagedChambers,
     getManagedChamber, createChamber, updateChamber, createMembershipOrganization, recordOrganizationAffiliation,
-    recordMembershipAdmissionEvidence, retryInvitationAccountSetup, listInvitationChambers,
+    recordMembershipAdmissionEvidence, retryInvitationAccountSetup, listInvitationChambers, saveChamberAdmissionHolder,
     createProject, updateProject, saveStrategyProjectLink,
     getInstallationSetup, claimInstallationSetup, saveInstallationSetup, completeInstallationSetup]
   founding: >-
@@ -77,7 +77,10 @@ bindings:
     chamber keys beyond the four legacy values. Saved policy editions and authorized decision tallies carry
     historical labels through the same document and decision bindings. Authorized decision reads can also return
     the pinned candidate’s document title through the shared Decision schema. Author labels follow visibility.
-    Enrollment, membership evidence, representation, chamber administration and voting remain browser-only.
+    Invitation enrollment, membership evidence, holder mapping, representation, chamber administration and voting
+    remain browser-only. The eligibility tool accepts only the provisioned source bound to the exact chamber.
+    Use a short-lived OAuth integration bearer with the exact MCP audience and membership:sync scope. Browser
+    identities and sponsored agents cannot use this binding. No membership eligibility receipt is an MCP resource.
   affiliationPrivacy: >-
     The former-representative activity and private receipt shortcut are getSession browser projections.
     An agent grant does not expose them. No tool or resource binds to these fields or to getVoteReceipt.
@@ -1258,3 +1261,41 @@ tools:
           ok: {const: false}
           problem: {$ref: openapi.yaml#/components/schemas/Problem}
     uiRoute: progress
+  teamseed_record_chamber_eligibility:
+    description: Record a verified holder’s eligibility for an assigned chamber as its authorized connected system.
+    audience: product
+    operationId: recordChamberEligibility
+    phase: administration
+    policy: {actor: integration, scope: chamber, capability: 'membership:sync', effect: bind}
+    annotations: {readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false}
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required: [chamberId, externalHolderId, sourceRevision, eligible, observedAt, evidenceRef, idempotencyKey]
+      properties:
+        chamberId: {$ref: openapi.yaml#/components/schemas/Id}
+        externalHolderId: {$ref: openapi.yaml#/components/schemas/Id}
+        sourceRevision: {$ref: openapi.yaml#/components/schemas/Revision}
+        eligible: {type: boolean}
+        observedAt: {$ref: openapi.yaml#/components/schemas/Timestamp}
+        evidenceRef: {$ref: openapi.yaml#/components/schemas/Explanation}
+        idempotencyKey: {type: string, minLength: 16, maxLength: 128, pattern: '^[A-Za-z0-9_-]+$'}
+    argumentBindings: {chamberId: 'path:chamberId', externalHolderId: 'body:externalHolderId',
+      sourceRevision: 'body:sourceRevision', eligible: 'body:eligible', observedAt: 'body:observedAt',
+      evidenceRef: 'body:evidenceRef', idempotencyKey: 'header:Idempotency-Key'}
+    outputSchema:
+      type: object
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [ok, result]
+        properties:
+          ok: {const: true}
+          result: {$ref: openapi.yaml#/components/schemas/ChamberEligibilityReceipt}
+      - type: object
+        additionalProperties: false
+        required: [ok, problem]
+        properties:
+          ok: {const: false}
+          problem: {$ref: openapi.yaml#/components/schemas/Problem}
+    uiRoute: admin-chamber
