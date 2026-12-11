@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Teamseed product API
-  version: 0.26.0-draft
+  version: 0.27.0-draft
   summary: Target contract for public knowledge, cooperative governance, and scoped work
   description: >-
     Design draft for joint review. Teamseed is greenfield. The contract is a proposed implementation target, pending
@@ -1403,7 +1403,13 @@ paths:
     get:
       operationId: getDocumentVersion
       summary: Read a specific immutable edition
-      description: Return the saved goal criterion and visibility-filtered exact OGSM relationships for this edition.
+      description: >-
+        Return the saved goal criterion and visibility-filtered exact OGSM relationships for this edition.
+        Only for the human browser author or recorded sponsor of a visible draft with the scoped proposals:draft
+        and proposals:submit capabilities, return draftProposalHandoff. Use resume with the readable exact proposal
+        path when the edition is already in a proposal the actor can open. Otherwise use prepare with the exact
+        revision route, draftVersionId and review=1 only when the saved parent is the current governing version
+        or both are absent. Omit it for scoped agents, other readers and ineligible drafts.
       tags: [Knowledge]
       security:
       - {BrowserSession: []}
@@ -1583,6 +1589,16 @@ paths:
     post:
       operationId: createProposal
       summary: Create a private draft proposal with a pinned candidate
+      description: >-
+        With reuseCandidateProposal true, require the human browser author or recorded sponsor of the immutable
+        edition and the scoped proposals:draft and proposals:submit capabilities. Under the document write lock,
+        return the readable proposal already linked to the exact candidate, including a previous candidate on a
+        proposal, without updating its rationale, title, state, or review target. If the exact candidate is linked
+        to multiple readable proposals in older data, return the earliest by creation time and ID. If that
+        existing proposal is not readable, use the generic unavailable response. Otherwise create a private
+        proposal on the saved candidate against the current governing base and return the exact review path.
+        Use the normal 201 result for either case. Omitted or false retains the existing creation behavior.
+        A request through MCP does not bind reuseCandidateProposal.
       tags: [Proposals]
       security:
       - {BrowserSession: []}
@@ -6370,6 +6386,15 @@ components:
           description: >-
             Original proposal and candidate for this saved private replacement, when the author may still
             read that review. Its presence does not submit the replacement or confer proposal authority.
+        draftProposalHandoff:
+          type: object
+          additionalProperties: false
+          readOnly: true
+          required: [mode, path]
+          properties:
+            mode: {type: string, enum: [prepare, resume]}
+            path: {$ref: '#/components/schemas/SitePath'}
+          description: Authorized exact-edition proposal handoff for the browser author or recorded sponsor.
         id: {$ref: '#/components/schemas/Id'}
         documentId: {$ref: '#/components/schemas/Id'}
         number: {$ref: '#/components/schemas/Revision'}
@@ -6526,6 +6551,10 @@ components:
       additionalProperties: false
       required: [documentId, baseVersionId, candidateVersionId, title, rationale]
       properties:
+        reuseCandidateProposal:
+          type: boolean
+          default: false
+          description: Browser author or sponsor can resume an already-created proposal for this exact edition.
         documentId: {$ref: '#/components/schemas/Id'}
         baseVersionId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
         candidateVersionId: {$ref: '#/components/schemas/Id'}

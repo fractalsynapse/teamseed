@@ -1,6 +1,6 @@
 # Design draft. Teamseed browser routes and shared contract approval.
 contract: teamseed.sitemap
-version: 0.26.0-draft
+version: 0.27.0-draft
 governance:
   state: draft
   appliesTo: [sitemap.yaml, openapi.yaml, mcp.yaml]
@@ -407,6 +407,8 @@ routes:
       with that exact selection and stance. Preserve the authorized source edition and the target candidate separately.
       Use getDocument for authorized current-edition context, document type, and publication visibility. Use
       listDocumentVersions for the authorized comparison base selector and compareDocumentVersions with the exact baseVersionId.
+      If getDocumentVersion returns draftProposalHandoff, show Propose this draft for prepare or Open proposal for resume.
+      Keep the selected edition immutable and link the exact edition from the next screen.
     navigation: false
   document-revision:
     label: Propose revision
@@ -421,6 +423,12 @@ routes:
       belongs to this document. With proposalId also present, use getProposal for that exact candidate
       and confirm the proposal belongs to this document and contains the draft before showing the submission
       receipt. A mismatched or unauthorized ID uses generic recovery. Viewing never saves or resubmits.
+      With draftVersionId and review=1, open the read-only proposal handoff only when getDocumentVersion returns
+      a matching draftProposalHandoff. Show the exact candidate and base, allow a title and rationale, and send it
+      for review with createProposal using reuseCandidateProposal and then sendProposalForReview. If there is
+      already a proposal for the exact edition, open that record. If the base has changed, preserve the draft and
+      offer to start a revision of the governing edition. The signed-in human sponsor may use this path.
+      Editing still follows the author-only rules. Preparing a review does not create another document edition.
       Reuse the effective base and its related records. Show inline comparison and preserve saved text when the
       base changes. Edit a measure target as part of the strategy candidate and show the change in the comparison.
       Use the authorized document list for the parent picker. Show changes to the goal criterion or primary parent.

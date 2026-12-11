@@ -1,6 +1,6 @@
 # Design draft. Teamseed MCP catalog bound to the reviewed OpenAPI operations.
 contract: teamseed.mcp
-version: 0.26.0-draft
+version: 0.27.0-draft
 governanceRef: sitemap.yaml#/governance
 sources: [design.md, workflows.md]
 specification: {protocolVersion: '2026-07-28', tools: 'https://modelcontextprotocol.io/specification/2026-07-28/server/tools',
@@ -41,7 +41,8 @@ bindings:
   approval: >-
     Agents can prepare drafts and permitted progress updates. Send the exact candidate’s reviewPath to a human.
     Deliberation submission, moderation, voting, finalization, publication, membership and grant changes are human
-    operations. Project profile and strategy link mutations are browser operations.
+    operations. Project profile and strategy link mutations are browser operations. The exact-edition
+    draftProposalHandoff is browser-only. Preserve the existing teamseed_draft_proposal inputs and bindings.
   personalSignInDetails: >-
     Bundled sign-in details, fresh sign-in proofs, email verification challenges, passwords, and change receipts
     are restricted to the credential owner's browser session. No tool, resource, schema, or sponsored grant exposes them.
