@@ -1,11 +1,11 @@
 {
   "state": "locked",
-  "version": "0.25.0-draft",
-  "approvedRevision": "ec3f2ae32d8a24db01007908bd0fc8ad1fb1f0a3",
-  "approval": "The maintainer explicitly approved this exact in-app account settings contract revision on December 10, 2026.",
+  "version": "0.26.0-draft",
+  "approvedRevision": "1c379713b31a8157ca0e7b41f2d09516ea7754ac",
+  "approval": "The maintainer explicitly approved this exact simpler account settings contract revision on December 10, 2026.",
   "files": {
-    "docs/sitemap.yaml": "8879d46a6cd4123067fedc45a6e68e26a0d1144edfad63bc17a51bacad321fca",
-    "docs/openapi.yaml": "048a5f57325962d14961efc48e3a323517da18e2aebe605276dc2ae30b3ede95",
-    "docs/mcp.yaml": "3864582ce3e742ce29f15fd69c0add33e7ba416e0c3dca8c1715245d99a773c9"
+    "docs/sitemap.yaml": "ab466ab4ba27c69f2145307adb14bbd693d888d40518ed1eadac48e9272c3880",
+    "docs/openapi.yaml": "f3d4de4652980afb4c2aa4fc41370b95fcb92fe27ff23fc556eaf25ce1583c09",
+    "docs/mcp.yaml": "f6c862c81202830f7a7692e078650683f7bfd7a9adc546201948f441dc9183d7"
   }
 }
