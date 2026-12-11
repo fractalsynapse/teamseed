@@ -1,6 +1,6 @@
 # Design draft. Teamseed MCP catalog bound to the reviewed OpenAPI operations.
 contract: teamseed.mcp
-version: 0.28.0-draft
+version: 0.29.0-draft
 governanceRef: sitemap.yaml#/governance
 sources: [design.md, workflows.md]
 specification: {protocolVersion: '2026-07-28', tools: 'https://modelcontextprotocol.io/specification/2026-07-28/server/tools',
@@ -66,10 +66,21 @@ bindings:
     getManagedChamber, createChamber, updateChamber, createMembershipOrganization, recordOrganizationAffiliation,
     recordMembershipAdmissionEvidence, retryInvitationAccountSetup, listInvitationChambers, saveChamberAdmissionHolder,
     createProject, updateProject, saveStrategyProjectLink,
-    getInstallationSetup, claimInstallationSetup, saveInstallationSetup, completeInstallationSetup]
+    getInstallationSetup, claimInstallationSetup, saveInstallationSetup, completeInstallationSetup,
+    listFoundingDocumentDrafts, getFoundingDocumentDraft, compareFoundingDocumentDrafts,
+    getFoundingDraftHandoff, createFoundingDraftGrant, revokeFoundingDraftGrant]
   founding: >-
     Founding setup state, credentials, draft and ratification source receipts are browser-only. The setup
-    session confers no agent authority. Reject workspace tools and resource reads before initialization.
+    session confers no agent authority. Before initialization reject workspace tools and resource reads.
+    A deployment-provisioned agent with the exact MCP audience and setup:draft:suggest scope may discover
+    teamseed_submit_founding_draft_suggestion while it has a matching unexpired, unrevoked founding grant for the open claim. The tool
+    uses the explicitly supplied grant ID. Recheck issuer, client, subject, grant, claim and scope for each
+    call. A consumed grant permits only the authorized idempotent replay within its original lifetime.
+    The agent supplies the exact base draft ID for each document. Accept complete wording or clause-level
+    changes pinned to base section IDs and fingerprints. Use the same candidate construction and grant
+    validation as HTTP. Return the receipt only. Private draft history, exact draft reads, comparisons,
+    grant administration, suggestion review, and ratification remain in the founder's browser. Expose no
+    founding MCP resources and close all founding grant access at setup completion.
     After completion normal authorized document operations use the same exact edition identifiers and
     existing resources for the founding bylaws and policy. Tool names, resource templates and scopes remain stable.
   chambers: >-
@@ -1261,6 +1272,43 @@ tools:
           ok: {const: false}
           problem: {$ref: openapi.yaml#/components/schemas/Problem}
     uiRoute: progress
+  teamseed_submit_founding_draft_suggestion:
+    description: >-
+      Send proposed complete documents or targeted clause changes for founding bylaws and voting policy.
+      Pin each submission to the setup grant's exact document base. The founder privately reviews the result.
+    audience: product
+    operationId: submitFoundingDraftSuggestion
+    phase: setup
+    policy: {actor: integration, scope: installation, capability: 'setup:draft:suggest', effect: create}
+    annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false}
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required: [grantId, idempotencyKey]
+      anyOf: [{required: [bylaws]}, {required: [policy]}]
+      properties:
+        grantId: {$ref: openapi.yaml#/components/schemas/Id}
+        idempotencyKey: {type: string, minLength: 16, maxLength: 128, pattern: '^[A-Za-z0-9_-]+$'}
+        bylaws: {$ref: openapi.yaml#/components/schemas/FoundingSuggestedBylaws}
+        policy: {$ref: openapi.yaml#/components/schemas/FoundingSuggestedPolicy}
+    argumentBindings: {grantId: 'path:grantId', idempotencyKey: 'header:Idempotency-Key',
+      bylaws: 'body:bylaws', policy: 'body:policy'}
+    outputSchema:
+      type: object
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [ok, result]
+        properties:
+          ok: {const: true}
+          result: {$ref: openapi.yaml#/components/schemas/FoundingDraftSuggestionReceipt}
+      - type: object
+        additionalProperties: false
+        required: [ok, problem]
+        properties:
+          ok: {const: false}
+          problem: {$ref: openapi.yaml#/components/schemas/Problem}
+    uiRoute: founding-setup
   teamseed_record_chamber_eligibility:
     description: Record a verified holder’s eligibility for an assigned chamber as its authorized connected system.
     audience: product
