@@ -1,6 +1,6 @@
 # Design draft. Teamseed MCP catalog bound to the reviewed OpenAPI operations.
 contract: teamseed.mcp
-version: 0.29.0-draft
+version: 0.30.0-draft
 governanceRef: sitemap.yaml#/governance
 sources: [design.md, workflows.md]
 specification: {protocolVersion: '2026-07-28', tools: 'https://modelcontextprotocol.io/specification/2026-07-28/server/tools',
@@ -68,21 +68,23 @@ bindings:
     createProject, updateProject, saveStrategyProjectLink,
     getInstallationSetup, claimInstallationSetup, saveInstallationSetup, completeInstallationSetup,
     listFoundingDocumentDrafts, getFoundingDocumentDraft, compareFoundingDocumentDrafts,
-    getFoundingDraftHandoff, createFoundingDraftGrant, revokeFoundingDraftGrant]
+    getFoundingDraftHandoff, createFoundingDraftGrant, revokeFoundingDraftGrant, previewFoundingBylawsImport,
+    getFoundingVotingConfiguration, evaluateFoundingVotingConfiguration]
   founding: >-
-    Founding setup state, credentials, draft and ratification source receipts are browser-only. The setup
-    session confers no agent authority. Before initialization reject workspace tools and resource reads.
-    A deployment-provisioned agent with the exact MCP audience and setup:draft:suggest scope may discover
-    teamseed_submit_founding_draft_suggestion while it has a matching unexpired, unrevoked founding grant for the open claim. The tool
-    uses the explicitly supplied grant ID. Recheck issuer, client, subject, grant, claim and scope for each
-    call. A consumed grant permits only the authorized idempotent replay within its original lifetime.
-    The agent supplies the exact base draft ID for each document. Accept complete wording or clause-level
-    changes pinned to base section IDs and fingerprints. Use the same candidate construction and grant
-    validation as HTTP. Return the receipt only. Private draft history, exact draft reads, comparisons,
-    grant administration, suggestion review, and ratification remain in the founder's browser. Expose no
-    founding MCP resources and close all founding grant access at setup completion.
-    After completion normal authorized document operations use the same exact edition identifiers and
-    existing resources for the founding bylaws and policy. Tool names, resource templates and scopes remain stable.
+    Founding claim, purpose and objectives, source books, configuration reads and approval are browser-only.
+    Before initialization reject workspace tools and resource reads. A provisioned agent with the exact
+    MCP audience and setup:draft:suggest scope may discover teamseed_submit_founding_draft_suggestion
+    while it has an unexpired, unrevoked matching grant for the open claim. The tool uses the supplied
+    grant ID. Recheck issuer, client, subject, scope and claim on each call.
+    The shared HTTP operation accepts bylaws pinned to an exact draft, including clause changes with
+    fingerprints, and complete structured voting rules pinned to the exact configuration ID and chamber
+    registry digest. A legacy policy-text payload requires a pre-redesign grant and its original
+    lifetime. New grants have only bylaws and voting_configuration targets. A consumed grant permits
+    only authorized idempotent replay while the original grant and claim remain open.
+    Return the receipt only. The browser owns import preview, exact draft and configuration history,
+    sample vote evaluation, grant administration, suggestion review, ratification and completion.
+    No founding resources are exposed. Completion closes the grant. After completion the normal tools
+    and resources use the same exact governed record identifiers and existing policy edition bindings.
   chambers: >-
     Keep tool names, operation mappings, resource names and exact URIs. Bundled shared schemas accept registered
     chamber keys beyond the four legacy values. Saved policy editions and authorized decision tallies carry
@@ -1274,8 +1276,9 @@ tools:
     uiRoute: progress
   teamseed_submit_founding_draft_suggestion:
     description: >-
-      Send proposed complete documents or targeted clause changes for founding bylaws and voting policy.
-      Pin each submission to the setup grant's exact document base. The founder privately reviews the result.
+      Submit proposed bylaws or structured voting rules for private founder review. Pin bylaw wording
+      to the grant's draft and selected sections, and rules to the grant's configuration and chamber
+      registry. Previously issued legacy grants can submit their original policy input until expiry.
     audience: product
     operationId: submitFoundingDraftSuggestion
     phase: setup
@@ -1285,14 +1288,16 @@ tools:
       type: object
       additionalProperties: false
       required: [grantId, idempotencyKey]
-      anyOf: [{required: [bylaws]}, {required: [policy]}]
+      anyOf: [{required: [bylaws]}, {required: [policy]}, {required: [votingConfiguration]}]
+      not: {required: [policy, votingConfiguration]}
       properties:
         grantId: {$ref: openapi.yaml#/components/schemas/Id}
         idempotencyKey: {type: string, minLength: 16, maxLength: 128, pattern: '^[A-Za-z0-9_-]+$'}
         bylaws: {$ref: openapi.yaml#/components/schemas/FoundingSuggestedBylaws}
         policy: {$ref: openapi.yaml#/components/schemas/FoundingSuggestedPolicy}
+        votingConfiguration: {$ref: openapi.yaml#/components/schemas/FoundingSuggestedVotingConfiguration}
     argumentBindings: {grantId: 'path:grantId', idempotencyKey: 'header:Idempotency-Key',
-      bylaws: 'body:bylaws', policy: 'body:policy'}
+      bylaws: 'body:bylaws', policy: 'body:policy', votingConfiguration: 'body:votingConfiguration'}
     outputSchema:
       type: object
       oneOf:

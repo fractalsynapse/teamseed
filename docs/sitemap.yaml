@@ -1,6 +1,6 @@
 # Design draft. Teamseed browser routes and shared contract approval.
 contract: teamseed.sitemap
-version: 0.29.0-draft
+version: 0.30.0-draft
 governance:
   state: draft
   appliesTo: [sitemap.yaml, openapi.yaml, mcp.yaml]
@@ -216,49 +216,58 @@ routes:
     access: founding_context
     operations: [getInstallationSetup, claimInstallationSetup, saveInstallationSetup, completeInstallationSetup,
       listFoundingDocumentDrafts, getFoundingDocumentDraft, compareFoundingDocumentDrafts,
-      getFoundingDraftHandoff, createFoundingDraftGrant, revokeFoundingDraftGrant, createContinuation, listInvitationChambers]
+      getFoundingDraftHandoff, createFoundingDraftGrant, revokeFoundingDraftGrant, previewFoundingBylawsImport,
+      getFoundingVotingConfiguration, evaluateFoundingVotingConfiguration, createContinuation, listInvitationChambers]
     roleNotes: >-
-      Offer the welcome screen on an uninitialized installation. Use bundled Keycloak verification before
-      accepting the one-time local credential. A verified setup session alone opens no workspace records.
-      Show the saved organization, chambers, founding documents, or review step to the claim owner.
-      After saving the chambers, offer Agent drafts within Founding documents at /setup?step=documents&handoff=1.
-      The verified claim owner can authorize one provisioned agent for one suggestion, copy the credential-free
-      connection brief, and revoke the grant. Open the exact private suggestion at /setup?step=documents&handoff={suggestionId}.
-      Reserve 1 for the handoff entry and use prefixed suggestion IDs for exact links. When both documents are
-      present, default to Bylaws and support document=bylaws or document=voting_policy to keep the selected tab.
-      Founding documents keeps one book per kind. Use /setup?step=documents&document={kind}&view=history for
-      private Draft history, view=read&draft={draftId} for the exact Full document, and
-      view=changes&from={baseDraftId}&to={candidateDraftId} for Changes. These query values and clause anchors
-      stay within the founding route. Show the saved draft number, parent, author, optional note, and time.
-      Compare any two exact drafts of that kind. Default Changes to affected clauses, group by article,
-      and expose full unchanged wording, previous and next change, and the matching Full document anchor.
-      Full document reads the complete pinned Markdown with a contents rail or compact disclosure. Use the
-      same safe reader for suggestions. The editor selects one clause at a time and preserves edits across
-      clause navigation. Save multiple changes as a new immutable draft or preview without saving.
-      Show exact agent provenance, shared base draft and current draft, and wording and policy rule changes.
-      If both sides changed or removed the same clause differently, show base, current, and suggested wording.
-      Flag a removed insertion anchor, competing inserts at the same anchor, or conflicting rule edits for review.
-      Offer Keep current, Use suggested, and Combine in editor. Other clauses can be selected independently. Do not
-      overwrite unsaved work without confirmation. Continue in editor carries selected changes as unsaved
-      edits. On a stale save preserve these edits and offer comparison against the new exact draft. When
-      bylaw wording changes reselect existing admission citations; recheck chamber references in voting rules.
-      A submitted suggestion is never an official draft. On an unavailable link return to Founding documents
-      for its authorized owner. Verify the current origin and claim on every deep link.
-      Name chambers before entering the initial policy. After Review, offer the optional Chamber admissions step
-      at /setup?step=admissions. Use the reviewed bylaws to choose an exact section and select Set up later,
-      Human review, or Connected system for each chamber. In Human review, identify the authorized role or body,
-      designate the founder only when authorized, and ask whether a binding decision is required. In Connected
-      system, record the intended system for later connection. Read a section without leaving the form.
-      Review pins the exact current bylaws and voting policy drafts with links to read each. Show their
-      individual ratification dates and source references when saved. Until both exact drafts have evidence,
-      or after either draft changes, require fresh evidence and confirmation before allowing recording. Save
-      any admission choices and submit both draft IDs with the exact setup revision. Only the claim owner may
-      attest and record. Show the immutable receipt with exact editions, founding draft links for the founder, workspace,
-      chamber admission states at completion, and a current settings link. Offer Invite a member only when an
-      eligible invitation chamber is available. Other accounts receive only a generic
-      unavailable or configured state. Use the same route for interrupted return and completed replay.
-      After completion only the recorded founder may reopen exact drafts, comparisons, and history in this route
-      with the verified ordinary session or still-valid founding session. These completed views are read-only.
+      Keep the existing sign-in and bundled Keycloak verification before accepting the one-time local
+      credential. A verified setup session opens no workspace records. After claim, use ordered steps
+      purpose-objectives, bylaws, chambers, voting-policy, review under /setup?step={step}.
+      The founder resumes the first incomplete step unless an earlier allowed step or exact saved
+      reader is requested. Review can show incomplete pinned inputs with recording disabled. Keep
+      the intended step and authorized query through bundled sign-in. Alias organization to
+      purpose-objectives, documents to bylaws, and admissions to chambers. Preserve exact legacy
+      document, draft, view, from, to, handoff and section fragment links. Old policy-text readers
+      resolve to the private archive under voting-policy. Unknown links return to authorized setup.
+      Purpose & objectives saves the cooperative name, the Markdown purpose, and a freely sized
+      ordered list of titled objectives with stable IDs. Objective title bars open the editor below.
+      Under Founding bylaws, use one book with searchable article and section contents, one selected
+      section editor, and a compact contents picker. Edit and Changes share a single full-screen icon
+      that returns to inline placement. Preserve unsaved edits across navigation, comparison and
+      editor modes. Show business-readable word changes against the last exact draft. Show explicit
+      Add section to the selected article after the current section, or at its end if the article is
+      selected. Use an order preview with move up/down and provisional numbering. Show Remove section
+      with citation impacts. Save and continue writes the whole edited book and opens Chambers.
+      Import bylaws (.md) opens file choice and then import preview. Identify recognised sections
+      and unresolved boundaries and preserve preamble, headings, numbering, exact source and
+      drafting notes. A matching import returns to the existing draft and a changed import requires
+      founder confirmation before creating a new draft. No preview performs a save.
+      Use /setup?step=bylaws&view=history, view=read&draft={draftId}, and
+      view=changes&from={baseDraftId}&to={candidateDraftId} for private book history. Use stable
+      section ID fragments. Exact readers display the whole saved book and comparison groups changes
+      by article without rewriting history. After setup, the recorded founder can reopen authorized
+      private exact drafts and configuration with a verified ordinary session, read-only.
+      In Chambers, search the exact saved bylaws, select one or more articles or sections per chamber,
+      and read them in place. Show and resolve changed or missing linked wording. The Admission
+      process can use an available saved citation for a human reviewer or a planned connected system,
+      or remain deferred. Keep existing current and historical chamber identifiers.
+      In Voting policy, edit structured configuration from the saved chambers. Use weighted shares or
+      chamber consent and reuse the existing governance rules. Show calculated shares from relative
+      weights, missing settings and separate approval references. Use sample votes without saving a
+      ballot or rules. Use /setup?step=voting-policy&configuration={configurationId} for an exact
+      private configuration. A stale configuration remains readable and needs review before completion.
+      Offer Agent drafts at /setup?step=bylaws&handoff=1 after saving purpose and at
+      /setup?step=voting-policy&handoff=1 after saving the bylaws and chambers. Reserve 1 for the
+      entry and prefixed suggestion IDs for private exact links. Copy a credential-free brief and
+      allow revocation. Compare the pinned bases, current values and suggestions. Let the founder
+      select individual clauses, review conflicts using base/current/suggested wording, and carry
+      choices into the unsaved editor. Compare proposed rule fields against exact configuration and
+      chamber pins. Only the founder can save or confirm.
+      Review shows the exact purpose and objectives, bylaws, current chamber references and voting
+      configuration. Capture bylaw ratification evidence and separate configuration approval against
+      the exact saved inputs. Confirm the pinned review and record once. Show a private receipt
+      with the exact official editions, source book and configuration links and recorded chamber
+      evidence. Offer Invite a member only when an eligible invitation chamber is available.
+      Other accounts receive generic unavailable or configured states.
     navigation: false
   account-recovery:
     label: Recover sign-in
