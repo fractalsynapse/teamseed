@@ -1,11 +1,11 @@
 {
   "state": "locked",
-  "version": "0.29.0-draft",
-  "approvedRevision": "3cd45678deff0374555f334119ea7524f2897c9e",
-  "approval": "The maintainer explicitly approved this exact founding draft history and agent handoff contract revision on December 11, 2026.",
+  "version": "0.30.0-draft",
+  "approvedRevision": "5a2057260bed337accc28b1a6561246b3291c9e0",
+  "approval": "The maintainer explicitly approved this exact founding setup redesign contract revision on December 11, 2026.",
   "files": {
-    "docs/sitemap.yaml": "82a11e6a74d9eea6b847f2ee7e74c8303d0c4ce5be2ec8912db11c3bf707cd8e",
-    "docs/openapi.yaml": "538634a27c38e0c053d92a77654b6bf01ec8122e6a6dae8e4bd63e3f328c13fb",
-    "docs/mcp.yaml": "e595ad3ead61f6735aaf8b2b05a8912ebd5bec8f989cb01f2593a5b0802628fe"
+    "docs/sitemap.yaml": "8cd4c201757052b0301f1771dd3caa565d53ed7871d3ac692f392ddf87091d4f",
+    "docs/openapi.yaml": "bec41512c5c667d14d69697a3db3f8b0a41946748428faad690f85622dfa3584",
+    "docs/mcp.yaml": "d862f39bbf3142af1c5eab6ca1110af07af01f50ebf9373c56ab6087dc2d2084"
   }
 }
