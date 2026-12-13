@@ -1,6 +1,6 @@
 # Design draft. Teamseed browser routes and shared contract approval.
 contract: teamseed.sitemap
-version: 0.30.0-draft
+version: 0.31.0-draft
 governance:
   state: draft
   appliesTo: [sitemap.yaml, openapi.yaml, mcp.yaml]
@@ -255,6 +255,10 @@ routes:
       weights, missing settings and separate approval references. Use sample votes without saving a
       ballot or rules. Use /setup?step=voting-policy&configuration={configurationId} for an exact
       private configuration. A stale configuration remains readable and needs review before completion.
+      Offer a separate Bylaw amendments rule in the same configuration. Choose required chambers,
+      quorum and proportional or equal voting power, with a strict approval majority. If enabled,
+      show the caretaker membership minimum and sunset. Test ordinary and amendment scenarios
+      separately. A sandbox sample creates no live chamber activation or approval.
       Offer Agent drafts at /setup?step=bylaws&handoff=1 after saving purpose and at
       /setup?step=voting-policy&handoff=1 after saving the bylaws and chambers. Reserve 1 for the
       entry and prefixed suggestion IDs for private exact links. Copy a credential-free brief and
@@ -477,6 +481,8 @@ routes:
       Reuse the effective base and its related records. Show inline comparison and preserve saved text when the
       base changes. Edit a measure target as part of the strategy candidate and show the change in the comparison.
       Use the authorized document list for the parent picker. Show changes to the goal criterion or primary parent.
+      In the voting policy editor, expose the amendment rule and caretaker settings as part of the exact
+      policy revision. Show them in the comparison and sandbox without changing the ordinary rule.
       Resolve an authorized observation cited from Measure detail with getObservation. Use evaluateVotingPolicy
       to run a sandbox test of a draft voting policy without changing the policy in force.
     navigation: false
@@ -538,6 +544,8 @@ routes:
       installations. Require renewed confirmation when the expected policy changes. The replacement editor uses getDocument
       for the governing edition and listDocuments for authorized OGSM parents and other exact related records.
       Use evaluateVotingPolicy for an authorized sandbox test when editing a replacement voting policy candidate.
+      When previewBallot returns amendment consent, show its required chambers, caretaker exemptions,
+      and the projected electorate. Explain that the opening snapshot fixes these facts.
     navigation: false
   ballots:
     label: Ballots
@@ -566,6 +574,10 @@ routes:
       can read projected eligibility until opening and the frozen electorate afterward. Authorized finalizers
       preview the aggregate and outcome after closing before recording the decision. Reopen only the current
       reader's exact receipt returned by getBallot. Show a finalized outcome only when getDecision authorizes it.
+      Show the projected or frozen amendment consent facts from getBallot when returned. On a closed
+      amendment with a passing chamber result, show authorized finalizers the separate member approval
+      evidence and confirmation required before recording adoption. Report missing chamber consent or
+      quorum and preserve the pinned record.
   vote-receipt:
     label: Vote receipt
     path: /work/governance/ballots/{ballotId}/receipts/{receiptId}
@@ -595,6 +607,8 @@ routes:
       Read the candidate and pinned rule through getBallot. When an adopted edition is awaiting effect, or the
       decision did not adopt a governing edition, resolve the current document with getDocument and link its
       authorized effectiveVersion when it is in force. Keep the candidate and decision citations pinned.
+      Show the frozen required and exempt chambers with the authorized amendment result. Show the
+      evidence reference only when returned to the authorized human finalizer.
   chambers:
     label: Chambers
     path: /work/governance/chambers
@@ -865,12 +879,17 @@ routes:
     parent: administration
     role: operator
     access: authorized_operator
-    operations: [listVotingPolicies, getVotingPolicy, evaluateVotingPolicy, getDocumentVersion, listChambers]
+    operations: [listVotingPolicies, getVotingPolicy, evaluateVotingPolicy, getDocumentVersion, listChambers,
+      getBylawAmendmentCaretaker, recordBylawAmendmentCommencement]
     roleNotes: >-
       Open a revision of the designated cooperative policy document for any policy change. Amend it through
       ordinary governance under the policy already in force. Preview sample votes independently of the electorate
       and aggregate on an actual ballot. Use the exact version returned by getDocumentVersion for the policy
       edition number when readable.
+      When the in-force amendment rule enables caretaker voting, show activation for each chamber
+      and the start and end of the exception. Workspace administrators can record commencement of
+      business once with its actual instant and evidence. Show the saved record and explain that
+      recording it does not revise the policy or rewrite opened ballots.
   admin-publications:
     label: Publications
     path: /work/admin/publications

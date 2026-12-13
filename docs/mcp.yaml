@@ -1,6 +1,6 @@
 # Design draft. Teamseed MCP catalog bound to the reviewed OpenAPI operations.
 contract: teamseed.mcp
-version: 0.30.0-draft
+version: 0.31.0-draft
 governanceRef: sitemap.yaml#/governance
 sources: [design.md, workflows.md]
 specification: {protocolVersion: '2026-07-28', tools: 'https://modelcontextprotocol.io/specification/2026-07-28/server/tools',
@@ -52,7 +52,7 @@ bindings:
     getNoticePreferences, saveNoticePreferences, sendProposalForReview, listProposalReviewNotes, requestProposalChanges,
     openDeliberation, postArgument, moderateArgument, reviseArgument, setArgumentUpvote, postArgumentComment,
     moderateArgumentThread, listChambers, getChamber, listVotingPolicies, getVotingPolicy,
-    evaluateVotingPolicy, listBallots, getBallot, previewBallot, openBallot, castVote, getVoteReceipt, cancelBallot, finalizeBallot,
+    evaluateVotingPolicy, getBylawAmendmentCaretaker, recordBylawAmendmentCommencement, listBallots, getBallot, previewBallot, openBallot, castVote, getVoteReceipt, cancelBallot, finalizeBallot,
     listPublications, createPublicationPreview, getPublicationPreview, publishEdition, withdrawEdition,
     listMemberships, getMembership, decideMembership, createInvitation, listManagedInvitations,
     revokeInvitation, listRepresentations, createRepresentation, revokeRepresentation, listAuthorityGrants, createAuthorityGrant,
@@ -94,6 +94,14 @@ bindings:
     remain browser-only. The eligibility tool accepts only the provisioned source bound to the exact chamber.
     Use a short-lived OAuth integration bearer with the exact MCP audience and membership:sync scope. Browser
     identities and sponsored agents cannot use this binding. No membership eligibility receipt is an MCP resource.
+  bylawAmendments: >-
+    The existing authorized document tools and exact edition resource carry the optional amendment
+    rule through the shared VotingRules schema. The founding suggestion tool may propose that rule
+    against its exact grant pins. An agent cannot record commencement, change live activation,
+    attest member approval, or open, cast, or finalize a ballot. Existing decision tools and exact
+    decision resources may return the frozen amendment consent facts under the same visibility rule
+    as classTallies. Do not expose the private evidence reference or create a separate caretaker tool
+    or resource. Preserve all current operation bindings, scopes and resource URIs.
   affiliationPrivacy: >-
     The former-representative activity and private receipt shortcut are getSession browser projections.
     An agent grant does not expose them. No tool or resource binds to these fields or to getVoteReceipt.
@@ -655,7 +663,9 @@ tools:
           problem: {$ref: openapi.yaml#/components/schemas/Problem}
     uiRoute: decisions
   teamseed_get_decision:
-    description: Read the decision and permitted outcome evidence
+    description: >-
+      Read the decision and permitted outcome evidence, including frozen amendment consent when
+      authorized for class tallies.
     audience: product
     operationId: getDecision
     phase: governance
@@ -1278,7 +1288,8 @@ tools:
     description: >-
       Submit proposed bylaws or structured voting rules for private founder review. Pin bylaw wording
       to the grant's draft and selected sections, and rules to the grant's configuration and chamber
-      registry. Previously issued legacy grants can submit their original policy input until expiry.
+      registry. Structured rules may include the amendment rule. Previously issued legacy grants
+      can submit their original policy input until expiry.
     audience: product
     operationId: submitFoundingDraftSuggestion
     phase: setup
