@@ -34,7 +34,7 @@ export const plan: Record<string, string[][]> = {
       '--grep','a supplier casts through|a scoped agent hands')),
   ],
   'search': [scenario('search')],
-  'account': [scenario('account-overview'), scenario('account-dialogs')],
+  'account': [scenario('account-sign-in-details'), scenario('account-overview'), scenario('account-dialogs')],
   'notices': [scenario('notices')],
   'membership-request': [
     scenario('account-membership', 'fixtures'), scenario('account-membership', 'admission'),
@@ -42,7 +42,8 @@ export const plan: Record<string, string[][]> = {
   ],
   'agent-grants': [scenario('agent-grants', 'verified')],
   'knowledge': [scenario('knowledge', 'catalog'), scenario('knowledge', 'exports')],
-  'document-revision': [scenario('document-revision'), scenario('policy-editor-parity')],
+  'document-version': [scenario('document-version'), isolated(scenario('draft-proposal-handoff', 'document-version'))],
+  'document-revision': [scenario('document-revision'), scenario('policy-editor-parity'), isolated(scenario('draft-proposal-handoff', 'document-revision'))],
   'proposal': [
     scenario('proposal', 'verified', 'main'), scenario('proposal', 'verified', 'moderation'), scenario('proposal', 'verified', 'updated'),
     isolated(scenario('proposal-argument-history')),

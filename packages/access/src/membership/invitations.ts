@@ -171,7 +171,8 @@ export async function acceptInvitation(pool: Pool, actor: Principal, id: string,
         if (!rowCount) throw conflict('Verify your organization role before accepting this invitation.');
       }
       const member = managed ? await pendingManagedHolding(transaction, { workspaceId: actor.workspaceId, class: row.class, participantId: actor.id,
-        organizationId: row.organization_id, name: chamber.name, admissionMode: chamber.admission_mode, at: now })
+        organizationId: row.organization_id, name: chamber.name, admissionMode: chamber.admission_mode,
+        admissionBylaw: chamber.admission?.state === 'human_review' ? chamber.admission.bylaw : undefined, at: now })
         : await pendingInvestor(transaction, actor.workspaceId, actor.id, row.organization_id);
       await transaction.query(`UPDATE membership_invitations SET state = 'accepted', revision = revision + 1, accepted_membership_id = $2 WHERE id = $1`, [id, member.id]);
       return member;

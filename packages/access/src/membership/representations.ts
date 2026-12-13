@@ -31,7 +31,7 @@ export async function listRepresentations(db: Executor, actor: Principal, input:
 }
 
 async function requireVerifiedSource(db: Executor, member: MembershipRow, participantId?: string) {
-  if (member.source === 'teamseed_invitation') return;
+  if (member.source === 'teamseed_invitation' || member.source === 'connected_system') return;
   const { rowCount } = await db.query(`SELECT 1 FROM verified_organization_roles WHERE organization_id = $1
     AND ($2::text IS NULL OR participant_id = $2) AND revoked_at IS NULL AND verified_source IS NULL
     AND evidence_ref <> 'managed-affiliation-key' LIMIT 1`,
@@ -75,7 +75,7 @@ export async function createRepresentation(pool: Pool, actor: Principal, input: 
       }
       if (!member.organization_id || member.state !== 'active') throw conflict('Only active organization memberships can have a representative.');
       await requireVerifiedSource(transaction, member, input.participantId);
-      const managed = member.source === 'teamseed_invitation';
+      const managed = member.source === 'teamseed_invitation' || member.source === 'connected_system';
       const { rowCount } = await transaction.query(managed
         ? `SELECT 1 FROM managed_organization_affiliations WHERE organization_id = $1 AND participant_id = $2 AND revoked_at IS NULL FOR SHARE`
         : `SELECT 1 FROM verified_organization_roles WHERE organization_id = $1 AND participant_id = $2 AND verified_source = $3 AND revoked_at IS NULL FOR SHARE`,

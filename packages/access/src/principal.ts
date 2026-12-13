@@ -9,7 +9,7 @@ import { resolveSponsoredAgent, type GrantAuthority } from './agent-grants.ts';
 
 export type Principal = {
   id: string;
-  kind: 'human' | 'agent';
+  kind: 'human' | 'agent' | 'integration';
   workspaceId: string;
   teamIds: string[];
   capabilities: string[];
@@ -17,9 +17,11 @@ export type Principal = {
   teamCapabilities?: Record<string, string[]>;
   csrfToken?: string;
   sessionIdentityId?: string;
+  sessionDigest?: string;
   grants?: GrantAuthority[];
   operationCapability?: string;
   legacyAuthorId?: string;
+  foundingCredential?: { issuer: string; clientId: string; subject: string };
   displayName?: string;
 };
 
@@ -62,6 +64,16 @@ export function createSandboxPrincipals(config: LocalConfig, identity: LocalIden
     const audience = new URL(gateway === 'api' ? '/api/v1' : '/mcp', config.origin).href;
     const token = await identity.serviceToken(request.headers.get('authorization'), audience);
     if (!token) return null;
+    if (token.scopes.includes('setup:draft:suggest')) {
+      const agent = config.foundingDraftAgents.find(row => row.enabled && row.clientId === token.client && row.subject === token.subject);
+      return agent ? { kind: 'integration', id: agent.id, workspaceId, teamIds: [], capabilities: ['setup:draft:suggest'],
+        foundingCredential: { issuer: config.issuer.href, clientId: token.client, subject: token.subject } } : null;
+    }
+    const connection = config.admissionConnections.find(row => row.clientId === token.client && row.subject === token.subject);
+    if (connection) {
+      return connection.enabled && token.scopes.includes('membership:sync')
+        ? { kind: 'integration', id: connection.id, workspaceId, teamIds: [], capabilities: ['membership:sync'] } : null;
+    }
     if (token.client === `teamseed-sandbox-${gateway}`) {
       if (!legacyAccounts) return null;
       const fixture = human(employeeFixtureId);
@@ -78,7 +90,8 @@ export function createSandboxPrincipals(config: LocalConfig, identity: LocalIden
       if (request.headers.has('authorization')) return grantFor(request, 'api');
       const session = await sessions.resolve(request.headers.get('cookie'));
       const principal = session ? await resolveHuman(session.participantId) : null;
-      return principal && session ? { ...principal, csrfToken: session.csrfToken, sessionIdentityId: session.identityId } : null;
+      return principal && session ? { ...principal, csrfToken: session.csrfToken, sessionIdentityId: session.identityId,
+        sessionDigest: session.sessionDigest } : null;
     },
     mcp: (request: Request) => grantFor(request, 'mcp'),
   };

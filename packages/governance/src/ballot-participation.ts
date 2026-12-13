@@ -13,6 +13,7 @@ import { votingTime } from './ballot-writes.ts';
 import type { Executor } from './proposal-records.ts';
 import { getVotingPolicy } from './voting-policy.ts';
 import { eligibleSeats } from './electorate.ts';
+import { pinnedBallotRules } from './amendment-electorate.ts';
 
 export type Choice = 'approve' | 'reject' | 'abstain';
 type Cast = { candidateVersionId: string; participationId: string; choice: Choice };
@@ -111,9 +112,10 @@ export async function castVote(pool: Pool, actor: Principal, id: string, input: 
       if (ballotState(row, now) !== 'open' || row.candidate_version_id !== input.candidateVersionId) {
         throw conflict('This ballot is closed, or the candidate does not match the ballot.');
       }
-      const { rules } = await getVotingPolicy(transaction, actor, row.policy_version_id, now);
-      if (input.choice === 'abstain' && !rules.allowAbstention) throw invalid('This ballot does not offer abstention.');
-      const frozen = await freezeBallot(transaction, row, actor.workspaceId, rules, now);
+      const { rules: policyRules } = await getVotingPolicy(transaction, actor, row.policy_version_id, now);
+      if (input.choice === 'abstain' && !policyRules.allowAbstention) throw invalid('This ballot does not offer abstention.');
+      const frozen = await freezeBallot(transaction, row, actor.workspaceId, policyRules, now);
+      const rules = pinnedBallotRules(frozen, policyRules);
       const { rows: [membership] } = await transaction.query<{ id: string }>(`SELECT m.id FROM memberships m
         JOIN ballot_participation p ON p.membership_id = m.id WHERE p.id = $1 AND p.ballot_id = $2 AND p.participant_id = $3
         FOR SHARE OF m`, [input.participationId, id, actor.id]);

@@ -7,7 +7,10 @@ export type ChamberArchiveBlocker = {
   kind: 'active_holdings' | 'pending_invitations' | 'governing_policy' | 'future_policy';
   count: number; path?: string; policy?: ChamberPolicyReference;
 };
-type ProblemDetails = { currentVersionId?: string; currentRevision?: number; publicationReviewReason?: PublicationReviewReason; chamberArchiveBlockers?: ChamberArchiveBlocker[] };
+export type AccountSignInChangeReason = 'code_incorrect' | 'code_expired' | 'provider_profile_changed' |
+  'outcome_unconfirmed' | 'reauthentication_required' | 'delivery_unavailable';
+type ProblemDetails = { currentVersionId?: string; currentRevision?: number; publicationReviewReason?: PublicationReviewReason;
+  chamberArchiveBlockers?: ChamberArchiveBlocker[]; accountSignInChangeReason?: AccountSignInChangeReason };
 
 export class OperationProblem extends Error {
   constructor(status: number, code: ProblemCode, message: string, details?: ProblemDetails, headers?: Record<string, string>) {

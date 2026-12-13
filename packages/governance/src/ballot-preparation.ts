@@ -4,6 +4,8 @@ import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.t
 import { readFoundingState } from '../../runtime/src/installation.ts';
 import { canWriteProposal, readProposalContext, type Executor } from './proposal-records.ts';
 import { eligibleSeats, projectElectorate } from './electorate.ts';
+import { assessAmendment } from './bylaw-caretaker.ts';
+import { amendmentSeats } from './amendment-electorate.ts';
 import { effectiveVotingPolicy } from './voting-policy.ts';
 
 export async function ballotPreparationContext(db: Executor, actor: Principal, proposalId: string, candidateVersionId: string, now: Date) {
@@ -19,16 +21,29 @@ export async function ballotPreparationContext(db: Executor, actor: Principal, p
   }
   const policy = await effectiveVotingPolicy(db, actor, now);
   if (!policy) throw new OperationProblem(409, 'transition_conflict', 'The cooperative needs a voting policy in force before preparing a ballot.');
-  return { row, policy };
+  const amendmentRule = book.document_type === 'bylaw' && base ? policy.rules.bylawAmendment : undefined;
+  return { row, policy, amendmentRule };
 }
 
 export async function previewBallot(db: Executor, actor: Principal, proposalId: string, candidateVersionId: string, now = new Date()) {
-  const { row, policy } = await ballotPreparationContext(db, actor, proposalId, candidateVersionId, now);
-  const [seats, labels] = await Promise.all([eligibleSeats(db, actor.workspaceId, policy.rules, now),
-    chamberLabelsAt(db, actor.workspaceId, policy.rules.chambers.map(rule => rule.class), now)]);
-  const electorate = projectElectorate(seats, policy.rules, now, 'projected');
+  const { row, policy, amendmentRule } = await ballotPreparationContext(db, actor, proposalId, candidateVersionId, now);
+  const [electorate, amendmentConsent] = await Promise.all([
+    projectedElectorate(db, actor.workspaceId, policy.rules, now, amendmentRule),
+    amendmentRule ? assessAmendment(db, actor.workspaceId, amendmentRule, now, 'projected') : undefined,
+  ]);
   return { proposalId, candidateVersionId, baseVersionId: row.base_version_id, policy, mode: await installationBallotMode(db, actor.workspaceId),
-    electorate: { ...electorate, classes: withChamberLabels(electorate.classes, labels) } };
+    electorate, ...(amendmentConsent && { amendmentConsent }) };
+}
+
+export async function projectedElectorate(db: Executor, workspaceId: string, policy: Parameters<typeof eligibleSeats>[2],
+  now: Date, amendment?: NonNullable<typeof policy.bylawAmendment>) {
+  const chambers = amendment?.chambers ?? policy.chambers;
+  const [seats, labels] = await Promise.all([
+    amendment ? amendmentSeats(db, workspaceId, chambers, now) : eligibleSeats(db, workspaceId, policy, now),
+    chamberLabelsAt(db, workspaceId, chambers.map(rule => rule.class), now),
+  ]);
+  const electorate = projectElectorate(seats, { ...policy, chambers }, now, 'projected');
+  return { ...electorate, classes: withChamberLabels(electorate.classes, labels) };
 }
 
 export async function installationBallotMode(db: Executor, workspaceId: string) {

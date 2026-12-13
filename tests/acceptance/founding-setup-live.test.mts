@@ -6,7 +6,7 @@ import { chromium, expect } from '@playwright/test';
 import { sql } from '../visual/db.mts';
 import { exerciseFoundingGovernance } from './founding-governance.mts';
 import { foundingCaptures } from '../visual/founding-captures.mts';
-import { founder, foundingDrafts } from './founding-setup-fixture.mts';
+import { founder, foundingDrafts, setupDocuments, setupRatifications, setupCompletion } from './founding-setup-fixture.mts';
 
 const auditProject = process.env.TEAMSEED_AUDIT_PROJECT;
 const origin = process.env.TEAMSEED_ACCEPTANCE_ORIGIN;
@@ -30,6 +30,20 @@ const mutation = (context, path, csrf, data, { key = randomUUID(), method = 'POS
   context.request.fetch(`${endpoint()}/${path}`, { method, data, headers: {
     Origin: from, 'X-CSRF-Token': csrf, 'Idempotency-Key': key,
   } });
+
+test('first-run setup starts without example governance records or members', {
+  skip: !auditProject || Boolean(process.env.TEAMSEED_DEMO_WORKSPACE_ID),
+}, async () => {
+  assert.equal(sql("SELECT state FROM installation_founding;"), 'unclaimed');
+  const tables = ['local_fixture_manifests', 'governance_books', 'governance_editions', 'workspace_chambers',
+    'cooperative_voting_policies', 'imported_public_editions', 'workspace_participants', 'memberships', 'proposals',
+    'ballots', 'governance_decisions', 'progress_projects'];
+  const populated = sql(tables.map(table => `SELECT '${table}' WHERE EXISTS (SELECT 1 FROM ${table})`).join(' UNION ALL '));
+  assert.equal(populated, '', `Founding setup started with records in ${populated}`);
+  const entry = await fetch(origin, { redirect: 'manual' });
+  assert.equal(entry.status, 303);
+  assert.equal(entry.headers.get('location'), '/setup');
+});
 
 test('fresh installation verifies a founder, secures the draft, and records the ratified setup once', {
   skip: !auditProject || Boolean(process.env.TEAMSEED_DEMO_WORKSPACE_ID),
@@ -125,7 +139,8 @@ test('fresh installation verifies a founder, secures the draft, and records the 
     await visuals.capture(other.page, 'claimed-elsewhere', 'competing account', 'Open setup from a different verified issuer-and-subject claim');
     assert.equal((await state(anonymous)).state, 'sign_in');
 
-    const draft = foundingDrafts[process.env.TEAMSEED_FOUNDING_VOTING_MODEL ?? 'weighted'];
+    const fixture = foundingDrafts[process.env.TEAMSEED_FOUNDING_VOTING_MODEL ?? 'weighted'];
+    const draft = setupDocuments(fixture);
     await owner.page.reload();
     await owner.page.getByLabel('Cooperative name').fill(draft.organizationName);
     await owner.page.getByRole('heading', { level: 1 }).click();
@@ -154,20 +169,20 @@ test('fresh installation verifies a founder, secures the draft, and records the 
       for (const chamber of draft.chambers) {
         await owner.page.getByRole('button', { name: 'Add chamber' }).click();
         await owner.page.getByRole('textbox', { name: 'Chamber name' }).last().fill(chamber.name);
-        await owner.page.getByRole('combobox', { name: 'Admission rule' }).last().selectOption(chamber.admissionMode);
       }
       await owner.page.getByRole('heading', { level: 1 }).click();
       await visuals.capture(owner.page, 'resumed', 'setup owner', 'Restart Teamseed, recover the saved name, and resume entering the registry');
       await owner.page.getByRole('button', { name: 'Save and continue' }).click();
       await expect(owner.page.getByRole('heading', { name: 'Record the founding documents' })).toBeVisible();
       await owner.page.goto(`${origin}/setup?step=chambers`);
-      await visuals.capture(owner.page, 'chambers', 'setup owner', 'Reopen all saved chambers and their admission rules');
+      await visuals.capture(owner.page, 'chambers', 'setup owner', 'Reopen the saved chamber registry');
     }
     const revision = (await state(owner.context)).revision;
     await status(run(owner, 'complete', { expectedRevision: revision, confirmRatified: true }), 422);
 
-    const ready = await body(save(revision, draft));
-    assert.equal(ready.nextStep, 'review');
+    const written = await body(save(revision, draft));
+    assert.equal(written.nextStep, 'review');
+    const ready = await body(run(owner, 'draft', { expectedRevision: written.revision, draft, ratifications: setupRatifications(written, fixture) }, { method: 'PUT' }));
     if (process.env.TEAMSEED_FOUNDING_VISUAL) {
       await owner.page.goto(`${origin}/setup?step=documents`);
       await expect(owner.page.getByRole('heading', { name: 'Record the founding documents' })).toBeVisible();
@@ -184,7 +199,7 @@ test('fresh installation verifies a founder, secures the draft, and records the 
     await confirm.check();
     await expect(owner.page.getByRole('button', { name: 'Record founding setup' })).toBeEnabled();
     await visuals.capture(owner.page, 'review-confirmed', 'setup owner', 'Confirm the exact saved ratification before submission');
-    const data = { expectedRevision: ready.revision, confirmRatified: true };
+    const data = setupCompletion(ready);
     await status(run(owner, 'complete', { ...data, expectedRevision: revision }), 409);
     const priorRows = sql(`SELECT count(*) FROM workspace_participants; SELECT count(*) FROM governance_books; SELECT count(*) FROM work_events;`);
     sql(`CREATE FUNCTION audit_fail_founding() RETURNS trigger LANGUAGE plpgsql AS $body$

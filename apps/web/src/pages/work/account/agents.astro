@@ -21,6 +21,7 @@ import { workspaceEntry } from '../../../workspace-entry.ts';
 import type { Detail } from '../../../knowledge-client.ts';
 import type { WebLocals } from '../../../server.ts';
 import { apiEndpoint, fetchOperation } from '../../../api-client.ts';
+import '../../../../../../packages/ui/src/work/page-styles/agent-grants-page.css';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const entry = await workspaceEntry(Astro.request, Astro.url);
@@ -101,7 +102,7 @@ const brief = receipt ? [
   'Return exact citations and links to any draft for the sponsor to review.',
 ].join('\n') : '';
 ---
-<WorkspaceLayout title="Agent grants" displayName={account.displayName} capabilities={account.capabilities}>
+<WorkspaceLayout mainClass="agent-grants-page" title="Agent grants" displayName={account.displayName} capabilities={account.capabilities}>
   <header class="grant-heading">
     <div><h1>Agent grants</h1><p>{target || focused ? 'Manage what agents can do on your behalf.' : 'Manage what agents can access and do on your behalf.'}</p></div>
     {!creating && !focused && <a class="primary-action grant-primary new-grant" href={`${path}?new=1`}>New grant</a>}
@@ -140,7 +141,7 @@ const brief = receipt ? [
     const items = grants.items.filter(({ state }) => (state === 'active') === active);
     return <section class="grant-panel" aria-label={label}>
       <h2>{label}</h2>
-      {items.length ? <ul>{items.map((grant) => {
+      {items.length ? <ul class="grant-list">{items.map((grant) => {
         const timestamp = grantTimestamp(grant, history);
         return <li class="grant-row" data-grant-id={grant.id}>
         <div class="grant-meta"><strong>{grant.agentLabel ?? grant.agentId}</strong>
@@ -159,58 +160,8 @@ const brief = receipt ? [
             cancelPath={path} donePath={grantView('revoked', grant.id)} />
         </details>}
       </li>;
-      })}</ul> : <p>{active ? 'No active grants.' : 'No previous grants.'}</p>}
+      })}</ul> : <p class="grant-list-empty">{active ? 'No active grants.' : 'No previous grants.'}</p>}
     </section>;
   })}
-  {grants.nextCursor && <p><a href={`${path}?${new URLSearchParams({ cursor: grants.nextCursor })}`}>Next page</a></p>}
+  {grants.nextCursor && <p class="grant-pagination"><a href={`${path}?${new URLSearchParams({ cursor: grants.nextCursor })}`}>Next page</a></p>}
 </WorkspaceLayout>
-
-<style>
-  .grant-heading { display: flex; flex-wrap: wrap; gap: 13px 20px; align-items: center; justify-content: space-between; margin-bottom: 17px; }
-  .grant-heading h1, .grant-heading p { margin: 0; }
-  .grant-heading p { margin-top: 8px; font-size: 16px; }
-  :global(.grant-primary) { padding: 10px 16px; border: 1px solid var(--primary); font-family: inherit;
-    font-size: 14px; font-weight: 680; line-height: 1.35; cursor: pointer; }
-  .grant-panel { margin-bottom: 15px; background: var(--surface); border: 1px solid var(--divider); border-radius: 9px; padding: 20px 22px; }
-  .grant-panel h2, .grant-panel :global(.agent-brief h2) { margin: 0 0 13px; font-size: clamp(23px, 2.15vw, 31px); font-weight: 650; letter-spacing: -.038em; }
-  .grant-outcome { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px;
-    background: var(--positive-tint); padding: 17px 21px; border: 0; border-radius: 6px; }
-  .grant-outcome :is(h2, p) { margin: 0; }
-  .grant-outcome h2 { font-size: clamp(22px, 2vw, 28px); }
-  .grant-outcome p { margin-top: 6px; }
-  .grant-briefing { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; gap: 15px; }
-  .grant-panel :global(.agent-brief textarea) { display: block; width: 100%; padding: 9px 10px; border: 0; border-inline-start: 3px solid var(--primary);
-    border-radius: 0; background: var(--subtle); color: var(--text); font: inherit; line-height: 1.5; resize: vertical; }
-  .grant-panel :global(.agent-brief-help) { margin: 8px 0; color: var(--secondary); font-size: 14px; }
-  .grant-panel :global(.agent-brief-actions) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 13px; }
-  .grant-editor { margin-bottom: 15px; }
-  ul { list-style: none; padding: 0; margin: 0; }
-  li { border-block-start: 1px solid var(--divider); padding: 11px 0 0; }
-  li + li { margin-top: 11px; }
-  p { color: var(--secondary); overflow-wrap: anywhere; }
-  li p { margin: 3px 0 0; font-size: 14px; }
-  .grant-meta strong { font-weight: 680; }
-  .grant-meta a { display: inline-flex; max-width: 100%; font-weight: 650; text-underline-offset: 4px; }
-  .grant-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 6px 14px; }
-  .grant-row:not(:has(.grant-revoke)), .grant-row:has(.grant-revoke[open]) { grid-template-columns: minmax(0, 1fr) auto; }
-  .grant-row:has(.grant-revoke[open]) { row-gap: 0; }
-  .grant-revoke[open] { grid-column: 1 / -1; margin-top: 13px; }
-  .grant-revoke[open] summary:not(:focus-visible) { position: absolute; width: 1px; min-height: 1px; height: 1px; padding: 0;
-    overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .grant-heading:has(~ .grant-panel .grant-revoke[open]) .new-grant { display: none; }
-  summary { display: flex; min-height: 44px; align-items: center; padding: 8px 4px; list-style: none; cursor: pointer;
-    color: var(--link); font-size: 14px; font-weight: 680; line-height: 1.35; text-decoration: underline; text-underline-offset: 4px; }
-  .state { display: inline-flex; align-items: center; justify-self: start; min-height: 26px; background: var(--subtle);
-    color: var(--secondary); border-radius: 4px; padding: 3px 8px; font-size: 13px; font-weight: 660; text-transform: capitalize; }
-  .state[data-state='active'] { background: var(--positive-tint); color: var(--primary); }
-  @media (max-width: 760px) {
-    .grant-heading { margin-bottom: 13px; }
-    .grant-heading p { font-size: 15px; }
-    .grant-panel { padding: 16px 15px; }
-    .grant-outcome { padding: 15px; }
-    .grant-briefing { grid-template-columns: 1fr; }
-    .grant-briefing .grant-panel { margin-bottom: 0; }
-    .grant-row:has(.grant-revoke) { grid-template-columns: auto minmax(0, 1fr); row-gap: 10px; }
-    .grant-row:has(.grant-revoke) .grant-meta { grid-column: 1 / -1; }
-  }
-</style>

@@ -1,0 +1,7 @@
+.workspace-home .home-head { margin-bottom: 17px; }
+.workspace-home .home-head h1 { margin: 0; }
+.workspace-home .home-head p { margin: 8px 0 0; color: var(--secondary); font-size: 16px; }
+.workspace-home .home-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); align-items: start; gap: 15px; }
+.workspace-home .home-priorities { display: grid; gap: 15px; min-width: 0; }
+@media (max-width: 1010px) { .workspace-home .home-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) { .workspace-home .home-head { margin-bottom: 13px; } .workspace-home .home-head p { font-size: 15px; } }

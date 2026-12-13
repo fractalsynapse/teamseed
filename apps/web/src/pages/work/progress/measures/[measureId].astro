@@ -13,6 +13,7 @@ import type { Observation } from '../../../../../../../packages/progress/src/obs
 import { workspaceEntry } from '../../../../workspace-entry.ts';
 import { fetchOperation } from '../../../../api-client.ts';
 import { loadExactObservation, type ProgressPage } from '../../../../progress-client.ts';
+import '../../../../../../../packages/ui/src/work/page-styles/measure-record.css';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const entry = await workspaceEntry(Astro.request, Astro.url);
@@ -52,7 +53,7 @@ const evidenceTitles = Object.fromEntries(await Promise.all([...new Map(evidence
     return [versionId, record?.title] as const;
   })));
 ---
-<ProgressLayout title={measure.title} section="measures" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
+<ProgressLayout mainClass="measure-record" title={measure.title} section="measures" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
   <a slot="before" class="measure-back" href={sitePath('measures')}>← Measures</a>
   <p slot="summary" class="subtle">{measure.strategyTitle && `${measure.strategyTitle} · `}{cited ? 'Observation source' : unit}</p>
   {cited && <ObservationCard observation={cited} {strategyId} {canDraft} {evidenceTitles} editionNumber={strategies[cited.strategyVersionId]?.number} cited />}
@@ -101,16 +102,3 @@ const evidenceTitles = Object.fromEntries(await Promise.all([...new Map(evidence
         </p>}
   </section>}
 </ProgressLayout>
-
-<style>
-  .measure-back { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: 5px; font-size: 14px; font-weight: 650; text-underline-offset: 4px; }
-  .measure-heading { display: flex; align-items: start; justify-content: space-between; gap: 13px 20px; margin-bottom: 13px; }
-  .measure-heading :global(.measure-status) { align-self: center; flex: 0 0 auto; display: inline-flex; align-items: center; min-height: 26px; padding: 3px 8px; font-weight: 660; }
-  .record-facts a { display: inline-flex; align-items: center; font-size: 14px; font-weight: 650; text-underline-offset: 4px; }
-  .measure-section-heading { margin-bottom: 13px; }
-  .measure-section-heading p { margin: 6px 0 0; color: var(--secondary); }
-  .measurement-instructions { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .observation-history { margin: 0; }
-  .observation-history > li { padding-block: 12px; }
-  .measure-note { color: var(--secondary); margin: 0; }
-</style>

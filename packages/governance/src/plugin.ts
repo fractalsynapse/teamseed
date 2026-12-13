@@ -2,6 +2,7 @@ import type { Context } from 'cordis';
 import type { Principal } from '../../access/src/principal.ts';
 import type { OperationInput } from '../../runtime/src/operations.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
+import { pollTask } from '../../runtime/src/poll-task.ts';
 import { visualReferenceTime } from '../../runtime/src/visual-reference-time.ts';
 import { listProposalCandidates, listProposalDocumentOptions, listProposals, listReviewNotes } from './proposal-lists.ts';
 import { getProposal } from './proposal-records.ts';
@@ -12,6 +13,7 @@ import { listAuditEvents } from './argument-audit.ts';
 import { listArgumentComments, moderateArgumentThread, postArgumentComment } from './argument-comments.ts';
 import { getChamber, listChambers } from './chambers.ts';
 import { evaluateVotingPolicy } from './policy-evaluation.ts';
+import { getBylawAmendmentCaretaker, recordBylawAmendmentCommencement, recordPendingCaretakerActivations } from './bylaw-caretaker.ts';
 import { getVotingPolicy, listVotingPolicies } from './voting-policy.ts';
 import { previewBallot } from './ballot-preparation.ts';
 import { listBallots } from './ballot-records.ts';
@@ -22,9 +24,12 @@ import { castVote, getVoteReceipt } from './ballot-participation.ts';
 import { finalizeBallot } from './ballot-finalization.ts';
 
 export const governancePlugin = {
-  inject: ['teamseedOperations', 'teamseedPool'],
+  inject: ['teamseedOperations', 'teamseedPool', 'teamseedInstallation'],
   apply(ctx: Context) {
     const pool = ctx.teamseedPool;
+    const workspaceId = ctx.teamseedInstallation.workspaceId;
+    ctx.effect(() => pollTask(() => recordPendingCaretakerActivations(pool, workspaceId),
+      (error?: unknown) => console.error('Caretaker activation could not be recorded.', error), 30_000));
     function register(id: string, handle: (input: OperationInput, principal: Principal, key: string) => unknown) {
       ctx.effect(() => ctx.teamseedOperations.register(id, (input, principal) => {
         if (!principal) throw unavailableRecord();
@@ -53,6 +58,9 @@ export const governancePlugin = {
     register('getChamber', ({ path }, actor) => getChamber(pool, actor, String(path.chamberId), visualReferenceTime()));
     register('evaluateVotingPolicy', ({ body }, actor, key) => evaluateVotingPolicy(pool, actor, body as Parameters<typeof evaluateVotingPolicy>[2], key));
     register('listVotingPolicies', ({ query }, actor) => listVotingPolicies(pool, actor, query));
+    register('getBylawAmendmentCaretaker', (_, actor) => getBylawAmendmentCaretaker(pool, actor, visualReferenceTime()));
+    register('recordBylawAmendmentCommencement', ({ body }, actor, key) => recordBylawAmendmentCommencement(pool, actor,
+      body as Parameters<typeof recordBylawAmendmentCommencement>[2], key));
     register('getVotingPolicy', ({ path }, actor) => getVotingPolicy(pool, actor, String(path.policyVersionId)));
     register('previewBallot', ({ path, query }, actor) => previewBallot(pool, actor, String(path.proposalId), String(query.candidateVersionId), visualReferenceTime()));
     register('openBallot', ({ path, body }, actor, key) => openBallot(pool, actor, String(path.proposalId), body as Parameters<typeof openBallot>[3], key, visualReferenceTime()));

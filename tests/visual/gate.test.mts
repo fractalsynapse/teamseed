@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import sharp from 'sharp';
-import { isFoundingReference, isProjectReference, readCatalog } from './catalog.mts';
+import { isFoundingReference, isFoundingRedesignReference, isProjectReference, readCatalog } from './catalog.mts';
 import { compareImages } from './images.mts';
 import { commandsFor, fixtureParent, pagesFor } from './plan.mts';
 import { evaluatePage, type CaptureEvidence, type VisualException } from './report.mts';
@@ -19,8 +19,17 @@ test('founding references stay indexed and use the fresh-installation audit', as
   assert.deepEqual(catalog.flatMap(({ id, screens }) => {
     const count = screens.filter(isFoundingReference).length;
     return count ? [[id, count]] : [];
-  }), [['founding-setup', 32], ['provider-required-action', 4], ['proposal-review', 2]]);
+  }), [['founding-setup', 14], ['provider-required-action', 4], ['proposal-review', 2]]);
   assert.ok(catalog.find(({ id }) => id === 'proposal-review')?.screens.some(screen => !isFoundingReference(screen)));
+});
+
+test('the redesigned founding setup indexes all approved states in both viewports', async () => {
+  const page = (await readCatalog()).find(({ id }) => id === 'founding-setup')!;
+  const references = page.screens.filter(isFoundingRedesignReference);
+  assert.equal(references.length, 28);
+  for (const screens of Map.groupBy(references, screen => screen.state).values()) {
+    assert.deepEqual(screens.map(screen => screen.viewport), ['Desktop', 'Mobile']);
+  }
 });
 
 test('project integration references stay indexed on their six affected pages', async () => {

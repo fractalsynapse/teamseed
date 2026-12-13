@@ -82,6 +82,10 @@ services:
     image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
     mem_limit: 128m
     memswap_limit: 128m
+    environment:
+      MP_DATABASE: /data/mailpit.db
+    volumes:
+      - mail:/data
     ports:
       - '127.0.0.1:${TEAMSEED_MAIL_PORT:-18084}:8025'
 
@@ -103,7 +107,11 @@ services:
       <<: *teamseed-environment
       HOST: 0.0.0.0
       TEAMSEED_EXPORT_DIRECTORY: /var/lib/teamseed/exports
+      TEAMSEED_FOUNDING_DRAFT_AGENTS: ${TEAMSEED_FOUNDING_DRAFT_AGENTS:-}
+      TEAMSEED_ADMISSION_CONNECTIONS: ${TEAMSEED_ADMISSION_CONNECTIONS:-}
       TEAMSEED_NOTICE_DELIVERY: ${TEAMSEED_NOTICE_DELIVERY:-1}
+      TEAMSEED_ACCOUNT_MAIL_ORIGIN: ${TEAMSEED_ACCOUNT_MAIL_ORIGIN:-http://mail:8025}
+      TEAMSEED_ACCOUNT_CODE_SECRET: ${TEAMSEED_ACCOUNT_CODE_SECRET:-}
       TEAMSEED_KEYCLOAK_ADMIN_PASSWORD: ${TEAMSEED_KEYCLOAK_ADMIN_PASSWORD:-local-keycloak-admin}
     volumes:
       - exports:/var/lib/teamseed/exports
@@ -123,3 +131,4 @@ services:
 volumes:
   postgres:
   exports:
+  mail:

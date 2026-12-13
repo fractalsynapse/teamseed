@@ -4,19 +4,21 @@ import { sitePath } from '../../../contracts/src/site.ts';
 import { commitIntent } from '../../../runtime/src/idempotency.ts';
 import { normalizeOrganizationName } from '../../../runtime/src/installation.ts';
 import { OperationProblem, unavailableRecord, type ChamberArchiveBlocker, type ChamberPolicyReference } from '../../../runtime/src/problem.ts';
+import { admissionConnectionLabel, type AdmissionConnection } from '../../../runtime/src/admission-connections.ts';
+import { resolveAdmissionBylaw, visibleAdmissionBylaw, type AdmissionConfiguration, type BylawCitation, type RecordedAdmission } from './admission-policy.ts';
 import { scopedCapability } from '../authority.ts';
 import type { Principal } from '../principal.ts';
 import { invalid, membershipPage, type Executor, type PageInput, type Revision } from './records.ts';
 
 export type AdmissionMode = 'administrator_review' | 'recorded_governance_decision';
 type ChamberState = 'active' | 'archived';
-type ChamberSource = 'teamseed_invitation' | 'employee_system' | 'platfolio' | 'investor_admission';
+type ChamberSource = 'teamseed_invitation' | 'employee_system' | 'platfolio' | 'investor_admission' | 'connected_system' | 'unconfigured';
 type ChamberRow = {
   workspace_id: string; id: string; class: string; name: string; state: ChamberState; source: ChamberSource;
-  admission_mode: AdmissionMode | null; revision: number; updated_at: Date;
+  admission_mode: AdmissionMode | null; admission: RecordedAdmission | null; revision: number; updated_at: Date;
 };
-type ChamberCreate = { name: string; admissionMode: AdmissionMode };
-type ChamberUpdate = Revision & Partial<ChamberCreate> & { state?: 'archived' };
+type ChamberCreate = { name: string; admissionMode?: AdmissionMode };
+type ChamberUpdate = Revision & Partial<ChamberCreate> & { state?: 'archived'; admission?: AdmissionConfiguration };
 type PolicyCoverage = {
   id: string; document_id: string; classes: string[]; effective_at: Date; title: string; number: number;
   team_id: string | null; visibility: 'organization' | 'team';
@@ -59,7 +61,8 @@ async function chamberById(db: Executor, workspaceId: string, id: string) {
 async function policyCoverage(db: Executor, workspaceId: string, at: Date) {
   const { rows } = await db.query<PolicyCoverage>(`SELECT e.id, e.document_id, a.effective_at, e.number,
       e.content ->> 'title' AS title, book.team_id, book.visibility,
-      ARRAY(SELECT rule->>'class' FROM jsonb_array_elements(e.content->'votingRules'->'chambers') rule) AS classes
+      ARRAY(SELECT rule->>'class' FROM jsonb_array_elements(COALESCE(e.content->'votingRules'->'chambers','[]'::jsonb)
+        || COALESCE(e.content->'votingRules'->'bylawAmendment'->'chambers','[]'::jsonb)) rule) AS classes
     FROM cooperative_voting_policies p
     JOIN governance_books book ON book.id = p.document_id AND book.workspace_id = p.workspace_id
     JOIN governance_adoptions a ON a.document_id = p.document_id
@@ -79,11 +82,20 @@ function policyReference(actor: Principal, policy?: PolicyCoverage): ChamberPoli
     path: sitePath('document-version', { documentId: policy.document_id, versionId: policy.id }) };
 }
 
-function projectChamber(row: ChamberRow, actor: Principal, inForce?: PolicyCoverage) {
+function projectChamber(row: ChamberRow, actor: Principal, inForce?: PolicyCoverage,
+  connections: AdmissionConnection[] = [], citation?: BylawCitation) {
+  const admission = row.admission;
+  const { bylaw: _protected, ...fields } = admission && 'bylaw' in admission ? admission : { bylaw: undefined, ...admission };
+  const connection = admission?.state === 'connected_system'
+    ? connections.find(choice => choice.id === admission.connectionId) : undefined;
+  const projectedAdmission = admission?.state === 'connected_system'
+    ? { state: admission.state, connection: connection ? admissionConnectionLabel(connection)
+      : { id: admission.connectionId, label: admission.connectionId, enabled: false }, ...(citation && { bylaw: citation }) }
+    : { ...fields, ...(citation && { bylaw: citation }) };
   const governingPolicy = policyReference(actor, inForce);
   return { id: row.id, class: row.class, name: row.name, state: row.state, source: row.source, admissionMode: row.admission_mode,
     revision: row.revision, updatedAt: row.updated_at.toISOString(), policyInForce: inForce?.classes.includes(row.class) ?? false,
-    ...(governingPolicy && { governingPolicy }), path: sitePath('admin-chamber', { chamberId: row.id }) };
+    ...(governingPolicy && { governingPolicy }), ...(admission && { admission: projectedAdmission }), path: sitePath('admin-chamber', { chamberId: row.id }) };
 }
 
 async function archiveBlockers(db: Executor, actor: Principal, row: ChamberRow, coverage: Awaited<ReturnType<typeof policyCoverage>>, at: Date) {
@@ -109,18 +121,20 @@ async function archiveBlockers(db: Executor, actor: Principal, row: ChamberRow, 
   return blockers;
 }
 
-export async function listManagedChambers(db: Executor, actor: Principal, input: PageInput, at = new Date()) {
+export async function listManagedChambers(db: Executor, actor: Principal, input: PageInput, at = new Date(), connections: AdmissionConnection[] = []) {
   requireWorkspaceAuthority(actor, 'authority:admin');
   const [rows, coverage] = await Promise.all([chamberRows(db, actor.workspaceId, true), policyCoverage(db, actor.workspaceId, at)]);
   return membershipPage(db, actor, input, ['managed-chambers'], async (after, limit) =>
     rows.slice(rows.findIndex(row => row.id === after) + 1).slice(0, limit)
-      .map(row => projectChamber(row, actor, coverage.inForce)));
+      .map(row => projectChamber(row, actor, coverage.inForce, connections)));
 }
 
-export async function getManagedChamber(db: Executor, actor: Principal, id: string, at = new Date()) {
+export async function getManagedChamber(db: Executor, actor: Principal, id: string, at = new Date(), connections: AdmissionConnection[] = []) {
   requireWorkspaceAuthority(actor, 'authority:admin');
   const [row, coverage] = await Promise.all([chamberById(db, actor.workspaceId, id), policyCoverage(db, actor.workspaceId, at)]);
-  return { ...projectChamber(row, actor, coverage.inForce),
+  const citation = await visibleAdmissionBylaw(db, actor, row.admission && 'bylaw' in row.admission ? row.admission.bylaw : undefined, at);
+  return { ...projectChamber(row, actor, coverage.inForce, connections, citation),
+    ...(connections.length && { availableAdmissionConnections: connections.map(admissionConnectionLabel) }),
     archiveBlockers: await archiveBlockers(db, actor, row, coverage, at) };
 }
 
@@ -134,14 +148,14 @@ export async function listInvitationChambers(db: Executor, actor: Principal, inp
 
 async function recordRevision(transaction: PoolClient, row: ChamberRow, actor: Principal) {
   await transaction.query(`INSERT INTO chamber_revisions
-    (workspace_id, class, revision, name, state, admission_mode, actor_id, recorded_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-  [row.workspace_id, row.class, row.revision, row.name, row.state, row.admission_mode, actor.id, row.updated_at]);
+    (workspace_id, class, revision, name, state, admission_mode, actor_id, recorded_at, admission) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+  [row.workspace_id, row.class, row.revision, row.name, row.state, row.admission_mode, actor.id, row.updated_at, row.admission]);
 }
 
 export function createChamber(pool: Pool, actor: Principal, input: ChamberCreate, key: string, at = new Date()) {
   const name = normalizeOrganizationName(input.name);
   return commitIntent(pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'createChamber',
-    targetId: actor.workspaceId, idempotencyKey: key, normalizedInput: { name, admissionMode: input.admissionMode } }, {
+    targetId: actor.workspaceId, idempotencyKey: key, normalizedInput: { name, ...(input.admissionMode && { admissionMode: input.admissionMode }) } }, {
     async authorize() { requireWorkspaceAuthority(actor, 'authority:admin'); },
     async execute(transaction) {
       if (!name) throw invalid('Enter a chamber name on one line.');
@@ -151,9 +165,10 @@ export function createChamber(pool: Pool, actor: Principal, input: ChamberCreate
       const { rows: [taken] } = await transaction.query('SELECT 1 FROM workspace_chambers WHERE workspace_id = $1 AND class = $2', [actor.workspaceId, slug]);
       const chamberClass = taken ? slug + '-' + randomUUID().slice(0, 12) : slug;
       const { rows: [row] } = await transaction.query<ChamberRow>(`INSERT INTO workspace_chambers
-        (workspace_id, id, class, name, source, admission_mode, updated_at)
-        VALUES ($1,$2,$3,$4,'teamseed_invitation',$5,$6) RETURNING *`,
-      [actor.workspaceId, 'chamber_' + chamberClass, chamberClass, name, input.admissionMode, at]);
+        (workspace_id, id, class, name, source, admission_mode, updated_at, admission)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
+      [actor.workspaceId, 'chamber_' + chamberClass, chamberClass, name, input.admissionMode ? 'teamseed_invitation' : 'unconfigured',
+        input.admissionMode ?? null, at, input.admissionMode ? null : { state: 'unconfigured' }]);
       await recordRevision(transaction, row, actor);
       return projectChamber(row, actor, (await policyCoverage(transaction, actor.workspaceId, at)).inForce);
     },
@@ -161,7 +176,7 @@ export function createChamber(pool: Pool, actor: Principal, input: ChamberCreate
   });
 }
 
-export function updateChamber(pool: Pool, actor: Principal, id: string, input: ChamberUpdate, key: string, at = new Date()) {
+export function updateChamber(pool: Pool, actor: Principal, id: string, input: ChamberUpdate, key: string, at = new Date(), connections: AdmissionConnection[] = []) {
   const name = input.name === undefined ? undefined : normalizeOrganizationName(input.name);
   return commitIntent(pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'updateChamber',
     targetId: id, idempotencyKey: key, normalizedInput: { ...input, ...(name !== undefined && { name }) } }, {
@@ -177,21 +192,59 @@ export function updateChamber(pool: Pool, actor: Principal, id: string, input: C
         throw new OperationProblem(409, 'version_conflict', 'The chamber changed. Review its saved settings and try again.');
       }
       if (row.state === 'archived') throw new OperationProblem(409, 'transition_conflict', 'Archived chambers are read-only.');
-      if (input.admissionMode && row.source !== 'teamseed_invitation') throw invalid('This chamber uses its existing membership source.');
+      if (input.admissionMode && (row.source !== 'teamseed_invitation' || row.admission)) throw invalid('This chamber uses its existing membership source.');
       const coverage = await policyCoverage(transaction, actor.workspaceId, at);
       if (input.state === 'archived') {
         const chamberArchiveBlockers = await archiveBlockers(transaction, actor, row, coverage, at);
         if (chamberArchiveBlockers.length) throw new OperationProblem(409, 'transition_conflict',
           'Resolve the archive blockers before archiving.', { chamberArchiveBlockers });
       }
+      const admission = input.admission === undefined ? row.admission
+        : await newAdmission(transaction, actor, input.admission, at, connections);
+      const { source, mode } = admissionSource(row, admission, input.admissionMode);
+      const sourceChanged = source !== row.source || (admission?.state === 'connected_system'
+        && row.admission?.state === 'connected_system' && admission.connectionId !== row.admission.connectionId);
+      if (sourceChanged && (await archiveBlockers(transaction, actor, row, coverage, at))
+        .some(blocker => blocker.kind === 'active_holdings' || blocker.kind === 'pending_invitations')) {
+        throw new OperationProblem(409, 'transition_conflict', 'Resolve the active holdings and pending invitations before changing the source.');
+      }
       const { rows: [saved] } = await transaction.query<ChamberRow>(`UPDATE workspace_chambers
-        SET name = COALESCE($3, name), admission_mode = COALESCE($4, admission_mode), state = COALESCE($5, state),
-          updated_at = GREATEST(updated_at, $6), revision = revision + 1 WHERE workspace_id = $1 AND id = $2 RETURNING *`,
-      [actor.workspaceId, id, name ?? null, input.admissionMode ?? null, input.state ?? null, at]);
+        SET name=COALESCE($3,name), admission_mode=$4, state=COALESCE($5,state), source=$7, admission=$8,
+          updated_at=GREATEST(updated_at,$6), revision=revision+1 WHERE workspace_id=$1 AND id=$2 RETURNING *`,
+      [actor.workspaceId, id, name ?? null, mode, input.state ?? null, at, source, admission]);
       await recordRevision(transaction, saved, actor);
-      return projectChamber(saved, actor, coverage.inForce);
+      const citation = await visibleAdmissionBylaw(transaction, actor, admission && 'bylaw' in admission ? admission.bylaw : undefined, at);
+      return projectChamber(saved, actor, coverage.inForce, connections, citation);
     },
     workEvent: row => ({ event: row.state === 'archived' ? 'chamber.archived' : 'chamber.updated', result: row.state,
       chamberName: row.name, target: { kind: 'chamber', id: row.id } }),
   });
+}
+
+
+function admissionSource(row: ChamberRow, admission: RecordedAdmission | null, legacyMode?: AdmissionMode) {
+  if (admission?.state === 'human_review') return { source: 'teamseed_invitation',
+    mode: admission.requiresDecision ? 'recorded_governance_decision' : 'administrator_review' };
+  if (admission?.state === 'connected_system') return { source: 'connected_system', mode: null };
+  if (admission) return { source: 'unconfigured', mode: null };
+  return { source: row.source, mode: legacyMode ?? row.admission_mode };
+}
+
+async function newAdmission(db: Executor, actor: Principal, input: AdmissionConfiguration, at: Date,
+  connections: AdmissionConnection[]): Promise<RecordedAdmission> {
+  if (!input) return { state: 'unconfigured' };
+  const bylaw = await resolveAdmissionBylaw(db, actor, input.bylaw, at);
+  if (input.kind === 'connected_system') {
+    if (!connections.some(connection => connection.id === input.connectionId && connection.enabled)) {
+      throw invalid('Choose an enabled connection for membership eligibility.');
+    }
+    return { state: 'connected_system', bylaw, connectionId: input.connectionId };
+  }
+  const { rowCount } = await db.query(`SELECT DISTINCT p.id FROM workspace_participants p
+    JOIN authority_grants g ON g.workspace_id=p.workspace_id AND g.participant_id=p.id
+    WHERE p.workspace_id=$1 AND p.id=ANY($2::text[]) AND g.team_id IS NULL AND g.revoked_at IS NULL
+      AND 'membership:admin'=ANY(g.capabilities)`, [actor.workspaceId, input.reviewerIds]);
+  if (rowCount !== input.reviewerIds.length) throw invalid('Choose active reviewers with membership administration authority.');
+  return { state: 'human_review', bylaw, authorityLabel: input.authorityLabel,
+    reviewerIds: input.reviewerIds, requiresDecision: input.requiresDecision };
 }

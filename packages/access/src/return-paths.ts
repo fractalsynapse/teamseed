@@ -11,6 +11,7 @@ const allowed = sitemap.address.allowedContinuationTargets.map((routeId) => {
 const filters = new Set(['export', 'documentId', 'q', 'kind', 'types', 'teamId', 'edition', 'objectiveId', 'goalId', 'cursor', 'tab']);
 const routeFilters: Record<string, readonly string[]> = {
   notices: ['view'],
+  'founding-setup': ['step', 'document', 'view', 'draft', 'from', 'to', 'handoff', 'verification', 'configuration'],
   'membership-request': ['membershipId', 'outcomeId'],
   'admin-memberships': ['view', 'class', 'state', 'invitation'],
   'admin-member': ['decision', 'representation', 'representationId'],
@@ -28,7 +29,7 @@ const routeFilters: Record<string, readonly string[]> = {
   'strategy-progress': ['updateId', 'updatesCursor'],
   document: ['updateId', 'updatesCursor'],
   'document-version': ['updateId', 'updatesCursor'],
-  'document-revision': ['measureId', 'observationId'],
+  'document-revision': ['measureId', 'observationId', 'draftVersionId', 'review'],
 };
 
 export function identifyResume(path: string) {
@@ -67,8 +68,11 @@ export function safeResume(entry: string | undefined | null, origin: URL) {
     return home;
   }
   const route = identifyResume(target.pathname);
-  if (target.origin !== origin.origin || !route || target.hash) return home;
+  if (target.origin !== origin.origin || !route ||
+    (target.hash && (route.routeId !== 'founding-setup' || !/^#clause_[A-Za-z0-9_-]{1,100}$/.test(target.hash)))) return home;
   if (Array.from(target.searchParams.keys()).some((key) => !filters.has(key) && !routeFilters[route.routeId]?.includes(key))) return home;
   if (route.routeId === 'membership-request' && membershipOutcomeTarget(target.searchParams) === null) return home;
-  return target.pathname + target.search;
+  if (route.routeId === 'document-revision' && target.searchParams.has('review') &&
+    (target.searchParams.get('review') !== '1' || !/^[A-Za-z0-9_-]{1,128}$/.test(target.searchParams.get('draftVersionId') ?? ''))) return home;
+  return target.pathname + target.search + target.hash;
 }

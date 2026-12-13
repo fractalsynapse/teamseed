@@ -17,9 +17,10 @@ export const bundledIdentityBrand = {
       const realm = await admin();
       const current = await realm();
       if (!current.ok) throw new Error('The bundled identity realm is unavailable.');
-      if ((await current.json()).displayName !== name) {
-        const updated = await realm('', { method: 'PUT', body: { displayName: name } });
-        if (!updated.ok) throw new Error('The bundled identity realm name could not be updated.');
+      const settings = await current.json() as { displayName?: string; editUsernameAllowed?: boolean };
+      if (settings.displayName !== name || !settings.editUsernameAllowed) {
+        const updated = await realm('', { method: 'PUT', body: { displayName: name, editUsernameAllowed: true } });
+        if (!updated.ok) throw new Error('The bundled identity realm settings could not be updated.');
       }
       lastName = name;
     };

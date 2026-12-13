@@ -7,13 +7,22 @@ const issuer=new URL(process.env.TEAMSEED_ACCEPTANCE_ISSUER);
 expect(issuer.origin).toBe(`http://127.0.0.1:${process.env.TEAMSEED_IDENTITY_PORT}`);
 const mail=new URL(process.env.TEAMSEED_ACCEPTANCE_MAIL);
 expect(mail.origin).toBe(`http://127.0.0.1:${process.env.TEAMSEED_MAIL_PORT}`);
-const token=await fetch(new URL('/realms/master/protocol/openid-connect/token',issuer),{method:'POST',body:new URLSearchParams({
-  grant_type:'password',client_id:'admin-cli',username:'local-admin',password:process.env.TEAMSEED_KEYCLOAK_ADMIN_PASSWORD??'local-keycloak-admin',
-})});
-expect(token.status).toBe(200);
-const headers={Authorization:`Bearer ${(await token.json()).access_token}`,'Content-Type':'application/json'};
+async function adminHeaders() {
+  const token=await fetch(new URL('/realms/master/protocol/openid-connect/token',issuer),{method:'POST',body:new URLSearchParams({
+    grant_type:'password',client_id:'admin-cli',username:'local-admin',password:process.env.TEAMSEED_KEYCLOAK_ADMIN_PASSWORD??'local-keycloak-admin',
+  })});
+  expect(token.status).toBe(200);
+  return {Authorization:`Bearer ${(await token.json()).access_token}`,'Content-Type':'application/json'};
+}
+let headers=await adminHeaders();
 const created=[];
-export const identityAdmin=(path,options={})=>fetch(new URL(path,issuer),{...options,headers});
+export async function identityAdmin(path, options={}) {
+  const url = new URL(path, issuer);
+  const response = await fetch(url, {...options, headers});
+  if (response.status !== 401) return response;
+  headers = await adminHeaders();
+  return fetch(url, {...options, headers});
+}
 export async function addUser(realm, {nickname='audit-fixture', email, emailVerified=true, requiredActions=[], firstName='Audit', lastName='Fixture'}={}) {
   const username=`${nickname}-${randomUUID().slice(0,8)}`;
   const address=email??`${username}@example.invalid`;

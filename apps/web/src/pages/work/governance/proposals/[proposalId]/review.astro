@@ -1,4 +1,6 @@
 ---
+import RecordPanel from '../../../../../../../../packages/ui/src/work/RecordPanel.astro';
+import '../../../../../../../../packages/ui/src/work/governance-records.css';
 import ProposalPage from '../../../../../ProposalPage.astro';
 import { proposalEntry } from '../../../../../proposal-client.ts';
 import DraftPage from '../../../../../../../../packages/ui/src/work/DraftPage.astro';
@@ -89,8 +91,7 @@ const draft = replace && !readOnlyDraft && !entry.displaced && proposal && compa
           : <p>{scheduled ? 'Voting is scheduled for this exact candidate.' : ballot.state === 'open' ? 'Voting is open on this exact candidate.' : 'Voting has ended for this exact candidate.'}</p>}
       </ParticipationPriority> : <ParticipationPriority tone="attention" layout="callout" title="This draft is read-only"
         path={proposal.reviewPath} action="Open current candidate"><p>The review now pins v{comparison.candidateVersion.number}.</p></ParticipationPriority>}
-      <section class="proposal-panel" aria-label="Saved candidate">
-        <h2>{ballot ? 'Saved candidate' : 'Saved replacement'}</h2>
+      <RecordPanel label="Saved candidate" title={ballot ? 'Saved candidate' : 'Saved replacement'}>
         {ballot ? <dl class="record-facts">
           <div><dt>Ballot candidate</dt><dd><a href={comparison.candidateVersion.path}>v{comparison.candidateVersion.number} · {ballotLabels[ballot.state]}</a></dd></div>
           {readOnlyDraft && <div><dt>Draft</dt><dd><a href={readOnlyDraft.path}>v{readOnlyDraft.number} · Saved</a></dd></div>}
@@ -98,7 +99,7 @@ const draft = replace && !readOnlyDraft && !entry.displaced && proposal && compa
           <a href={readOnlyDraft.path}>Read v{readOnlyDraft.number}</a>
           <EditionBody edition={readOnlyDraft} />
         </>}
-      </section>
+      </RecordPanel>
     </div>
   </ProposalLayout> : draft?.editor?.proposal?.replacement ? <DraftPage title="Revise candidate" editor={draft.editor} account={draft.account} back={{ path: proposal.reviewPath,
   label: `Review candidate v${comparison.candidateVersion.number}` }} />
@@ -110,13 +111,3 @@ const draft = replace && !readOnlyDraft && !entry.displaced && proposal && compa
     <div class:list={['proposal-detail', { 'binding-preparation': preview?.mode === 'binding' }]}><BallotPreparation {detail} {preview} {failure} {policyNumber}
       csrf={csrfForRequest(Astro.request) ?? ''} endpoint={expandPath(apiEndpoint('openBallot'), { proposalId: proposal.id })} /></div>
   </ProposalLayout> : <ProposalPage {entry} />}
-
-<style>
-  .binding-preparation { margin-top: 20px; }
-  .pinned-review { display: grid; gap: 15px; }
-  .pinned-review .proposal-panel { margin: 0; padding: 20px 22px; border-radius: 9px; }
-  .pinned-review h2 { margin: 0; font-size: clamp(23px, 2.15vw, 31px); font-weight: 650; letter-spacing: -.038em; }
-  .pinned-review dl { margin-top: 13px; }
-  .pinned-review dd a { font-size: 14px; font-weight: 650; text-underline-offset: 4px; }
-  @media (max-width: 760px) { .pinned-review .proposal-panel { padding: 16px 15px; } }
-</style>

@@ -17,6 +17,7 @@ import { getMembershipOutcome } from './outcomes.ts';
 import { requestMembership } from './requests.ts';
 import { createChamber, getManagedChamber, listInvitationChambers, listManagedChambers, updateChamber } from './chamber-registry.ts';
 import { createMembershipOrganization, recordMembershipAdmissionEvidence } from './managed-admission.ts';
+import { recordEligibility, saveAdmissionHolder } from './connected-admissions.ts';
 import { recordOrganizationAffiliation } from './managed-affiliations.ts';
 
 export const membershipPlugin = {
@@ -31,11 +32,19 @@ export const membershipPlugin = {
       }));
     }
 
-    register('listManagedChambers', ({ query }, actor, now) => listManagedChambers(pool, actor, query, referenceTime(now)));
+    register('listManagedChambers', ({ query }, actor, now) => listManagedChambers(pool, actor, query, referenceTime(now), config.admissionConnections));
     register('createChamber', ({ body }, actor, now, key) => createChamber(pool, actor, body as Parameters<typeof createChamber>[2], key, referenceTime(now)));
-    register('getManagedChamber', ({ path }, actor, now) => getManagedChamber(pool, actor, String(path.chamberId), referenceTime(now)));
+    register('getManagedChamber', ({ path }, actor, now) => getManagedChamber(pool, actor, String(path.chamberId), referenceTime(now), config.admissionConnections));
     register('updateChamber', ({ path, body }, actor, now, key) =>
-      updateChamber(pool, actor, String(path.chamberId), body as Parameters<typeof updateChamber>[3], key, referenceTime(now)));
+      updateChamber(pool, actor, String(path.chamberId), body as Parameters<typeof updateChamber>[3], key, referenceTime(now), config.admissionConnections));
+    register('saveChamberAdmissionHolder', ({ path, body }, actor, _now, key) =>
+      saveAdmissionHolder(pool, actor, String(path.chamberId), String(path.externalHolderId),
+        body as Parameters<typeof saveAdmissionHolder>[4], key, config.admissionConnections));
+    ctx.effect(() => ctx.teamseedOperations.register('recordChamberEligibility', ({ path, body, header }, actor, channel) => {
+      if (!actor) throw unavailableRecord();
+      return recordEligibility(pool, actor, String(path.chamberId), body as Parameters<typeof recordEligibility>[3],
+        channel, String(header['Idempotency-Key']), config.admissionConnections);
+    }));
     register('listInvitationChambers', ({ query }, actor) => listInvitationChambers(pool, actor, query));
     register('listInvitations', ({ query }, actor, now) => listInvitations(pool, actor, query, referenceTime(now), false));
     register('getInvitation', ({ path }, actor, now) => getInvitation(pool, actor, String(path.invitationId), referenceTime(now)));

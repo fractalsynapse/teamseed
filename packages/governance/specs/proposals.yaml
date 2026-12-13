@@ -11,6 +11,7 @@ interfaces:
     checks: The saved candidate must belong to the same book and still have the exact governing base. A displaced candidate remains in history. Agent edits stop when a proposal leaves draft.
     rebase: An explicit base must match the current effective edition and the newly saved candidate's parent. Commit the new proposal base with the replacement and retain each earlier edition's parent.
     replay: Commit the proposal or replacement together with its idempotent result and recheck access on retry.
+    exactHandoff: A browser author or recorded sponsor with draft and submit authority may opt in to candidate reuse. Under the book lock, reopen the oldest readable proposal linked to that exact edition, including an earlier candidate. Keep the existing proposal unchanged.
   review:
     transitions: An author or sponsor sends a draft for review. An authorized reviewer returns it with a note on that candidate or explicitly opens deliberation. Preserve the rationale and ordered candidate history for future decisions.
     authority: Formal review operations require a human browser session, current authority, and applicable CSRF proof.

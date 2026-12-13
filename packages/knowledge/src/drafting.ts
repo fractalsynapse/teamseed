@@ -4,7 +4,8 @@ import type { Principal } from '../../access/src/principal.ts';
 import { scopedCapability } from '../../access/src/authority.ts';
 import { requireActiveGrant, selectRecordAuthority } from '../../access/src/agent-grants.ts';
 import { sitePath } from '../../contracts/src/site.ts';
-import { validateVotingRules } from '../../contracts/src/voting-rules.ts';
+import { validateVotingRules, votingChamberKeys } from '../../contracts/src/voting-rules.ts';
+import { preserveInitialCaretaker } from '../../governance/src/bylaw-caretaker.ts';
 import { lockChamberRegistry, requireRegisteredVotingChambers } from '../../access/src/membership/chamber-registry.ts';
 import { chamberLabelsAt } from '../../access/src/membership/chamber-labels.ts';
 import { commitIntent, type Json } from '../../runtime/src/idempotency.ts';
@@ -115,9 +116,14 @@ export async function createEdition(pool: Pool, principal: Principal, documentId
       let chamberLabels;
       if (input.votingRules) {
         validateVotingRules(input.votingRules);
-        const classes = input.votingRules.chambers.map(rule => rule.class);
+        const classes = votingChamberKeys(input.votingRules);
         await lockChamberRegistry(transaction, principal.workspaceId);
         await requireRegisteredVotingChambers(transaction, principal.workspaceId, classes);
+        if (documentId === await designatedPolicyId(transaction, principal.workspaceId)) {
+          await preserveInitialCaretaker(transaction, principal.workspaceId, input.votingRules.bylawAmendment, now);
+        } else if (input.votingRules.bylawAmendment?.caretaker) {
+          throw invalidDraft('Caretaker voting can only be enabled in the initial founding policy.');
+        }
         chamberLabels = await chamberLabelsAt(transaction, principal.workspaceId, classes, new Date());
       }
       else if (book.document_type === 'policy' && documentId === await designatedPolicyId(transaction, principal.workspaceId)) {

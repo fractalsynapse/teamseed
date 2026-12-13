@@ -1,3 +1,4 @@
+import { readAdmissionConnections } from './admission-connections.ts';
 import { readBrokers } from './broker-config.ts';
 import { normalizeOrganizationName } from './installation.ts';
 
@@ -39,6 +40,8 @@ export function readLocalConfig(env: NodeJS.ProcessEnv = process.env) {
   if (!/^[a-z0-9][a-z0-9-]{0,47}$/.test(knowledgeExportFilenamePrefix)) throw new Error('Invalid knowledge export filename prefix.');
   const brokers = readBrokers(env.TEAMSEED_OIDC_BROKERS);
   return { origin, issuer, websiteLinks, brokers, knowledgeExportFilenamePrefix, identityOrigin, port, host: env.HOST ?? '127.0.0.1', externalReaderOrigin, initialOrganizationName,
+    foundingDraftAgents: readAdmissionConnections(env.TEAMSEED_FOUNDING_DRAFT_AGENTS, 'Founding draft agents'),
+    admissionConnections: readAdmissionConnections(env.TEAMSEED_ADMISSION_CONNECTIONS),
     demoWorkspaceId: env.TEAMSEED_DEMO_WORKSPACE_ID || undefined,
     preparedSandbox: env.TEAMSEED_PREPARED_SANDBOX === '1', retainedWorkspaceLayout: env.TEAMSEED_RETAINED_WORKSPACE_LAYOUT === '1' };
 }

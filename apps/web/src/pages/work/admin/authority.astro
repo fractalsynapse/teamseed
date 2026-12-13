@@ -14,6 +14,7 @@ import type { authorityDelegationOptions, listAuthorityGrants } from '../../../.
 import type { pageTeams } from '../../../../../../packages/workspace/src/teams.ts';
 import { apiEndpoint, fetchOperation } from '../../../api-client.ts';
 import { workspaceEntry } from '../../../workspace-entry.ts';
+import '../../../../../../packages/ui/src/work/page-styles/authority-directory.css';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const entry = await workspaceEntry(Astro.request, Astro.url);
@@ -69,7 +70,7 @@ const choicesByScope = adding ? Object.fromEntries(await Promise.all(scopeOption
   return [teamId, choices?.capabilities.map((value) => ({ value, label: labelFor(value) })) ?? []] as const;
 }))) : {};
 ---
-<WorkspaceLayout title="Authority" displayName={account.displayName} capabilities={account.capabilities}>
+<WorkspaceLayout mainClass="authority-directory" title="Authority" displayName={account.displayName} capabilities={account.capabilities}>
   <a class="book-back" href={sitePath('administration')}>← Administration</a>
   <h1 class="book-heading">Authority</h1>
   <p class="authority-description">Review and delegate permissions by participant and scope.</p>
@@ -117,55 +118,3 @@ const choicesByScope = adding ? Object.fromEntries(await Promise.all(scopeOption
   </section>
   </div>
 </WorkspaceLayout>
-
-<style>
-  .authority-description { color: var(--secondary); margin: 8px 0 17px; font-size: 16px; }
-  .authority-content { display: grid; gap: 15px; }
-  .authority-result { margin: 0; padding: 14px; border-radius: 6px; background: var(--positive-tint); }
-  .authority-panel { background: var(--surface); border: 1px solid var(--divider); border-radius: 9px; padding: 20px 22px; }
-  .authority-panel h2 { margin: 0; font-size: clamp(23px, 2.15vw, 31px); font-weight: 650; letter-spacing: -.038em; }
-  .authority-panel header { display: flex; justify-content: space-between; align-items: start; gap: 13px 20px; margin-bottom: 13px; }
-  .authority-panel header > div { min-width: 0; }
-  .authority-panel header p, .authority-revoke p { margin: 6px 0 0; color: var(--secondary); }
-  .authority-revoke > p { margin-top: 19px; }
-  .authority-panel a:not(.editorial-button), .authority-panel :global(.command-cancel) { font-size: 14px; font-weight: 650; text-underline-offset: 4px; }
-  .authority-panel :global(.record-command) { gap: 13px; margin-top: 13px; }
-  .authority-panel :global(.record-command > label) { gap: 5px; font-size: 14px; font-weight: 670; }
-  .authority-panel :global(.record-command :is(select, textarea)) { padding: 9px 10px; font-size: 15px; }
-  .authority-panel :global(.command-actions) { gap: 6px 14px; }
-  .authority-panel :global(.command-cancel) { display: inline-flex; align-items: center; min-height: 44px; }
-  .authority-panel :global(.record-command button.editorial-button) { font-family: inherit; font-size: 14px; font-weight: 700; line-height: 1.45; border: 1px solid var(--button-fill, var(--primary)); }
-  .authority-editor :global(.record-command) { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; column-gap: 14px; }
-  .authority-editor :global(.record-command > :is(fieldset, .command-actions, [role="alert"])),
-  .authority-editor :global(.record-command > label:has(textarea)) { grid-column: 1 / -1; }
-  .authority-editor :global(fieldset) { display: flex; flex-wrap: wrap; gap: 5px 13px; border: 0; padding: 5px 0 0; margin: 0; min-width: 0; }
-  .authority-editor :global(legend) { font-size: 14px; font-weight: 670; }
-  .authority-editor :global(.check-option) { min-height: 44px; font: inherit; }
-  .authority-editor :global(.check-option input) { width: 17px; height: 17px; margin: 0; padding: 0; flex-shrink: 0; accent-color: var(--primary); }
-  .authority-panel ul { list-style: none; padding: 0; margin: 0; }
-  .authority-panel li { border-top: 1px solid var(--divider); padding: 12px 0; }
-  .authority-panel li p { margin: 0; color: var(--secondary); font-size: 14px; }
-  .authority-person h3 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -.038em; overflow-wrap: anywhere; }
-  .authority-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .66fr) auto; align-items: center; gap: 8px 17px; }
-  .authority-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 13px; }
-  .authority-actions a { display: inline-flex; align-items: center; min-height: 44px; }
-  .authority-status { display: inline-flex; align-items: center; min-height: 26px; padding: 3px 8px; border-radius: 4px;
-    background: var(--subtle); color: var(--secondary); font-size: 13px; font-weight: 660; }
-  .authority-status[data-state="active"] { background: var(--positive-tint); color: var(--primary); }
-  .authority-revoke :global(button.primary-action) { --button-fill: var(--error-text); --button-hover: var(--error-text); }
-  .authority-revoke :global(.record-command button.editorial-button) { padding-inline: 16px; font-weight: 680; line-height: 1.35; }
-  @media (min-width: 761px) {
-    .authority-editor :global(.record-command select) { padding-block: 8px 10px; }
-  }
-  @media (max-width: 760px) {
-    .authority-description { margin-bottom: 13px; font-size: 15px; }
-    .authority-panel { padding: 16px 15px; }
-    .authority-editor :global(.record-command) { grid-template-columns: 1fr; }
-    .authority-editor :global(.record-command > .named-picker) { margin-bottom: 1px; }
-  }
-  @media (max-width: 600px) {
-    .authority-panel header { flex-wrap: wrap; gap: 7px 12px; }
-    .authority-row { grid-template-columns: minmax(0, 1fr) auto; }
-    .authority-capabilities { grid-row: 2; grid-column: 1 / -1; }
-  }
-</style>

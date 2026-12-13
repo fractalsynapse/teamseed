@@ -76,3 +76,18 @@ export const ballotCases = [
   { title: 'the local shops hit quorum with one abstention', votes: [sample('growers', 3, 0), sample('local-shops', 0, 0, 1)],
     expected: { weighted: 'adopted', consent: 'rejected' } },
 ];
+
+export function setupDocuments(legacy = foundingDrafts.weighted) {
+  function wording({ ratifiedOn: _date, ratificationReference: _reference, ...document }) { return document; }
+  return { ...legacy, bylaws: wording(legacy.bylaws), policy: { ...legacy.policy, document: wording(legacy.policy.document) } };
+}
+
+export function setupRatifications(saved, legacy = foundingDrafts.weighted) {
+  function evidence(draftId, { ratifiedOn, ratificationReference }) { return { draftId, ratifiedOn, ratificationReference }; }
+  return { bylaws: evidence(saved.documentDrafts.bylaws, legacy.bylaws), voting_policy: evidence(saved.documentDrafts.voting_policy, legacy.policy.document) };
+}
+
+export function setupCompletion(saved) {
+  return { expectedRevision: saved.revision, bylawsDraftId: saved.documentDrafts.bylaws,
+    votingPolicyDraftId: saved.documentDrafts.voting_policy, confirmRatified: true };
+}

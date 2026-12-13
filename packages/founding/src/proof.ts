@@ -5,7 +5,9 @@ import { validCsrf } from '../../access/src/browser-sessions.ts';
 import { OperationProblem } from '../../runtime/src/problem.ts';
 
 export const setupCookie = 'teamseed_setup_session';
-export const proofSeconds = 15 * 60;
+export const setupSessionSeconds = 8 * 60 * 60;
+const idleSeconds = 60 * 60;
+const renewWithinSeconds = idleSeconds - 5 * 60;
 
 export function setupDigest(value: string) {
   return createHash('sha256').update(value).digest('hex');
@@ -17,9 +19,11 @@ export type FoundingProof = FoundingIdentity & { csrfToken: string };
 export async function issueFoundingProof(db: Pick<Pool, 'query'>, workspaceId: string, identity: FoundingIdentity) {
   const secret = browserProof();
   await db.query(`WITH expired AS (DELETE FROM founding_browser_sessions WHERE expires_at <= clock_timestamp())
-    INSERT INTO founding_browser_sessions (identifier_digest, workspace_id, issuer, subject, display_name, email, logout_hint, expires_at)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,clock_timestamp() + make_interval(secs => $8))`,
-  [setupDigest(secret), workspaceId, identity.issuer, identity.subject, identity.display_name, identity.email, identity.logout_hint, proofSeconds]);
+    INSERT INTO founding_browser_sessions (identifier_digest, workspace_id, issuer, subject, display_name, email, logout_hint,
+      expires_at, absolute_expires_at)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,statement_timestamp() + make_interval(secs => $8),statement_timestamp() + make_interval(secs => $9))`,
+  [setupDigest(secret), workspaceId, identity.issuer, identity.subject, identity.display_name, identity.email, identity.logout_hint,
+    idleSeconds, setupSessionSeconds]);
   return secret;
 }
 
@@ -38,10 +42,21 @@ export async function revokeFoundingProof(db: Pick<Pool, 'query'>, workspaceId: 
 export async function readFoundingProof(db: Pick<Pool, 'query'>, workspaceId: string, request: Request): Promise<FoundingProof | null> {
   const secret = readSetupCookie(request);
   if (!secret) return null;
-  const { rows: [identity] } = await db.query<FoundingIdentity>(`SELECT issuer, subject, display_name, email, logout_hint
+  const key = [setupDigest(secret), workspaceId];
+  const { rows: [session] } = await db.query<FoundingIdentity & { renew: boolean }>(`
+    SELECT issuer, subject, display_name, email, logout_hint,
+      expires_at < LEAST(absolute_expires_at, statement_timestamp() + make_interval(secs => $3)) AS renew
     FROM founding_browser_sessions WHERE identifier_digest = $1 AND workspace_id = $2 AND expires_at > clock_timestamp()`,
-  [setupDigest(secret), workspaceId]);
-  return identity ? { ...identity, csrfToken: browserCsrf(secret) } : null;
+  [...key, renewWithinSeconds]);
+  if (!session) return null;
+  const { renew, ...identity } = session;
+  if (renew) {
+    const refreshed = await db.query(`UPDATE founding_browser_sessions
+      SET expires_at = LEAST(absolute_expires_at, GREATEST(expires_at, statement_timestamp() + make_interval(secs => $3)))
+      WHERE identifier_digest = $1 AND workspace_id = $2 AND expires_at > clock_timestamp()`, [...key, idleSeconds]);
+    if (!refreshed.rowCount) return null;
+  }
+  return { ...identity, csrfToken: browserCsrf(secret) };
 }
 
 export function requireFoundingWrite(proof: FoundingProof | null, request: Request, origin: string) {

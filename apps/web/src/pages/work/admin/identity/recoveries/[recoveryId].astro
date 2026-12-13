@@ -14,6 +14,7 @@ import { csrfForRequest } from '../../../../../../../../packages/access/src/brow
 import type { getIdentityRecovery } from '../../../../../../../../packages/access/src/identity-recovery.ts';
 import { apiEndpoint, fetchOperation } from '../../../../../api-client.ts';
 import { workspaceEntry } from '../../../../../workspace-entry.ts';
+import '../../../../../../../../packages/ui/src/work/page-styles/identity-recovery-review.css';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const entry = await workspaceEntry(Astro.request, Astro.url);
@@ -32,7 +33,7 @@ const reviewedAt = visualReferenceTime()?.getTime() ?? Date.now();
 const proofHeadings = { teamseed: 'Existing Teamseed account', platfolio: 'Platfolio-linked account under review' };
 const capacity = { individual: 'Individual membership', authorized_representative: 'Authorized representative', affiliation_only: 'Verified affiliation only' };
 ---
-<WorkspaceLayout title="Identity recovery review" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
+<WorkspaceLayout mainClass="identity-recovery-review" title="Identity recovery review" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
   {!awaitingProof && <a class="book-back" href={sitePath('admin-identity')}>← Identity connections</a>}
   <h1 class="book-heading">{awaitingProof ? 'Identity connections' : 'Identity recovery review'}</h1>
   <div class="review-content">
@@ -77,29 +78,3 @@ const capacity = { individual: 'Individual membership', authorized_representativ
   </section>
   </div>
 </WorkspaceLayout>
-
-<style>
-  .review-content { display: grid; gap: 15px; margin-top: 17px; }
-  .recovery-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; border-radius: 6px; padding: 17px 21px; background: var(--positive-tint); }
-  .recovery-summary.attention { background: var(--attention-tint); }
-  .recovery-summary h2, .verification h2 { margin: 0; font-weight: 650; letter-spacing: -.038em; }
-  .recovery-summary h2 { font-size: clamp(22px, 2vw, 28px); }
-  .verification h2 { font-size: clamp(23px, 2.15vw, 31px); }
-  .recovery-summary p { margin: 6px 0 0; color: var(--secondary); }
-  .proof-row p { margin: 3px 0 0; color: var(--secondary); font-size: 14px; }
-  .proof-row > div { min-width: 0; }
-  .proof-row strong { font-weight: 680; }
-  .verification { margin: 0; padding: 20px 22px; border-radius: 9px; }
-  .verification ul:not(.impact-checklist) { margin: 13px 0 0; }
-  .verification .proof-row { gap: 10px 20px; padding-block: 11px; }
-  .verification .proof-status, .recovery-summary .proof-status { display: inline-flex; align-items: center; min-height: 26px; padding: 3px 8px; font-size: 13px; font-weight: 660; }
-  .verification .proof-row:last-child { padding-bottom: 0; }
-  .impact-checklist { list-style: disc; margin: 13px 0 0; padding-inline-start: 22px; }
-  .impact-checklist li { padding: 0; border: 0; }
-  .verification :global(.record-command) { margin-top: 15px; }
-  @media (max-width: 760px) {
-    .review-content { margin-top: 13px; }
-    .recovery-summary { padding: 15px; flex-wrap: wrap; }
-    .verification { padding: 16px 15px; }
-  }
-</style>

@@ -6,12 +6,12 @@ type Method = { id: string; provider: Provider; label?: string; organizationLabe
 const fallbackLabels: Record<string, string> = { teamseed: 'Teamseed', platfolio: 'Platfolio' };
 type Review = { kind: 'link'; provider: Provider } | { kind: 'unlink'; method: Method };
 
-export function AccountLinks({ methods, sessionIdentityId, displayName, linkEndpoint, unlinkEndpoints, csrf, editable, result, conflict, recoveryPath, protectionPath, protectedView, availableProviders }: {
+export function AccountLinks({ methods, sessionIdentityId, displayName, linkEndpoint, unlinkEndpoints, csrf, editable, result, conflict, recoveryPath, protectionPath, profilePath, protectedView, availableProviders }: {
   methods: Method[]; sessionIdentityId?: string; displayName: string;
   linkEndpoint: string; unlinkEndpoints: Record<string, string>; csrf: string; editable: boolean;
   availableProviders?: string[];
   result?: 'linked' | 'unlinked';
-  conflict?: 'inline' | 'focused'; recoveryPath: string; protectionPath?: string; protectedView: boolean;
+  conflict?: 'inline' | 'focused'; recoveryPath: string; protectionPath?: string; profilePath?: string; protectedView: boolean;
 }) {
   const [review, setReview] = useState<Review>();
   const [inline, setInline] = useState(false);
@@ -99,6 +99,7 @@ export function AccountLinks({ methods, sessionIdentityId, displayName, linkEndp
             onClick={(event) => openReview({ kind: 'link', provider }, event.currentTarget.id)}>Link {labelFor(provider)}</button>}
       </li>)}
       </ul>
+      {!review && !focused && !conflict && profilePath && <a className="method-help" href={profilePath}>Manage sign-in details</a>}
       {!focused && protectionPath && <p className="method-caption"><a href={protectionPath}>Review sign-in protection</a></p>}
       {inline && confirmation}
       {!review && conflict === 'inline' && <>{failure}<a className="method-help" href={recoveryPath}>Get help with account access</a></>}

@@ -7,6 +7,7 @@ import type { LibraryPage } from '../../../../../../packages/knowledge/src/libra
 import type { BookEdition } from '../../../../../../packages/knowledge/src/projection.ts';
 import { fetchOperation } from '../../../api-client.ts';
 import { workspaceEntry } from '../../../workspace-entry.ts';
+import '../../../../../../packages/ui/src/work/page-styles/workspace-team.css';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const entry = await workspaceEntry(Astro.request, Astro.url);
@@ -32,7 +33,7 @@ const items = await Promise.all(books.items.map(async (book) => {
 }));
 items.sort((left, right) => right.effectiveAt.localeCompare(left.effectiveAt));
 ---
-<WorkspaceLayout title={team.name} displayName={entry.account.displayName}>
+<WorkspaceLayout mainClass="workspace-team" title={team.name} displayName={entry.account.displayName}>
   <header class="team-head">
     <a class="team-back" href={sitePath('workspace')}>← Home</a>
     <div class="team-heading">
@@ -43,16 +44,3 @@ items.sort((left, right) => right.effectiveAt.localeCompare(left.effectiveAt));
   <RecordRows heading={`${team.name} documents`} empty="This team has no documents in force." {items} layout="documents"
     action={{ label: 'Browse in Knowledge', href: `${sitePath('knowledge')}?${scope}`, arrow: true }} />
 </WorkspaceLayout>
-
-<style>
-  .team-head { margin-bottom: 17px; }
-  .team-back { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: 5px; font-size: 14px; font-weight: 650; text-underline-offset: 4px; }
-  .team-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 13px 20px; }
-  .team-heading h1, .team-heading p { margin: 0; }
-  .team-heading p { color: var(--secondary); margin-top: 8px; font-size: 16px; }
-  @media (max-width: 760px) {
-    .team-head { margin-bottom: 13px; }
-    .team-heading p { font-size: 15px; }
-    .team-heading > div { width: 100%; }
-  }
-</style>

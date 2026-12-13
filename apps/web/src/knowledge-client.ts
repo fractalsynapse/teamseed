@@ -45,7 +45,7 @@ export async function loadEdition(request: Request, documentId: string, versionI
   if (!response.ok) return { unavailable: true };
 
   if (exact) {
-    const edition: BookEdition = await response.json();
+    const edition: BookEdition & { draftProposalHandoff?: import('../../../packages/knowledge/src/draft-handoff.ts').DraftProposalHandoff } = await response.json();
     const detail = await fetchOperation(request, 'getDocument', { documentId });
     const current: Detail | undefined = detail.ok ? await detail.json() : undefined;
     return { edition, ...(current ? { type: current.document.type, current: current.effectiveVersion, visibility: current.document.visibility } : {}) };

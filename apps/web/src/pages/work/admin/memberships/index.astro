@@ -22,6 +22,7 @@ import type { listInvitationChambers } from '../../../../../../../packages/acces
 import type { WebLocals } from '../../../../server.ts';
 import { workspaceEntry } from '../../../../workspace-entry.ts';
 import { apiEndpoint, fetchOperation } from '../../../../api-client.ts';
+import '../../../../../../../packages/ui/src/work/page-styles/membership-administration.css';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const entry = await workspaceEntry(Astro.request, Astro.url);
@@ -78,7 +79,7 @@ if (managed) nextFilters.set('view', 'invitations');
 const invitationsPath = `${path}?${nextFilters}`;
 if (next) nextFilters.set('cursor', next);
 ---
-<WorkspaceLayout title="Memberships" displayName={account.displayName} capabilities={account.capabilities}>
+<WorkspaceLayout mainClass="membership-administration" title="Memberships" displayName={account.displayName} capabilities={account.capabilities}>
   {memberships && !legacy ? <ManagedMembershipDirectory invitations={invitationList} choices={custom} holdings={memberships.items}
     selected={input.get('class')} state={input.get('state')} /> : !createManaged && !managedReceipt && <>
     {!managed && <a class="book-back" href={sitePath('administration')}>← Administration</a>}
@@ -160,55 +161,3 @@ if (next) nextFilters.set('cursor', next);
     filter.addEventListener('change', () => filter.form?.requestSubmit());
   }
 </script>
-
-<style>
-  .summary { margin: 8px 0 17px; color: var(--secondary); font-size: 16px; }
-  .governance-list-filters.membership-filters { margin-bottom: 17px; }
-  .membership-filters .filter-field { display: grid; gap: 5px; width: min(100%, 270px); }
-  .invitation-entry, .invite-confirmation { border-radius: 6px; background: var(--positive-tint); padding: 17px 21px; }
-  .invitation-entry, .managed header, .invitation-row-actions { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
-  .invitation-entry, .invite-confirmation { margin-bottom: 15px; }
-  :is(.invitation-entry, .invite-confirmation, .managed) h2 { margin: 0; font-weight: 650; letter-spacing: -.038em; }
-  :is(.invitation-entry, .invite-confirmation) h2 { font-size: clamp(22px, 2vw, 28px); }
-  :is(.invitation-entry, .invite-confirmation, .managed) p { margin: 6px 0 0; color: var(--secondary); }
-  .invitation-entry-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; margin-top: 13px; }
-  .managed, .invite-confirmation { margin-top: 17px; }
-  .invite-confirmation + .managed { margin-top: 0; }
-  .managed { background: var(--surface); border: 1px solid var(--divider); border-radius: 9px; padding: 20px 22px; }
-  .managed h2 { font-size: clamp(23px, 2.15vw, 31px); }
-  .managed header { margin-bottom: 13px; align-items: start; }
-  .managed ul { list-style: none; padding: 0; margin: 0; }
-  .managed li { display: flex; justify-content: space-between; align-items: center; gap: 10px 20px; padding: 11px 0; border-top: 1px solid var(--divider); }
-  .managed li:last-child { padding-bottom: 0; }
-  .managed li > div { min-width: 0; }
-  .managed li strong { font-weight: 680; overflow-wrap: anywhere; }
-  .managed li p { margin: 3px 0 0; font-size: 14px; }
-  .managed :global(.record-command) { margin-top: 13px; }
-  .managed :global(form.record-command) { gap: 13px; }
-  .managed :global(form.record-command .command-actions) { gap: 6px 14px; }
-  .managed :global(form.record-command > label) { gap: 5px; font-size: 14px; font-weight: 670; }
-  .managed :global(form.record-command > label input) { padding: 9px 10px; font-size: 15px; }
-  .managed :global(.record-command.command-receipt) { margin-top: 0; }
-  .invitation-form:has(:global(.command-receipt)) { background: none; padding: 0; border: 0; }
-  .invitation-form:has(:global(.command-receipt)) > :is(h2, p) { display: none; }
-  .invitation-row-actions { gap: 5px 13px; font-size: 14px; }
-  .managed :global(.invitation-copy button) { color: var(--link); background: transparent; border: 0; padding: 0; min-height: 44px; cursor: pointer; text-decoration: underline; font: inherit; font-weight: 650; }
-  :is(.invitation-row-actions, .invitation-entry-actions) a, .invite-back, .managed :global(.command-cancel) { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 650; text-underline-offset: 4px; }
-  .invitation-entry-actions a.editorial-button { font-weight: 700; }
-  .managed :global(form.record-command button.primary-action.editorial-button) { font-family: inherit; font-size: 14px; font-weight: 700; line-height: 1.45; border: 1px solid var(--button-fill, var(--primary)); }
-  .revoke-form :global(button.primary-action) { --button-fill: var(--error-text); --button-hover: var(--error-text); }
-  .revoke-form :global(form.record-command button.primary-action.editorial-button) { padding-inline: 16px; font-weight: 680; line-height: 1.35; }
-  @media (min-width: 761px) {
-    .membership-filters select { padding-block: 8px 10px; }
-  }
-  @media (max-width: 760px) {
-    .summary { margin-bottom: 13px; font-size: 15px; }
-    .membership-filters .filter-field { width: 100%; }
-    .invitation-entry, .invite-confirmation { padding: 15px; }
-    .managed, .invite-confirmation { margin-top: 13px; }
-    .managed { padding: 16px 15px; }
-    .managed li:has(.invitation-state:not(.accepted)) { align-items: start; flex-wrap: wrap; }
-    .managed header { flex-wrap: nowrap; }
-    .invitation-row-actions { justify-content: start; }
-  }
-</style>

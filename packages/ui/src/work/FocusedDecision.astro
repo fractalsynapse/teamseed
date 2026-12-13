@@ -3,6 +3,7 @@ import './organization-settings.css';
 import './chamber-settings.css';
 import type { getDecision } from '../../../governance/src/decision-records.ts';
 import type { getBallot } from '../../../governance/src/ballot-detail.ts';
+import { amendmentVotingRules } from '../../../contracts/src/voting-rules.ts';
 import { displayApproval } from '../../../governance/src/voting-tally.ts';
 import { chamberLabel, membershipDeadline } from './membership-labels.ts';
 import { outcomeLabels } from './voting-labels.ts';
@@ -21,8 +22,9 @@ const { decision, ballot, editionPath, ballotPath, proposalPath, currentEdition,
 const candidate = ballot?.candidate;
 const policy = ballot?.policy;
 const tallies = decision.classTallies;
-const approval = policy && tallies ? displayApproval(policy.rules, tallies).combined : null;
-const weightedChambers = new Set(policy?.rules.chambers.filter(({ weightBy }) => weightBy !== 'eligible_member').map(({ class: key }) => key));
+const rules = policy && (decision.amendmentConsent ? amendmentVotingRules(policy.rules, decision.amendmentConsent) : policy.rules);
+const approval = rules?.chambers.length && tallies ? displayApproval(rules, tallies).combined : null;
+const weightedChambers = new Set(rules?.chambers.filter(({ weightBy }) => weightBy !== 'eligible_member').map(({ class: key }) => key));
 const percent = new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 2 });
 ---
 <div class="organization-panels focused-decision">

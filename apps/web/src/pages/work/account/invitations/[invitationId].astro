@@ -12,6 +12,7 @@ import { csrfForRequest } from '../../../../../../../packages/access/src/browser
 import type { getInvitation } from '../../../../../../../packages/access/src/membership/invitations.ts';
 import { workspaceEntry } from '../../../../workspace-entry.ts';
 import { apiEndpoint, fetchOperation } from '../../../../api-client.ts';
+import '../../../../../../../packages/ui/src/work/page-styles/account-invitation.css';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const entry = await workspaceEntry(Astro.request, Astro.url);
@@ -32,7 +33,7 @@ const back = sitePath('account');
 const title = !invitation ? 'Invitation unavailable' : invitation.state === 'expired' ? 'Invitation expired' :
   invitation.state === 'revoked' ? 'Invitation revoked' : activeProfile && invitation.state === 'accepted' ? 'Invitation accepted' : 'Review invitation';
 ---
-<WorkspaceLayout {title} displayName={account.displayName} capabilities={account.capabilities}
+<WorkspaceLayout mainClass="account-invitation" {title} displayName={account.displayName} capabilities={account.capabilities}
   limited={!activeProfile || !account.capabilities.includes('workspace:read')} accountNotices={activeProfile}>
   {activeProfile ? <ManagedInvitationReview {title} {invitation} displayName={account.displayName}
     endpoint={expandPath(apiEndpoint('acceptInvitation'), { invitationId })} csrf={csrfForRequest(Astro.request) ?? ''}
@@ -62,34 +63,3 @@ const title = !invitation ? 'Invitation unavailable' : invitation.state === 'exp
   </section>
   </>}
 </WorkspaceLayout>
-
-<style>
-  .invitation-page-heading { margin-bottom: 17px; }
-  .invitation-page-heading h1 { margin: 0; }
-  .invitation { padding: 20px 22px; background: var(--surface); border: 1px solid var(--divider); border-radius: 9px; }
-  .invitation.unreachable { padding: 17px 21px; background: var(--attention-tint); border: 0; border-radius: 6px; }
-  .invitation-header, .invitation-actions { display: flex; gap: 13px 20px; }
-  .invitation-header { align-items: start; justify-content: space-between; margin-bottom: 13px; }
-  .invitation-header > div { min-width: 0; }
-  .unreachable .invitation-header { margin: 0; align-items: center; flex-wrap: wrap; gap: 12px 20px; }
-  .invitation-actions { align-items: center; flex-wrap: wrap; gap: 6px 14px; }
-  .invitation-header h2, .invitation-header p { margin: 0; }
-  .invitation-header h2 { font-size: clamp(23px, 2.15vw, 31px); font-weight: 650; letter-spacing: -.038em; }
-  .unreachable h2 { font-size: clamp(22px, 2vw, 28px); }
-  .invitation-header p { margin-top: 6px; }
-  .ready { display: inline-flex; align-items: center; align-self: center; flex: 0 0 auto; min-height: 26px;
-    color: var(--primary); background: var(--positive-tint); border-radius: 4px; padding: 3px 8px; font-size: 13px; font-weight: 660; }
-  p { color: var(--secondary); }
-  .invitation-actions a { display: inline-flex; align-items: center; min-height: 44px;
-    font-size: 14px; font-weight: 650; text-underline-offset: 4px; }
-  .invitation-actions :global(.record-command button.primary-action) { padding: 10px 17px; border: 1px solid var(--primary);
-    font-size: 14px; font-weight: 700; line-height: 1.45; }
-  @media (max-width: 760px) {
-    .invitation-page-heading { margin-bottom: 13px; }
-    .invitation { padding: 16px 15px; }
-    .invitation.unreachable { padding: 15px; }
-  }
-  @media (max-width: 360px) {
-    .invitation-header { flex-wrap: wrap; }
-  }
-</style>

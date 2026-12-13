@@ -7,16 +7,18 @@ import { commitIntent } from '../../../runtime/src/idempotency.ts';
 import { participantName } from '../local-accounts.ts';
 import { projectActivity, type ActivityRow } from './activity.ts';
 import { lockChamberRegistry, registeredChamber, type AdmissionMode } from './chamber-registry.ts';
+import { requireAssignedReviewer, type BylawCitation } from './admission-policy.ts';
 import { currentAdmissionEvidence, verifyEffectiveAdmissionDecision } from './managed-admission.ts';
 import { checkRevision, conflict, lockHolder, membershipPage, namedOrganization, requireReason, scopedPageCursor, type ChamberClass, type Executor,
   type MembershipState, type PageInput, type ReasonedRevision } from './records.ts';
 
 export type MembershipRow = {
   id: string; workspace_id: string; participant_id: string; class: ChamberClass; state: MembershipState;
-  source: 'platfolio' | 'employee_system' | 'investor_admission' | 'teamseed_invitation';
+  source: 'platfolio' | 'employee_system' | 'investor_admission' | 'teamseed_invitation' | 'connected_system';
   chamber_name?: string | null;
   holder_name?: string | null;
   admission_mode?: AdmissionMode | null;
+  admission_bylaw?: BylawCitation | null;
   organization_id: string | null; organization_name: string | null; revision: number; updated_at: Date;
   effective_at: Date | null; pending_since: Date | null;
 } & ActivityRow;
@@ -129,6 +131,7 @@ export async function decideMembership(pool: Pool, actor: Principal, id: string,
       if (row.source !== 'investor_admission' && row.source !== 'teamseed_invitation') {
         throw new OperationProblem(403, 'not_authorized', 'Manage this membership at its source.');
       }
+      if (input.decision !== 'revoke' && row.source === 'teamseed_invitation') await requireAssignedReviewer(transaction, actor, row.class);
     },
     async execute(transaction) {
       const row = await membershipById(transaction, actor.workspaceId, id, true);
@@ -158,8 +161,8 @@ export async function decideMembership(pool: Pool, actor: Principal, id: string,
         updated_at = COALESCE($3, now()), effective_at = CASE WHEN $2 = 'active' THEN COALESCE(effective_at, $3, now()) ELSE effective_at END
         WHERE id = $1 RETURNING *`, [id, state, at ?? null]);
       await transaction.query(`INSERT INTO membership_decisions
-        (membership_id, revision, actor_id, decision, reason, recorded_at, member_summary, chamber_name)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, [id, result.revision, actor.id, input.decision, reason, result.updated_at, memberSummary, row.chamber_name]);
+        (membership_id, revision, actor_id, decision, reason, recorded_at, member_summary, chamber_name, admission_bylaw)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [id, result.revision, actor.id, input.decision, reason, result.updated_at, memberSummary, row.chamber_name, row.admission_bylaw ?? null]);
       return projectMembership({ ...result, organization_name: row.organization_name, chamber_name: row.chamber_name });
     },
     workEvent: (membership) => ({ event: 'membership.decided', result: membership.state,

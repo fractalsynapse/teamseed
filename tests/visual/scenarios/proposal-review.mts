@@ -151,6 +151,24 @@ try {
     await expect(page.locator('.edition-target-changes')).toContainText('≤ 15 business days → ≤ 10 business days');
     expect((await page.request.get(review(resubmitted))).status()).toBe(404);
   }},
+  ...['closed','open'].map(state => ({
+    state:'contextual-help-'+state, ...scopedReviewer, path:review(ready), viewportCapture:true,
+    mockup:mock('proposal-help-'+state+'-desktop','proposal-help-'+state+'-mobile'),
+    async check(page) {
+      const opener=page.getByRole('button',{name:'Help: From proposal to decision'});
+      await expect(opener).toBeVisible();
+      if (state==='open') {
+        await opener.press('Enter');
+        await expect(page.getByRole('dialog',{name:'From proposal to decision'}).getByRole('button',{name:'Close'})).toBeFocused();
+      }
+    },
+    async after(page) {
+      if (state!=='open') return;
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('button',{name:'Help: From proposal to decision'})).toBeFocused();
+      await expect(form(page).getByRole('button',{name:'Open deliberation'})).toBeVisible();
+    },
+  })),
   {state:'full-document',...scopedReviewer,path:review(ready,'full'),mockup:mock('full-document'),async check(page){
     const reader=page.getByRole('region',{name:'Full candidate document'});
     await expect(reader.getByText('Candidate · Version 4')).toBeVisible();

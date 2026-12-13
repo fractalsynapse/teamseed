@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { importBrowser, importPublication } from './import-captures.mts';
-import { isFoundingReference, isProjectReference, readCatalog } from './catalog.mts';
+import { isChamberAdmissionReference, isFoundingReference, isFoundingHandoffReference, isFoundingLongDraftReference, isProjectReference, readCatalog } from './catalog.mts';
 import { openDatabaseSnapshots } from './database-snapshots.mts';
 import { commandsFor, fixtureParent, pagesFor } from './plan.mts';
 import { collected, evaluatePage, writeReport } from './report.mts';
@@ -34,7 +34,8 @@ if (requested.includes('--inventory')) {
   const initializedCatalog = catalog.filter(({ id, websiteOwned }) =>
     id !== 'founding-setup' && id !== 'public-fallback' && (website || !websiteOwned))
     .filter(page => !page.screens.length || page.screens.some(screen => !isProjectReference(screen))).map(page => ({
-      ...page, screens: page.screens.filter(screen => !isFoundingReference(screen) && !isProjectReference(screen)),
+      ...page, screens: page.screens.filter(screen => !isFoundingReference(screen) && !isChamberAdmissionReference(screen) &&
+        !isFoundingHandoffReference(screen) && !isFoundingLongDraftReference(screen) && !isProjectReference(screen)),
     }));
   const pages = pagesFor(initializedCatalog, requested);
   const results = pages.map((page) => evaluatePage(page, [], false, exceptions, false));

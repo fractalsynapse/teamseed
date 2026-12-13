@@ -30,6 +30,16 @@ fi
 
 TEAMSEED_AUDIT_PROJECT=teamseed-audit-$$
 mode=${1:-}
+if { [ "$mode" = founding-visual ] || { [ "$mode" = founding ] && [ "$#" = 1 ]; }; } &&
+  { [ -z "${TEAMSEED_FOUNDING_LONG_BYLAWS_FIXTURE:-}" ] || [ ! -r "$TEAMSEED_FOUNDING_LONG_BYLAWS_FIXTURE" ]; }; then
+  printf '%s\n' 'Set TEAMSEED_FOUNDING_LONG_BYLAWS_FIXTURE to the readable, exact private Draft 2 file.' >&2
+  exit 1
+fi
+if [ "$mode" = founding-upgrade ]; then
+  : "${TEAMSEED_AUDIT_RESTORE_DIR:?Select the retained installation backup}"
+  : "${TEAMSEED_FOUNDING_LONG_BYLAWS_FIXTURE:?Select the exact founding bylaws backup}"
+  for database in teamseed keycloak; do test -s "$TEAMSEED_AUDIT_RESTORE_DIR/$database.dump"; done
+fi
 
 check_project_available() {
   filter=label=com.docker.compose.project=$1
@@ -59,9 +69,9 @@ TEAMSEED_ACCEPTANCE_ORIGIN=http://127.0.0.1:$TEAMSEED_PORT
 TEAMSEED_ACCEPTANCE_ISSUER=http://127.0.0.1:$TEAMSEED_IDENTITY_PORT/realms/teamseed
 TEAMSEED_ACCEPTANCE_MAIL=http://127.0.0.1:$TEAMSEED_MAIL_PORT
 TEAMSEED_PREPARED_SANDBOX=0
-if [ "$mode" = neutral ] || [ "$mode" = neutral-visual ] || [ "$mode" = founding ] || [ "$mode" = founding-visual ]; then
+if [ "$mode" = neutral ] || [ "$mode" = neutral-visual ] || [ "$mode" = founding ] || [ "$mode" = founding-visual ] || [ "$mode" = founding-provider-visual ] || [ "$mode" = founding-upgrade ]; then
   if [ "$mode" = neutral ] || [ "$mode" = neutral-visual ]; then TEAMSEED_PREPARED_SANDBOX=1; fi
-  TEAMSEED_ORGANIZATION_NAME='Riverbend Cooperative'
+  TEAMSEED_ORGANIZATION_NAME=${TEAMSEED_ORGANIZATION_NAME:-Riverbend Cooperative}
   export TEAMSEED_ORGANIZATION_NAME
 else
   deployment_checkout=$(cd "${TEAMSEED_WEBSITE_CHECKOUT:-../fractalsynapse-website}" && pwd)
@@ -82,6 +92,11 @@ export TEAMSEED_ACCEPTANCE_PROJECT TEAMSEED_ACCEPTANCE_ORIGIN TEAMSEED_ACCEPTANC
 export COMPOSE_FILE COMPOSE_PROJECT_NAME TEAMSEED_PREPARED_SANDBOX
 
 stack() { docker compose -p "$TEAMSEED_AUDIT_PROJECT" "$@"; }
+
+package_integration() {
+  stack run --rm -e TEAMSEED_ISOLATED_ACCEPTANCE=1 \
+    -v "$PWD/tests/fixtures:/app/tests/fixtures:ro" app npm run test:integration
+}
 
 cleanup() {
   result=$?
@@ -104,6 +119,7 @@ trap 'exit 143' TERM
 trap 'exit 129' HUP
 
 if [ "$mode" = visual ] || [ "$mode" = neutral-visual ] || [ "$mode" = phase-4-website ] || [ "$mode" = phase-5-website-upgrade ] ||
+  { [ "$mode" = founding ] && [ -n "${TEAMSEED_FOUNDING_HANDOFF_VISUAL:-}" ]; } ||
   [ "$mode" = phase-1-upgrade ] || [ "$mode" = phase-1-rollback ]; then
   mkdir -p .teamseed
   fixture_dir=$(mktemp -d "$PWD/.teamseed/audit-fixtures.XXXXXX")
@@ -194,13 +210,29 @@ case "$mode" in
     stack up --wait --wait-timeout 150
     if [ "$#" -gt 0 ]; then "$@"; else node --test tests/acceptance/neutral-installation.test.ts; fi
     ;;
-  founding|founding-visual)
-    shift
-    if [ "$mode" = founding-visual ]; then export TEAMSEED_FOUNDING_VISUAL=gate; fi
+  founding-upgrade)
+    stack up --wait --wait-timeout 120 postgres
+    for database in teamseed keycloak; do
+      stack exec -T postgres pg_restore --exit-on-error --clean --if-exists -U postgres -d "$database" < "$TEAMSEED_AUDIT_RESTORE_DIR/$database.dump"
+    done
     stack up --wait --wait-timeout 150
-    if [ "$#" -gt 0 ]; then "$@"; else
-      node --test --test-concurrency=1 tests/acceptance/founding-provider.test.mts tests/acceptance/founding-setup-live.test.mts
+    node --test tests/acceptance/founding-upgrade.test.mts
+    ;;
+  founding|founding-visual|founding-provider-visual)
+    shift
+    if [ "$mode" = founding-visual ]; then export TEAMSEED_FOUNDING_REDESIGN_VISUAL=gate; fi
+    if [ "$mode" = founding-provider-visual ]; then export TEAMSEED_FOUNDING_VISUAL=gate; fi
+    stack up --wait --wait-timeout 150
+    if [ "$#" -gt 0 ]; then "$@";
+    elif [ "$mode" = founding-provider-visual ]; then node --test tests/acceptance/founding-provider.test.mts;
+    else
+      node --test --test-concurrency=1 tests/acceptance/founding-welcome.test.mts tests/acceptance/founding-provider.test.mts
+      node --test tests/acceptance/founding-redesign.test.mts
     fi
+    ;;
+  integration)
+    stack up --wait --wait-timeout 150
+    package_integration
     ;;
   *)
     stack up --wait --wait-timeout 150
@@ -209,7 +241,7 @@ case "$mode" in
     else
       npm run test:acceptance:http
       npm run test:acceptance:browser -- --workers=1
-      stack run --rm -e TEAMSEED_ISOLATED_ACCEPTANCE=1 app npm run test:integration
+      package_integration
     fi
     ;;
 esac

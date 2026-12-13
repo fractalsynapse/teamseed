@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import type { AdmissionMode, getManagedChamber } from '../../../access/src/membership/chamber-registry.ts';
 import type { ChamberArchiveBlocker } from '../../../runtime/src/problem.ts';
 import { membershipDate, membershipDeadline } from './membership-labels.ts';
+import { ChamberAdmissionSettings, type ChamberAdmissionEndpoints } from './ChamberAdmissionSettings.tsx';
 import { useBrowserOperation } from './useBrowserOperation.ts';
 
 type Chamber = Awaited<ReturnType<typeof getManagedChamber>>;
@@ -75,9 +76,9 @@ function ArchiveReview({ chamber, blockers, csrf, endpoint, historyPath }: {
   </>;
 }
 
-export function ChamberSettings({ chamber, endpoint, csrf, directory, holdingsPath, historyPath, archive, created }: {
+export function ChamberSettings({ chamber, endpoint, csrf, directory, holdingsPath, historyPath, archive, created, admissionEndpoints }: {
   chamber?: Chamber; endpoint: string; csrf: string; directory: string;
-  holdingsPath?: string; historyPath?: string; archive?: boolean; created?: boolean;
+  holdingsPath?: string; historyPath?: string; archive?: boolean; created?: boolean; admissionEndpoints?: ChamberAdmissionEndpoints;
 }) {
   const [name, setName] = useState(chamber?.name ?? '');
   const [record, setRecord] = useState(chamber);
@@ -89,7 +90,7 @@ export function ChamberSettings({ chamber, endpoint, csrf, directory, holdingsPa
   const write = useBrowserOperation(csrf);
   const conflict = write.failureStatus === 409;
   const busy = write.busy || refreshing;
-  const configurable = !record || record.source === 'teamseed_invitation';
+  const configurable = Boolean(record && !record.admission && record.source === 'teamseed_invitation');
 
   async function reviewSaved() {
     setRefreshing(true);
@@ -116,7 +117,7 @@ export function ChamberSettings({ chamber, endpoint, csrf, directory, holdingsPa
     setValidation(!name.trim());
     if (!name.trim()) return;
     const values = record ? { expectedRevision: record.revision, name, ...(configurable && { admissionMode: mode }) }
-      : { name, admissionMode: mode };
+      : { name };
     void write.submit<Chamber>(endpoint, values, next => {
       if (!record) {
         window.location.assign(next.path + '?created=1');
@@ -135,10 +136,10 @@ export function ChamberSettings({ chamber, endpoint, csrf, directory, holdingsPa
   }
   return <>
     <ChamberHeading title={record?.name ?? 'New chamber'} description={record
-      ? 'Manage this chamber’s current name and admission rule.' : 'Name the chamber and choose how its members are admitted.'} />
+      ? 'Manage this chamber’s name and admissions.' : 'Name the chamber. You can configure admissions after saving.'} />
     <div className="organization-settings chamber-settings">
       {created && !confirmed && <div className="organization-banner" role="status"><h2>Chamber created</h2>
-        <p>You can now invite members. For voting eligibility, include this chamber in an adopted policy.</p></div>}
+        <p>{record?.admission?.state === 'unconfigured' ? 'Set up admissions before inviting members.' : 'You can now invite members.'} For voting eligibility, include this chamber in an adopted policy.</p></div>}
       {confirmed && <div className="organization-banner" role="status"><h2>Chamber settings saved</h2>
         <p>{record?.name} is now the current name. The stable address still works.</p></div>}
       {conflict && <div className="organization-banner attention" role="alert"><h2>Chamber changed</h2>
@@ -160,13 +161,15 @@ export function ChamberSettings({ chamber, endpoint, csrf, directory, holdingsPa
                 <label className="organization-option" key={value}><input type="radio" name="admission" checked={mode === value}
                   onChange={() => { setMode(value); setConfirmed(false); }} />
                   <span><strong>{info.title}</strong><small>{info.description}</small></span></label>)}
-            </div></fieldset> : <p>This chamber uses its existing membership source.</p>}
+            </div></fieldset> : null}
             <div className="chamber-config-actions">
               <button className="primary-action editorial-button" type="submit" disabled={busy || conflict}>{record ? 'Save changes' : 'Create chamber'}</button>
               <a href={directory}>Cancel</a>
             </div>
           </form>
         </section>
+        {record && admissionEndpoints && <ChamberAdmissionSettings chamber={record} { ...{ endpoint, csrf } } endpoints={admissionEndpoints}
+          save={next => { setRecord(next); window.location.replace(next.path); }} />}
         <section className="organization-panel"><h2>Voting eligibility</h2>
           {!record ? <p>An adopted voting policy must include the chamber before its members receive ballot slots.</p> :
             <><dl className="organization-addresses">

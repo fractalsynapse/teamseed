@@ -2,10 +2,11 @@
 import WorkspaceLayout from './WorkspaceLayout.astro';
 import GovernanceNav from './GovernanceNav.astro';
 
-interface Props { title: string; intro?: string; displayName: string; capabilities: string[]; section: 'overview' | 'proposals' | 'chambers' | 'ballots' | 'decisions' }
-const { title, intro, displayName, capabilities, section } = Astro.props;
+interface Props { title: string; intro?: string; displayName: string; capabilities: string[]; mainClass?: string;
+  section: 'overview' | 'proposals' | 'chambers' | 'ballots' | 'decisions' }
+const { title, intro, displayName, capabilities, section, mainClass } = Astro.props;
 ---
-<WorkspaceLayout {title} {displayName} {capabilities}>
+<WorkspaceLayout {title} {displayName} {capabilities} {mainClass}>
   {intro ? <header class="governance-heading"><h1>{title}</h1><p>{intro}</p></header> : <slot name="header" />}
   <GovernanceNav {capabilities} {section} />
   <slot />
