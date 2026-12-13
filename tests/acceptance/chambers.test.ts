@@ -100,9 +100,9 @@ test('the operator completes chamber setup and archive in the browser at both wi
         await page.getByRole('button', { name: 'Create chamber' }).click();
         await page.getByRole('heading', { name: 'Enter a chamber name' }).waitFor();
         await page.getByLabel('Chamber name').fill(name);
-        await page.getByRole('radio', { name: /Administrator review/ }).check();
         await page.getByRole('button', { name: 'Create chamber' }).click();
         await page.getByRole('heading', { name: 'Chamber created' }).waitFor();
+        await page.getByText('Admissions not set up.', { exact: true }).waitFor();
         assert.match(page.url(), /\/work\/admin\/chambers\/chamber_/);
         await page.getByLabel('Chamber name').fill(`Verified ${name}`);
         await page.getByRole('button', { name: 'Save changes' }).click();
