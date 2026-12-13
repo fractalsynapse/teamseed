@@ -10,6 +10,7 @@ import type { getBallot } from '../../../../../../../../../packages/governance/s
 import { sitePath } from '../../../../../../../../../packages/contracts/src/site.ts';
 import { workspaceEntry } from '../../../../../../workspace-entry.ts';
 import { fetchOperation } from '../../../../../../api-client.ts';
+import '../../../../../../../../../packages/ui/src/work/page-styles/vote-receipt-page.css';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const entry = await workspaceEntry(Astro.request, Astro.url);
@@ -24,7 +25,7 @@ const detail: Awaited<ReturnType<typeof getBallot>> | undefined = ballot?.ok ? a
 const ballotPath = sitePath('ballot', { ballotId });
 const reusable = Astro.locals.retainedWorkspaceLayout === false;
 ---
-<ProposalLayout title="Vote receipt" displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="ballots">
+<ProposalLayout mainClass="vote-receipt-page" title="Vote receipt" displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="ballots">
   <Fragment slot="header">
     {reusable ? <>
       <a class="workspace-back" href={ballotPath}>← Ballot</a>
@@ -39,15 +40,3 @@ const reusable = Astro.locals.retainedWorkspaceLayout === false;
     {detail && <a href={ballotPath} class="secondary-action editorial-button">Return to ballot <span aria-hidden="true">→</span></a>}
   </section>
 </ProposalLayout>
-
-<style>
-  .private-receipt { width: min(100%, 730px); margin: 0; padding: 20px 22px; border-radius: 9px; }
-  .private-receipt :global(h2) { margin: 0; font-size: clamp(23px, 2.15vw, 31px); font-weight: 650; letter-spacing: -.038em; }
-  .focused-receipt :global(.vote-receipt p) { margin: 12px 0 0; color: var(--secondary); }
-  .focused-receipt :global(code) { font: inherit; }
-  .focused-receipt > a { margin-top: 12px; gap: 4px; padding: 8px 16px; font-weight: 680; line-height: inherit; }
-  @media (max-width: 760px) { .private-receipt { padding: 16px 15px; } }
-  @media (max-width: 620px) {
-    .private-receipt :global(.record-facts) { grid-template-columns: minmax(0, 1fr); }
-  }
-</style>

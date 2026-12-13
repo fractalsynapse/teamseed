@@ -3,6 +3,7 @@ import type { VotingRules } from '../../../governance/src/voting-tally.ts';
 import type { ChamberLabel } from '../../../access/src/membership/chamber-labels.ts';
 import { chamberLabel } from './membership-labels.ts';
 import { approvalLabel, thresholdLabel } from './voting-labels.ts';
+import { AmendmentRuleSummary } from './AmendmentRuleFields.tsx';
 import './record-facts.css';
 
 interface Props { title: string; stateLabel: string; rules: VotingRules; exactPath?: string; amendmentPath?: string; sandboxPath?: string;
@@ -49,6 +50,9 @@ const quorumHalfSlots = explainCommonQuorum && rules.chambers[0]?.quorumBy === '
     <div><dt>Effective timing</dt><dd>{effectiveTiming === 'on_finalization' ? 'Adopted changes take effect when finalized.' : 'The ballot specifies the effective date if adopted.'}</dd></div></>}
   </dl>}
   {compact && allowAbstention && !explainCommonQuorum && <p class="abstention-note">Abstentions count toward quorum.</p>}
+  {!compact && rules.bylawAmendment && <details><summary>Bylaw amendments</summary>
+    <AmendmentRuleSummary rule={rules.bylawAmendment} chambers={chamberLabels ?? []} />
+  </details>}
   {!compact && (exactPath || amendmentPath || sandboxPath) && <div class="commands">
     {exactPath && <a href={exactPath}>Read exact policy edition</a>}
     {amendmentPath && <a class:list={['secondary-action', { 'editorial-button': editorial }]} href={amendmentPath}>Draft an amendment <span aria-hidden="true">→</span></a>}

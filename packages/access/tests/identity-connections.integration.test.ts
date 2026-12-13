@@ -13,10 +13,13 @@ test('broker settings must match the deployed adapter before they can be saved',
   const id = `connection_${randomUUID()}`;
   const workspaceId = `workspace_${randomUUID()}`;
   const actor: Principal = { id: 'governance-operator', workspaceId, kind: 'human', teamIds: [], capabilities: ['identity:admin'] };
-  const config = readLocalConfig({ TEAMSEED_OIDC_ISSUER: 'https://identity.example.invalid/realms/teamseed' });
   const issuer = 'https://identity.example.invalid/realms/platfolio-local';
   const clientId = 'teamseed-broker';
   const credentialRef = 'platfolio_broker_secret';
+  const config = readLocalConfig({
+    TEAMSEED_OIDC_ISSUER: 'https://identity.example.invalid/realms/teamseed',
+    TEAMSEED_OIDC_BROKERS: JSON.stringify({ platfolio: { issuer, clientId, credentialRef, label: 'Platfolio' } }),
+  });
   const settings = { issuer, clientId, credentialRef, expectedRevision: 1 };
   const save = (values = settings, key = randomUUID()) => changeIdentityConnection(pool, actor, id,
     { operation: 'saveIdentityConnection', settings: values }, key, config);

@@ -8,6 +8,7 @@ import { scopedCapability } from '../authority.ts';
 import type { Principal } from '../principal.ts';
 import { membershipById, projectMembership } from './memberships.ts';
 import { checkRevision, conflict, invalid, requireReason, type Executor, type Revision } from './records.ts';
+import { requireAssignedReviewer } from './admission-policy.ts';
 import { lockChamberRegistry } from './chamber-registry.ts';
 
 type AdmissionOutcome = 'admit' | 'decline';
@@ -57,7 +58,9 @@ export function recordMembershipAdmissionEvidence(pool: Pool, actor: Principal, 
     targetId: id, idempotencyKey: key, normalizedInput: { ...input, verificationStatement } }, {
     async authorize(transaction) {
       requireAdmissionAuthority(actor);
-      await membershipById(transaction, actor.workspaceId, id);
+      await lockChamberRegistry(transaction, actor.workspaceId);
+      const holding = await membershipById(transaction, actor.workspaceId, id);
+      await requireAssignedReviewer(transaction, actor, holding.class);
       await verifyEffectiveAdmissionDecision(transaction, actor, input.decisionId, at);
     },
     async execute(transaction) {

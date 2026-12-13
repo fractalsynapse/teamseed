@@ -9,6 +9,7 @@ import { loadBallotPriority } from '../../ballot-priority.ts';
 import type { pageTeams } from '../../../../../packages/workspace/src/teams.ts';
 import type { workHome } from '../../../../../packages/workspace/src/plugin.ts';
 import { membershipTime, membershipDeadline } from '../../../../../packages/ui/src/work/membership-labels.ts';
+import '../../../../../packages/ui/src/work/page-styles/workspace-home.css';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const entry = await workspaceEntry(Astro.request, Astro.url);
@@ -41,7 +42,7 @@ const candidateCaption = (task: (typeof reviews)[number]) => {
   return `Private draft by ${agentLabel ?? agentId} · Sponsored by ${sponsor}`;
 };
 ---
-<WorkspaceLayout title="Home" displayName={account.displayName} capabilities={account.capabilities} {limited}>
+<WorkspaceLayout mainClass="workspace-home" title="Home" displayName={account.displayName} capabilities={account.capabilities} {limited}>
   <header class="home-head"><h1>Home</h1><p>{account.displayName} · {Astro.locals.publicProfile.name}</p></header>
   {limited ? <ParticipationPriority tone="attention" layout="callout" arrow
     title={syncing ? 'Waiting for your Platfolio activity' : awaiting ? 'Waiting for a membership decision' : 'Check your membership'}
@@ -73,13 +74,3 @@ const candidateCaption = (task: (typeof reviews)[number]) => {
     <RecordRows heading="Your teams" layout="teams" empty="You have no assigned teams." items={teams?.items.map((team) => ({ title: team.name, path: team.path, caption: team.description })) ?? []} />
   </div>}
 </WorkspaceLayout>
-
-<style>
-  .home-head { margin-bottom: 17px; }
-  .home-head h1 { margin: 0; }
-  .home-head p { margin: 8px 0 0; color: var(--secondary); font-size: 16px; }
-  .home-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); align-items: start; gap: 15px; }
-  .home-priorities { display: grid; gap: 15px; min-width: 0; }
-  @media (max-width: 1010px) { .home-grid { grid-template-columns: minmax(0, 1fr); } }
-  @media (max-width: 760px) { .home-head { margin-bottom: 13px; } .home-head p { font-size: 15px; } }
-</style>

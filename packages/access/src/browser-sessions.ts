@@ -21,15 +21,25 @@ export function csrfForRequest(request: Request) {
 
 export function createBrowserSessions(pool: Pool, now: () => Date = () => new Date()) {
   return {
-    async issue(participantId: string, expiresAt: Date, identity?: { id: string; logoutHint: string }) {
+    async issue(participantId: string, expiresAt: Date, identity?: { id: string; logoutHint: string; authenticatedAt?: Date }) {
       if (!participantId || expiresAt <= now() || !Number.isFinite(expiresAt.valueOf())) throw new Error('Invalid browser session expiry or participant.');
       const identifier = randomBytes(32).toString('base64url');
-      const { rowCount } = await pool.query(`INSERT INTO browser_sessions (identifier_digest, participant_id, expires_at, identity_id, oidc_logout_hint)
-        SELECT $1, $2, $3, $4, $5 WHERE $4::text IS NULL OR EXISTS (
+      const { rowCount } = await pool.query(`INSERT INTO browser_sessions (identifier_digest, participant_id, expires_at, identity_id, oidc_logout_hint, authenticated_at)
+        SELECT $1, $2, $3, $4, $5, $6 WHERE $4::text IS NULL OR EXISTS (
           SELECT 1 FROM participant_identities WHERE id = $4 AND participant_id = $2 AND revoked_at IS NULL FOR UPDATE
-        )`, [digest(identifier), participantId, expiresAt, identity?.id ?? null, identity?.logoutHint ?? null]);
+        )`, [digest(identifier), participantId, expiresAt, identity?.id ?? null, identity?.logoutHint ?? null, identity?.authenticatedAt ?? null]);
       if (!rowCount) throw new Error('The sign-in identity is unavailable.');
       return { identifier, csrfToken: csrfFor(identifier), expiresAt };
+    },
+    async reauthenticate(sessionDigest: string, identityId: string, issuer: string, subject: string, authenticatedAt: Date, logoutHint: string) {
+      const identifier = randomBytes(32).toString('base64url');
+      const { rows: [session] } = await pool.query<{ expires_at: Date }>(`UPDATE browser_sessions s
+        SET identifier_digest = $1, authenticated_at = $2, oidc_logout_hint = $3
+        WHERE s.identifier_digest = $4 AND s.identity_id = $5 AND s.expires_at > $6
+          AND EXISTS (SELECT 1 FROM participant_identities i WHERE i.id = s.identity_id AND i.participant_id = s.participant_id
+            AND i.issuer = $7 AND i.subject = $8 AND i.provider = 'teamseed' AND i.revoked_at IS NULL FOR SHARE)
+        RETURNING s.expires_at`, [digest(identifier), authenticatedAt, logoutHint, sessionDigest, identityId, now(), issuer, subject]);
+      return session ? { identifier, expiresAt: session.expires_at } : undefined;
     },
     async resolve(cookies: string | null) {
       const identifier = cookieIdentifier(cookies);
@@ -38,7 +48,7 @@ export function createBrowserSessions(pool: Pool, now: () => Date = () => new Da
       const { rows: [session] } = await pool.query<{ participant_id: string; expires_at: Date; identity_id: string | null }>(`
         SELECT participant_id, expires_at, identity_id FROM browser_sessions WHERE identifier_digest = $1 AND expires_at > $2
       `, [digest(identifier), now()]);
-      return session ? { participantId: session.participant_id, expiresAt: session.expires_at, csrfToken: csrfFor(identifier),
+      return session ? { participantId: session.participant_id, expiresAt: session.expires_at, csrfToken: csrfFor(identifier), sessionDigest: digest(identifier),
         ...(session.identity_id ? { identityId: session.identity_id } : {}) } : null;
     },
     async revoke(identifier: string) {

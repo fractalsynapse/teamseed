@@ -12,7 +12,7 @@ export function createLocalIdentity(config: LocalConfig) {
       const { payload } = await jwtVerify(authorization.slice(7), jwks, {
         algorithms: ['RS256'], issuer: issuer.href, audience, requiredClaims: ['exp', 'iat', 'sub'],
       });
-      return typeof payload.azp === 'string' && typeof payload.sub === 'string' ? { client: payload.azp, subject: payload.sub } : null;
+      return typeof payload.azp === 'string' && typeof payload.sub === 'string' ? { client: payload.azp, subject: payload.sub, scopes: typeof payload.scope === 'string' ? payload.scope.split(' ') : [] } : null;
     } catch {
       return null;
     }

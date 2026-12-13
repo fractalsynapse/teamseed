@@ -1,6 +1,6 @@
 # Design draft. Teamseed MCP catalog bound to the reviewed OpenAPI operations.
 contract: teamseed.mcp
-version: 0.24.1-draft
+version: 0.31.0-draft
 governanceRef: sitemap.yaml#/governance
 sources: [design.md, workflows.md]
 specification: {protocolVersion: '2026-07-28', tools: 'https://modelcontextprotocol.io/specification/2026-07-28/server/tools',
@@ -40,14 +40,19 @@ bindings:
     on every call. Writes require an idempotency key. Return attributed record IDs and authorized links.
   approval: >-
     Agents can prepare drafts and permitted progress updates. Send the exact candidate’s reviewPath to a human.
-    Deliberation submission, moderation, voting, finalization, publication, membership and grant changes are human
-    operations. Project profile and strategy link mutations are browser operations.
-  browserOnly: [getSession, createContinuation, beginIdentityLink, unlinkIdentity, listInvitations, getInvitation,
+    Deliberation submission, moderation, voting, finalization, publication, membership decisions and grant changes are
+    human operations. Connected membership eligibility has a dedicated integration binding. Project profile and strategy link mutations are browser operations. The exact-edition
+    draftProposalHandoff is browser-only. Preserve the existing teamseed_draft_proposal inputs and bindings.
+  personalSignInDetails: >-
+    Bundled sign-in details, fresh sign-in proofs, email verification challenges, passwords, and change receipts
+    are restricted to the credential owner's browser session. No tool, resource, schema, or sponsored grant exposes them.
+  browserOnly: [getSession, getAccountSignInDetails, saveAccountSignInDetails, reauthenticateAccountSignInDetails,
+    beginAccountSignInChange, confirmAccountSignInChange, createContinuation, beginIdentityLink, unlinkIdentity, listInvitations, getInvitation,
     acceptInvitation, requestMembership, getWorkHome, listTeams, getTeam, search, listNotices, markNoticeRead,
     getNoticePreferences, saveNoticePreferences, sendProposalForReview, listProposalReviewNotes, requestProposalChanges,
     openDeliberation, postArgument, moderateArgument, reviseArgument, setArgumentUpvote, postArgumentComment,
     moderateArgumentThread, listChambers, getChamber, listVotingPolicies, getVotingPolicy,
-    evaluateVotingPolicy, listBallots, getBallot, previewBallot, openBallot, castVote, getVoteReceipt, cancelBallot, finalizeBallot,
+    evaluateVotingPolicy, getBylawAmendmentCaretaker, recordBylawAmendmentCommencement, listBallots, getBallot, previewBallot, openBallot, castVote, getVoteReceipt, cancelBallot, finalizeBallot,
     listPublications, createPublicationPreview, getPublicationPreview, publishEdition, withdrawEdition,
     listMemberships, getMembership, decideMembership, createInvitation, listManagedInvitations,
     revokeInvitation, listRepresentations, createRepresentation, revokeRepresentation, listAuthorityGrants, createAuthorityGrant,
@@ -59,20 +64,44 @@ bindings:
     listIdentityConnectionOptions, previewPublicKnowledgeExport, getMembershipOutcome, listInvitationOrganizationOptions,
     getAuthorityDelegationOptions, getOrganizationSettings, saveOrganizationSettings, listManagedChambers,
     getManagedChamber, createChamber, updateChamber, createMembershipOrganization, recordOrganizationAffiliation,
-    recordMembershipAdmissionEvidence, retryInvitationAccountSetup, listInvitationChambers,
+    recordMembershipAdmissionEvidence, retryInvitationAccountSetup, listInvitationChambers, saveChamberAdmissionHolder,
     createProject, updateProject, saveStrategyProjectLink,
-    getInstallationSetup, claimInstallationSetup, saveInstallationSetup, completeInstallationSetup]
+    getInstallationSetup, claimInstallationSetup, saveInstallationSetup, completeInstallationSetup,
+    listFoundingDocumentDrafts, getFoundingDocumentDraft, compareFoundingDocumentDrafts,
+    getFoundingDraftHandoff, createFoundingDraftGrant, revokeFoundingDraftGrant, previewFoundingBylawsImport,
+    getFoundingVotingConfiguration, evaluateFoundingVotingConfiguration]
   founding: >-
-    Founding setup state, credentials, draft and ratification source receipts are browser-only. The setup
-    session confers no agent authority. Reject workspace tools and resource reads before initialization.
-    After completion normal authorized document operations use the same exact edition identifiers and
-    existing resources for the founding bylaws and policy. Tool names, resource templates and scopes remain stable.
+    Founding claim, purpose and objectives, source books, configuration reads and approval are browser-only.
+    Before initialization reject workspace tools and resource reads. A provisioned agent with the exact
+    MCP audience and setup:draft:suggest scope may discover teamseed_submit_founding_draft_suggestion
+    while it has an unexpired, unrevoked matching grant for the open claim. The tool uses the supplied
+    grant ID. Recheck issuer, client, subject, scope and claim on each call.
+    The shared HTTP operation accepts bylaws pinned to an exact draft, including clause changes with
+    fingerprints, and complete structured voting rules pinned to the exact configuration ID and chamber
+    registry digest. A legacy policy-text payload requires a pre-redesign grant and its original
+    lifetime. New grants have only bylaws and voting_configuration targets. A consumed grant permits
+    only authorized idempotent replay while the original grant and claim remain open.
+    Return the receipt only. The browser owns import preview, exact draft and configuration history,
+    sample vote evaluation, grant administration, suggestion review, ratification and completion.
+    No founding resources are exposed. Completion closes the grant. After completion the normal tools
+    and resources use the same exact governed record identifiers and existing policy edition bindings.
   chambers: >-
     Keep tool names, operation mappings, resource names and exact URIs. Bundled shared schemas accept registered
     chamber keys beyond the four legacy values. Saved policy editions and authorized decision tallies carry
     historical labels through the same document and decision bindings. Authorized decision reads can also return
     the pinned candidate’s document title through the shared Decision schema. Author labels follow visibility.
-    Enrollment, membership evidence, representation, chamber administration and voting remain browser-only.
+    Invitation enrollment, membership evidence, holder mapping, representation, chamber administration and voting
+    remain browser-only. The eligibility tool accepts only the provisioned source bound to the exact chamber.
+    Use a short-lived OAuth integration bearer with the exact MCP audience and membership:sync scope. Browser
+    identities and sponsored agents cannot use this binding. No membership eligibility receipt is an MCP resource.
+  bylawAmendments: >-
+    The existing authorized document tools and exact edition resource carry the optional amendment
+    rule through the shared VotingRules schema. The founding suggestion tool may propose that rule
+    against its exact grant pins. An agent cannot record commencement, change live activation,
+    attest member approval, or open, cast, or finalize a ballot. Existing decision tools and exact
+    decision resources may return the frozen amendment consent facts under the same visibility rule
+    as classTallies. Do not expose the private evidence reference or create a separate caretaker tool
+    or resource. Preserve all current operation bindings, scopes and resource URIs.
   affiliationPrivacy: >-
     The former-representative activity and private receipt shortcut are getSession browser projections.
     An agent grant does not expose them. No tool or resource binds to these fields or to getVoteReceipt.
@@ -634,7 +663,9 @@ tools:
           problem: {$ref: openapi.yaml#/components/schemas/Problem}
     uiRoute: decisions
   teamseed_get_decision:
-    description: Read the decision and permitted outcome evidence
+    description: >-
+      Read the decision and permitted outcome evidence, including frozen amendment consent when
+      authorized for class tallies.
     audience: product
     operationId: getDecision
     phase: governance
@@ -1253,3 +1284,82 @@ tools:
           ok: {const: false}
           problem: {$ref: openapi.yaml#/components/schemas/Problem}
     uiRoute: progress
+  teamseed_submit_founding_draft_suggestion:
+    description: >-
+      Submit proposed bylaws or structured voting rules for private founder review. Pin bylaw wording
+      to the grant's draft and selected sections, and rules to the grant's configuration and chamber
+      registry. Structured rules may include the amendment rule. Previously issued legacy grants
+      can submit their original policy input until expiry.
+    audience: product
+    operationId: submitFoundingDraftSuggestion
+    phase: setup
+    policy: {actor: integration, scope: installation, capability: 'setup:draft:suggest', effect: create}
+    annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false}
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required: [grantId, idempotencyKey]
+      anyOf: [{required: [bylaws]}, {required: [policy]}, {required: [votingConfiguration]}]
+      not: {required: [policy, votingConfiguration]}
+      properties:
+        grantId: {$ref: openapi.yaml#/components/schemas/Id}
+        idempotencyKey: {type: string, minLength: 16, maxLength: 128, pattern: '^[A-Za-z0-9_-]+$'}
+        bylaws: {$ref: openapi.yaml#/components/schemas/FoundingSuggestedBylaws}
+        policy: {$ref: openapi.yaml#/components/schemas/FoundingSuggestedPolicy}
+        votingConfiguration: {$ref: openapi.yaml#/components/schemas/FoundingSuggestedVotingConfiguration}
+    argumentBindings: {grantId: 'path:grantId', idempotencyKey: 'header:Idempotency-Key',
+      bylaws: 'body:bylaws', policy: 'body:policy', votingConfiguration: 'body:votingConfiguration'}
+    outputSchema:
+      type: object
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [ok, result]
+        properties:
+          ok: {const: true}
+          result: {$ref: openapi.yaml#/components/schemas/FoundingDraftSuggestionReceipt}
+      - type: object
+        additionalProperties: false
+        required: [ok, problem]
+        properties:
+          ok: {const: false}
+          problem: {$ref: openapi.yaml#/components/schemas/Problem}
+    uiRoute: founding-setup
+  teamseed_record_chamber_eligibility:
+    description: Record a verified holder’s eligibility for an assigned chamber as its authorized connected system.
+    audience: product
+    operationId: recordChamberEligibility
+    phase: administration
+    policy: {actor: integration, scope: chamber, capability: 'membership:sync', effect: bind}
+    annotations: {readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false}
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required: [chamberId, externalHolderId, sourceRevision, eligible, observedAt, evidenceRef, idempotencyKey]
+      properties:
+        chamberId: {$ref: openapi.yaml#/components/schemas/Id}
+        externalHolderId: {$ref: openapi.yaml#/components/schemas/Id}
+        sourceRevision: {$ref: openapi.yaml#/components/schemas/Revision}
+        eligible: {type: boolean}
+        observedAt: {$ref: openapi.yaml#/components/schemas/Timestamp}
+        evidenceRef: {$ref: openapi.yaml#/components/schemas/Explanation}
+        idempotencyKey: {type: string, minLength: 16, maxLength: 128, pattern: '^[A-Za-z0-9_-]+$'}
+    argumentBindings: {chamberId: 'path:chamberId', externalHolderId: 'body:externalHolderId',
+      sourceRevision: 'body:sourceRevision', eligible: 'body:eligible', observedAt: 'body:observedAt',
+      evidenceRef: 'body:evidenceRef', idempotencyKey: 'header:Idempotency-Key'}
+    outputSchema:
+      type: object
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [ok, result]
+        properties:
+          ok: {const: true}
+          result: {$ref: openapi.yaml#/components/schemas/ChamberEligibilityReceipt}
+      - type: object
+        additionalProperties: false
+        required: [ok, problem]
+        properties:
+          ok: {const: false}
+          problem: {$ref: openapi.yaml#/components/schemas/Problem}
+    uiRoute: admin-chamber

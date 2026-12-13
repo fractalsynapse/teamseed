@@ -8,6 +8,11 @@
 .setup-main { max-width: 1000px; padding: 42px 28px 56px; margin-inline: auto; }
 .setup-main.setup-compact { max-width: 750px; }
 .setup-main h1, .setup-ballot h1 { font-size: clamp(36px, 4.1vw, 56px); }
+.setup-title-with-help { position: relative; width: fit-content; max-width: 100%; padding-inline-end: 48px; }
+.setup-title-with-help > div { position: absolute; inset-inline-end: 0; top: 50%; transform: translateY(-50%); }
+.setup-title-with-help .context-help-open { color: var(--primary); padding: 0; background: transparent; border: 0; }
+.setup-title-with-help .context-help-content h3 { margin-top: 18px; }
+.setup-title-with-help .context-help-content p { margin-block: 10px; color: var(--text); }
 .setup-lead { margin-top: 12px; max-width: 67ch; font-size: 17px; }
 .setup-main > :is(section, .setup-actions, .setup-check) { margin-top: 22px; }
 .setup-panel { padding: 22px; border: 1px solid var(--divider); border-radius: 9px; background: var(--surface); min-width: 0; }

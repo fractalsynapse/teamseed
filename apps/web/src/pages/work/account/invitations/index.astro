@@ -9,6 +9,7 @@ import { sitePath } from '../../../../../../../packages/contracts/src/site.ts';
 import type { listInvitations } from '../../../../../../../packages/access/src/membership/invitations.ts';
 import { workspaceEntry } from '../../../../workspace-entry.ts';
 import { fetchOperation } from '../../../../api-client.ts';
+import '../../../../../../../packages/ui/src/work/page-styles/account-invitations.css';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const entry = await workspaceEntry(Astro.request, Astro.url);
@@ -43,7 +44,7 @@ const items = page.items.map(({ class: chamber, chamberName, expiresAt, organiza
   return { ...base, title: `${organizationName ? organizationName + ' · ' : ''}${label} invitation`, caption: `${holder} · ${expiry}` };
 });
 ---
-<WorkspaceLayout title="Invitations" displayName={account.displayName} capabilities={account.capabilities} {limited}
+<WorkspaceLayout mainClass="account-invitations" title="Invitations" displayName={account.displayName} capabilities={account.capabilities} {limited}
   admission={limited && !generic} accountNotices={generic}>
   <a class={generic ? 'workspace-back' : 'back-to-membership'} href={sitePath('membership-request')}>← Membership</a>
   {generic ? <header class="workspace-heading"><div><h1>Invitations</h1><p>Find your invitations and return to a saved admission.</p></div></header>
@@ -53,9 +54,3 @@ const items = page.items.map(({ class: chamber, chamberName, expiresAt, organiza
     empty="You have no invitations. An invitation sent to this account will appear here." {items} layout={generic ? 'directory' : undefined} /></div>
   <CollectionPager path={sitePath('invitations')} filter={new URLSearchParams()} {cursor} nextCursor={page.nextCursor} label="Invitation pages" />
 </WorkspaceLayout>
-
-<style>
-  .back-to-membership { font-size: .875rem; font-weight: 650; }
-  .invitation-intro { margin: 0; color: var(--secondary); }
-  .invitation-directory { margin-top: 20px; }
-</style>

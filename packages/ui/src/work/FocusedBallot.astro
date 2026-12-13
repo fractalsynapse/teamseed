@@ -8,6 +8,7 @@ import BallotCancellation from './BallotCancellation.astro';
 import { BallotVote } from './BallotVote.tsx';
 import ElectorateSummary from './ElectorateSummary.astro';
 import SectionChangeSummary from './SectionChangeSummary.astro';
+import { amendmentVotingRules } from '../../../contracts/src/voting-rules.ts';
 import VotingPolicySummary from './VotingPolicySummary.astro';
 import './focused-ballot.css';
 
@@ -18,6 +19,7 @@ interface Props {
 const { detail, receipts, changes, compareLabel, csrf, castEndpoint, cancelEndpoint } = Astro.props;
 const { ballot, candidate, policy, electorate } = detail;
 const policyLabel = `${policy.title} · v${detail.policyEditionNumber}`;
+const rules = detail.amendmentConsent ? amendmentVotingRules(policy.rules, detail.amendmentConsent) : policy.rules;
 const scheduled = ballot.state === 'scheduled';
 ---
 <div class="organization-panels chamber-settings focused-ballot">
@@ -36,13 +38,13 @@ const scheduled = ballot.state === 'scheduled';
       <a href={proposalDiscussionPath(ballot.proposalId, candidate.id)}>Read arguments for and against</a>
     </div>
   </section>
-  {electorate ? <ElectorateSummary {electorate} multiClass={policy.rules.multiClass} focused>
+  {electorate ? <ElectorateSummary {electorate} multiClass={rules.multiClass} focused>
     {cancelEndpoint && <BallotCancellation number={candidate.number} candidateId={candidate.id} endpoint={cancelEndpoint} {csrf} path={ballot.path} />}
   </ElectorateSummary> : <section class="organization-panel" aria-label="Your eligible capacity">
     <h2>Your eligible capacity</h2>
     <BallotVote client:load {detail} {receipts} endpoint={castEndpoint} {csrf} focused />
     <details class="ballot-policy-disclosure" id="how-votes-count"><summary>How votes count</summary>
-      <VotingPolicySummary title="Voting rules" rules={policy.rules} chamberLabels={policy.chamberLabels}
+      <VotingPolicySummary title="Voting rules" {rules} chamberLabels={policy.chamberLabels}
         stateLabel={policyLabel} exactPath={policy.path} sandbox={ballot.mode === 'sandbox'} compact editorial />
     </details>
   </section>}

@@ -7,6 +7,7 @@ import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
 import { loadGuideGovernance, loadLibraryPage, loadTeamScopes } from '../../../library-page.ts';
 import { loadExportPage } from '../../../export-page.ts';
 import { workspaceEntry } from '../../../workspace-entry.ts';
+import '../../../../../../packages/ui/src/work/page-styles/knowledge-directory.css';
 
 const exportId = Astro.url.searchParams.get('export');
 const exportPage = exportId ? await loadExportPage(Astro.request, exportId) : undefined;
@@ -42,7 +43,7 @@ const resultRange = strategyResults && strategyTotal !== undefined && (cursor ||
   ? { id: 'strategy-range', count: strategyResults.items.length, total: strategyTotal } : undefined;
 ---
 {exportPage ? <ExportPage form={exportPage.form} snapshot={exportPage.snapshot} excerpt={exportPage.excerpt || undefined} manifestMetadata={exportPage.manifestMetadata}
-  unavailableSnapshot={exportPage.unavailableSnapshot} superseded={exportPage.superseded} /> : <WorkspaceLayout title="Knowledge">
+  unavailableSnapshot={exportPage.unavailableSnapshot} superseded={exportPage.superseded} /> : <WorkspaceLayout mainClass="knowledge-directory" title="Knowledge">
   <header class="shelf-header">
     <div><h1>Knowledge</h1><p>Find the official documents and working guides you can access.</p></div>
     {account?.capabilities.includes('knowledge:draft') && <a class="primary-action editorial-button" href={sitePath('document-new')}>New document</a>}
@@ -110,47 +111,3 @@ const resultRange = strategyResults && strategyTotal !== undefined && (cursor ||
     }
   });
 </script>
-
-<style>
-  h1 { margin: 0; }
-  .shelf-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 13px 20px; margin-bottom: 17px; }
-  .shelf-header p { color: var(--secondary); margin: 8px 0 0; font-size: 16px; }
-  .library-content { display: grid; min-width: 0; gap: 15px; }
-  .filters { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; width: min(100%, 830px); margin-bottom: 6px; }
-  .filters > label { font-size: 15px; font-weight: 670; }
-  .filter-query { display: flex; align-items: stretch; gap: 8px; }
-  .filter-query button { flex-shrink: 0; cursor: pointer; }
-  .filter-query input { flex: 1; padding: 9px 11px; }
-  .filters input, .filters select { min-height: 44px; min-width: 0; background: var(--surface); color: var(--text);
-    border: 1px solid var(--control-border); border-radius: 6px; font: inherit; }
-  .filter-fields select { width: 100%; padding: 9px 10px; }
-  .filter-fields label { font-size: 14px; font-weight: 670; }
-  .filter-fields { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; }
-  .filter-fields > div { display: grid; flex: 1 1 180px; gap: 5px; min-width: 0; }
-  .filter-fields > div[hidden] { display: none; }
-  .clear-filters { justify-self: start; display: inline-flex; align-items: center; min-height: 44px; font-size: .875rem; font-weight: 650; }
-  .shelves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 19px 18px; }
-  .shelf-catalog { grid-template-columns: minmax(0, 1fr); gap: 21px; }
-  .library-count { margin: 0; color: var(--secondary); font-size: 14px; }
-  .group-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 14px; margin-bottom: 10px; }
-  .group-heading h2 { margin: 0; font-size: clamp(22px, 2vw, 27px); font-weight: 650; letter-spacing: -.038em; }
-  .group-heading > span { font-size: .875rem; color: var(--secondary); }
-  .group-heading a { display: inline-flex; align-items: center; min-height: 44px; gap: 6px; font-size: 14px; font-weight: 650; }
-  .clear-filters, .group-heading a { text-underline-offset: 4px; }
-  .book-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 163px), 1fr)); align-items: stretch; gap: 10px; }
-  .shelf-catalog .group-heading { margin-bottom: 8px; }
-  .shelf-catalog .book-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .library-content > :global(.collection-pager.governance) { padding-top: 10px; }
-  @media (max-width: 1020px) { .shelf-catalog .book-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @media (max-width: 1010px) { .shelves { grid-template-columns: minmax(0, 1fr); } }
-  @media (max-width: 760px) {
-    .shelf-header { margin-bottom: 13px; }
-    .shelf-header p { font-size: 15px; }
-  }
-  @media (max-width: 620px) {
-    .book-grid, .shelf-catalog .book-grid { grid-template-columns: minmax(0, 1fr); }
-    .filter-fields > div { flex-basis: 130px; }
-    .filter-fields .relationship { flex-basis: 100%; }
-    .filter-query input, .filter-query button { font-size: 14px; }
-  }
-</style>

@@ -58,11 +58,16 @@ export async function listAuthorityGrants(db: Executor, actor: Principal, input:
 export function listAuthorityParticipantOptions(db: Executor, actor: Principal,
   input: ChoiceQuery & { participantId?: string; purpose: 'filter' | 'grant' }) {
   return namedChoices(db, actor, input, ['authority-participants', input.purpose], input.participantId, async () => {
-    const humanIds = input.purpose === 'grant' ? Object.keys(localAccounts) :
-      (await db.query<{ participant_id: string }>('SELECT DISTINCT participant_id FROM authority_grants WHERE workspace_id = $1',
-        [actor.workspaceId])).rows.map(({ participant_id }) => participant_id);
-    return humanIds.flatMap((id) => {
-      const displayName = participantName(id);
+    const { rows } = await db.query<{ participant_id: string; display_name: string | null }>(input.purpose === 'grant'
+      ? 'SELECT id AS participant_id, display_name FROM workspace_participants WHERE workspace_id=$1'
+      : `SELECT DISTINCT g.participant_id, p.display_name FROM authority_grants g
+         LEFT JOIN workspace_participants p ON (p.id,p.workspace_id)=(g.participant_id,g.workspace_id) WHERE g.workspace_id=$1`, [actor.workspaceId]);
+    const people = new Map(rows.map(row => [row.participant_id, row.display_name]));
+    if (input.purpose === 'grant' && actor.workspaceId === process.env.TEAMSEED_DEMO_WORKSPACE_ID) {
+      for (const id of Object.keys(localAccounts)) if (!people.has(id)) people.set(id, null);
+    }
+    return [...people].flatMap(([id, label]) => {
+      const displayName = label ?? participantName(id);
       return displayName ? [namedChoice(id, displayName, { id, displayName })] : [];
     });
   });
@@ -78,8 +83,11 @@ export async function createAuthorityGrant(pool: Pool, actor: Principal, input: 
     workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'createAuthorityGrant', targetId: input.participantId, idempotencyKey: key,
     normalizedInput: { ...input, teamId, capabilities, reason },
   }, {
-    async authorize() {
-      if (!participantName(input.participantId)) throw unavailableRecord();
+    async authorize(transaction) {
+      const fixture = actor.workspaceId === process.env.TEAMSEED_DEMO_WORKSPACE_ID && participantName(input.participantId);
+      const { rowCount } = await transaction.query('SELECT 1 FROM workspace_participants WHERE workspace_id=$1 AND id=$2',
+        [actor.workspaceId, input.participantId]);
+      if (!fixture && !rowCount) throw unavailableRecord();
       const allowed = authorityDelegationOptions(actor, teamId).capabilities;
       if (capabilities.some((capability) => !allowed.includes(capability))) {
         throw new OperationProblem(403, 'not_authorized', 'This operator cannot delegate the selected capabilities in this scope.');

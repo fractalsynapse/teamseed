@@ -1,6 +1,6 @@
 # Design draft. Teamseed browser routes and shared contract approval.
 contract: teamseed.sitemap
-version: 0.24.1-draft
+version: 0.31.0-draft
 governance:
   state: draft
   appliesTo: [sitemap.yaml, openapi.yaml, mcp.yaml]
@@ -192,6 +192,8 @@ routes:
       Use one cooperative identity in Teamseed and bundled provider chrome. The external broker owns its provider pages.
       The provider query value selects a stable configured key. Recheck eligibility before starting and on
       callback. Retain the safe continuation through recovery when the provider is unavailable.
+      For sign-in details, accept a one-use verification intent for the originating bundled session. Request fresh
+      authentication through the usual cooperative sign-in and return to the requested editor.
       See websiteHandoff for the optional public site link.
   identity-return:
     label: Identity return
@@ -202,7 +204,9 @@ routes:
     operations: []
     roleNotes: >-
       Native OIDC callback. Verify the identity response and one-use state before resuming the allowlisted route.
-      Keep provider and OAuth data out of the destination URL.
+      Keep provider and OAuth data out of the destination URL. For a sign-in details proof, verify fresh authentication
+      for the exact current bundled identity, rotate the browser session, and preserve the participant and expiry.
+      A mismatched or failed proof returns to the editor without changing the current identity.
     navigation: false
   founding-setup:
     label: Set up Teamseed
@@ -210,15 +214,64 @@ routes:
     parent: home
     role: founding_operator
     access: founding_context
-    operations: [getInstallationSetup, claimInstallationSetup, saveInstallationSetup, completeInstallationSetup, createContinuation]
+    operations: [getInstallationSetup, claimInstallationSetup, saveInstallationSetup, completeInstallationSetup,
+      listFoundingDocumentDrafts, getFoundingDocumentDraft, compareFoundingDocumentDrafts,
+      getFoundingDraftHandoff, createFoundingDraftGrant, revokeFoundingDraftGrant, previewFoundingBylawsImport,
+      getFoundingVotingConfiguration, evaluateFoundingVotingConfiguration, createContinuation, listInvitationChambers]
     roleNotes: >-
-      Offer the welcome screen on an uninitialized installation. Use bundled Keycloak verification before
-      accepting the one-time local credential. A verified setup session alone opens no workspace records.
-      Show the saved organization, chambers, founding documents, or review step to the claim owner.
-      Confirm the exact draft revision and already-ratified sources. On conflict preserve input and reload
-      the saved revision before confirming. After success open the saved receipt and link to the exact
-      bylaws, policy, workspace, and new invitation when authorized. Other accounts receive only a generic
-      unavailable or configured state. Use the same route for interrupted return and completed replay.
+      Keep the existing sign-in and bundled Keycloak verification before accepting the one-time local
+      credential. A verified setup session opens no workspace records. After claim, use ordered steps
+      purpose-objectives, bylaws, chambers, voting-policy, review under /setup?step={step}.
+      The founder resumes the first incomplete step unless an earlier allowed step or exact saved
+      reader is requested. Review can show incomplete pinned inputs with recording disabled. Keep
+      the intended step and authorized query through bundled sign-in. Alias organization to
+      purpose-objectives, documents to bylaws, and admissions to chambers. Preserve exact legacy
+      document, draft, view, from, to, handoff and section fragment links. Old policy-text readers
+      resolve to the private archive under voting-policy. Unknown links return to authorized setup.
+      Purpose & objectives saves the cooperative name, the Markdown purpose, and a freely sized
+      ordered list of titled objectives with stable IDs. Objective title bars open the editor below.
+      Under Founding bylaws, use one book with searchable article and section contents, one selected
+      section editor, and a compact contents picker. Edit and Changes share a single full-screen icon
+      that returns to inline placement. Preserve unsaved edits across navigation, comparison and
+      editor modes. Show business-readable word changes against the last exact draft. Show explicit
+      Add section to the selected article after the current section, or at its end if the article is
+      selected. Use an order preview with move up/down and provisional numbering. Show Remove section
+      with citation impacts. Save and continue writes the whole edited book and opens Chambers.
+      Import bylaws (.md) opens file choice and then import preview. Identify recognised sections
+      and unresolved boundaries and preserve preamble, headings, numbering, exact source and
+      drafting notes. A matching import returns to the existing draft and a changed import requires
+      founder confirmation before creating a new draft. No preview performs a save.
+      Use /setup?step=bylaws&view=history, view=read&draft={draftId}, and
+      view=changes&from={baseDraftId}&to={candidateDraftId} for private book history. Use stable
+      section ID fragments. Exact readers display the whole saved book and comparison groups changes
+      by article without rewriting history. After setup, the recorded founder can reopen authorized
+      private exact drafts and configuration with a verified ordinary session, read-only.
+      In Chambers, search the exact saved bylaws, select one or more articles or sections per chamber,
+      and read them in place. Show and resolve changed or missing linked wording. The Admission
+      process can use an available saved citation for a human reviewer or a planned connected system,
+      or remain deferred. Keep existing current and historical chamber identifiers.
+      In Voting policy, edit structured configuration from the saved chambers. Use weighted shares or
+      chamber consent and reuse the existing governance rules. Show calculated shares from relative
+      weights, missing settings and separate approval references. Use sample votes without saving a
+      ballot or rules. Use /setup?step=voting-policy&configuration={configurationId} for an exact
+      private configuration. A stale configuration remains readable and needs review before completion.
+      Offer a separate Bylaw amendments rule in the same configuration. Choose required chambers,
+      quorum and proportional or equal voting power, with a strict approval majority. If enabled,
+      show the caretaker membership minimum and sunset. Test ordinary and amendment scenarios
+      separately. A sandbox sample creates no live chamber activation or approval.
+      Offer Agent drafts at /setup?step=bylaws&handoff=1 after saving purpose and at
+      /setup?step=voting-policy&handoff=1 after saving the bylaws and chambers. Reserve 1 for the
+      entry and prefixed suggestion IDs for private exact links. Copy a credential-free brief and
+      allow revocation. Compare the pinned bases, current values and suggestions. Let the founder
+      select individual clauses, review conflicts using base/current/suggested wording, and carry
+      choices into the unsaved editor. Compare proposed rule fields against exact configuration and
+      chamber pins. Only the founder can save or confirm.
+      Review shows the exact purpose and objectives, bylaws, current chamber references and voting
+      configuration. Capture bylaw ratification evidence and separate configuration approval against
+      the exact saved inputs. Confirm the pinned review and record once. Show a private receipt
+      with the exact official editions, source book and configuration links and recorded chamber
+      evidence. Offer Invite a member only when an eligible invitation chamber is available.
+      Other accounts receive generic unavailable or configured states.
     navigation: false
   account-recovery:
     label: Recover sign-in
@@ -275,8 +328,19 @@ routes:
     parent: workspace
     role: participant
     access: signed_in
-    operations: [getSession, beginIdentityLink, unlinkIdentity, beginIdentityRecoveryProof, getNoticePreferences, saveNoticePreferences, getWorkHome, getBallot]
+    operations: [getSession, beginIdentityLink, unlinkIdentity, beginIdentityRecoveryProof, getNoticePreferences, saveNoticePreferences, getWorkHome, getBallot,
+      getAccountSignInDetails, saveAccountSignInDetails, reauthenticateAccountSignInDetails, beginAccountSignInChange, confirmAccountSignInChange]
     roleNotes: >-
+      In standard Account Overview, show Manage sign-in details for the participant's current bundled Teamseed
+      session with account:write. Open /work/account?profile=1 and keep the Account tabs. Save the username in one
+      step. Keep the password editor in Teamseed with new and confirmation fields and a live advisory strength indicator.
+      For an email change, send one verification code to the new address and confirm it in Teamseed. Send the former
+      address a notification after saving, with no action required. Use a sign-in from the last 15 minutes to start
+      an email change or set a password. When it is older or unavailable, offer Verify sign-in and resume the same
+      editor after the standard bundled sign-in proof. Discard any entered passwords before leaving the page.
+      Confirm success after the provider saves the change. Keep the Teamseed participant and identity binding.
+      Show inline invalid, expired, delivery, and retry states. Recover lost access through the existing recovery path.
+      Hide the entry in focused link, unlink, and recovery reviews. External-provider sessions do not edit the bundled account.
       Use sessionIdentityId for the In use marker. Display each linked identity's verified organizationLabel
       when present. Do not infer one organization from an account with multiple capacities.
       For a participant with workspace access, use getWorkHome to show the first eligible ballot task with a dueAt.
@@ -392,6 +456,8 @@ routes:
       with that exact selection and stance. Preserve the authorized source edition and the target candidate separately.
       Use getDocument for authorized current-edition context, document type, and publication visibility. Use
       listDocumentVersions for the authorized comparison base selector and compareDocumentVersions with the exact baseVersionId.
+      If getDocumentVersion returns draftProposalHandoff, show Propose this draft for prepare or Open proposal for resume.
+      Keep the selected edition immutable and link the exact edition from the next screen.
     navigation: false
   document-revision:
     label: Propose revision
@@ -406,9 +472,17 @@ routes:
       belongs to this document. With proposalId also present, use getProposal for that exact candidate
       and confirm the proposal belongs to this document and contains the draft before showing the submission
       receipt. A mismatched or unauthorized ID uses generic recovery. Viewing never saves or resubmits.
+      With draftVersionId and review=1, open the read-only proposal handoff only when getDocumentVersion returns
+      a matching draftProposalHandoff. Show the exact candidate and base, allow a title and rationale, and send it
+      for review with createProposal using reuseCandidateProposal and then sendProposalForReview. If there is
+      already a proposal for the exact edition, open that record. If the base has changed, preserve the draft and
+      offer to start a revision of the governing edition. The signed-in human sponsor may use this path.
+      Editing still follows the author-only rules. Preparing a review does not create another document edition.
       Reuse the effective base and its related records. Show inline comparison and preserve saved text when the
       base changes. Edit a measure target as part of the strategy candidate and show the change in the comparison.
       Use the authorized document list for the parent picker. Show changes to the goal criterion or primary parent.
+      In the voting policy editor, expose the amendment rule and caretaker settings as part of the exact
+      policy revision. Show them in the comparison and sandbox without changing the ordinary rule.
       Resolve an authorized observation cited from Measure detail with getObservation. Use evaluateVotingPolicy
       to run a sandbox test of a draft voting policy without changing the policy in force.
     navigation: false
@@ -470,6 +544,8 @@ routes:
       installations. Require renewed confirmation when the expected policy changes. The replacement editor uses getDocument
       for the governing edition and listDocuments for authorized OGSM parents and other exact related records.
       Use evaluateVotingPolicy for an authorized sandbox test when editing a replacement voting policy candidate.
+      When previewBallot returns amendment consent, show its required chambers, caretaker exemptions,
+      and the projected electorate. Explain that the opening snapshot fixes these facts.
     navigation: false
   ballots:
     label: Ballots
@@ -498,6 +574,10 @@ routes:
       can read projected eligibility until opening and the frozen electorate afterward. Authorized finalizers
       preview the aggregate and outcome after closing before recording the decision. Reopen only the current
       reader's exact receipt returned by getBallot. Show a finalized outcome only when getDecision authorizes it.
+      Show the projected or frozen amendment consent facts from getBallot when returned. On a closed
+      amendment with a passing chamber result, show authorized finalizers the separate member approval
+      evidence and confirmation required before recording adoption. Report missing chamber consent or
+      quorum and preserve the pinned record.
   vote-receipt:
     label: Vote receipt
     path: /work/governance/ballots/{ballotId}/receipts/{receiptId}
@@ -527,6 +607,8 @@ routes:
       Read the candidate and pinned rule through getBallot. When an adopted edition is awaiting effect, or the
       decision did not adopt a governing edition, resolve the current document with getDocument and link its
       authorized effectiveVersion when it is in force. Keep the candidate and decision citations pinned.
+      Show the frozen required and exempt chambers with the authorized amendment result. Show the
+      evidence reference only when returned to the authorized human finalizer.
   chambers:
     label: Chambers
     path: /work/governance/chambers
@@ -704,16 +786,23 @@ routes:
     roleNotes: >-
       Require workspace-wide authority:admin. List active and archived entries and current policy coverage.
       Name the exact governing policy edition when the operator may read it.
-      Create a named chamber and open its saved address. Invitations can precede a policy rule in force.
+      Create a named chamber and open its saved address. Show Admissions not set up when there is no admission
+      configuration. A chamber can appear in the voting policy before its admission settings are ready.
   admin-chamber:
     label: Chamber settings
     path: /work/admin/chambers/{chamberId}
     parent: admin-chambers
     role: operator
     access: authorized_operator
-    operations: [getManagedChamber, updateChamber, listVotingPolicies]
+    operations: [getManagedChamber, updateChamber, listVotingPolicies, listAuthorityParticipantOptions,
+      listDocuments, getDocumentVersion, listInvitationOrganizationOptions,
+      saveChamberAdmissionHolder]
     roleNotes: >-
-      Keep the stable chamber address and show the saved revision. Review active holdings, pending invitations,
+      Use the same admissions controls as the founding step. Cite a readable exact bylaw edition and section
+      in force. Set authorized membership reviewers for Human review. For Connected system, select an available
+      provisioned connection and show its state. Show recordChamberEligibility through the API and MCP and let an operator verify an
+      external holder mapping when needed. Separate holdings and representation. Show which settings apply to
+      new requests and retain the recorded basis of earlier outcomes. Keep the stable address and saved revision. Review active holdings, pending invitations,
       and governing policy blockers before archiving. Show a readable policy blocker’s exact title, edition,
       and effective instant. Preserve edits on revision conflict. Archived records
       remain readable here and through their exact authorized member address.
@@ -790,12 +879,17 @@ routes:
     parent: administration
     role: operator
     access: authorized_operator
-    operations: [listVotingPolicies, getVotingPolicy, evaluateVotingPolicy, getDocumentVersion, listChambers]
+    operations: [listVotingPolicies, getVotingPolicy, evaluateVotingPolicy, getDocumentVersion, listChambers,
+      getBylawAmendmentCaretaker, recordBylawAmendmentCommencement]
     roleNotes: >-
       Open a revision of the designated cooperative policy document for any policy change. Amend it through
       ordinary governance under the policy already in force. Preview sample votes independently of the electorate
       and aggregate on an actual ballot. Use the exact version returned by getDocumentVersion for the policy
       edition number when readable.
+      When the in-force amendment rule enables caretaker voting, show activation for each chamber
+      and the start and end of the exception. Workspace administrators can record commencement of
+      business once with its actual instant and evidence. Show the saved record and explain that
+      recording it does not revise the policy or rewrite opened ballots.
   admin-publications:
     label: Publications
     path: /work/admin/publications

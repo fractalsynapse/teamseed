@@ -906,5 +906,41 @@
       "viewport": { "width": 390, "height": 844 }
     },
     "approval": "Maintainer approved this exact browser rendering difference on 2026-12-10, subject to passing the recorded browser checks."
+  },
+  {
+    "page": "founding-setup",
+    "mockup": "docs/split-mockups/founding-redesign/setup/bylaws-fullscreen.png",
+    "digest": "580326882755ec4eb50c548faf7c5783fbef06fd30110fc7effdc110c1fe0687",
+    "approval": "Maintainer approved this exact full-screen bylaw capture on 2026-12-11 for 19 browser edge pixels.",
+    "capture": {
+      "digests": [
+        "6629243c7f8adfa650dce249920e83c92117d12d637604912d781f0028e61e16"
+      ],
+      "state": "bylaws-fullscreen",
+      "role": "verified founding claim owner",
+      "fixture": "fractal-synapse-founding-redesign",
+      "viewport": {
+        "width": 1440,
+        "height": 868
+      }
+    }
+  },
+  {
+    "page": "founding-setup",
+    "mockup": "docs/split-mockups/founding-redesign/setup/bylaws-fullscreen-mobile.png",
+    "digest": "6a37eb8691507ab24bf8fc3f3f8ae0ccfd3eeb024018e2c00bdfc3ba1b8f66bc",
+    "approval": "Maintainer approved this exact full-screen bylaw capture on 2026-12-11 for 20 browser edge pixels.",
+    "capture": {
+      "digests": [
+        "dadf621be15d0f68278f95172a298973f6b0747e5138ac4071b263c292051cdf"
+      ],
+      "state": "bylaws-fullscreen",
+      "role": "verified founding claim owner",
+      "fixture": "fractal-synapse-founding-redesign",
+      "viewport": {
+        "width": 390,
+        "height": 854
+      }
+    }
   }
 ]

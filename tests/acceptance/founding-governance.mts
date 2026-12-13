@@ -13,7 +13,7 @@ import { electorate } from './founding-setup-fixture.mts';
 
 const origin = process.env.TEAMSEED_ACCEPTANCE_ORIGIN;
 
-async function browserOperation(context, id, { path = {}, query, data, expected, method = 'POST' } = {}) {
+export async function browserOperation(context, id, { path = {}, query, data, expected, method = 'POST' } = {}) {
   const url = new URL(expandPath(apiEndpoint(id), path), origin);
   if (query) url.search = new URLSearchParams(query).toString();
   if (expected === undefined) return context.request.get(url.href);
@@ -27,13 +27,13 @@ async function browserOperation(context, id, { path = {}, query, data, expected,
   return response;
 }
 
-async function read(context, id, params) {
+export async function read(context, id, params) {
   const result = await browserOperation(context, id, params);
   assert.equal(result.status(), 200, `${id}: ${result.ok() ? '' : await result.text()}`);
   return result.json();
 }
 
-async function write(context, id, data, expected, path) {
+export async function write(context, id, data, expected, path) {
   return (await browserOperation(context, id, { data, expected, path })).json();
 }
 
@@ -50,7 +50,7 @@ async function enroll(browser, operator, chamber, nickname, { addUser, signIntoP
   const page = await member.newPage();
   const destination = sitePath('invitation', { invitationId: initial.id });
   await page.goto(new URL(destination, origin).href);
-  await page.getByRole('link', { name: 'Use your Teamseed account' }).click();
+  await page.getByRole('link', { name: 'Use your cooperative account', exact: true }).click();
   await signIntoProvider(page, provider);
   await expect(page.getByRole('heading', { name: 'Review invitation' })).toBeVisible();
   const invitation = await read(member, 'getInvitation', { path: { invitationId: initial.id } });
@@ -63,7 +63,7 @@ async function enroll(browser, operator, chamber, nickname, { addUser, signIntoP
   return { member, chamber };
 }
 
-async function prepare(operator, current, version) {
+export async function prepare(operator, current, version) {
   const candidate = await write(operator, 'createDocumentVersion', {
     baseVersionId: current.versionId, title: current.title, summary: version.summary, bodyMarkdown: version.bodyMarkdown, links: [],
     ...(version.rules && { votingRules: version.rules }),

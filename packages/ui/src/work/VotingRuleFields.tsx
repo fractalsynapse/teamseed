@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { BookEdition } from '../../../knowledge/src/projection.ts';
 import type { ChamberLabel } from '../../../access/src/membership/chamber-labels.ts';
 import { chamberLabel, classNames } from './membership-labels.ts';
+import { AmendmentRuleFields } from './AmendmentRuleFields.tsx';
 import { VotingSandbox } from './VotingSandbox.tsx';
 import { thresholdLabel } from './voting-labels.ts';
 
@@ -114,6 +115,9 @@ export function VotingRuleFields({ rules, update, setMethod, availableChambers, 
     <option value="weighted_class_share">Weighted chamber shares</option>
     <option value="chamber_consent">{focused || founding ? 'Chamber consent' : 'Consent by required chambers'}</option>
   </select></label>;
+  const amendment = <AmendmentRuleFields rule={rules.bylawAmendment} ordinary={rules.chambers}
+    chambers={availableChambers ?? rules.chambers.map(rule => ({ class: rule.class, name: label(rule.class) }))}
+    change={bylawAmendment => update({ ...rules, bylawAmendment })} />;
   const add = (focused || founding || remaining.length > 0) && <label>Add active chamber<select value="" disabled={remaining.length === 0} onChange={event => {
     addChamber(event.target.value);
     selectChamber(event.target.value);
@@ -188,7 +192,7 @@ export function VotingRuleFields({ rules, update, setMethod, availableChambers, 
         {focused.wording}
         {focused.error && <p role="alert">{focused.error}</p>}
         {focused.actions}
-        <details className="policy-disclosure"><summary>Voting settings</summary><div>{decisionSettings}{participation}</div></details>
+        <details className="policy-disclosure"><summary>Voting settings</summary><div>{decisionSettings}{participation}{amendment}</div></details>
         <details className="policy-disclosure"><summary>Selected chamber settings</summary><div>{chamberSettings(currentChamber, selectedIndex)}</div></details>
         <details className="policy-disclosure"><summary>Sections and document details</summary><div>{focused.document}</div></details>
         {focused.review && <details className="policy-disclosure"><summary>Review handoff</summary><div>{focused.review}</div></details>}
@@ -213,7 +217,7 @@ export function VotingRuleFields({ rules, update, setMethod, availableChambers, 
           <input type="checkbox" checked={requires(chamber)} onChange={event => setRequired(chamber, event.target.checked)} />{label(chamber)}</label>)}</div>
       </fieldset>}
     </div>
-    <div className="voting-rule-panel"><h2>Participation and disclosure</h2>{participation}</div>
+    <div className="voting-rule-panel"><h2>Participation and disclosure</h2>{participation}{amendment}</div>
     <section className="voting-rule-panel chamber-rules">
       <header><h2>Chamber rules</h2><p>Review vote weight and quorum within each chamber.</p></header>{add}
       {rules.chambers.map((rule, index) => {

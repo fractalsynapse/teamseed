@@ -6,6 +6,7 @@ import { scopedCapability } from '../authority.ts';
 import { participantName } from '../local-accounts.ts';
 import type { Principal } from '../principal.ts';
 import { membershipById, projectMembership, type MembershipRow } from './memberships.ts';
+import { visibleAdmissionBylaw } from './admission-policy.ts';
 import { currentAdmissionEvidence, verifyEffectiveAdmissionDecision } from './managed-admission.ts';
 import type { ChamberClass, Executor, MembershipState } from './records.ts';
 
@@ -84,13 +85,14 @@ export async function getMembershipReview(db: Executor, actor: Principal, member
   if (actor.kind !== 'human' || !scopedCapability(actor, 'membership:admin', null)) throw unavailableRecord();
   const holding = await membershipById(db, actor.workspaceId, membershipId);
   const membership = projectMembership(holding);
-  const [people, relatedHoldings, openBallotImpact, sourceDecision] = await Promise.all([
+  const [people, relatedHoldings, openBallotImpact, sourceDecision, admissionBylaw] = await Promise.all([
     holding.organization_id ? organizationPeople(db, holding, at) : undefined,
     holding.organization_id ? relatedOrganizationHoldings(db, actor, holding, at) : undefined,
     openBallotsForHolding(db, actor, holding.id, at),
     sourceAdmissionDecision(db, actor, holding, at),
+    visibleAdmissionBylaw(db, actor, holding.admission_bylaw ?? undefined, at),
   ]);
   return { ...membership, ...(holding.holder_name && { holderDisplayName: holding.holder_name }),
-    reviewContext: { ...(people && { people }), ...(relatedHoldings && { relatedHoldings }), openBallotImpact,
+    reviewContext: { ...(admissionBylaw && { admissionBylaw }), ...(people && { people }), ...(relatedHoldings && { relatedHoldings }), openBallotImpact,
     ...(holding.admission_mode && { admissionMode: holding.admission_mode }), ...(sourceDecision && { sourceDecision }) } };
 }

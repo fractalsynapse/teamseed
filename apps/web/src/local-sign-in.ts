@@ -12,9 +12,11 @@ import { consumeBrowserIntent, readBrowserCookie } from '../../../packages/acces
 import { identifyResume, safeResume } from '../../../packages/access/src/return-paths.ts';
 import { recordVerifiedInvitationIdentity } from '../../../packages/access/src/membership/invited-identity.ts';
 import { sitePath } from '../../../packages/contracts/src/site.ts';
-import { issueFoundingProof, proofSeconds, revokeFoundingProof, setupCookie } from '../../../packages/founding/src/proof.ts';
+import { issueFoundingProof, revokeFoundingProof, setupCookie, setupSessionSeconds } from '../../../packages/founding/src/proof.ts';
 import type { LocalConfig } from '../../../packages/runtime/src/local-config.ts';
 import { normalizeOrganizationName } from '../../../packages/runtime/src/installation.ts';
+import { authenticatedAt, signInDetailsPath } from '../../../packages/access/src/account-sign-in/identity.ts';
+import { consumeAccountReauthentication } from '../../../packages/access/src/account-sign-in/reauthentication.ts';
 
 const proofCookie = 'teamseed_oidc_proof';
 const signInPath = sitePath('sign-in');
@@ -57,6 +59,7 @@ export const localSignInGateway = {
     async function startProvider(c: HonoContext, input: {
       provider: IdentityProvider; destination: string; recover?: boolean; logoutHint?: string; verifyFounding?: boolean;
       linkParticipantId?: string; linkSessionProof?: string; connectionCheckId?: string; connectionCheckRevision?: number; recoveryId?: string;
+      reauthenticationIdentityId?: string;
     }) {
       const { provider, recover, logoutHint, verifyFounding, ...handoff } = input;
       if (provider !== 'teamseed' && !Object.hasOwn(config.brokers, provider)) return c.redirect(providerRecovery(handoff.destination), 303);
@@ -73,7 +76,7 @@ export const localSignInGateway = {
       return c.redirect(oidc.buildAuthorizationUrl(oidcConfig, {
         redirect_uri: callback.href, scope: 'openid profile email', state, nonce, prompt: 'login',
         code_challenge: await oidc.calculatePKCECodeChallenge(verifier), code_challenge_method: 'S256',
-        ...(handoff.recoveryId ? { max_age: '0' } : {}),
+        ...(provider === 'teamseed' || handoff.recoveryId ? { max_age: '0' } : {}),
         ...(provider !== 'teamseed' ? { kc_idp_hint: config.brokers[provider].alias } : {}),
         ...(recover && provider === 'teamseed' ? { kc_action: 'UPDATE_PASSWORD' } : {}),
         ...(verifyFounding ? { kc_action: 'VERIFY_EMAIL' } : {}),
@@ -97,13 +100,28 @@ export const localSignInGateway = {
 
     app.get(signInPath, async (c) => {
       const provider = c.req.query('provider');
-      if (provider !== 'teamseed' && (!provider || !Object.hasOwn(config.brokers, provider))) return c.redirect(providerRecovery(c.req.query('continue')));
       if (await ctx.teamseedInstallation.setupRequired()) {
-        const destination = sitePath('founding-setup');
-        if (provider !== 'teamseed') return c.redirect(`${destination}?verification=required`, 303);
+        const setup = sitePath('founding-setup');
+        const resume = new URL(safeResume(c.req.query('continue'), config.origin), config.origin);
+        const destination = resume.pathname === setup ? resume : new URL(setup, config.origin);
+        if (provider !== 'teamseed') {
+          destination.searchParams.set('verification', 'required');
+          return c.redirect(destination.pathname + destination.search + destination.hash, 303);
+        }
         await clearFoundingProof(c);
         const recover = c.req.query('recover') === '1';
-        return startProvider(c, { provider, destination, recover, verifyFounding: !recover });
+        return startProvider(c, { provider, destination: destination.pathname + destination.search + destination.hash,
+          recover, verifyFounding: !recover });
+      }
+      if (provider !== 'teamseed' && (!provider || !Object.hasOwn(config.brokers, provider))) return c.redirect(providerRecovery(c.req.query('continue')));
+      const reauthentication = c.req.query('reauthenticate');
+      if (reauthentication) {
+        const session = await sessions.resolve(c.req.header('cookie') ?? null);
+        const editor = provider === 'teamseed' && session?.identityId
+          ? await consumeAccountReauthentication(ctx.teamseedPool, reauthentication, session.identityId, session.sessionDigest) : undefined;
+        if (!editor || !session?.identityId) return c.redirect(signInDetailsPath(undefined, true), 303);
+        return startProvider(c, { provider: 'teamseed', destination: signInDetailsPath(editor), linkParticipantId: session.participantId,
+          linkSessionProof: session.csrfToken, reauthenticationIdentityId: session.identityId });
       }
       const requestedLink = c.req.query('link');
       const check = c.req.query('test-connection');
@@ -141,11 +159,12 @@ export const localSignInGateway = {
       setCookie(c, proofCookie, '', { ...cookies, maxAge: 0 });
       const intent = proof && state ? await continuations.consume(state, proof) : undefined;
       if (!intent || !state) return c.text('This sign-in request is unavailable. Return to sign in and try again.', 400);
+      const failedReauthentication = `${intent.destination}&verification=failed`;
 
       try {
         const current = intent.linkParticipantId ? await sessions.resolve(c.req.header('cookie') ?? null) : null;
         if (intent.linkParticipantId && (!current || current.participantId !== intent.linkParticipantId || current.csrfToken !== intent.linkSessionProof)) {
-          return c.redirect(`${accountPath}?issue=expired`, 303);
+          return c.redirect(intent.reauthenticationIdentityId ? failedReauthentication : `${accountPath}?issue=expired`, 303);
         }
         if (intent.afterProviderLogout && current) return startProvider(c, {
           provider: intent.provider, destination: intent.destination, linkParticipantId: current.participantId, linkSessionProof: current.csrfToken,
@@ -157,20 +176,39 @@ export const localSignInGateway = {
         received.search = new URL(c.req.url).search;
         const tokens = await oidc.authorizationCodeGrant(oidcConfig, received, {
           pkceCodeVerifier: intent.verifier, expectedState: state, expectedNonce: intent.nonce, idTokenExpected: true,
-          ...(intent.recoveryId ? { maxAge: 600 } : {}),
+          ...(intent.recoveryId || intent.reauthenticationIdentityId ? { maxAge: 600 } : {}),
         });
         const claims = tokens.claims();
+        const now = new Date();
+        const authentication = intent.provider === 'teamseed' && claims?.iss === config.issuer.href ? authenticatedAt(claims.auth_time, now) : undefined;
+        if (intent.reauthenticationIdentityId) {
+          if (!current || current.identityId !== intent.reauthenticationIdentityId || !authentication || !tokens.id_token ||
+            typeof claims?.sub !== 'string' || claims.teamseed_provider !== undefined || !freshAuthentication(claims.auth_time, intent.issuedAt, now)) {
+            return c.redirect(failedReauthentication, 303);
+          }
+          const refreshed = await sessions.reauthenticate(current.sessionDigest, current.identityId, config.issuer.href,
+            claims.sub, authentication, tokens.id_token);
+          if (!refreshed) return c.redirect(failedReauthentication, 303);
+          setCookie(c, sessionCookie, refreshed.identifier, { ...cookies, expires: refreshed.expiresAt });
+          return c.redirect(intent.destination, 303);
+        }
         if (await ctx.teamseedInstallation.setupRequired()) {
-          const destination = sitePath('founding-setup');
+          const setup = sitePath('founding-setup');
+          const requested = new URL(intent.destination, config.origin);
+          const destination = requested.pathname === setup ? requested : new URL(setup, config.origin);
           const subject = intent.provider === 'teamseed' && claims?.iss === config.issuer.href && verifiedSubject('teamseed', claims);
           const email = typeof claims?.email === 'string' && normalizeOrganizationName(claims.email);
-          if (!subject || !email || !tokens.id_token) return c.redirect(`${destination}?verification=required`, 303);
+          if (!subject || !email || !tokens.id_token) {
+            destination.searchParams.set('verification', 'required');
+            return c.redirect(destination.pathname + destination.search + destination.hash, 303);
+          }
+          destination.searchParams.delete('verification');
           const displayName = typeof claims?.name === 'string' && normalizeOrganizationName(claims.name);
           const cookie = await issueFoundingProof(ctx.teamseedPool, ctx.teamseedInstallation.workspaceId, {
             issuer: config.issuer.href, subject, email, display_name: displayName || email, logout_hint: tokens.id_token,
           });
-          setCookie(c, setupCookie, cookie, { ...cookies, maxAge: proofSeconds });
-          return c.redirect(destination, 303);
+          setCookie(c, setupCookie, cookie, { ...cookies, maxAge: setupSessionSeconds });
+          return c.redirect(destination.pathname + destination.search + destination.hash, 303);
         }
         if (intent.connectionCheckId && intent.connectionCheckRevision && current) {
           const admin = await ctx.teamseedPrincipals.api(c.req.raw);
@@ -212,10 +250,12 @@ export const localSignInGateway = {
           existing, provider: intent.provider, issuer: config.issuer.href, claims,
         }) : null;
         if (!identity || !tokens.id_token) return c.redirect(`${signInPath}?issue=account`, 303);
-        const session = await sessions.issue(identity.participantId, new Date(Date.now() + 8 * 60 * 60 * 1000), { id: identity.id, logoutHint: tokens.id_token });
+        const session = await sessions.issue(identity.participantId, new Date(Date.now() + 8 * 60 * 60 * 1000),
+          { id: identity.id, logoutHint: tokens.id_token, authenticatedAt: authentication });
         setCookie(c, sessionCookie, session.identifier, { ...cookies, expires: session.expiresAt });
         return c.redirect(intent.destination, 303);
       } catch {
+        if (intent.reauthenticationIdentityId) return c.redirect(failedReauthentication, 303);
         return c.text('The provider response could not be verified. Return to sign in and try again.', 400);
       }
     });

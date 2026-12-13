@@ -3,8 +3,17 @@ import { readdir, readFile } from 'node:fs/promises';
 import { resolve, relative } from 'node:path';
 import { loadContracts } from '../../packages/contracts/src/approved.ts';
 
+export const isChamberAdmissionReference = ({ file }: { file: string }) => file.startsWith('docs/split-mockups/founding-chamber-admissions/');
+export const isFoundingLongDraftReference = ({ file }: { file: string }) => file.startsWith('docs/split-mockups/founding-draft-handoff/setup/long-bylaws/');
+export const isFoundingHandoffReference = ({ file }: { file: string }) => file.startsWith('docs/split-mockups/founding-draft-handoff/') && !isFoundingLongDraftReference({ file });
 export const isFoundingReference = ({ file }: { file: string }) => file.startsWith('docs/split-mockups/phase-3/');
+export const isFoundingRedesignReference = ({ file }: { file: string }) => file.startsWith('docs/split-mockups/founding-redesign/');
 export const isProjectReference = ({ file }: { file: string }) => file.startsWith('docs/project-integration-mockups/');
+
+function isHistoricalFoundingEditor(file: string) {
+  return file.startsWith('docs/split-mockups/phase-3/setup/') &&
+    !/\/(?:welcome|verification|claim|claim-expired|claimed-elsewhere|unavailable|configured)(?:-mobile)?\.png$/.test(file);
+}
 
 export async function readCatalog() {
   const text = await readFile('docs/design-index.md', 'utf8');
@@ -33,14 +42,15 @@ export async function readCatalog() {
     for (const screen of page.screens) Object.assign(screen, await readReference(screen.file));
   }
   const indexed = new Set(pages.flatMap(({ screens }) => screens.map(({ file }: { file: string }) => file)));
-  const roots = ['docs/mockups', 'docs/split-mockups/phase-2', 'docs/split-mockups/phase-3', 'docs/split-mockups/phase-6', 'docs/project-integration-mockups'];
+  const roots = ['docs/mockups', 'docs/split-mockups/phase-2', 'docs/split-mockups/phase-3', 'docs/split-mockups/founding-redesign',
+    'docs/split-mockups/phase-6', 'docs/project-integration-mockups'];
   const unindexed = (await Promise.all(roots.map(async (root) => {
     const files = await readdir(root, { recursive: true }).catch(error => {
       if (error.code === 'ENOENT' && root.endsWith('/phase-2')) return [];
       throw error;
     });
     return files.filter(file => file.endsWith('.png') && !file.startsWith('archive/') && !file.startsWith('assets/'))
-      .map(file => root + '/' + file).filter(file => !indexed.has(file));
+      .map(file => root + '/' + file).filter(file => !isHistoricalFoundingEditor(file) && !indexed.has(file));
   }))).flat();
   if (unindexed.length) throw new Error('Active mockups are missing from the design index: ' + unindexed.join(', '));
   return pages;

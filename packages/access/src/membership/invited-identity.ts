@@ -10,6 +10,12 @@ import type { Executor } from './records.ts';
 type Link = { id: string; participantId: string };
 type AddressedProof = IdentityProof & { name?: unknown };
 
+export async function saveBundledVerifiedAddress(db: Executor, identityId: string, workspaceId: string, email: string) {
+  await db.query(`INSERT INTO bundled_verified_addresses (identity_id, workspace_id, email, verified_at)
+    VALUES ($1,$2,$3,now()) ON CONFLICT (identity_id) DO UPDATE SET email = EXCLUDED.email, verified_at = EXCLUDED.verified_at
+    WHERE bundled_verified_addresses.workspace_id = EXCLUDED.workspace_id`, [identityId, workspaceId, email.toLowerCase()]);
+}
+
 export async function verifiedInvitationAddress(db: Executor, actor: Principal) {
   if (!actor.sessionIdentityId) return undefined;
   const { rows: [address] } = await db.query<{ email: string }>(`SELECT a.email FROM bundled_verified_addresses a
@@ -49,9 +55,7 @@ export async function recordVerifiedInvitationIdentity(pool: Pool, options: {
       [id, participantId, issuer, subject]);
       link = { id, participantId };
     }
-    if (link) await transaction.query(`INSERT INTO bundled_verified_addresses (identity_id, workspace_id, email, verified_at)
-      VALUES ($1,$2,$3,now()) ON CONFLICT (identity_id) DO UPDATE SET email = EXCLUDED.email, verified_at = EXCLUDED.verified_at
-      WHERE bundled_verified_addresses.workspace_id = EXCLUDED.workspace_id`, [link.id, workspaceId, email]);
+    if (link) await saveBundledVerifiedAddress(transaction, link.id, workspaceId, email);
     return link;
   });
 }

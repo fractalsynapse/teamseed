@@ -1,19 +1,40 @@
 ---
 import PageFrame from '../../../../packages/ui/src/PageFrame.astro';
 import { FoundingSetup } from '../../../../packages/ui/src/founding/Setup.tsx';
+import FoundingSetupHelp from '../../../../packages/ui/src/founding/FoundingSetupHelp.astro';
+import FoundingVotingHelp from '../../../../packages/ui/src/founding/FoundingVotingHelp.astro';
 import type { SetupState } from '../../../../packages/founding/src/model.ts';
 import logo from '../../../../packages/ui/src/assets/teamseed-logo.png';
 import { apiEndpoint, fetchOperation } from '../api-client.ts';
 import '../../../../packages/ui/src/founding/setup.css';
+import '../../../../packages/ui/src/founding/admissions.css';
+import '../../../../packages/ui/src/founding/draft-flow.css';
+import '../../../../packages/ui/src/founding/redesign.css';
+import { mcpPath } from '../../../../packages/contracts/src/approved.ts';
+import '../../../../packages/ui/src/work/context-help.css';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const reply = await fetchOperation(Astro.request, 'getInstallationSetup').catch(() => null);
 const initial = reply?.ok ? await reply.json() as SetupState : null;
-const endpoints = { claim: apiEndpoint('claimInstallationSetup'), save: apiEndpoint('saveInstallationSetup'),
-  complete: apiEndpoint('completeInstallationSetup') };
+const invitations = initial?.state === 'completed' ? await fetchOperation(Astro.request, 'listInvitationChambers').catch(() => null) : null;
+const canInvite = Boolean(invitations?.ok && (await invitations.json()).items.length);
+const endpoints = { state: apiEndpoint('getInstallationSetup'), history: apiEndpoint('listFoundingDocumentDrafts'),
+  exact: apiEndpoint('getFoundingDocumentDraft'), comparison: apiEndpoint('compareFoundingDocumentDrafts'),
+  handoff: apiEndpoint('getFoundingDraftHandoff'), authorize: apiEndpoint('createFoundingDraftGrant'), revoke: apiEndpoint('revokeFoundingDraftGrant'),
+  suggest: apiEndpoint('submitFoundingDraftSuggestion'), mcp: mcpPath, claim: apiEndpoint('claimInstallationSetup'), save: apiEndpoint('saveInstallationSetup'),
+  complete: apiEndpoint('completeInstallationSetup'), importBook: apiEndpoint('previewFoundingBylawsImport'),
+  configuration: apiEndpoint('getFoundingVotingConfiguration'), evaluate: apiEndpoint('evaluateFoundingVotingConfiguration') };
 ---
 <PageFrame title="Set up Teamseed">
-  <header class="setup-header"><a href="/setup" class="setup-brand"><img src={logo.src} alt="" />Teamseed</a><span>Setup</span></header>
-  <FoundingSetup client:load {initial} {endpoints} verification={Astro.url.searchParams.get('verification') === 'required'}
-    requested={Astro.url.searchParams.get('step') ?? undefined} />
+  <FoundingSetup client:load {initial} {endpoints} {canInvite} verification={Astro.url.searchParams.get('verification') === 'required'}
+    query={Astro.url.search} logo={logo.src} requested={Astro.url.searchParams.get('step') ?? undefined}>
+    <FoundingSetupHelp slot="entry-help" topic="entry" />
+    <FoundingSetupHelp slot="claim-help" topic="claim" />
+    <FoundingSetupHelp slot="purpose-help" topic="purpose" />
+    <FoundingSetupHelp slot="bylaws-help" topic="bylaws" />
+    <FoundingSetupHelp slot="chambers-help" topic="chambers" />
+    <FoundingVotingHelp />
+    <FoundingSetupHelp slot="review-help" topic="review" />
+    <FoundingSetupHelp slot="receipt-help" topic="receipt" />
+  </FoundingSetup>
 </PageFrame>

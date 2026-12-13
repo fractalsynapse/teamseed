@@ -14,7 +14,7 @@ import { projectBook, projectEdition, projectRelationships } from './projection.
 import { readableDraftReview } from './draft-review.ts';
 
 export const knowledgePlugin = {
-  inject: ['teamseedOperations', 'teamseedPool', 'teamseedAuthorizeDraftReview', 'teamseedInstallation'],
+  inject: ['teamseedOperations', 'teamseedPool', 'teamseedAuthorizeDraftReview', 'teamseedReadDraftProposalHandoff', 'teamseedInstallation'],
   async apply(ctx: Context, config: LocalConfig) {
     const operations = ctx.teamseedOperations;
     const pool = ctx.teamseedPool;
@@ -60,14 +60,17 @@ export const knowledgePlugin = {
       if (!principal) throw unavailableRecord();
       return compareEditions(pool, principal, String(path.documentId), String(path.versionId), typeof query.baseVersionId === 'string' ? query.baseVersionId : undefined);
     }));
-    ctx.effect(() => operations.register('getDocumentVersion', async ({ path }, principal) => {
+    ctx.effect(() => operations.register('getDocumentVersion', async ({ path }, principal, channel) => {
       if (!principal) throw unavailableRecord();
       const snapshot = await readBooks(pool, principal, visualReferenceTime() ?? new Date());
       const book = snapshot.book(String(path.documentId));
       const edition = snapshot.exact(book.id, String(path.versionId));
       if (!edition) throw unavailableRecord();
       const draftReviewContext = await readableDraftReview(pool, principal, edition, ctx.teamseedAuthorizeDraftReview);
-      return { ...projectEdition(snapshot, book, edition), ...(draftReviewContext && { draftReviewContext }) };
+      const draftProposalHandoff = channel === 'api'
+        ? await ctx.teamseedReadDraftProposalHandoff(pool, principal, snapshot, book, edition) : undefined;
+      return { ...projectEdition(snapshot, book, edition), ...(draftReviewContext && { draftReviewContext }),
+        ...(draftProposalHandoff && { draftProposalHandoff }) };
     }));
     ctx.effect(() => operations.register('getDocument', async ({ path, query }, principal) => {
       if (!principal) throw unavailableRecord();

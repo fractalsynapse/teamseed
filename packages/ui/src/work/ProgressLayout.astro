@@ -11,13 +11,14 @@ interface Props {
   editorial?: boolean;
   layout?: 'collection' | 'project' | 'strategy';
   review?: boolean;
+  mainClass?: string;
 }
-const { title, displayName, capabilities, section, editorial = Boolean(section), layout, review } = Astro.props;
+const { title, displayName, capabilities, section, editorial = Boolean(section), layout, review, mainClass } = Astro.props;
 const collection = layout === 'collection';
 const project = layout === 'project';
 const strategy = layout === 'strategy';
 ---
-<WorkspaceLayout {title} {displayName} {capabilities}>
+<WorkspaceLayout {title} {displayName} {capabilities} {mainClass}>
   <div class:list={['progress-page', {
     'progress-directory': editorial,
     'progress-collection': collection,

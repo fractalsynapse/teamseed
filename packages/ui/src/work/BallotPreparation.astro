@@ -1,6 +1,7 @@
 ---
 import type { previewBallot } from '../../../governance/src/ballot-preparation.ts';
 import type { getProposal } from '../../../governance/src/proposal-records.ts';
+import AmendmentConsent from './AmendmentConsent.astro';
 import ElectorateSummary from './ElectorateSummary.astro';
 import { ScheduleBallot } from './ScheduleBallot.tsx';
 import { approvalLabel, thresholdLabel } from './voting-labels.ts';
@@ -32,12 +33,15 @@ const quorum = aggregation?.method === 'weighted_class_share' && aggregation.req
           {baseVersion && baseVersion.path !== preview.policy.path && <div><dt>{baseVersion.status === 'in_force' ? 'Base in force' : 'Governing base'}</dt><dd><a href={baseVersion.path}>{baseVersion.title} · v{baseVersion.number}</a></dd></div>}
           <div><dt>{baseVersion?.path === preview.policy.path ? 'Governing base and voting policy in force' : 'Voting policy in force'}</dt>
             <dd><a href={preview.policy.path}>{preview.policy.title}{policyNumber && ` · v${policyNumber}`}</a></dd></div>
-          <div><dt>Decision rule</dt><dd>{approval} and {quorum}</dd></div>
+          <div><dt>Decision rule</dt><dd>{preview.amendmentConsent ? 'Approval and quorum in every required amendment chamber' : `${approval} and ${quorum}`}</dd></div>
         </dl>
         {preview.mode === 'binding' && <p><strong>Binding ballot</strong> · An adopted result applies the candidate at the policy’s effective time.</p>}
         <a class="proposal-and-arguments" href={detail.proposal.path}>Review proposal and arguments <span aria-hidden="true">→</span></a>
       </section>
-      <ElectorateSummary electorate={preview.electorate} multiClass={preview.policy.rules.multiClass} />
+      {preview.amendmentConsent && <AmendmentConsent consent={preview.amendmentConsent} labels={preview.electorate.classes.map(item =>
+        ({ class: item.class, name: item.chamberName ?? item.class }))} />}
+      <ElectorateSummary electorate={preview.electorate} multiClass={preview.amendmentConsent
+        ? preview.policy.rules.bylawAmendment!.multiClass : preview.policy.rules.multiClass} />
     </div>
   </div>
 </> : <p role="alert">{failure ?? 'This ballot preview is unavailable.'}</p>}

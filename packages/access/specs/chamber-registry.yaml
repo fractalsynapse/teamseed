@@ -56,3 +56,10 @@ invariants:
   - Existing Fractal Synapse class keys, holder IDs, verified sources, and exact addresses are retained.
   - A verified affiliation cannot grant voting authority or satisfy a proof owned by another source.
   - Recorded admission evidence is scoped to an existing pending holding and authorizes only the attested outcome.
+
+admissions:
+  source: ../../../docs/openapi.yaml
+  settings: [getManagedChamber, updateChamber, saveChamberAdmissionHolder]
+  reporting: [recordChamberEligibility]
+  evidence: Exact bylaw edition and section, verified holder mapping, and immutable source revision receipt.
+  authority: Match the current assigned reviewers or a provisioned integration for the exact chamber.

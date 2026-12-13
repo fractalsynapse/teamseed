@@ -1,6 +1,8 @@
 ---
 import ProposalLayout from '../../../packages/ui/src/work/ProposalLayout.astro';
 import ProposalHeader from '../../../packages/ui/src/work/ProposalHeader.astro';
+import GovernanceHelp from '../../../packages/ui/src/work/GovernanceHelp.astro';
+import RecordPanel from '../../../packages/ui/src/work/RecordPanel.astro';
 import EditionBody from '../../../packages/ui/src/work/EditionBody.astro';
 import EditionChanges from '../../../packages/ui/src/work/EditionChanges.astro';
 import ArgumentDiscussion from '../../../packages/ui/src/work/ArgumentDiscussion.astro';
@@ -27,6 +29,7 @@ import { activeChamberClasses } from '../../../packages/access/src/membership/re
 import { apiEndpoint } from './api-client.ts';
 import type { proposalEntry } from './proposal-client.ts';
 import { loadStrategyMeasures } from './progress-client.ts';
+import '../../../packages/ui/src/work/page-styles/proposal-record.css';
 
 type Entry = Extract<Awaited<ReturnType<typeof proposalEntry>>, { detail: object }>;
 interface Props { entry: Entry }
@@ -104,11 +107,13 @@ const headerStatus = displaced ? { label: 'Candidate changed', stage: 'displaced
   : reviewReturned ? { label: 'Changes requested', stage: 'returned' }
   : { label: provenance && proposal.state === 'draft' ? 'Private draft' : proposalStates[proposal.state], stage: proposal.state };
 ---
-<ProposalLayout title={title} displayName={account.displayName} capabilities={account.capabilities} section="proposals">
+<ProposalLayout mainClass="proposal-record" title={title} displayName={account.displayName} capabilities={account.capabilities} section="proposals">
   <ProposalHeader slot="header" {title} caption={review ? reviewCaption : readingCaption}
     closeDate={!review && proposal.state === 'voting' && !earlierDiscussion ? proposal.closesAt : undefined}
     back={{ path: workPath, label: 'Proposals' }} status={headerStatus}
-    action={!displaced && !earlierDiscussion && ballotPath ? { path: ballotPath, label: 'Review ballot', arrow: !review } : undefined} />
+    action={!displaced && !earlierDiscussion && ballotPath ? { path: ballotPath, label: 'Review ballot', arrow: !review } : undefined}>
+    <Fragment slot="help">{review && !displaced && !entry.historyView && <GovernanceHelp topic="review" />}</Fragment>
+  </ProposalHeader>
   <div class="proposal-detail proposal-reading">
     {entry.historyView ? <CandidateHistory history={entry.history} activeId={candidateVersion.id} path={entry.historyPath} {cursor} returnPath={path} />
       : displaced ? <>
@@ -117,15 +122,14 @@ const headerStatus = displaced ? { label: 'Candidate changed', stage: 'displaced
         path={proposal.reviewPath} action={`Review current candidate v${candidateVersion.number}`}>
         <p>The proposal has moved to v{candidateVersion.number}. Open the current candidate to take action.</p>
       </ParticipationPriority>
-      <section class="proposal-panel" aria-label="Proposal versions">
-        <h2>Proposal versions</h2>
+      <RecordPanel title="Proposal versions">
         <dl class="record-facts displaced-editions">
           <div><dt>From this link</dt><dd>{entry.earlierCandidate ? <a href={entry.earlierCandidate.path}>Read earlier candidate v{entry.earlierCandidate.number}</a>
             : 'Edition unavailable'}</dd></div>
           <div><dt>Current review</dt><dd><a href={proposal.reviewPath}>Candidate v{candidateVersion.number} · {proposalStates[proposal.state]}</a></dd></div>
         </dl>
         <a class="candidate-history-link" href={entry.historyPath}>Candidate history</a>
-      </section>
+      </RecordPanel>
     </> : <>
       {entry.hasDiscussion && <nav class="proposal-views proposal-modes" aria-label="Proposal views">
         <a href={path} aria-current={!argumentsView ? 'page' : undefined}>Proposal overview</a>
@@ -165,11 +169,11 @@ const headerStatus = displaced ? { label: 'Candidate changed', stage: 'displaced
         path={canPrepareBallot ? `${proposal.reviewPath}&tab=ballot` : discussionPath} action={canPrepareBallot ? 'Prepare ballot' : 'Read arguments'}>
         <p>{canPrepareBallot ? 'Review the candidate and set the voting window when it is ready.' : 'Read the candidate and the arguments for and against it.'}</p>
       </ParticipationPriority>}
-      {reviewReturned && <section class="proposal-panel review-banner" aria-label="Changes requested">
+      {reviewReturned && <section class="proposal-panel proposal-review-notice" aria-label="Changes requested">
         <div><h2>Changes requested</h2><p>Review paused on candidate v{candidateVersion.number}. Edit a new version to respond.</p></div>
         {actions.includes('replaceProposalCandidate') && <a class="primary-action editorial-button" href={editPath}>Edit candidate <span aria-hidden="true">→</span></a>}
       </section>}
-      {review && returnedVersion && proposal.state === 'in_review' && <section class="proposal-panel review-banner" aria-label="Resubmitted candidate">
+      {review && returnedVersion && proposal.state === 'in_review' && <section class="proposal-panel proposal-review-notice" aria-label="Resubmitted candidate">
         <div><h2>Version {candidateVersion.number} is ready for review</h2>
           <p>{proposal.rationale}</p></div>
         <a href={returnedNote ? '#previous-review-note' : returnedVersion.path}>
@@ -193,35 +197,33 @@ const headerStatus = displaced ? { label: 'Candidate changed', stage: 'displaced
         </div>
         <a class="secondary-action editorial-button" href={currentDiscussionPath}>Return to candidate v{candidateVersion.number} <span aria-hidden="true">→</span></a>
       </section>}
-      {summarizeDeliberation ? <section class="proposal-panel" aria-label="Candidate for review">
-        <h2>Candidate for review</h2>
+      {summarizeDeliberation ? <RecordPanel title="Candidate for review">
         <CandidateSummary edition={candidateVersion} changes={reviewChanges} omitZero />
         <div class="candidate-evidence">
           <a href={proposal.path}>{reviewChanges.length ? `Review ${reviewChanges.length === 1 ? 'the section change' : `all ${reviewChanges.length} section changes`}` : 'Review section changes'}</a>
           <a href={discussionPath}>Read arguments for and against</a>
         </div>
-      </section> : !argumentsView && <section class="proposal-panel candidate-view-panel"
-        aria-label={full ? 'Full candidate document' : 'Review changes'}>
-        <h2>{full ? candidateVersion.title : 'Review changes'}</h2>
+      </RecordPanel> : !argumentsView && <RecordPanel class="candidate-view-panel"
+        label={full ? 'Full candidate document' : 'Review changes'} title={full ? candidateVersion.title : 'Review changes'}>
         {full ? <>
           <p>{review ? 'Candidate' : 'Proposed'} · Version {candidateVersion.number}</p>
           <CandidateViewNav {...candidateNav} historyPath={entry.historyPath} />
           <EditionBody edition={candidateVersion} sectionNumbers="inline" editorial omitTargets discussionPath={composition?.next} />
-          {composition && baseVersion && <details><summary>Read and select from governing base v{baseVersion.number}</summary>
+          {composition && baseVersion && <details class="governing-base-reader"><summary>Read and select from governing base v{baseVersion.number}</summary>
             <EditionBody edition={baseVersion} {measures} idPrefix="governing-" discussionPath={composition.next} />
           </details>}
         </> : <EditionChanges base={comparisonBase} candidate={candidateVersion} proposal previousCandidate={candidateNav.previous} {measures} targetsWithinSections>
           <CandidateViewNav slot="controls" {...candidateNav} historyPath={entry.historyPath} />
         </EditionChanges>}
-      </section>}
+      </RecordPanel>}
       {review && actions.includes('sendProposalForReview') && !(reviewReturned && actions.includes('replaceProposalCandidate')) &&
-        <section class:list={['proposal-panel', { 'agent-review-handoff': provenance }]} aria-label="Send this candidate for review">
+        <RecordPanel class={provenance ? 'proposal-submission agent-review-handoff' : 'proposal-submission'} label="Send this candidate for review">
         <h2>{provenance ? 'Human handoff' : `Send v${candidateVersion.number} for review`}</h2>
         {provenance && <p>This sends the exact saved candidate to an authorized reviewer.</p>}
         <RecordCommand client:load editorial endpoint={endpoint('sendProposalForReview')} {csrf} input={transition} next={proposal.reviewPath}
           actions={[{ label: provenance ? `Send v${candidateVersion.number} for review` : 'Send for review' }]}
           cancel={provenance && !reviewReturned && actions.includes('replaceProposalCandidate') ? { label: 'Edit a new candidate', path: editPath } : undefined} />
-      </section>}
+      </RecordPanel>}
       {review && !reviewReturned && <ProposalReviewNotes {...reviewNotes} />}
       {review && (provenance || returnedVersion) && actions.includes('openDeliberation') && <ProposalReviewActions {...reviewControls} nameVersion resubmission={Boolean(returnedVersion)} />}
       {argumentsView && composition && <ArgumentComposePanel client:load editions={handoffEditions} {composition} {fullPath}
@@ -240,82 +242,3 @@ const headerStatus = displaced ? { label: 'Candidate changed', stage: 'displaced
     </>}
   </div>
 </ProposalLayout>
-
-<style>
-  .proposal-detail :global(.proposal-panel > h2), .proposal-detail :global(.proposal-panel > header > h2) {
-    font-size: clamp(1.35rem, 2.1vw, 1.875rem); letter-spacing: -.025em;
-  }
-  .proposal-modes a { border: 1px solid var(--divider); border-radius: 6px; background: var(--surface); font-weight: 650; }
-  .proposal-modes a[aria-current] { background: var(--primary); color: var(--on-primary); text-decoration: none; }
-  .proposal-reading { display: grid; gap: 15px; }
-  .proposal-reading :global(.proposal-panel) { margin: 0; }
-  .proposal-reading :global(.proposal-panel:not(.discussion-notice)) { padding: 20px 22px; border-radius: 9px; }
-  .proposal-reading :global(.proposal-panel > h2), .proposal-reading :global(.proposal-panel > header > h2) {
-    font-size: clamp(23px, 2.15vw, 31px); font-weight: 650; letter-spacing: -.038em;
-  }
-  .proposal-reading :global(.proposal-panel > h2 + p) { margin: 6px 0 13px; font-size: 14px; line-height: inherit; }
-  .proposal-reading :global(.candidate-view-panel > h2 + p) { font-size: inherit; }
-  .proposal-reading :global(.argument-entry) { width: min(100%, 740px); }
-  .proposal-reading:has(:global(.argument-entry)) :global(:is(.argument-composers, [data-argument-compose-footer])) { display: none; }
-  .proposal-reading :global(.argument-entry header) { margin-bottom: 13px; }
-  .proposal-reading :global(.argument-entry h2) { font-size: clamp(23px, 2.15vw, 31px); font-weight: 650; letter-spacing: -.038em; }
-  .proposal-reading :global(.argument-entry h2:focus) { outline: none; }
-  .proposal-reading :global(.argument-entry header p) { margin: 6px 0 0; color: var(--secondary); }
-  .proposal-reading :global(.argument-entry blockquote) {
-    padding: 8px 13px; margin: 21px 0; background: var(--subtle); border-inline-start: 3px solid var(--focus);
-  }
-  .proposal-reading :global(.argument-entry blockquote footer) { margin-top: 3px; color: var(--secondary); font-size: 13px; }
-  .proposal-reading :global(.argument-entry form) { gap: 13px; }
-  .proposal-reading :global(.argument-entry label) { gap: 5px; font-size: 14px; font-weight: 670; }
-  .proposal-reading :global(.argument-entry .argument-evidence) { display: grid; gap: 5px; }
-  .proposal-reading :global(.argument-entry form :is(input, select, textarea)) { padding: 9px 10px; font-size: 15px; }
-  .proposal-reading :global(.argument-entry label textarea) { resize: vertical; }
-  .proposal-reading :global(.argument-entry .command-actions) { gap: 6px 14px; }
-  .proposal-reading :global(.argument-entry button.primary-action) { border: 1px solid var(--primary); font-size: 14px; font-weight: 700; line-height: 1.45; }
-  .proposal-reading :global(.argument-entry .cancel-argument) {
-    display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: transparent;
-    color: var(--link); font: inherit; font-size: 14px; font-weight: 650; text-decoration: underline; text-underline-offset: 4px; cursor: pointer;
-  }
-  .proposal-reading :global(:not(.candidate-summary) > .section-change-summary strong) { color: inherit; font-weight: inherit; }
-  .proposal-reading .proposal-modes { align-items: center; gap: 5px 15px; margin: 0; }
-  .proposal-reading .proposal-modes a { padding: 7px 15px; border-radius: 5px; font-weight: 670; text-underline-offset: 4px; }
-  .proposal-reading .proposal-rationale { margin: 0; padding: 1px 3px; }
-  .proposal-reading .proposal-rationale strong { color: var(--text); }
-  .proposal-intro:has(.review-context) { display: grid; gap: 3px; }
-  .review-context { margin: 0; padding-inline: 3px; font-size: 14px; }
-  .proposal-reading .argument-comparison { margin: 0; gap: 4px; }
-  .argument-comparison a { padding-inline: 12px; font-size: 14px; font-weight: 670; text-underline-offset: 4px; }
-  .argument-comparison [aria-current] { text-decoration: none; }
-  .candidate-comparison a:not([aria-current]) { color: var(--secondary); }
-  .proposal-mobile-action { display: none; }
-  .review-banner { background: var(--positive-tint); }
-  .candidate-evidence { display: flex; flex-wrap: wrap; gap: 0 16px; margin-top: 8px; }
-  .candidate-evidence a { display: inline-flex; min-height: 44px; align-items: center; font-size: 14px; font-weight: 650; text-underline-offset: 4px; }
-  .review-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
-  .proposal-reading .review-banner { padding: 17px 21px; border: 0; border-radius: 6px; }
-  .review-banner h2 { margin: 0; font-size: clamp(22px, 2vw, 28px); font-weight: 650; letter-spacing: -.038em; }
-  .review-banner p { margin: 6px 0 0; }
-  .review-banner > a:not(.editorial-button) { display: inline-flex; align-items: center; min-height: 20px; font-size: 14px; font-weight: 650; text-underline-offset: 4px; }
-  .displaced-editions { margin-top: 13px; }
-  .displaced-editions a, .candidate-history-link { font-size: 14px; font-weight: 650; text-underline-offset: 4px; }
-  .displaced-editions a, .candidate-history-link, .draft-provenance a, .provenance-rationale + a { display: inline-flex; align-items: center; }
-  .candidate-history-link { min-height: 44px; }
-  details { margin-top: 14px; }
-  summary { color: var(--link); font-weight: 650; cursor: pointer; margin-bottom: 12px; }
-  .proposal-panel :global(.record-command) { max-width: 640px; margin-top: 14px; }
-  .proposal-reading .agent-review-handoff > p { margin: 21px 0 0; }
-  .proposal-reading .agent-review-handoff :global(.record-command) { margin-top: 21px; }
-  .agent-review-handoff :global(.record-command .command-actions) { gap: 6px 14px; }
-  .agent-review-handoff :global(.command-cancel) { font-size: 14px; font-weight: 650; text-underline-offset: 4px; }
-  .agent-review-handoff :global(.record-command button.editorial-button) { border: 1px solid var(--primary); font-size: 14px; font-weight: 700; line-height: 1.45; }
-  .available-discussion { background: var(--positive-tint); }
-  .draft-provenance { margin-top: 13px; }
-  .draft-provenance dd { overflow-wrap: anywhere; }
-  .draft-provenance a, .provenance-rationale + a { font-size: 14px; font-weight: 650; text-underline-offset: 4px; }
-  .provenance-rationale { margin: 12px 0 0; padding: 1px 3px; }
-  @media (max-width: 760px) {
-    .proposal-reading :global(.proposal-panel:not(.discussion-notice)) { padding: 16px 15px; }
-    .proposal-reading .review-banner { padding: 15px; }
-    .proposal-mobile-action { display: block; }
-  }
-</style>

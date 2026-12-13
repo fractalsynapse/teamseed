@@ -1,3 +1,4 @@
+import { amendmentVotingRules } from '../../../contracts/src/voting-rules.ts';
 import { useState, type FormEvent } from 'react';
 import type { getBallot } from '../../../governance/src/ballot-detail.ts';
 import type { Choice, getVoteReceipt } from '../../../governance/src/ballot-participation.ts';
@@ -32,17 +33,18 @@ export function ReceiptFacts({ receipt, link, capacity, candidate, mode, candida
 export function BallotVote({ detail, endpoint, csrf, receipts, focused }: {
   detail: Detail; endpoint: string; csrf: string; receipts: Receipt[]; focused?: boolean;
 }) {
+  const rules = detail.amendmentConsent ? amendmentVotingRules(detail.policy.rules, detail.amendmentConsent) : detail.policy.rules;
   const eligible = detail.slots.filter(({ state }) => state === 'eligible');
-  const available = detail.policy.rules.chambers.flatMap((chamber) => eligible.filter((slot) => slot.class === chamber.class));
+  const available = rules.chambers.flatMap((chamber) => eligible.filter((slot) => slot.class === chamber.class));
   const [capacity, setCapacity] = useState(available.length === 1 ? available[0].id : '');
   const [choice, setChoice] = useState<Choice>();
   const [saved, setSaved] = useState<Receipt[]>([]);
   const confirmed = [...receipts, ...saved];
   const { submit, busy, error } = useBrowserOperation(csrf);
   const active = available.filter(({ id, class: chamber }) => !saved.some((receipt) => id === receipt.participationId
-    || detail.policy.rules.multiClass === 'one_slot_total'
+    || rules.multiClass === 'one_slot_total'
     || available.find((slot) => slot.id === receipt.participationId)?.class === chamber));
-  const aggregation = detail.policy.rules.aggregation;
+  const aggregation = rules.aggregation;
   const singleCapacity = active.length === 1 && !saved.length;
   const shares = aggregation.method === 'weighted_class_share' ? aggregation.classWeights : [];
   const total = shares.reduce((sum, entry) => sum + Number(entry.weight), 0);
@@ -67,7 +69,7 @@ export function BallotVote({ detail, endpoint, csrf, receipts, focused }: {
     {active.length > 0 ? <form className="record-command" onSubmit={cast}>
       <fieldset className={singleCapacity ? 'single-capacity' : undefined}>
         <legend>{active.length === 1 ? 'Your voting capacity' : 'Choose your chamber'}</legend>
-        {active.length > 1 && <p className="capacity-instructions">{detail.policy.rules.multiClass === 'one_slot_total'
+        {active.length > 1 && <p className="capacity-instructions">{rules.multiClass === 'one_slot_total'
           ? 'You have one vote on this ballot. Choose the capacity you want to use.'
           : 'Choose an eligible capacity to cast a vote in that chamber.'}</p>}
         <div className="capacity-options">{active.map((slot) => {

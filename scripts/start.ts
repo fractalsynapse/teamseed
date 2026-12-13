@@ -20,6 +20,8 @@ import { governancePlugin } from '../packages/governance/src/plugin.ts';
 import { foundingPlugin } from '../packages/founding/src/plugin.ts';
 import { authorizeDraftReview } from '../packages/governance/src/draft-review.ts';
 import type { AuthorizeDraftReview } from '../packages/knowledge/src/draft-review.ts';
+import { readDraftProposalHandoff } from '../packages/governance/src/draft-proposal-handoff.ts';
+import type { ReadDraftProposalHandoff } from '../packages/knowledge/src/draft-handoff.ts';
 import { readLocalConfig, type LocalConfig } from '../packages/runtime/src/local-config.ts';
 import { loadInstallation, type Installation } from '../packages/runtime/src/installation.ts';
 import { workspacePlugin } from '../packages/workspace/src/plugin.ts';
@@ -36,6 +38,7 @@ declare module 'cordis' {
     teamseedOperations: Operations;
     teamseedPrincipals: SandboxPrincipals;
     teamseedAuthorizeDraftReview: AuthorizeDraftReview;
+    teamseedReadDraftProposalHandoff: ReadDraftProposalHandoff;
     teamseedInstallation: Installation;
   }
 }
@@ -60,6 +63,7 @@ const localServices = {
     ctx.provide('teamseedPool', pool);
     ctx.provide('teamseedOperations', createOperations(loadContracts()));
     ctx.provide('teamseedAuthorizeDraftReview', authorizeDraftReview);
+    ctx.provide('teamseedReadDraftProposalHandoff', readDraftProposalHandoff);
     ctx.provide('teamseedInstallation', installation);
     ctx.provide('teamseedPrincipals', createSandboxPrincipals(config, identity, createBrowserSessions(pool), installation.workspaceId, pool));
     ctx.effect(() => mounts.register('/readyz', async (request) => {

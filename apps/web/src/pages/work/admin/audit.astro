@@ -7,6 +7,7 @@ import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
 import type { listAuditEvents } from '../../../../../../packages/governance/src/argument-audit.ts';
 import { fetchOperation } from '../../../api-client.ts';
 import { workspaceEntry } from '../../../workspace-entry.ts';
+import '../../../../../../packages/ui/src/work/page-styles/audit-directory.css';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const entry = await workspaceEntry(Astro.request, Astro.url);
@@ -34,7 +35,7 @@ const caption = mode === 'moderation' ? 'Moderation record' : mode === 'handoff'
   : 'Review recorded actions and follow them to their source records.';
 const path = sitePath('admin-audit');
 ---
-<WorkspaceLayout title="Audit" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
+<WorkspaceLayout mainClass="audit-directory" title="Audit" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
   <a class="book-back" href={sitePath('administration')}>← Administration</a>
   <h1 class="book-heading">Audit</h1>
   <p class="book-context">{caption}</p>
@@ -43,7 +44,3 @@ const path = sitePath('admin-audit');
     <CollectionPager {path} {cursor} {filter} {nextCursor} label="Audit pages" appearance="governance" />
   </div>
 </WorkspaceLayout>
-
-<style>
-  .audit-content { display: grid; gap: 15px; }
-</style>

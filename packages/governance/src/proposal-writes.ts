@@ -7,9 +7,11 @@ import { commitIntent } from '../../runtime/src/idempotency.ts';
 import { appendWorkEvent } from '../../runtime/src/work-events.ts';
 import { proposalDiscussionPath } from '../../contracts/src/site.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
-import { canReadProposal, canWriteProposal, isProposalAuthor, projectProposal, proposalById, type ProposalRow } from './proposal-records.ts';
+import { canReadProposal, canWriteProposal, isProposalAuthor, projectProposal, proposalById, proposalReviewPath, type ProposalRow } from './proposal-records.ts';
+import { canHandOffDraft, findCandidateProposal } from './draft-proposal-handoff.ts';
 
-type NewProposal = { documentId: string; baseVersionId: string | null; candidateVersionId: string; title: string; rationale: string };
+type NewProposal = { documentId: string; baseVersionId: string | null; candidateVersionId: string; title: string; rationale: string;
+  reuseCandidateProposal?: boolean };
 type NewCandidate = { expectedCandidateVersionId: string; candidateVersionId: string; baseVersionId?: string | null; rationale: string };
 type Expected = { candidateVersionId: string; expectedRevision: number };
 type Review = { operation: 'sendProposalForReview'; input: Expected } | { operation: 'openDeliberation'; input: Expected }
@@ -62,20 +64,31 @@ async function openCandidateDiscussion(transaction: PoolClient, row: ProposalRow
 export async function createProposal(pool: Pool, actor: Principal, input: NewProposal, key: string) {
   const title = required(input.title, 'Enter a proposal title.');
   const rationale = required(input.rationale, 'Explain why the proposal is needed.');
-  return commitIntent(pool, {
+  const { reuseCandidateProposal, ...candidate } = input;
+  const reuse = reuseCandidateProposal === true;
+  const exactResult = (row: ProposalRow) => ({
+    ...projectProposal(row), reviewPath: proposalReviewPath(row.id, candidate.candidateVersionId),
+  });
+  return commitIntent<ReturnType<typeof projectProposal>>(pool, {
     workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'createProposal', targetId: input.documentId, idempotencyKey: key,
-    normalizedInput: { ...input, title, rationale },
+    normalizedInput: { ...candidate, title, rationale, ...(reuse && { reuseCandidateProposal: true }) },
   }, {
     async authorize(transaction) {
       const { snapshot, book } = await lockBook(transaction, actor, input.documentId);
       if (!canWriteProposal(actor, book, 'proposals:draft')) throw unavailableRecord();
-      const { grant } = candidateAuthority(snapshot, actor, book, input.candidateVersionId);
+      const { edition, grant } = candidateAuthority(snapshot, actor, book, input.candidateVersionId);
+      if (reuse && !canHandOffDraft(actor, book, edition)) throw unavailableRecord();
       await requireActiveGrant(transaction, actor, grant);
     },
     async execute(transaction) {
       const { snapshot, book } = await lockBook(transaction, actor, input.documentId);
-      verifyBase(snapshot, book, input.baseVersionId);
       const { edition, grant } = candidateAuthority(snapshot, actor, book, input.candidateVersionId);
+      if (reuse) {
+        const { proposal, linked } = await findCandidateProposal(transaction, actor, book, edition.id);
+        if (proposal) return exactResult(proposal);
+        if (linked || edition.participant_visible) throw unavailableRecord();
+      }
+      verifyBase(snapshot, book, input.baseVersionId);
       verifyCandidate(edition, input.baseVersionId);
       const id = `proposal_${randomUUID()}`;
       const { rows: [row] } = await transaction.query<ProposalRow>(`INSERT INTO proposals
@@ -89,6 +102,12 @@ export async function createProposal(pool: Pool, actor: Principal, input: NewPro
         ...(grant ? { notice: { topic: 'proposal', title: proposal.title, path: proposal.reviewPath, recipientId: grant.sponsorId } } : {}) });
       return proposal;
     },
+    ...(reuse && { async replay(transaction, result) {
+      const { book } = await lockBook(transaction, actor, input.documentId);
+      const row = await proposalById(transaction, actor.workspaceId, result.id);
+      if (!canReadProposal(actor, book, row)) throw unavailableRecord();
+      return exactResult(row);
+    } }),
   });
 }
 

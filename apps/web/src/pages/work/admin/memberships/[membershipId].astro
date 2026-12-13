@@ -19,6 +19,7 @@ import type { listDecisions } from '../../../../../../../packages/governance/src
 import { visualReferenceTime } from '../../../../../../../packages/runtime/src/visual-reference-time.ts';
 import { workspaceEntry } from '../../../../workspace-entry.ts';
 import { apiEndpoint, fetchOperation } from '../../../../api-client.ts';
+import '../../../../../../../packages/ui/src/work/page-styles/membership-review.css';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const entry = await workspaceEntry(Astro.request, Astro.url);
@@ -34,7 +35,7 @@ const [membershipResponse, representationResponse] = await Promise.all([
 if (!membershipResponse.ok || !representationResponse.ok) return Astro.rewrite('/404');
 const membership: Awaited<ReturnType<typeof getMembershipReview>> = await membershipResponse.json();
 const representations: Awaited<ReturnType<typeof listRepresentations>> = await representationResponse.json();
-const { people = [], relatedHoldings = [], openBallotImpact = [], sourceDecision, admissionMode } = membership.reviewContext;
+const { people = [], relatedHoldings = [], openBallotImpact = [], sourceDecision, admissionMode, admissionBylaw } = membership.reviewContext;
 const representationById = new Map(representations.items.map((record) => [record.id, record]));
 const capacityLabel = { authorized_representative: 'Authorized representative', affiliation_only: 'Verified affiliation only',
   former_representative: 'Representation revoked' };
@@ -114,7 +115,7 @@ const focusedReview = managed && pending && admissionMode === 'administrator_rev
 const reviewReason = [{ name: 'reason', label: 'Reason for the record', kind: 'textarea' as const, rows: decline || revoke ? 2 : 3 },
   { name: 'memberSummary', label: 'Explanation for the member (optional)', kind: 'textarea' as const, rows: 2, required: false }];
 ---
-<WorkspaceLayout title={title} displayName={account.displayName} capabilities={account.capabilities}>
+<WorkspaceLayout mainClass="membership-review" title={title} displayName={account.displayName} capabilities={account.capabilities}>
   {focusedReview ? <ManagedMembershipReview {...focusedReview} holding={membership} name={title} chamber={classLabel}
     {csrf} {path} returnPath={representationPath}>
     <Fragment slot="recorded-evidence">{governingEvidence ? <>
@@ -188,6 +189,7 @@ const reviewReason = [{ name: 'reason', label: 'Reason for the record', kind: 't
         {membership.pendingSince && <div><dt>Pending since</dt><dd><time datetime={membership.pendingSince}>{membershipDate(membership.pendingSince)}</time></dd></div>}
         {!showAdmissionEvidence && <div><dt>{!active ? 'Outcome' : investor ? 'Source' : 'Membership source'}</dt>
           <dd>{!active ? membershipStates[membership.state] : investor && sourceDecision ? 'Authorized investor admission' : sourceNames[membership.source]}</dd></div>}
+        {admissionBylaw && <div><dt>Admission authority</dt><dd><a href={admissionBylaw.path}>{admissionBylaw.sectionTitle}</a></dd></div>}
         {sourceDecision && <div><dt>{active || pending ? 'Admission decision' : 'Source decision'}</dt><dd><a href={sourceDecision.path}>
           {active || pending ? 'Read admission decision' : 'Read source decision'}</a></dd></div>}
         {showAdmissionEvidence && sourceDecision && <div><dt>Decision recorded</dt><dd><time datetime={sourceDecision.recordedAt}>{membershipDate(sourceDecision.recordedAt)}</time></dd></div>}
@@ -270,67 +272,3 @@ const reviewReason = [{ name: 'reason', label: 'Reason for the record', kind: 't
   </section>}
   </>}
 </WorkspaceLayout>
-
-<style>
-  .membership-heading, .member-result, .panel header, .panel-footer, .person-actions {
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 13px 20px;
-  }
-  .membership-heading { margin-bottom: 17px; }
-  .membership-heading p { margin: 8px 0 0; color: var(--secondary); font-size: 16px; }
-  .member-state { display: inline-flex; flex: none; align-items: center; min-height: 26px; padding: 3px 8px; border-radius: 4px;
-    background: var(--subtle); color: var(--secondary); font-size: 13px; font-weight: 660; }
-  .member-state.active { color: var(--primary); }
-  .member-state.active, .member-result { background: var(--positive-tint); }
-  .member-state.pending { background: var(--attention-tint); color: var(--attention-text); }
-  .member-result.attention { background: var(--attention-tint); }
-  .member-result { padding: 17px 21px; border-radius: 6px; margin-bottom: 15px; gap: 12px 20px; flex-wrap: nowrap; }
-  .member-result > div { min-width: 0; }
-  .member-result p, .description { color: var(--secondary); margin: 6px 0 0; }
-  .member-result h2, .panel h2 { margin: 0; font-weight: 650; letter-spacing: -.038em; }
-  .member-result h2 { font-size: clamp(22px, 2vw, 28px); }
-  .impacted-ballots { display: flex; flex-wrap: wrap; gap: 5px 13px; margin: 0; padding: 0; list-style: none; }
-  .panel { background: var(--surface); border: 1px solid var(--divider); border-radius: 9px; padding: 20px 22px; }
-  .panel header { align-items: start; flex-wrap: nowrap; }
-  .panel header > div { min-width: 0; }
-  .panel header > .member-state { align-self: center; }
-  .panel h2 { font-size: clamp(23px, 2.15vw, 31px); }
-  .panel + .panel, .membership-review + .panel { margin-top: 15px; }
-  .membership-review.split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; align-items: start; }
-  .membership-review.split .panel + .panel { margin-top: 0; }
-  .panel :global(.record-command) { margin-top: 13px; }
-  .panel :global(form.record-command) { gap: 13px; }
-  .panel :global(form.record-command > label) { gap: 5px; font-size: 14px; font-weight: 670; }
-  .panel :global(form.record-command textarea) { padding: 9px 10px; font-size: 15px; }
-  .panel :global(.command-actions) { gap: 6px 14px; }
-  .panel :global(form.record-command button.editorial-button) { font-family: inherit; font-size: 14px; font-weight: 700; line-height: 1.45; border: 1px solid var(--button-fill, var(--primary)); }
-  .focused:not(:last-child) { margin-bottom: 15px; }
-  .panel :global(.record-facts) { margin-top: 13px; }
-  .panel-footer { justify-content: start; gap: 6px 14px; }
-  .panel ul { list-style: none; padding: 0; margin: 13px 0 0; }
-  .panel li { display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: 6px 12px; border-top: 1px solid var(--divider); padding-block: 10px; }
-  .panel li h3 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -.038em; }
-  .panel li .description { margin: 0; font-size: 14px; }
-  .person-actions { gap: 5px 13px; }
-  .person-actions a { display: inline-flex; align-items: center; min-height: 44px; }
-  .panel a:not(.editorial-button), .panel :global(.command-cancel) { font-size: 14px; font-weight: 650; text-underline-offset: 4px; }
-  .panel .record-facts a { display: inline-flex; align-items: center; }
-  .panel-footer a, .panel :global(.command-cancel), .alternate { display: inline-flex; align-items: center; min-height: 44px; gap: 6px; }
-  .activity-panel:not(.activity-delayed) .panel-footer { display: block; }
-  .activity-panel:not(.activity-delayed) .panel-footer a { min-height: auto; }
-  .impact-link { margin: 6px 0 0; color: var(--secondary); }
-  .destructive :global(button.primary-action) { --button-fill: var(--error-text); --button-hover: var(--error-text); }
-  .destructive :global(form.record-command button.editorial-button) { padding-inline: 16px; font-weight: 680; line-height: 1.35; }
-  @media (min-width: 761px) {
-    .organization-facts { grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); }
-  }
-  @media (max-width: 760px) {
-    .membership-heading { margin-bottom: 13px; }
-    .membership-heading p { font-size: 15px; }
-    .membership-heading:not(.individual) { flex-direction: column; align-items: start; }
-    .member-result { padding: 15px; flex-wrap: wrap; }
-    .panel { padding: 16px 15px; }
-    .membership-review.split { grid-template-columns: 1fr; }
-    .person-actions { justify-content: start; }
-  }
-  @media (max-width: 600px) { .representations-panel header { flex-wrap: wrap; gap: 7px 12px; } }
-</style>

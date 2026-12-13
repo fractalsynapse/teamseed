@@ -1,4 +1,6 @@
 import { shell, sharedGovernanceTabs } from './phase-2-screens.ts';
+import { setupWelcome } from '../../packages/ui/src/founding/welcome-copy.ts';
+import teamseedLogo from '../../packages/ui/src/assets/teamseed-logo.png';
 
 const setup = '/setup';
 const signIn = '/sign-in?provider=teamseed&continue=%2Fsetup';
@@ -26,7 +28,7 @@ const facts = rows => '<dl class="setup-facts">' + rows.map(([label, value]) =>
   '<div><dt>' + label + '</dt><dd>' + value + '</dd></div>').join('') + '</dl>';
 
 function header(context = 'Setup') {
-  return '<header class="setup-header"><a class="setup-brand" href="' + setup + '"><img src="../../packages/ui/src/assets/teamseed-logo.png" alt="">Teamseed</a><span>' + context + '</span></header>';
+  return '<header class="setup-header"><a class="setup-brand" href="' + setup + '"><img src="' + teamseedLogo + '" alt="">Teamseed</a><span>' + context + '</span></header>';
 }
 
 function frame(body, step = -1) {
@@ -39,9 +41,8 @@ function frame(body, step = -1) {
 
 function entry(state) {
   const available = {
-    welcome: lead('Set up Teamseed', 'Create the workspace and record the bylaws and voting policy your cooperative has already ratified.') +
-      panel('Before you start', '<ul class="setup-list"><li>A verified account in the bundled sign-in provider</li>' +
-        '<li>The setup credential from your Teamseed installation</li><li>The ratified bylaws, voting rules, and their source references</li></ul>') +
+    welcome: lead('Set up Teamseed', setupWelcome.introduction) +
+      panel('Before you start', '<ul class="setup-list">' + setupWelcome.prerequisites.map(item => '<li>' + item + '</li>').join('') + '</ul>') +
       actions(primaryLink('Verify founding account', signIn)),
     verification: lead('Verify your email', 'Use an account in Teamseed’s bundled sign-in provider. After verification, return here to claim the installation.') +
       actions(primaryLink('Continue with Teamseed', signIn), link('Back to setup')),

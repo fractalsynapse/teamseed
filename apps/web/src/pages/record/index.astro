@@ -11,6 +11,7 @@ import { apiEndpoint, fetchOperation } from '../../api-client.ts';
 import { publicFilterChoices } from '../../public-library.ts';
 import { publicReaderDestination } from '../../public-reader.ts';
 import type { WebLocals } from '../../server.ts';
+import '../../../../../packages/ui/src/public/page-styles/public-library-page.css';
 
 Astro.response.headers.set('Cache-Control', 'no-store');
 const query = new URLSearchParams();
@@ -61,7 +62,7 @@ const strategyCount = filters && response?.ok && selectedGoal && query.get('type
 const isLibrary = manifest === undefined;
 ---
 <PublicLayout title={isLibrary ? 'Governance documents' : 'Export knowledge'}
-    mainClass={isLibrary ? 'editorial-study' : undefined}>
+    mainClass={isLibrary ? 'public-library-page editorial-study' : 'public-library-page'}>
   <section class={isLibrary ? 'public-library' : 'editorial-section public-preview'}>
     <PublicExport {...exportProps} initiallyOpen={exportState === 'choose'} {manifest} compactReader>
       <h1>Governance documents</h1>
@@ -116,52 +117,3 @@ const isLibrary = manifest === undefined;
     if (goal.selectedOptions[0]?.disabled) goal.value = '';
   });
 </script>
-
-<style>
-  .public-library { padding-bottom: 51px; }
-  .public-preview { padding-top: clamp(32px, 3.6vw, 52px); }
-  .public-search {
-    display: grid; grid-template-columns: minmax(0, 1.45fr) repeat(3, minmax(0, .85fr)) auto;
-    align-items: end; gap: 12px; padding: 19px;
-    border: 1px solid var(--divider); border-radius: 9px; background: var(--subtle);
-  }
-  .public-search > div { display: grid; gap: 6px; min-width: 0; }
-  .public-search label { font-size: 14px; font-weight: 660; }
-  .public-search :is(input, select) {
-    min-height: 45px; width: 100%; min-width: 0; border: 1px solid var(--control-border);
-    border-radius: 6px; background: var(--surface); color: var(--text); font: inherit;
-  }
-  .public-search input { padding: 9px 11px; }
-  .public-search select { padding: 8px 9px; }
-  .public-search button { min-height: 45px; cursor: pointer; }
-  .filter-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 20px;
-    margin: 16px 0 12px; color: var(--secondary); font-size: 13px; }
-  .filter-summary p { margin: 0; }
-  .filter-summary a { text-underline-offset: 4px; }
-  .filter-summary a:only-child { margin-inline-start: auto; }
-  .public-pages { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 24px; }
-  .public-search + :global(.book-shelf) { margin-top: 24px; }
-  :global(.cooperative-public) .public-library { padding-bottom: 0; }
-  :global(.cooperative-public) .public-search {
-    grid-template-columns: 2fr 1fr 1fr 1fr auto; gap: 11px 17px; padding: 38px 22px 21px;
-  }
-  :global(.cooperative-public) .public-search > div { gap: 5px; }
-  :global(.cooperative-public) .public-search label { font-weight: 650; }
-  :global(.cooperative-public) .public-search :is(input, select) { min-height: 44px; padding: 8px 11px; font-size: 14px; font-weight: 650; }
-  :global(.cooperative-public) .public-search button { min-height: 44px; }
-  :global(.cooperative-public) .public-search + :global(.book-shelf) { margin-top: 22px; }
-  @media (max-width: 760px) {
-    :global(.cooperative-public) .public-search { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 17px; padding: 33px 15px 16px; }
-    :global(.cooperative-public) .public-search button { grid-column: 2; justify-self: stretch; }
-    :global(.cooperative-public) #record-goal { padding-block: 8px; }
-  }
-  @media (max-width: 900px) {
-    .public-search { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .search-book { grid-column: 1 / -1; }
-    .public-search button { justify-self: end; }
-  }
-  @media (max-width: 680px) {
-    .public-search { padding: 13px; }
-    #record-goal { padding-block: 7px 9px; }
-  }
-</style>

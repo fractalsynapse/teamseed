@@ -6,11 +6,13 @@ import ProgressReports from './ProgressReports.astro';
 import ParticipationPriority from './ParticipationPriority.astro';
 import ProposedEdition from './ProposedEdition.astro';
 import VotingPolicySummary from './VotingPolicySummary.astro';
+import GovernanceHelp from './GovernanceHelp.astro';
 import './book-actions.css';
 import type { PassageTarget } from './ArgumentComposer.tsx';
 import { sitePath } from '../../../contracts/src/site.ts';
 import { progressUpdatesPath } from '../../../contracts/src/progress-links.ts';
 import type { BookEdition } from '../../../knowledge/src/projection.ts';
+import type { DraftProposalHandoff } from '../../../knowledge/src/draft-handoff.ts';
 import type { ProgressUpdate } from '../../../progress/src/updates.ts';
 import type { Measure } from '../../../progress/src/measures.ts';
 import { membershipDate } from './membership-labels.ts';
@@ -18,14 +20,14 @@ import { membershipDate } from './membership-labels.ts';
 interface Props {
   edition: BookEdition; documentType?: string; current?: BookEdition | null; passageTargets?: PassageTarget[];
   publicationPath?: string; displayName?: string; capabilities?: string[];
-  exact?: boolean; showUpdates?: boolean; resumeDraftPath?: string; replacedAt?: string;
+  exact?: boolean; showUpdates?: boolean; resumeDraftPath?: string; replacedAt?: string; draftProposalHandoff?: DraftProposalHandoff;
   proposed?: Pick<BookEdition, 'id' | 'number' | 'path'>;
   openBallot?: { path: string; proposalPath: string; candidateId: string };
   measures?: Pick<Measure, 'id' | 'title' | 'unit' | 'path'>[];
   reports?: { page?: { items: ProgressUpdate[]; nextCursor: string | null }; cited?: ProgressUpdate; missingCitation: boolean };
 }
 const { edition, documentType, current, passageTargets, publicationPath, displayName, capabilities, showUpdates, reports, exact, measures, proposed, openBallot,
-  resumeDraftPath, replacedAt } = Astro.props;
+  resumeDraftPath, replacedAt, draftProposalHandoff } = Astro.props;
 const type = documentType ?? (edition.successCriterion ? 'Goal' : edition.measureTargets.length ? 'Strategy' : 'Governance book');
 const reportType = type.toLowerCase() === 'goal' ? 'goal' : type.toLowerCase() === 'strategy' ? 'strategy' : undefined;
 const updatesPath = reportType && (reportType === 'goal' || exact) && capabilities?.includes('progress:read')
@@ -72,6 +74,7 @@ const exportStrategy = exact && reportType === 'strategy' && edition.status === 
       {candidateReader && <span class="candidate-label">Candidate edition</span>}
       {exportStrategy && <a class="secondary-action editorial-button" href={exportStrategy}>Export this strategy</a>}
       <CopyCitation citation={edition.citationUri} client:load />
+      {exact && <GovernanceHelp topic="edition" />}
     </div>}
   </header>
   {effectivePolicy ? <>
@@ -94,6 +97,9 @@ const exportStrategy = exact && reportType === 'strategy' && edition.status === 
       <a href={sitePath('strategy-progress', { documentId: edition.documentId })}>Progress</a>}
     {exact && (edition.parentVersionId || edition.status === 'draft') && <a href={`${edition.path}?tab=changes`}>Changes</a>}
     {resumeDraftPath && <a href={resumeDraftPath}>Resume draft</a>}
+    {draftProposalHandoff && <a class="primary-action editorial-button" href={draftProposalHandoff.path}>
+      {draftProposalHandoff.mode === 'prepare' ? 'Propose this draft' : 'Open proposal'}
+    </a>}
     {edition.status === 'in_force' && capabilities?.includes('knowledge:draft') && <a href={sitePath('document-revision', { documentId: edition.documentId })}>Propose revision</a>}
     {publicationPath && <a href={publicationPath}>Preview public edition</a>}
   </nav>}
