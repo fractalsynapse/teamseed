@@ -1,11 +1,11 @@
 {
   "state": "locked",
   "version": "0.32.0-draft",
-  "approvedRevision": "0baca61631015a254e5d9804c9f872ecc743f364",
-  "approval": "The maintainer explicitly approved this exact People & memberships and Working groups contract revision.",
+  "approvedRevision": "0d1f391232866649573edbc2f2d39bf09aac1a0e",
+  "approval": "The maintainer explicitly approved this exact People & memberships follow-up contract revision.",
   "files": {
-    "docs/sitemap.yaml": "d9c3e3467c18190e9b1bd6f1447cdce6dab96890002557d32d64c4b94547b93f",
-    "docs/openapi.yaml": "b104d82c6af820493558173cc793ffce425dd992905c676c2d4dd22587c2a188",
+    "docs/sitemap.yaml": "a5a295a12507e63007aa6ada72572c28aa2225b5aedee541d65d94b7ea70cda8",
+    "docs/openapi.yaml": "0242869e81268e5e21fed296c88a836cf1657cac16a40a5274dca11f1f285a9e",
     "docs/mcp.yaml": "5d0180c2173e6e17f2b70b659aeea1a0bac3a1c25da5ded3a6bc06c566963ac5"
   }
 }
