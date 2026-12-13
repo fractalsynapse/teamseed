@@ -75,7 +75,7 @@ export function ProjectForm({ initial, teams, endpoint, readEndpoint, csrf, canc
       {reviewError && <p>{reviewError}</p>}
       {latest && <div className="project-current-review"><h3>Latest saved profile</h3>
         <strong>{latest.title}</strong><p>{latest.summary}</p><p>{latest.trackerUrl}</p>
-        {latest.teamName && <p>Owning team · {latest.teamName}</p>}
+        {latest.teamName && <p>Owning working group · {latest.teamName}</p>}
         {latest.overviewMarkdown && <pre>{latest.overviewMarkdown}</pre>}
         <button type="button" className="secondary-action editorial-button" onClick={() => {
           setRevision(latest.revision);
@@ -93,8 +93,8 @@ export function ProjectForm({ initial, teams, endpoint, readEndpoint, csrf, canc
           aria-describedby={trackerError ? 'tracker-error' : undefined} defaultValue={initial?.trackerUrl}
           placeholder="https://github.com/your-org/your-project" required />
           {trackerError && <span id="tracker-error" className="project-field-error" role="alert">{trackerError}</span>}</label>
-        <label>Owning team <span className="subtle">Optional</span>
-          <select name="teamId" defaultValue={initial?.teamId ?? ''}><option value="">No team</option>
+        <label>Owning working group <span className="subtle">Optional</span>
+          <select name="teamId" defaultValue={initial?.teamId ?? ''}><option value="">No working group</option>
             {teams.map(team => <option key={team.id} value={team.id}>{team.name}</option>)}</select></label>
       </div>
     </section>

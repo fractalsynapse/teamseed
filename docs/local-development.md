@@ -102,6 +102,14 @@ For the Fractal Synapse fallback references, run `tests/acceptance/website-split
 
 Run `npm run audit -- visual` from the repository root. The gate walks the [design index](design-index.md#page-catalog) in order. A failed scenario, missing reference, missing capture, unapproved difference, or failed check for an approved exception makes the command exit nonzero. A focused run such as `npm run audit -- visual document-new` checks the selected page and any pages needed to prepare its fixtures.
 
+Run the People & memberships gate on a fresh Riverbend installation. It checks the approved references in both viewports and records the holder, role, captured image, and pixel difference under `.teamseed/visual/<audit-project>/people-memberships/`. The disposable clock pins the founding and first-admission records to the dates used in the artwork.
+
+```sh
+npm run audit -- founding node --test tests/acceptance/people-memberships.test.mts
+```
+
+Use `TEAMSEED_PEOPLE_VISUAL_PAGE` to collect a focused comparison for one indexed page, such as `workspace` or `admin-membership-subject`. The focused run verifies the same workflow and captures only the selected page. Rerun without the variable for all 22 references.
+
 Run the founding editor gate on an unclaimed installation using the exact private bylaws fixture. It checks the 28 redesigned states and keeps the backup outside the repository. Reports are written to `.teamseed/visual/<audit-project>/founding-redesign/founding-setup/`.
 
 ```sh

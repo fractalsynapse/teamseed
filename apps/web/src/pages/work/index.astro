@@ -1,4 +1,5 @@
 ---
+import '../../../../../packages/ui/src/work/page-styles/people-memberships.css';
 import WorkspaceLayout from '../../../../../packages/ui/src/work/WorkspaceLayout.astro';
 import RecordRows from '../../../../../packages/ui/src/work/RecordRows.astro';
 import ParticipationPriority from '../../../../../packages/ui/src/work/ParticipationPriority.astro';
@@ -25,6 +26,10 @@ const [homeResponse, teamsResponse] = !limited
 if (!limited && (!homeResponse?.ok || !teamsResponse?.ok)) return Astro.rewrite('/404');
 const home: Awaited<ReturnType<typeof workHome>> | undefined = await homeResponse?.json();
 const teams: Awaited<ReturnType<typeof pageTeams>> | undefined = await teamsResponse?.json();
+const capacities = new Map(account.membershipParticipation.map(item => [item.membershipId, item.capacity]));
+const activeMemberships = account.memberships.filter(item => item.state === 'active'
+  && (capacities.get(item.id) === 'individual' || capacities.get(item.id) === 'authorized_representative'));
+const editorial = !limited && Boolean(home?.firstMembershipPath || activeMemberships.length && teams?.items.length);
 const reviews = home?.tasks.filter(({ kind }) => kind === 'proposal_review') ?? [];
 const ballots = home?.tasks.filter(({ kind }) => kind === 'ballot') ?? [];
 const nextBallot = ballots[0];
@@ -42,14 +47,18 @@ const candidateCaption = (task: (typeof reviews)[number]) => {
   return `Private draft by ${agentLabel ?? agentId} · Sponsored by ${sponsor}`;
 };
 ---
-<WorkspaceLayout mainClass="workspace-home" title="Home" displayName={account.displayName} capabilities={account.capabilities} {limited}>
-  <header class="home-head"><h1>Home</h1><p>{account.displayName} · {Astro.locals.publicProfile.name}</p></header>
+<WorkspaceLayout {editorial} mainClass={editorial ? "workspace-home people-home people-memberships" : "workspace-home"} title="Home" displayName={account.displayName} capabilities={account.capabilities} {limited}>
+  <header class:list={['home-head', { 'people-heading': editorial }]}><div><h1>Home</h1><p>{account.displayName} · {Astro.locals.publicProfile.name}</p></div></header>
   {limited ? <ParticipationPriority tone="attention" layout="callout" arrow
     title={syncing ? 'Waiting for your Platfolio activity' : awaiting ? 'Waiting for a membership decision' : 'Check your membership'}
     path={sitePath('membership-request')} action="Check membership status">
     <p>{syncing ? 'Your account is linked. Membership will appear after your first activity sync.' : 'See your membership status and the next steps available to you.'}</p>
   </ParticipationPriority> : <div class="home-grid">
     <div class="home-priorities">
+      {home?.firstMembershipPath && <section class="people-banner"><div class="people-heading">
+        <div><h2>Admit your first members</h2><p>Your founding setup gave you administrative access. Record a chamber admission when you have the member’s acceptance and the required approval.</p></div>
+        <a class="primary-action editorial-button" href={home.firstMembershipPath}>People &amp; memberships</a>
+      </div></section>}
       {nextBallot && <ParticipationPriority state={nextBallot.dueAt ? 'Voting open' : 'Vote received'} title={nextBallot.title} layout="ballot"
         path={nextBallot.path} action={nextBallot.dueAt ? 'Review ballot' : 'View vote receipt'} arrow
         tone={nextBallot.dueAt ? 'positive' : 'neutral'}>
@@ -69,8 +78,19 @@ const candidateCaption = (task: (typeof reviews)[number]) => {
       <RecordRows heading="Your drafts" layout="tasks" empty="No drafts to resume." items={drafts.map((task) => ({ ...task,
         caption: task.candidateNumber ? `Your draft · Version ${task.candidateNumber}` : 'Your draft' }))}
         action={drafts[0] ? { label: 'Resume draft', href: drafts[0].path, arrow: true, placement: 'first-row' }
-          : { label: 'Open Knowledge', href: sitePath('knowledge') }} />
+          : { label: 'Open Knowledge', href: sitePath('knowledge'), ...(editorial && { placement: 'footer' }) }} />
     </div>
-    <RecordRows heading="Your teams" layout="teams" empty="You have no assigned teams." items={teams?.items.map((team) => ({ title: team.name, path: team.path, caption: team.description })) ?? []} />
+    {(activeMemberships.length > 0 || Boolean(teams?.items.length)) && <div class:list={['home-scopes', { 'people-split': editorial }]}>
+      {activeMemberships.length > 0 && <section class="people-panel"><h2>Chamber membership</h2><p>Your capacity in cooperative governance.</p>
+        {activeMemberships.map(item => <div class="people-callout"><strong>{item.chamberName ?? item.class}</strong>
+          <small>{item.organizationName ? `Organization representation · ${item.organizationName}` : 'Individual membership'}</small>
+          <a href={sitePath('membership-request')}>View Membership</a></div>)}
+      </section>}
+      {Boolean(teams?.items.length) && <section class="people-panel" aria-labelledby="working-groups-heading"><h2 id="working-groups-heading">Your working groups</h2>
+        <p>Groups you work with and the records you can access.</p>
+        {teams?.items.map(team => <div class="people-callout"><strong>{team.name}</strong><small>Internal documents and projects</small>
+          <a href={team.path}>Open {team.name}</a></div>)}
+      </section>}
+    </div>}
   </div>}
 </WorkspaceLayout>

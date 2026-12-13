@@ -10,23 +10,25 @@ import { lockChamberRegistry } from './chamber-registry.ts';
 import { checkRevision, conflict, lockHolder, membershipPage, requireReason, type Executor, type PageInput, type ReasonedRevision } from './records.ts';
 
 type Representation = { id: string; membership_id: string; organization_id: string; participant_id: string; revision: number; revoked_at: Date | null };
-type RepresentationEvidence = Representation & { source: MembershipRow['source']; verified_at: Date; role_revoked_at: Date | null };
-const projection = (row: RepresentationEvidence) => ({
+export type RepresentationEvidence = Representation & { source: MembershipRow['source']; verified_at: Date; role_revoked_at: Date | null };
+export const representationProjection = (row: RepresentationEvidence) => ({
   id: row.id, membershipId: row.membership_id, participantId: row.participant_id, organizationId: row.organization_id,
   revision: row.revision, state: row.revoked_at ? 'revoked' : 'active',
+  ...(row.revoked_at && { revokedAt: row.revoked_at.toISOString() }),
   verifiedRole: { source: row.source, verifiedAt: row.verified_at.toISOString(), state: row.role_revoked_at ? 'revoked' : 'active' },
 });
 
-const joined = `SELECT r.*, m.source, v.verified_at, v.revoked_at AS role_revoked_at FROM membership_representations r
+export const representationJoin = `FROM membership_representations r
   JOIN memberships m ON m.id = r.membership_id JOIN organization_affiliation_evidence v
     ON v.organization_id = r.organization_id AND v.participant_id = r.participant_id AND v.verified_source = m.source`;
+const joined = `SELECT r.*, m.source, v.verified_at, v.revoked_at AS role_revoked_at ${representationJoin}`;
 
 export async function listRepresentations(db: Executor, actor: Principal, input: PageInput & { membershipId?: string }) {
   if (input.membershipId) await membershipById(db, actor.workspaceId, input.membershipId);
   return membershipPage(db, actor, input, ['representations', input.membershipId ?? null], async (after, limit) => {
     const { rows } = await db.query<RepresentationEvidence>(`${joined} WHERE m.workspace_id = $1 AND r.id COLLATE "C" > $2
       AND ($3::text IS NULL OR r.membership_id = $3) ORDER BY r.id COLLATE "C" LIMIT $4`, [actor.workspaceId, after, input.membershipId ?? null, limit]);
-    return rows.map(projection);
+    return rows.map(representationProjection);
   });
 }
 
@@ -90,7 +92,7 @@ export async function createRepresentation(pool: Pool, actor: Principal, input: 
         ON CONFLICT (membership_id, participant_id) WHERE revoked_at IS NULL DO NOTHING RETURNING id`,
       [`repr_${randomUUID()}`, member.id, member.organization_id, input.participantId, actor.id, reason]);
       if (!row) throw conflict('This person already represents the membership.');
-      return projection(await representationById(transaction, actor.workspaceId, row.id));
+      return representationProjection(await representationById(transaction, actor.workspaceId, row.id));
     },
   });
 }
@@ -107,14 +109,18 @@ export async function revokeRepresentation(pool: Pool, actor: Principal, id: str
     workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'revokeRepresentation', targetId: id,
     idempotencyKey: key, normalizedInput: { ...input, reason },
   }, {
-    async authorize(transaction) { await representationById(transaction, actor.workspaceId, id); },
+    async authorize(transaction) {
+      await lockChamberRegistry(transaction, actor.workspaceId);
+      const grant = await representationById(transaction, actor.workspaceId, id);
+      await membershipById(transaction, actor.workspaceId, grant.membership_id, true);
+    },
     async execute(transaction) {
       const current = await representationById(transaction, actor.workspaceId, id);
       checkRevision(current.revision, input.expectedRevision);
       if (current.revoked_at) throw conflict('This representation was already revoked.');
       await transaction.query(`UPDATE membership_representations SET revoked_at = now(),
         revision = revision + 1, revoked_by = $2, revoke_reason = $3 WHERE id = $1`, [id, actor.id, reason]);
-      return projection(await representationById(transaction, actor.workspaceId, id));
+      return representationProjection(await representationById(transaction, actor.workspaceId, id));
     },
   });
 }

@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { importBrowser, importPublication } from './import-captures.mts';
-import { isChamberAdmissionReference, isFoundingReference, isFoundingHandoffReference, isFoundingLongDraftReference, isProjectReference, readCatalog } from './catalog.mts';
+import { isChamberAdmissionReference, isFoundingReference, isFoundingHandoffReference, isFoundingLongDraftReference, isProjectReference, isPeopleMembershipReference, readCatalog } from './catalog.mts';
 import { openDatabaseSnapshots } from './database-snapshots.mts';
 import { commandsFor, fixtureParent, pagesFor } from './plan.mts';
 import { collected, evaluatePage, writeReport } from './report.mts';
@@ -23,6 +23,9 @@ if (requested.includes('--inventory')) {
   if (projectOnly.some(({ id }) => requested.includes(id))) {
     throw new Error('Run project references with npm run audit -- neutral-visual node tests/visual/project-integration.mts.');
   }
+  if (requested.includes('admin-membership-subject')) {
+    throw new Error('Run the Riverbend People gate with npm run audit -- founding node --test tests/acceptance/people-memberships.test.mts.');
+  }
   const website = websiteVisualOrigin();
   const { project } = visualEnvironment();
   const parent = resolve('.teamseed/visual');
@@ -32,10 +35,10 @@ if (requested.includes('--inventory')) {
   await mkdir(artifacts('logs/'), { recursive: true });
   const exceptions = JSON.parse(await readFile('tests/visual/exceptions.json', 'utf8'));
   const initializedCatalog = catalog.filter(({ id, websiteOwned }) =>
-    id !== 'founding-setup' && id !== 'public-fallback' && (website || !websiteOwned))
+    id !== 'admin-membership-subject' && id !== 'founding-setup' && id !== 'public-fallback' && (website || !websiteOwned))
     .filter(page => !page.screens.length || page.screens.some(screen => !isProjectReference(screen))).map(page => ({
       ...page, screens: page.screens.filter(screen => !isFoundingReference(screen) && !isChamberAdmissionReference(screen) &&
-        !isFoundingHandoffReference(screen) && !isFoundingLongDraftReference(screen) && !isProjectReference(screen)),
+        !isFoundingHandoffReference(screen) && !isFoundingLongDraftReference(screen) && !isProjectReference(screen) && !isPeopleMembershipReference(screen)),
     }));
   const pages = pagesFor(initializedCatalog, requested);
   const results = pages.map((page) => evaluatePage(page, [], false, exceptions, false));
@@ -43,6 +46,7 @@ if (requested.includes('--inventory')) {
   console.log(`Visual acceptance report: ${root}/report.md`);
   console.log('Run npm run audit -- founding-visual separately for the first-run references.');
   console.log('Run npm run audit -- neutral-visual node tests/visual/project-integration.mts for project integration.');
+  console.log('Run npm run audit -- founding node --test tests/acceptance/people-memberships.test.mts for People & memberships.');
   console.log('Use the separate website and Teamseed fallback profile runs for their approved references.');
   const snapshots = await openDatabaseSnapshots();
   const parentPages = new Set(pages.map(({ id }) => fixtureParent(id)));

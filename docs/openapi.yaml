@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Teamseed product API
-  version: 0.31.0-draft
+  version: 0.32.0-draft
   summary: Target contract for public knowledge, cooperative governance, and scoped work
   description: >-
     Design draft for joint review. Teamseed is greenfield. The contract is a proposed implementation target, pending
@@ -1487,6 +1487,7 @@ paths:
     get:
       operationId: getWorkHome
       summary: Read the actor’s eligible work and resume links
+      description: Include the recorded founder’s next membership action while the first admission is pending and authorized.
       tags: [Workspace]
       security:
       - {BrowserSession: []}
@@ -4164,6 +4165,10 @@ paths:
         keep the captured bylaw citation and evidence requirement. Applying a managed pending outcome also
         requires current reviewer assignment and authority. Legacy rules without a reviewer list retain
         existing authority. Archival makes registry settings read-only.
+        First-admission authority is optional and requires Human review with requiresDecision true on a chamber
+        named in the recorded founding receipt. Require the operator to select the exact in-force provision and identify
+        the authority covered by it. An ended or revoked holding that took effect still closes the first-admission route.
+        Later admission settings, bylaw changes or removal of the first member cannot reopen it.
       tags: [Administration]
       security:
       - {BrowserSession: []}
@@ -4393,6 +4398,160 @@ paths:
         '422': {$ref: '#/components/responses/Validation'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/membership-subjects:
+    get:
+      operationId: listMembershipSubjects
+      summary: Search people and organizations for membership administration
+      description: >-
+        Require workspace-wide membership administration in a verified browser session. List recorded human participants
+        with a verified identity, including those with no holdings, and recorded organizations. Exclude agent identities,
+        external unmapped profiles and pending invitations. Search the returned display names. Filter by holder kind when
+        supplied. Count distinct active, effective personal or organization holdings of each subject. Sort by normalized
+        display name, kind and ID, and bind the cursor to actor, scope and filters. Omit private sign-in identifiers.
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: workspace, capability: 'membership:admin', effect: read}
+      parameters:
+      - {name: q, in: query, schema: {$ref: '#/components/schemas/ShortText'}}
+      - {name: holderKind, in: query, schema: {$ref: '#/components/schemas/MembershipSubjectKind'}}
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+      responses:
+        '200':
+          description: Authorized subject page
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MembershipSubjectPage'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/membership-subjects/{holderKind}/{holderId}:
+    parameters:
+    - {name: holderKind, in: path, required: true, schema: {$ref: '#/components/schemas/MembershipSubjectKind'}}
+    - {name: holderId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+    get:
+      operationId: getMembershipSubject
+      summary: Read an exact person or organization for membership administration
+      description: >-
+        Apply the directory subject and browser authority checks. Return the subject's separately readable own holdings
+        and current and ended representation grants. For a person, include only grants naming that person. For an
+        organization, include grants on that organization's own holdings. Include exact authorized holding paths and
+        omit any unverified affiliation. This operation returns no account or credential management access.
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: workspace, capability: 'membership:admin', effect: read}
+      responses:
+        '200':
+          description: Authorized subject detail
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MembershipSubjectDetail'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/membership-subjects/{holderKind}/{holderId}/admission-options:
+    get:
+      operationId: listDirectAdmissionOptions
+      summary: Read admission requirements for an existing holder
+      description: >-
+        Apply the detail authority checks. Return active chambers and the current revision, mode, authority label and exact
+        readable bylaw references for the selected holder. For a human review admission, require current reviewer assignment
+        and workspace membership administration. Offer the first-admission evidence mode only while its saved citation
+        is in force, the chamber is in the recorded founding receipt, and no holding in that chamber has ever taken
+        effect. A revoked or ended effective holding still counts. Withhold modes whose cited provisions the operator
+        cannot read. Withhold authorized_review when the reviewer is the holder or is acting for that organization.
+        If the subject has an active, pending, or concluded holding in a chamber, return its exact path
+        when readable and offer no direct admission. For a connected or unconfigured source return its settings path and
+        the applicable blocked reason. Return no claimed eligibility or preapproval from this read.
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: workspace, capability: 'membership:admin', effect: read}
+      parameters:
+      - {name: holderKind, in: path, required: true, schema: {$ref: '#/components/schemas/MembershipSubjectKind'}}
+      - {name: holderId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      responses:
+        '200':
+          description: Authorized requirements
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/DirectAdmissionOption'}}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/memberships/admit-existing:
+    post:
+      operationId: recordDirectMembershipAdmission
+      summary: Record an authorized admission for an existing verified holder
+      description: >-
+        Require a verified human browser session, workspace membership administration and current chamber reviewer authority.
+        Recheck the expected chamber revision, exact in-force cited provisions, holder and decision requirements.
+        For an organization, evidence must cover its acceptance and the authority of the signer of that acceptance.
+        Require the operator to confirm the reviewed evidence. For binding_decision use the existing effective binding-decision
+        verification and record the operator's attestation that it admits this holder to this chamber. For authorized_review
+        require the saved rule to permit the reviewer's decision and a reviewer distinct from the holder or anyone acting
+        for that holder. For founding_decision accept a dated, identifiable record
+        made under the configured first-admission authority. Require its date to be no later than the write date.
+        Serialize with admissions and source writes for the chamber. Under the same lock recheck prior effective holdings
+        across all sources before a founding_decision write. A first-admission route does not reopen after a holding ends.
+        All new admissions take effect at the recorded server instant. Never infer a holding, vote weight or authority from
+        the founder label, a connected account, or a work assignment. Apply existing membership and weight rules.
+        Commit the single active holding, immutable admission outcome, captured authority and private evidence, and audit event
+        with the idempotency receipt. Create no representation or invitation. A replay returns the same exact outcome.
+        A competing holding or stale revision returns transition_conflict, including an authorized nextPath when available.
+      tags: [Administration]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: membership, capability: 'membership:admin', effect: bind}
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DirectAdmissionInput'}
+      responses:
+        '201':
+          description: Recorded admission and exact outcome
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DirectAdmissionReceipt'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /admin/memberships:
     get:
       operationId: listMemberships
@@ -4463,7 +4622,13 @@ paths:
         authority. Preserve the exact bylaw citation captured for the pending holding in the outcome. When applying
         an initial admit or decline outcome under a saved governing-decision rule, require matching verified
         evidence. Recheck the holding revision and evidence.
-        Keep the existing revocation authority and require the exact holding revision.
+        Keep the existing revocation authority and require the exact holding revision. For decision revoke on
+        new direct holdings or current configured Human review holdings, require a recorded endMembershipEvidence basis,
+        reference and existing reason. End the exact holding at the server recording instant. Preserve the prior effective
+        instant, immutable decisions, frozen electorates and readable receipts. Recheck representation and ballot access
+        through existing policies. Exclude evidence's private reference from member-facing projections. An operator viewing a
+        source-managed holding is directed to its source for eligibility correction. Existing legacy manual revocations keep
+        their existing authorization and payload behavior.
       tags: [Administration]
       security:
       - {BrowserSession: []}
@@ -4788,6 +4953,11 @@ paths:
     post:
       operationId: revokeRepresentation
       summary: End the named representation grant
+      description: >-
+        Require an authorized browser operator, reason and exact grant revision. Recheck the exact grant and holding on write.
+        End only this person's authorization for the named holding at the recorded server instant. Keep the membership,
+        other representatives, recorded affiliation, frozen electorates and prior receipts. Re-evaluate access through the
+        existing eligibility and ballot policies. Return the recorded end time in the ended grant.
       tags: [Administration]
       security:
       - {BrowserSession: []}
@@ -6462,6 +6632,13 @@ components:
       properties:
         documentId: {$ref: '#/components/schemas/Id'}
         versionId: {$ref: '#/components/schemas/Id'}
+        editionNumber:
+          type: integer
+          minimum: 1
+          readOnly: true
+          description: >-
+            Immutable ordinal of the exact cited bylaw version. Return it when projecting a readable citation,
+            including citations recorded before this field was introduced. Older saved response replays may omit it.
         sectionId: {$ref: '#/components/schemas/BylawSectionId'}
         sectionTitle: {$ref: '#/components/schemas/ShortText'}
         path: {$ref: '#/components/schemas/SitePath', description: Exact edition address with the section fragment.}
@@ -6477,6 +6654,12 @@ components:
           authorityLabel: {$ref: '#/components/schemas/ShortText'}
           reviewerIds: {type: array, minItems: 1, maxItems: 40, uniqueItems: true, items: {$ref: '#/components/schemas/Id'}}
           requiresDecision: {type: boolean}
+          firstAdmissionBylaw:
+            $ref: '#/components/schemas/BylawSectionSelection'
+            description: Exact in-force provision allowing the named authority to record the first admission from an external founding decision.
+        allOf:
+        - if: {required: [firstAdmissionBylaw]}
+          then: {properties: {requiresDecision: {const: true}}}
       - type: object
         additionalProperties: false
         required: [kind, bylaw, connectionId]
@@ -6502,6 +6685,10 @@ components:
         authorityLabel: {$ref: '#/components/schemas/ShortText'}
         reviewerIds: {type: array, uniqueItems: true, items: {$ref: '#/components/schemas/Id'}}
         requiresDecision: {type: boolean}
+        firstAdmissionBylaw: {$ref: '#/components/schemas/BylawSectionReference', description: Omit when the citation is not readable.}
+        firstAdmissionClosed:
+          type: boolean
+          description: When first-admission authority was configured, whether a holding has ever taken effect in this founding chamber.
         sourceLabel: {$ref: '#/components/schemas/ShortText'}
         connection: {$ref: '#/components/schemas/ChamberAdmissionConnection'}
       allOf:
@@ -7056,6 +7243,17 @@ components:
               class: {$ref: '#/components/schemas/ChamberClass'}
               state: {$ref: '#/components/schemas/MembershipState'}
               path: {$ref: '#/components/schemas/SitePath'}
+        directAdmissionAuthority:
+          type: object
+          additionalProperties: false
+          required: [mode, recordedAt]
+          properties:
+            mode: {$ref: '#/components/schemas/DirectAdmissionMode'}
+            recordedAt: {$ref: '#/components/schemas/Timestamp'}
+            recordedBy: {$ref: '#/components/schemas/ShortText', description: Authorized display name of the human who recorded the admission. Omit when unavailable.}
+            authorityLabel: {$ref: '#/components/schemas/ShortText', description: Authority label saved at the time of admission. Omit when unavailable.}
+            bylaw: {$ref: '#/components/schemas/BylawSectionReference'}
+        endedMembershipBasis: {$ref: '#/components/schemas/EndMembershipEvidence/properties/basis'}
         openBallotImpact:
           type: array
           description: >-
@@ -7496,6 +7694,128 @@ components:
       required: [expectedRevision]
       properties:
         expectedRevision: {$ref: '#/components/schemas/Revision'}
+    MembershipSubjectKind: {type: string, enum: [individual, organization]}
+    MembershipSubject:
+      type: object
+      additionalProperties: false
+      required: [holderKind, holderId, displayName, foundingAdministrator, activeChamberCount, path]
+      properties:
+        holderKind: {$ref: '#/components/schemas/MembershipSubjectKind'}
+        holderId: {$ref: '#/components/schemas/Id'}
+        displayName: {$ref: '#/components/schemas/ShortText'}
+        foundingAdministrator:
+          type: boolean
+          description: True only for the person bound to the recorded founding identity. Supplies no current authority.
+        activeChamberCount: {type: integer, minimum: 0}
+        path: {$ref: '#/components/schemas/SitePath'}
+    MembershipSubjectPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor, hasAdmittedMember]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/MembershipSubject'}}
+        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+        hasAdmittedMember:
+          type: boolean
+          description: Whether any holding in this workspace has ever taken effect. Independent of the selected filters.
+        founderPath:
+          $ref: '#/components/schemas/SitePath'
+          description: The caller's own founder record during first admission, when visible. Independent of filters.
+    MembershipSubjectDetail:
+      type: object
+      additionalProperties: false
+      required: [subject, holdings, representations]
+      properties:
+        subject: {$ref: '#/components/schemas/MembershipSubject'}
+        holdings:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [membership, path]
+            properties:
+              membership: {$ref: '#/components/schemas/Membership'}
+              path: {$ref: '#/components/schemas/SitePath'}
+        representations:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [representation, representativeName, organizationName, chamberName, membershipPath]
+            properties:
+              representation: {$ref: '#/components/schemas/Representation'}
+              representativeName: {$ref: '#/components/schemas/ShortText'}
+              organizationName: {$ref: '#/components/schemas/ShortText'}
+              chamberName: {$ref: '#/components/schemas/ShortText'}
+              membershipPath: {$ref: '#/components/schemas/SitePath'}
+    DirectAdmissionMode: {type: string, enum: [authorized_review, binding_decision, founding_decision]}
+    DirectAdmissionOption:
+      type: object
+      additionalProperties: false
+      required: [chamberId, chamberName, revision, settingsPath, modes]
+      properties:
+        chamberId: {$ref: '#/components/schemas/Id'}
+        chamberName: {$ref: '#/components/schemas/ShortText'}
+        revision: {$ref: '#/components/schemas/Revision'}
+        settingsPath: {$ref: '#/components/schemas/SitePath'}
+        modes: {type: array, uniqueItems: true, items: {$ref: '#/components/schemas/DirectAdmissionMode'}}
+        blockedReason: {type: string, enum: [source_managed, not_configured, reviewer_required, independent_reviewer_required, authority_unavailable, holding_exists]}
+        sourceLabel: {$ref: '#/components/schemas/ShortText'}
+        existingHoldingPath: {$ref: '#/components/schemas/SitePath'}
+        authorityLabel: {$ref: '#/components/schemas/ShortText'}
+        bylaw: {$ref: '#/components/schemas/BylawSectionReference'}
+        firstAdmissionBylaw: {$ref: '#/components/schemas/BylawSectionReference'}
+    DirectAdmissionInput:
+      type: object
+      additionalProperties: false
+      required: [holderKind, holderId, chamberId, expectedChamberRevision, eligibilityEvidenceRef,
+        memberAcceptanceRef, authorization, confirmedEvidence]
+      properties:
+        holderKind: {$ref: '#/components/schemas/MembershipSubjectKind'}
+        holderId: {$ref: '#/components/schemas/Id'}
+        chamberId: {$ref: '#/components/schemas/Id'}
+        expectedChamberRevision: {$ref: '#/components/schemas/Revision'}
+        eligibilityEvidenceRef: {$ref: '#/components/schemas/Explanation', pattern: '\S'}
+        memberAcceptanceRef: {$ref: '#/components/schemas/Explanation', pattern: '\S'}
+        confirmedEvidence: {const: true}
+        authorization:
+          oneOf:
+          - type: object
+            additionalProperties: false
+            required: [mode, reason]
+            properties:
+              mode: {const: authorized_review}
+              reason: {$ref: '#/components/schemas/Explanation', pattern: '\S'}
+          - type: object
+            additionalProperties: false
+            required: [mode, decisionId]
+            properties:
+              mode: {const: binding_decision}
+              decisionId: {$ref: '#/components/schemas/Id'}
+          - type: object
+            additionalProperties: false
+            required: [mode, decisionOn, reference]
+            properties:
+              mode: {const: founding_decision}
+              decisionOn: {type: string, format: date}
+              reference: {$ref: '#/components/schemas/Explanation', pattern: '\S'}
+    DirectAdmissionReceipt:
+      type: object
+      additionalProperties: false
+      required: [membership, outcomeId, authorityMode, recordedAt, path]
+      properties:
+        membership: {$ref: '#/components/schemas/Membership'}
+        outcomeId: {$ref: '#/components/schemas/Id'}
+        authorityMode: {$ref: '#/components/schemas/DirectAdmissionMode'}
+        recordedAt: {$ref: '#/components/schemas/Timestamp'}
+        path: {$ref: '#/components/schemas/SitePath'}
+    EndMembershipEvidence:
+      type: object
+      additionalProperties: false
+      required: [basis, reference]
+      properties:
+        basis: {type: string, enum: [resignation, verified_loss_of_eligibility, recorded_expulsion, other_authorized_end]}
+        reference: {$ref: '#/components/schemas/Explanation', pattern: '\S'}
     MembershipRequestInput:
       type: object
       additionalProperties: false
@@ -7515,7 +7835,11 @@ components:
           description: Optional member-facing explanation deliberately entered for the affected holder.
         expectedRevision: {$ref: '#/components/schemas/Revision'}
         decision: {type: string, enum: [admit, decline, revoke]}
+        endMembershipEvidence: {$ref: '#/components/schemas/EndMembershipEvidence', description: Private evidence for a recorded end of this holding.}
         reason: {$ref: '#/components/schemas/Explanation'}
+      allOf:
+      - if: {properties: {decision: {enum: [admit, decline]}}}
+        then: {not: {required: [endMembershipEvidence]}}
     RepresentationInput:
       type: object
       additionalProperties: false
@@ -7535,6 +7859,7 @@ components:
         organizationId: {$ref: '#/components/schemas/Id'}
         revision: {$ref: '#/components/schemas/Revision'}
         state: {type: string, enum: [active, revoked]}
+        revokedAt: {$ref: '#/components/schemas/Timestamp', description: Recorded end time returned for a revoked representation. Omit for an active grant.}
         verifiedRole:
           type: object
           additionalProperties: false
@@ -7619,6 +7944,9 @@ components:
       properties:
         tasks: {type: array, items: {$ref: '#/components/schemas/Task'}}
         resumePath: {anyOf: [{$ref: '#/components/schemas/SitePath'}, {type: 'null'}]}
+        firstMembershipPath:
+          $ref: '#/components/schemas/SitePath'
+          description: People & memberships for the recorded founder with workspace membership administration, before any holding first takes effect.
     Team:
       type: object
       additionalProperties: false

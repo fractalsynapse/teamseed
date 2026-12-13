@@ -18,6 +18,8 @@ import { requestMembership } from './requests.ts';
 import { createChamber, getManagedChamber, listInvitationChambers, listManagedChambers, updateChamber } from './chamber-registry.ts';
 import { createMembershipOrganization, recordMembershipAdmissionEvidence } from './managed-admission.ts';
 import { recordEligibility, saveAdmissionHolder } from './connected-admissions.ts';
+import { listDirectAdmissionOptions, recordDirectMembershipAdmission } from './direct-admission.ts';
+import { getMembershipSubject, listMembershipSubjects, type SubjectKey } from './subjects.ts';
 import { recordOrganizationAffiliation } from './managed-affiliations.ts';
 
 export const membershipPlugin = {
@@ -58,6 +60,13 @@ export const membershipPlugin = {
     register('revokeInvitation', ({ path, body }, actor, now, key) => revokeInvitation(pool, actor, String(path.invitationId), body as Parameters<typeof revokeInvitation>[3], key, referenceTime(now)));
     register('retryInvitationAccountSetup', ({ path, body }, actor, now, key) =>
       retryInvitationAccountSetup(pool, actor, String(path.invitationId), body as Parameters<typeof retryInvitationAccountSetup>[3], key, referenceTime(now)));
+    register('listMembershipSubjects', ({ query }, actor, now) => listMembershipSubjects(pool, actor, query, referenceTime(now)));
+    register('getMembershipSubject', ({ path }, actor, now) => getMembershipSubject(pool, actor, path as SubjectKey, referenceTime(now)));
+    register('listDirectAdmissionOptions', ({ path }, actor, now) =>
+      listDirectAdmissionOptions(pool, actor, path as SubjectKey, referenceTime(now), config.admissionConnections));
+    register('recordDirectMembershipAdmission', ({ body }, actor, _now, key) =>
+      recordDirectMembershipAdmission(pool, actor, body as Parameters<typeof recordDirectMembershipAdmission>[2], key,
+        config.admissionConnections, visualReferenceTime()));
     register('listMemberships', ({ query }, actor) => listMemberships(pool, actor, query));
     register('createMembershipOrganization', ({ body }, actor, _now, key) =>
       createMembershipOrganization(pool, actor, body as Parameters<typeof createMembershipOrganization>[2], key));

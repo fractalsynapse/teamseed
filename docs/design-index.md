@@ -752,12 +752,14 @@ Home has pending membership, agent-draft, open-ballot, and receipt variants. The
 | Agent draft ready | [Desktop](mockups/work/agent-draft-ready.png) | [Mobile](mockups/work/agent-draft-ready-mobile.png) |
 | Membership pending | [Desktop](mockups/work/membership-pending.png) | [Mobile](mockups/work/membership-pending-mobile.png) |
 | Vote received | [Desktop](mockups/work/vote-received.png) | [Mobile](mockups/work/vote-received-mobile.png) |
+| Founder awaiting first admission | [Desktop](people-memberships-mockups/founder-home.png) | [Mobile](people-memberships-mockups/founder-home-mobile.png) |
+| Member with a working group | [Desktop](people-memberships-mockups/member-home.png) | [Mobile](people-memberships-mockups/member-home-mobile.png) |
 
 #### team
 
-**Team** · `/work/teams/{teamId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L250)
+**Working group** · `/work/teams/{teamId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L250)
 
-Carry the record scope to shared Knowledge and Search. The team page orders its preview rows by effective date, newest first. Each row links to its exact edition in force when available. The Operations fixture includes Supplier onboarding v3, Supplier review handoff v2, and Operations incident checklist v1.
+Carry the record scope to shared Knowledge and Search. The working group page orders its preview rows by effective date, newest first. Each row links to its exact edition in force when available. The Operations fixture includes Supplier onboarding v3, Supplier review handoff v2, and Operations incident checklist v1.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -1862,6 +1864,34 @@ Show the profile, Markdown overview, linked strategies, and reports through `get
 
 The Project detail reader has scoped progress read access in Operations and membership administration authority. The comparison checks the Administration link shown in the desktop reference and requires the profile to stay read-only.
 
+### People & memberships
+
+The [review packet](people-memberships-review.md) pins the synthetic Riverbend founder and later membership states, the required interactions, and the route and operation mapping. The [approved contract patch](people-memberships-contract.patch) is pinned by the contract lock. Run the [Riverbend gate](local-development.md#verify-mockup-parity) for these 22 references.
+
+| Page | Approved states | Browser operations |
+| --- | --- | --- |
+| [Work Home](#workspace) | [First member next action and assigned working group](people-memberships-review.md#desktop-and-mobile-review) | `getWorkHome`, `listTeams` |
+| [People & memberships](#admin-memberships) | [Fresh directory and populated directory](people-memberships-review.md#desktop-and-mobile-review) | `listMembershipSubjects`, `listMemberships`, `listManagedInvitations`, `createInvitation` |
+| [Person or organization](#admin-membership-subject) | [Exact person, first admission, and existing person admission](people-memberships-review.md#desktop-and-mobile-review) | `getMembershipSubject`, `listDirectAdmissionOptions`, `recordDirectMembershipAdmission`, `listDecisions`, `getDecision` |
+| [Chamber settings](#admin-chamber) | [Configure first-admission authority](people-memberships-review.md#desktop-and-mobile-review) | `getManagedChamber`, `updateChamber` |
+| [Membership review](#admin-member) | [Admission receipt, end membership, end representation](people-memberships-review.md#desktop-and-mobile-review) | `getMembership`, `decideMembership`, `listRepresentations`, `revokeRepresentation` |
+
+Keep human-only operations out of MCP discovery. The existing connected-source eligibility binding is [`teamseed_record_chamber_eligibility`](mcp.yaml). Working groups retain the existing [Working group route](#team), record authorization, and query keys.
+
+Admission reviews, receipts, and [member outcomes](#membership-request) show the ordinal of the exact readable bylaw edition. The operator receipt also shows the recorded reviewer and saved authority when returned. [Approved follow-up copy](people-memberships-review.md#approved-copy-changes)
+
+#### admin-membership-subject
+
+**Person or organization** · `/work/admin/membership-subjects/{holderKind}/{holderId}` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml)
+
+Open an exact holder from People. Show personal or organization holdings separately from representation. To record an admission, select a chamber, read the exact rule, and review the holder’s eligibility and acceptance. On a conflict, reopen the saved holding or refresh the chamber requirements. The four operations are browser-only.
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Verified person | [Desktop](people-memberships-mockups/person-detail.png) | [Mobile](people-memberships-mockups/person-detail-mobile.png) |
+| Record first admission | [Desktop](people-memberships-mockups/first-admission.png) | [Mobile](people-memberships-mockups/first-admission-mobile.png) |
+| Add existing person | [Desktop](people-memberships-mockups/existing-admission.png) | [Mobile](people-memberships-mockups/existing-admission-mobile.png) |
+
 ### Administration pages
 
 [Administration](#administration) · [Organization settings](#admin-organization) · [Admin Memberships](#admin-memberships) · [Membership record](#admin-member) · [Authority](#admin-authority) · [Identity connections](#admin-identity) · [Voting policy](#admin-policies) · [Publications](#admin-publications) · [Preview public edition](#publication-preview) · [Audit](#admin-audit)
@@ -1938,6 +1968,8 @@ Review the saved settings, rename the chamber, or update the admission rule for 
 
 The edition links open the [exact document reader](#document-version). Their metadata comes from the chamber read and update projections.
 
+For a chamber with a saved founding provision, **Manage admissions** opens the focused editor at `?view=admissions`. **Cancel** returns to the chamber settings. The editor uses the same chamber revision and opens the exact bylaw sections.
+
 | State | Desktop | Mobile |
 | --- | --- | --- |
 | Created | [Desktop](split-mockups/phase-2/work/admin/chambers/chamber_delivery-partners/created.png) | [Mobile](split-mockups/phase-2/work/admin/chambers/chamber_delivery-partners/created-mobile.png) |
@@ -1947,10 +1979,11 @@ The edition links open the [exact document reader](#document-version). Their met
 | Archive blockers | [Desktop](split-mockups/phase-2/work/admin/chambers/chamber_delivery-partners/archive-blocked.png) | [Mobile](split-mockups/phase-2/work/admin/chambers/chamber_delivery-partners/archive-blocked-mobile.png) |
 | Confirm archive | [Desktop](split-mockups/phase-2/work/admin/chambers/chamber_launch/archive-ready.png) | [Mobile](split-mockups/phase-2/work/admin/chambers/chamber_launch/archive-ready-mobile.png) |
 | Archived | [Desktop](split-mockups/phase-2/work/admin/chambers/chamber_launch/archived.png) | [Mobile](split-mockups/phase-2/work/admin/chambers/chamber_launch/archived-mobile.png) |
+| First-admission authority | [Desktop](people-memberships-mockups/first-admission-authority.png) | [Mobile](people-memberships-mockups/first-admission-authority-mobile.png) |
 
 #### admin-memberships
 
-**Memberships** · `/work/admin/memberships` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L658)
+**People & memberships** · `/work/admin/memberships` · `operator` / `authorized_operator` · [Sitemap](sitemap.yaml#L658)
 
 Memberships and invitations appear here. A review or representation change for one membership opens the [membership record](#admin-member). The Fractal Synapse directory keeps its investor invitation actions and class and status filters. The Riverbend directory follows the locked record order with a chamber filter. Organization invitations use a searchable picker, with issuance available after selecting or saving an eligible organization. The receipt can be reopened to check delivery, copy the exact invitation address, or retry account setup with the saved expiration.
 
@@ -1989,6 +2022,8 @@ The default and invitation-entry references use the same operator, record set, a
 | Membership administrator · `new-organization` | [Desktop](split-mockups/phase-2/work/admin/memberships/register-organization.png) | [Mobile](split-mockups/phase-2/work/admin/memberships/register-organization-mobile.png) |
 | Membership administrator · `setup-email-sent` | [Desktop](split-mockups/phase-2/work/admin/memberships/invite-sent.png) | [Mobile](split-mockups/phase-2/work/admin/memberships/invite-sent-mobile.png) |
 | Membership administrator · `setup-needs-review` | [Desktop](split-mockups/phase-2/work/admin/memberships/invite-retry.png) | [Mobile](split-mockups/phase-2/work/admin/memberships/invite-retry-mobile.png) |
+| People before first admission | [Desktop](people-memberships-mockups/people-first.png) | [Mobile](people-memberships-mockups/people-first-mobile.png) |
+| People directory | [Desktop](people-memberships-mockups/people-directory.png) | [Mobile](people-memberships-mockups/people-directory-mobile.png) |
 
 #### admin-member
 
@@ -2065,6 +2100,9 @@ The operator comparisons use source-linked decisions for Maya Ortiz’s admissio
 | Membership administrator · `additional-affiliate` | [Desktop](split-mockups/phase-2/work/admin/memberships/mem_delivery_northline/verify-affiliation.png) | [Mobile](split-mockups/phase-2/work/admin/memberships/mem_delivery_northline/verify-affiliation-mobile.png) |
 | Membership administrator · `verified-affiliate` | [Desktop](split-mockups/phase-2/work/admin/memberships/mem_delivery_northline/grant-representation.png) | [Mobile](split-mockups/phase-2/work/admin/memberships/mem_delivery_northline/grant-representation-mobile.png) |
 | Membership administrator · `granted-managed-holding` | [Desktop](split-mockups/phase-2/work/admin/memberships/mem_delivery_northline/representative-granted.png) | [Mobile](split-mockups/phase-2/work/admin/memberships/mem_delivery_northline/representative-granted-mobile.png) |
+| Direct admission recorded | [Desktop](people-memberships-mockups/admission-recorded.png) | [Mobile](people-memberships-mockups/admission-recorded-mobile.png) |
+| End a membership | [Desktop](people-memberships-mockups/end-membership.png) | [Mobile](people-memberships-mockups/end-membership-mobile.png) |
+| End representation | [Desktop](people-memberships-mockups/end-representation.png) | [Mobile](people-memberships-mockups/end-representation-mobile.png) |
 
 #### admin-authority
 

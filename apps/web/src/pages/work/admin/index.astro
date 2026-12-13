@@ -15,8 +15,8 @@ if (!entry.account) return Astro.rewrite('/404');
 const { account } = entry;
 const legacy = (Astro.locals as WebLocals).retainedWorkspaceLayout !== false;
 const sections = [
-  { title: 'Memberships', id: 'admin-memberships', capability: 'membership:admin', caption: 'Review membership sources, admission decisions, and representatives.' },
-  { title: 'Authority', id: 'admin-authority', capability: 'authority:admin', caption: 'Review and delegate specific permissions for people and teams.' },
+  { title: 'People & memberships', id: 'admin-memberships', capability: 'membership:admin', caption: 'Review membership sources, admission decisions, and representatives.' },
+  { title: 'Authority', id: 'admin-authority', capability: 'authority:admin', caption: 'Review and delegate specific permissions for people and working groups.' },
   { title: 'Identity connections', id: 'admin-identity', capability: 'identity:admin', caption: 'Configure and verify how people sign in.' },
   { title: 'Voting policy', id: 'admin-policies', capability: 'policies:read', caption: 'Read the cooperative’s voting rules and test them with sample votes.' },
   { title: 'Publications', id: 'admin-publications', capability: 'publication:manage', caption: 'Open and share the exact editions available to visitors.' },

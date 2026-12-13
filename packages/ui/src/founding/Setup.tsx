@@ -31,7 +31,7 @@ function Record({ source, path }: { source: FoundingEdition; path?: string }) {
     <p>Ratified <time dateTime={source.ratifiedOn}>{ratificationDate.format(new Date(source.ratifiedOn))}</time> · {source.ratificationReference}</p>{source.sourceDraftPath && <a href={source.sourceDraftPath}>Read founding draft {source.sourceDraftNumber}</a>}</div>;
 }
 
-function Receipt({ receipt, canInvite, help }: { receipt: FoundingReceipt; canInvite: boolean; help?: ReactNode }) {
+function Receipt({ receipt, canInvite, membershipDirectory, help }: { receipt: FoundingReceipt; canInvite: boolean; membershipDirectory?: string; help?: ReactNode }) {
   return <><Lead title="Your cooperative is ready" help={help}>{receipt.chamberAdmissions ? `${receipt.organizationName}’s ratified bylaws and voting policy are in force.`
       : `${receipt.organizationName} can now invite members and use its ratified voting policy.`}</Lead>
     <section className="setup-panel"><h2>Founding receipt</h2><dl className="setup-facts">
@@ -48,7 +48,7 @@ function Receipt({ receipt, canInvite, help }: { receipt: FoundingReceipt; canIn
       </div>}
     </section>
     {receipt.chamberAdmissions && <AdmissionReceipt chambers={receipt.chamberAdmissions} settingsPath="/work/admin/chambers" />}
-    <div className="setup-actions">{canInvite && <Action href={receipt.invitationPath}>Invite a member</Action>}
+    <div className="setup-actions">{membershipDirectory && <Action href={membershipDirectory}>Manage people &amp; memberships</Action>}{canInvite && <Action href={receipt.invitationPath}>Invite a member</Action>}
       <a href={receipt.workspacePath}>Open workspace</a></div></>;
 }
 
@@ -79,8 +79,8 @@ function UnavailableClaim() {
 
 type HelpSlots = Partial<Record<'entryHelp' | 'claimHelp' | 'purposeHelp' | 'bylawsHelp' | 'chambersHelp' | 'reviewHelp' | 'receiptHelp', ReactNode>>;
 
-export function FoundingSetup({ initial, endpoints, verification, requested, canInvite, query, logo, children, ...help }: {
-  initial: SetupState | null; endpoints: SetupEndpoints; verification: boolean; requested?: string; canInvite: boolean;
+export function FoundingSetup({ initial, endpoints, verification, requested, canInvite, membershipDirectory, query, logo, children, ...help }: {
+  initial: SetupState | null; endpoints: SetupEndpoints; verification: boolean; requested?: string; canInvite: boolean; membershipDirectory?: string;
   query: string; logo: string; children?: ReactNode;
 } & HelpSlots) {
   const [state, setState] = useState(initial);
@@ -112,6 +112,7 @@ export function FoundingSetup({ initial, endpoints, verification, requested, can
         const path = next.view ? foundingPath(next) : setup;
         window.history.replaceState(null, '', path);
       }} /> : <Receipt receipt={state.receipt} help={help.receiptHelp}
+        membershipDirectory={membershipDirectory}
         canInvite={state === initial ? canInvite : (state.receipt.chamberAdmissions?.some(row => row.state === 'human_review') ?? true)} />;
       break;
     }

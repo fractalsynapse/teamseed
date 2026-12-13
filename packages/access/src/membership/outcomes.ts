@@ -25,7 +25,7 @@ const readableOutcomes = `FROM membership_decisions d JOIN memberships m ON d.me
     )
   )`;
 
-function outcomeLink({ membership_id: membershipId, revision }: Pick<OutcomeRow, 'membership_id' | 'revision'>) {
+export function outcomeLink({ membership_id: membershipId, revision }: Pick<OutcomeRow, 'membership_id' | 'revision'>) {
   const outcomeId = `outcome_${createHash('sha256').update(JSON.stringify([membershipId, revision])).digest('hex')}`;
   return { membershipId, outcomeId, path: `${sitePath('membership-request')}?${new URLSearchParams({ membershipId, outcomeId })}` };
 }

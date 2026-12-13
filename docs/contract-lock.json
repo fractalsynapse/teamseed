@@ -1,11 +1,11 @@
 {
   "state": "locked",
-  "version": "0.31.0-draft",
-  "approvedRevision": "88d627c0c7a3ec5ecb65fb7256943a75358f8979",
-  "approval": "The maintainer explicitly approved this exact bylaw amendment voting contract revision on December 12, 2026.",
+  "version": "0.32.0-draft",
+  "approvedRevision": "0d1f391232866649573edbc2f2d39bf09aac1a0e",
+  "approval": "The maintainer explicitly approved this exact People & memberships follow-up contract revision.",
   "files": {
-    "docs/sitemap.yaml": "0766d52aad7b1646c8c470b7ce8e56cf0276fb966e479c00d39d7a2cf1ab93df",
-    "docs/openapi.yaml": "25e2b8ba04a3a13f4485381c4d31d6603c3fa8df06511b5a352c63f393c9cf70",
-    "docs/mcp.yaml": "6d8cd6cf9b66f2ea3dfc287043ed831a12cbaf381064d62f7f2943b553574577"
+    "docs/sitemap.yaml": "a5a295a12507e63007aa6ada72572c28aa2225b5aedee541d65d94b7ea70cda8",
+    "docs/openapi.yaml": "0242869e81268e5e21fed296c88a836cf1657cac16a40a5274dca11f1f285a9e",
+    "docs/mcp.yaml": "5d0180c2173e6e17f2b70b659aeea1a0bac3a1c25da5ded3a6bc06c566963ac5"
   }
 }

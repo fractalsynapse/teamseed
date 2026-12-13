@@ -10,7 +10,7 @@ import '../../../../../../packages/ui/src/work/record-facts.css';
 import '../../../../../../packages/ui/src/work/workspace-heading.css';
 import type { getMembershipOutcome } from '../../../../../../packages/access/src/membership/outcomes.ts';
 import { membershipOutcomeTarget } from '../../../../../../packages/access/src/return-paths.ts';
-import { chamberLabel, membershipDate, membershipDeadline } from '../../../../../../packages/ui/src/work/membership-labels.ts';
+import { bylawSectionLabel, chamberLabel, membershipDate, membershipDeadline } from '../../../../../../packages/ui/src/work/membership-labels.ts';
 import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
 import { chamberPath } from '../../../../../../packages/governance/src/chambers.ts';
 import { fetchOperation } from '../../../api-client.ts';
@@ -82,6 +82,8 @@ const labels = {
       <div><dt>{managedOutcome ? 'Outcome' : 'Decision'}</dt><dd>{{ admit: 'Admitted', decline: 'Declined', revoke: 'Revoked' }[outcome.decision]}</dd></div>
       <div><dt>Recorded</dt><dd><time datetime={outcome.recordedAt}>{managedOutcome ? membershipDeadline(outcome.recordedAt)
         : membershipDate(outcome.recordedAt)}</time></dd></div>
+      {outcome.admissionBylaw && <div><dt>Admission authority</dt><dd>
+        <a href={outcome.admissionBylaw.path}>{bylawSectionLabel(outcome.admissionBylaw)}</a></dd></div>}
     </dl>
     {outcome.memberSummary && <p>{outcome.memberSummary}</p>}
     {managedOutcome ? <div class="managed-outcome-actions">

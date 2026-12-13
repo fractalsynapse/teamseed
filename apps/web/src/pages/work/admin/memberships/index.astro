@@ -1,4 +1,5 @@
 ---
+import PeopleDirectory from '../../../../../../../packages/ui/src/work/PeopleDirectory.astro';
 import WorkspaceLayout from '../../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
 import MemberRecordRows from '../../../../../../../packages/ui/src/work/MemberRecordRows.astro';
 import ManagedInvitationReceipt from '../../../../../../../packages/ui/src/work/ManagedInvitationReceipt.astro';
@@ -34,6 +35,21 @@ const invitationList = `${path}?view=invitations`;
 const input = Astro.url.searchParams;
 const managed = input.get('view') === 'invitations';
 const legacy = (Astro.locals as WebLocals).retainedWorkspaceLayout !== false;
+const view = input.get('view');
+if (input.get('invitations') === '1' && !view) {
+  const legacyFilters = new URLSearchParams(input);
+  legacyFilters.delete('invitations');
+  legacyFilters.set('view', 'invitations');
+  return Astro.redirect(`${path}?${legacyFilters}`);
+}
+const peopleView = !view && !input.has('class') && !input.has('state') || view === 'people';
+const peopleFilters = new URLSearchParams();
+for (const key of ['q', 'holderKind', 'cursor']) {
+  if (input.get(key)?.trim()) peopleFilters.set(key, input.get(key)!.trim());
+}
+const directoryResponse = peopleView ? await fetchOperation(Astro.request, 'listMembershipSubjects', {}, peopleFilters) : undefined;
+if (directoryResponse && !directoryResponse.ok) return Astro.rewrite('/404');
+const directory = await directoryResponse?.json();
 const choiceResponse = await fetchOperation(Astro.request, 'listInvitationChambers', {}, new URLSearchParams({ limit: '100' }));
 const choices: Awaited<ReturnType<typeof listInvitationChambers>>['items'] = choiceResponse.ok ? (await choiceResponse.json()).items : [];
 const custom = legacy ? choices.filter(item => item.class !== 'investor') : choices;
@@ -41,11 +57,11 @@ const filters = new URLSearchParams();
 for (const key of managed ? ['cursor'] : ['cursor', 'class', 'state']) {
   if (input.get(key)) filters.set(key, input.get(key)!);
 }
-const response = await fetchOperation(Astro.request, managed ? 'listManagedInvitations' : 'listMemberships', {}, filters);
-if (!response.ok) return Astro.rewrite('/404');
-const memberships: Awaited<ReturnType<typeof listMemberships>> | undefined = !managed ? await response.json() : undefined;
+const response = !peopleView ? await fetchOperation(Astro.request, managed ? 'listManagedInvitations' : 'listMemberships', {}, filters) : undefined;
+if (response && !response.ok) return Astro.rewrite('/404');
+const memberships: Awaited<ReturnType<typeof listMemberships>> | undefined = !managed ? await response?.json() : undefined;
 type InvitationPage = Awaited<ReturnType<typeof listInvitations>>;
-const invitations: InvitationPage | undefined = managed ? await response.json() : undefined;
+const invitations: InvitationPage | undefined = managed ? await response?.json() : undefined;
 const selectedId = input.get('revoke') ?? input.get('invitation');
 async function findInvitation(id: string, current: InvitationPage) {
   const query = new URLSearchParams({ limit: '100' });
@@ -75,11 +91,16 @@ const createManaged = createInvitation && (!legacy || input.get('kind') === 'man
 const csrf = csrfForRequest(Astro.request) ?? '';
 const next = memberships?.nextCursor ?? invitations?.nextCursor;
 const nextFilters = new URLSearchParams(filters);
-if (managed) nextFilters.set('view', 'invitations');
+nextFilters.set('view', managed ? 'invitations' : 'memberships');
 const invitationsPath = `${path}?${nextFilters}`;
 if (next) nextFilters.set('cursor', next);
 ---
-<WorkspaceLayout mainClass="membership-administration" title="Memberships" displayName={account.displayName} capabilities={account.capabilities}>
+<WorkspaceLayout editorial={Boolean(directory)} mainClass="membership-administration" title="People & memberships" displayName={account.displayName} capabilities={account.capabilities}>
+  {directory ? <PeopleDirectory {directory} filters={peopleFilters} chamberSettings={account.capabilities.includes('authority:admin')}
+    invite={`${invitationList}&new=1${legacy && custom.length ? '&kind=managed' : ''}`} /> : <>
+  <nav class="people-tabs" aria-label="People and membership views"><a href={path}>People</a>
+    <a href={path + '?view=memberships'} aria-current={!managed ? 'page' : undefined}>Memberships</a>
+    <a href={invitationList} aria-current={managed ? 'page' : undefined}>Invitations</a></nav>
   {memberships && !legacy ? <ManagedMembershipDirectory invitations={invitationList} choices={custom} holdings={memberships.items}
     selected={input.get('class')} state={input.get('state')} /> : !createManaged && !managedReceipt && <>
     {!managed && <a class="book-back" href={sitePath('administration')}>← Administration</a>}
@@ -154,6 +175,7 @@ if (next) nextFilters.set('cursor', next);
     <a class="invite-back" href={path}>Back to membership records</a>
   </section>}
   {next && !createInvitation && !invitationToRevoke && !managedReceipt && <p><a href={`${path}?${nextFilters}`}>Next page</a></p>}
+  </>}
 </WorkspaceLayout>
 
 <script>

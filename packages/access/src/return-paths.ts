@@ -13,8 +13,10 @@ const routeFilters: Record<string, readonly string[]> = {
   notices: ['view'],
   'founding-setup': ['step', 'document', 'view', 'draft', 'from', 'to', 'handoff', 'verification', 'configuration'],
   'membership-request': ['membershipId', 'outcomeId'],
-  'admin-memberships': ['view', 'class', 'state', 'invitation'],
-  'admin-member': ['decision', 'representation', 'representationId'],
+  'admin-chamber': ['view'],
+  'admin-memberships': ['view', 'class', 'state', 'invitation', 'holderKind', 'new', 'kind'],
+  'admin-membership-subject': ['view', 'chamberId', 'decisionCursor'],
+  'admin-member': ['view', 'decision', 'representation', 'representationId'],
   'admin-policies': ['test'],
   'admin-authority': ['participantId'],
   'admin-publications': ['source', 'sourceCursor', 'versionId', 'decisionId', 'slug'],
@@ -71,6 +73,8 @@ export function safeResume(entry: string | undefined | null, origin: URL) {
   if (target.origin !== origin.origin || !route ||
     (target.hash && (route.routeId !== 'founding-setup' || !/^#clause_[A-Za-z0-9_-]{1,100}$/.test(target.hash)))) return home;
   if (Array.from(target.searchParams.keys()).some((key) => !filters.has(key) && !routeFilters[route.routeId]?.includes(key))) return home;
+  if (route.routeId === 'admin-chamber' && target.searchParams.has('view') &&
+    target.searchParams.getAll('view').join(' ') !== 'admissions') return home;
   if (route.routeId === 'membership-request' && membershipOutcomeTarget(target.searchParams) === null) return home;
   if (route.routeId === 'document-revision' && target.searchParams.has('review') &&
     (target.searchParams.get('review') !== '1' || !/^[A-Za-z0-9_-]{1,128}$/.test(target.searchParams.get('draftVersionId') ?? ''))) return home;
