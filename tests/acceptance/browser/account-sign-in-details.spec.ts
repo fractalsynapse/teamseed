@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { signIn, submitProvider, submitProviderPassword } from './sign-in.ts';
+import { credentials, signIn, submitProvider, submitProviderPassword } from './sign-in.ts';
 
 const path = '/work/account?profile=1';
 const profile = '/api/v1/account/sign-in-details';
@@ -69,6 +69,14 @@ async function verifyStaleSignIn(page: Page) {
 test('a member changes their username, verified email and password entirely in Teamseed', async ({ page, browser, request, isMobile }) => {
   test.skip(isMobile || !project?.startsWith('teamseed-audit-'), 'Use the disposable desktop fixture for credential writes.');
   test.setTimeout(100_000);
+  const { identityAdmin } = await import('../../visual/scenarios/provider-fixture.mts');
+  const users = '/admin/realms/teamseed/users';
+  const { username: originalUsername, password: originalPassword } = credentials.employee;
+  const fixture = await identityAdmin(`${users}?exact=true&username=${encodeURIComponent(originalUsername)}`);
+  expect(fixture.status).toBe(200);
+  const accounts = await fixture.json() as { id: string; email: string; emailVerified: boolean }[];
+  expect(accounts).toHaveLength(1);
+  const [original] = accounts;
   await signIn(page, '/work/account', 'employee');
   const base = new URL(page.url()).origin;
   const getSession = async (target: Page) => (await target.request.get('/api/v1/me')).json();
@@ -156,7 +164,21 @@ test('a member changes their username, verified email and password entirely in T
       expect(account.participantId).toBe(before.participantId);
       expect(account.memberships).toEqual(before.memberships);
     } finally { await fresh.close(); }
-  } finally { await otherBrowser.close(); }
+  } finally {
+    try {
+      const account = `${users}/${original.id}`;
+      const restoredProfile = await identityAdmin(account, { method: 'PUT', body: JSON.stringify({
+        username: originalUsername, email: original.email, emailVerified: original.emailVerified,
+      }) });
+      const restoredPassword = await identityAdmin(`${account}/reset-password`, { method: 'PUT', body: JSON.stringify({
+        type: 'password', value: originalPassword, temporary: false,
+      }) });
+      expect(restoredProfile.status).toBe(204);
+      expect(restoredPassword.status).toBe(204);
+    } finally {
+      await otherBrowser.close();
+    }
+  }
 });
 
 test('bundled sign-in settings require an active verified browser identity and CSRF proof', async ({ page, request }) => {

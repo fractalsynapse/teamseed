@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-const credentials = {
+export const credentials = {
   employee: { provider: 'Fractal Synapse', username: 'employee-author', password: 'local-employee-fixture' },
   customer: { provider: 'Platfolio', username: 'customer-delegate', password: 'local-platfolio-fixture' },
   supplier: { provider: 'Platfolio', username: 'supplier-delegate', password: 'local-platfolio-fixture' },
