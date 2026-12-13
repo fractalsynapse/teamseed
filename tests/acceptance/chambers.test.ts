@@ -112,7 +112,12 @@ test('the operator completes chamber setup and archive in the browser at both wi
         await page.getByRole('heading', { name: 'Chamber archived' }).waitFor();
         await page.getByRole('link', { name: 'Read chamber history' }).click();
         await page.getByRole('heading', { name: `Verified ${name}` }).waitFor();
-        await page.getByText('Archived chamber', { exact: true }).waitFor();
+        const chamberId = new URL(page.url()).pathname.split('/').at(-1)!;
+        const history = await page.request.get(apiEndpoint('getChamber').replace('{chamberId}', chamberId));
+        assert.equal(history.status(), 200);
+        const { chamber } = await history.json();
+        assert.equal(chamber.state, 'archived');
+        await page.locator(`time[datetime="${chamber.archivedAt}"]`).waitFor();
       } finally { await page.close(); }
     }
   } finally { await browser.close(); }
