@@ -12,8 +12,9 @@ interface Props {
 }
 const { title, caption, closeDate, back, contextStatus, stackedStatus, bindingBallot, status, action } = Astro.props;
 ---
-<header class:list={[{ 'binding-ballot': bindingBallot }]}>
+<header class:list={[{ 'binding-ballot': bindingBallot, 'context-help-anchor': Astro.slots.has('help') }]}>
   {back && <a class="back" href={back.path}>← {back.label}</a>}
+  <slot name="help" />
   <div class:list={['title-line', { 'stacked-status': stackedStatus }]}>
     <div>
       <h1>{title}</h1>

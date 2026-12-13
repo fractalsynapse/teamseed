@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { createPool } from '../../runtime/src/postgres.ts';
 import { readLocalConfig } from '../../runtime/src/local-config.ts';
@@ -33,7 +34,8 @@ test('browser sessions, API tokens, and MCP tokens stay in their own credential 
       requestToken(mcp, process.env.TEAMSEED_ACCEPTANCE_MCP_SECRET ?? 'local-sandbox-mcp-fixture'),
     ]);
     const cookie = `${sessionCookie}=${session.identifier}`;
-    assert.deepEqual(await sessions.resolve(cookie), { participantId: 'fixture_employee', expiresAt, csrfToken: session.csrfToken });
+    assert.deepEqual(await sessions.resolve(cookie), { participantId: 'fixture_employee', expiresAt, csrfToken: session.csrfToken,
+      sessionDigest: createHash('sha256').update(session.identifier).digest('hex') });
     assert.ok(validCsrf(session.csrfToken, session.csrfToken));
     assert.ok(!validCsrf(session.csrfToken, session.identifier));
     assert.ok(await identity.sandboxGrantSubject(`Bearer ${apiToken}`, audience('/api/v1'), api));

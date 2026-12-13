@@ -31,6 +31,9 @@ test('browser return paths resolve only approved route parameters and local filt
   const observation = '/work/progress/measures/measure_supplier_review_duration?observationId=obs_exact';
   assert.equal(safeResume(observation, origin), observation);
   assert.equal(safeResume('/work/knowledge?observationId=obs_exact', origin), '/work');
+  const foundingDraft = '/setup?step=bylaws&view=read&draft=founding_draft_current#clause_example';
+  assert.equal(safeResume(foundingDraft, origin), foundingDraft);
+  assert.equal(safeResume('/setup?step=review&redirect=https://example.invalid', origin), '/work');
   for (const candidate of ['//example.invalid/work', '//%', '/\\example.invalid/work', '/work?continue=//example.invalid', '/work#section']) {
     assert.equal(safeResume(candidate, origin), '/work');
   }

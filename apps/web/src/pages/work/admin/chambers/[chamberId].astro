@@ -21,11 +21,14 @@ const chamber: Awaited<ReturnType<typeof getManagedChamber>> | undefined = respo
 const directory = sitePath('admin-chambers');
 const archive = Astro.url.searchParams.get('archive') === 'review' && chamber?.state === 'active';
 const created = Astro.url.searchParams.get('created') === '1';
+const admissionEndpoints = { documents: apiEndpoint('listDocuments'), edition: apiEndpoint('getDocumentVersion'),
+  holder: apiEndpoint('saveChamberAdmissionHolder').replace('{chamberId}', chamberId), people: apiEndpoint('listAuthorityParticipantOptions'),
+  organizations: apiEndpoint('listInvitationOrganizationOptions') };
 const title = archive ? 'Review archive' : chamber?.name ?? 'Chamber settings';
 ---
 <WorkspaceLayout {title} profileLayout>
   <a class="workspace-back" href={directory}>← Chambers</a>
-  {chamber ? <ChamberSettings client:load {chamber} {archive} {created} {directory}
+  {chamber ? <ChamberSettings client:load {chamber} {archive} {created} {directory} {admissionEndpoints}
     endpoint={apiEndpoint('getManagedChamber').replace('{chamberId}', chamberId)} csrf={csrfForRequest(Astro.request) ?? ''}
     historyPath={sitePath('chamber', {chamberId})}
     holdingsPath={entry.account.capabilities.includes('membership:admin') ? sitePath('admin-memberships') + '?' + new URLSearchParams({class:chamber.class}) : undefined} /> :

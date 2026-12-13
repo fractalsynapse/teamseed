@@ -3,11 +3,14 @@ import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { chromium } from '@playwright/test';
 import { apiEndpoint } from '../../apps/web/src/api-client.ts';
+import { compileSchema, loadContracts } from '../../packages/contracts/src/approved.ts';
 import { signIn } from './browser/sign-in.ts';
 import { origin, sandboxMcpClient, sandboxToken } from './live-clients.ts';
 
 const publicProfile = new URL(apiEndpoint('getPublicWorkspaceProfile'), origin);
 const settings = apiEndpoint('getOrganizationSettings');
+const { bundle } = loadContracts();
+const validateProfile = compileSchema(bundle({ $ref: '#/components/schemas/PublicWorkspaceProfile' }));
 
 test('the installation profile is public and its settings require workspace administration', async () => {
   const result = await fetch(publicProfile);
@@ -17,7 +20,7 @@ test('the installation profile is public and its settings require workspace admi
   assert.equal(profile.publicReaderMode, 'built_in');
   assert.equal(profile.publicRecordOrigin, origin.origin);
   assert.ok(profile.name.trim());
-  assert.deepEqual(Object.keys(profile).sort(), ['appOrigin', 'name', 'publicReaderMode', 'publicRecordOrigin']);
+  assert.equal(validateProfile(profile), true, JSON.stringify(validateProfile.errors));
   const endpoint = new URL(settings, origin);
   assert.equal((await fetch(endpoint)).status, 401);
   assert.equal((await fetch(endpoint, { headers: { Authorization: `Bearer ${await sandboxToken('api')}` } })).status, 403);

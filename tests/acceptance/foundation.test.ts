@@ -74,6 +74,17 @@ test('a local authorized client negotiates through the live MCP SDK', async () =
     assert.equal(client.getNegotiatedProtocolVersion(), '2026-07-28');
     assert.equal(client.getProtocolEra(), 'modern');
     assert.equal(client.getServerVersion()?.name, 'teamseed');
+    const tools = (await client.listTools()).tools;
+    const resources = (await client.listResourceTemplates()).resourceTemplates;
+    assert.ok(tools.length);
+    assert.ok(resources.length);
+    const catalog = JSON.stringify([tools, resources]).toLowerCase().replace(/[_\s-]/g, '');
+    for (const operation of ['getaccountsignindetails', 'saveaccountsignindetails', 'reauthenticateaccountsignindetails', 'beginaccountsigninchange', 'confirmaccountsigninchange']) {
+      assert.ok(!catalog.includes(operation), operation);
+    }
+    assert.equal((await fetch(new URL('/api/v1/account/sign-in-details', origin), {
+      headers: { Authorization: `Bearer ${await sandboxToken('api')}` },
+    })).status, 403);
   } finally {
     await client.close();
   }

@@ -1,7 +1,12 @@
 ---
+import RecordPanel from '../../../../../../../packages/ui/src/work/RecordPanel.astro';
+import GovernanceHelp from '../../../../../../../packages/ui/src/work/GovernanceHelp.astro';
+import '../../../../../../../packages/ui/src/work/governance-records.css';
 import ProposalLayout from '../../../../../../../packages/ui/src/work/ProposalLayout.astro';
 import ProposalHeader from '../../../../../../../packages/ui/src/work/ProposalHeader.astro';
 import ParticipationPriority from '../../../../../../../packages/ui/src/work/ParticipationPriority.astro';
+import { amendmentVotingRules } from '../../../../../../../packages/contracts/src/voting-rules.ts';
+import AmendmentConsent from '../../../../../../../packages/ui/src/work/AmendmentConsent.astro';
 import VotingTallies from '../../../../../../../packages/ui/src/work/VotingTallies.astro';
 import FocusedDecision from '../../../../../../../packages/ui/src/work/FocusedDecision.astro';
 import { CopyCitation, CopyText } from '../../../../../../../packages/ui/src/work/CopyCitation.tsx';
@@ -49,7 +54,11 @@ const governingAction = inForce ? `Read version ${inForce.number} in force` : de
 const actionPath = previewEdition ?? inForce?.path ?? (decision.adoptedVersionId ? editionPath : documentPath);
 const action = previewEdition ? 'Preview public edition' : governingAction;
 const missed = (decision.classTallies ?? []).filter((row) => !row.quorumMet).map(row => chamberLabel(row.class, row.chamberName));
-const aggregation = ballot?.policy.rules.aggregation;
+const policyRules = ballot?.policy.rules;
+const rules = policyRules && (decision.amendmentConsent ? amendmentVotingRules(policyRules, decision.amendmentConsent) : policyRules);
+const aggregation = rules?.aggregation;
+const consentLabels = (decision.classTallies ?? []).flatMap(item => item.chamberName ? [{ class: item.class, name: item.chamberName }] : [])
+  .concat(ballot?.policy.chamberLabels ?? []);
 const approvalThreshold = aggregation?.method === 'weighted_class_share' ? aggregation.approval : undefined;
 const rejectionReason = approvalThreshold && (approvalThreshold.comparison === 'at_least'
   ? `The weighted approval rate fell below the ${thresholdLabel(approvalThreshold).slice('At least '.length)} threshold.`
@@ -76,12 +85,14 @@ const publicationLinks = [
   <Fragment slot="header">
     {reusable ? <>
       <a class="workspace-back" href={decisionsPath}>← Decisions</a>
-      <header class="workspace-heading focused-decision-heading">
+      <header class="workspace-heading focused-decision-heading focused-help-heading">
         <div><h1>Decision</h1>{ballot && <p>{ballot.candidate.title} · Candidate v{ballot.candidate.number}</p>}</div>
         <CopyCitation client:load citation={decision.citationUri} buttonClass="secondary-action editorial-button" />
+        <GovernanceHelp topic="decision" />
       </header>
     </> : <ProposalHeader {title} back={{ path: decisionsPath, label: 'Decisions' }}
     status={{ label: outcomeLabels[decision.outcome], stage: decision.outcome }} contextStatus={binding ? undefined : 'Sandbox'}>
+    <GovernanceHelp slot="help" topic="decision" />
     <Fragment slot="caption">
       {documentType && `${documentType} revision · `}{!adopted && candidateNumber && `Candidate v${candidateNumber} · `}Decided <time datetime={decision.decidedAt}>{membershipDate(decision.decidedAt)}</time>
     </Fragment>
@@ -98,9 +109,8 @@ const publicationLinks = [
     {!binding && <p>This is a sandbox decision.</p>}
     <div class="decision-grid">
       {decision.classTallies && <VotingTallies title="Vote result" tally={{ outcome: decision.outcome, classTallies: decision.classTallies }}
-        rules={ballot?.policy.rules} policy={ballot?.policy} policyEdition={ballot?.policyEditionNumber} editorial decision />}
-      <section class="proposal-panel decision-record" aria-label="Decision record">
-        <h2>Decision record</h2>
+        {rules} policy={ballot?.policy} policyEdition={ballot?.policyEditionNumber} editorial decision />}
+      <RecordPanel class="decision-record" title="Decision record">
         <ul>
           <li><a href={editionPath}>{editionLabel}</a></li>
           <li><a href={proposalPath}>{adopted ? 'Proposal and changes' : 'Review proposal and changes'}</a></li>
@@ -109,27 +119,13 @@ const publicationLinks = [
           {previewPath && <li><a href={previewPath}>Preview public decision</a></li>}
         </ul>
         <CopyText client:load text={decision.citationUri} label="Copy decision citation" confirmation="Citation copied." className="copy-citation" />
-      </section>
+      </RecordPanel>
     </div>
   </div>}
+  {decision.amendmentConsent && <AmendmentConsent consent={decision.amendmentConsent} labels={consentLabels} />}
+  {decision.bylawApprovalEvidence && <RecordPanel title="Separate member approvals" label="Separate member approvals">
+    <p>{decision.bylawApprovalEvidence.reference}</p>
+    <p>Confirmed <time datetime={decision.bylawApprovalEvidence.confirmedAt}>{membershipDate(decision.bylawApprovalEvidence.confirmedAt)}</time>
+      {' '}by {decision.bylawApprovalEvidence.confirmedBy}.</p>
+  </RecordPanel>}
 </ProposalLayout>
-
-<style>
-  .focused-decision-heading :global(button.editorial-button) {
-    padding: 8px 16px; border: 1px solid var(--primary); background: var(--surface); font-weight: 680; line-height: 1.55; text-decoration: none;
-  }
-  .focused-decision-heading :global(button.editorial-button:hover) { background: var(--positive-tint); }
-  .decision-detail, .decision-grid { display: grid; gap: 15px; align-items: start; }
-  .decision-grid > :global(.proposal-panel) { margin: 0; padding: 20px 22px; border-radius: 9px; }
-  .decision-grid :global(h2) { margin: 0; font-size: clamp(23px, 2.15vw, 31px); font-weight: 650; letter-spacing: -.038em; }
-  .decision-record h2 { margin-bottom: 13px; }
-  .decision-record ul { list-style: none; padding: 0; margin: 9px 0 0; }
-  .decision-record li + li { border-top: 1px solid var(--divider); }
-  .decision-edition, .decision-record a { display: inline-flex; align-items: center; font-size: 14px; font-weight: 650; text-underline-offset: 4px; }
-  .decision-record a { min-height: 44px; }
-  .decision-record :global(.copy-citation) { margin-top: 6px; }
-  .decision-record :global(.copy-citation button) { padding: 8px 4px; font-weight: 680; font-size: 14px; line-height: 1.35; text-underline-offset: 4px; }
-  .decision-detail :global(.callout .secondary-action) { border-color: var(--primary); }
-  @media (min-width: 1101px) { .decision-grid:has(> :nth-child(2)) { grid-template-columns: minmax(0, 1fr) minmax(240px, .43fr); } }
-  @media (max-width: 760px) { .decision-grid > :global(.proposal-panel) { padding: 16px 15px; } }
-</style>

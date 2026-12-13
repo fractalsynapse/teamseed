@@ -48,7 +48,7 @@ export async function openBallot(pool: Pool, actor: Principal, proposalId: strin
       await lockVotingBooks(transaction, actor.workspaceId, source.document_id);
       await proposalById(transaction, actor.workspaceId, proposalId, true);
       const now = await votingTime(transaction, at);
-      const { row, policy } = await ballotPreparationContext(transaction, actor, proposalId, input.candidateVersionId, now);
+      const { row, policy, amendmentRule } = await ballotPreparationContext(transaction, actor, proposalId, input.candidateVersionId, now);
       if (input.policyVersionId !== policy.id) {
         throw new OperationProblem(409, 'version_conflict', 'The voting policy changed. Review it and confirm the ballot again.', { currentVersionId: policy.id });
       }
@@ -63,11 +63,11 @@ export async function openBallot(pool: Pool, actor: Principal, proposalId: strin
       const { rowCount: active } = await transaction.query('SELECT 1 FROM ballots WHERE document_id = $1 AND terminal_state IS NULL', [row.document_id]);
       if (active) throw conflict('This document already has a scheduled or unfinalized ballot.');
       const { rows: [ballot] } = await transaction.query<BallotRow>(`INSERT INTO ballots
-        (id, document_id, proposal_id, candidate_version_id, policy_version_id, opens_at, closes_at, effective_at_if_adopted, mode, created_at, created_by)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+        (id, document_id, proposal_id, candidate_version_id, policy_version_id, opens_at, closes_at, effective_at_if_adopted, mode, created_at, created_by, uses_bylaw_amendment)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
         ON CONFLICT (document_id) WHERE terminal_state IS NULL DO NOTHING RETURNING *`,
       [`ballot_${randomUUID()}`, row.document_id, row.id, input.candidateVersionId, policy.id, opensAt, closesAt, effectiveAt,
-        await installationBallotMode(transaction, actor.workspaceId), now, actor.id]);
+        await installationBallotMode(transaction, actor.workspaceId), now, actor.id, Boolean(amendmentRule)]);
       if (!ballot) throw conflict('This document already has a scheduled or unfinalized ballot.');
       await transaction.query(`UPDATE proposals SET state = 'voting', ballot_id = $2, revision = revision + 1 WHERE id = $1`, [proposalId, ballot.id]);
       await freezeBallot(transaction, ballot, actor.workspaceId, policy.rules, now);

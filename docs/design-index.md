@@ -8,7 +8,7 @@ Design reference for architecture, implementation, and acceptance testing. The [
 
 The workflow map links to page entries. Each contracted page entry identifies its sitemap route, HTTP operations, MCP bindings, and tracked mockups. HTTP addresses include the `/api/v1` prefix. An arrow in the MCP column points to the tool or resource’s declared `uiRoute` when that differs from the current page. **Browser only** comes from the MCP catalog. A dash indicates an absent binding or image for that column. Concrete IDs and slugs in mockup paths are fixtures. Proposed, native, and external surfaces have their own labels.
 
-The locked contracts cover 50 routes, 133 HTTP operations, 27 MCP tools, and [five MCP resource templates](#mcp-resource-templates). The approved references include the combined release and the split review states. See [Shared design assets](#shared-design-assets) for wordmarks and investor material.
+The locked contracts cover 53 routes, 158 HTTP operations, 32 MCP tools, and [six MCP resource templates](#mcp-resource-templates). The approved references include the combined release and the split review states. See [Shared design assets](#shared-design-assets) for wordmarks and investor material.
 
 [HTTP authorization and compatibility](openapi.yaml#L25) · [MCP authority and human handoffs](mcp.yaml#L38) · [Route continuations](sitemap.yaml#L50)
 
@@ -36,6 +36,33 @@ The [branding review](branding-split-review.md#visual-review-and-design-index) h
 | [Bundled Keycloak](#provider-teamseed-login), local credentials | Signed-out Fractal Synapse visitor | 1440 × 900 and 390 × 844. Choose the local account, show and hide the password, then sign in through Keycloak. | Both images match exactly. Password visibility and the authorized continuation pass. |
 | [Branding](#admin-organization) and [workspace](#workspace) | Riverbend operator with organization administration and export authority | 1440 × 900 and 390 × 844. Open empty slots, save a logo and wordmark, preview a replacement, open Home, and remove both assets. | All six images match exactly. Upload, preview, removal, and favicon fallback pass. |
 | [Sign in](#sign-in), one local provider | Signed-out Riverbend visitor with the built-in public library | 1440 × 900 and 390 × 844. Open Sign in and verify the library link, local account choice, and recovery entry. | Both approved images match exactly. The local account resumes the requested settings page. |
+
+### Bylaw amendment voting
+
+The [amendment workflow](workflows.md#run-a-bylaw-amendment-ballot) extends the founding, policy, and ballot workflows. The maintainer approved the amendment mockups and the six revised references on Propose revision.
+
+| Page | Role and interaction | HTTP and MCP |
+| --- | --- | --- |
+| [Founding setup](#founding-setup) | Verified founding owner configures the amendment branch and samples caretaker before recording setup. | `saveInstallationSetup`, `evaluateFoundingVotingConfiguration`, and the scoped `teamseed_submit_founding_draft_suggestion` tool. |
+| [Propose revision](#document-revision) and [exact edition](#document-version) | Authorized policy drafter edits the branch. An authorized reader inspects the saved rules and their comparison. | `createDocumentVersion`, `getDocumentVersion`, `evaluateVotingPolicy`, and existing edition tools and resources. |
+| [Voting policy](#admin-policies) | Workspace administrator inspects activation and records business commencement with evidence. | Browser-only `getBylawAmendmentCaretaker` and `recordBylawAmendmentCommencement`. |
+| [Proposal review](#proposal-review) and [Ballot](#ballot) | Operator reviews projected consent. A member opens their frozen ballot. A finalizer supplies evidence after a passing binding vote. | Browser-only `previewBallot`, `getBallot`, `openBallot`, `castVote`, and `finalizeBallot`. |
+| [Decision detail](#decision) | Members read authorized consent facts. Finalizers verify the separate approval reference. | `getDecision`, `teamseed_get_decision`, and the exact decision resource apply the appropriate visibility. |
+
+#### Approved amendment mockups
+
+The four-chamber founding fixture sets the policy’s exact baseline. Desktop and mobile images cover the transitions from unsaved rules through the recorded decision. The [founding amendment audit](local-development.md#run-a-single-stack-audit) exercises these interactions. Its amendment states contain fixture record IDs and times. The 22 established [revision-page checks](#document-revision) use the retained and Riverbend fixtures.
+
+| Page | State | Role and interaction | Desktop | Mobile |
+| --- | --- | --- | --- | --- |
+| [Founding setup](#founding-setup) | Amendment rules | Verified founding owner selects the four chambers, checks the strict majority and enables caretaker. | [Desktop](split-mockups/bylaw-amendments/setup-amendment-rule-desktop.png) | [Mobile](split-mockups/bylaw-amendments/setup-amendment-rule-mobile.png) |
+| [Founding setup](#founding-setup) | Caretaker sample vote | Founding owner runs the amendment sample with no eligible members and sees that quorum was missed. | [Desktop](split-mockups/bylaw-amendments/setup-amendment-sandbox-desktop.png) | [Mobile](split-mockups/bylaw-amendments/setup-amendment-sandbox-mobile.png) |
+| [Propose revision](#document-revision) | Edit the saved amendment rule | Policy operator opens Voting settings on the governing policy revision. | [Desktop](split-mockups/bylaw-amendments/policy-amendment-editor-desktop.png) | [Mobile](split-mockups/bylaw-amendments/policy-amendment-editor-mobile.png) |
+| [Voting policy](#admin-policies) | Record business commencement | Workspace administrator reviews the activation dates and opens the commencement record form. | [Desktop](split-mockups/bylaw-amendments/caretaker-commencement-desktop.png) | [Mobile](split-mockups/bylaw-amendments/caretaker-commencement-mobile.png) |
+| [Proposal review](#proposal-review) | Projected chamber consent | Ballot operator prepares a bylaw amendment with the investor chamber activated. | [Desktop](split-mockups/bylaw-amendments/projected-chamber-consent-desktop.png) | [Mobile](split-mockups/bylaw-amendments/projected-chamber-consent-mobile.png) |
+| [Ballot](#ballot) | Frozen chamber consent | Eligible investor reads the opening snapshot and their voting capacity. | [Desktop](split-mockups/bylaw-amendments/frozen-chamber-consent-desktop.png) | [Mobile](split-mockups/bylaw-amendments/frozen-chamber-consent-mobile.png) |
+| [Ballot](#ballot) | Separate approval evidence | Authorized finalizer enters the evidence reference on a passing binding amendment. | [Desktop](split-mockups/bylaw-amendments/finalize-bylaw-amendment-desktop.png) | [Mobile](split-mockups/bylaw-amendments/finalize-bylaw-amendment-mobile.png) |
+| [Decision detail](#decision) | Recorded decision | Authorized finalizer opens the adopted edition and the recorded separate approval evidence. | [Desktop](split-mockups/bylaw-amendments/bylaw-amendment-decision-desktop.png) | [Mobile](split-mockups/bylaw-amendments/bylaw-amendment-decision-mobile.png) |
 
 ## Workflow map
 
@@ -527,33 +554,67 @@ The website keeps the [corporate fallback](../../fractalsynapse-website/docs/des
 
 The [founding workflow](workflows.md#establish-the-cooperative-and-invite-members) starts with [bundled verification](#provider-required-action). The verified claim owner can save a draft, resume the first incomplete step, and record ratified founding editions. The receipt links to the two exact editions, [Membership administration](#admin-memberships), and [Work Home](#workspace).
 
+The proposed [founding claim and setup help review](founding-claim-and-help-review.md) previews a verified founder claim and guidance for each setup step. The active references below apply to the approved workflow.
+
+The approved [founding redesign](founding-setup-redesign-review.md) defines the first incomplete step, stable section citations, and receipt for exact inputs. The Phase 3 editor, final admissions overlay, and earlier handoff and long-document images remain historical references for the earlier workflow. The provider verification and claim states retain their fixtures. [Earlier setup artwork](split-phase-3-review.md#mockup-review) · [Earlier admissions artwork](founding-chamber-admissions-review.md) · [Earlier handoff artwork](founding-draft-handoff-review.md) · [Earlier long-document artwork](founding-long-bylaws-review.md)
+
 | OpenAPI operation | MCP binding |
 | --- | --- |
-| [`GET /api/v1/installation/setup`](openapi.yaml#L203) · `getInstallationSetup` | Browser only |
-| [`POST /api/v1/installation/setup/claim`](openapi.yaml#L228) · `claimInstallationSetup` | Browser only |
-| [`PUT /api/v1/installation/setup/draft`](openapi.yaml#L266) · `saveInstallationSetup` | Browser only |
-| [`POST /api/v1/installation/setup/complete`](openapi.yaml#L302) · `completeInstallationSetup` | Browser only |
+| [`GET /api/v1/installation/setup`](openapi.yaml#L207) · `getInstallationSetup` | Browser only |
+| [`POST /api/v1/installation/setup/claim`](openapi.yaml#L232) · `claimInstallationSetup` | Browser only |
+| [`PUT /api/v1/installation/setup/draft`](openapi.yaml#L270) · `saveInstallationSetup` | Browser only |
+| [`POST /api/v1/installation/setup/bylaws/import-preview`](openapi.yaml#L339) · `previewFoundingBylawsImport` | Browser only |
+| [`GET /api/v1/installation/setup/voting-configurations/{configurationId}`](openapi.yaml#L379) · `getFoundingVotingConfiguration` | Browser only |
+| [`POST /api/v1/installation/setup/voting-policy/evaluations`](openapi.yaml#L407) · `evaluateFoundingVotingConfiguration` | Browser only |
+| [`GET /api/v1/installation/setup/documents/{documentKind}/drafts`](openapi.yaml#L446) · `listFoundingDocumentDrafts` | Browser only |
+| [`GET /api/v1/installation/setup/documents/{documentKind}/drafts/{draftId}`](openapi.yaml#L476) · `getFoundingDocumentDraft` | Browser only |
+| [`GET /api/v1/installation/setup/documents/{documentKind}/draft-comparison`](openapi.yaml#L507) · `compareFoundingDocumentDrafts` | Browser only |
+| [`GET /api/v1/installation/setup/draft-handoff`](openapi.yaml#L543) · `getFoundingDraftHandoff` | Browser only |
+| [`POST /api/v1/installation/setup/draft-grants`](openapi.yaml#L577) · `createFoundingDraftGrant` | Browser only |
+| [`POST /api/v1/installation/setup/draft-grants/{grantId}/revoke`](openapi.yaml#L620) · `revokeFoundingDraftGrant` | Browser only |
+| [`POST /api/v1/installation/setup/draft-grants/{grantId}/suggestions`](openapi.yaml#L651) · `submitFoundingDraftSuggestion` | [`teamseed_submit_founding_draft_suggestion`](mcp.yaml#L1278) |
+| [`POST /api/v1/installation/setup/complete`](openapi.yaml#L707) · `completeInstallationSetup` | Browser only |
 
-**Mockups** · [Roles, fixtures, viewports, and interactions](split-phase-3-review.md#mockup-review)
+**Sign-in and claim references**
 
 | State | Desktop | Mobile |
 | --- | --- | --- |
-| `welcome` | [Desktop](split-mockups/phase-3/setup/welcome.png) | [Mobile](split-mockups/phase-3/setup/welcome-mobile.png) |
+| `welcome` · Start with a purpose. Teamseed guides the rest of the founding draft. | [Desktop](split-mockups/phase-3/setup/welcome.png) | [Mobile](split-mockups/phase-3/setup/welcome-mobile.png) |
 | `verification` | [Desktop](split-mockups/phase-3/setup/verification.png) | [Mobile](split-mockups/phase-3/setup/verification-mobile.png) |
 | `claim` | [Desktop](split-mockups/phase-3/setup/claim.png) | [Mobile](split-mockups/phase-3/setup/claim-mobile.png) |
 | `claim-expired` | [Desktop](split-mockups/phase-3/setup/claim-expired.png) | [Mobile](split-mockups/phase-3/setup/claim-expired-mobile.png) |
 | `claimed-elsewhere` | [Desktop](split-mockups/phase-3/setup/claimed-elsewhere.png) | [Mobile](split-mockups/phase-3/setup/claimed-elsewhere-mobile.png) |
 | `unavailable` | [Desktop](split-mockups/phase-3/setup/unavailable.png) | [Mobile](split-mockups/phase-3/setup/unavailable-mobile.png) |
 | `configured` | [Desktop](split-mockups/phase-3/setup/configured.png) | [Mobile](split-mockups/phase-3/setup/configured-mobile.png) |
-| `organization` | [Desktop](split-mockups/phase-3/setup/organization.png) | [Mobile](split-mockups/phase-3/setup/organization-mobile.png) |
-| `conflict` | [Desktop](split-mockups/phase-3/setup/conflict.png) | [Mobile](split-mockups/phase-3/setup/conflict-mobile.png) |
-| `chambers` | [Desktop](split-mockups/phase-3/setup/chambers.png) | [Mobile](split-mockups/phase-3/setup/chambers-mobile.png) |
-| `resumed` | [Desktop](split-mockups/phase-3/setup/resumed.png) | [Mobile](split-mockups/phase-3/setup/resumed-mobile.png) |
-| `documents-weighted` | [Desktop](split-mockups/phase-3/setup/documents-weighted.png) | [Mobile](split-mockups/phase-3/setup/documents-weighted-mobile.png) |
-| `documents-consent` | [Desktop](split-mockups/phase-3/setup/documents-consent.png) | [Mobile](split-mockups/phase-3/setup/documents-consent-mobile.png) |
-| `review` | [Desktop](split-mockups/phase-3/setup/review.png) | [Mobile](split-mockups/phase-3/setup/review-mobile.png) |
-| `review-confirmed` | [Desktop](split-mockups/phase-3/setup/review-confirmed.png) | [Mobile](split-mockups/phase-3/setup/review-confirmed-mobile.png) |
-| `completed` | [Desktop](split-mockups/phase-3/setup/completed.png) | [Mobile](split-mockups/phase-3/setup/completed-mobile.png) |
+
+**Redesigned setup** · [Verified founder, Draft 2 fixture, viewports, and interaction details](founding-setup-redesign-review.md#image-references)
+
+| State | Starting data and interaction | Desktop | Mobile |
+| --- | --- | --- | --- |
+| Purpose & objectives | Saved cooperative name, purpose, and three objectives from Draft 2. Individual ownership is open. Use another title bar to open its editor. | [Desktop](split-mockups/founding-redesign/setup/purpose-objectives.png) | [Mobile](split-mockups/founding-redesign/setup/purpose-objectives-mobile.png) |
+| Founding bylaws | Exact Draft 2. Select §2.3 from Contents. Find import in the page actions, and add or reorder next to Article II’s editor. | [Desktop](split-mockups/founding-redesign/setup/bylaws.png) | [Mobile](split-mockups/founding-redesign/setup/bylaws-mobile.png) |
+| Changes | Edit §4.5 in the working copy. Switch to Changes, inspect the words that changed, and expand the full clause. | [Desktop](split-mockups/founding-redesign/setup/bylaws-changes.png) | [Mobile](split-mockups/founding-redesign/setup/bylaws-changes-mobile.png) |
+| Full-screen editor | Use the size icon to open §2.3 in full screen and return to the same section and editor state. | [Desktop](split-mockups/founding-redesign/setup/bylaws-fullscreen.png) | [Mobile](split-mockups/founding-redesign/setup/bylaws-fullscreen-mobile.png) |
+| Contents picker | Open the outline, expand Article II, and choose a named clause. Keep the current selection visible while navigating. | [Desktop](split-mockups/founding-redesign/setup/bylaws-contents.png) | [Mobile](split-mockups/founding-redesign/setup/bylaws-contents-mobile.png) |
+| Add a bylaw section | From §2.3, add a section to Article II. An untitled §2.4 opens in the editor, with subsequent display numbers updated in the working copy. | [Desktop](split-mockups/founding-redesign/setup/bylaws-add-section.png) | [Mobile](split-mockups/founding-redesign/setup/bylaws-add-section-mobile.png) |
+| Reorder bylaw sections | Select Customer patrons and move it up. Review its new §2.2 position and apply the order to the working copy. | [Desktop](split-mockups/founding-redesign/setup/bylaws-reorder.png) | [Mobile](split-mockups/founding-redesign/setup/bylaws-reorder-mobile.png) |
+| Choose an import file | Select **Import bylaws (.md)** at the top of the bylaws page. Choose the backup Markdown file and select **Review import**. | [Desktop](split-mockups/founding-redesign/setup/bylaws-import-file.png) | [Mobile](split-mockups/founding-redesign/setup/bylaws-import-file-mobile.png) |
+| Import review | Check the detected articles, numbered clauses, preamble, and drafting notes. With an exact match, return to the current Draft 2. | [Desktop](split-mockups/founding-redesign/setup/bylaws-import.png) | [Mobile](split-mockups/founding-redesign/setup/bylaws-import-mobile.png) |
+| Draft history | Open the imported Draft 2. Compare becomes available after a second save. | [Desktop](split-mockups/founding-redesign/setup/bylaws-history.png) | [Mobile](split-mockups/founding-redesign/setup/bylaws-history-mobile.png) |
+| Chambers | Four chambers. View the Customers chamber with §§2.3 and 2.6 linked. | [Desktop](split-mockups/founding-redesign/setup/chambers.png) | [Mobile](split-mockups/founding-redesign/setup/chambers-mobile.png) |
+| Link a bylaw section | Open the picker in Customers and search for “organization.” Select §2.7 without leaving Chambers. | [Desktop](split-mockups/founding-redesign/setup/chambers-link-section.png) | [Mobile](split-mockups/founding-redesign/setup/chambers-link-section-mobile.png) |
+| Voting policy | The four saved chambers are available. Choose a rule and set its required values. Open the participation section for field hints and the question-mark help for examples of ballot slots, tally access, and effective timing. | [Desktop](split-mockups/founding-redesign/setup/voting-policy.png) | [Mobile](split-mockups/founding-redesign/setup/voting-policy-mobile.png) |
+| Review | Inspect the saved records and see what prevents recording while the policy and ratification evidence are incomplete. | [Desktop](split-mockups/founding-redesign/setup/review.png) | [Mobile](split-mockups/founding-redesign/setup/review-mobile.png) |
+
+When a completed voting configuration and a bylaw draft with drafting notes reach Review, the Founding bylaws row links directly to the flagged section in the editor. The browser journey saves both approvals, verifies that notes still block recording, resolves them in the editor, and confirms and records the exact reviewed inputs.
+
+The exact saved configuration uses the same voting fields and responsive chamber layout in read-only mode. A founder still in setup can open **Edit voting policy** from Review or the exact reader. The browser acceptance journey checks both paths with saved rules on desktop and mobile. The voting images above cover the initial editor before weights and thresholds are saved.
+
+The browser journey also follows a saved Chamber consent draft with all consent boxes unchecked. It checks the missing requirement on the editor and Review, checks **Require consent** for a participating chamber, and verifies that **Save and continue** opens Review with approval evidence available for the newly saved configuration.
+
+The voting editor uses the shared contextual help dialog, opened from the question-mark button in the desktop and mobile voting references. The consent mode replaces relative weights and calculated shares with one consent control per participating chamber. **Approval counts** describes the base for the approval percentage. The help dialog works through the same votes under all three bases and explains abstentions and separately verified member approvals. Browser acceptance switches both methods, preserves unsaved settings when help closes, and checks the three percentages and the separate approval notice with sample votes.
+
+The same help control covers welcome, verification, credential claim, Purpose & objectives, Founding bylaws and import review, Chambers, Review, and the founding receipt. **Help: Record founding approvals** covers both evidence forms, gives examples of decision references, and distinguishes saving the evidence from recording the setup. Browser acceptance opens and closes help with the keyboard and the Close button, verifies the compact sheet and focus return, and confirms that unsaved Review dates and references stay in place.
 
 ### Provider-hosted sign-in and recovery
 
@@ -564,6 +625,8 @@ The [founding workflow](workflows.md#establish-the-cooperative-and-invite-member
 **Teamseed Keycloak login** · `/realms/teamseed/protocol/openid-connect/auth` · Provider-owned fixture
 
 Enters from [Sign in](#sign-in) or verified broker proof and returns through [Identity return](#identity-return).
+
+When a founder signs back in, the remembered account and reauthentication notice use the same cooperative palette as the password field. Browser acceptance exercises the native prompt at wide and compact widths with a dark browser preference, then returns to the permitted setup step.
 
 **Backend boundary** · [Native identity surface](openapi.yaml#L174).
 
@@ -746,18 +809,25 @@ The Platfolio link starts in Sign-in methods and opens the focused proof screen.
 
 The overview shows the verified organization and exact closing time in the ballot priority, and **Progress updates** in Notice preferences. The focused sign-in views label the method used for the current session **In use**. The inline link error provides **Get help with account access**, and the verified duplicate-account conflict includes the **Verify Fractal Synapse** recovery action.
 
+**Manage sign-in details** opens `/work/account?profile=1` for a member using the bundled identity. The focused view keeps the Account tabs. Members save usernames directly, verify a new email address with one code, and save a matching new password with strength feedback. Email and password changes use a recent cooperative sign-in or return to the editor after verifying the same account. The five operations are private to the member’s bundled browser session. [Approved states and workflow](account-settings-simplification-review.md)
+
 The overview fixture signs in with Teamseed and verifies the second Platfolio method. Customer, Supplier, and Employee memberships appear together. The ballot snapshot gives this participant a Supplier seat. The investor variant adds an active individual Investor membership after the ballot opens.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
-| [`GET /api/v1/me`](openapi.yaml#L411) · `getSession` | Browser only |
-| [`POST /api/v1/account/identity-links`](openapi.yaml#L473) · `beginIdentityLink` | Browser only |
-| [`POST /api/v1/account/identity-links/{identityId}/unlink`](openapi.yaml#L507) · `unlinkIdentity` | Browser only |
-| [`POST /api/v1/account/identity-recoveries/{recoveryId}/proof`](openapi.yaml#L534) · `beginIdentityRecoveryProof` | Browser only |
-| [`GET /api/v1/account/notice-preferences`](openapi.yaml#L867) · `getNoticePreferences` | Browser only |
-| [`PUT /api/v1/account/notice-preferences`](openapi.yaml#L887) · `saveNoticePreferences` | Browser only |
-| [`GET /api/v1/work`](openapi.yaml#L717) · `getWorkHome` | Browser only |
-| [`GET /api/v1/ballots/{ballotId}`](openapi.yaml#L2053) · `getBallot` | Browser only |
+| [`GET /api/v1/me`](openapi.yaml#L523) · `getSession` | Browser only |
+| [`GET /api/v1/account/sign-in-details`](openapi.yaml#L583) · `getAccountSignInDetails` | Browser only |
+| [`PATCH /api/v1/account/sign-in-details`](openapi.yaml#L610) · `saveAccountSignInDetails` | Browser only |
+| [`POST /api/v1/account/sign-in-details/reauthenticate`](openapi.yaml#L650) · `reauthenticateAccountSignInDetails` | Browser only |
+| [`POST /api/v1/account/sign-in-changes`](openapi.yaml#L690) · `beginAccountSignInChange` | Browser only |
+| [`POST /api/v1/account/sign-in-changes/{changeId}/confirm`](openapi.yaml#L732) · `confirmAccountSignInChange` | Browser only |
+| [`POST /api/v1/account/identity-links`](openapi.yaml#L776) · `beginIdentityLink` | Browser only |
+| [`POST /api/v1/account/identity-links/{identityId}/unlink`](openapi.yaml#L810) · `unlinkIdentity` | Browser only |
+| [`POST /api/v1/account/identity-recoveries/{recoveryId}/proof`](openapi.yaml#L837) · `beginIdentityRecoveryProof` | Browser only |
+| [`GET /api/v1/account/notice-preferences`](openapi.yaml#L1174) · `getNoticePreferences` | Browser only |
+| [`PUT /api/v1/account/notice-preferences`](openapi.yaml#L1194) · `saveNoticePreferences` | Browser only |
+| [`GET /api/v1/work`](openapi.yaml#L1024) · `getWorkHome` | Browser only |
+| [`GET /api/v1/ballots/{ballotId}`](openapi.yaml#L2364) · `getBallot` | Browser only |
 
 **Mockups**
 
@@ -775,6 +845,20 @@ The overview fixture signs in with Teamseed and verifies the second Platfolio me
 | Preferences saved | [Desktop](mockups/work/account/preferences-saved.png) | — |
 | Unlink Platfolio | [Desktop](mockups/work/account/unlink-platfolio.png) | — |
 | Unlink Platfolio review | [Desktop](mockups/work/account/unlink-platfolio-review.png) | [Mobile](mockups/work/account/unlink-platfolio-review-mobile.png) |
+| Account Overview with entry under Sign-in methods | [Desktop](mockups/work/account/sign-in-details/desktop.png) | [Mobile](mockups/work/account/sign-in-details/mobile.png) |
+| Sign-in details reached from Overview | [Desktop](mockups/work/account/sign-in-details/settings-desktop.png) | [Mobile](mockups/work/account/sign-in-details/settings-mobile.png) |
+| Direct username save | [Desktop](mockups/work/account/sign-in-details/simplified/username-desktop.png) | [Mobile](mockups/work/account/sign-in-details/simplified/username-mobile.png) |
+| Proposed new email address | [Desktop](mockups/work/account/sign-in-details/simplified/email-desktop.png) | [Mobile](mockups/work/account/sign-in-details/simplified/email-mobile.png) |
+| Verify the new inbox | [Desktop](mockups/work/account/sign-in-details/simplified/verify-email-desktop.png) | [Mobile](mockups/work/account/sign-in-details/simplified/verify-email-mobile.png) |
+| Expired email code and resend | [Desktop](mockups/work/account/sign-in-details/simplified/expired-code-desktop.png) | [Mobile](mockups/work/account/sign-in-details/simplified/expired-code-mobile.png) |
+| Empty password form | [Desktop](mockups/work/account/sign-in-details/simplified/password-desktop.png) | [Mobile](mockups/work/account/sign-in-details/simplified/password-mobile.png) |
+| Strong password and matching confirmation | [Desktop](mockups/work/account/sign-in-details/simplified/password-strong-desktop.png) | [Mobile](mockups/work/account/sign-in-details/simplified/password-strong-mobile.png) |
+| Password confirmation mismatch | [Desktop](mockups/work/account/sign-in-details/simplified/password-mismatch-desktop.png) | [Mobile](mockups/work/account/sign-in-details/simplified/password-mismatch-mobile.png) |
+| Older sign-in requires verification | [Desktop](mockups/work/account/sign-in-details/simplified/verify-sign-in-desktop.png) | [Mobile](mockups/work/account/sign-in-details/simplified/verify-sign-in-mobile.png) |
+| Sign-in details unavailable with a retry | [Desktop](mockups/work/account/sign-in-details/unavailable-desktop.png) | [Mobile](mockups/work/account/sign-in-details/unavailable-mobile.png) |
+| Password save outcome unconfirmed with recovery | [Desktop](mockups/work/account/sign-in-details/uncertain-desktop.png) | [Mobile](mockups/work/account/sign-in-details/uncertain-mobile.png) |
+| Saved email above the refreshed settings | [Desktop](mockups/work/account/sign-in-details/saved-desktop.png) | [Mobile](mockups/work/account/sign-in-details/saved-mobile.png) |
+| Platfolio-only Overview | [Desktop](mockups/work/account/sign-in-details/external-desktop.png) | [Mobile](mockups/work/account/sign-in-details/external-mobile.png) |
 
 #### notices
 
@@ -1044,7 +1128,7 @@ Fixture `/work/knowledge/doc_supplier_onboarding`
 
 #### document-version
 
-**Document edition** · `/work/knowledge/{documentId}/versions/{versionId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L376)
+**Document edition** · `/work/knowledge/{documentId}/versions/{versionId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L395)
 
 Exact citations, version comparisons, and approved public preview entry use this route. The Updates view filters reports to this edition of a goal or strategy. The effective-strategy export shortcut opens the [workspace export preview](#knowledge-export) with that document selected.
 
@@ -1054,15 +1138,15 @@ The policy reader states the inclusive thresholds and opens the full approved te
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
-| [`GET /api/v1/documents/{documentId}/versions/{versionId}`](openapi.yaml#L1095) · `getDocumentVersion` | [`teamseed_get_document_version`](mcp.yaml#L282) · [`teamseed://documents/{documentId}/versions/{versionId}`](mcp.yaml#L123) |
-| [`GET /api/v1/documents/{documentId}`](openapi.yaml#L988) · `getDocument` for current-edition context | [`teamseed_get_document`](mcp.yaml#L219) |
-| [`GET /api/v1/documents/{documentId}/versions`](openapi.yaml#L1018) · `listDocumentVersions` for the comparison selector | [`teamseed_list_document_versions`](mcp.yaml#L250) |
-| [`GET /api/v1/documents/{documentId}/versions/{versionId}/comparison`](openapi.yaml#L1121) · `compareDocumentVersions` | [`teamseed_compare_versions`](mcp.yaml#L313) |
-| [`GET /api/v1/measures`](openapi.yaml#L2570) · `listMeasures` | — |
-| [`POST /api/v1/publication-previews`](openapi.yaml#L2393) · `createPublicationPreview` | Browser only |
-| [`GET /api/v1/proposals`](openapi.yaml#L1249) · `listProposals` | [`teamseed_list_proposals`](mcp.yaml#L345) → [Proposals](#proposals) |
-| [`GET /api/v1/progress/updates`](openapi.yaml#L2772) · `listProgressUpdates` | [`teamseed_list_progress_updates`](mcp.yaml#L1052) → [Progress](#progress) |
-| [`GET /api/v1/documents/{documentId}/progress-updates/{updateId}`](openapi.yaml#L2842) · `getProgressUpdate` | [`teamseed://documents/{documentId}/progress-updates/{updateId}`](mcp.yaml#L159) → [Progress](#progress) |
+| [`GET /api/v1/documents/{documentId}/versions/{versionId}`](openapi.yaml#L1403) · `getDocumentVersion` | [`teamseed_get_document_version`](mcp.yaml#L314) · [`teamseed://documents/{documentId}/versions/{versionId}`](mcp.yaml#L123) |
+| [`GET /api/v1/documents/{documentId}`](openapi.yaml#L1296) · `getDocument` for current-edition context | [`teamseed_get_document`](mcp.yaml#L251) |
+| [`GET /api/v1/documents/{documentId}/versions`](openapi.yaml#L1326) · `listDocumentVersions` for the comparison selector | [`teamseed_list_document_versions`](mcp.yaml#L282) |
+| [`GET /api/v1/documents/{documentId}/versions/{versionId}/comparison`](openapi.yaml#L1429) · `compareDocumentVersions` | [`teamseed_compare_versions`](mcp.yaml#L345) |
+| [`GET /api/v1/measures`](openapi.yaml#L2885) · `listMeasures` | — |
+| [`POST /api/v1/publication-previews`](openapi.yaml#L2708) · `createPublicationPreview` | Browser only |
+| [`GET /api/v1/proposals`](openapi.yaml#L1557) · `listProposals` | [`teamseed_list_proposals`](mcp.yaml#L377) → [Proposals](#proposals) |
+| [`GET /api/v1/progress/updates`](openapi.yaml#L3307) · `listProgressUpdates` | [`teamseed_list_progress_updates`](mcp.yaml#L1186) → [Progress](#progress) |
+| [`GET /api/v1/documents/{documentId}/progress-updates/{updateId}`](openapi.yaml#L3386) · `getProgressUpdate` | [`teamseed://documents/{documentId}/progress-updates/{updateId}`](mcp.yaml#L159) → [Progress](#progress) |
 
 **Mockups**
 
@@ -1090,6 +1174,9 @@ Fixture `/work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboardin
 | State | Desktop | Mobile |
 | --- | --- | --- |
 | Candidate reader | [Desktop](mockups/work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboarding_5/candidate-reader.png) | [Mobile](mockups/work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboarding_5/candidate-reader-mobile.png) |
+| Private agent draft · recorded sponsor · **Propose this draft** | [Desktop](mockups/work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboarding_5/sponsor-draft-desktop.png) | [Mobile](mockups/work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboarding_5/sponsor-draft-mobile.png) |
+
+The sponsored fixture has governing v4 and a private v5 with a recorded sponsor and no proposal. At 1440 × 900 and 390 × 844, check the saved wording, the exact comparison link, and **Propose this draft**. After creation, the browser-only handoff points to **Open proposal** when that exact review is authorized. The MCP result keeps its existing fields. [Draft and help acceptance](governance-workflow-review.md#sponsor-handoff)
 
 [Phase 2 role, fixture, and interaction](split-phase-2-review.md#visual-references)
 
@@ -1099,15 +1186,23 @@ Fixture `/work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboardin
 
 #### document-revision
 
-**Propose revision** · `/work/knowledge/{documentId}/revise` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L405)
+**Propose revision** · `/work/knowledge/{documentId}/revise` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L411)
 
 The strategy and cooperative voting-policy editors use the same route pattern. A revision saves candidate content, including structured strategy target changes, before handoff. The author can reopen the private wording by `draftVersionId` and the recorded handoff by adding `proposalId`. These reads never repeat the write.
+
+For a saved edition, the authorized author or sponsor can choose **Propose this draft**. The handoff uses `getDocumentVersion` with the saved edition ID and follows the returned authorization. Add a title and rationale, compare against the pinned base, and choose **Send for review**. The browser calls `createProposal` with `reuseCandidateProposal` followed by `sendProposalForReview` for a new private proposal. An existing proposal opens at its exact review. Leaving the form preserves the saved draft.
+
+| Saved draft handoff fixture | Desktop | Mobile |
+| --- | --- | --- |
+| Recorded sponsor · Supplier onboarding v5 against governing v4 · enter rationale without submitting | [Desktop](mockups/work/knowledge/doc_supplier_onboarding/revise/sponsor-handoff-desktop.png) | [Mobile](mockups/work/knowledge/doc_supplier_onboarding/revise/sponsor-handoff-mobile.png) |
 
 When the governing base changes, the recovery screen shows the original base, the edition in force, and the author’s wording side by side on wide screens. A saved draft links to its exact private edition. **Compare official** opens the edition in force against the original base in the [exact edition reader](#document-version).
 
 Starting from the new base carries forward deliberate changes to a measure’s amount or comparison rule and inherits fields the author left alone. The recovery check verifies that the saved wording and target both agree with the new edition while the author’s unrelated wording survives.
 
 The policy editor shows the current policy citation and the proposed rule, with separate panels for the decision rule, participation and disclosure, and chamber rules. Relative chamber weights determine the resulting shares, which the editor displays separately. Switching between weighted shares and chamber consent keeps the in-session settings for both methods. **Policy document text** opens the section editor, and **Test draft with sample votes** evaluates either decision rule in the sandbox. **Send for review** saves the exact edition and opens its review handoff. The policy in force still governs the amendment ballot.
+
+In the retained editor, **Bylaw amendments** appears in **Participation and disclosure** in both ordinary voting modes. In the focused editor it appears under **Voting settings**. The six approved replacements cover those retained voting modes at both widths and the sponsor handoff at both widths. The earlier PNGs were superseded at the existing reference paths. The revision gate checks 18 retained states and four Riverbend states. [Expanded amendment controls](#approved-amendment-mockups)
 
 The policy editor identifies the governing version while the amendment is unsaved. The sandbox shares the signed-in workspace navigation, uses **Test draft rules** for unsaved amendments, and includes **Edit sample votes**. The editor displays a candidate edition number once the draft has been saved.
 
@@ -1121,17 +1216,17 @@ The linked editor focuses the target amount on open and returns focus to the val
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
-| [`GET /api/v1/documents/{documentId}`](openapi.yaml#L993) · `getDocument` | [`teamseed_get_document`](mcp.yaml#L226) → [Official document](#document) |
-| [`GET /api/v1/documents/{documentId}/versions/{versionId}`](openapi.yaml#L1100) · `getDocumentVersion` | [`teamseed://documents/{documentId}/versions/{versionId}`](mcp.yaml#L131) → [Exact document edition](#document-version) |
-| [`GET /api/v1/proposals/{proposalId}`](openapi.yaml#L1346) · `getProposal` | [`teamseed_get_proposal`](mcp.yaml#L384) → [Proposal](#proposal) |
-| [`GET /api/v1/documents`](openapi.yaml#L923) · `listDocuments` | [`teamseed_search_knowledge`](mcp.yaml#L183) → [Knowledge](#knowledge) |
-| [`GET /api/v1/measures`](openapi.yaml#L2577) · `listMeasures` | — |
-| [`POST /api/v1/documents/{documentId}/versions`](openapi.yaml#L1048) · `createDocumentVersion` | [`teamseed_draft_version`](mcp.yaml#L717) |
-| [`POST /api/v1/proposals`](openapi.yaml#L1280) · `createProposal` | [`teamseed_draft_proposal`](mcp.yaml#L765) → [Review proposal](#proposal-review) |
-| [`POST /api/v1/proposals/{proposalId}/review`](openapi.yaml#L1443) · `sendProposalForReview` | Browser only |
-| [`GET /api/v1/measures/{measureId}/observations/{observationId}`](openapi.yaml#L2749) · `getObservation` | [`teamseed://measures/{measureId}/observations/{observationId}`](mcp.yaml#L158) → [Measure](#measure) |
-| [`POST /api/v1/voting-policy-evaluations`](openapi.yaml#L2000) · `evaluateVotingPolicy` | Browser only |
-| [`GET /api/v1/chambers`](openapi.yaml#L1902) · `listChambers` | Browser only |
+| [`GET /api/v1/documents/{documentId}`](openapi.yaml#L1296) · `getDocument` | [`teamseed_get_document`](mcp.yaml#L251) → [Official document](#document) |
+| [`GET /api/v1/documents/{documentId}/versions/{versionId}`](openapi.yaml#L1403) · `getDocumentVersion` | [`teamseed://documents/{documentId}/versions/{versionId}`](mcp.yaml#L131) → [Exact document edition](#document-version) |
+| [`GET /api/v1/proposals/{proposalId}`](openapi.yaml#L1649) · `getProposal` | [`teamseed_get_proposal`](mcp.yaml#L409) → [Proposal](#proposal) |
+| [`GET /api/v1/documents`](openapi.yaml#L1226) · `listDocuments` | [`teamseed_search_knowledge`](mcp.yaml#L208) → [Knowledge](#knowledge) |
+| [`GET /api/v1/measures`](openapi.yaml#L2885) · `listMeasures` | — |
+| [`POST /api/v1/documents/{documentId}/versions`](openapi.yaml#L1351) · `createDocumentVersion` | [`teamseed_draft_version`](mcp.yaml#L742) |
+| [`POST /api/v1/proposals`](openapi.yaml#L1583) · `createProposal` | [`teamseed_draft_proposal`](mcp.yaml#L790) → [Review proposal](#proposal-review) |
+| [`POST /api/v1/proposals/{proposalId}/review`](openapi.yaml#L1746) · `sendProposalForReview` | Browser only |
+| [`GET /api/v1/measures/{measureId}/observations/{observationId}`](openapi.yaml#L3057) · `getObservation` | [`teamseed://measures/{measureId}/observations/{observationId}`](mcp.yaml#L158) → [Measure](#measure) |
+| [`POST /api/v1/voting-policy-evaluations`](openapi.yaml#L2306) · `evaluateVotingPolicy` | Browser only |
+| [`GET /api/v1/chambers`](openapi.yaml#L2205) · `listChambers` | Browser only |
 
 **Mockups**
 
@@ -1213,7 +1308,7 @@ The list and detail show **Voting** while a ballot is scheduled, open, or awaiti
 
 #### proposal
 
-**Proposal** · `/work/governance/proposals/{proposalId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L441)
+**Proposal** · `/work/governance/proposals/{proposalId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L447)
 
 Comparison, full text, arguments, earlier discussion, and moderation are views of one proposal route. The candidate header shows its authorized ballot close. The stance counts preserve the current search and passage across both sides and pages. Readers see registered names when disclosed on the exact argument, revision, or comment. After a candidate replaces one already in deliberation, the overview can compare it with the governing edition or the preceding candidate. The earlier discussion and its exact argument revisions stay available to authorized readers. [Discussion scope](#discussion-and-moderation).
 
@@ -1243,19 +1338,19 @@ Nine Proposal detail references have approved rendering exceptions. Each require
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
-| [`GET /api/v1/proposals/{proposalId}`](openapi.yaml#L1341) · `getProposal` | [`teamseed_get_proposal`](mcp.yaml#L377) |
-| [`GET /api/v1/proposals/{proposalId}/candidates`](openapi.yaml#L1371) · `listProposalCandidates` | [`teamseed_list_proposal_candidates`](mcp.yaml#L445) → [Review proposal](#proposal-review) |
-| [`GET /api/v1/measures`](openapi.yaml#L2570) · `listMeasures` | — |
-| [`GET /api/v1/proposals/{proposalId}/arguments`](openapi.yaml#L1562) · `listArguments` | [`teamseed_list_arguments`](mcp.yaml#L415) |
-| [`POST /api/v1/proposals/{proposalId}/arguments`](openapi.yaml#L1598) · `postArgument` | Browser only |
-| [`GET /api/v1/proposals/{proposalId}/arguments/{argumentId}`](openapi.yaml#L1631) · `getArgument` | [`teamseed_get_argument`](mcp.yaml#L484) |
-| [`GET /api/v1/proposals/{proposalId}/arguments/{argumentId}/revisions`](openapi.yaml#L1697) · `listArgumentRevisions` | [`teamseed_list_argument_revisions`](mcp.yaml#L516) |
-| [`POST /api/v1/proposals/{proposalId}/arguments/{argumentId}`](openapi.yaml#L1658) · `reviseArgument` | Browser only |
-| [`POST /api/v1/proposals/{proposalId}/arguments/{argumentId}/upvote`](openapi.yaml#L1723) · `setArgumentUpvote` | Browser only |
-| [`GET /api/v1/proposals/{proposalId}/arguments/{argumentId}/comments`](openapi.yaml#L1759) · `listArgumentComments` | [`teamseed_list_argument_comments`](mcp.yaml#L542) |
-| [`POST /api/v1/proposals/{proposalId}/arguments/{argumentId}/comments`](openapi.yaml#L1791) · `postArgumentComment` | Browser only |
-| [`POST /api/v1/proposals/{proposalId}/arguments/{argumentId}/moderation`](openapi.yaml#L1867) · `moderateArgument` | Browser only |
-| [`POST /api/v1/proposals/{proposalId}/arguments/{argumentId}/comments/{commentId}/moderation`](openapi.yaml#L1827) · `moderateArgumentThread` | Browser only |
+| [`GET /api/v1/proposals/{proposalId}`](openapi.yaml#L1649) · `getProposal` | [`teamseed_get_proposal`](mcp.yaml#L409) |
+| [`GET /api/v1/proposals/{proposalId}/candidates`](openapi.yaml#L1679) · `listProposalCandidates` | [`teamseed_list_proposal_candidates`](mcp.yaml#L477) → [Review proposal](#proposal-review) |
+| [`GET /api/v1/measures`](openapi.yaml#L2885) · `listMeasures` | — |
+| [`GET /api/v1/proposals/{proposalId}/arguments`](openapi.yaml#L1867) · `listArguments` | [`teamseed_list_arguments`](mcp.yaml#L440) |
+| [`POST /api/v1/proposals/{proposalId}/arguments`](openapi.yaml#L1901) · `postArgument` | Browser only |
+| [`GET /api/v1/proposals/{proposalId}/arguments/{argumentId}`](openapi.yaml#L1936) · `getArgument` | [`teamseed_get_argument`](mcp.yaml#L509) |
+| [`GET /api/v1/proposals/{proposalId}/arguments/{argumentId}/revisions`](openapi.yaml#L2002) · `listArgumentRevisions` | [`teamseed_list_argument_revisions`](mcp.yaml#L541) |
+| [`POST /api/v1/proposals/{proposalId}/arguments/{argumentId}`](openapi.yaml#L1966) · `reviseArgument` | Browser only |
+| [`POST /api/v1/proposals/{proposalId}/arguments/{argumentId}/upvote`](openapi.yaml#L2031) · `setArgumentUpvote` | Browser only |
+| [`GET /api/v1/proposals/{proposalId}/arguments/{argumentId}/comments`](openapi.yaml#L2067) · `listArgumentComments` | [`teamseed_list_argument_comments`](mcp.yaml#L574) |
+| [`POST /api/v1/proposals/{proposalId}/arguments/{argumentId}/comments`](openapi.yaml#L2099) · `postArgumentComment` | Browser only |
+| [`POST /api/v1/proposals/{proposalId}/arguments/{argumentId}/moderation`](openapi.yaml#L2172) · `moderateArgument` | Browser only |
+| [`POST /api/v1/proposals/{proposalId}/arguments/{argumentId}/comments/{commentId}/moderation`](openapi.yaml#L2135) · `moderateArgumentThread` | Browser only |
 
 **Mockups**
 
@@ -1306,11 +1401,18 @@ Fixture `/work/governance/proposals/pr_supplier_onboarding_v4`
 
 #### proposal-review
 
-**Review proposal** · `/work/governance/proposals/{proposalId}/review` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L444)
+**Review proposal** · `/work/governance/proposals/{proposalId}/review` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L463)
 
 This page receives the exact agent or human candidate, supports reviewer notes and replacement, and prepares a ballot. The replacement editor links the governing base, can pin an exact related book, and shows either the note or the discussion for the exact candidate being replaced. On compact screens the context comes before the editing controls. A saved replacement reopens with its original proposal and candidate. When the review or ballot pins a different or uneditable candidate, the author can read the saved replacement and reopen the pinned record. `teamseed_draft_proposal` names this as its handoff route. The sitemap binds its HTTP operation `createProposal` to [New document](#document-new) and [Propose revision](#document-revision).
 
 The review fixture uses the exact supplier onboarding v4 candidate and the v5 follow-up. It checks the review note against its original candidate and compares the resubmission against v4 and the v3 edition in force. When the author can replace a returned candidate, **Edit candidate** leads to that workflow. **Full document** opens the exact candidate's wording and **Changes only** shows governing-data changes and edition links.
+
+| Contextual help fixture | Desktop | Mobile |
+| --- | --- | --- |
+| Supplier Operations reviewer · v4 in review · default | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/proposal-help-closed-desktop.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/proposal-help-closed-mobile.png) |
+| Same reviewer · open **Help: From proposal to decision** with the keyboard | [Desktop](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/proposal-help-open-desktop.png) | [Mobile](mockups/work/governance/proposals/pr_supplier_onboarding_v4/review/proposal-help-open-mobile.png) |
+
+The help captures use Chromium with partial raster disabled at 1440 × 900 and 390 × 844. Escape closes the modal and returns focus to the help button. The candidate and selected review view stay in place.
 
 The author can save a private draft or use **Send for review** to save, replace, and submit the candidate. If submission fails after replacement, **Open saved candidate** takes the author to the exact version so they can retry.
 
@@ -1322,26 +1424,26 @@ The two **Request changes** references have approved exceptions for exact captur
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
-| [`GET /api/v1/proposals/{proposalId}`](openapi.yaml#L1341) · `getProposal` | [`teamseed_get_proposal`](mcp.yaml#L377) → [Proposal](#proposal) |
-| [`GET /api/v1/documents/{documentId}/versions/{versionId}`](openapi.yaml#L1095) · `getDocumentVersion` | [`teamseed_get_document_version`](mcp.yaml#L282) → [Exact document edition](#document-version) |
-| [`GET /api/v1/ballots/{ballotId}`](openapi.yaml#L2053) · `getBallot` | Browser only → [Ballot](#ballot) |
-| [`GET /api/v1/documents/{documentId}`](openapi.yaml#L988) · `getDocument` | [`teamseed_get_document`](mcp.yaml#L219) |
-| [`GET /api/v1/documents`](openapi.yaml#L918) · `listDocuments` | [`teamseed_search_knowledge`](mcp.yaml#L176) |
-| [`GET /api/v1/proposals/{proposalId}/candidates`](openapi.yaml#L1371) · `listProposalCandidates` | [`teamseed_list_proposal_candidates`](mcp.yaml#L445) |
-| [`GET /api/v1/measures`](openapi.yaml#L2570) · `listMeasures` | — |
-| [`GET /api/v1/proposals/{proposalId}/review-notes`](openapi.yaml#L1470) · `listProposalReviewNotes` | Browser only |
-| [`POST /api/v1/proposals/{proposalId}/review/changes`](openapi.yaml#L1495) · `requestProposalChanges` | Browser only |
-| [`POST /api/v1/proposals/{proposalId}/deliberation`](openapi.yaml#L1527) · `openDeliberation` | Browser only |
-| [`POST /api/v1/proposals/{proposalId}/candidate`](openapi.yaml#L1400) · `replaceProposalCandidate` | [`teamseed_revise_draft_proposal`](mcp.yaml#L798) |
-| [`POST /api/v1/documents/{documentId}/versions`](openapi.yaml#L1043) · `createDocumentVersion` | [`teamseed_draft_version`](mcp.yaml#L710) → [Propose revision](#document-revision) |
-| [`POST /api/v1/proposals/{proposalId}/review`](openapi.yaml#L1438) · `sendProposalForReview` | Browser only |
-| [`GET /api/v1/voting-policies`](openapi.yaml#L1944) · `listVotingPolicies` | Browser only |
-| [`GET /api/v1/voting-policies/{policyVersionId}`](openapi.yaml#L1971) · `getVotingPolicy` | Browser only |
-| [`GET /api/v1/proposals/{proposalId}/ballot/preview`](openapi.yaml#L2076) · `previewBallot` | Browser only |
-| [`POST /api/v1/proposals/{proposalId}/ballot`](openapi.yaml#L2108) · `openBallot` | Browser only |
-| [`POST /api/v1/voting-policy-evaluations`](openapi.yaml#L1994) · `evaluateVotingPolicy` | Browser only |
+| [`GET /api/v1/proposals/{proposalId}`](openapi.yaml#L1649) · `getProposal` | [`teamseed_get_proposal`](mcp.yaml#L409) → [Proposal](#proposal) |
+| [`GET /api/v1/documents/{documentId}/versions/{versionId}`](openapi.yaml#L1403) · `getDocumentVersion` | [`teamseed_get_document_version`](mcp.yaml#L314) → [Exact document edition](#document-version) |
+| [`GET /api/v1/ballots/{ballotId}`](openapi.yaml#L2365) · `getBallot` | Browser only → [Ballot](#ballot) |
+| [`GET /api/v1/documents/{documentId}`](openapi.yaml#L1296) · `getDocument` | [`teamseed_get_document`](mcp.yaml#L251) |
+| [`GET /api/v1/documents`](openapi.yaml#L1226) · `listDocuments` | [`teamseed_search_knowledge`](mcp.yaml#L208) |
+| [`GET /api/v1/proposals/{proposalId}/candidates`](openapi.yaml#L1679) · `listProposalCandidates` | [`teamseed_list_proposal_candidates`](mcp.yaml#L477) |
+| [`GET /api/v1/measures`](openapi.yaml#L2885) · `listMeasures` | — |
+| [`GET /api/v1/proposals/{proposalId}/review-notes`](openapi.yaml#L1778) · `listProposalReviewNotes` | Browser only |
+| [`POST /api/v1/proposals/{proposalId}/review/changes`](openapi.yaml#L1803) · `requestProposalChanges` | Browser only |
+| [`POST /api/v1/proposals/{proposalId}/deliberation`](openapi.yaml#L1835) · `openDeliberation` | Browser only |
+| [`POST /api/v1/proposals/{proposalId}/candidate`](openapi.yaml#L1708) · `replaceProposalCandidate` | [`teamseed_revise_draft_proposal`](mcp.yaml#L830) |
+| [`POST /api/v1/documents/{documentId}/versions`](openapi.yaml#L1351) · `createDocumentVersion` | [`teamseed_draft_version`](mcp.yaml#L742) → [Propose revision](#document-revision) |
+| [`POST /api/v1/proposals/{proposalId}/review`](openapi.yaml#L1746) · `sendProposalForReview` | Browser only |
+| [`GET /api/v1/voting-policies`](openapi.yaml#L2255) · `listVotingPolicies` | Browser only |
+| [`GET /api/v1/voting-policies/{policyVersionId}`](openapi.yaml#L2283) · `getVotingPolicy` | Browser only |
+| [`GET /api/v1/proposals/{proposalId}/ballot/preview`](openapi.yaml#L2388) · `previewBallot` | Browser only |
+| [`POST /api/v1/proposals/{proposalId}/ballot`](openapi.yaml#L2421) · `openBallot` | Browser only |
+| [`POST /api/v1/voting-policy-evaluations`](openapi.yaml#L2306) · `evaluateVotingPolicy` | Browser only |
 
-**MCP handoff** · [`teamseed_draft_proposal`](mcp.yaml#L758) uses [`POST /api/v1/proposals`](openapi.yaml#L1275) · `createProposal` and returns here.
+**MCP handoff** · [`teamseed_draft_proposal`](mcp.yaml#L790) uses [`POST /api/v1/proposals`](openapi.yaml#L1583) · `createProposal` and returns here.
 
 **Mockups**
 
@@ -1395,7 +1497,7 @@ The visual gate checks a supplier before and after a recorded vote, an empty Can
 
 #### ballot
 
-**Review ballot** · `/work/governance/ballots/{ballotId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L488)
+**Review ballot** · `/work/governance/ballots/{ballotId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L496)
 
 Member, operator, state, finalization, cancellation, and representation cases use this route. The back link goes to the [proposal](#proposal). The voting policy link shows the pinned title and edition number returned by `getBallot`. The pinned candidate card shows the affected-section total and the counts of changed, added, removed, and moved sections from the same authorized comparison as the proposal. The comparison link opens Changes on the pinned candidate and stays available if the tally cannot be read. The ballot opens only the reader’s exact receipt and an independently readable decision. A late representation shows its recorded authorization and the frozen opening time. Cancellation shows its recorded time. [Cooperative policy selection](#cooperative-voting-policy).
 
@@ -1407,13 +1509,13 @@ The Riverbend ballot keeps a two-panel layout with shared Governance navigation 
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
-| [`GET /api/v1/ballots/{ballotId}`](openapi.yaml#L2059) · `getBallot` | Browser only |
-| [`GET /api/v1/ballots/{ballotId}/receipts/{receiptId}`](openapi.yaml#L2189) · `getVoteReceipt` | Browser only → [Vote receipt](#vote-receipt) |
-| [`GET /api/v1/decisions/{decisionId}`](openapi.yaml#L2347) · `getDecision` | [`teamseed_get_decision`](mcp.yaml#L615) → [Decision](#decision) |
-| [`POST /api/v1/ballots/{ballotId}/cast`](openapi.yaml#L2153) · `castVote` | Browser only |
-| [`POST /api/v1/ballots/{ballotId}/cancel`](openapi.yaml#L2214) · `cancelBallot` | Browser only |
-| [`POST /api/v1/ballots/{ballotId}/finalize`](openapi.yaml#L2249) · `finalizeBallot` | Browser only |
-| [`GET /api/v1/documents/{documentId}/versions/{versionId}/comparison`](openapi.yaml#L1126) · `compareDocumentVersions` | [`teamseed_compare_versions`](mcp.yaml#L320) → [Document edition](#document-version) |
+| [`GET /api/v1/ballots/{ballotId}`](openapi.yaml#L2365) · `getBallot` | Browser only |
+| [`GET /api/v1/ballots/{ballotId}/receipts/{receiptId}`](openapi.yaml#L2497) · `getVoteReceipt` | Browser only → [Vote receipt](#vote-receipt) |
+| [`GET /api/v1/decisions/{decisionId}`](openapi.yaml#L2655) · `getDecision` | [`teamseed_get_decision`](mcp.yaml#L640) → [Decision](#decision) |
+| [`POST /api/v1/ballots/{ballotId}/cast`](openapi.yaml#L2461) · `castVote` | Browser only |
+| [`POST /api/v1/ballots/{ballotId}/cancel`](openapi.yaml#L2522) · `cancelBallot` | Browser only |
+| [`POST /api/v1/ballots/{ballotId}/finalize`](openapi.yaml#L2557) · `finalizeBallot` | Browser only |
+| [`GET /api/v1/documents/{documentId}/versions/{versionId}/comparison`](openapi.yaml#L1429) · `compareDocumentVersions` | [`teamseed_compare_versions`](mcp.yaml#L345) → [Document edition](#document-version) |
 
 **Mockups**
 
@@ -1497,7 +1599,7 @@ Each row uses the pinned document title and candidate edition. The list shows re
 
 #### decision
 
-**Decision** · `/work/governance/decisions/{decisionId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L513)
+**Decision** · `/work/governance/decisions/{decisionId}` · `participant` / `record_policy` · [Sitemap](sitemap.yaml#L534)
 
 Outcome, effective date, and visible chamber totals belong to the decision. If adoption is pending or the outcome did not adopt an edition, link the authorized exact edition in force. The record links the exact candidate, finalized ballot, and pinned policy. A publisher can preview the public decision separately from the adopted edition. Public visitors use the [published record](#public-edition).
 
@@ -1507,10 +1609,10 @@ The Riverbend fixture finalizes an adopted v2 after a chamber rename. The author
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
-| [`GET /api/v1/decisions/{decisionId}`](openapi.yaml#L2340) · `getDecision` | [`teamseed_get_decision`](mcp.yaml#L608) · [`teamseed://decisions/{decisionId}`](mcp.yaml#L132) |
-| [`POST /api/v1/publication-previews`](openapi.yaml#L2393) · `createPublicationPreview` | Browser only |
-| [`GET /api/v1/ballots/{ballotId}`](openapi.yaml#L2053) · `getBallot` | Browser only |
-| [`GET /api/v1/documents/{documentId}`](openapi.yaml#L988) · `getDocument` | [`teamseed_get_document`](mcp.yaml#L219) → [Official document](#document) |
+| [`GET /api/v1/decisions/{decisionId}`](openapi.yaml#L2655) · `getDecision` | [`teamseed_get_decision`](mcp.yaml#L640) · [`teamseed://decisions/{decisionId}`](mcp.yaml#L132) |
+| [`POST /api/v1/publication-previews`](openapi.yaml#L2708) · `createPublicationPreview` | Browser only |
+| [`GET /api/v1/ballots/{ballotId}`](openapi.yaml#L2365) · `getBallot` | Browser only |
+| [`GET /api/v1/documents/{documentId}`](openapi.yaml#L1296) · `getDocument` | [`teamseed_get_document`](mcp.yaml#L251) → [Official document](#document) |
 
 **Mockups**
 
@@ -2053,6 +2155,8 @@ The product presents one cooperative-wide voting policy and its editions. The he
 | [`POST /api/v1/voting-policy-evaluations`](openapi.yaml#L2000) · `evaluateVotingPolicy` | Browser only |
 | [`GET /api/v1/documents/{documentId}/versions/{versionId}`](openapi.yaml#L1100) · `getDocumentVersion` | [`teamseed_get_document_version`](mcp.yaml#L289) → [Exact document edition](#document-version) |
 | [`GET /api/v1/chambers`](openapi.yaml#L1902) · `listChambers` | Browser only |
+| [`GET /api/v1/voting-policy/caretaker`](openapi.yaml#L2783) · `getBylawAmendmentCaretaker` | Browser only |
+| [`POST /api/v1/voting-policy/caretaker/commencement`](openapi.yaml#L2809) · `recordBylawAmendmentCommencement` | Browser only |
 
 **Mockups**
 
@@ -2267,6 +2371,10 @@ These entries identify the implemented contract scope and the remaining external
 The [remaining mockup parity review](remaining-mockup-parity-contract-draft.md) records the approved behavior and links its patch and lock.
 
 The [remaining parity gap review](mockup-parity-gap-review.md) maps the two approved patches to page and mockup evidence. The [contract lock](contract-lock.json) records the exact approved revision.
+
+### Sponsored draft handoff and governance help
+
+The [governance workflow review](governance-workflow-review.md) shows how a saved edition reaches [Proposal review](#proposal-review), [Ballot](#ballot), and [Decision](#decision). It includes the [proposed exact draft handoff](governance-workflow-review.md#proposed-sponsor-handoff) from [Document edition](#document-version) and the [contextual help mockups](governance-workflow-review.md#proposed-help-in-the-application). The proposed references are pending review.
 
 ### OGSM goal books
 

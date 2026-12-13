@@ -17,6 +17,7 @@ entries:
     result: The requested visible edition, its saved parent, and qualifying visible children.
     errors: An unknown or inaccessible book or edition produces the same unavailable result.
     privateReview: Disclose draft review context only to the human author of a private replacement who can still read the original proposal and candidate.
+    proposalHandoff: Only the authorized browser author or recorded sponsor receives the exact draft handoff. Prepare pins the saved parent to the governing edition. Resume uses the authorized review of that same edition. The MCP projection omits this control.
   LibraryPage:
     operationId: listDocuments
     result: A title-ordered page of authorized cards with the relevant parent inside each card.

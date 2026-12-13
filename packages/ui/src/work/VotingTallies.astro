@@ -7,13 +7,13 @@ type Tally = ReturnType<typeof tallyElectorate>;
 interface Props { title: string; tally: Omit<Tally, 'classTallies'> & { classTallies: (Tally['classTallies'][number] & { chamberName?: string })[] }; rules?: VotingRules;
   policy?: { title: string; path: string }; policyEdition?: number; editorial?: boolean; decision?: boolean }
 const { title, tally, rules, policy, policyEdition, editorial, decision } = Astro.props;
-const approval = rules && displayApproval(rules, tally.classTallies);
+const approval = rules?.chambers.length ? displayApproval(rules, tally.classTallies) : undefined;
 const weightedRule = rules?.aggregation.method === 'weighted_class_share' ? rules.aggregation : undefined;
 const totalShare = weightedRule?.classWeights.reduce((total, item) => total + Number(item.weight), 0) ?? 0;
 const percent = new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 2 });
 const approvalFormat = decision ? new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 0 }) : percent;
 const scoreFormat = decision ? new Intl.NumberFormat('en', { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 2 }) : percent;
-const decisiveOnly = rules?.chambers.every((chamber) => chamber.approvalDenominator === 'decisive_cast_weight');
+const decisiveOnly = rules?.chambers.length && rules.chambers.every((chamber) => chamber.approvalDenominator === 'decisive_cast_weight');
 const quorumReached = tally.classTallies.length > 0 && tally.classTallies.every(({ quorumMet }) => quorumMet);
 const chamberQuorum = quorumReached && (tally.classTallies.length === 4 ? ' · Quorum met in all four chambers' : ' · Quorum met in every chamber');
 const requiredApproval = weightedRule && (editorial && weightedRule.approval.comparison === 'at_least'

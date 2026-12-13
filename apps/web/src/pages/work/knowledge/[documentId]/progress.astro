@@ -17,6 +17,7 @@ import { workspaceEntry } from '../../../../workspace-entry.ts';
 import { fetchOperation } from '../../../../api-client.ts';
 import { loadProgressReports, loadReportEvidenceTitles, loadStrategyMeasures, type ProgressPage } from '../../../../progress-client.ts';
 import { readAllStrategyProjects, strategyProjectPath } from '../../../../project-client.ts';
+import '../../../../../../../packages/ui/src/work/page-styles/strategy-progress-page.css';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const entry = await workspaceEntry(Astro.request, Astro.url);
@@ -65,7 +66,7 @@ const measures = [...page.items].sort((left, right) => measureDisplayPriority(le
 const measureTitles = Object.fromEntries(definitions.map(({ id, title }) => [id, title]));
 const evidenceTitles = { ...measureTitles, ...documentTitles };
 ---
-<ProgressLayout title={detail.document.title} layout="strategy" review={focusedReview} editorial displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
+<ProgressLayout mainClass="strategy-progress-page" title={detail.document.title} layout="strategy" review={focusedReview} editorial displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
   <a slot="before" class="book-back" href={sitePath('knowledge')}>← Knowledge</a>
   <p slot="summary" class="subtle strategy-context">Strategy {effectiveVersion ? `· Version ${effectiveVersion.number} in force` : 'progress'}
     {ogsm?.parent && <> · Supports <a href={ogsm.parent.path}>{ogsm.parent.title}</a></>}</p>
@@ -124,16 +125,3 @@ const evidenceTitles = { ...measureTitles, ...documentTitles };
   const form = document.querySelector<HTMLFormElement>('[data-project-filter]');
   form?.querySelector('select')?.addEventListener('change', () => form.requestSubmit());
 </script>
-
-<style>
-  .commitments-header { display: flex; justify-content: space-between; }
-  .commitments-header > div { min-width: 0; }
-  .commitments-header p { color: var(--secondary); margin-bottom: 0; }
-  .strategy-commitments { list-style: none; margin: 0; padding: 0; }
-  .strategy-commitments li { border-top: 1px solid var(--divider); }
-  .strategy-links a { display: inline-flex; align-items: center; }
-  @media (max-width: 760px) {
-    .commitments-header { flex-direction: column; }
-    .strategy-links { flex-direction: column; align-items: flex-start; }
-  }
-</style>

@@ -39,7 +39,8 @@ export function createOperations(contracts: ApprovedContracts) {
       if (!['public', 'browser_context'].includes(policy.actor)) {
         if (!principal) throw new OperationProblem(401, 'unauthenticated', 'Sign in or use an authorized grant.');
         if (!principal.capabilities.includes(policy.capability) ||
-          (principal.kind === 'agent' && policy.actor !== 'human_or_scoped_agent')) {
+          (principal.kind === 'agent' && policy.actor !== 'human_or_scoped_agent') ||
+          ((policy.actor === 'integration') !== (principal.kind === 'integration'))) {
           throw new OperationProblem(403, 'not_authorized', 'This capability is unavailable to the current participant.');
         }
       }

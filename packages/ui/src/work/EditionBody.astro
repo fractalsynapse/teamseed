@@ -14,10 +14,13 @@ interface Props {
   omitTargets?: boolean;
   sectionNumbers?: 'generated' | 'inline';
   editorial?: boolean;
+  omitSingleSectionContents?: boolean;
 }
-const { edition, discussionPath, passageTargets, idPrefix = '', measures = [], omitCriterion, omitVotingRules, omitTargets, sectionNumbers, editorial } = Astro.props;
+const { edition, discussionPath, passageTargets, idPrefix = '', measures = [], omitCriterion, omitVotingRules, omitTargets, sectionNumbers,
+  editorial, omitSingleSectionContents } = Astro.props;
 const definitions = new Map(measures.map((measure) => [measure.id, measure]));
 const content = renderBookMarkdown(edition.bodyMarkdown, idPrefix, { sectionNumbers: sectionNumbers === 'inline' });
+const contents = content.headings.length > (omitSingleSectionContents ? 1 : 0);
 const source = { sourceType: 'document' as const, sourceId: edition.documentId, versionId: edition.id };
 ---
 {edition.successCriterion && !omitCriterion && <section class="criterion"><h3>Success criterion</h3><p>{edition.successCriterion}</p></section>}
@@ -31,8 +34,9 @@ const source = { sourceType: 'document' as const, sourceId: edition.documentId, 
       {measure ? <a href={measure.path}>{measure.title}</a> : target.measureId}</li>;
   })}</ul>
 </section>}
-<div class:list={['book-body', { numbered: Boolean(sectionNumbers), 'generated-section-numbers': sectionNumbers === 'generated', editorial }]} data-passage-root={discussionPath || passageTargets?.length ? true : undefined}>
-  {content.headings.length > 0 && <details class="contents" data-edition-contents open><summary>Contents</summary><nav aria-label="Contents">
+<div class:list={['book-body', { numbered: Boolean(sectionNumbers), 'generated-section-numbers': sectionNumbers === 'generated', editorial,
+  'book-body-without-contents': omitSingleSectionContents && !contents }]} data-passage-root={discussionPath || passageTargets?.length ? true : undefined}>
+  {contents && <details class="contents" data-edition-contents open><summary>Contents</summary><nav aria-label="Contents">
     {content.headings.map((item, index) => <a href={`#${idPrefix}${item.id}`}>{sectionNumbers === 'inline' ? `${index + 1}. ${item.title}` : item.title}</a>)}
   </nav></details>}
   <article class="edition-markdown" data-passage-content set:html={content.html} />

@@ -15,6 +15,7 @@ import type { listDecisions } from '../../../../../../packages/governance/src/de
 import type { BookEdition } from '../../../../../../packages/knowledge/src/projection.ts';
 import { workspaceEntry } from '../../../workspace-entry.ts';
 import { fetchOperation } from '../../../api-client.ts';
+import '../../../../../../packages/ui/src/work/page-styles/governance-home.css';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const entry = await workspaceEntry(Astro.request, Astro.url);
@@ -63,7 +64,7 @@ const otherBallots = priority ? ballotItems.slice(1) : ballotItems;
 const chamberPage: Awaited<ReturnType<typeof listChambers>> | undefined = chamberResponse?.ok ? await chamberResponse.json() : undefined;
 const chambers = chamberPage?.items.filter(({ memberships }) => memberships.some(({ state }) => state === 'active')) ?? [];
 ---
-<ProposalLayout title="Governance" intro="Find what’s open for participation and see what the cooperative decided."
+<ProposalLayout mainClass="governance-home" title="Governance" intro="Find what’s open for participation and see what the cooperative decided."
   displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="overview">
   <div class="governance-overview">
     <div>
@@ -88,30 +89,3 @@ const chambers = chamberPage?.items.filter(({ memberships }) => memberships.some
     </div>}
   </div>
 </ProposalLayout>
-
-<style>
-  .governance-overview { display: grid; gap: 15px; }
-  .governance-overview > div { display: grid; align-content: start; gap: 15px; min-width: 0; }
-  .governance-overview > div > :global(:is(.proposal-panel, .record-panel)) { margin-block: 0; }
-  .governance-overview :global(:is(.record-panel, .proposal-panel)) { padding: 20px 22px; border-radius: 9px; }
-  .governance-overview :global(:is(.record-panel, .proposal-panel) h2) { font-size: clamp(23px, 2.15vw, 31px); font-weight: 650; letter-spacing: -.038em; }
-  .governance-overview :global(:is(.record-panel, .proposal-panel) header) { align-items: center; gap: 2px 12px; }
-  .governance-overview :global(:is(.record-panel, .proposal-panel) header > a) { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 14px; text-underline-offset: 4px; }
-  .governance-overview :global(.record-panel .with-status) { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 5px 18px; }
-  .governance-overview :global(.record-panel li) { padding-block: 13px; }
-  .governance-overview :global(.record-panel.documents li p) { margin-top: 4px; }
-  .governance-overview :global(.record-panel h3 a) { display: inline-flex; }
-  .governance-overview :global(.record-panel .record-status) { display: inline-flex; align-items: center; align-self: center; min-height: 26px; padding: 3px 8px; font-size: 13px; font-weight: 660; }
-  .governance-overview :global(.record-panel li:last-child) { padding-bottom: 3px; }
-  .your-chambers h2 { margin: 0 0 13px; }
-  .your-chambers ul { display: flex; flex-wrap: wrap; gap: 5px 16px; list-style: none; padding: 0; margin: 0; }
-  .your-chambers a { display: inline-flex; align-items: center; min-height: 44px; font-size: .875rem; font-weight: 650; text-underline-offset: 4px; }
-  @media (max-width: 760px) {
-    .governance-overview :global(:is(.record-panel, .proposal-panel)) { padding: 16px 15px; }
-    .governance-overview :global(.record-panel .with-status) { align-items: flex-start; flex-direction: column; gap: 8px; }
-    .governance-overview :global(.record-panel .record-status) { align-self: flex-start; }
-  }
-  @media (min-width: 921px) {
-    .governance-overview:has(> :nth-child(2)) { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
-  }
-</style>

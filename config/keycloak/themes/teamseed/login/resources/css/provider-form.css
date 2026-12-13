@@ -69,6 +69,36 @@ body:has(.teamseed-provider :is(#kc-form-login, #kc-reset-password-form, #kc-pas
     }
   }
 
+  &:has(.teamseed-provider:not([data-broker]) #kc-form-login):has(#kc-attempted-username) {
+    .pf-v5-c-input-group:has(#kc-attempted-username) {
+      .pf-v5-c-form-control {
+        min-height: 44px; border: 1px solid var(--provider-border); border-radius: 6px 0 0 6px;
+        background: var(--provider-control); color: var(--provider-field-text);
+      }
+      .pf-v5-c-form-control::before, .pf-v5-c-form-control::after { content: none; }
+      #kc-attempted-username { color: inherit; font: inherit; }
+      .pf-v5-c-button {
+        position: relative; min-width: 44px; min-height: 44px; border: 1px solid var(--provider-border); border-left: 0;
+        border-radius: 0 6px 6px 0; background: var(--provider-control); color: var(--provider-primary);
+      }
+      .pf-v5-c-button::after { border: 0; }
+      .kc-tooltip-text {
+        inset: auto 0 calc(100% + 4px) auto; min-width: 0; width: max-content; margin: 0; padding: 4px 8px;
+        border-radius: 4px; background: var(--provider-primary); color: var(--provider-surface);
+        transform: none; font: 650 13px/1.55 var(--provider-sans);
+      }
+      .kc-tooltip-text::after { content: none; }
+      .pf-v5-c-button:focus-visible .kc-tooltip-text { visibility: visible; opacity: 1; }
+    }
+    .pf-v5-c-login__main-body .pf-v5-c-alert.pf-m-info {
+      border: 1px solid var(--provider-divider); border-inline-start: 3px solid var(--provider-primary); border-radius: 6px;
+      background: var(--provider-control); color: var(--provider-field-text); box-shadow: none;
+    }
+    .pf-v5-c-login__main-body .pf-v5-c-alert.pf-m-info :is(.pf-v5-c-alert__icon, .pf-v5-c-alert__title) {
+      color: var(--provider-primary);
+    }
+  }
+
   @media (max-width: 900px) { --provider-frame: calc(100% - 56px); }
   @media (max-width: 680px) {
     --provider-header: 64px;

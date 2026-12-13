@@ -5,7 +5,7 @@ import PageFrame from '../PageFrame.astro';
 import { sitePath } from '../../../contracts/src/site.ts';
 import type { PublicWorkspaceProfile } from '../../../runtime/src/installation.ts';
 
-interface Props { title: string; displayName?: string; capabilities?: string[]; limited?: boolean; admission?: boolean; profileLayout?: boolean;
+interface Props { title: string; displayName?: string; capabilities?: string[]; limited?: boolean; admission?: boolean; profileLayout?: boolean; mainClass?: string;
   accountNotices?: boolean }
 const { workspaceAccount, sessionPath, publicProfile, retainedWorkspaceLayout } = Astro.locals as {
   workspaceAccount?: { displayName: string; capabilities: string[]; unreadNoticeCount: number };
@@ -15,7 +15,7 @@ const { workspaceAccount, sessionPath, publicProfile, retainedWorkspaceLayout } 
 };
 const library = sitePath('public-record');
 const publicPath = publicProfile ? new URL(library, publicProfile.publicRecordOrigin).href : library;
-const { title, displayName = workspaceAccount?.displayName, capabilities = workspaceAccount?.capabilities ?? [],
+const { title, mainClass, displayName = workspaceAccount?.displayName, capabilities = workspaceAccount?.capabilities ?? [],
   limited = false, admission = false, profileLayout = retainedWorkspaceLayout === false, accountNotices = false } = Astro.props;
 const unreadNoticeCount = workspaceAccount?.unreadNoticeCount ?? 0;
 const initials = displayName?.split(/\s+/).slice(0, 2).map((word) => word[0]).join('');
@@ -55,7 +55,7 @@ const administrative = !limited && capabilities.some((ability) => ability.endsWi
       {administrative && <a href={sitePath('administration')} aria-current={section('administration')}>Administration</a>}
       <a class="public-site-link" href={publicPath}>Public site</a>
     </nav>
-    <main id="main"><slot /></main>
+    <main id="main" class={mainClass}><slot /></main>
   </div>
 </PageFrame>
 

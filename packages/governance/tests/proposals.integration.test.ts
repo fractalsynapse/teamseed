@@ -12,6 +12,64 @@ import { listAuditEvents } from '../src/argument-audit.ts';
 import { listArguments } from '../src/argument-records.ts';
 import { moderateArgument, postArgument, reviseArgument } from '../src/argument-writes.ts';
 import { listArgumentComments, moderateArgumentThread, postArgumentComment } from '../src/argument-comments.ts';
+import { readDraftProposalHandoff } from '../src/draft-proposal-handoff.ts';
+
+test('browser draft handoff serializes distinct keys and reopens historical candidates at their exact review', async () => {
+  if (process.env.TEAMSEED_ISOLATED_ACCEPTANCE !== '1') throw new Error('Run in the isolated Compose project.');
+  const pool = createPool();
+  const workspaceId = `ws_${randomUUID()}`;
+  const sponsor: Principal = { id: 'sponsor', kind: 'human', workspaceId, teamIds: [], sessionDigest: 'test-session',
+    capabilities: ['knowledge:draft', 'proposals:draft', 'proposals:submit', 'proposals:read'] };
+  try {
+    await pool.query("INSERT INTO workspaces (id, name) VALUES ($1, 'Draft handoff cooperative')", [workspaceId]);
+    const { id: documentId } = await createBook(pool, sponsor, { title: 'Guide', type: 'guide' }, randomUUID());
+    const makeEdition = async (bodyMarkdown: string) => await createEdition(pool, sponsor, documentId, {
+      title: 'Guide', bodyMarkdown, baseVersionId: null, summary: 'Review guide.', links: [],
+    }, randomUUID()) as { id: string };
+    const candidate = await makeEdition('The exact agent draft.');
+    await pool.query('UPDATE governance_editions SET author_id=$2, sponsor_id=$3 WHERE id=$1',
+      [candidate.id, 'scoped-agent', sponsor.id]);
+    const read = async (actor: Principal, id: string) => {
+      const snapshot = await readBooks(pool, actor, new Date());
+      const edition = snapshot.exact(documentId, id);
+      return edition && readDraftProposalHandoff(pool, actor, snapshot, snapshot.book(documentId), edition);
+    };
+    assert.equal((await read(sponsor, candidate.id))?.mode, 'prepare');
+    const input = { documentId, candidateVersionId: candidate.id, baseVersionId: null, title: 'Exact proposal',
+      rationale: 'Give members the saved text.', reuseCandidateProposal: true };
+    const noBrowser = { ...sponsor, sessionDigest: undefined };
+    const noSubmit = { ...sponsor, capabilities: sponsor.capabilities.filter(capability => capability !== 'proposals:submit') };
+    const otherReader = { ...sponsor, id: 'other' };
+    for (const actor of [noBrowser, noSubmit, otherReader]) {
+      assert.equal(await read(actor, candidate.id), undefined);
+      await assert.rejects(createProposal(pool, actor, input, randomUUID()), { status: 404 });
+    }
+    const key = randomUUID();
+    const [created, reused] = await Promise.all([
+      createProposal(pool, sponsor, input, key),
+      createProposal(pool, sponsor, input, randomUUID()),
+    ]);
+    assert.deepEqual(created, reused);
+    const unrelatedInput = { ...input, title: 'Different title' };
+    assert.deepEqual(await createProposal(pool, sponsor, unrelatedInput, randomUUID()), created);
+    assert.equal((await pool.query('SELECT id FROM proposals WHERE document_id=$1', [documentId])).rowCount, 1);
+    const replacement = await makeEdition('A replacement draft.');
+    await replaceCandidate(pool, sponsor, created.id, {
+      expectedCandidateVersionId: candidate.id, candidateVersionId: replacement.id, rationale: 'Update the text.',
+    }, randomUUID());
+    const historical = await createProposal(pool, sponsor, input, key);
+    assert.equal(historical.candidateVersionId, replacement.id);
+    assert.equal(historical.reviewPath, created.reviewPath);
+    assert.deepEqual(await read(sponsor, candidate.id), { mode: 'resume', path: created.reviewPath });
+    const unsent = await makeEdition('A separate draft saved before adoption.');
+    await pool.query('INSERT INTO governance_adoptions VALUES ($1,$2,$3,now())', [documentId, replacement.id, 'decision_handoff_test']);
+    assert.equal(await read(sponsor, unsent.id), undefined);
+    await assert.rejects(createProposal(pool, sponsor, { ...input, candidateVersionId: unsent.id }, randomUUID()),
+      { status: 409, code: 'version_conflict' });
+  } finally {
+    await pool.end();
+  }
+});
 
 test('proposal privacy precedes paging, a competing revision loses, and a stale base blocks review', async () => {
   if (process.env.TEAMSEED_ISOLATED_ACCEPTANCE !== '1') throw new Error('Run in the isolated Compose project.');

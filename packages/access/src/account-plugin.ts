@@ -5,10 +5,39 @@ import { issueBrowserIntent } from './browser-intents.ts';
 import { beginIdentityLink, unlinkIdentity } from './identity-management.ts';
 import { getIdentityRecovery, listIdentityRecoveries, resolveIdentityRecovery } from './identity-recovery.ts';
 import { resolveResume } from './return-paths.ts';
+import type { LocalConfig } from '../../runtime/src/local-config.ts';
+import { accountSignInChanges } from './account-sign-in/changes.ts';
+import { accountSignInMail, accountSignInProvider, type Confirmation, type DirectChange, type SignInChange } from './account-sign-in/provider.ts';
+import { beginAccountReauthentication } from './account-sign-in/reauthentication.ts';
+import type { ProtectedEditor } from './account-sign-in/identity.ts';
 
 export const accountPlugin = {
   inject: ['teamseedOperations', 'teamseedPool'],
-  apply(ctx: Context) {
+  apply(ctx: Context, config: LocalConfig) {
+    const signInChanges = accountSignInChanges({ pool: ctx.teamseedPool, issuer: config.issuer.href,
+      provider: accountSignInProvider(config), send: accountSignInMail(process.env.TEAMSEED_ACCOUNT_MAIL_ORIGIN),
+      secret: process.env.TEAMSEED_ACCOUNT_CODE_SECRET });
+    ctx.effect(() => ctx.teamseedOperations.register('getAccountSignInDetails', (_, principal) => {
+      if (!principal) throw unavailableRecord();
+      return signInChanges.read(principal);
+    }));
+    ctx.effect(() => ctx.teamseedOperations.register('saveAccountSignInDetails', ({ body, header }, principal) => {
+      if (!principal) throw unavailableRecord();
+      return signInChanges.save(principal, body as DirectChange, String(header['Idempotency-Key']));
+    }));
+    ctx.effect(() => ctx.teamseedOperations.register('reauthenticateAccountSignInDetails', ({ body, header }, principal) => {
+      if (!principal) throw unavailableRecord();
+      return beginAccountReauthentication(ctx.teamseedPool, config.issuer.href, principal, (body as { kind: ProtectedEditor }).kind,
+        String(header['Idempotency-Key']));
+    }));
+    ctx.effect(() => ctx.teamseedOperations.register('beginAccountSignInChange', ({ body, header }, principal) => {
+      if (!principal) throw unavailableRecord();
+      return signInChanges.begin(principal, body as SignInChange, String(header['Idempotency-Key']));
+    }));
+    ctx.effect(() => ctx.teamseedOperations.register('confirmAccountSignInChange', ({ body, header, path }, principal) => {
+      if (!principal) throw unavailableRecord();
+      return signInChanges.confirm(principal, String(path.changeId), body as Confirmation, String(header['Idempotency-Key']));
+    }));
     ctx.effect(() => ctx.teamseedOperations.register('createContinuation', async ({ body, header, browserCookie }) => {
       const requested = body as { routeId: string; params?: Record<string, string> };
       const destination = resolveResume(requested.routeId, requested.params ?? {});

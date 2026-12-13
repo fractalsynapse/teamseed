@@ -13,7 +13,21 @@ interfaces:
   createBrowserSessions:
     input: Teamseed database pool and clock
     result: Issue, resolve, and revoke opaque time-limited browser credentials
-    effects: Store the session identifier digest and derive a separate request-bound CSRF token.
+    effects: Store the session identifier digest and derive a separate request-bound CSRF token. Resolve the digest for server-side checks.
+  accountSignInProvider:
+    input: Bundled realm configuration and the subject resolved from the active session identity
+    result: Project its own username and email or write one verified credential change through the server-side Keycloak adapter.
+    checks: Recheck the provider snapshot and confirm profile writes from the provider result. Never return credentials or raw provider errors.
+  accountSignInChanges:
+    input: Human browser principal, own-account change, new-address code when applicable, and request key
+    result: Private challenge and sanitized change receipt
+    checks: Bind each challenge to one session, identity, expiry, purpose, and proposed value. Verify the new address for email changes. Require a recent signed authentication time to begin email verification or save a password.
+    effects: Deliver an expiring code to the new address and retain only its keyed digest. Notify the previous address after a confirmed email save. Serialize provider writes and persist a write marker before dispatch.
+    retry: Reuse a confirmed receipt for the same request key. A failed or interrupted write can require a fresh proof.
+  accountReauthentication:
+    input: Active bundled browser session and email or password editor
+    result: Single-use sign-in continuation bound to the current account and editor
+    checks: Verify a fresh signed authentication from the same issuer and subject. Rotate the session identifier while preserving its expiry and participant.
   sessionIdentityDetails:
     result: The active browser-session identity ID and each sign-in method's unambiguous organization label when verified by the source.
     checks: Only return the session identity if it remains linked. Use current Platfolio organization evidence verified on or after the identity link, within the same participant and workspace.

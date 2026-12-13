@@ -13,17 +13,20 @@ function passageBlock(sectionId: string, start: number, html: string, id?: strin
   return `<span${id ? ` id="${markdown.utils.escapeHtml(id)}"` : ''} data-reader-section="${markdown.utils.escapeHtml(sectionId)}" data-reader-start="${start}"${prefixLength}>${prefix}${html}</span>`;
 }
 
-export function renderBookMarkdown(text: string, idPrefix = '', options: { sectionNumbers?: boolean } = {}) {
+export function renderBookMarkdown(text: string, idPrefix = '', options: { sectionNumbers?: boolean; sectionAnchors?: ReadonlyMap<number, string> } = {}) {
   const tokens = markdown.parse(text, {});
   const headings: { id: string; title: string }[] = [];
   const displayPrefixes = new Map<number, string>();
   const repeats = new Map<string, number>();
   const used = new Set<string>();
+  const bylawBook = /^#{1,6}\s+Article [IVXLCDM]+[.·\s]/im.test(text);
   for (const [index, token] of tokens.entries()) {
     if (token.type === 'heading_close' && token.tag === 'h1') token.tag = 'h2';
-    if (token.type !== 'heading_open') continue;
+    const clause = bylawBook && token.type === 'paragraph_open' && token.level === 0
+      ? /^\s*\*\*(\d+(?:\.\d+)+\s+[^\n]+?)\*\*/.exec(tokens[index + 1]?.content ?? '') : null;
+    if (token.type !== 'heading_open' && !clause) continue;
     if (token.tag === 'h1') token.tag = 'h2';
-    const title = tokens[index + 1]?.children?.map((child) => child.content).join('') || 'Section';
+    const title = clause ? clause[1].replace(/\.$/, '') : tokens[index + 1]?.children?.map((child) => child.content).join('') || 'Section';
     const key = title.normalize('NFKD').replace(/\p{Mark}/gu, '').toLowerCase()
       .replace(/[^a-z0-9]+/g, '-').slice(0, 108).replace(/^-|-$/g, '') || 'section';
     let count = (repeats.get(key) ?? 0) + 1;
@@ -33,7 +36,7 @@ export function renderBookMarkdown(text: string, idPrefix = '', options: { secti
     repeats.set(key, count);
     token.attrSet('id', id);
     headings.push({ id, title });
-    if (options.sectionNumbers) displayPrefixes.set(index + 1, `${headings.length}. `);
+    if (options.sectionNumbers && !clause) displayPrefixes.set(index + 1, `${headings.length}. `);
   }
   let current = 'start';
   while (used.has(current)) current = `-${current}`;
@@ -41,7 +44,7 @@ export function renderBookMarkdown(text: string, idPrefix = '', options: { secti
   const sectionBlocks = new Map<string, { parts: string[]; length: number }>();
   const positions = new Map<(typeof tokens)[number], { id: string; start: number; text: string }>();
   for (const token of tokens) {
-    if (token.type === 'heading_open') current = String(token.attrGet('id') ?? current);
+    if (token.type === 'heading_open' || token.type === 'paragraph_open') current = String(token.attrGet('id') ?? current);
     const text = token.type === 'inline' ? token.children?.map((child) => {
       if (child.type === 'hardbreak') return '\n';
       if (child.type === 'softbreak') return ' ';
@@ -55,6 +58,19 @@ export function renderBookMarkdown(text: string, idPrefix = '', options: { secti
     sectionBlocks.set(current, section);
   }
   const renderer = markdown.renderer;
+  const anchorTokens = new Map<number, string[]>();
+  if (options.sectionAnchors) {
+    const anchors = [...options.sectionAnchors.entries()].sort((a, b) => a[0] - b[0]);
+    let next = 0;
+    for (const [index, token] of tokens.entries()) {
+      if (token.level !== 0 || !token.map) continue;
+      while (anchors[next]?.[0] <= token.map[0]) {
+        const ids = anchorTokens.get(index) ?? [];
+        ids.push(anchors[next++][1]);
+        anchorTokens.set(index, ids);
+      }
+    }
+  }
   const html = tokens.map((token, index) => {
     const position = positions.get(token);
     if (token.type === 'inline') {
@@ -67,10 +83,10 @@ export function renderBookMarkdown(text: string, idPrefix = '', options: { secti
       const language = markdown.utils.escapeHtml(token.info.trim().split(/\s+/)[0] ?? '');
       return `<pre><code${language ? ` class="language-${language}"` : ''}>${code}</code></pre>\n`;
     }
-    if (idPrefix && token.type === 'heading_open') token.attrSet('id', `${idPrefix}${token.attrGet('id')}`);
+    if (idPrefix && token.attrGet('id') && (token.type === 'heading_open' || token.type === 'paragraph_open')) token.attrSet('id', `${idPrefix}${token.attrGet('id')}`);
     return renderer.rules[token.type]?.(tokens, index, markdown.options, {}, renderer)
       ?? renderer.renderToken(tokens, index, markdown.options);
-  }).join('');
+  }).map((markup, index) => (anchorTokens.get(index)?.map(id => `<span id="${markdown.utils.escapeHtml(id)}"></span>`).join('') ?? '') + markup).join('');
   const sections = new Map([...sectionBlocks].map(([id, section]) => [id, section.parts.join('\n')]));
   const titles = new Map(headings.map(({ id, title }) => [id, title]));
   const passages = [...sections].map(([id, text]) => ({ id, text, title: titles.get(id) ?? 'Opening text' }));

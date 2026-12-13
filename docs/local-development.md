@@ -16,11 +16,11 @@ The Keycloak image builds the login theme from its TypeScript sources and packag
 
 The default Teamseed origin is `http://127.0.0.1:4321`. Its readiness endpoint is `/readyz`, the HTTP API runs under `/api/v1`, and the MCP endpoint is `/mcp`. The canonical provider issuer is `http://127.0.0.1:18081/realms/teamseed`. The app checks discovery over the Compose network and verifies that it advertises the canonical browser issuer.
 
-The `migrate` service should exit with status zero. To inspect startup or a failed migration, run `docker compose logs migrate app identity postgres`. Stop with `docker compose down` to retain the database and export volumes. Repeat startup to reopen the same realm and local records. Set credentials and addresses when creating the local project, since an installed PostgreSQL database and Keycloak realm retain their current settings.
+The `migrate` service should exit with status zero. To inspect startup or a failed migration, run `docker compose logs migrate app identity postgres`. Stop with `docker compose down` to retain the database, export, and Mailpit volumes. Repeat startup to reopen the same realm, local records, and test inbox. Set credentials and addresses when creating the local project, since an installed PostgreSQL database and Keycloak realm retain their current settings.
 
 Every service has a hard memory limit and a matching memory-plus-swap limit. The caps are 2 GiB for Keycloak, 768 MiB for the app, 512 MiB for PostgreSQL, 384 MiB for migrations, and 128 MiB for Mailpit. Keycloak uses at most half its limit for the JVM heap to leave room for native memory and startup. [Compose settings](../compose.yaml) · [Docker memory and swap limits](https://docs.docker.com/reference/compose-file/services/#memswap_limit) · [Keycloak JVM memory settings](https://www.keycloak.org/server/containers#_specifying_different_memory_settings)
 
-The default stack reserves a workspace and starts its bundled Keycloak realm. On a fresh installation, the home and workspace URLs open `/setup`. Set `TEAMSEED_ORGANIZATION_NAME` before starting if you want a cooperative name on the initial sign-in screen.
+The default stack reserves a workspace and starts its bundled Keycloak realm. On a fresh installation, the home and workspace URLs open `/setup`. The library, chamber registry, and membership directory start empty. Founding setup records the purpose and objectives, sectioned bylaws, chamber citations, and structured voting configuration supplied by the founder. Set `TEAMSEED_ORGANIZATION_NAME` before starting if you want a cooperative name on the initial sign-in screen.
 
 1. In the local Keycloak administration console, create the founder’s account in the `teamseed` realm with a working email address and an initial password. The account can verify its email from setup. In the local stack, the verification message goes to Mailpit.
 2. Run `docker compose exec app npm run setup:credential` from the installation checkout. Enter the credential on the verified setup screen within 30 minutes. Re-running the command replaces the previous unused credential.
@@ -28,11 +28,19 @@ The default stack reserves a workspace and starts its bundled Keycloak realm. On
 
 The founding administrator can invite members and prepare regular binding ballots. To cast a vote, the founder needs a separately admitted membership. The built-in public reader starts enabled. **Administration → Organization settings** lets an authorized operator edit the name or select a separate public reader when `TEAMSEED_PUBLIC_READER_ORIGIN` is configured. [Founding workflow](workflows.md#establish-the-cooperative-and-invite-members)
 
-The [website repository's combined demo](../../fractalsynapse-website/README.md#run-with-teamseed-locally) owns the Fractal Synapse Compose override, demo realms, artwork, and fixtures. Use a separate project with fresh volumes for a demo. For retained data, preserve the existing workspace and Keycloak realm and rehearse the migration on a backup. [Cutover procedure](split-phase-6-review.md#local-deployment-and-portal-origin)
+The [website repository](../../fractalsynapse-website/README.md#run-with-teamseed-locally) owns the Fractal Synapse Compose override and optional demo fixtures. Keep demo settings and volumes in a dedicated Compose project. When starting a new cooperative after a demo, use a fresh project and omit the demo workspace, demo accounts, and demo realm settings. Preserve the retained project if it contains user-authored records. [Cutover procedure](split-phase-6-review.md#local-deployment-and-portal-origin)
 
 Organization settings manages uploaded branding. Identity administrators set the sign-in heading, provider presentation, and order. A distinct public reader and any website links are configured at deployment. The optional `TEAMSEED_OIDC_BROKERS` JSON registry maps stable keys to the provisioned `issuer`, `clientId`, `credentialRef`, and `label`, plus an optional Keycloak `alias`. Store credentials in the provider deployment. Test and verify a connection before showing it at sign-in. [Branding and sign-in](branding-split-review.md)
 
-The optional Fractal Synapse demo uses a second Keycloak realm with Platfolio supplier and customer fixtures. Check Keycloak recovery and verification messages in the [local Mailpit inbox](http://127.0.0.1:18084). Start a new Compose project to exercise changed realm fixtures with a fresh database. Existing Keycloak databases keep the settings from their first import. [Keycloak import behavior](https://www.keycloak.org/server/importExport)
+## Local email
+
+Open the [Teamseed Mailpit inbox](http://127.0.0.1:18084) for Keycloak verification and password recovery messages. Both realms in the combined Fractal Synapse demo send to this inbox over `mail:1025`. Search by the address used for the request. The separate [website inbox](http://127.0.0.1:18085) captures website inquiry email.
+
+The Teamseed inbox stores messages in its Compose project's named `mail` volume. Restarting or recreating the container preserves those messages. A separate audit project gets an empty inbox, and audit teardown removes its disposable volume. Use a fresh Compose project to exercise changes to imported realm settings. Existing Keycloak databases keep the settings from their first import. [Mailpit storage](https://mailpit.axllent.org/docs/configuration/runtime-options/) · [Keycloak import behavior](https://www.keycloak.org/server/importExport)
+
+Bundled accounts can edit their credentials under **Account → Sign-in methods → Manage sign-in details**. Teamseed sends the verification code to the new address and a confirmation notice to the previous address after saving. In the local stack, both messages go to Mailpit via `TEAMSEED_ACCOUNT_MAIL_ORIGIN`. Bundled realm setup enables username edits. Set a private `TEAMSEED_ACCOUNT_CODE_SECRET` to keep pending codes usable through app restarts. If the setting is absent, restarting the app requires fresh codes. [Account workflow](workflows.md#manage-your-cooperative-sign-in-details) · [Environment values](../.env.example)
+
+Governance notices currently appear in **Account → Notices**. Email delivery for those notices and actions taken through email are future workflows. Mailpit can capture their outbound test messages when those workflows are added.
 
 ## Run a single-stack audit
 
@@ -43,6 +51,7 @@ npm ci
 npx playwright install chromium
 npm test
 npm run audit
+npm run audit -- integration
 npm run audit -- lifecycle
 npm run audit -- export-recovery
 npm run audit -- neutral
@@ -53,6 +62,8 @@ npm run audit -- phase-4-website
 ```
 
 The default audit uses the Fractal Synapse fixtures for live HTTP and MCP, desktop and mobile Playwright, and package integration tests. The neutral audit starts a prepared Riverbend sandbox and provisions its operator inside the disposable test. The founding audit starts an unclaimed Riverbend installation. It provisions the provider identities, exercises setup, and uses the resulting ordinary browser session. For a focused check, pass a foreground command such as `npm run audit -- npx playwright test progress.spec.ts --workers=1`. Audit defaults use loopback ports `14324` for Teamseed, `18087` for Keycloak, and `18088` for Mailpit. Override these with `TEAMSEED_AUDIT_PORT`, `TEAMSEED_AUDIT_IDENTITY_PORT`, and `TEAMSEED_AUDIT_MAIL_PORT`. The runner sets the acceptance URLs and Compose project for the command.
+
+To check bylaw amendment voting on a fresh installation, set `TEAMSEED_FOUNDING_LONG_BYLAWS_FIXTURE` to the readable Draft 2 backup and run `TEAMSEED_FOUNDING_AMENDMENTS=1 npm run audit -- founding-visual`. This runs the strict setup comparison before saving the amendment configuration. It then checks caretaker history, casting and separate approval, and the authorized MCP decision and resource on the same disposable stack.
 
 The lifecycle audit verifies volume retention through restart, then removes its working database before running the deliberately failing migration. The export recovery audit checks a pack over 2 MiB and brings down the source stack before starting the restore. Both run under the same host lock. [Implementation evidence](checklist.md#evidence-and-handoffs)
 
@@ -91,7 +102,16 @@ For the Fractal Synapse fallback references, run `tests/acceptance/website-split
 
 Run `npm run audit -- visual` from the repository root. The gate walks the [design index](design-index.md#page-catalog) in order. A failed scenario, missing reference, missing capture, unapproved difference, or failed check for an approved exception makes the command exit nonzero. A focused run such as `npm run audit -- visual document-new` checks the selected page and any pages needed to prepare its fixtures.
 
-Run `npm run audit -- founding-visual` for the founding references. This path starts an unclaimed installation and verifies the 32 setup references, four native verification references, and two binding ballot preparation references against their catalog entries. The initialized fixture used by the other visual scenarios starts past first-run setup. The run writes the three page reports under `.teamseed/visual/<audit-project>/founding/`. [Founding scenarios](split-phase-3-review.md#implementation-evidence)
+Run the founding editor gate on an unclaimed installation using the exact private bylaws fixture. It checks the 28 redesigned states and keeps the backup outside the repository. Reports are written to `.teamseed/visual/<audit-project>/founding-redesign/founding-setup/`.
+
+```sh
+TEAMSEED_FOUNDING_LONG_BYLAWS_FIXTURE=/absolute/path/to/bylaws-draft-2-exact.md \
+  npm run audit -- founding-visual
+```
+
+Run the retained native Keycloak verification references separately with `npm run audit -- founding-provider-visual`. [Current setup scenarios](founding-setup-redesign-review.md#image-references)
+
+Rehearse a retained founding installation with `npm run audit -- founding-upgrade`. Set `TEAMSEED_AUDIT_RESTORE_DIR` to a backup directory with `teamseed.dump` and `keycloak.dump`, and set `TEAMSEED_FOUNDING_LONG_BYLAWS_FIXTURE` to the exact saved Markdown. Use the saved Teamseed and Keycloak origins by setting `TEAMSEED_AUDIT_PORT` and `TEAMSEED_AUDIT_IDENTITY_PORT`. The runner restores the dumps into disposable volumes, signs in with the cloned founder account, and checks the original draft ID and bytes before continuing into the bylaw editor.
 
 Run `npm run audit -- neutral-visual node tests/visual/project-integration.mts` for the 33 project integration states in both viewports. Append a page ID such as `project` to focus the run. The audit pins the Riverbend roles and reporting clock and records page captures, interaction failures, and exact comparison results. Run `npm run audit -- project-upgrade` to rehearse installing migration 056 over the preceding Teamseed release, restarting with retained data, and restoring a pre-migration snapshot. [Project image matrix](project-integration-review.md#all-image-states) · [Implementation plan](project-integration-plan.md)
 
@@ -225,3 +245,23 @@ The Riverbend decision run uses the live API to schedule and open a ballot, rena
 The Riverbend Proposal run posts an argument as a representative before renaming their chamber. The current composer and saved argument use their respective chamber labels. The moderator reviews the restriction in the exact dialog, can cancel it, and can record a reason. The fixture verifies the resulting access and frozen attribution over HTTP, MCP, and Audit. [Proposal visual states](design-index.md#proposal)
 
 The Riverbend Audit run opens the recorded visibility change on the filtered Audit page and follows the exact argument revision. It checks the saved chamber name and operator label and exercises a member and an audit reader without moderation authority. Run the released Audit references separately with `npm run audit -- visual admin-audit`. [Audit visual states](design-index.md#admin-audit)
+
+## Verify chamber admissions
+
+The founding editor gate checks section links during **Chambers**. The [earlier final-step references](founding-chamber-admissions-review.md) document the superseded flow. The connected-system registration and reporting path remains a separate administration workflow.
+
+### Connect a chamber admission system
+
+Provision an OAuth service account in the bundled realm with `membership:sync` and the exact resource audience for the API or MCP gateway. In `TEAMSEED_ADMISSION_CONNECTIONS`, list the connection with `id`, `label`, `clientId`, `subject`, and `enabled`. The subject is the immutable service-account user ID. Keep the OAuth credential in the reporting system. Assign the provisioned connection in **Administration → Chambers → Chamber settings**, then verify its external holder mapping before the first report. [Admission review](founding-chamber-admissions-review.md)
+
+## Verify founding document drafts and agent handoff
+
+The founding editor gate uses the private Draft 2 fixture and checks verbatim Markdown storage, immutable history, sample voting, live MCP suggestions, and recording exact saved inputs with test approval evidence. To collect screenshots without closing the visual gate, run:
+
+```sh
+TEAMSEED_FOUNDING_LONG_BYLAWS_FIXTURE=/absolute/path/to/bylaws-draft-2-exact.md \
+  TEAMSEED_FOUNDING_REDESIGN_VISUAL=report npm run audit -- founding \
+  node --test tests/acceptance/founding-redesign.test.mts
+```
+
+To authorize a local drafting client, provision a bundled Keycloak service account and its immutable subject. Configure the `setup:draft:suggest` OAuth scope and the exact `/api/v1` or `/mcp` audience on tokens for that gateway. Set `TEAMSEED_FOUNDING_DRAFT_AGENTS` to a JSON array of `id`, `label`, `clientId`, `subject`, and `enabled` records. Keep client credentials with the drafting client. The founder can select that agent after saving the chamber registry. [Keycloak audience mappers](https://www.keycloak.org/docs/latest/server_admin/#_audience)

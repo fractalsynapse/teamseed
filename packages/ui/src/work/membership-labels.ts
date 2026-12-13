@@ -8,7 +8,7 @@ export function chamberLabel(key: string, recorded?: string | null, full = false
 }
 export const membershipStates = { pending: 'Pending admission', active: 'Active', declined: 'Declined', revoked: 'Revoked' };
 export const membershipSources = { employee: 'Employee system', customer: 'Platfolio activity', supplier: 'Platfolio activity', investor: 'Teamseed admission' };
-export const sourceNames = { employee_system: 'Employee system', platfolio: 'Platfolio', investor_admission: 'Teamseed admission',
+export const sourceNames = { connected_system: 'Connected system', employee_system: 'Employee system', platfolio: 'Platfolio', investor_admission: 'Teamseed admission',
   teamseed_invitation: 'Teamseed invitation' };
 const timezone = 'America/New_York';
 const shortDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: timezone });

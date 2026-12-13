@@ -16,7 +16,7 @@ export function useBrowserOperation(csrf: string) {
     setRetryAfter(0);
   }
 
-  async function submit<Result>(endpoint: string, values: object | undefined, consume: (value: Result) => void, method = 'POST') {
+  async function submit<Result>(endpoint: string, values: object | undefined, consume: (value: Result) => void, method = 'POST', requestKey?: string) {
     if (inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
@@ -24,10 +24,10 @@ export function useBrowserOperation(csrf: string) {
     try {
       const file = values instanceof File ? values : undefined;
       const body = file ?? (values ? JSON.stringify(values) : undefined);
-      const fingerprint = file ? Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()))).join(',') : body;
-      const intent = JSON.stringify([method, endpoint, fingerprint ?? null]);
-      const key = keys.current.get(intent) ?? crypto.randomUUID();
-      keys.current.set(intent, key);
+      const fingerprint = file && !requestKey ? Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()))).join(',') : body;
+      const intent = requestKey ? undefined : JSON.stringify([method, endpoint, fingerprint ?? null]);
+      const key = requestKey ?? (intent && keys.current.get(intent)) ?? crypto.randomUUID();
+      if (intent) keys.current.set(intent, key);
       const response = await fetch(endpoint, {
         method, body, headers: { 'Content-Type': file ? 'image/png' : 'application/json', 'Idempotency-Key': key, 'X-CSRF-Token': csrf },
       });
@@ -40,7 +40,7 @@ export function useBrowserOperation(csrf: string) {
         throw new Error(result.message ?? 'The change could not be saved.');
       }
       consume(result as Result);
-      keys.current.delete(intent);
+      if (intent) keys.current.delete(intent);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'The change could not be saved. Try again.');
     } finally {

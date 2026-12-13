@@ -8,6 +8,7 @@ import type { SearchHit, searchWorkspace } from '../../../../../packages/workspa
 import type { pageTeams } from '../../../../../packages/workspace/src/teams.ts';
 import { fetchOperation } from '../../api-client.ts';
 import { workspaceEntry } from '../../workspace-entry.ts';
+import '../../../../../packages/ui/src/work/page-styles/workspace-search.css';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const entry = await workspaceEntry(Astro.request, Astro.url);
@@ -61,7 +62,7 @@ const groups = Object.entries(recordKinds).map(([kind, heading]) => ({
   items: results?.items.filter(({ target }) => target.type === kind).map(searchRow) ?? [],
 })).filter(({ items }) => items.length);
 ---
-<WorkspaceLayout title="Search" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
+<WorkspaceLayout mainClass="workspace-search" title="Search" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
   <h1 class="search-heading">Search</h1>
   <div class="search-content">
     <form action={path} role="search" aria-label="Search workspace">
@@ -83,30 +84,3 @@ const groups = Object.entries(recordKinds).map(([kind, heading]) => ({
     {started && results && <CollectionPager {path} filter={first} cursor={filters.get('cursor')} nextCursor={results.nextCursor} label="Search pages" />}
   </div>
 </WorkspaceLayout>
-
-<style>
-  .search-heading { margin: 0 0 17px; }
-  .search-content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 15px; }
-  form { display: grid; width: min(100%, 830px); grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0 0 6px; }
-  form > label { font-size: 15px; font-weight: 670; }
-  .query { display: flex; align-items: stretch; gap: 8px; }
-  .query input { flex: 1; min-width: 0; }
-  .query button { flex-shrink: 0; }
-  .filters { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; }
-  .filters label { display: grid; flex: 1 1 180px; min-width: 0; gap: 5px; font-size: 14px; font-weight: 670; }
-  input, select { min-height: 44px; border: 1px solid var(--control-border); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; }
-  input { padding: 9px 11px; }
-  select { width: 100%; padding: 9px 10px; font-size: 15px; font-weight: 400; }
-  .message { border: 1px solid var(--divider); background: var(--surface); border-radius: 9px; padding: 20px 22px; }
-  .message h2 { margin: 0 0 13px; font-size: clamp(23px, 2.15vw, 31px); font-weight: 650; letter-spacing: -.038em; }
-  .message a, .clear-filters { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 650; text-underline-offset: 4px; }
-  .clear-filters { min-height: 44px; }
-  @media (max-width: 760px) {
-    .search-heading { margin-bottom: 13px; }
-    .message { padding: 16px 15px; }
-  }
-  @media (max-width: 620px) {
-    .filters label { flex-basis: 130px; }
-    .query input { font-size: 14px; }
-  }
-</style>

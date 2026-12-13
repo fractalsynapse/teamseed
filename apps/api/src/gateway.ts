@@ -17,6 +17,11 @@ const noStoreRecords: MiddlewareHandler = async (context, next) => {
   if (!context.res.headers.has('Cache-Control')) context.header('Cache-Control', 'no-store');
 };
 
+const privateAccountRecords: MiddlewareHandler = async (context, next) => {
+  context.header('Cache-Control', 'private, no-store');
+  await next();
+};
+
 async function readJson(request: Request): Promise<unknown> {
   const mediaType = request.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
   if (mediaType !== 'application/json') {
@@ -88,6 +93,12 @@ export const apiGateway = {
     app.use('/public/workspace/brand/*', noStoreRecords);
     app.use('/admin/organization', noStoreRecords);
     app.use('/admin/organization/*', noStoreRecords);
+    app.use('/voting-policy/caretaker', noStoreRecords);
+    app.use('/voting-policy/caretaker/*', noStoreRecords);
+    app.use('/account/sign-in-details', privateAccountRecords);
+    app.use('/account/sign-in-details/reauthenticate', privateAccountRecords);
+    app.use('/account/sign-in-changes', privateAccountRecords);
+    app.use('/account/sign-in-changes/*', privateAccountRecords);
     app.use('/public/knowledge-export', noStoreRecords);
     app.use('/public/knowledge-export/preview', noStoreRecords);
     app.use('/public/records', noStoreRecords);
@@ -114,6 +125,9 @@ export const apiGateway = {
           throw new OperationProblem(503, 'unavailable', 'This capability is unavailable.');
         }
         const principal = await ctx.teamseedPrincipals.api(c.req.raw);
+        if (id === 'recordBylawAmendmentCommencement' && principal?.kind === 'human' && c.req.header('Origin') !== config.origin.origin) {
+          throw new OperationProblem(403, 'not_authorized', 'This action requires the Teamseed browser origin.');
+        }
         const input = decode(c.req.raw, c.req.param(), method);
         if (founding) {
           input.browserRequest = c.req.raw;

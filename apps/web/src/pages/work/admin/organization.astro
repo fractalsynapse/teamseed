@@ -10,6 +10,7 @@ import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
 import { csrfForRequest } from '../../../../../../packages/access/src/browser-sessions.ts';
 import { apiEndpoint, fetchOperation } from '../../../api-client.ts';
 import { workspaceEntry } from '../../../workspace-entry.ts';
+import '../../../../../../packages/ui/src/work/page-styles/organization-settings-page.css';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const entry = await workspaceEntry(Astro.request, Astro.url);
@@ -29,7 +30,7 @@ const brandEndpoints = Object.fromEntries(brandSlots.map(asset => [asset, expand
 const tabs = [{ id: 'profile', label: 'Profile' }, { id: 'branding', label: 'Branding' },
   ...(canManageIdentity ? [{ id: 'sign-in', label: 'Sign-in options' }] : [])];
 ---
-<WorkspaceLayout title="Organization settings">
+<WorkspaceLayout mainClass="organization-settings-page" title="Organization settings">
   <a class="organization-back" href={sitePath('administration')}>← Administration</a>
   <h1>Organization settings</h1>
   <p class="organization-description">Manage your cooperative’s identity, sign-in, and public reader.</p>
@@ -40,10 +41,3 @@ const tabs = [{ id: 'profile', label: 'Profile' }, { id: 'branding', label: 'Bra
   {saved && tab === 'sign-in' && <SignInSettingsPanel path={`${route}?tab=sign-in`} />}
   {!saved && <p role="status">Organization settings are temporarily unavailable.</p>}
 </WorkspaceLayout>
-
-<style>
-  .organization-back { display: inline-flex; align-items: center; min-height: 36px; margin-bottom: 14px; font-size: 14px; font-weight: 650; text-underline-offset: 4px; }
-  h1 { font-size: clamp(36px, 4.2vw, 60px); font-weight: 700; line-height: 1.12; letter-spacing: -.038em; }
-  .organization-description { color: var(--secondary); margin: 9px 0 0; font-size: 16px; }
-  @media (max-width: 760px) { .organization-back { margin-bottom: 10px; } }
-</style>

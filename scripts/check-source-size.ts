@@ -22,7 +22,12 @@ for (const root of roots) {
       violations++;
       console.error(`${path} must be authored in TypeScript.`);
     }
-    const lines = readFileSync(path, 'utf8').trimEnd().split('\n').length;
+    const content = readFileSync(path, 'utf8');
+    if (root === 'apps' && file.name.endsWith('.astro') && /<style(?:\s|>)/i.test(content)) {
+      violations++;
+      console.error(`${path} embeds page CSS. Import the shared UI stylesheet instead.`);
+    }
+    const lines = content.trimEnd().split('\n').length;
     if (lines <= 500) continue;
     violations++;
     console.error(`${path} has ${lines} lines. The limit is 500.`);

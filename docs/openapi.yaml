@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: Teamseed product API
-  version: 0.24.1-draft
+  version: 0.31.0-draft
   summary: Target contract for public knowledge, cooperative governance, and scoped work
   description: >-
     Design draft for joint review. Teamseed is greenfield. The contract is a proposed implementation target, pending
@@ -25,11 +25,14 @@ x-design:
     founding setup opens binding ballots under its governing policy. Existing sandbox and compatibility
     installations and explicit nonproduction fixtures keep their sandbox mode. Phases gate operation availability, not shape.
   installationGate: >-
-    A new installation exposes founding setup, the browser continuation needed for that setup,
-    and the public workspace profile needed for the bundled identity handoff. While setup is
-    incomplete other product HTTP operations return the generic unavailable response. Native
-    identity and health endpoints remain available. Initialized installations keep their
-    existing HTTP authority and record shapes.
+    A new installation exposes founding setup, the browser continuation and public workspace profile
+    needed for bundled identity, and the three private founding operations for import preview, exact
+    configuration reads and sample votes. Founding history and handoff are private to the verified
+    owner. A provisioned founding agent can only submit a scoped suggestion. Other product HTTP
+    operations return the generic unavailable response until setup completes. Once setup is complete,
+    private founding history and exact configuration remain visible only to the recorded founder.
+    Native identity and health remain available. Existing initialized installations keep their
+    authority, record shapes and exact version identifiers.
   policyEvaluation:
     readScope: >-
       Check current actor, capability, record relationships, version, and publication audience before rendering
@@ -44,14 +47,49 @@ x-design:
       targets, and revocation on every request. MCP resolves the same domain principal after independently verifying
       its own audience.
     cooperativeVotingPolicy: >-
-      Each cooperative has one designated organization-wide policy document. Founding setup records externally
-      ratified bylaws and the first policy as in-force editions with a distinct recorded source. Founding creates
-      no ballot or decision. Amend the policy through ordinary document
+      Each cooperative has one designated organization-wide policy. Founding setup records the bylaws and
+      exact approved rule configuration, and generates the first reviewable policy edition from that
+      configuration for existing policy-reader and ballot bindings. Founding creates no ballot or decision.
+      Amend the policy through ordinary document
       versioning, proposal, deliberation, vote and adoption. A future candidate, standalone policy book, or sandbox
       evaluation cannot set the governing rule. Schedule or open every ballot under the policy edition in force at
       that transition, including a ballot on the policy itself. Reject an expected policy ID that no longer matches
       before creating a ballot. A later policy adoption changes new ballots at its effective instant and leaves
       existing ballot, receipt and decision references intact.
+    bylawAmendments: >-
+      Keep one designated policy edition. Select its optional bylawAmendment rule on the server
+      when the candidate revises an existing bylaw book with a governing base at scheduling or
+      immediate opening. Classify from the canonical book type and exact base, never from a title,
+      browser flag, or proposal label. Initial founding adoption is outside this ballot rule. Other
+      ballots and policies without this rule keep their existing behavior.
+      Use the separate amendment chamber rules and multiClass setting. Every required chamber must
+      meet quorum and approve by strictly more than half the voting power counted under its approved
+      denominator, subject to the exact stricter threshold. A tie or zero denominator fails. Use exact
+      arithmetic. This is a separate check from every required legal approval.
+      Optional caretaker activation starts at the initial bylaws' effective instant and can only
+      be enabled in the initial founding policy. An activated class is a configured chamber that
+      has reached its minimum once since that instant. Count distinct admitted voting members in
+      that class at the qualifying instant with positive voting weight and valid voting capacity.
+      Count an organization once regardless of its representatives. Record the earliest qualifying
+      instant once per chamber. Use authoritative effective dates and support recovery from delayed
+      processing. Retain the admission, eligibility, weight and representation history needed to
+      reconstruct activation. Sample votes and projections cannot create activation evidence. Later departures,
+      absence of quorum, changes in labels, or policy versions do not erase activation.
+      Require consent from every activated chamber during caretaker, with at least one required.
+      Exempt chambers receive no amendment voting slots. Authorized aggregate projections may
+      still show their eligibility and exemption.
+      An activated chamber without voters still needs quorum. From the earlier of all configured
+      chambers activating or the first anniversary of the recorded commencement instant, require all
+      configured chambers. The anniversary uses the same UTC date and time, or February 28 for a
+      February 29 start in a non-leap year. A missing commencement record means the organization has
+      not recorded beginning business. Require that record before commencing business. Once enabled,
+      the initial caretaker chamber set, activation minimum and commencement record persist across
+      policy amendments for the life of the exception. An ended caretaker period cannot restart.
+      Project the current requirement for preparation. Freeze the authoritative activation set and
+      chamber rule at opensAt with the electorate. Preserve that evidence across membership,
+      commencement, sunset, and policy changes. If there are no required chambers when an amendment
+      ballot opens, its frozen chamber result is no_quorum. No empty-set consent is possible.
+      Legacy ballots without an amendment rule selection keep their existing pinned rules.
     electorate: >-
       Freeze one eligibility snapshot per ballot from the authoritative state at opensAt, including when processing
       resumes after that instant. An eligible membership or organization representation contributes only the slots
@@ -268,10 +306,43 @@ paths:
       operationId: saveInstallationSetup
       summary: Save the exact revision of the claimant’s setup draft
       description: >-
-        Require the verified claim owner and matching CSRF. Replace the draft with the supplied complete
-        draft snapshot. Incomplete steps may be absent. Validate values that were supplied, preserve
-        stable chamber keys through edits, and compute nextStep from the saved draft. A stale revision
-        yields 409 version_conflict. A draft establishes no authority and has no governance effect.
+        Require the verified claim owner, matching CSRF and the exact current setup revision.
+        Replace the supplied setup draft snapshot. Allow incomplete setup while preserving its current book.
+        Write purpose and the ordered objectives before advancing to bylaws. Never derive approval from
+        saved text. Save the whole bylaw book as an immutable draft with the prior draft as its parent.
+        Preserve UTF-8 bytes and stable IDs. A new draft number is assigned only on save. Preserve an
+        explicitly imported initial draft number. Never create implied older drafts. Validate source
+        suggestion provenance against the owner's suggestion and keep the founder as saving actor.
+        Preserve section identity on title and order edits. Keep notes visible in private history.
+        Save named chambers after the first valid bylaw draft. A new chamber citation must identify a
+        current saved article or section. Retain previously saved stale links for review. When the
+        bylaws change, carry a link to the new exact draft only if its stable section identity, title,
+        substantive wording and ancestry are unchanged. Generated numbering alone is not a wording change.
+        For a cited article, check its whole subtree. Flag changed or missing citations and require
+        reconfirmation or replacement. Preserve linked chamber IDs across renames. Do not infer citations
+        for older chamber records without evidence. A configured admission must cite one of the
+        chamber's linked current sections.
+        A votingConfiguration write is separate from the setup draft body. Require its expected
+        configuration ID and the current chamber registry digest. Save an immutable configuration for
+        changed fields or a changed reviewed registry, retaining its parent and optional owned agent
+        provenance. Omit votingConfiguration to retain the previous saved configuration. An incomplete
+        configuration may be saved but cannot enter Review as ready. Validate complete normalized rules
+        and separate approval references against the current registry and bylaws. Preserve stale
+        configurations privately and require the founder to re-save rules after registry changes.
+        Ratification and approval evidence are separate writes bound to the exact saved bylaw draft
+        and configuration. Reject evidence submitted with a save that changes its target. Clear
+        evidence when the exact target changes. Explicit null clears evidence. Notes or evidence alone
+        create no book or configuration version. A no-op returns the same setup revision. Stale pins
+        return 409 version_conflict. Idempotent replay returns the original result. Save atomically.
+        Upgrade an incomplete claim without replacing saved bylaw bytes, IDs, version numbers,
+        provenance or receipts. Project a current editable index over the existing saved anchors.
+        Preserve existing chamber citations. Map a legacy admission citation only when its saved body digest
+        matches the exact old draft and its saved anchor maps unambiguously to the same range in that draft.
+        Keep unresolved legacy evidence privately and require the founder to select sections before completion.
+        Retain the old policy text and exact draft history in a read-only archive. Seed a private
+        configuration from any saved structured rules with their provenance and require review and
+        exact configuration approval. Leave the purpose and objectives unfilled until the founder
+        supplies them. Preserve valid bylaw evidence on the unchanged exact draft.
       tags: [Installation]
       security: [{SetupBrowserSession: []}]
       x-phase: setup
@@ -299,19 +370,408 @@ paths:
         '422': {$ref: '#/components/responses/Validation'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/Unavailable'}
+  /installation/setup/bylaws/import-preview:
+    post:
+      operationId: previewFoundingBylawsImport
+      summary: Preview a private Markdown file as an ordered bylaw book
+      description: >-
+        Require the verified claim owner, matching CSRF and the exact saved setup revision. Parse
+        Markdown headings and numbered sections outside code and lists. Preserve every UTF-8 byte,
+        including whitespace, preamble and identified drafting notes. Keep saved IDs for uniquely
+        matched sections and report ambiguous boundaries. Return a reviewable candidate even if the
+        book still needs manual section boundaries. Use the supplied title, the current book title,
+        an explicit book title preceding the articles, or the current cooperative name followed by bylaws,
+        in that order. Report matchesCurrent only when title, exact wording and section structure match. Return the requested initial preserved number only when
+        there is no prior bylaw draft. This preview creates no stored draft, evidence, or publication.
+        A stale revision returns 409. Do not log source text.
+      tags: [Installation]
+      security: [{SetupBrowserSession: []}]
+      x-phase: setup
+      x-policy: {actor: browser_context, scope: installation, capability: 'setup:save', effect: simulate}
+      parameters:
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FoundingBylawsImportInput'}
+      responses:
+        '200':
+          description: Unsaved parsed book and issues for the founder to review
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FoundingBylawsImportPreview'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /installation/setup/voting-configurations/{configurationId}:
+    get:
+      operationId: getFoundingVotingConfiguration
+      summary: Read one private exact founding voting configuration
+      description: >-
+        Require the same owner access as getFoundingDocumentDraft, including read-only access for the
+        recorded founder after completion. Resolve the exact immutable configuration and its normalized
+        rules when available. Return 404 for an unknown or hidden ID. Refuse bearer grants.
+      tags: [Installation]
+      security: [{SetupBrowserSession: []}, {BrowserSession: []}]
+      x-phase: setup
+      x-policy: {actor: browser_context, scope: installation, capability: 'setup:state', effect: read}
+      parameters:
+      - {name: configurationId, in: path, required: true, schema: {$ref: '#/components/schemas/FoundingVotingConfigurationId'}}
+      responses:
+        '200':
+          description: Exact saved configuration
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FoundingVotingConfigurationSnapshot'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /installation/setup/voting-policy/evaluations:
+    post:
+      operationId: evaluateFoundingVotingConfiguration
+      summary: Test unsaved or saved founding rules with sample votes
+      description: >-
+        Require the verified claim owner, matching CSRF, the exact current setup revision and the
+        exact saved chamber registry digest. Require a complete draft configuration. Check named
+        separate approval references against the current saved bylaw draft. Evaluate the normalized
+        VotingRules with the same tally calculation and sample validation as evaluateVotingPolicy,
+        using the saved founding chambers in place of the active workspace registry. Identify separate
+        member approvals as not evaluated and identify the returned outcome as the policy tally only.
+        When amendmentScenario is supplied, use the shared hypothetical amendment evaluation.
+        The result is hypothetical and creates no ballot,
+        decision, configuration revision or approval evidence. Refuse bearer grants.
+      tags: [Installation]
+      security: [{SetupBrowserSession: []}]
+      x-phase: setup
+      x-policy: {actor: browser_context, scope: installation, capability: 'setup:save', effect: simulate}
+      parameters:
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FoundingVotingSandboxInput'}
+      responses:
+        '200':
+          description: Simulation of the submitted sample votes
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FoundingVotingSandboxResult'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /installation/setup/documents/{documentKind}/drafts:
+    get:
+      operationId: listFoundingDocumentDrafts
+      summary: List private bylaw drafts or archived legacy policy-text drafts
+      description: >-
+        Require the verified owner of the open claim or the recorded founder after completion. Refuse bearer
+        grants. Page by draft number descending, bound to the claim, document kind and first-page upper bound.
+        Report the current draft ID separately from the page. Return an empty list until a draft is saved.
+      tags: [Installation]
+      security: [{SetupBrowserSession: []}, {BrowserSession: []}]
+      x-phase: setup
+      x-policy: {actor: browser_context, scope: installation, capability: 'setup:state', effect: read}
+      parameters:
+      - {name: documentKind, in: path, required: true, schema: {$ref: '#/components/schemas/FoundingDraftKind'}}
+      - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 25}}
+      responses:
+        '200':
+          description: Authorized draft history and current pointer
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FoundingDraftHistory'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /installation/setup/documents/{documentKind}/drafts/{draftId}:
+    get:
+      operationId: getFoundingDocumentDraft
+      summary: Read the exact private Markdown and structure of a saved founding draft
+      description: >-
+        Require the same founder access as listFoundingDocumentDrafts. Policy-text snapshots are legacy, read-only archives.
+        Return the complete saved Markdown,
+        section index, and for a policy, its exact structured voting rules. Return generic unavailable for
+        missing records and IDs outside the claim or requested document kind. Do not return ratification
+        evidence or the setup credential. Use the exact draft ID and section anchor for a deep link.
+      tags: [Installation]
+      security: [{SetupBrowserSession: []}, {BrowserSession: []}]
+      x-phase: setup
+      x-policy: {actor: browser_context, scope: installation, capability: 'setup:state', effect: read}
+      parameters:
+      - {name: documentKind, in: path, required: true, schema: {$ref: '#/components/schemas/FoundingDraftKind'}}
+      - {name: draftId, in: path, required: true, schema: {$ref: '#/components/schemas/FoundingDraftId'}}
+      responses:
+        '200':
+          description: Exact private draft
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FoundingDocumentSnapshot'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /installation/setup/documents/{documentKind}/draft-comparison:
+    get:
+      operationId: compareFoundingDocumentDrafts
+      summary: Compare any two exact private drafts of one founding document
+      description: >-
+        Require the same founder access as listFoundingDocumentDrafts. Compare from base to candidate without
+        changing the current draft. Compare sections by stable ID, exact Markdown range digest, and relative
+        order among surviving siblings. An insertion or removal alone does not move other sections. In each
+        sibling group use the longest common sequence of surviving IDs, breaking equal-length ties by the
+        lexicographically first ID sequence. Mark a surviving section as moved if its parent changes or its
+        ID falls outside that sequence. A section can be edited and moved. Order added, matching and moved
+        sections by candidate order; append removed sections in base order. Return section ranges and tests of
+        title, summary and structured voting-rule equality. The browser reads the pinned snapshots for wording
+        and renders computed additions and deletions without changing the complete document reader.
+      tags: [Installation]
+      security: [{SetupBrowserSession: []}, {BrowserSession: []}]
+      x-phase: setup
+      x-policy: {actor: browser_context, scope: installation, capability: 'setup:state', effect: read}
+      parameters:
+      - {name: documentKind, in: path, required: true, schema: {$ref: '#/components/schemas/FoundingDraftKind'}}
+      - {name: fromDraftId, in: query, required: true, schema: {$ref: '#/components/schemas/FoundingDraftId'}}
+      - {name: toDraftId, in: query, required: true, schema: {$ref: '#/components/schemas/FoundingDraftId'}}
+      responses:
+        '200':
+          description: Directional exact comparison
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FoundingDraftComparison'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /installation/setup/draft-handoff:
+    get:
+      operationId: getFoundingDraftHandoff
+      summary: Read the claim owner's draft handoff
+      description: >-
+        Require the verified owner of an incomplete setup claim. Refuse bearer grants. Return the current
+        setup revision, available provisioned agents, most recently issued grant and latest received agent
+        submission for this claim. When suggestionId is supplied return that exact submission instead of
+        the latest one. Include current exact document and configuration IDs, the saved chamber registry
+        digest and the suggestion's pinned bases. Return immutable bylaw wording or structured rule candidates
+        with the base section identities where applicable. The browser can compare against authorized
+        saved snapshots or unsaved local edits.
+        Missing, hidden or unowned submissions return generic unavailable. Use private, no-store responses.
+        Ratification evidence and setup credentials are outside this response.
+      tags: [Installation]
+      security: [{SetupBrowserSession: []}]
+      x-phase: setup
+      x-policy: {actor: browser_context, scope: installation, capability: 'setup:state', effect: read}
+      parameters:
+      - {name: suggestionId, in: query, schema: {$ref: '#/components/schemas/FoundingSuggestionId'}}
+      responses:
+        '200':
+          description: Private handoff for the verified claim owner
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FoundingDraftHandoff'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /installation/setup/draft-grants:
+    post:
+      operationId: createFoundingDraftGrant
+      summary: Authorize one provisioned agent to send one founding suggestion
+      description: >-
+        Require the verified claim owner, matching CSRF, the exact saved setup revision and an enabled
+        provisioned agent. Require saved purpose before granting bylaws and saved chambers plus a
+        complete saved bylaw book before granting voting_configuration. Bind one 30-minute grant to the
+        installation, claim owner, provisioned issuer, client and subject, and selected targets. Pin
+        the exact current bylaw draft ID for bylaws. Pin the exact configuration ID and saved chamber
+        registry digest for voting_configuration. A null ID means no saved base for that target.
+        Return no credential. The founder may review a suggestion against these pinned bases even if
+        newer drafts or configurations exist. A replacement grant requires any active grant to be
+        revoked first. Serialize writes and setup completion. Same-key replay returns the original
+        grant while the claim is open and does not extend its lifetime.
+      tags: [Installation]
+      security: [{SetupBrowserSession: []}]
+      x-phase: setup
+      x-policy: {actor: browser_context, scope: installation, capability: 'setup:save', effect: create}
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FoundingDraftGrantInput'}
+      responses:
+        '201':
+          description: Recorded grant and connection brief fields
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FoundingDraftGrant'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /installation/setup/draft-grants/{grantId}/revoke:
+    post:
+      operationId: revokeFoundingDraftGrant
+      summary: End an exact founding draft grant
+      description: >-
+        Require the verified claim owner and matching CSRF. Revoke the specified grant and retain
+        any suggestion already received. Repeated revocation returns the same recorded revocation.
+        Serialize with suggestion submission and setup completion. Unknown or unowned grants return
+        generic unavailable.
+      tags: [Installation]
+      security: [{SetupBrowserSession: []}]
+      x-phase: setup
+      x-policy: {actor: browser_context, scope: installation, capability: 'setup:save', effect: update}
+      parameters:
+      - {name: grantId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      responses:
+        '200':
+          description: Recorded grant with revocation status
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FoundingDraftGrant'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /installation/setup/draft-grants/{grantId}/suggestions:
+    post:
+      operationId: submitFoundingDraftSuggestion
+      summary: Submit a private bylaws or voting policy suggestion
+      description: >-
+        Accept only an enabled provisioned agent bearer with the exact gateway audience and
+        setup:draft:suggest scope. Match issuer, client and subject to the unexpired, unrevoked grant
+        for the open claim. A grant pins the accepted target kinds and their exact bases. For bylaws,
+        submit complete wording against the pinned base or clause changes against its exact section
+        IDs and SHA-256 fingerprints. A null base accepts only complete wording. Resolve every change
+        against the original UTF-8 ranges. Reject overlapping changes, repeated non-null targets or
+        anchors, unknown targets, lost bounds, changed ancestry of untargeted sections and invalid
+        structural levels. Replace one section at the same level, remove only a leaf, or insert one
+        sibling after a verified anchor subtree. A null anchor inserts a top-level section before
+        the base. Require Markdown boundaries in inserts and replacements. Preserve untouched bytes.
+        For votingConfiguration accept complete normalized VotingRules against the exact pinned
+        configuration ID and chamber registry digest. Validate chamber keys against the grant and
+        preserve the founder's separate approval references when importing rules into the editor.
+        Edits that compete with later saved rules require founder review. Do not accept policy prose
+        on a configuration grant. Accept the legacy policy input only for a previously issued,
+        still-active voting_policy grant until its original expiry. Keep its existing validation and
+        replay behavior. New grants cannot authorize that input.
+        Store one private immutable suggestion and consume its write atomically. The suggestion
+        cannot save a book or configuration, change authority, approve or ratify setup, or publish.
+        During the original lifetime and open claim, same-key replay returns the original receipt.
+        A different key after submission or a different payload for a used key returns conflict.
+        Hide unknown, expired, revoked or unowned grants. Audit IDs, actor and time without logging
+        wording or credentials. Return only the receipt and private founder review link.
+      tags: [Installation]
+      security: [{ApiGrant: []}]
+      x-phase: setup
+      x-policy: {actor: integration, scope: installation, capability: 'setup:draft:suggest', effect: create}
+      parameters:
+      - {name: grantId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FoundingDraftSuggestionInput'}
+      responses:
+        '201':
+          description: Exact founding suggestion receipt
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FoundingDraftSuggestionReceipt'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /installation/setup/complete:
     post:
       operationId: completeInstallationSetup
       summary: Record the reviewed founding ratification and initialize the cooperative
       description: >-
-        Require the verified claim owner, matching CSRF, and the exact saved draft revision at review.
-        In one transaction save the profile, active chambers, the first ratified bylaws and voting policy,
-        exact source evidence, founding administrator grant, audit event, and immutable completion receipt.
-        Both editions take effect at the recorded completion instant. Designate the one initial policy.
-        Validate all policy chamber rules against the submitted registry. The grant confers no membership
-        or ballot seat. Do not publish a public edition or create a ballot or decision. Issue the ordinary
-        browser session only after the transaction succeeds. Permit the owner to recover the same receipt
-        and session after a lost reply. A different claimant or a stale revision cannot replace a completion.
+        Require the verified claim owner, matching CSRF, explicit confirmation and exact saved setup
+        revision. Require its exact purpose and objectives digest, bylaw draft ID, chamber registry
+        digest and voting configuration ID. A changed pin returns 409 version_conflict. Require a saved
+        purpose, a complete book with explicit disposition of drafting notes, at least one chamber, a
+        current bylaw citation for each chamber and a complete current voting configuration.
+        Require saved ratification evidence bound to the submitted bylaw draft ID and approval evidence
+        bound to the submitted configuration ID. Missing data or invalid rules returns 422. Use exact
+        private snapshots and never infer evidence from their content.
+        In one transaction create the organization profile and the first internal exact editions for
+        purpose, objectives and bylaws. Give each objective a relation to the purpose. The bylaw edition
+        preserves the approved book and its section anchors. Record each chamber with its links to
+        those exact official bylaw sections. For Human review verify the recorded initial reviewer
+        designation. Store a Connected system plan as connection_required until it is bound to a verified
+        deployment connection. A deferred admission stays unconfigured. Preserve previously saved legacy
+        admission mode without inferring authority or a citation.
+        Initialize the one in-force voting policy from the approved structured configuration. Generate
+        a deterministic read-only edition for the existing policy reader and ballot policyVersionId
+        interfaces, using the exact configuration and its frozen chamber labels. Setup has no policy
+        document editor. This edition and its source configuration are immutable. Later policy
+        amendments follow the ordinary governing workflow. Do not rewrite existing policy, ballot or
+        receipt identifiers. Founding does not create a ballot, decision or public publication.
+        Record the founding administrator grant, audit event, evidence and immutable receipt together.
+        The receipt names the recorded actor and instant, exact bylaw and policy editions, the founding
+        input links and preserved chamber citations. Keep raw draft history and suggestions out of
+        workspace search, publication, exports and resources. Issue the ordinary browser session only
+        after the transaction succeeds and close all founding grants in that transaction.
+        A same-intent retry recovers the saved receipt and session. The exact old completion intent
+        remains eligible for replay only when it already produced a receipt before upgrade.
       tags: [Installation]
       security: [{SetupBrowserSession: []}]
       x-phase: setup
@@ -580,6 +1040,199 @@ paths:
         '422': {$ref: '#/components/responses/Validation'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/Unavailable'}
+  /account/sign-in-details:
+    get:
+      operationId: getAccountSignInDetails
+      summary: Read the signed-in member's bundled username and email
+      description: >-
+        Return Cache-Control private, no-store on every response. Require the member's active bundled identity in
+        the current browser session. Resolve the issuer and subject from the active identity binding. Read current
+        user fields in Keycloak. Return whether email and password write actions require a fresh sign-in for this
+        session. Base freshness on the signed provider authentication time, with a 15-minute window and no extension
+        on session renewal alone. An external sign-in or revoked association has no readable bundled profile.
+      tags: [Account]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: account, capability: 'account:read', effect: read}
+      responses:
+        '200':
+          description: Current personal sign-in details
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AccountSignInDetails'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    patch:
+      operationId: saveAccountSignInDetails
+      summary: Save the signed-in member's username or new password
+      description: >-
+        Return Cache-Control private, no-store on every response. Use the bundled identity in the current browser
+        session. Save a username directly. To set a password, require a provider authentication within the last
+        15 minutes. If absent or older return 403 with details.accountSignInChangeReason reauthentication_required.
+        Validate the password with the provider policy. Serialize writes for the identity and preserve the participant
+        and browser session. Replay a successful receipt for the same key without repeating the provider write.
+        Report an uncertain write with 503 and outcome_unconfirmed. Never return or store the submitted password.
+      tags: [Account]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: account, capability: 'account:write', effect: write}
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {name: X-CSRF-Token, in: header, required: true, schema: {type: string, minLength: 16, maxLength: 256}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SaveAccountSignInDetails'}
+      responses:
+        '200':
+          description: Provider confirmed the username or password change
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AccountSignInChangeReceipt'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /account/sign-in-details/reauthenticate:
+    post:
+      operationId: reauthenticateAccountSignInDetails
+      summary: Verify the bundled sign-in and return to the email or password editor
+      description: >-
+        Return Cache-Control private, no-store on every response. Issue a one-use intent expiring in ten minutes
+        bound to the member, current browser session, bundled issuer and subject, and requested editor. Use the
+        normal OIDC sign-in with max_age=0 and verify the signed authentication time and the same subject on return.
+        On success rotate the originating browser session and keep the same participant, identity and expiry.
+        A mismatched or failed proof leaves the original session available and returns to the editor. Expired and
+        replayed intents confer no fresh authentication. Only the approved Account editor is a valid destination.
+      tags: [Account]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: account, capability: 'account:write', effect: handoff}
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {name: X-CSRF-Token, in: header, required: true, schema: {type: string, minLength: 16, maxLength: 256}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReauthenticateAccountSignInDetails'}
+      responses:
+        '200':
+          description: Short-lived same-account verification intent
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IdentityHandoff'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /account/sign-in-changes:
+    post:
+      operationId: beginAccountSignInChange
+      summary: Send a verification code to the proposed new email address
+      description: >-
+        Return Cache-Control private, no-store on every response. Require a provider authentication within the last
+        15 minutes. If absent or older return 403 with details.accountSignInChangeReason reauthentication_required.
+        Bind the change to the active bundled identity, installation, member, current browser session, exact new
+        address, and provider snapshot. Send one eight-digit code to the new address. The proposed change has no
+        provider effect until confirmed. Return a ten-minute challenge after delivery is accepted. The current address
+        requires no proof or action. A replay of the same request key does not send another email. Resend after
+        sixty seconds expires the earlier challenge for the same session. Limit the identity to five challenges per
+        hour across sessions and five failed proof attempts per challenge. Report delivery_unavailable with 503.
+      tags: [Account]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: account, capability: 'account:write', effect: create}
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {name: X-CSRF-Token, in: header, required: true, schema: {type: string, minLength: 16, maxLength: 256}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BeginAccountSignInChange'}
+      responses:
+        '201':
+          description: Verification code accepted for delivery to the new address
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AccountSignInChallenge'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /account/sign-in-changes/{changeId}/confirm:
+    post:
+      operationId: confirmAccountSignInChange
+      summary: Verify the new address and save it as the member's verified email
+      description: >-
+        Return Cache-Control private, no-store on every response. Require the originating browser session, active
+        bundled identity, unchanged provider snapshot, and unexpired unused new-address proof. Use the recent
+        authentication checked when this challenge was issued. A valid challenge does not require a second sign-in
+        before it expires. Verify the code sent to the exact new address and update the provider's verified email.
+        Send a notification with no action required to the previous address after a confirmed change, when present.
+        Notification failure has no effect on the confirmed change. Serialize submissions for the same identity.
+        Replay the same confirmed receipt on a retry with the same key. Preserve the subject, participant, linked
+        memberships and browser session. Return code_incorrect with 422, code_expired or provider_profile_changed
+        with 409, and outcome_unconfirmed with 503 in details.accountSignInChangeReason. Return no code.
+      tags: [Account]
+      security:
+      - {BrowserSession: []}
+      x-phase: administration
+      x-policy: {actor: human, scope: account, capability: 'account:write', effect: write}
+      parameters:
+      - {name: changeId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {name: X-CSRF-Token, in: header, required: true, schema: {type: string, minLength: 16, maxLength: 256}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ConfirmAccountSignInChange'}
+      responses:
+        '200':
+          description: Provider confirmed the change
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AccountSignInChangeReceipt'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /account/identity-links:
     post:
       operationId: beginIdentityLink
@@ -732,7 +1385,9 @@ paths:
       description: >-
         Apply the invitation’s approved class and scope. Create or reopen the exact pending holding and keep admission
         pending for its separate decision. On first creating a managed pending holding, record the chamber admission mode
-        with the holding. Reopening a pending holding preserves that rule across later chamber configuration changes.
+        with the holding. For configured Human review, also capture the exact saved bylaw citation used at acceptance.
+        Reject creation of a new pending holding if the chamber no longer accepts invitations. Reopening a pending
+        holding preserves its captured rule and citation across later chamber changes.
         In managed organization invitations bind the checked affiliation to the verified recipient. Representation requires a separate grant. Recheck the live invitation, membership source and revision.
       tags: [Account]
       security:
@@ -1210,7 +1865,13 @@ paths:
     get:
       operationId: getDocumentVersion
       summary: Read a specific immutable edition
-      description: Return the saved goal criterion and visibility-filtered exact OGSM relationships for this edition.
+      description: >-
+        Return the saved goal criterion and visibility-filtered exact OGSM relationships for this edition.
+        Only for the human browser author or recorded sponsor of a visible draft with the scoped proposals:draft
+        and proposals:submit capabilities, return draftProposalHandoff. Use resume with the readable exact proposal
+        path when the edition is already in a proposal the actor can open. Otherwise use prepare with the exact
+        revision route, draftVersionId and review=1 only when the saved parent is the current governing version
+        or both are absent. Omit it for scoped agents, other readers and ineligible drafts.
       tags: [Knowledge]
       security:
       - {BrowserSession: []}
@@ -1390,6 +2051,16 @@ paths:
     post:
       operationId: createProposal
       summary: Create a private draft proposal with a pinned candidate
+      description: >-
+        With reuseCandidateProposal true, require the human browser author or recorded sponsor of the immutable
+        edition and the scoped proposals:draft and proposals:submit capabilities. Under the document write lock,
+        return the readable proposal already linked to the exact candidate, including a previous candidate on a
+        proposal, without updating its rationale, title, state, or review target. If the exact candidate is linked
+        to multiple readable proposals in older data, return the earliest by creation time and ID. If that
+        existing proposal is not readable, use the generic unavailable response. Otherwise create a private
+        proposal on the saved candidate against the current governing base and return the exact review path.
+        Use the normal 201 result for either case. Omitted or false retains the existing creation behavior.
+        A request through MCP does not bind reuseCandidateProposal.
       tags: [Proposals]
       security:
       - {BrowserSession: []}
@@ -2109,13 +2780,84 @@ paths:
         '404': {$ref: '#/components/responses/Hidden'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/Unavailable'}
+  /voting-policy/caretaker:
+    get:
+      operationId: getBylawAmendmentCaretaker
+      summary: Read the bylaw amendment caretaker state
+      description: >-
+        Return the current applicable policy edition, commencement record, caretaker phase and
+        projected chamber activation facts. This browser-only read requires workspace-wide
+        administration authority. Return caretaker null when the feature is disabled. Reading
+        does not change an activation record or an opened ballot.
+      tags: [Governance]
+      security: [{BrowserSession: []}]
+      x-phase: governance
+      x-policy: {actor: human, scope: workspace, capability: 'authority:admin', effect: read}
+      responses:
+        '200':
+          description: Current caretaker state
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BylawCaretakerOverview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /voting-policy/caretaker/commencement:
+    post:
+      operationId: recordBylawAmendmentCommencement
+      summary: Record the actual commencement of business for the caretaker period
+      description: >-
+        Require workspace-wide administration authority, same-origin CSRF and an enabled initial
+        caretaker rule. Match the expected policy edition against the current designated policy.
+        Record the actual commencement instant, from the initial bylaws' effective instant through
+        now, with an evidence reference. Save a single workspace-scoped fact with actor and time.
+        Same-key replay returns the original receipt. A different record for the same workspace or
+        a changed expected policy returns 409. Record the event and the normalized evidence in one
+        transaction. Preserve the existing frozen requirements on already opened ballots.
+      tags: [Governance]
+      security: [{BrowserSession: []}]
+      x-phase: governance
+      x-policy: {actor: human, scope: workspace, capability: 'authority:admin', effect: write}
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BylawCommencementInput'}
+      responses:
+        '200':
+          description: Recorded commencement
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BylawCommencement'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /voting-policy-evaluations:
     post:
       operationId: evaluateVotingPolicy
       summary: Evaluate an explicit sample electorate as a sandbox result
       description: >-
         Validate nonnegative weights, unique chamber rules, valid totals, active registry entries and exact coverage. Return
-        evidence for review without creating a ballot or decision.
+        evidence for review without creating a ballot or decision. With amendmentScenario, evaluate
+        the amendment branch using sample electorate counts and prior hypothetical activations.
+        Require all configured amendment classes exactly once. In caretaker include previously
+        activated classes and those reaching the minimum in the sample. Reject unknown keys or
+        caretaker scenarios without a caretaker rule. Reject votes from exempt sample chambers.
+        Record no live participation or activation.
       tags: [Governance]
       security:
       - {BrowserSession: []}
@@ -2200,7 +2942,8 @@ paths:
         base. Resolve this cooperative's policy in force at read time. Assess aggregate eligibility with
         current verified records and that policy. The result is provisional and creates no ballot or
         snapshot. Return the server-selected mode used by ballot creation. Return a conflict if the
-        candidate or base changed or no applicable policy is in force.
+        candidate or base changed or no applicable policy is in force. Return the projected
+        amendment consent facts when the server selects that rule.
       tags: [Governance]
       security:
       - {BrowserSession: []}
@@ -2235,7 +2978,8 @@ paths:
         opensAt. Permit one scheduled or unfinalized ballot
         per document. An adopted successor awaiting effect also blocks opening. The server derives sandbox or
         binding mode from the approved deployment and applicable policy, using its recorded founding state.
-        The browser cannot choose or promote the mode.
+        The browser cannot choose or promote the mode. Store the optional amendment rule selection
+        when pinning the policy. Resolve its required chambers at the same opensAt as the electorate.
       tags: [Governance]
       security:
       - {BrowserSession: []}
@@ -2370,7 +3114,15 @@ paths:
         adopted binding version, effectiveAt is decidedAt or the later effective time on the ballot. Publish the
         resulting effective date on the decision. Never backdate effect. Before recording a binding adoption, recheck
         the pinned OGSM parent against the chosen effective instant. If it is ineligible, return 409 transition_conflict
-        without recording the adoption.
+        without recording the adoption. For amendments, use the frozen required chambers and
+        tally. When a binding amendment passes the chamber rule, require bylawApprovalEvidence
+        from the authorized finalizer. Capture the human confirmation and source reference bound
+        to the exact ballot, candidate and policy. The reference must identify the independently
+        checked approvals, including the all-member and, when applicable, separate patron, class
+        and individual approvals. Its absence returns 422 without deciding or adopting. Reject
+        evidence on other ballots and on unsuccessful or sandbox amendments. Store accepted
+        evidence atomically with the decision. Return amendment consent facts only to readers
+        authorized for classTallies, and the reference only to authorized human finalizers.
       tags: [Governance]
       security:
       - {BrowserSession: []}
@@ -3335,7 +4087,9 @@ paths:
       operationId: createChamber
       summary: Create a chamber
       description: >-
-        Require workspace-wide authority. Allocate the stable key and ID once per accepted intent. Record the saved name and admission mode with creator and recorded time.
+        Require workspace-wide authority. Allocate the stable key and ID once per accepted intent. Record
+        the saved name, actor and time. Omission of admissionMode creates an unconfigured chamber. Preserve
+        the existing behavior for a caller explicitly supplying the legacy admissionMode.
       tags: [Administration]
       security:
       - {BrowserSession: []}
@@ -3368,9 +4122,11 @@ paths:
   /admin/chambers/{chamberId}:
     get:
       operationId: getManagedChamber
-      summary: Read a chamber and its archive blockers
+      summary: Read chamber settings, admission authority and archive blockers
       description: >-
-        Require workspace-wide authority. Show blocker types, counts, and authorized destinations. Exclude private holder and invitation recipient details.
+        Require workspace-wide authority. Show blocker types, counts, and authorized destinations. Show the
+        current admission setting and the provisioned admission connections available to this operator on the
+        exact detail. Omit credential material, private holder details and invitation recipient details.
       tags: [Administration]
       security:
       - {BrowserSession: []}
@@ -3394,12 +4150,20 @@ paths:
         '503': {$ref: '#/components/responses/Unavailable'}
     patch:
       operationId: updateChamber
-      summary: Rename a chamber, change admission mode, or archive
+      summary: Rename a chamber, configure admissions, or archive
       description: >-
         Require workspace-wide authority and the displayed revision. Recheck archive blockers inside the write transaction.
         Reject archive with transition_conflict and chamberArchiveBlockers for active holdings, unexpired pending invitations,
-        or governing or future-effective voting-policy references. Record the actor, prior and saved values, revision and time.
-        Admission mode changes apply to new pending holdings. Archival makes registry settings read-only.
+        or governing or future-effective voting-policy references, including bylaw-amendment-only
+        chamber rules. Record the actor, prior and saved values, revision and time.
+        For new admission settings require the exact bylaw edition and rendered section in force for the
+        workspace, readable by the operator. A Human review setting requires distinct active participants
+        with workspace membership administration authority. A Connected system setting requires an enabled
+        provisioned integration for this workspace and chamber. Perform an atomic replacement. Changing the
+        source with active holdings or unexpired invitations is a transition conflict. Prior pending requests
+        keep the captured bylaw citation and evidence requirement. Applying a managed pending outcome also
+        requires current reviewer assignment and authority. Legacy rules without a reviewer list retain
+        existing authority. Archival makes registry settings read-only.
       tags: [Administration]
       security:
       - {BrowserSession: []}
@@ -3430,13 +4194,99 @@ paths:
         '422': {$ref: '#/components/responses/Validation'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/chambers/{chamberId}/admission-holders/{externalHolderId}:
+    put:
+      operationId: saveChamberAdmissionHolder
+      summary: Verify an external holder for the chamber’s selected connection
+      description: >-
+        Require workspace-wide membership administration authority and a configured active connected-system chamber.
+        Verify the externally identified individual or organization against an existing Teamseed holder. Store the
+        evidence reference, actor and instant scoped to the exact chamber, connection and external ID. Require
+        verified person identity or verified organization identity. Reject a conflicting or duplicate holder mapping.
+        Repeat the same mapping idempotently. This operation confers no holding, invitation, or representative authority.
+      tags: [Administration]
+      security: [{BrowserSession: []}]
+      x-phase: administration
+      x-policy: {actor: human, scope: chamber, capability: 'membership:admin', effect: bind}
+      parameters:
+      - {name: chamberId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {name: externalHolderId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/CsrfToken'}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AdmissionHolderInput'}
+      responses:
+        '200':
+          description: Exact mapping as recorded
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdmissionHolder'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /chambers/{chamberId}/membership-eligibility:
+    post:
+      operationId: recordChamberEligibility
+      summary: Record eligibility from the connected system
+      description: >-
+        Require an integration bearer for the gateway audience and membership:sync scope. Match the validated
+        issuer and subject to the enabled source granted for this chamber in this workspace. Source, actor and
+        channel are assigned by the server. After authority checks resolve the exact preverified holder mapping
+        for this chamber and connection. Resolve an already verified mapping from the named built-in adapter
+        when provisioned. An unresolved holder returns generic unavailable and creates no records.
+        In one transaction record eligibility, evidence, revision, source and the saved chamber authority citation,
+        and activate or end only the matching source-owned membership. Ineligibility with no previously owned
+        holding records a receipt without creating a holding. A replay of the same source revision with the same
+        normalized input returns the original receipt. Reject an older revision without a receipt and a reused
+        revision with different input. Reject conflicting ownership and future observations. Preserve exact
+        ballot electorates, prior outcomes, organization representation, and independent human-held memberships.
+        An integration failure without a new verified report leaves the last recorded eligibility in effect.
+      tags: [Administration]
+      security: [{ApiGrant: []}]
+      x-phase: administration
+      x-policy: {actor: integration, scope: chamber, capability: 'membership:sync', effect: bind}
+      parameters:
+      - {name: chamberId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ChamberEligibilityInput'}
+      responses:
+        '200':
+          description: Durable source eligibility receipt
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PrivateNoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ChamberEligibilityReceipt'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Hidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /admin/memberships/{membershipId}/admission-evidence:
     post:
       operationId: recordMembershipAdmissionEvidence
       summary: Verify an adopted decision for the exact pending holding
       description: >-
         Require workspace-wide membership authority and access to the exact binding decision and adopted edition.
-        Require an adopted outcome already effective. The operator explicitly verifies that the decision authorizes the
+        For a configured Human review chamber, require the current assigned reviewer. Require an adopted outcome
+        already effective. The operator explicitly verifies that the decision authorizes the
         selected admit or decline outcome for this holding. Record the permitted outcome, operator, statement and time.
         Update the holding revision and preserve previous evidence. The holding stays pending until decideMembership.
       tags: [Administration]
@@ -3608,8 +4458,11 @@ paths:
         For investor and Teamseed-managed decisions, persist a separately addressable immutable outcome containing this holding,
         the recorded decision and timestamp, and any memberSummary. A matching idempotent replay returns
         the original result and preserves that outcome. A later status change does not replace earlier outcomes.
-        The private operator reason remains in its authorized record. When applying an initial admit or decline outcome
-        under a saved governing-decision rule, require matching verified evidence. Recheck the holding revision and evidence.
+        The private operator reason remains in its authorized record. For a configured Human review chamber,
+        require the live reviewer assignment for initial admission or decline as well as membership administration
+        authority. Preserve the exact bylaw citation captured for the pending holding in the outcome. When applying
+        an initial admit or decline outcome under a saved governing-decision rule, require matching verified
+        evidence. Recheck the holding revision and evidence.
         Keep the existing revocation authority and require the exact holding revision.
       tags: [Administration]
       security:
@@ -3646,7 +4499,8 @@ paths:
       description: >-
         For a selected organization, recheck the same current eligibility and issuer visibility used by
         listInvitationOrganizationOptions before issuing. Persist the optional administrative recipient label
-        separately from the verified-recipient email. Require an active Teamseed-managed chamber or legacy investor flow.
+        separately from the verified-recipient email. Require an active human-review, legacy Teamseed-managed,
+        or legacy investor invitation chamber. Reject unconfigured and connected-system chambers.
         Bind checked affiliation evidence to the intended organization recipient when required. Queue first-time bundled
         account verification and password setup after commit. Existing accounts reuse normal sign-in.
       tags: [Administration]
@@ -3741,7 +4595,10 @@ paths:
       operationId: listInvitationChambers
       summary: List eligible chambers for an invitation
       description: >-
-        Require workspace-wide membership authority. Return only active Teamseed-managed and legacy investor invitation choices. Exclude archive blockers, roster and policy metadata.
+        Require workspace-wide membership authority. Return only active human-review and legacy investor or
+        Teamseed-managed invitation choices. Omit unconfigured and system-managed chambers. Recheck the same
+        admission setting on creation and acceptance. Capture the saved bylaw citation and decision requirement
+        when a configured human invitation creates a pending holding. Exclude archive blockers, roster and policy metadata.
       tags: [Administration]
       security:
       - {BrowserSession: []}
@@ -4750,7 +5607,7 @@ components:
       pattern: '^[a-z][a-z0-9_-]*$'
       description: Stable registry key. The four legacy values keep their existing meanings.
     ChamberAdmissionMode: {type: string, enum: [administrator_review, recorded_governance_decision]}
-    ChamberMembershipSource: {type: string, enum: [teamseed_invitation, platfolio, employee_system, investor_admission]}
+    ChamberMembershipSource: {type: string, enum: [teamseed_invitation, platfolio, employee_system, investor_admission, connected_system, unconfigured]}
     ChamberStatus: {type: string, enum: [active, archived]}
     ChamberLabel:
       type: object
@@ -4796,15 +5653,42 @@ components:
     InstallationSetupEditing:
       type: object
       additionalProperties: false
-      required: [state, accountLabel, csrfToken, revision, savedAt, nextStep, draft]
+      required: [state, accountLabel, csrfToken, revision, savedAt, nextStep, draft, documentDrafts, ratifications,
+        chamberRegistrySha256, votingConfiguration, configurationApproval, chamberLinkIssues]
       properties:
         state: {const: editing}
         accountLabel: {$ref: '#/components/schemas/ShortText'}
         csrfToken: {type: string, minLength: 16, maxLength: 256}
         revision: {$ref: '#/components/schemas/Revision'}
         savedAt: {$ref: '#/components/schemas/Timestamp'}
-        nextStep: {type: string, enum: [organization, chambers, documents, review]}
+        nextStep: {type: string, enum: [purpose-objectives, bylaws, chambers, voting-policy, review]}
+        purposeAndObjectivesSha256:
+          $ref: '#/components/schemas/FoundingDraftDigest'
+          description: SHA-256 of the canonical saved purpose and ordered objectives. Preserve Markdown bytes in the input to the digest.
+        chamberRegistrySha256:
+          $ref: '#/components/schemas/FoundingDraftDigest'
+          description: Digest of the canonical ordered-by-key chamber key and name pairs. Reordering the editor presentation leaves it unchanged.
+        votingConfiguration: {anyOf: [{$ref: '#/components/schemas/FoundingVotingConfigurationSnapshot'}, {type: 'null'}]}
+        configurationApproval: {anyOf: [{$ref: '#/components/schemas/FoundingVotingConfigurationApproval'}, {type: 'null'}]}
+        chamberLinkIssues:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [class, reason, savedLink]
+            properties:
+              class: {$ref: '#/components/schemas/ChamberClass'}
+              reason: {type: string, enum: [section_changed, section_removed]}
+              savedLink: {$ref: '#/components/schemas/FoundingBylawSectionLink'}
+              currentLink: {$ref: '#/components/schemas/FoundingBylawSectionLink'}
+          description: Current links are returned when an edited section still exists. Reopening either exact draft remains private.
         draft: {$ref: '#/components/schemas/InstallationSetupDraft'}
+        documentDrafts: {$ref: '#/components/schemas/FoundingDraftPointers'}
+        ratifications: {$ref: '#/components/schemas/FoundingRatificationEvidenceByKind'}
+        bylawBodySha256:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+          description: SHA-256 of the saved bylaw Markdown as UTF-8 bytes, returned when bylaws are present.
     InstallationSetupDraft:
       type: object
       additionalProperties: false
@@ -4815,34 +5699,660 @@ components:
           type: array
           items: {$ref: '#/components/schemas/FoundingChamberDraft'}
           description: Preserve draft class keys through rename. Compare uniqueness and policy references by key.
-        bylaws: {$ref: '#/components/schemas/FoundingDocumentDraft'}
-        policy:
-          type: object
-          additionalProperties: false
-          required: [document, rules]
-          properties:
-            document: {$ref: '#/components/schemas/FoundingDocumentDraft'}
-            rules: {$ref: '#/components/schemas/VotingRules'}
+        purposeAndObjectives: {$ref: '#/components/schemas/FoundingPurposeAndObjectives'}
+        bylaws: {$ref: '#/components/schemas/FoundingBylawsBook'}
     FoundingChamberDraft:
       type: object
       additionalProperties: false
-      required: [class, name, admissionMode]
+      required: [class, name]
       properties:
         class: {$ref: '#/components/schemas/ChamberClass'}
         name: {$ref: '#/components/schemas/ShortText'}
-        admissionMode: {$ref: '#/components/schemas/ChamberAdmissionMode'}
-    FoundingDocumentDraft:
+        admissionMode: {$ref: '#/components/schemas/ChamberAdmissionMode', description: Legacy selection from an older saved draft or client.}
+        bylawSections:
+          type: array
+          uniqueItems: true
+          items: {$ref: '#/components/schemas/FoundingBylawSectionLink'}
+          description: One or more current exact sections are required to record setup. Legacy drafts may have none.
+        admission: {$ref: '#/components/schemas/FoundingChamberAdmission'}
+      not: {required: [admissionMode, admission]}
+    FoundingChamberAdmission:
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [kind, bylawSection, authorityLabel, initialReviewer, requiresDecision]
+        properties:
+          kind: {const: human_review}
+          bylawSection: {$ref: '#/components/schemas/FoundingBylawSectionLink'}
+          authorityLabel: {$ref: '#/components/schemas/ShortText'}
+          initialReviewer: {const: founding_administrator}
+          requiresDecision: {type: boolean}
+      - type: object
+        additionalProperties: false
+        required: [kind, bylawSection, sourceLabel]
+        properties:
+          kind: {const: connected_system}
+          bylawSection: {$ref: '#/components/schemas/FoundingBylawSectionLink'}
+          sourceLabel: {$ref: '#/components/schemas/ShortText'}
+      description: Omit admission to defer it. The admission citation must be one of the chamber’s linked current sections.
+    FoundingPurposeAndObjectives:
       type: object
       additionalProperties: false
-      required: [title, summary, bodyMarkdown, ratifiedOn, ratificationReference]
+      required: [bodyMarkdown, objectives]
+      properties:
+        bodyMarkdown: {$ref: '#/components/schemas/Markdown'}
+        objectives:
+          type: array
+          description: In founder-selected display order. Keep accepted IDs across title and wording edits.
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, title, bodyMarkdown]
+            properties:
+              id: {type: string, pattern: '^founding_objective_[A-Za-z0-9_-]{1,100}$'}
+              title: {$ref: '#/components/schemas/ShortText'}
+              bodyMarkdown: {$ref: '#/components/schemas/Markdown'}
+      description: >-
+        Allow an empty objective list. The founder submits only intentionally retained entries.
+        Reject whitespace-only purpose, objective title or body, and duplicate or repurposed objective IDs.
+        Accept fresh IDs generated by the browser and preserve the exact UTF-8 Markdown.
+    FoundingBylawsBook:
+      type: object
+      additionalProperties: false
+      required: [title, bodyMarkdown, sections]
+      properties:
+        title: {$ref: '#/components/schemas/ShortText'}
+        bodyMarkdown: {$ref: '#/components/schemas/Markdown'}
+        sections:
+          type: array
+          minItems: 1
+          maxItems: 10000
+          items:
+            allOf:
+            - {$ref: '#/components/schemas/FoundingDraftSection'}
+            - required: [entryKind, title, displayNumber]
+      description: >-
+        One source body plus its ordered index. Require contiguous UTF-8 ranges partitioning the body,
+        checked positions, unique IDs, valid hierarchy and fingerprints. Validate the title and number
+        represented in each numbered entry. Articles and numbered sections have titles. A section's parent
+        precedes it and is an article or a containing section. Articles and the preamble are root
+        entries. Notes may contain subordinate notes. A complete book has at least one article
+        with substantive wording in it or its sections.
+        Preserve current section IDs through edits, insertion and ordering. Accept fresh IDs in the same
+        namespace and reject reuse of an ID from a different entry or a retired entry. Preserve the source
+        numbering on import. For structural edits, use Roman article numbers and article-prefixed Arabic
+        section numbers in edited groups. Do not rewrite prose cross-references. Record title and numbering
+        changes in the saved index and compare by stable ID. Preserve the existing historical body and index.
+    FoundingBylawSectionLink:
+      type: object
+      additionalProperties: false
+      required: [bylawsDraftId, sectionId]
+      properties:
+        bylawsDraftId: {$ref: '#/components/schemas/FoundingDraftId'}
+        sectionId: {$ref: '#/components/schemas/FoundingClauseId'}
+      description: Exact saved article or section. Use the same stable ID as its private reader fragment.
+    FoundingBylawsImportInput:
+      type: object
+      additionalProperties: false
+      required: [expectedRevision, bodyMarkdown]
+      properties:
+        expectedRevision: {$ref: '#/components/schemas/Revision'}
+        bodyMarkdown: {$ref: '#/components/schemas/Markdown'}
+        title: {$ref: '#/components/schemas/ShortText'}
+        sourceDraftNumber: {type: integer, minimum: 1, maximum: 1000000}
+    FoundingBylawsImportPreview:
+      type: object
+      additionalProperties: false
+      required: [expectedRevision, existingDraftId, matchesCurrent, candidate, issues]
+      properties:
+        expectedRevision: {$ref: '#/components/schemas/Revision'}
+        existingDraftId: {anyOf: [{$ref: '#/components/schemas/FoundingDraftId'}, {type: 'null'}]}
+        matchesCurrent: {type: boolean}
+        sourceDraftNumber: {type: integer, minimum: 1, maximum: 1000000}
+        candidate: {$ref: '#/components/schemas/FoundingBylawsBook'}
+        issues:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [code, sectionId]
+            properties:
+              code: {type: string, enum: [no_recognized_articles, ambiguous_boundary, review_preamble, review_drafting_notes]}
+              sectionId: {anyOf: [{$ref: '#/components/schemas/FoundingClauseId'}, {type: 'null'}]}
+          description: The whole source remains represented even when a section boundary needs review.
+    FoundingVotingConfigurationId: {type: string, pattern: '^founding_configuration_[A-Za-z0-9_-]{1,100}$'}
+    FoundingVotingConfigurationInput:
+      type: object
+      additionalProperties: false
+      required: [chambers]
+      properties:
+        method: {type: string, enum: [weighted_class_share, chamber_consent]}
+        chambers:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [class]
+            properties:
+              class: {$ref: '#/components/schemas/ChamberClass'}
+              participation: {type: string, enum: [included, excluded]}
+              weightBy: {$ref: '#/components/schemas/ChamberRule/properties/weightBy'}
+              quorum: {$ref: '#/components/schemas/Threshold'}
+              quorumBy: {$ref: '#/components/schemas/ChamberRule/properties/quorumBy'}
+              approval: {$ref: '#/components/schemas/Threshold'}
+              approvalDenominator: {$ref: '#/components/schemas/ChamberRule/properties/approvalDenominator'}
+              relativeWeight: {$ref: '#/components/schemas/VoteWeight'}
+              consentRequired: {type: boolean}
+        approval: {$ref: '#/components/schemas/Threshold', description: Overall weighted approval threshold.}
+        requireAllClassQuorums: {type: boolean, description: Weighted aggregation quorum rule.}
+        multiClass: {$ref: '#/components/schemas/VotingRules/properties/multiClass'}
+        allowAbstention: {type: boolean}
+        bylawAmendment: {$ref: '#/components/schemas/BylawAmendmentRule'}
+        tallyVisibility: {$ref: '#/components/schemas/VotingRules/properties/tallyVisibility'}
+        effectiveTiming: {$ref: '#/components/schemas/VotingRules/properties/effectiveTiming'}
+        separateApprovalSections:
+          type: array
+          items: {$ref: '#/components/schemas/FoundingBylawSectionLink'}
+          description: Bylaw references for separate approvals to be checked by the authorized body.
+      description: >-
+        Fields may remain unset in a saved working configuration. Reject duplicate or unknown chamber keys.
+        Readiness requires explicit inclusion or exclusion for each saved chamber and complete applicable
+        settings for included chambers. Project the complete active branch into VotingRules and validate
+        using the existing tally rules, including required consents, weights, thresholds and denominators.
+        An excluded chamber does not enter the ordinary normalized rules. The separate amendment rule
+        may include a chamber excluded from ordinary ballots. An enabled amendment rule must be
+        complete and use the saved registry, with no duplicate chamber keys. Switching modes preserves draft-only
+        fields for the other mode but excludes them from evaluation. Threshold comparisons determine ties
+        under the existing engine. The configuration carries references for separate approvals and does not
+        determine whether those approvals are legally sufficient.
+    FoundingVotingConfigurationBase:
+      type: object
+      additionalProperties: false
+      required: [configurationId, chamberRegistrySha256]
+      properties:
+        configurationId: {anyOf: [{$ref: '#/components/schemas/FoundingVotingConfigurationId'}, {type: 'null'}]}
+        chamberRegistrySha256: {$ref: '#/components/schemas/FoundingDraftDigest'}
+    FoundingVotingConfigurationSave:
+      type: object
+      additionalProperties: false
+      required: [base, configuration]
+      properties:
+        base: {$ref: '#/components/schemas/FoundingVotingConfigurationBase'}
+        configuration: {$ref: '#/components/schemas/FoundingVotingConfigurationInput'}
+        sourceSuggestionId: {$ref: '#/components/schemas/FoundingSuggestionId'}
+    FoundingVotingConfigurationSnapshot:
+      type: object
+      additionalProperties: false
+      required: [id, number, parentId, savedAt, savedBy, chamberRegistrySha256, configuration, rules, missingFields, path]
+      properties:
+        id: {$ref: '#/components/schemas/FoundingVotingConfigurationId'}
+        number: {$ref: '#/components/schemas/Revision'}
+        parentId: {anyOf: [{$ref: '#/components/schemas/FoundingVotingConfigurationId'}, {type: 'null'}]}
+        savedAt: {$ref: '#/components/schemas/Timestamp'}
+        savedBy: {$ref: '#/components/schemas/ShortText'}
+        chamberRegistrySha256: {$ref: '#/components/schemas/FoundingDraftDigest'}
+        configuration: {$ref: '#/components/schemas/FoundingVotingConfigurationInput'}
+        rules: {anyOf: [{$ref: '#/components/schemas/VotingRules'}, {type: 'null'}]}
+        missingFields:
+          type: array
+          items: {type: string, pattern: '^/'}
+          description: JSON Pointers relative to configuration. Empty for a complete saved configuration.
+        sourceSuggestionId: {$ref: '#/components/schemas/FoundingSuggestionId'}
+        path: {$ref: '#/components/schemas/SitePath', description: 'Private reader /setup?step=voting-policy&configuration={configurationId}.'}
+      description: A snapshot is complete when rules is present and missingFields is empty. Currentness is evaluated against the saved chamber registry and bylaw references.
+      allOf:
+      - if: {properties: {rules: {type: 'null'}}}
+        then: {properties: {missingFields: {minItems: 1}}}
+        else: {properties: {missingFields: {maxItems: 0}}}
+    FoundingVotingConfigurationApproval:
+      type: object
+      additionalProperties: false
+      required: [configurationId, approvedOn, approvalReference]
+      properties:
+        configurationId: {$ref: '#/components/schemas/FoundingVotingConfigurationId'}
+        approvedOn: {type: string, format: date}
+        approvalReference: {$ref: '#/components/schemas/Explanation'}
+    FoundingVotingSandboxInput:
+      type: object
+      additionalProperties: false
+      required: [expectedRevision, chamberRegistrySha256, configuration, chambers]
+      properties:
+        expectedRevision: {$ref: '#/components/schemas/Revision'}
+        chamberRegistrySha256: {$ref: '#/components/schemas/FoundingDraftDigest'}
+        configuration: {$ref: '#/components/schemas/FoundingVotingConfigurationInput'}
+        chambers: {type: array, items: {$ref: '#/components/schemas/SandboxVote'}}
+        amendmentScenario: {$ref: '#/components/schemas/BylawAmendmentScenario'}
+    FoundingVotingSandboxResult:
+      type: object
+      additionalProperties: false
+      required: [evaluation, separateApprovals]
+      properties:
+        evaluation: {$ref: '#/components/schemas/PolicyEvaluation'}
+        separateApprovals:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [section, status]
+            properties:
+              section: {$ref: '#/components/schemas/FoundingBylawSectionLink'}
+              status: {const: not_evaluated}
+    FoundingSuggestedVotingConfiguration:
+      type: object
+      additionalProperties: false
+      required: [base, rules]
+      properties:
+        base: {$ref: '#/components/schemas/FoundingVotingConfigurationBase'}
+        rules: {$ref: '#/components/schemas/VotingRules'}
+      description: Complete normalized rule suggestion. Show it as a private candidate and compare fields before importing to the working configuration.
+    FoundingRecordedKnowledgeEdition:
+      type: object
+      additionalProperties: false
+      required: [documentId, versionId, path]
+      properties:
+        documentId: {$ref: '#/components/schemas/Id'}
+        versionId: {$ref: '#/components/schemas/Id'}
+        path: {$ref: '#/components/schemas/SitePath'}
+    FoundingRecordedInputs:
+      type: object
+      additionalProperties: false
+      required: [purposeAndObjectivesSha256, chamberRegistrySha256, purpose, objectives, chambers, configurationId, configurationPath]
+      properties:
+        purposeAndObjectivesSha256: {$ref: '#/components/schemas/FoundingDraftDigest'}
+        chamberRegistrySha256: {$ref: '#/components/schemas/FoundingDraftDigest'}
+        purpose: {$ref: '#/components/schemas/FoundingRecordedKnowledgeEdition'}
+        objectives:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [objectiveId, edition]
+            properties:
+              objectiveId: {type: string, pattern: '^founding_objective_[A-Za-z0-9_-]{1,100}$'}
+              edition: {$ref: '#/components/schemas/FoundingRecordedKnowledgeEdition'}
+        chambers:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [chamberId, class, name, sections]
+            properties:
+              chamberId: {$ref: '#/components/schemas/Id'}
+              class: {$ref: '#/components/schemas/ChamberClass'}
+              name: {$ref: '#/components/schemas/ShortText'}
+              sections:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [sectionId, path]
+                  properties:
+                    sectionId: {$ref: '#/components/schemas/FoundingClauseId'}
+                    path: {$ref: '#/components/schemas/SitePath', description: Exact official bylaws edition with section anchor.}
+        configurationId: {$ref: '#/components/schemas/FoundingVotingConfigurationId'}
+        configurationPath: {$ref: '#/components/schemas/SitePath'}
+    FoundingDraftKind: {type: string, enum: [bylaws, voting_policy]}
+    FoundingDraftId: {type: string, pattern: '^founding_draft_[A-Za-z0-9_-]{1,100}$'}
+    FoundingClauseId: {type: string, pattern: '^clause_[A-Za-z0-9_-]{1,100}$'}
+    FoundingDraftDigest: {type: string, pattern: '^[a-f0-9]{64}$'}
+    FoundingDraftPointers:
+      type: object
+      additionalProperties: false
+      required: [bylaws, voting_policy]
+      properties:
+        bylaws: {anyOf: [{$ref: '#/components/schemas/FoundingDraftId'}, {type: 'null'}]}
+        voting_policy: {anyOf: [{$ref: '#/components/schemas/FoundingDraftId'}, {type: 'null'}]}
+      description: voting_policy is the last archived legacy policy-text draft when one exists. New rules use a separate configuration ID.
+    FoundingDraftEdit:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        note: {$ref: '#/components/schemas/Explanation', description: Private note for this save. A note alone does not create a draft.}
+        sourceSuggestionId:
+          $ref: '#/components/schemas/FoundingSuggestionId'
+          description: Optional founder-selected provenance for wording brought into this draft from a saved suggestion.
+        firstDraftNumber:
+          $ref: '#/components/schemas/Revision'
+          maximum: 1000000
+          description: Use when importing a baseline with an existing draft label. Omit to start at 1.
+    FoundingRatificationEvidence:
+      type: object
+      additionalProperties: false
+      required: [draftId, ratifiedOn, ratificationReference]
+      properties:
+        draftId: {$ref: '#/components/schemas/FoundingDraftId'}
+        ratifiedOn: {type: string, format: date, description: Civil date when the cooperative ratified this exact draft.}
+        ratificationReference:
+          $ref: '#/components/schemas/Explanation'
+          description: Exact source supplied by the verified founder. Keep private and treat as text.
+    FoundingRatificationEvidenceByKind:
+      type: object
+      additionalProperties: false
+      properties:
+        bylaws: {anyOf: [{$ref: '#/components/schemas/FoundingRatificationEvidence'}, {type: 'null'}]}
+    FoundingDraftSummary:
+      type: object
+      additionalProperties: false
+      required: [id, kind, draftNumber, parentDraftId, title, savedAt, savedBy, path]
+      properties:
+        id: {$ref: '#/components/schemas/FoundingDraftId'}
+        kind: {$ref: '#/components/schemas/FoundingDraftKind'}
+        draftNumber: {$ref: '#/components/schemas/Revision'}
+        parentDraftId: {anyOf: [{$ref: '#/components/schemas/FoundingDraftId'}, {type: 'null'}]}
+        title: {$ref: '#/components/schemas/ShortText'}
+        savedAt: {$ref: '#/components/schemas/Timestamp'}
+        savedBy: {$ref: '#/components/schemas/ShortText', description: Saved founder label. Agent attribution follows separately.}
+        note: {$ref: '#/components/schemas/Explanation'}
+        sourceSuggestion:
+          type: object
+          additionalProperties: false
+          required: [id, agent, baseDraftId, submittedAt]
+          properties:
+            id: {$ref: '#/components/schemas/FoundingSuggestionId'}
+            agent: {$ref: '#/components/schemas/FoundingDraftAgent'}
+            baseDraftId: {anyOf: [{$ref: '#/components/schemas/FoundingDraftId'}, {type: 'null'}]}
+            submittedAt: {$ref: '#/components/schemas/Timestamp'}
+        path:
+          $ref: '#/components/schemas/SitePath'
+          description: New bylaws use /setup?step=bylaws&view=read&draft={draftId}. Archived legacy paths still resolve.
+    FoundingDraftSection:
+      type: object
+      additionalProperties: false
+      required: [id, position, parentId, label, startByte, endByte, sha256]
+      properties:
+        id: {$ref: '#/components/schemas/FoundingClauseId'}
+        position: {$ref: '#/components/schemas/Revision', description: One-based position in source order.}
+        parentId: {anyOf: [{$ref: '#/components/schemas/FoundingClauseId'}, {type: 'null'}]}
+        label: {$ref: '#/components/schemas/ShortText', description: Display the saved article heading or numbered clause lead.}
+        startByte: {type: integer, minimum: 0}
+        endByte: {type: integer, minimum: 1}
+        sha256: {$ref: '#/components/schemas/FoundingDraftDigest'}
+        entryKind: {type: string, enum: [preamble, article, section, notes, unclassified]}
+        title: {anyOf: [{$ref: '#/components/schemas/ShortText'}, {type: 'null'}]}
+        displayNumber: {type: [string, 'null'], minLength: 1, maxLength: 32}
+      description: >-
+        The ID is the reader's fragment. Index Markdown headings, Markdown paragraphs starting with a
+        bold numbered clause lead such as 4.5, and a preamble when present. Ignore these markers inside
+        code blocks and lists. Each entry starts at its heading, clause lead, or preamble and ends just
+        before the next section start or end of document. A numbered clause is a leaf sibling under the
+        nearest containing heading. Markdown heading levels establish hierarchy. Ranges are nonoverlapping
+        and zero-based, with exclusive end and UTF-8 code point boundaries. The digest covers those exact
+        bytes, including whitespace. Store the index with each snapshot so future renderers preserve its anchors.
+        Redesigned book saves include entryKind, title and displayNumber. Legacy snapshots can omit
+        these fields. An import preview can contain unclassified entries. Resolve them before saving
+        the working book. Drafting notes need an explicit disposition before completion. A decision to
+        include their wording in the governing book is saved as a governing section. A decision to
+        exclude them preserves them in prior exact drafts and removes them from the candidate.
+    FoundingDocumentContent:
+      type: object
+      additionalProperties: false
+      required: [title, summary, bodyMarkdown, sections]
       properties:
         title: {$ref: '#/components/schemas/ShortText'}
         summary: {$ref: '#/components/schemas/Explanation'}
         bodyMarkdown: {$ref: '#/components/schemas/Markdown'}
-        ratifiedOn: {type: string, format: date, description: Civil date on which the cooperative ratified the document.}
-        ratificationReference:
-          $ref: '#/components/schemas/Explanation'
-          description: Exact source reference supplied by the founder. Keep private and treat as text.
+        sections:
+          type: array
+          minItems: 1
+          maxItems: 10000
+          items: {$ref: '#/components/schemas/FoundingDraftSection'}
+    FoundingDocumentSnapshot:
+      type: object
+      additionalProperties: false
+      required: [draft, document]
+      properties:
+        draft: {$ref: '#/components/schemas/FoundingDraftSummary'}
+        document: {$ref: '#/components/schemas/FoundingDocumentContent'}
+        votingRules: {$ref: '#/components/schemas/VotingRules'}
+      allOf:
+      - if:
+          properties:
+            draft: {properties: {kind: {const: voting_policy}}}
+        then: {required: [votingRules]}
+        else: {not: {required: [votingRules]}}
+    FoundingDraftHistory:
+      type: object
+      additionalProperties: false
+      required: [currentDraftId, items, nextCursor]
+      properties:
+        currentDraftId: {anyOf: [{$ref: '#/components/schemas/FoundingDraftId'}, {type: 'null'}]}
+        items: {type: array, items: {$ref: '#/components/schemas/FoundingDraftSummary'}}
+        nextCursor: {anyOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+    FoundingDraftComparison:
+      type: object
+      additionalProperties: false
+      required: [from, to, titleChanged, summaryChanged, rulesChanged, sections]
+      properties:
+        from: {$ref: '#/components/schemas/FoundingDraftSummary'}
+        to: {$ref: '#/components/schemas/FoundingDraftSummary'}
+        titleChanged: {type: boolean}
+        summaryChanged: {type: boolean}
+        rulesChanged: {type: boolean, description: False for bylaws.}
+        sections:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [sectionId, change, moved, before, after]
+            properties:
+              sectionId: {$ref: '#/components/schemas/FoundingClauseId'}
+              change: {type: string, enum: [added, removed, changed, unchanged]}
+              moved: {type: boolean}
+              renumbered:
+                type: boolean
+                description: On a surviving section, its saved display number changed independently of wording.
+              before: {anyOf: [{$ref: '#/components/schemas/FoundingDraftSection'}, {type: 'null'}]}
+              after: {anyOf: [{$ref: '#/components/schemas/FoundingDraftSection'}, {type: 'null'}]}
+            description: >-
+              A before or after range belongs to the corresponding exact snapshot. Added sections have only
+              after, removed sections only before, and surviving sections both. Moved applies to surviving sections.
+            allOf:
+            - if: {properties: {change: {const: added}}}
+              then:
+                properties:
+                  before: {type: 'null'}
+                  after: {$ref: '#/components/schemas/FoundingDraftSection'}
+                  moved: {const: false}
+              else:
+                properties:
+                  before: {$ref: '#/components/schemas/FoundingDraftSection'}
+            - if: {properties: {change: {const: removed}}}
+              then: {properties: {after: {type: 'null'}, moved: {const: false}}}
+              else: {properties: {after: {$ref: '#/components/schemas/FoundingDraftSection'}}}
+      description: A generated structural number change is separate from a change to the selected wording.
+    FoundingClauseChange:
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [op, sectionId, expectedSha256, markdown]
+        properties:
+          op: {const: replace}
+          sectionId: {$ref: '#/components/schemas/FoundingClauseId'}
+          expectedSha256: {$ref: '#/components/schemas/FoundingDraftDigest'}
+          markdown: {$ref: '#/components/schemas/Markdown'}
+      - type: object
+        additionalProperties: false
+        required: [op, sectionId, expectedSha256]
+        properties:
+          op: {const: remove}
+          sectionId: {$ref: '#/components/schemas/FoundingClauseId'}
+          expectedSha256: {$ref: '#/components/schemas/FoundingDraftDigest'}
+      - type: object
+        additionalProperties: false
+        required: [op, afterSectionId, expectedSha256, markdown]
+        properties:
+          op: {const: insert_after}
+          afterSectionId: {anyOf: [{$ref: '#/components/schemas/FoundingClauseId'}, {type: 'null'}]}
+          expectedSha256: {anyOf: [{$ref: '#/components/schemas/FoundingDraftDigest'}, {type: 'null'}]}
+          markdown: {$ref: '#/components/schemas/Markdown'}
+        allOf:
+        - if: {properties: {afterSectionId: {type: 'null'}}}
+          then: {properties: {expectedSha256: {type: 'null'}}}
+          else: {properties: {expectedSha256: {$ref: '#/components/schemas/FoundingDraftDigest'}}}
+    FoundingClauseChanges:
+      type: array
+      minItems: 1
+      maxItems: 1000
+      items: {$ref: '#/components/schemas/FoundingClauseChange'}
+    FoundingSuggestionId: {type: string, pattern: '^suggestion_[A-Za-z0-9_-]{1,100}$'}
+    FoundingSuggestedBylaws:
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [baseDraftId, document]
+        properties:
+          baseDraftId: {anyOf: [{$ref: '#/components/schemas/FoundingDraftId'}, {type: 'null'}]}
+          document: {$ref: '#/components/schemas/FoundingDocumentDraft'}
+      - type: object
+        additionalProperties: false
+        required: [baseDraftId, changes]
+        properties:
+          baseDraftId: {$ref: '#/components/schemas/FoundingDraftId'}
+          changes: {$ref: '#/components/schemas/FoundingClauseChanges'}
+    FoundingSuggestedPolicy:
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [baseDraftId, document, rules]
+        properties:
+          baseDraftId: {anyOf: [{$ref: '#/components/schemas/FoundingDraftId'}, {type: 'null'}]}
+          document: {$ref: '#/components/schemas/FoundingDocumentDraft'}
+          rules: {$ref: '#/components/schemas/VotingRules'}
+      - type: object
+        additionalProperties: false
+        required: [baseDraftId]
+        anyOf: [{required: [changes]}, {required: [rules]}]
+        properties:
+          baseDraftId: {$ref: '#/components/schemas/FoundingDraftId'}
+          changes: {$ref: '#/components/schemas/FoundingClauseChanges'}
+          rules: {$ref: '#/components/schemas/VotingRules'}
+    FoundingDraftSuggestionInput:
+      type: object
+      additionalProperties: false
+      anyOf: [{required: [bylaws]}, {required: [policy]}, {required: [votingConfiguration]}]
+      not: {required: [policy, votingConfiguration]}
+      properties:
+        bylaws: {$ref: '#/components/schemas/FoundingSuggestedBylaws'}
+        policy: {$ref: '#/components/schemas/FoundingSuggestedPolicy'}
+        votingConfiguration: {$ref: '#/components/schemas/FoundingSuggestedVotingConfiguration'}
+    FoundingDraftGrantInput:
+      type: object
+      additionalProperties: false
+      required: [expectedRevision, agentId, documents]
+      properties:
+        expectedRevision: {$ref: '#/components/schemas/Revision'}
+        agentId: {$ref: '#/components/schemas/Id'}
+        documents: {$ref: '#/components/schemas/FoundingNewDraftTargets'}
+    FoundingDraftTargets:
+      type: array
+      items: {type: string, enum: [bylaws, voting_policy, voting_configuration]}
+      minItems: 1
+      maxItems: 2
+      uniqueItems: true
+    FoundingNewDraftTargets:
+      type: array
+      items: {type: string, enum: [bylaws, voting_configuration]}
+      minItems: 1
+      maxItems: 2
+      uniqueItems: true
+    FoundingDraftAgent:
+      type: object
+      additionalProperties: false
+      required: [id, label]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        label: {$ref: '#/components/schemas/ShortText'}
+    FoundingDraftGrant:
+      type: object
+      additionalProperties: false
+      required: [id, agent, documents, baseRevision, baseDrafts, issuedAt, expiresAt, state, chambers]
+      properties:
+        id: {$ref: '#/components/schemas/Id', description: Grant identifier. It does not confer access.}
+        agent: {$ref: '#/components/schemas/FoundingDraftAgent'}
+        documents: {$ref: '#/components/schemas/FoundingDraftTargets'}
+        baseRevision: {$ref: '#/components/schemas/Revision'}
+        baseDrafts: {$ref: '#/components/schemas/FoundingDraftPointers'}
+        votingConfigurationBase: {$ref: '#/components/schemas/FoundingVotingConfigurationBase'}
+        issuedAt: {$ref: '#/components/schemas/Timestamp'}
+        expiresAt: {$ref: '#/components/schemas/Timestamp'}
+        state: {type: string, enum: [active, submitted, expired, revoked]}
+        revokedAt: {$ref: '#/components/schemas/Timestamp'}
+        chambers:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [class, name]
+            properties:
+              class: {$ref: '#/components/schemas/ChamberClass'}
+              name: {$ref: '#/components/schemas/ShortText'}
+      description: >-
+        Copy the grant ID, named agent, selected document types, their exact draft IDs, and pinned chamber
+        keys and labels into a credential-free brief with the exact API URL or MCP origin and tool name.
+        An unselected kind has a null pointer. The founder shares any authorized source text separately.
+        The agent authenticates independently. A revoked grant includes the recorded revokedAt value.
+      allOf:
+      - if: {properties: {documents: {contains: {const: voting_configuration}}}}
+        then:
+          required: [votingConfigurationBase]
+          properties: {chambers: {minItems: 1}}
+    FoundingDraftSuggestionReceipt:
+      type: object
+      additionalProperties: false
+      required: [id, grantId, agent, baseRevision, baseDrafts, submittedAt, reviewPath]
+      properties:
+        id: {$ref: '#/components/schemas/FoundingSuggestionId'}
+        grantId: {$ref: '#/components/schemas/Id'}
+        agent: {$ref: '#/components/schemas/FoundingDraftAgent'}
+        baseRevision: {$ref: '#/components/schemas/Revision'}
+        baseDrafts: {$ref: '#/components/schemas/FoundingDraftPointers'}
+        votingConfigurationBase: {$ref: '#/components/schemas/FoundingVotingConfigurationBase'}
+        submittedAt: {$ref: '#/components/schemas/Timestamp'}
+        reviewPath:
+          $ref: '#/components/schemas/SitePath'
+          description: Exact claim-owner browser link under bylaws or voting-policy. Legacy links still resolve.
+    FoundingDraftSuggestion:
+      type: object
+      additionalProperties: false
+      required: [receipt, content, candidates]
+      properties:
+        receipt: {$ref: '#/components/schemas/FoundingDraftSuggestionReceipt'}
+        content: {$ref: '#/components/schemas/FoundingDraftSuggestionInput'}
+        candidates:
+          type: object
+          additionalProperties: false
+          anyOf: [{required: [bylaws]}, {required: [voting_policy]}, {required: [votingConfiguration]}]
+          not: {required: [voting_policy, votingConfiguration]}
+          properties:
+            bylaws: {$ref: '#/components/schemas/FoundingDocumentContent'}
+            voting_policy:
+              type: object
+              additionalProperties: false
+              required: [document, rules]
+              properties:
+                document: {$ref: '#/components/schemas/FoundingDocumentContent'}
+                rules: {$ref: '#/components/schemas/VotingRules'}
+            votingConfiguration: {$ref: '#/components/schemas/VotingRules'}
+    FoundingDraftHandoff:
+      type: object
+      additionalProperties: false
+      required: [currentRevision, currentDrafts, currentVotingConfigurationBase, agents, grant, suggestion]
+      properties:
+        currentRevision: {$ref: '#/components/schemas/Revision'}
+        currentDrafts: {$ref: '#/components/schemas/FoundingDraftPointers'}
+        currentVotingConfigurationBase: {anyOf: [{$ref: '#/components/schemas/FoundingVotingConfigurationBase'}, {type: 'null'}]}
+        agents: {type: array, items: {$ref: '#/components/schemas/FoundingDraftAgent'}}
+        grant: {anyOf: [{$ref: '#/components/schemas/FoundingDraftGrant'}, {type: 'null'}]}
+        suggestion: {anyOf: [{$ref: '#/components/schemas/FoundingDraftSuggestion'}, {type: 'null'}]}
+    FoundingDocumentDraft:
+      type: object
+      additionalProperties: false
+      required: [title, summary, bodyMarkdown]
+      properties:
+        title: {$ref: '#/components/schemas/ShortText'}
+        summary: {$ref: '#/components/schemas/Explanation'}
+        bodyMarkdown: {$ref: '#/components/schemas/Markdown'}
     InstallationSetupClaimInput:
       type: object
       additionalProperties: false
@@ -4856,16 +6366,40 @@ components:
       properties:
         expectedRevision: {$ref: '#/components/schemas/Revision'}
         draft: {$ref: '#/components/schemas/InstallationSetupDraft'}
+        documentEdits:
+          type: object
+          additionalProperties: false
+          minProperties: 1
+          properties:
+            bylaws: {$ref: '#/components/schemas/FoundingDraftEdit'}
+        ratifications: {$ref: '#/components/schemas/FoundingRatificationEvidenceByKind'}
+        votingConfiguration: {$ref: '#/components/schemas/FoundingVotingConfigurationSave'}
+        configurationApproval: {anyOf: [{$ref: '#/components/schemas/FoundingVotingConfigurationApproval'}, {type: 'null'}]}
     InstallationSetupCompleteInput:
-      type: object
-      additionalProperties: false
-      required: [expectedRevision, confirmRatified]
-      properties:
-        expectedRevision: {$ref: '#/components/schemas/Revision'}
-        confirmRatified: {const: true}
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [expectedRevision, purposeAndObjectivesSha256, bylawsDraftId, chamberRegistrySha256, votingConfigurationId, confirmRatified]
+        properties:
+          expectedRevision: {$ref: '#/components/schemas/Revision'}
+          purposeAndObjectivesSha256: {$ref: '#/components/schemas/FoundingDraftDigest'}
+          bylawsDraftId: {$ref: '#/components/schemas/FoundingDraftId'}
+          chamberRegistrySha256: {$ref: '#/components/schemas/FoundingDraftDigest'}
+          votingConfigurationId: {$ref: '#/components/schemas/FoundingVotingConfigurationId'}
+          confirmRatified: {const: true}
+      - type: object
+        additionalProperties: false
+        description: Replay of a completed pre-redesign intent only. Never initializes an installation.
+        required: [expectedRevision, bylawsDraftId, votingPolicyDraftId, confirmRatified]
+        properties:
+          expectedRevision: {$ref: '#/components/schemas/Revision'}
+          bylawsDraftId: {$ref: '#/components/schemas/FoundingDraftId'}
+          votingPolicyDraftId: {$ref: '#/components/schemas/FoundingDraftId'}
+          confirmRatified: {const: true}
     InstallationSetupReceipt:
       type: object
       additionalProperties: false
+      description: New completions include recordedInputs. Earlier receipts retain their original shape and exact edition identifiers.
       required: [id, organizationName, recordedAt, recordedById, recordedBy, workspacePath, invitationPath, bylaws, policy]
       properties:
         id: {$ref: '#/components/schemas/Id'}
@@ -4874,14 +6408,37 @@ components:
         recordedById: {$ref: '#/components/schemas/Id', description: Saved founding participant ID.}
         recordedBy: {$ref: '#/components/schemas/ShortText', description: Saved display name of the recorded actor.}
         workspacePath: {$ref: '#/components/schemas/SitePath'}
-        invitationPath: {$ref: '#/components/schemas/SitePath'}
+        invitationPath: {$ref: '#/components/schemas/SitePath', description: Legacy-compatible destination. Show only when a chamber was open to invitations at completion.}
+        chamberAdmissions:
+          type: array
+          description: Saved status at completion. Older receipts omit this field. Use Chamber settings for current status.
+          items:
+            type: object
+            additionalProperties: false
+            required: [chamberId, name, state, path]
+            properties:
+              chamberId: {$ref: '#/components/schemas/Id'}
+              name: {$ref: '#/components/schemas/ShortText'}
+              state: {type: string, enum: [unconfigured, human_review, connection_required]}
+              path: {$ref: '#/components/schemas/SitePath'}
         bylaws: {$ref: '#/components/schemas/FoundingEditionReceipt'}
         policy: {$ref: '#/components/schemas/FoundingEditionReceipt'}
+        recordedInputs: {$ref: '#/components/schemas/FoundingRecordedInputs'}
     FoundingEditionReceipt:
       type: object
       additionalProperties: false
+      dependentRequired:
+        sourceDraftId: [sourceDraftNumber, sourceDraftPath]
+        sourceDraftNumber: [sourceDraftId, sourceDraftPath]
+        sourceDraftPath: [sourceDraftId, sourceDraftNumber]
+      description: Bylaw receipts include all three bylaw source draft fields for new completions.
+        New policy projections identify their source configuration in recordedInputs, keeping the established edition shape.
+        Previously recorded receipts keep their original source fields.
       required: [documentId, versionId, editionNumber, title, path, ratifiedOn, ratificationReference]
       properties:
+        sourceDraftId: {$ref: '#/components/schemas/FoundingDraftId'}
+        sourceDraftNumber: {$ref: '#/components/schemas/Revision'}
+        sourceDraftPath: {$ref: '#/components/schemas/SitePath'}
         documentId: {$ref: '#/components/schemas/Id'}
         versionId: {$ref: '#/components/schemas/Id'}
         editionNumber: {const: 1}
@@ -4889,6 +6446,114 @@ components:
         path: {$ref: '#/components/schemas/SitePath'}
         ratifiedOn: {type: string, format: date}
         ratificationReference: {$ref: '#/components/schemas/Explanation'}
+    BylawSectionId: {type: string, minLength: 1, maxLength: 200, pattern: '^[^#\s]+$'}
+    BylawSectionSelection:
+      type: object
+      additionalProperties: false
+      required: [documentId, versionId, sectionId]
+      properties:
+        documentId: {$ref: '#/components/schemas/Id'}
+        versionId: {$ref: '#/components/schemas/Id'}
+        sectionId: {$ref: '#/components/schemas/BylawSectionId'}
+    BylawSectionReference:
+      type: object
+      additionalProperties: false
+      required: [documentId, versionId, sectionId, sectionTitle, path]
+      properties:
+        documentId: {$ref: '#/components/schemas/Id'}
+        versionId: {$ref: '#/components/schemas/Id'}
+        sectionId: {$ref: '#/components/schemas/BylawSectionId'}
+        sectionTitle: {$ref: '#/components/schemas/ShortText'}
+        path: {$ref: '#/components/schemas/SitePath', description: Exact edition address with the section fragment.}
+    ChamberAdmissionConfiguration:
+      oneOf:
+      - {type: 'null', description: Clear an existing configuration subject to the source transition guards.}
+      - type: object
+        additionalProperties: false
+        required: [kind, bylaw, authorityLabel, reviewerIds, requiresDecision]
+        properties:
+          kind: {const: human_review}
+          bylaw: {$ref: '#/components/schemas/BylawSectionSelection'}
+          authorityLabel: {$ref: '#/components/schemas/ShortText'}
+          reviewerIds: {type: array, minItems: 1, maxItems: 40, uniqueItems: true, items: {$ref: '#/components/schemas/Id'}}
+          requiresDecision: {type: boolean}
+      - type: object
+        additionalProperties: false
+        required: [kind, bylaw, connectionId]
+        properties:
+          kind: {const: connected_system}
+          bylaw: {$ref: '#/components/schemas/BylawSectionSelection'}
+          connectionId: {$ref: '#/components/schemas/Id'}
+    ChamberAdmissionConnection:
+      type: object
+      additionalProperties: false
+      required: [id, label, enabled]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        label: {$ref: '#/components/schemas/ShortText'}
+        enabled: {type: boolean}
+    ManagedChamberAdmission:
+      type: object
+      additionalProperties: false
+      required: [state]
+      properties:
+        state: {type: string, enum: [unconfigured, human_review, connection_required, connected_system]}
+        bylaw: {$ref: '#/components/schemas/BylawSectionReference', description: Omit if the operator lacks read access to this exact edition.}
+        authorityLabel: {$ref: '#/components/schemas/ShortText'}
+        reviewerIds: {type: array, uniqueItems: true, items: {$ref: '#/components/schemas/Id'}}
+        requiresDecision: {type: boolean}
+        sourceLabel: {$ref: '#/components/schemas/ShortText'}
+        connection: {$ref: '#/components/schemas/ChamberAdmissionConnection'}
+      allOf:
+      - if: {properties: {state: {const: human_review}}}
+        then: {required: [authorityLabel, reviewerIds, requiresDecision]}
+      - if: {properties: {state: {const: connection_required}}}
+        then: {required: [sourceLabel]}
+      - if: {properties: {state: {const: connected_system}}}
+        then: {required: [connection]}
+    AdmissionHolderInput:
+      type: object
+      additionalProperties: false
+      required: [holderKind, holderId, evidenceRef]
+      properties:
+        holderKind: {type: string, enum: [individual, organization]}
+        holderId: {$ref: '#/components/schemas/Id'}
+        evidenceRef: {$ref: '#/components/schemas/Explanation'}
+    AdmissionHolder:
+      type: object
+      additionalProperties: false
+      required: [chamberId, connectionId, externalHolderId, holderKind, holderId, verifiedAt]
+      properties:
+        chamberId: {$ref: '#/components/schemas/Id'}
+        connectionId: {$ref: '#/components/schemas/Id'}
+        externalHolderId: {$ref: '#/components/schemas/Id'}
+        holderKind: {type: string, enum: [individual, organization]}
+        holderId: {$ref: '#/components/schemas/Id'}
+        verifiedAt: {$ref: '#/components/schemas/Timestamp'}
+    ChamberEligibilityInput:
+      type: object
+      additionalProperties: false
+      required: [externalHolderId, sourceRevision, eligible, observedAt, evidenceRef]
+      properties:
+        externalHolderId: {$ref: '#/components/schemas/Id'}
+        sourceRevision: {$ref: '#/components/schemas/Revision', description: 'Monotonically increasing per connection, chamber and external holder.'}
+        eligible: {type: boolean}
+        observedAt: {$ref: '#/components/schemas/Timestamp'}
+        evidenceRef: {$ref: '#/components/schemas/Explanation'}
+    ChamberEligibilityReceipt:
+      type: object
+      additionalProperties: false
+      required: [id, chamberId, connectionId, externalHolderId, sourceRevision, eligible, membershipId, recordedAt, recordedVia]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        chamberId: {$ref: '#/components/schemas/Id'}
+        connectionId: {$ref: '#/components/schemas/Id'}
+        externalHolderId: {$ref: '#/components/schemas/Id'}
+        sourceRevision: {$ref: '#/components/schemas/Revision'}
+        eligible: {type: boolean}
+        membershipId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+        recordedAt: {$ref: '#/components/schemas/Timestamp'}
+        recordedVia: {type: string, enum: [api, mcp]}
     ChamberArchiveBlocker:
       type: object
       additionalProperties: false
@@ -4922,6 +6587,11 @@ components:
         updatedAt: {$ref: '#/components/schemas/Timestamp'}
         policyInForce: {type: boolean, description: The effective adopted policy currently covers this chamber.}
         governingPolicy: {$ref: '#/components/schemas/ChamberPolicyReference', description: Effective policy when readable whether or not it covers this chamber.}
+        admission: {$ref: '#/components/schemas/ManagedChamberAdmission', description: Omitted for chambers using compatibility settings.}
+        availableAdmissionConnections:
+          type: array
+          description: Provisioned integration IDs and display labels on the exact chamber detail only.
+          items: {$ref: '#/components/schemas/ChamberAdmissionConnection'}
         path: {$ref: '#/components/schemas/SitePath'}
         archiveBlockers:
           type: array
@@ -4937,7 +6607,7 @@ components:
     ChamberCreateInput:
       type: object
       additionalProperties: false
-      required: [name, admissionMode]
+      required: [name]
       properties:
         name: {$ref: '#/components/schemas/ShortText'}
         admissionMode: {$ref: '#/components/schemas/ChamberAdmissionMode'}
@@ -4949,13 +6619,15 @@ components:
         expectedRevision: {$ref: '#/components/schemas/Revision'}
         name: {$ref: '#/components/schemas/ShortText'}
         admissionMode: {$ref: '#/components/schemas/ChamberAdmissionMode'}
+        admission: {$ref: '#/components/schemas/ChamberAdmissionConfiguration'}
         state: {const: archived}
       oneOf:
       - required: [state]
         not:
-          anyOf: [{required: [name]}, {required: [admissionMode]}]
-      - anyOf: [{required: [name]}, {required: [admissionMode]}]
-        not: {required: [state]}
+          anyOf: [{required: [name]}, {required: [admissionMode]}, {required: [admission]}]
+      - anyOf: [{required: [name]}, {required: [admissionMode]}, {required: [admission]}]
+        not:
+          anyOf: [{required: [state]}, {required: [admissionMode, admission]}]
     InvitationChamberPage:
       type: object
       additionalProperties: false
@@ -5068,6 +6740,10 @@ components:
         currentVersionId: {$ref: '#/components/schemas/Id'}
         currentRevision: {$ref: '#/components/schemas/Revision'}
         retryAfterSeconds: {type: integer, minimum: 0}
+        accountSignInChangeReason:
+          type: string
+          enum: [code_incorrect, code_expired, provider_profile_changed, outcome_unconfirmed, reauthentication_required, delivery_unavailable]
+          description: Recovery state for a private account sign-in change.
         publicationReviewReason:
           type: string
           enum: [projection_changed, preview_expired, review_required]
@@ -5336,6 +7012,7 @@ components:
       additionalProperties: false
       properties:
         admissionMode: {$ref: '#/components/schemas/ChamberAdmissionMode', description: Rule recorded when the managed pending holding was created.}
+        admissionBylaw: {$ref: '#/components/schemas/BylawSectionReference', description: 'Exact authorized citation captured at application time, when readable.'}
         sourceDecision:
           type: object
           additionalProperties: false
@@ -5409,10 +7086,11 @@ components:
         path:
           $ref: '#/components/schemas/SitePath'
           description: Account Membership with membershipId and outcomeId set to this exact outcome.
+        admissionBylaw: {$ref: '#/components/schemas/BylawSectionReference', description: 'Exact authorized citation for the recorded outcome, when readable.'}
         memberSummary:
           $ref: '#/components/schemas/Explanation'
           description: Summary explicitly entered for the affected holder. Excludes the private operator reason.
-    MembershipSource: {type: string, enum: [platfolio, employee_system, investor_admission, teamseed_invitation]}
+    MembershipSource: {type: string, enum: [platfolio, employee_system, investor_admission, teamseed_invitation, connected_system]}
     MembershipActivityMoney:
       type: object
       additionalProperties: false
@@ -5579,6 +7257,67 @@ components:
         nextPath: {anyOf: [{$ref: '#/components/schemas/SitePath'}, {type: 'null'}]}
         identityRecoveries: {type: array, items: {$ref: '#/components/schemas/IdentityRecoveryStatus'}}
         unreadNoticeCount: {type: integer, minimum: 0, maximum: 9007199254740991}
+    AccountSignInDetails:
+      type: object
+      additionalProperties: false
+      required: [username, emailVerified, reauthenticationRequired]
+      properties:
+        username: {type: string, minLength: 1, maxLength: 255}
+        email: {type: string, format: email, maxLength: 255}
+        emailVerified: {type: boolean}
+        reauthenticationRequired: {type: boolean, description: Whether the session needs verification before starting an email change or setting a password.}
+    AccountSignInChangeKind: {type: string, enum: [username, email, password]}
+    AccountSignInCode: {type: string, pattern: '^[0-9]{8}$', writeOnly: true}
+    SaveAccountSignInDetails:
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [kind, username]
+        properties:
+          kind: {const: username}
+          username: {type: string, minLength: 3, maxLength: 255}
+      - type: object
+        additionalProperties: false
+        required: [kind, newPassword]
+        properties:
+          kind: {const: password}
+          newPassword: {type: string, minLength: 1, maxLength: 256, writeOnly: true}
+    ReauthenticateAccountSignInDetails:
+      type: object
+      additionalProperties: false
+      required: [kind]
+      properties:
+        kind: {type: string, enum: [email, password]}
+    BeginAccountSignInChange:
+      type: object
+      additionalProperties: false
+      required: [kind, email]
+      properties:
+        kind: {const: email}
+        email: {type: string, format: email, maxLength: 255}
+    AccountSignInChallenge:
+      type: object
+      additionalProperties: false
+      required: [id, kind, expiresAt, resendAfter]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        kind: {const: email}
+        expiresAt: {type: string, format: date-time}
+        resendAfter: {type: string, format: date-time}
+    ConfirmAccountSignInChange:
+      type: object
+      additionalProperties: false
+      required: [kind, code]
+      properties:
+        kind: {const: email}
+        code: {$ref: '#/components/schemas/AccountSignInCode'}
+    AccountSignInChangeReceipt:
+      type: object
+      additionalProperties: false
+      required: [kind, savedAt]
+      properties:
+        kind: {$ref: '#/components/schemas/AccountSignInChangeKind'}
+        savedAt: {type: string, format: date-time}
     SessionAccount:
       allOf:
       - $ref: '#/components/schemas/Account'
@@ -6112,6 +7851,15 @@ components:
           description: >-
             Original proposal and candidate for this saved private replacement, when the author may still
             read that review. Its presence does not submit the replacement or confer proposal authority.
+        draftProposalHandoff:
+          type: object
+          additionalProperties: false
+          readOnly: true
+          required: [mode, path]
+          properties:
+            mode: {type: string, enum: [prepare, resume]}
+            path: {$ref: '#/components/schemas/SitePath'}
+          description: Authorized exact-edition proposal handoff for the browser author or recorded sponsor.
         id: {$ref: '#/components/schemas/Id'}
         documentId: {$ref: '#/components/schemas/Id'}
         number: {$ref: '#/components/schemas/Revision'}
@@ -6268,6 +8016,10 @@ components:
       additionalProperties: false
       required: [documentId, baseVersionId, candidateVersionId, title, rationale]
       properties:
+        reuseCandidateProposal:
+          type: boolean
+          default: false
+          description: Browser author or sponsor can resume an already-created proposal for this exact edition.
         documentId: {$ref: '#/components/schemas/Id'}
         baseVersionId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
         candidateVersionId: {$ref: '#/components/schemas/Id'}
@@ -6598,6 +8350,129 @@ components:
         classWeights: {type: array, items: {$ref: '#/components/schemas/ChamberWeight'}, minItems: 1}
         approval: {$ref: '#/components/schemas/Threshold'}
         requireAllClassQuorums: {type: boolean}
+    BylawAmendmentThreshold:
+      allOf:
+      - {$ref: '#/components/schemas/Threshold'}
+      - oneOf:
+        - properties: {comparison: {const: more_than}, basisPoints: {minimum: 5000, maximum: 9999}}
+        - properties: {comparison: {const: at_least}, basisPoints: {minimum: 5001}}
+      description: Strictly more than 50 percent or a stronger approval threshold. A tie always fails.
+    BylawAmendmentChamberRule:
+      allOf:
+      - {$ref: '#/components/schemas/ChamberRule'}
+      - properties:
+          approval: {$ref: '#/components/schemas/BylawAmendmentThreshold'}
+      description: An amendment chamber's voting weight, quorum, and strict approval requirement.
+    BylawAmendmentRule:
+      type: object
+      additionalProperties: false
+      required: [chambers, multiClass]
+      properties:
+        chambers:
+          type: array
+          minItems: 1
+          items: {$ref: '#/components/schemas/BylawAmendmentChamberRule'}
+          description: Unique registered chamber keys. Every listed chamber must consent outside the caretaker exception.
+        multiClass: {$ref: '#/components/schemas/VotingRules/properties/multiClass'}
+        caretaker:
+          type: object
+          additionalProperties: false
+          required: [minimumEligibleMembers]
+          properties:
+            minimumEligibleMembers: {type: integer, minimum: 1}
+          description: One initial per-chamber activation minimum. Omit for amendment consent without a caretaker exception.
+      description: >-
+        This branch selects chamber consent for bylaw amendments. It supplies the amendment electorate
+        and thresholds. It inherits abstention, tally visibility and effective timing from the designated policy.
+    BylawAmendmentScenario:
+      type: object
+      additionalProperties: false
+      required: [phase, asOf]
+      properties:
+        phase: {type: string, enum: [caretaker, standard]}
+        asOf: {$ref: '#/components/schemas/Timestamp'}
+        previouslyActivatedClasses:
+          type: array
+          uniqueItems: true
+          items: {$ref: '#/components/schemas/ChamberClass'}
+      description: >-
+        Hypothetical timing and previously activated chambers. Omit this property on the evaluation input to
+        test the ordinary rule. It cannot read or write the real activation record.
+    BylawAmendmentConsent:
+      type: object
+      additionalProperties: false
+      required: [status, asOf, phase, requiredClasses, exemptClasses]
+      properties:
+        status: {type: string, enum: [projected, frozen, simulated]}
+        asOf: {$ref: '#/components/schemas/Timestamp'}
+        phase: {type: string, enum: [caretaker, standard]}
+        requiredClasses: {type: array, uniqueItems: true, items: {$ref: '#/components/schemas/ChamberClass'}}
+        exemptClasses: {type: array, uniqueItems: true, items: {$ref: '#/components/schemas/ChamberClass'}}
+      description: >-
+        Disjoint chamber sets covering the selected amendment rule. Exempt chambers are those not yet
+        activated when the caretaker exception applies. For an opened ballot asOf is opensAt.
+    BylawCommencementInput:
+      type: object
+      additionalProperties: false
+      required: [policyVersionId, commencedAt, reference]
+      properties:
+        policyVersionId: {$ref: '#/components/schemas/Id'}
+        commencedAt: {$ref: '#/components/schemas/Timestamp'}
+        reference: {$ref: '#/components/schemas/Explanation'}
+    BylawCommencement:
+      type: object
+      additionalProperties: false
+      required: [policyVersionId, commencedAt, reference, recordedBy, recordedAt]
+      properties:
+        policyVersionId: {$ref: '#/components/schemas/Id'}
+        commencedAt: {$ref: '#/components/schemas/Timestamp'}
+        reference: {$ref: '#/components/schemas/Explanation'}
+        recordedBy: {$ref: '#/components/schemas/Id'}
+        recordedAt: {$ref: '#/components/schemas/Timestamp'}
+    BylawCaretakerOverview:
+      type: object
+      additionalProperties: false
+      required: [policyVersionId, caretaker]
+      properties:
+        policyVersionId: {$ref: '#/components/schemas/Id'}
+        caretaker:
+          type: [object, 'null']
+          additionalProperties: false
+          required: [commencement, startsAt, endsAt, assessment, chambers]
+          properties:
+            commencement: {anyOf: [{$ref: '#/components/schemas/BylawCommencement'}, {type: 'null'}]}
+            startsAt: {$ref: '#/components/schemas/Timestamp'}
+            endsAt:
+              anyOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]
+              description: Recorded or known sunset. Null until the commencement anniversary or full activation is known.
+            assessment: {$ref: '#/components/schemas/BylawAmendmentConsent'}
+            chambers:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [class, eligibleMembers, activatedAt]
+                properties:
+                  class: {$ref: '#/components/schemas/ChamberClass'}
+                  eligibleMembers: {type: integer, minimum: 0}
+                  activatedAt: {anyOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]}
+    BylawApprovalEvidenceInput:
+      type: object
+      additionalProperties: false
+      required: [reference, confirmRequiredApprovals]
+      properties:
+        reference: {$ref: '#/components/schemas/Explanation'}
+        confirmRequiredApprovals: {const: true}
+      description: Human finalizer attests that the referenced independent approval record covers the exact amendment.
+    BylawApprovalEvidence:
+      type: object
+      additionalProperties: false
+      required: [reference, confirmedAt, confirmedBy]
+      properties:
+        reference: {$ref: '#/components/schemas/Explanation'}
+        confirmedAt: {$ref: '#/components/schemas/Timestamp'}
+        confirmedBy: {$ref: '#/components/schemas/Id'}
+      description: Authorized browser finalizer evidence. Agents and public readers never receive this field.
     VotingRules:
       type: object
       additionalProperties: false
@@ -6612,6 +8487,7 @@ components:
         allowAbstention: {type: boolean}
         tallyVisibility: {type: string, enum: [operator_only, members_after_finalization, publishable_after_review]}
         effectiveTiming: {type: string, enum: [on_finalization, scheduled_in_ballot]}
+        bylawAmendment: {$ref: '#/components/schemas/BylawAmendmentRule'}
     PolicyVersion:
       type: object
       additionalProperties: false
@@ -6650,6 +8526,7 @@ components:
       properties:
         rules: {$ref: '#/components/schemas/VotingRules'}
         chambers: {type: array, items: {$ref: '#/components/schemas/SandboxVote'}}
+        amendmentScenario: {$ref: '#/components/schemas/BylawAmendmentScenario'}
     ClassTally:
       type: object
       additionalProperties: false
@@ -6678,6 +8555,7 @@ components:
         outcome: {$ref: '#/components/schemas/Outcome'}
         classTallies: {type: array, items: {$ref: '#/components/schemas/ClassTally'}}
         sandbox: {const: true}
+        amendmentConsent: {$ref: '#/components/schemas/BylawAmendmentConsent'}
     Ballot:
       type: object
       additionalProperties: false
@@ -6759,6 +8637,7 @@ components:
         candidateVersionId: {$ref: '#/components/schemas/Id'}
         baseVersionId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
         policy: {$ref: '#/components/schemas/PolicyVersion'}
+        amendmentConsent: {$ref: '#/components/schemas/BylawAmendmentConsent'}
         electorate:
           $ref: '#/components/schemas/BallotElectorate'
           description: Always projected. Include configured classes with zero eligible slots.
@@ -6771,7 +8650,8 @@ components:
       additionalProperties: false
       required: [outcome, classTallies]
       properties:
-        outcome: {$ref: '#/components/schemas/Outcome'}
+        outcome: {$ref: '#/components/schemas/Outcome', description: The chamber result before separate approvals.}
+        bylawApprovalEvidenceRequired: {const: true, description: Present only for a passing binding amendment.}
         classTallies: {type: array, items: {$ref: '#/components/schemas/ClassTally'}}
     BallotDetail:
       type: object
@@ -6797,6 +8677,7 @@ components:
               chamberName: {$ref: '#/components/schemas/ShortText'}
               grantedAt: {$ref: '#/components/schemas/Timestamp'}
         ballot: {$ref: '#/components/schemas/Ballot'}
+        amendmentConsent: {$ref: '#/components/schemas/BylawAmendmentConsent'}
         candidate: {$ref: '#/components/schemas/DocumentVersion'}
         policy: {$ref: '#/components/schemas/PolicyVersion'}
         policyEditionNumber:
@@ -6847,6 +8728,7 @@ components:
       properties:
         candidateVersionId: {$ref: '#/components/schemas/Id'}
         policyVersionId: {$ref: '#/components/schemas/Id'}
+        bylawApprovalEvidence: {$ref: '#/components/schemas/BylawApprovalEvidenceInput'}
     CancelBallotInput:
       type: object
       additionalProperties: false
@@ -6872,6 +8754,8 @@ components:
         effectiveAt: {anyOf: [{$ref: '#/components/schemas/Timestamp'}, {type: 'null'}]}
         adoptedVersionId: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
         classTallies: {type: array, items: {$ref: '#/components/schemas/ClassTally'}}
+        amendmentConsent: {$ref: '#/components/schemas/BylawAmendmentConsent'}
+        bylawApprovalEvidence: {$ref: '#/components/schemas/BylawApprovalEvidence'}
         documentTitle: {$ref: '#/components/schemas/ShortText', description: Display title from the decision’s exact pinned candidate.}
         path: {$ref: '#/components/schemas/SitePath'}
         citationUri: {$ref: '#/components/schemas/ResourceUri'}

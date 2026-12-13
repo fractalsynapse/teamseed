@@ -17,6 +17,7 @@ import { apiEndpoint, fetchOperation } from '../../../../../api-client.ts';
 import { publicationStart } from '../../../../../publication-client.ts';
 import { publicationAddress } from '../../../../../../../../packages/ui/src/work/publication-labels.ts';
 import type { WebLocals } from '../../../../../server.ts';
+import '../../../../../../../../packages/ui/src/work/page-styles/publication-preview-page.css';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const entry = await workspaceEntry(Astro.request, Astro.url);
@@ -50,7 +51,7 @@ const effectiveDate = waiting ? membershipDate(effectiveAt).replace(/, \d{4}$/, 
 const state = expired ? 'Review again' : preview?.publication ? preview.publicSeriesState === 'earlier' ? 'Earlier public edition' : 'Published'
   : waiting ? 'Waiting for effective date' : preview?.canPublish ? preview.source.kind === 'document' ? 'In force' : 'Ready' : null;
 ---
-<WorkspaceLayout title="Publication preview" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
+<WorkspaceLayout mainClass="publication-preview-page" title="Publication preview" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
   <div class:list={['publication-preview-view', { 'profile-publication': compactReader }]}>
   <a class="book-back" href={root}>← Publications</a>
   <header class="preview-heading">
@@ -91,18 +92,3 @@ const state = expired ? 'Review again' : preview?.publication ? preview.publicSe
   </div>
   </div>
 </WorkspaceLayout>
-
-<style>
-  .publication-preview-view:not(.profile-publication) { display: contents; }
-  .preview-heading { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 13px 20px; margin-bottom: 17px; }
-  .source-title { color: var(--secondary); margin: 8px 0 0; font-size: 16px; }
-  .preview-heading .publication-badge { display: inline-flex; align-items: center; min-height: 26px; padding: 3px 8px; font-size: 13px; font-weight: 660; }
-  .preview-heading .recovery-state, :global(main:has(.preview-review-required)) .preview-heading .preview-state { display: none; }
-  :global(main:has(.preview-review-required)) .preview-heading .recovery-state { display: inline-flex; }
-  .profile-publication .preview-heading { display: block; margin: 0; }
-  .profile-publication .source-title { margin: 9px 0 0; font-size: 16px; }
-  @media (max-width: 760px) {
-    .preview-heading { margin-bottom: 13px; }
-    .source-title { font-size: 15px; }
-  }
-</style>
