@@ -1,6 +1,6 @@
 # Design draft. Teamseed MCP catalog bound to the reviewed OpenAPI operations.
 contract: teamseed.mcp
-version: 0.31.0-draft
+version: 0.32.0-draft
 governanceRef: sitemap.yaml#/governance
 sources: [design.md, workflows.md]
 specification: {protocolVersion: '2026-07-28', tools: 'https://modelcontextprotocol.io/specification/2026-07-28/server/tools',
@@ -54,6 +54,7 @@ bindings:
     moderateArgumentThread, listChambers, getChamber, listVotingPolicies, getVotingPolicy,
     evaluateVotingPolicy, getBylawAmendmentCaretaker, recordBylawAmendmentCommencement, listBallots, getBallot, previewBallot, openBallot, castVote, getVoteReceipt, cancelBallot, finalizeBallot,
     listPublications, createPublicationPreview, getPublicationPreview, publishEdition, withdrawEdition,
+    listMembershipSubjects, getMembershipSubject, listDirectAdmissionOptions, recordDirectMembershipAdmission,
     listMemberships, getMembership, decideMembership, createInvitation, listManagedInvitations,
     revokeInvitation, listRepresentations, createRepresentation, revokeRepresentation, listAuthorityGrants, createAuthorityGrant,
     revokeAuthorityGrant, listIdentityConnections, saveIdentityConnection, verifyIdentityConnection, disableIdentityConnection,
