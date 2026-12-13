@@ -218,7 +218,7 @@ routes:
     operations: [getInstallationSetup, claimInstallationSetup, saveInstallationSetup, completeInstallationSetup,
       listFoundingDocumentDrafts, getFoundingDocumentDraft, compareFoundingDocumentDrafts,
       getFoundingDraftHandoff, createFoundingDraftGrant, revokeFoundingDraftGrant, previewFoundingBylawsImport,
-      getFoundingVotingConfiguration, evaluateFoundingVotingConfiguration, createContinuation, listInvitationChambers]
+      getFoundingVotingConfiguration, evaluateFoundingVotingConfiguration, createContinuation, listInvitationChambers, getDocumentVersion]
     roleNotes: >-
       Keep the existing sign-in and bundled Keycloak verification before accepting the one-time local
       credential. A verified setup session opens no workspace records. After claim, use ordered steps
@@ -271,7 +271,13 @@ routes:
       configuration. Capture bylaw ratification evidence and separate configuration approval against
       the exact saved inputs. Confirm the pinned review and record once. Show a private receipt
       with the exact official editions, source book and configuration links and recorded chamber
-      evidence. Offer Manage people & memberships to the signed-in founder with current membership administration.
+      evidence. In the completed receipt, render the recorded purpose edition’s bodyMarkdown in a Purpose
+      panel and list the recorded objective editions by title in a separate Objectives panel below it.
+      Read those editions by their stored document and version IDs with getDocumentVersion under the
+      existing document read policy. Keep exact edition links and generic labels if a read is unavailable.
+      Group chamber citations by saved article, with each article individually expandable inside its chamber.
+      Keep the open chamber and article when returning from an exact bylaw section link.
+      Offer Manage people & memberships to the signed-in founder with current membership administration.
       Keep Invite a member when an eligible invitation chamber is available.
       Other accounts receive generic unavailable or configured states.
     navigation: false
