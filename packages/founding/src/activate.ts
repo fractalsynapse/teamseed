@@ -3,6 +3,7 @@ import type { PoolClient } from 'pg';
 import { sitePath } from '../../contracts/src/site.ts';
 import { recordFoundingEdition } from '../../knowledge/src/founding-editions.ts';
 import { appendWorkEvent } from '../../runtime/src/work-events.ts';
+import { visualReferenceTime } from '../../runtime/src/visual-reference-time.ts';
 import type { CompleteDraft, FoundingReceipt } from './model.ts';
 import { foundAdmission } from './admissions.ts';
 import type { FoundingIdentity } from './proof.ts';
@@ -20,7 +21,8 @@ const founderAuthority = [
 export async function activateFoundingDraft(db: PoolClient, workspaceId: string, draft: CompleteDraft, identity: FoundingIdentity) {
   const participantId = `participant_${randomUUID()}`;
   const identityId = `identity_${randomUUID()}`;
-  const { rows: [{ at }] } = await db.query<{ at: Date }>('SELECT date_trunc(\'milliseconds\', clock_timestamp()) AS at');
+  const at = visualReferenceTime() ?? (await db.query<{ at: Date }>(
+    "SELECT date_trunc('milliseconds', clock_timestamp()) AS at")).rows[0].at;
   await db.query('INSERT INTO workspace_participants (id, workspace_id, display_name) VALUES ($1,$2,$3)',
     [participantId, workspaceId, identity.display_name]);
   await db.query(`INSERT INTO participant_identities (id, participant_id, provider, issuer, subject, linked_at)

@@ -32,7 +32,7 @@ export function AgentGrantForm({ endpoint, documentsEndpoint, path, csrf, capabi
     ? zone.eastern ? membershipDeadline(expiry.toISOString())
       : new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(expiry)
     : 'Choose an expiry';
-  const access = scope === 'team' ? teamName ?? 'Choose a team' : targets.map(({ label }) => label).join(' · ') || 'Choose documents';
+  const access = scope === 'team' ? teamName ?? 'Choose a working group' : targets.map(({ label }) => label).join(' · ') || 'Choose documents';
   const selectedPermissions = options.filter(({ id }) => permissions.includes(id)).map(({ label }) => label).join(' · ');
   const hasScope = scope === 'team' ? Boolean(teamName) : recordIds.length > 0;
   const readOnly = permissions.length === 1 && permissions[0] === 'knowledge:read';
@@ -68,7 +68,7 @@ export function AgentGrantForm({ endpoint, documentsEndpoint, path, csrf, capabi
       {!handoff && <fieldset><legend>Scope</legend>
         <div className="grant-option-row">
           <label className="check-option"><input type="radio" name="scope" checked={scope === 'records'} onChange={() => setScope('records')} />Specific records</label>
-          {teams.length > 0 && <label className="check-option"><input type="radio" name="scope" checked={scope === 'team'} onChange={() => setScope('team')} />Team</label>}
+          {teams.length > 0 && <label className="check-option"><input type="radio" name="scope" checked={scope === 'team'} onChange={() => setScope('team')} />Working group</label>}
         </div>
       </fieldset>}
       {scope === 'records' ? <div>
@@ -81,8 +81,8 @@ export function AgentGrantForm({ endpoint, documentsEndpoint, path, csrf, capabi
           {recordPath ? <a href={recordPath} target="_blank" rel="noreferrer">{label}</a> : label}
           <button type="button" aria-label={`Remove ${label}`} onClick={() => setTargets((current) => current.filter((record) => record.id !== id))}>Remove</button>
         </li>)}</ul>}
-      </div> : <label>Team<select required value={team} onChange={(event) => setTeam(event.target.value)}>
-        <option value="">Choose a team</option>{teams.map((option) => <option value={option.id} key={option.id}>{option.name}</option>)}</select></label>}
+      </div> : <label>Working group<select required value={team} onChange={(event) => setTeam(event.target.value)}>
+        <option value="">Choose a working group</option>{teams.map((option) => <option value={option.id} key={option.id}>{option.name}</option>)}</select></label>}
       <fieldset className="grant-scope-permissions"><legend>{handoff ? 'Permissions for this record' : 'Permissions'}</legend>
         <div className={handoff ? 'grant-option-list' : 'grant-option-row'}>{options.filter(({ id }) => primaryScopes.includes(id)).map(permissionOption)}</div>
         {options.some(({ id }) => !primaryScopes.includes(id)) && <details><summary>More permissions</summary>

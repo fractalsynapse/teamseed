@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { apiEndpoint } from '../../../apps/web/src/api-client.ts';
 import { expandPath } from '../../../packages/contracts/src/path.ts';
+import { sitePath } from '../../../packages/contracts/src/site.ts';
 import { signIn } from './sign-in.ts';
 
 test('workspace navigation follows the compact and wide mockups while keeping Export available', async ({ page, isMobile }) => {
@@ -45,17 +46,18 @@ test('Search finds an exact measure even when document editions are filtered to 
   await expect(page.getByRole('heading', { name: 'Application review time', exact: true })).toBeVisible();
 });
 
-test('Home opens Operations and preserves the team when entering Search and Knowledge', async ({ page }) => {
+test('Home opens Operations and preserves the working group when entering Search and Knowledge', async ({ page }) => {
   await signIn(page, '/work');
   await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
-  const homeHeadingSize = await page.getByRole('heading', { name: 'Home', exact: true }).evaluate((heading) => getComputedStyle(heading).fontSize);
-  await page.getByRole('link', { name: 'Operations', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Operations', exact: true })).toHaveCSS('font-size', homeHeadingSize);
+  await page.getByRole('region', { name: 'Your working groups' }).getByRole('link', { name: 'Open Operations', exact: true }).click();
+  const groupHeading = page.getByRole('heading', { name: 'Operations', exact: true });
+  await expect(groupHeading).toBeVisible();
+  const groupHeadingSize = await groupHeading.evaluate(heading => getComputedStyle(heading).fontSize);
   await expect(page.getByRole('heading', { name: 'Operations documents' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Supplier review handoff' })).toHaveAttribute('href', /versions\/ver_supplier_review_handoff_1$/);
   await expect(page.getByText('Guide · v1 in force', { exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Search Operations' }).click();
-  await expect(page.getByRole('heading', { name: 'Search', exact: true })).toHaveCSS('font-size', homeHeadingSize);
+  await expect(page.getByRole('heading', { name: 'Search', exact: true })).toHaveCSS('font-size', groupHeadingSize);
   await expect(page.getByLabel('Scope')).toHaveValue('team_operations');
   await page.getByRole('searchbox', { name: 'Search workspace' }).fill('supplier review handoff');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
@@ -71,8 +73,9 @@ test('Home opens Operations and preserves the team when entering Search and Know
   await expect(page).toHaveURL(/teamId=team_operations/);
 });
 
-test('Account keeps the last usable sign-in method and signs out to the corporate site', async ({ page }) => {
+test('Account keeps the last usable sign-in method and returns to Teamseed sign-in after logout', async ({ page }) => {
   await signIn(page, '/work/account', 'customer');
+  const signedOutDestination = new URL(sitePath('sign-in'), page.url()).href;
   await expect(page.getByRole('heading', { name: 'Sign-in methods' })).toBeVisible();
   const session = await (await page.request.get(apiEndpoint('getSession'))).json();
   expect(session.participantId).toBe('customer-delegate');
@@ -91,7 +94,7 @@ test('Account keeps the last usable sign-in method and signs out to the corporat
   await expect(page.getByRole('region', { name: 'Memberships', exact: true })).toBeHidden();
   await overview.click();
   await page.getByRole('button', { name: 'Sign out' }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(signedOutDestination);
   expect((await page.request.get(apiEndpoint('getSession'))).status()).toBe(401);
 });
 

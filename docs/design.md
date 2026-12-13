@@ -186,10 +186,16 @@ When the signed-in library grows, show a short preview of each shelf and link to
 | Visitor and public identity | Fractal Synapse’s purpose, work, cooperative structure, and published record give a visitor a clear path to act. Display people’s names or member classes publicly only if included in approved public content. |
 | Sign-in | Offer **Continue with Platfolio** to customers and suppliers and **Use your Teamseed account** to employees and investors who have been provisioned. Reuse a valid session. Carry the original destination through sign-in, then check access to it. Show recovery for the appropriate identity provider. |
 | Account | One account shows linked sign-in methods, memberships and their status, and sign-out. A person with several roles sees those relationships together. For a bundled sign-in, open **Manage sign-in details** in the Account shell. Use one form at a time with visible labels, 44 px actions, and inline verification, errors, and receipts. Save usernames directly, verify only the new email address, and offer an advisory strength meter, reveal control, and matching confirmation for new passwords. When a recent sign-in is required, return the member to the same editor after verification. Give an unlinked Platfolio user a direct path to verify the account. |
-| Team and chamber | Teams organize work. Show team documents and keep the team selected when opening Search, Knowledge, or the new document form. Chambers represent employee, customer, supplier, and investor memberships in the cooperative. Show the represented organization for an organizational membership and the eligible capacity on each ballot. |
+| Working group and chamber | Working groups organize work. Show group documents and keep the group selected when opening Search, Knowledge, or the new document form. Chambers represent employee, customer, supplier, and investor memberships in the cooperative. Show the represented organization for an organizational membership and the eligible capacity on each ballot. |
 | Agent grant | Show who authorized it, what work and records it covers, its current state, and the human review destination when required. Machine actions have the same record IDs and leave attributed evidence. |
 
 Use proof of account control for linking identities. Teamseed evaluates membership and voting authorization from approved records. Sign-in and membership each get their own visible state. Keep provider and production claim choices in the [identity design](teamseed/README.md#identity-and-cooperative-membership).
+
+### People, chamber memberships, and working groups
+
+Use **People & memberships** for the administrator’s directory and **Account → Membership** for a person’s own holdings and representation. Expose administrative authority and chamber membership as separate facts. An exact holding shows the admitted individual or organization, the chamber, the evidence and dates, and the current status. Keep per-person representation separate from the organization’s holding.
+
+Use **Working group** wherever the interface labels the optional scope for internal documents, projects or delegated review. Show assigned groups on Home. Show chambers in governance navigation and on membership records. The [review packet](people-memberships-review.md) shows the founder’s next action, the two admission paths, and the exact holding and representation reviews.
 
 ### Signed-in account review
 

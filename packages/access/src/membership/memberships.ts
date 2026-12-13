@@ -8,8 +8,9 @@ import { participantName } from '../local-accounts.ts';
 import { projectActivity, type ActivityRow } from './activity.ts';
 import { lockChamberRegistry, registeredChamber, type AdmissionMode } from './chamber-registry.ts';
 import { requireAssignedReviewer, type BylawCitation } from './admission-policy.ts';
+import { requireMembershipAdministration } from './subjects.ts';
 import { currentAdmissionEvidence, verifyEffectiveAdmissionDecision } from './managed-admission.ts';
-import { checkRevision, conflict, lockHolder, membershipPage, namedOrganization, requireReason, scopedPageCursor, type ChamberClass, type Executor,
+import { checkRevision, conflict, invalid, lockHolder, membershipPage, namedOrganization, requireReason, scopedPageCursor, type ChamberClass, type Executor,
   type MembershipState, type PageInput, type ReasonedRevision } from './records.ts';
 
 export type MembershipRow = {
@@ -116,16 +117,20 @@ export async function pendingInvestor(transaction: PoolClient, workspace: string
   return projectMembership({ ...row, organization_name: name });
 }
 
-type DecisionInput = ReasonedRevision & { decision: 'admit' | 'decline' | 'revoke'; memberSummary?: string };
+export type EndMembershipEvidence = { basis: 'resignation' | 'verified_loss_of_eligibility' | 'recorded_expulsion' | 'other_authorized_end'; reference: string };
+
+type DecisionInput = ReasonedRevision & { decision: 'admit' | 'decline' | 'revoke'; memberSummary?: string; endMembershipEvidence?: EndMembershipEvidence };
 
 export async function decideMembership(pool: Pool, actor: Principal, id: string, input: DecisionInput, key: string, at?: Date) {
   const reason = requireReason(input.reason);
+  const end = input.endMembershipEvidence && { ...input.endMembershipEvidence, reference: requireReason(input.endMembershipEvidence.reference) };
   const memberSummary = input.memberSummary?.trim() || null;
   return commitIntent(pool, {
     workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'decideMembership', targetId: id, idempotencyKey: key,
-    normalizedInput: { decision: input.decision, expectedRevision: input.expectedRevision, reason, ...(memberSummary ? { memberSummary } : {}) },
+    normalizedInput: { decision: input.decision, expectedRevision: input.expectedRevision, reason, ...(end && { endMembershipEvidence: end }), ...(memberSummary ? { memberSummary } : {}) },
   }, {
     async authorize(transaction) {
+      requireMembershipAdministration(actor);
       await lockChamberRegistry(transaction, actor.workspaceId);
       const row = await membershipById(transaction, actor.workspaceId, id, true);
       if (row.source !== 'investor_admission' && row.source !== 'teamseed_invitation') {
@@ -138,6 +143,11 @@ export async function decideMembership(pool: Pool, actor: Principal, id: string,
       checkRevision(row.revision, input.expectedRevision);
       const required = input.decision === 'revoke' ? 'active' : 'pending';
       if (row.state !== required) throw conflict('This decision is unavailable in the current membership state.');
+      if (input.decision === 'revoke' && !end && row.source === 'teamseed_invitation') {
+        const chamber = await registeredChamber(transaction, actor.workspaceId, row.class);
+        const direct = await transaction.query('SELECT 1 FROM membership_decisions WHERE membership_id = $1 AND direct_admission_evidence IS NOT NULL', [id]);
+        if (direct.rowCount || chamber?.admission?.state === 'human_review') throw invalid('Record the basis and evidence for ending this membership.');
+      }
       if (input.decision === 'admit' && !await registeredChamber(transaction, actor.workspaceId, row.class)) {
         throw conflict('This chamber no longer accepts new members.');
       }
@@ -161,8 +171,8 @@ export async function decideMembership(pool: Pool, actor: Principal, id: string,
         updated_at = COALESCE($3, now()), effective_at = CASE WHEN $2 = 'active' THEN COALESCE(effective_at, $3, now()) ELSE effective_at END
         WHERE id = $1 RETURNING *`, [id, state, at ?? null]);
       await transaction.query(`INSERT INTO membership_decisions
-        (membership_id, revision, actor_id, decision, reason, recorded_at, member_summary, chamber_name, admission_bylaw)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [id, result.revision, actor.id, input.decision, reason, result.updated_at, memberSummary, row.chamber_name, row.admission_bylaw ?? null]);
+        (membership_id, revision, actor_id, decision, reason, recorded_at, member_summary, chamber_name, admission_bylaw, end_membership_evidence)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, [id, result.revision, actor.id, input.decision, reason, result.updated_at, memberSummary, row.chamber_name, row.admission_bylaw ?? null, end ?? null]);
       return projectMembership({ ...result, organization_name: row.organization_name, chamber_name: row.chamber_name });
     },
     workEvent: (membership) => ({ event: 'membership.decided', result: membership.state,

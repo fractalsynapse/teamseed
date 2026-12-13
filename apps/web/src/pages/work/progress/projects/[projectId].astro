@@ -49,7 +49,7 @@ const overview = project?.overviewMarkdown ? renderBookMarkdown(project.overview
 ---
 <ProgressLayout {title} layout="project" review={archive} editorial {displayName} {capabilities}>
   <a slot="before" class="project-back" href={(edit || archive) && project ? project.path : dir}>← {(edit || archive) && project ? project.title : 'Projects'}</a>
-  {project && <p class="subtle" slot="summary">{edit ? 'Save a profile for the work your team tracks elsewhere.' : archive ? project.title : project.summary}</p>}
+  {project && <p class="subtle" slot="summary">{edit ? 'Save a profile for the work your working group tracks elsewhere.' : archive ? project.title : project.summary}</p>}
   {project && !edit && !archive && <a slot="action" class="primary-action editorial-button" href={project.trackerUrl}>
     <span>Open project tracker <span aria-hidden="true">↗</span></span>
   </a>}
@@ -90,7 +90,7 @@ const overview = project?.overviewMarkdown ? renderBookMarkdown(project.overview
       <section class="progress-panel" aria-labelledby="project-details-heading"><h2 id="project-details-heading">Project details</h2>
         <dl class="project-facts">
           <div><dt>Status</dt><dd><span class="project-status" data-state={project.state}>{project.state === 'active' ? 'Active' : 'Archived'}</span></dd></div>
-          {project.teamName && <div><dt>Owning team</dt><dd>{project.teamName}</dd></div>}
+          {project.teamName && <div><dt>Owning working group</dt><dd>{project.teamName}</dd></div>}
           <div><dt>Reporting</dt><dd>{project.lastReportAt
             ? <>Last report <time datetime={project.lastReportAt}>{membershipDate(project.lastReportAt)}</time></> : 'No reports yet'}</dd></div>
         </dl>

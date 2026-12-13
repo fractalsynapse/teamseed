@@ -27,8 +27,8 @@ function blockerDescription({ kind, count }: ChamberArchiveBlocker) {
   return `${count} policy edition${suffix}`;
 }
 
-function ChamberHeading({ title, description }: { title: string; description?: string }) {
-  return <header className="workspace-heading"><div><h1>{title}</h1>{description && <p>{description}</p>}</div></header>;
+function ChamberHeading({ title, description, editorial }: { title: string; description?: string; editorial?: boolean }) {
+  return <header className={editorial ? "people-heading" : "workspace-heading"}><div><h1>{title}</h1>{description && <p>{description}</p>}</div></header>;
 }
 
 function ArchiveReview({ chamber, blockers, csrf, endpoint, historyPath }: {
@@ -76,9 +76,10 @@ function ArchiveReview({ chamber, blockers, csrf, endpoint, historyPath }: {
   </>;
 }
 
-export function ChamberSettings({ chamber, endpoint, csrf, directory, holdingsPath, historyPath, archive, created, admissionEndpoints }: {
+export function ChamberSettings({ chamber, endpoint, csrf, directory, holdingsPath, historyPath, archive, created, admissionEndpoints, admissionsOnly }: {
   chamber?: Chamber; endpoint: string; csrf: string; directory: string;
   holdingsPath?: string; historyPath?: string; archive?: boolean; created?: boolean; admissionEndpoints?: ChamberAdmissionEndpoints;
+  admissionsOnly?: boolean;
 }) {
   const [name, setName] = useState(chamber?.name ?? '');
   const [record, setRecord] = useState(chamber);
@@ -134,6 +135,14 @@ export function ChamberSettings({ chamber, endpoint, csrf, directory, holdingsPa
     return <ArchiveReview chamber={record} endpoint={endpoint} csrf={csrf} historyPath={historyPath}
       blockers={record.archiveBlockers ?? []} />;
   }
+  const savedAdmission = record?.admission;
+  const foundingAuthority = savedAdmission && 'firstAdmissionBylaw' in savedAdmission && savedAdmission.firstAdmissionBylaw;
+  const admissionsEditor = record && admissionEndpoints && <ChamberAdmissionSettings chamber={record} endpoint={endpoint} csrf={csrf}
+    endpoints={admissionEndpoints} focused={admissionsOnly} save={next => window.location.replace(next.path)} />;
+  if (admissionsOnly && record) return <>
+    <ChamberHeading editorial title={record.name} description="Manage the chamber’s name and how it admits members." />
+    {admissionsEditor}
+  </>;
   return <>
     <ChamberHeading title={record?.name ?? 'New chamber'} description={record
       ? 'Manage this chamber’s name and admissions.' : 'Name the chamber. You can configure admissions after saving.'} />
@@ -168,8 +177,10 @@ export function ChamberSettings({ chamber, endpoint, csrf, directory, holdingsPa
             </div>
           </form>
         </section>
-        {record && admissionEndpoints && <ChamberAdmissionSettings chamber={record} { ...{ endpoint, csrf } } endpoints={admissionEndpoints}
-          save={next => { setRecord(next); window.location.replace(next.path); }} />}
+        {foundingAuthority && record ? <section className="organization-panel">
+          <h2>Chamber admissions</h2>
+          <a href={record.path + '?view=admissions'}>Manage admissions</a>
+        </section> : admissionsEditor}
         <section className="organization-panel"><h2>Voting eligibility</h2>
           {!record ? <p>An adopted voting policy must include the chamber before its members receive ballot slots.</p> :
             <><dl className="organization-addresses">

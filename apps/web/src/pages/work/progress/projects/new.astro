@@ -25,7 +25,7 @@ const { displayName, capabilities } = entry.account;
 ---
 <ProgressLayout title="New project" layout="project" editorial {displayName} {capabilities}>
   <a class="project-back" slot="before" href={cancelPath}>← {returnPath ? 'Link project' : 'Projects'}</a>
-  <p class="subtle" slot="summary">Save a profile for the work your team tracks elsewhere.</p>
+  <p class="subtle" slot="summary">Save a profile for the work your working group tracks elsewhere.</p>
   <div class="project-form-slot">
     <ProjectForm client:only="react" {teams} {csrf} endpoint={apiEndpoint('createProject')} {cancelPath} {returnPath}>
       <p slot="fallback" role="status">Loading project form…</p>

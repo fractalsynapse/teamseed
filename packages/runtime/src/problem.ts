@@ -9,7 +9,7 @@ export type ChamberArchiveBlocker = {
 };
 export type AccountSignInChangeReason = 'code_incorrect' | 'code_expired' | 'provider_profile_changed' |
   'outcome_unconfirmed' | 'reauthentication_required' | 'delivery_unavailable';
-type ProblemDetails = { currentVersionId?: string; currentRevision?: number; publicationReviewReason?: PublicationReviewReason;
+type ProblemDetails = { nextPath?: string; currentVersionId?: string; currentRevision?: number; publicationReviewReason?: PublicationReviewReason;
   chamberArchiveBlockers?: ChamberArchiveBlocker[]; accountSignInChangeReason?: AccountSignInChangeReason };
 
 export class OperationProblem extends Error {

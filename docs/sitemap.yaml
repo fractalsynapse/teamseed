@@ -1,6 +1,6 @@
 # Design draft. Teamseed browser routes and shared contract approval.
 contract: teamseed.sitemap
-version: 0.31.0-draft
+version: 0.32.0-draft
 governance:
   state: draft
   appliesTo: [sitemap.yaml, openapi.yaml, mcp.yaml]
@@ -68,7 +68,8 @@ address:
   allowedContinuationTargets: [workspace, team, search, account, notices, invitations, invitation, membership-request,
     knowledge, document-new, document, document-version, document-revision, governance, proposals, proposal, proposal-review,
     ballots, ballot, vote-receipt, decisions, decision, chambers, chamber, progress, measures, measure,
-    strategy-progress, projects, project-new, project, administration, admin-memberships, admin-member, admin-authority, admin-identity, admin-identity-recovery,
+    strategy-progress, projects, project-new, project, administration, admin-memberships, admin-membership-subject,
+    admin-member, admin-authority, admin-identity, admin-identity-recovery,
     admin-policies, admin-publications, publication-preview, agent-grants, admin-audit, admin-organization, admin-chambers, admin-chamber, founding-setup]
 branding:
   profileOperation: getPublicWorkspaceProfile
@@ -270,7 +271,8 @@ routes:
       configuration. Capture bylaw ratification evidence and separate configuration approval against
       the exact saved inputs. Confirm the pinned review and record once. Show a private receipt
       with the exact official editions, source book and configuration links and recorded chamber
-      evidence. Offer Invite a member only when an eligible invitation chamber is available.
+      evidence. Offer Manage people & memberships to the signed-in founder with current membership administration.
+      Keep Invite a member when an eligible invitation chamber is available.
       Other accounts receive generic unavailable or configured states.
     navigation: false
   account-recovery:
@@ -298,15 +300,20 @@ routes:
       For the first open ballot task shown, use getBallot for the task's targetId. Name the reader's eligible
       chamber and represented organization when available. If multiple capacities are eligible, direct the reader
       to select a capacity on the ballot. If the detail is unavailable, omit the capacity label.
+      Give the founder a People & memberships link when authorized. Explain that setup granted
+      administrative authority and do not infer voting eligibility from authority or work scope.
+      Show Your working groups only when listTeams returns assignments. Describe them as work
+      and record-access scopes. Present chamber membership separately using getSession and the
+      returned chamber, holder and capacity. Link to Account Membership for the full record.
   team:
-    label: Team
+    label: Working group
     path: /work/teams/{teamId}
     parent: workspace
     role: participant
     access: record_policy
     operations: [getTeam, listDocuments, getDocumentVersion, search]
     roleNotes: >-
-      Keep the team filter on related Knowledge and Search views. Resolve the exact effectiveVersionId for each
+      Label the team filter Working group in Knowledge and Search. Keep its existing query and scope. Resolve the exact effectiveVersionId for each
       visible document on the page with getDocumentVersion and display the returned number beside the document
       type. Omit the number when its edition is unavailable.
     navigation: false
@@ -393,6 +400,7 @@ routes:
       exact returned path. No shortcut is shown for an omitted receipt. Use membershipOutcomeLinks to open
       the exact member-readable result
       on this page with membershipId and outcomeId. Recheck both IDs on every read.
+      Link the exact admission bylaw section when returned and show its edition number when available.
       A completed verified Platfolio sync with no qualifying holding shows Activity checked and invites the
       participant to explore Platfolio. A first sync still pending shows Membership check.
       Link to Invitations from Account Membership so recipients can find their existing invitations. Show custom chamber names for managed holdings and
@@ -753,6 +761,7 @@ routes:
       with the authorized holder display name and Review membership linking to admin-member by membershipId.
       Describe the state as Pending admission. On a generic installation omit class from that query and show
       Admission to review with the returned chamber name. An empty or unavailable result leaves the destinations available.
+      Label the membership destination People & memberships.
   admin-organization:
     label: Organization settings
     path: /work/admin/organization
@@ -799,7 +808,9 @@ routes:
       saveChamberAdmissionHolder]
     roleNotes: >-
       Use the same admissions controls as the founding step. Cite a readable exact bylaw edition and section
-      in force. Set authorized membership reviewers for Human review. For Connected system, select an available
+      in force and show its returned edition number. Set authorized membership reviewers for Human review.
+      For an eligible founding chamber that requires a binding decision, show the optional First admission authority citation.
+      Show when that one-time route is closed and link to the governing text. For Connected system, select an available
       provisioned connection and show its state. Show recordChamberEligibility through the API and MCP and let an operator verify an
       external holder mapping when needed. Separate holdings and representation. Show which settings apply to
       new requests and retain the recorded basis of earlier outcomes. Keep the stable address and saved revision. Review active holdings, pending invitations,
@@ -807,18 +818,40 @@ routes:
       and effective instant. Preserve edits on revision conflict. Archived records
       remain readable here and through their exact authorized member address.
   admin-memberships:
-    label: Memberships
+    label: People & memberships
     path: /work/admin/memberships
     parent: administration
     role: operator
     access: authorized_operator
-    operations: [listMemberships, listInvitationChambers, listInvitationOrganizationOptions, createMembershipOrganization,
-      createInvitation, listManagedInvitations, revokeInvitation, retryInvitationAccountSetup]
+    operations: [listMembershipSubjects, listMemberships, listInvitationChambers, listInvitationOrganizationOptions,
+      createMembershipOrganization, createInvitation, listManagedInvitations, revokeInvitation, retryInvitationAccountSetup]
     roleNotes: >-
+      Use People by default. Keep the Memberships and Invitations views at view=memberships and view=invitations.
+      People accepts q, holderKind and an opaque cursor for the selected view.
+      Requests carrying legacy membership filters without a view open Memberships. Keep existing invitation links.
+      Search people and organizations, including verified people without a chamber membership. For a founder with no
+      admitted members, show their administrative role and explain that an admission requires evidence. Link to the
+      founder's person record when founderPath is returned. Offer Chamber settings and Invitations when authorized.
       Show saved recipient labels in managed invitations when available. Resolve an eligible organization
-      by name with listInvitationOrganizationOptions or record a new one inline. Show chamber, checked affiliation
-      evidence input for a managed organization invitation, and account setup state where returned.
-      Keep the compatibility profile’s investor invitation shortcut and wording.
+      by name or record a new one inline. Preserve invitation setup, its authorized chamber and checked affiliation.
+      Keep the compatibility profile’s investor invitation shortcut on the Invitations view.
+  admin-membership-subject:
+    label: Person or organization
+    path: /work/admin/membership-subjects/{holderKind}/{holderId}
+    parent: admin-memberships
+    role: operator
+    access: authorized_operator
+    operations: [getMembershipSubject, listDirectAdmissionOptions, recordDirectMembershipAdmission, listDecisions, getDecision]
+    roleNotes: >-
+      Require an authorized membership administrator. Show the account or organization, its own holdings, separately
+      verified representation records, and the founder label only when returned. Link to the exact membership or
+      organization holding for history or removal. For an existing verified holder use view=admit, with an optional
+      authorized chamberId preselection. Preserve the permitted view and chamberId after sign-in and recheck access.
+      Show authorized options, current reviewer and source, and any existing holding or connection next step.
+      Link each exact admission bylaw section and show its returned edition number. Require evidence of eligibility, acceptance,
+      and the authorization mode before recording. An initial external decision is available only where explicitly configured and returned.
+      On success open the saved holding and its confirmed result. Preserve the completed input on error. On a conflict,
+      offer the current holding or refreshed requirements and retain values still applicable.
   admin-member:
     label: Membership review
     path: /work/admin/memberships/{membershipId}
@@ -832,8 +865,16 @@ routes:
       evidence before applying the outcome. Label eligible decisions with their returned pinned document title
       and link to each exact decision for review. Record affiliation separately from granting representation.
       Show the verified source-decision evidence, people by capacity, authorized sibling holdings, and the
-      affected readable open ballot links from reviewContext. Keep actions on the exact holding. Allow an
-      optional member-facing summary separate from the operator's private reason.
+      affected readable open ballot links from reviewContext. Keep actions on the exact holding. Show
+      admission saved when it follows a direct admission receipt. When returned, show the recorded reviewer and
+      saved authority label. Show the cited edition number when returned and link the exact bylaw section.
+      Keep the member explanation separate from the operator’s private evidence and reason. Use view=end-membership to review an authorized
+      end, its basis and records, its effect on future eligibility, and links to readable frozen ballots.
+      For source-owned holdings show the source correction path or instructions. Use
+      view=end-representation&representationId={representationId} to review the exact person, organization
+      and holding before ending the authorization. Keep the organization’s holding and other representatives
+      visible. Preserve an authorized view and representationId through sign-in. Both reviews retain a cancel path
+      and show the saved outcome on completion.
       For representation changes, search eligible verified people by name within this membership’s organization.
       Submit the selected participant ID to createRepresentation and recheck the role before granting authority.
   admin-authority:

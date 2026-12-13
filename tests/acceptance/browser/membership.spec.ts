@@ -52,7 +52,7 @@ test('a verified Platfolio check can complete with no cooperative membership', a
 });
 
 test('an operator inspects the organization holder and its representative separately', async ({ page }) => {
-  await signIn(page, '/work/admin/memberships', 'operator');
+  await signIn(page, '/work/admin/memberships?view=memberships', 'operator');
   await page.getByRole('link', { name: 'Northline Systems', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Northline Systems', exact: true })).toBeVisible();
   await expect(page.getByText('Last successful sync', { exact: true })).toBeVisible();
@@ -131,9 +131,9 @@ test('an authority grant opens only the named team and revocation removes that a
     await editor.getByRole('button', { name: 'Participant: Choose a person' }).click();
     await editor.getByRole('searchbox', { name: 'Search participant options' }).fill('Sam Supplier');
     await editor.getByRole('button', { name: 'Sam Supplier', exact: true }).click();
-    await editor.getByRole('combobox', { name: 'Team or workspace scope', exact: true }).selectOption('team_operations');
+    await editor.getByRole('combobox', { name: 'Working group or workspace scope', exact: true }).selectOption('team_operations');
     await editor.getByLabel('Read knowledge', { exact: true }).check();
-    await editor.getByLabel('Draft documents', { exact: true }).check();
+    await editor.getByLabel('Draft official documents', { exact: true }).check();
     await editor.getByLabel('Reason for the grant').fill('Allow this delegate to prepare documents only within Operations.');
     await editor.getByRole('button', { name: 'Grant authority' }).click();
     await expect(page.getByText('Authority change recorded.')).toBeVisible();
@@ -143,7 +143,7 @@ test('an authority grant opens only the named team and revocation removes that a
     await filter.getByRole('button', { name: 'Sam Supplier', exact: true }).click();
     await expect(page).toHaveURL(/\?participantId=supplier-delegate$/);
     const scopedRows = page.getByRole('listitem').filter({ has: page.getByText('Operations', { exact: true }) });
-    const selected = scopedRows.filter({ has: page.getByText('active', { exact: true }) });
+    const selected = scopedRows.filter({ has: page.getByText('Active', { exact: true }) });
     await expect(selected.getByText('Sam Supplier', { exact: true })).toBeVisible();
     await supplier.goto('/work/account');
     const csrf = await supplier.locator('input[name="csrf"]').inputValue();
@@ -177,7 +177,7 @@ test('an authority grant opens only the named team and revocation removes that a
     const revocation = page.getByRole('region', { name: 'Revoke authority grant' });
     await revocation.getByLabel('Reason for revocation').fill('The scoped work is complete.');
     await revocation.getByRole('button', { name: 'Revoke grant' }).click();
-    await expect(scopedRows.getByText('revoked', { exact: true }).first()).toBeVisible();
+    await expect(scopedRows.getByText('Revoked', { exact: true }).first()).toBeVisible();
     expect((await supplier.request.get(teamPath)).status()).toBe(404);
     await supplier.reload();
     await expect(activeGrants).toContainText('doc_supplier_review_handoff');
@@ -195,6 +195,7 @@ test('an authority grant opens only the named team and revocation removes that a
 test('an investor invitation needs verified acceptance before an independent admission decision', async ({ page, browser, isMobile }) => {
   test.skip(isMobile, 'The transition proof uses one dedicated investor applicant.');
   await signIn(page, '/work/admin/memberships', 'operator');
+  await page.getByRole('navigation', { name: 'People and membership views' }).getByRole('link', { name: 'Invitations', exact: true }).click();
   await page.getByRole('link', { name: 'Create investor invitation' }).click();
   await page.getByLabel('Recipient email').fill('investor-applicant@example.invalid');
   await page.getByRole('button', { name: 'Create investor invitation' }).click();
@@ -248,7 +249,7 @@ test('an investor invitation needs verified acceptance before an independent adm
     expect(replay.status()).toBe(409);
     await page.goto('/work/admin');
     await expect(priority).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Memberships', exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'People & memberships', exact: true })).toBeVisible();
   } finally {
     await recipient.close();
   }
