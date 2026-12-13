@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import sharp from 'sharp';
-import { isFoundingReference, isFoundingRedesignReference, isProjectReference, readCatalog } from './catalog.mts';
+import { isFoundingReference, isFoundingRedesignReference, isProjectReference, isPeopleMembershipReference, readCatalog } from './catalog.mts';
 import { compareImages } from './images.mts';
 import { commandsFor, fixtureParent, pagesFor } from './plan.mts';
 import { evaluatePage, type CaptureEvidence, type VisualException } from './report.mts';
@@ -38,6 +38,16 @@ test('project integration references stay indexed on their six affected pages', 
     const count = screens.filter(isProjectReference).length;
     return count ? [[id, count]] : [];
   }), [['progress', 2], ['measures', 4], ['strategy-progress', 26], ['projects', 8], ['project-new', 4], ['project', 22]]);
+});
+
+test('People and memberships references cover the five affected pages and both viewports', async () => {
+  const catalog = await readCatalog();
+  const affected = catalog.flatMap(({ id, screens }) => {
+    const count = screens.filter(isPeopleMembershipReference).length;
+    return count ? [[id, count]] : [];
+  });
+  assert.deepEqual(affected, [['workspace', 4], ['admin-membership-subject', 6], ['admin-chamber', 2],
+    ['admin-memberships', 4], ['admin-member', 6]]);
 });
 
 test('every indexed state, interaction, reference revision and fresh comparison must pass to close a page', () => {

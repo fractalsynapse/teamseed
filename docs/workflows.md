@@ -302,9 +302,15 @@ A workspace-wide progress manager reviews and archives a completed project from 
 
 ## 7. Manage membership and authority
 
+### Go from founding setup to active membership
+
+After the founding receipt, the authorized founder opens **People & memberships**. Home retains that next action while the first admission is pending. People lists existing verified accounts and recorded organizations, including holders without chamber membership. Choose an existing holder to see the requirements of a chamber. Use Invitations for someone who needs a verified account.
+
+For a founding chamber with an explicit first-admission provision, an authorized chamber administrator can verify the provision in **Chamber settings → Manage admissions**. Record an authorized dated decision, eligibility evidence, and the holder’s acceptance from the holder’s admission review. Verify the saved result on the exact membership. For later human admissions use the assigned reviewer or the required exact binding decision. Source-managed records direct the operator to the connected system or its settings. Review a current holding to end that membership or a separate representative’s authorization. Keep readable prior outcomes and vote receipts. **Done when** the operator can explain who may act in the chamber, why, and from when. [Approved design and contract](people-memberships-review.md)
+
 ### Find administrative work
 
-Open **Administration** to reach an authorized task directly or choose an administrative area. In **Memberships**, filter by class or status and follow the exact membership record. Identify the source before acting. A source-managed status or level directs the operator to the system that owns it. An authorized investor admission shows the decision to apply. **Done when** the operator can tell which record to review and which action is available. [Administration mockups](mockups/README.md#round-11--administration)
+Open **Administration** to reach an authorized task directly or choose an administrative area. In **People & memberships → Memberships**, filter by class or status and follow the exact membership record. Identify the source before acting. A source-managed status or level directs the operator to the system that owns it. An authorized investor admission shows the decision to apply. **Done when** the operator can tell which record to review and which action is available. [Administration mockups](mockups/README.md#round-11--administration)
 
 ### Review membership and representation
 

@@ -119,7 +119,7 @@ trap 'exit 143' TERM
 trap 'exit 129' HUP
 
 if [ "$mode" = visual ] || [ "$mode" = neutral-visual ] || [ "$mode" = phase-4-website ] || [ "$mode" = phase-5-website-upgrade ] ||
-  { [ "$mode" = founding ] && [ -n "${TEAMSEED_FOUNDING_HANDOFF_VISUAL:-}" ]; } ||
+  [ "$mode" = founding ] ||
   [ "$mode" = phase-1-upgrade ] || [ "$mode" = phase-1-rollback ]; then
   mkdir -p .teamseed
   fixture_dir=$(mktemp -d "$PWD/.teamseed/audit-fixtures.XXXXXX")

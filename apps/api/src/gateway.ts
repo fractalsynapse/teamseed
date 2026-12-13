@@ -124,11 +124,12 @@ export const apiGateway = {
         if (!founding && id !== 'createContinuation' && id !== 'getPublicWorkspaceProfile' && id !== 'getPublicBrandAsset' && await ctx.teamseedInstallation.setupRequired()) {
           throw new OperationProblem(503, 'unavailable', 'This capability is unavailable.');
         }
-        const principal = await ctx.teamseedPrincipals.api(c.req.raw);
+        const path: Record<string, string> = c.req.param();
+        const principal = await ctx.teamseedPrincipals.api(c.req.raw, id === 'getVoteReceipt' ? { ballotId: path.ballotId, receiptId: path.receiptId } : undefined);
         if (id === 'recordBylawAmendmentCommencement' && principal?.kind === 'human' && c.req.header('Origin') !== config.origin.origin) {
           throw new OperationProblem(403, 'not_authorized', 'This action requires the Teamseed browser origin.');
         }
-        const input = decode(c.req.raw, c.req.param(), method);
+        const input = decode(c.req.raw, path, method);
         if (founding) {
           input.browserRequest = c.req.raw;
           input.setBrowserSession = (value, expires) => setCookie(c, sessionCookie, value, {

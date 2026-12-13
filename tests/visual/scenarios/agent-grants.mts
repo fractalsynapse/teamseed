@@ -107,8 +107,8 @@ async function run() {
         }}),
         state('team-scope',async page=>{
           await setExpiry(page);
-          await page.getByRole('radio',{name:'Team',exact:true}).check();
-          await page.getByRole('combobox',{name:'Team',exact:true}).selectOption({label:'Operations'});
+          await page.getByRole('radio',{name:'Working group',exact:true}).check();
+          await page.getByRole('combobox',{name:'Working group',exact:true}).selectOption({label:'Operations'});
           await expect(page.getByRole('region',{name:'Review access'})).toContainText('Operations');
           await expect(page.getByRole('button',{name:'Create grant',exact:true})).toBeEnabled();
         },{location:path+'?new=1',mobile:false}),

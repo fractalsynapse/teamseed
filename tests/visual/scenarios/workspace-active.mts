@@ -64,9 +64,9 @@ async function capture({ state, role, participantId, images, height, taskName, t
       const drafts = page.getByRole('region', { name: 'Your drafts' });
       await expect(drafts.getByRole('heading', { name: draftTitle })).toBeVisible();
       await expect(drafts.getByRole('link', { name: 'Resume draft' })).toHaveAttribute('href', draft.path);
-      const teams = page.getByRole('region', { name: 'Your teams' });
-      await expect(teams.getByRole('link')).toHaveText(/Operations/);
-      await expect(teams.getByRole('link')).toHaveAttribute('href', '/work/teams/team_operations');
+      const groups = page.getByRole('region', { name: 'Your working groups' });
+      const operations = groups.getByRole('link', { name: 'Open Operations', exact: true });
+      await expect(operations).toHaveAttribute('href', '/work/teams/team_operations');
       if (date) {
         await expect(priority.locator('time')).toHaveAttribute('datetime', date);
         await expect(priority.locator('time')).toHaveText(`Closes ${membershipDeadline(date)}`);

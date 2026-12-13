@@ -11,6 +11,8 @@ test('browser return paths resolve only approved route parameters and local filt
   assert.equal(resolveResume(match.routeId, { ...match.params, extra: 'other' }), undefined);
   assert.equal(safeResume(`${exact}?tab=changes`, origin), `${exact}?tab=changes`);
   assert.equal(safeResume('/work/admin/memberships?view=invitations', origin), '/work/admin/memberships?view=invitations');
+  assert.equal(safeResume('/work/admin/chambers/growers?view=admissions', origin), '/work/admin/chambers/growers?view=admissions');
+  assert.equal(safeResume('/work/admin/chambers/growers?view=unexpected', origin), '/work');
   assert.equal(safeResume('/work/admin/memberships?class=investor&state=pending', origin), '/work/admin/memberships?class=investor&state=pending');
   assert.equal(safeResume('/work/knowledge?view=invitations', origin), '/work');
   const publication = '/work/admin/publications?kind=document&documentId=doc_supplier&versionId=ver_exact&slug=reviewed-address';

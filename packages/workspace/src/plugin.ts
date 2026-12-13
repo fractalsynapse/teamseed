@@ -1,5 +1,7 @@
 import type { Context } from 'cordis';
 import type { Pool } from 'pg';
+import { firstMembershipPath } from '../../access/src/membership/founding-admission.ts';
+import { visualReferenceTime } from '../../runtime/src/visual-reference-time.ts';
 import { latestMembershipOutcomes } from '../../access/src/membership/outcomes.ts';
 import { accountMembershipParticipation } from '../../access/src/membership/participation.ts';
 import { authorizedAffiliationActivity } from '../../access/src/membership/activity.ts';
@@ -40,10 +42,11 @@ type HomeTask = {
 export async function workHome(pool: Pool, principal: Principal) {
   const canDraft = principal.capabilities.includes('knowledge:draft');
   const canReview = principal.capabilities.includes('proposals:review');
-  const [snapshot, review, ballots] = await Promise.all([
+  const [snapshot, review, ballots, firstAdmissionPath] = await Promise.all([
     canDraft || canReview ? readBooks(pool, principal, new Date()) : undefined,
     canReview ? listProposals(pool, principal, { state: 'in_review', limit: 8 }) : undefined,
     ballotPriorities(pool, principal),
+    firstMembershipPath(pool, principal, visualReferenceTime() ?? new Date()),
   ]);
   const drafts = Array.from(canDraft ? snapshot?.books.values() ?? [] : []).flatMap((book) => {
     const edition = snapshot?.history(book.id).find((version) => !version.effectiveAt && version.author_id === principal.id);
@@ -63,7 +66,7 @@ export async function workHome(pool: Pool, principal: Principal) {
       candidateNumber: edition.number, ...(agentDraft && { agentDraft }) }];
   });
   const tasks: HomeTask[] = [...ballots, ...reviewTasks, ...draftTasks];
-  return { tasks, resumePath: tasks[0]?.path ?? null };
+  return { tasks, resumePath: tasks[0]?.path ?? null, ...(firstAdmissionPath && { firstMembershipPath: firstAdmissionPath }) };
 }
 
 export async function workspaceSession(pool: Pool, principal: Principal) {

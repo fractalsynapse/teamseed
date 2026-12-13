@@ -1,9 +1,10 @@
 ---
 import { participantName } from '../../../../../../../packages/access/src/local-accounts.ts';
+import HoldingReview from '../../../../../../../packages/ui/src/work/HoldingReview.astro';
 import WorkspaceLayout from '../../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
 import MembershipActivity from '../../../../../../../packages/ui/src/work/MembershipActivity.astro';
 import ManagedMembershipReview from '../../../../../../../packages/ui/src/work/ManagedMembershipReview.astro';
-import { chamberLabel, membershipDate, membershipDeadline, membershipStates, sourceNames } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
+import { bylawSectionLabel, chamberLabel, membershipDate, membershipDeadline, membershipStates, sourceNames } from '../../../../../../../packages/ui/src/work/membership-labels.ts';
 import { admissionModes } from '../../../../../../../packages/ui/src/work/ChamberSettings.tsx';
 import { RecordCommand } from '../../../../../../../packages/ui/src/work/RecordCommand';
 import '../../../../../../../packages/ui/src/work/record-command.css';
@@ -112,11 +113,29 @@ const focusedReview = managed && pending && admissionMode === 'administrator_rev
   view: 'grant' as const, endpoint: apiEndpoint('createRepresentation'),
   representativeOptions: expandPath(apiEndpoint('listRepresentativeOptions'), { membershipId }),
 } : managed && grantedPerson ? { view: 'granted' as const, person: grantedPerson } : undefined;
+const view = params.get('view');
+const representationId = params.get('representationId');
+const reviewedPerson = representationId ? people.find(item => item.representationId === representationId) : undefined;
+const reviewedGrant = reviewedPerson?.representationId ? representationById.get(reviewedPerson.representationId) : undefined;
+const direct = membership.reviewContext.directAdmissionAuthority;
+const newReview = view === 'admission-recorded' && direct && active ? { mode: 'admission' as const }
+  : (view === 'end-membership' || managed && revoke) && active && (managed || investor) ? {
+    mode: 'end-membership' as const, endpoint: expandPath(apiEndpoint('decideMembership'), { membershipId }), revision: membership.revision,
+  } : view === 'end-representation' && manageRepresentation && reviewedGrant?.state === 'active' && reviewedPerson ? {
+    mode: 'end-representation' as const, endpoint: expandPath(apiEndpoint('revokeRepresentation'), { representationId: reviewedGrant.id }),
+    revision: reviewedGrant.revision, representative: reviewedPerson,
+  } : view === 'membership-ended' && membership.state === 'revoked' ? { mode: 'membership-ended' as const }
+  : view === 'representation-ended' && reviewedPerson?.capacity === 'former_representative' ? {
+    mode: 'representation-ended' as const, representative: reviewedPerson,
+  } : undefined;
+if (view && ['admission-recorded', 'end-membership', 'end-representation', 'membership-ended', 'representation-ended'].includes(view) && !newReview) {
+  return Astro.redirect(path);
+}
 const reviewReason = [{ name: 'reason', label: 'Reason for the record', kind: 'textarea' as const, rows: decline || revoke ? 2 : 3 },
   { name: 'memberSummary', label: 'Explanation for the member (optional)', kind: 'textarea' as const, rows: 2, required: false }];
 ---
-<WorkspaceLayout mainClass="membership-review" title={title} displayName={account.displayName} capabilities={account.capabilities}>
-  {focusedReview ? <ManagedMembershipReview {...focusedReview} holding={membership} name={title} chamber={classLabel}
+<WorkspaceLayout editorial={Boolean(newReview)} mainClass={newReview ? 'holding-review' : 'membership-review'} title={title} displayName={account.displayName} capabilities={account.capabilities}>
+  {newReview ? <HoldingReview {...newReview} name={title} chamber={classLabel} chamberPath={chamber} holding={membership} {path} {csrf} /> : focusedReview ? <ManagedMembershipReview {...focusedReview} holding={membership} name={title} chamber={classLabel}
     {csrf} {path} returnPath={representationPath}>
     <Fragment slot="recorded-evidence">{governingEvidence ? <>
       <p><a href={governingEvidence.path}>{governingEvidence.title}</a></p>
@@ -189,7 +208,7 @@ const reviewReason = [{ name: 'reason', label: 'Reason for the record', kind: 't
         {membership.pendingSince && <div><dt>Pending since</dt><dd><time datetime={membership.pendingSince}>{membershipDate(membership.pendingSince)}</time></dd></div>}
         {!showAdmissionEvidence && <div><dt>{!active ? 'Outcome' : investor ? 'Source' : 'Membership source'}</dt>
           <dd>{!active ? membershipStates[membership.state] : investor && sourceDecision ? 'Authorized investor admission' : sourceNames[membership.source]}</dd></div>}
-        {admissionBylaw && <div><dt>Admission authority</dt><dd><a href={admissionBylaw.path}>{admissionBylaw.sectionTitle}</a></dd></div>}
+        {admissionBylaw && <div><dt>Admission authority</dt><dd><a href={admissionBylaw.path}>{bylawSectionLabel(admissionBylaw)}</a></dd></div>}
         {sourceDecision && <div><dt>{active || pending ? 'Admission decision' : 'Source decision'}</dt><dd><a href={sourceDecision.path}>
           {active || pending ? 'Read admission decision' : 'Read source decision'}</a></dd></div>}
         {showAdmissionEvidence && sourceDecision && <div><dt>Decision recorded</dt><dd><time datetime={sourceDecision.recordedAt}>{membershipDate(sourceDecision.recordedAt)}</time></dd></div>}
@@ -199,7 +218,7 @@ const reviewReason = [{ name: 'reason', label: 'Reason for the record', kind: 't
       {investor && active && !recorded && <div class="panel-footer"><a href={chamber}>Open Investor chamber <span aria-hidden="true">→</span></a>
         <a href={`${path}?review=revoke`}>Review membership revocation</a></div>}
       {managed && active && !recorded && <div class="panel-footer"><a href={chamber}>Open chamber <span aria-hidden="true">→</span></a>
-        <a href={`${path}?review=revoke`}>Review membership revocation</a></div>}
+        <a href={`${path}?view=end-membership`}>End membership</a></div>}
     </section>}
     {(investor || managed) && (pending || revoke) && <section class:list={['panel', { destructive: revoke }]}>
       <h2>{decisionTitle}</h2>
@@ -255,7 +274,7 @@ const reviewReason = [{ name: 'reason', label: 'Reason for the record', kind: 't
         </div>
         <div class="person-actions">
           <span class:list={['member-state', { active: person.capacity === 'authorized_representative' }]}>{capacityLabel[person.capacity]}</span>
-          {manageRepresentation && !addRepresentation && !representationToRevoke && record && record.state === 'active' && <a href={representationView({ revokeRepresentative: record.id })}>Revoke representation</a>}
+          {manageRepresentation && !addRepresentation && !representationToRevoke && record && record.state === 'active' && <a href={representationView({ view: 'end-representation', representationId: record.id })}>End representation</a>}
         </div>
       </li>;
     })}</ul> : <p>No representatives are recorded.</p>}

@@ -3,14 +3,14 @@ interface Props {
   heading: string;
   items: { title: string; path: string; actionLabel?: string; caption?: string; detail?: string; supporting?: string[]; status?: { label: string; tone?: 'attention' | 'positive' } }[];
   empty?: string;
-  action?: { label: string; href: string; arrow?: boolean; placement?: 'first-row' };
+  action?: { label: string; href: string; arrow?: boolean; placement?: 'first-row' | 'footer' };
   stackStatus?: boolean;
   layout?: 'tasks' | 'teams' | 'documents' | 'search' | 'directory';
 }
 const { heading, items, empty, action, stackStatus, layout } = Astro.props;
 ---
 <section class:list={['record-panel', layout]} aria-label={heading}>
-  <header><h2>{heading}</h2>{action && action.placement !== 'first-row' && <a href={action.href}>{action.label}{action.arrow && <span aria-hidden="true"> →</span>}</a>}</header>
+  <header><h2>{heading}</h2>{action && !action.placement && <a href={action.href}>{action.label}{action.arrow && <span aria-hidden="true"> →</span>}</a>}</header>
   <slot name="filters" />
   {items.length ? <ul>{items.map(({ title, path, actionLabel, caption, detail, supporting, status }, index) => <li class:list={{ 'with-status': status, 'with-supporting': supporting?.length, 'stack-status': stackStatus, 'with-action': actionLabel || (index === 0 && action?.placement === 'first-row') }}>
     <div>{layout && layout !== 'directory' ? <h3>{index === 0 && action?.placement === 'first-row' ? title : <a href={path}>{title}{layout === 'teams' && <span aria-hidden="true">→</span>}</a>}</h3>
@@ -20,6 +20,7 @@ const { heading, items, empty, action, stackStatus, layout } = Astro.props;
     {actionLabel && <a class="row-action" href={path}>{actionLabel}<span aria-hidden="true">→</span></a>}
     {index === 0 && action?.placement === 'first-row' && <a class="row-action" href={action.href}>{action.label}{action.arrow && <span aria-hidden="true"> →</span>}</a>}
   </li>)}</ul> : <p>{empty}</p>}
+  {action?.placement === 'footer' && <a href={action.href}>{action.label}</a>}
 </section>
 
 <style>

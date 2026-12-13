@@ -41,6 +41,6 @@ items.sort((left, right) => right.effectiveAt.localeCompare(left.effectiveAt));
       <a class="secondary-action editorial-button" href={`${sitePath('search')}?${scope}`}>Search {team.name}</a>
     </div>
   </header>
-  <RecordRows heading={`${team.name} documents`} empty="This team has no documents in force." {items} layout="documents"
+  <RecordRows heading={`${team.name} documents`} empty="This working group has no documents in force." {items} layout="documents"
     action={{ label: 'Browse in Knowledge', href: `${sitePath('knowledge')}?${scope}`, arrow: true }} />
 </WorkspaceLayout>

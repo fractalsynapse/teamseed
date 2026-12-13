@@ -13,6 +13,10 @@ operations:
   invitationChoices:
     - listInvitationChambers
   admission:
+    - listMembershipSubjects
+    - getMembershipSubject
+    - listDirectAdmissionOptions
+    - recordDirectMembershipAdmission
     - createMembershipOrganization
     - createInvitation
     - retryInvitationAccountSetup
@@ -31,6 +35,7 @@ objects:
     identity: workspace and immutable class key
     label: current registry name with a revision history
     state: active or archived
+    firstAdmission: A founding chamber with required binding decisions may select an exact in-force first-admission provision. Include the independently readable citation and whether a holding has already taken effect.
     policyReference: Return the in-force exact edition and readable governing or future archive blocker evidence only under policy and edition read authority.
   Membership:
     governingRule: stored when the managed pending holding is created
@@ -61,5 +66,5 @@ admissions:
   source: ../../../docs/openapi.yaml
   settings: [getManagedChamber, updateChamber, saveChamberAdmissionHolder]
   reporting: [recordChamberEligibility]
-  evidence: Exact bylaw edition and section, verified holder mapping, and immutable source revision receipt.
+  evidence: Exact bylaw edition number and section when readable, verified holder mapping, and immutable source revision receipt.
   authority: Match the current assigned reviewers or a provisioned integration for the exact chamber.

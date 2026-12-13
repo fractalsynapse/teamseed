@@ -6,6 +6,7 @@ import { withReferenceTime } from '../reference-time.mts';
 import { paintWorkspaceAtReferenceWidths, verify } from './screen.mts';
 
 const path = '/work/admin/memberships';
+const holdings = path + '?view=memberships';
 const invites = path + '?view=invitations';
 const fresh = invites + '&new=1';
 const refs = 'docs/mockups/work/admin/memberships';
@@ -97,14 +98,14 @@ await withProfileNames({ 'governance-operator': 'Jordan Rivera', 'employee-autho
   () => withReferenceTime('2026-12-04T22:00:00.000Z', () => verify({
     slug: 'admin-memberships', variant: 'catalog', desktopChromium: true, partialRaster: false, desktop: [1440, 960], mobileHeight: 1550,
     cases: [
-      { state: 'default', role: 'operator', path, mockup: mock('index', 'mobile'), ...capture, check: checkDirectory, async after(page) {
+      { state: 'default', role: 'operator', path: holdings, mockup: mock('index', 'mobile'), ...capture, check: checkDirectory, async after(page) {
         await page.getByLabel('Membership class').selectOption('investor');
         await expect(records(page).getByRole('listitem')).toHaveCount(2);
         await page.getByLabel('Status').selectOption('pending');
         await expect(records(page).getByRole('listitem')).toHaveCount(1);
         await expect(records(page).getByRole('link', { name: 'Maya Ortiz' })).toHaveAttribute('href', path + '/mem_visual_admin_1');
       }},
-      { state: 'investor-invitations-entry', role: 'operator', path, mockup: mock('investor-invitations-entry'),
+      { state: 'investor-invitations-entry', role: 'operator', path: holdings, mockup: mock('investor-invitations-entry'),
         ...capture, check: checkDirectory },
       { state: 'managed-investor-invitations', role: 'operator', path: invites, mockup: mock('managed-investor-invitations'),
         ...capture, before: resetInvitations, async check(page) {

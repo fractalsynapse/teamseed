@@ -54,7 +54,7 @@ const newForms = [
     await page.getByRole('textbox', { name: 'Project name' }).fill('Supplier guide refresh');
     await page.getByRole('textbox', { name: 'What does this project deliver?' }).fill('Update the application checklist and explain the review process.');
     await page.getByRole('textbox', { name: 'Project tracker URL' }).fill('http://github.com/riverbend-example/supplier-guide');
-    await page.getByLabel('Owning team').selectOption({ label:'Operations' });
+    await page.getByLabel('Owning working group').selectOption({ label:'Operations' });
     const markdown = fieldOverview(page);
     await markdown.pressSequentially('### Scope');
     await markdown.press('Enter');

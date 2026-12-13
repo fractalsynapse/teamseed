@@ -7,16 +7,16 @@ import type { Principal } from '../principal.ts';
 import { invalid, type Executor } from './records.ts';
 
 export type BylawSelection = { documentId: string; versionId: string; sectionId: string };
-export type BylawCitation = BylawSelection & { path: string; sectionTitle: string };
+export type BylawCitation = BylawSelection & { path: string; sectionTitle: string; editionNumber?: number };
 type HumanReview = { authorityLabel: string; reviewerIds: string[]; requiresDecision: boolean };
-export type AdmissionConfiguration = null | (HumanReview & { kind: 'human_review'; bylaw: BylawSelection })
+export type AdmissionConfiguration = null | (HumanReview & { kind: 'human_review'; bylaw: BylawSelection; firstAdmissionBylaw?: BylawSelection })
   | { kind: 'connected_system'; bylaw: BylawSelection; connectionId: string };
 export type RecordedAdmission = { state: 'unconfigured' }
-  | (HumanReview & { state: 'human_review'; bylaw: BylawCitation })
+  | (HumanReview & { state: 'human_review'; bylaw: BylawCitation; firstAdmissionBylaw?: BylawCitation })
   | { state: 'connection_required'; bylaw: BylawCitation; sourceLabel: string }
   | { state: 'connected_system'; bylaw: BylawCitation; connectionId: string };
 
-export function citeBylaw(selection: BylawSelection, markdown: string): BylawCitation {
+export function citeBylaw(selection: BylawSelection, markdown: string) {
   const sectionTitle = renderBookMarkdown(markdown).headings.find(section => section.id === selection.sectionId)?.title;
   if (!sectionTitle) throw invalid('Choose a section in the reviewed bylaws.');
   return { ...selection, sectionTitle, path: sitePath('document-version', selection) + '#' + encodeURIComponent(selection.sectionId) };
@@ -25,7 +25,8 @@ export function citeBylaw(selection: BylawSelection, markdown: string): BylawCit
 export async function visibleAdmissionBylaw(db: Executor, actor: Principal, bylaw: BylawCitation | undefined, at: Date) {
   if (!bylaw || !actor.capabilities.includes('knowledge:read')) return undefined;
   const snapshot = await readBooks(db, actor, at);
-  return snapshot.exact(bylaw.documentId, bylaw.versionId) ? bylaw : undefined;
+  const edition = snapshot.exact(bylaw.documentId, bylaw.versionId);
+  if (edition) return { ...bylaw, editionNumber: edition.number };
 }
 
 export async function resolveAdmissionBylaw(db: Executor, actor: Principal, selection: BylawSelection, at: Date) {
@@ -36,7 +37,7 @@ export async function resolveAdmissionBylaw(db: Executor, actor: Principal, sele
   if (book.document_type !== 'bylaw' || edition?.id !== selection.versionId) {
     throw invalid('Choose a readable bylaw edition currently in force.');
   }
-  return citeBylaw(selection, edition.content.bodyMarkdown);
+  return { ...citeBylaw(selection, edition.content.bodyMarkdown), editionNumber: edition.number };
 }
 
 export async function requireAssignedReviewer(db: Executor, actor: Principal, chamber: string) {

@@ -1,12 +1,13 @@
 ---
 import './named-picker.css';
+import './page-styles/editorial-workspace.css';
 import CooperativeBrand from '../public/CooperativeBrand.astro';
 import PageFrame from '../PageFrame.astro';
 import { sitePath } from '../../../contracts/src/site.ts';
 import type { PublicWorkspaceProfile } from '../../../runtime/src/installation.ts';
 
 interface Props { title: string; displayName?: string; capabilities?: string[]; limited?: boolean; admission?: boolean; profileLayout?: boolean; mainClass?: string;
-  accountNotices?: boolean }
+  accountNotices?: boolean; editorial?: boolean }
 const { workspaceAccount, sessionPath, publicProfile, retainedWorkspaceLayout } = Astro.locals as {
   workspaceAccount?: { displayName: string; capabilities: string[]; unreadNoticeCount: number };
   sessionPath?: string;
@@ -16,7 +17,7 @@ const { workspaceAccount, sessionPath, publicProfile, retainedWorkspaceLayout } 
 const library = sitePath('public-record');
 const publicPath = publicProfile ? new URL(library, publicProfile.publicRecordOrigin).href : library;
 const { title, mainClass, displayName = workspaceAccount?.displayName, capabilities = workspaceAccount?.capabilities ?? [],
-  limited = false, admission = false, profileLayout = retainedWorkspaceLayout === false, accountNotices = false } = Astro.props;
+  limited = false, admission = false, profileLayout = retainedWorkspaceLayout === false, accountNotices = false, editorial = false } = Astro.props;
 const unreadNoticeCount = workspaceAccount?.unreadNoticeCount ?? 0;
 const initials = displayName?.split(/\s+/).slice(0, 2).map((word) => word[0]).join('');
 const current = (id: string) => Astro.url.pathname === sitePath(id) ? 'page' : undefined;
@@ -25,28 +26,29 @@ const can = (capability: string) => !limited && capabilities.includes(capability
 const administrative = !limited && capabilities.some((ability) => ability.endsWith(':admin') || ability === 'publication:manage');
 ---
 <PageFrame title={title}>
-  <header class:list={['work-header', { admission, 'profile-layout': profileLayout }]}>
+  <header class:list={['work-header', { admission, 'profile-layout': profileLayout && !editorial, 'editorial-layout': editorial }]}>
     <div class="workspace-brand">
       <CooperativeBrand href={sitePath('workspace')} size="workspace" />
     </div>
     <nav class="work-utilities" aria-label="Workspace tools">
       {can('workspace:read') && <a class="work-search" href={sitePath('search')} aria-current={current('search')} aria-label="Search" aria-keyshortcuts="/">
-        <span class="search-icon" aria-hidden="true"></span><span class="search-label" aria-hidden="true">Search</span>
+        {editorial ? <span aria-hidden="true">⌕ <span class="search-label">Search</span></span>
+          : <><span class="search-icon" aria-hidden="true"></span><span class="search-label" aria-hidden="true">Search</span></>}
       </a>}
       {(!limited || accountNotices) && capabilities.includes('account:read') && <a class="work-notices" href={sitePath('notices')} aria-current={current('notices')}
         data-session={sessionPath} aria-label={unreadNoticeCount ? `Notices, ${unreadNoticeCount} unread` : 'Notices'}>
         Notices<span class="notice-count" aria-hidden="true" hidden={unreadNoticeCount === 0}>{unreadNoticeCount}</span>
       </a>}
       <a class="account-link" href={sitePath('account')} aria-current={current('account')} aria-label={displayName ? `Account for ${displayName}` : 'Account'}>
-        {displayName ? <><span class="member" aria-hidden="true">{initials}</span><span class="member-name">{displayName}</span></> : 'Account'}
+        {displayName ? <><span class="member" aria-hidden="true">{initials}</span>{editorial ? <strong class="member-name">{displayName}</strong> : <span class="member-name">{displayName}</span>}</> : 'Account'}
       </a>
     </nav>
     <div class="work-controls">
-      <details class="work-menu" hidden><summary role="button" aria-controls="work-nav" aria-expanded="false">Menu</summary></details>
+      <details class="work-menu" hidden><summary role="button" aria-controls="work-nav" aria-expanded="false">{editorial && <span class="editorial-menu-marker" aria-hidden="true">▸ </span>}Menu</summary></details>
       {can('knowledge:export') && <a class="primary-action editorial-button export-action" href={`${sitePath('knowledge')}?export=new`}>Export</a>}
     </div>
   </header>
-  <div class:list={['workspace', { limited, admission, 'profile-layout': profileLayout }]}>
+  <div class:list={['workspace', { limited, admission, 'profile-layout': profileLayout && !editorial, 'editorial-layout': editorial }]}>
     <nav id="work-nav" aria-label="Workspace" class="work-nav">
       <a href={sitePath('workspace')} aria-current={current('workspace') ?? (Astro.params.teamId ? 'location' : undefined)}>Home</a>
       {can('knowledge:read') && <a href={sitePath('knowledge')} aria-current={section('knowledge')}>Knowledge</a>}

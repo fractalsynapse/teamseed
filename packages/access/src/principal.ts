@@ -86,12 +86,23 @@ export function createSandboxPrincipals(config: LocalConfig, identity: LocalIden
   }
 
   return {
-    async api(request: Request): Promise<Principal | null> {
+    async api(request: Request, exactReceipt?: { ballotId: string; receiptId: string }): Promise<Principal | null> {
       if (request.headers.has('authorization')) return grantFor(request, 'api');
       const session = await sessions.resolve(request.headers.get('cookie'));
       const principal = session ? await resolveHuman(session.participantId) : null;
-      return principal && session ? { ...principal, csrfToken: session.csrfToken, sessionIdentityId: session.identityId,
-        sessionDigest: session.sessionDigest } : null;
+      if (!principal || !session) return null;
+      if (exactReceipt && !principal.capabilities.includes('ballots:cast')) {
+        // An ended holding retains its own receipt. This capability is confined to the exact receipt request.
+        const { rowCount } = await pool.query(`SELECT 1 FROM ballot_votes v JOIN ballots b ON b.id = v.ballot_id
+          JOIN governance_books book ON book.id = b.document_id
+          WHERE book.workspace_id = $1 AND v.participant_id = $2 AND v.ballot_id = $3 AND v.id = $4`,
+        [workspaceId, principal.id, exactReceipt.ballotId, exactReceipt.receiptId]);
+        if (rowCount) {
+          principal.capabilities = [...principal.capabilities, 'ballots:cast'];
+          if (principal.workspaceCapabilities) principal.workspaceCapabilities = [...principal.workspaceCapabilities, 'ballots:cast'];
+        }
+      }
+      return { ...principal, csrfToken: session.csrfToken, sessionIdentityId: session.identityId, sessionDigest: session.sessionDigest };
     },
     mcp: (request: Request) => grantFor(request, 'mcp'),
   };

@@ -80,7 +80,7 @@ await withProfileNames({ 'governance-operator': 'Jordan Rivera', 'employee-autho
           await form.getByRole('searchbox', { name: 'Search participant options' }).fill('Morgan');
           await form.getByRole('button', { name: 'Morgan Lee', exact: true }).click();
           await form.getByRole('checkbox', { name: 'Manage publications' }).check();
-          await form.getByLabel('Team or workspace scope').selectOption('team_operations');
+          await form.getByLabel('Working group or workspace scope').selectOption('team_operations');
           await expect(form.getByRole('checkbox')).toHaveCount(permitted.length);
           await expect(form.getByRole('checkbox', { name: 'Manage publications' })).toHaveCount(0);
           await expect(form.getByRole('checkbox', { name: 'Export knowledge' })).toHaveCount(0);

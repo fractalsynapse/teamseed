@@ -37,3 +37,8 @@ export function membershipDeadline(instant: string, separator = ' at ') {
   const time = new Intl.DateTimeFormat('en-US', { timeStyle: 'short', timeZone: timezone }).format(new Date(instant));
   return `${membershipDate(instant)}${separator}${time.replace('AM', 'a.m.').replace('PM', 'p.m.')} ET`;
 }
+
+export function bylawSectionLabel({ sectionTitle, editionNumber }: { sectionTitle: string; editionNumber?: number }, title = 'Bylaws') {
+  const section = /^\d+(?:\.\d+)+(?=\s)/u.test(sectionTitle) ? `§${sectionTitle}` : sectionTitle;
+  return `${title}${editionNumber === undefined ? '' : ` v${editionNumber}`} · ${section}`;
+}
