@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { apiEndpoint } from '../../../apps/web/src/api-client.ts';
 import { expandPath } from '../../../packages/contracts/src/path.ts';
+import { sitePath } from '../../../packages/contracts/src/site.ts';
 import { signIn } from './sign-in.ts';
 
 test('workspace navigation follows the compact and wide mockups while keeping Export available', async ({ page, isMobile }) => {
@@ -72,8 +73,9 @@ test('Home opens Operations and preserves the working group when entering Search
   await expect(page).toHaveURL(/teamId=team_operations/);
 });
 
-test('Account keeps the last usable sign-in method and signs out to the corporate site', async ({ page }) => {
+test('Account keeps the last usable sign-in method and returns to Teamseed sign-in after logout', async ({ page }) => {
   await signIn(page, '/work/account', 'customer');
+  const signedOutDestination = new URL(sitePath('sign-in'), page.url()).href;
   await expect(page.getByRole('heading', { name: 'Sign-in methods' })).toBeVisible();
   const session = await (await page.request.get(apiEndpoint('getSession'))).json();
   expect(session.participantId).toBe('customer-delegate');
@@ -92,7 +94,7 @@ test('Account keeps the last usable sign-in method and signs out to the corporat
   await expect(page.getByRole('region', { name: 'Memberships', exact: true })).toBeHidden();
   await overview.click();
   await page.getByRole('button', { name: 'Sign out' }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(signedOutDestination);
   expect((await page.request.get(apiEndpoint('getSession'))).status()).toBe(401);
 });
 

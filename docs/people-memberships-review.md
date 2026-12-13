@@ -146,4 +146,4 @@ The live checks recorded an admission with the reviewer, saved authority, and ex
 
 The staging candidate reran the 22-state gate after the Working groups region was labelled for assistive technology. All 22 matched again. [Staging candidate capture report](../.teamseed/visual/teamseed-audit-334160/people-memberships/report.json)
 
-The retained Fractal Synapse browser checks exercised the membership and invitation flows and verified that Operations preserves its scope in Search and Knowledge in both viewports. The separate Account sign-out assertion still expects the corporate homepage, while the locked Teamseed home route sends signed-out visitors to Teamseed sign-in.
+The retained Fractal Synapse browser checks exercised the membership and invitation flows and verified that Operations preserves its scope in Search and Knowledge in both viewports. The Account sign-out check verifies the exact Teamseed sign-in address and confirms the ended session receives HTTP 401. The rerun passed 24 browser checks, including sign-out on desktop and mobile, with four skips for checks reserved for a particular viewport or a separate fixture run.
