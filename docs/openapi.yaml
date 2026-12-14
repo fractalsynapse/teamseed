@@ -12,6 +12,15 @@ jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 servers:
 - {url: /api/v1, description: Proposed same-origin JSON API}
 x-design:
+  knowledgeXml: {version: 1, mediaType: application/xml, schema: knowledge-xml-v1.xsd, schemaSha256: "b580bd5024b40ec96f4bcb9554e97a9a8e0c67fb70a25e038b833beb93640471"}
+  knowledgeXmlAuthorization: >-
+    Grant knowledge:xml_read with the existing export capability, template management authority or the
+    separately provisioned workspace backup read scope. Resolve profile-specific permissions per request.
+    Current edition requires knowledge:export and current read access to every included record for
+    the publisher and caller. Template requires template management authority on private records.
+    Historical knowledge requires explicit workspace-wide knowledge:backup_read. API clients need a dedicated
+    local grant and an API-audience token for backup operations. These capabilities are ineligible for MCP.
+    Stage and commit use the existing verified founding browser, exact revision and CSRF checks.
   sources: [design.md, workflows.md]
   governanceRef: sitemap.yaml#/governance
   sitemap: sitemap.yaml
@@ -26,7 +35,7 @@ x-design:
     installations and explicit nonproduction fixtures keep their sandbox mode. Phases gate operation availability, not shape.
   installationGate: >-
     A new installation exposes founding setup, the browser continuation and public workspace profile
-    needed for bundled identity, and the three private founding operations for import preview, exact
+    needed for bundled identity, and the private founding operations for XML staging, status and commit, import preview, exact
     configuration reads and sample votes. Founding history and handoff are private to the verified
     owner. A provisioned founding agent can only submit a scoped suggestion. Other product HTTP
     operations return the generic unavailable response until setup completes. Once setup is complete,
@@ -238,6 +247,1607 @@ tags:
 - {name: Administration}
 - {name: Agents}
 paths:
+  /knowledge-xml/current:
+    post:
+      operationId: createCurrentKnowledgeXml
+      summary: Save an immutable current-edition XML scope
+      description: One series per create intent. Omit documentIds to follow all editions in force readable
+        by the scope owner. A selection is an immutable set of stable document IDs. Recheck owner and
+        caller access to the complete snapshot. Drafts and future-effective editions are ineligible.
+        Changing scope creates a new series.
+      tags:
+        - Knowledge
+      security:
+        - BrowserSession: []
+        - ApiGrant: []
+      x-phase: knowledge
+      x-policy:
+        actor: human_or_scoped_agent
+        scope: knowledge
+        capability: knowledge:export
+        effect: create
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KnowledgeXmlCurrentInput"
+      responses:
+        "201":
+          description: Result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KnowledgeXmlSeries"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/Hidden"
+        "409":
+          description: Conflicting revision, setup state or idempotency key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: Invalid scope, template, XML format or graph.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          $ref: "#/components/responses/Throttled"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /knowledge-xml/series:
+    get:
+      operationId: listKnowledgeXmlSeries
+      summary: Find XML links and their latest completed snapshots
+      description: Return only series readable now in the caller’s effective scope. Reuse the same generic
+        unavailable response when an exact series is hidden.
+      tags:
+        - Knowledge
+      security:
+        - BrowserSession: []
+        - ApiGrant: []
+      x-phase: knowledge
+      x-policy:
+        actor: human_or_scoped_agent
+        scope: knowledge
+        capability: knowledge:xml_read
+        effect: read
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+        - name: profile
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/KnowledgeXmlProfile"
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KnowledgeXmlSeriesPage"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/Hidden"
+        "409":
+          description: Conflicting revision, setup state or idempotency key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: Invalid scope, template, XML format or graph.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          $ref: "#/components/responses/Throttled"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /knowledge-xml/series/{seriesId}:
+    get:
+      operationId: getKnowledgeXmlSeries
+      summary: Read XML preview at the stable link’s current head
+      description: Resolve the same authorized snapshot as the stable file. A Current edition read
+        materializes a new durable head only when representation data changes. Historical knowledge
+        and Template reads return the saved head without starting work.
+      tags:
+        - Knowledge
+      security:
+        - BrowserSession: []
+        - ApiGrant: []
+      x-phase: knowledge
+      x-policy:
+        actor: human_or_scoped_agent
+        scope: knowledge
+        capability: knowledge:xml_read
+        effect: read
+      parameters:
+        - name: seriesId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KnowledgeXmlSeries"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/Hidden"
+        "409":
+          description: Conflicting revision, setup state or idempotency key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: Invalid scope, template, XML format or graph.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          $ref: "#/components/responses/Throttled"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /knowledge-xml/series/{seriesId}/file:
+    get:
+      operationId: downloadKnowledgeXmlSeries
+      summary: Fetch the current XML at the stable address
+      description: Resolve authorization before any representation selection, existence disclosure or
+        conditional response. A matching ETag can return 304 only for the authorized result. Advance a
+        Current edition series on effective changes. Never start a Historical knowledge backup from
+        this read.
+      tags:
+        - Knowledge
+      security:
+        - BrowserSession: []
+        - ApiGrant: []
+      x-phase: knowledge
+      x-policy:
+        actor: human_or_scoped_agent
+        scope: knowledge
+        capability: knowledge:xml_read
+        effect: read
+      parameters:
+        - name: seriesId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+        - name: attachment
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+        - name: If-None-Match
+          in: header
+          required: false
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "200":
+          description: Exact UTF-8 XML bytes. Treat the body as data. Content-Disposition is inline unless
+            attachment=true.
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+            ETag:
+              required: true
+              schema:
+                type: string
+                minLength: 1
+            Teamseed-Snapshot-Id:
+              required: true
+              schema:
+                $ref: "#/components/schemas/Id"
+            Teamseed-As-Of:
+              required: true
+              schema:
+                type: string
+                format: date-time
+            Teamseed-SHA256:
+              required: true
+              schema:
+                type: string
+                pattern: ^[a-f0-9]{64}$
+            Content-Disposition:
+              required: true
+              schema:
+                type: string
+                minLength: 1
+          content:
+            application/xml:
+              schema:
+                type: string
+                contentMediaType: application/xml
+        "304":
+          description: Validator matched the authorized current snapshot.
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+            ETag:
+              required: true
+              schema:
+                type: string
+                minLength: 1
+            Teamseed-Snapshot-Id:
+              required: true
+              schema:
+                $ref: "#/components/schemas/Id"
+            Teamseed-As-Of:
+              required: true
+              schema:
+                type: string
+                format: date-time
+            Teamseed-SHA256:
+              required: true
+              schema:
+                type: string
+                pattern: ^[a-f0-9]{64}$
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/Hidden"
+        "409":
+          description: Conflicting revision, setup state or idempotency key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: Invalid scope, template, XML format or graph.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          $ref: "#/components/responses/Throttled"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /knowledge-xml/series/{seriesId}/snapshots:
+    get:
+      operationId: listKnowledgeXmlSnapshots
+      summary: List readable exact XML snapshots newest first
+      tags:
+        - Knowledge
+      security:
+        - BrowserSession: []
+        - ApiGrant: []
+      x-phase: knowledge
+      x-policy:
+        actor: human_or_scoped_agent
+        scope: knowledge
+        capability: knowledge:xml_read
+        effect: read
+      parameters:
+        - name: seriesId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KnowledgeXmlSnapshotPage"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/Hidden"
+        "409":
+          description: Conflicting revision, setup state or idempotency key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: Invalid scope, template, XML format or graph.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          $ref: "#/components/responses/Throttled"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /knowledge-xml/snapshots/{snapshotId}:
+    get:
+      operationId: getKnowledgeXmlSnapshot
+      summary: Read exact XML snapshot metadata
+      tags:
+        - Knowledge
+      security:
+        - BrowserSession: []
+        - ApiGrant: []
+      x-phase: knowledge
+      x-policy:
+        actor: human_or_scoped_agent
+        scope: knowledge
+        capability: knowledge:xml_read
+        effect: read
+      parameters:
+        - name: snapshotId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KnowledgeXmlSnapshot"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/Hidden"
+        "409":
+          description: Conflicting revision, setup state or idempotency key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: Invalid scope, template, XML format or graph.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          $ref: "#/components/responses/Throttled"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /knowledge-xml/snapshots/{snapshotId}/file:
+    get:
+      operationId: downloadKnowledgeXmlSnapshot
+      summary: Stream exact retained XML
+      description: Resolve authorization before any representation selection, existence disclosure or
+        conditional response. A matching ETag can return 304 only for the authorized result. Stream
+        only the authorized saved bytes. Never regenerate a prior snapshot from live records.
+      tags:
+        - Knowledge
+      security:
+        - BrowserSession: []
+        - ApiGrant: []
+      x-phase: knowledge
+      x-policy:
+        actor: human_or_scoped_agent
+        scope: knowledge
+        capability: knowledge:xml_read
+        effect: read
+      parameters:
+        - name: snapshotId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+        - name: attachment
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+        - name: If-None-Match
+          in: header
+          required: false
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "200":
+          description: Exact UTF-8 XML bytes. Treat the body as data. Content-Disposition is inline unless
+            attachment=true.
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+            ETag:
+              required: true
+              schema:
+                type: string
+                minLength: 1
+            Teamseed-Snapshot-Id:
+              required: true
+              schema:
+                $ref: "#/components/schemas/Id"
+            Teamseed-As-Of:
+              required: true
+              schema:
+                type: string
+                format: date-time
+            Teamseed-SHA256:
+              required: true
+              schema:
+                type: string
+                pattern: ^[a-f0-9]{64}$
+            Content-Disposition:
+              required: true
+              schema:
+                type: string
+                minLength: 1
+          content:
+            application/xml:
+              schema:
+                type: string
+                contentMediaType: application/xml
+        "304":
+          description: Validator matched the authorized current snapshot.
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+            ETag:
+              required: true
+              schema:
+                type: string
+                minLength: 1
+            Teamseed-Snapshot-Id:
+              required: true
+              schema:
+                $ref: "#/components/schemas/Id"
+            Teamseed-As-Of:
+              required: true
+              schema:
+                type: string
+                format: date-time
+            Teamseed-SHA256:
+              required: true
+              schema:
+                type: string
+                pattern: ^[a-f0-9]{64}$
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/Hidden"
+        "409":
+          description: Conflicting revision, setup state or idempotency key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: Invalid scope, template, XML format or graph.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          $ref: "#/components/responses/Throttled"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /knowledge-xml/backups:
+    post:
+      operationId: startKnowledgeXmlBackup
+      summary: Queue a complete workspace backup
+      description: Use the single private Historical knowledge series for the installation. Require
+        workspace-wide backup authority and an explicit permission for provisioned automation. Use a
+        fixed repeatable-read cutoff once generation starts. An equivalent authorized retry returns
+        the same work receipt; a failed attempt can be started again with a new idempotency key.
+        Serialize generation per installation.
+      tags:
+        - Knowledge
+      security:
+        - BrowserSession: []
+        - ApiGrant: []
+      x-phase: knowledge
+      x-policy:
+        actor: human_or_scoped_agent
+        scope: knowledge
+        capability: knowledge:backup_create
+        effect: create
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KnowledgeXmlEmptyInput"
+      responses:
+        "202":
+          description: Result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KnowledgeXmlBackup"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/Hidden"
+        "409":
+          description: Conflicting revision, setup state or idempotency key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: Invalid scope, template, XML format or graph.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          $ref: "#/components/responses/Throttled"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /knowledge-xml/backups/{backupId}:
+    get:
+      operationId: getKnowledgeXmlBackup
+      summary: Read backup status
+      tags:
+        - Knowledge
+      security:
+        - BrowserSession: []
+        - ApiGrant: []
+      x-phase: knowledge
+      x-policy:
+        actor: human_or_scoped_agent
+        scope: knowledge
+        capability: knowledge:backup_read
+        effect: read
+      parameters:
+        - name: backupId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KnowledgeXmlBackup"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/Hidden"
+        "409":
+          description: Conflicting revision, setup state or idempotency key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: Invalid scope, template, XML format or graph.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          $ref: "#/components/responses/Throttled"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /knowledge-xml/templates:
+    post:
+      operationId: createKnowledgeXmlTemplate
+      summary: Create a private cooperative template
+      description: Validate the selected in-force bylaw and role-compatible chamber and policy
+        dependencies. Save a private XML revision and return its stable series.
+      tags:
+        - Knowledge
+      security:
+        - BrowserSession: []
+      x-phase: knowledge
+      x-policy:
+        actor: human
+        scope: knowledge
+        capability: knowledge:template_manage
+        effect: create
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KnowledgeXmlTemplateInput"
+      responses:
+        "201":
+          description: Result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KnowledgeXmlTemplate"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/Hidden"
+        "409":
+          description: Conflicting revision, setup state or idempotency key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: Invalid scope, template, XML format or graph.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          $ref: "#/components/responses/Throttled"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /knowledge-xml/templates/{templateId}:
+    get:
+      operationId: getKnowledgeXmlTemplate
+      summary: Read a managed template and its exact sources
+      tags:
+        - Knowledge
+      security:
+        - BrowserSession: []
+      x-phase: knowledge
+      x-policy:
+        actor: human
+        scope: knowledge
+        capability: knowledge:template_manage
+        effect: read
+      parameters:
+        - name: templateId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KnowledgeXmlTemplate"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/Hidden"
+        "409":
+          description: Conflicting revision, setup state or idempotency key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: Invalid scope, template, XML format or graph.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          $ref: "#/components/responses/Throttled"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    put:
+      operationId: reviseKnowledgeXmlTemplate
+      summary: Save an editable private template revision
+      description: Allow only editable portable inputs and linked substitutions. Lock expectedRevision.
+        Advance the private series and leave public publication pinned until a separate review.
+      tags:
+        - Knowledge
+      security:
+        - BrowserSession: []
+      x-phase: knowledge
+      x-policy:
+        actor: human
+        scope: knowledge
+        capability: knowledge:template_manage
+        effect: write
+      parameters:
+        - name: templateId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KnowledgeXmlTemplateRevisionInput"
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KnowledgeXmlTemplate"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/Hidden"
+        "409":
+          description: Conflicting revision, setup state or idempotency key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: Invalid scope, template, XML format or graph.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          $ref: "#/components/responses/Throttled"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /knowledge-xml/templates/{templateId}/publication-preview:
+    post:
+      operationId: previewKnowledgeXmlTemplatePublication
+      summary: Stage the exact sanitized template XML for approval
+      description: Also require publication:manage. Freeze the sanitized projection and return its
+        metadata, aggregate counts and SHA-256 without creating a public release. A repeated request
+        with the same intent returns the staged preview. Expire the review after 24 hours and
+        invalidate it when the private revision changes.
+      tags:
+        - Knowledge
+      security:
+        - BrowserSession: []
+      x-phase: knowledge
+      x-policy:
+        actor: human
+        scope: knowledge
+        capability: knowledge:template_manage
+        effect: create
+      parameters:
+        - name: templateId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KnowledgeXmlTemplatePublicationPreviewInput"
+      responses:
+        "201":
+          description: Result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KnowledgeXmlTemplatePublicationPreview"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/Hidden"
+        "409":
+          description: Conflicting revision, setup state or idempotency key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: Invalid scope, template, XML format or graph.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          $ref: "#/components/responses/Throttled"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /knowledge-xml/templates/{templateId}/publication:
+    put:
+      operationId: setKnowledgeXmlTemplatePublication
+      summary: Publish or withdraw an exact template revision
+      description: Also require publication:manage. Lock the expected revision and exact snapshot ID.
+        Require the exact unexpired preview and digest on publication, and use its frozen sanitized
+        bytes. Remove source-only actor, identity, origin and exact source pins from the anonymous
+        file. Withdraw the stable and affected exact public addresses together.
+      tags:
+        - Knowledge
+      security:
+        - BrowserSession: []
+      x-phase: knowledge
+      x-policy:
+        actor: human
+        scope: knowledge
+        capability: knowledge:template_manage
+        effect: publish
+      parameters:
+        - name: templateId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KnowledgeXmlTemplatePublicationInput"
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KnowledgeXmlTemplate"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/Hidden"
+        "409":
+          description: Conflicting revision, setup state or idempotency key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: Invalid scope, template, XML format or graph.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          $ref: "#/components/responses/Throttled"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /installation/setup/knowledge-imports:
+    post:
+      operationId: stageKnowledgeXmlImport
+      summary: Validate an XML file for the verified setup claim
+      description: Stage the streamed application/xml file under the current verified claim and required
+        Teamseed-Setup-Revision header. Support Template and Historical knowledge. Reject DTDs,
+        external refs, invalid graphs and a stale claim. This operation may save staging state for 24
+        hours and never changes founding inputs.
+      tags:
+        - Installation
+      security:
+        - SetupBrowserSession: []
+      x-phase: setup
+      x-policy:
+        actor: browser_context
+        scope: installation
+        capability: setup:save
+        effect: create
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CsrfToken"
+        - name: Teamseed-Setup-Revision
+          in: header
+          required: true
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        "201":
+          description: Result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KnowledgeXmlImportPreview"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/Hidden"
+        "409":
+          description: Conflicting revision, setup state or idempotency key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "413":
+          description: The upload exceeds the installation’s staging capacity.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: Invalid scope, template, XML format or graph.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          $ref: "#/components/responses/Throttled"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+      requestBody:
+        required: true
+        content:
+          application/xml:
+            schema:
+              type: string
+              contentMediaType: application/xml
+  /installation/setup/knowledge-imports/{importId}:
+    get:
+      operationId: getKnowledgeXmlImport
+      summary: Resume a staged XML validation and review
+      tags:
+        - Installation
+      security:
+        - SetupBrowserSession: []
+      x-phase: setup
+      x-policy:
+        actor: browser_context
+        scope: installation
+        capability: setup:save
+        effect: read
+      parameters:
+        - name: importId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KnowledgeXmlImportPreview"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/Hidden"
+        "409":
+          description: Conflicting revision, setup state or idempotency key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: Invalid scope, template, XML format or graph.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          $ref: "#/components/responses/Throttled"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /installation/setup/knowledge-imports/{importId}/commit:
+    post:
+      operationId: commitKnowledgeXmlImport
+      summary: Apply a reviewed template or restore to a fresh installation
+      description: Match preview hash and setup revision and recheck the verified claim. Template seeds
+        editable founding inputs. Historical knowledge requires a chosen backed-up administrator and
+        explicit recovery or test mode, then restores the workspace and issues an authorized session.
+        Replay the same completion after a lost reply. Do not overwrite saved founding inputs or an
+        initialized destination.
+      tags:
+        - Installation
+      security:
+        - SetupBrowserSession: []
+      x-phase: setup
+      x-policy:
+        actor: browser_context
+        scope: installation
+        capability: setup:save
+        effect: write
+      parameters:
+        - name: importId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KnowledgeXmlImportCommit"
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KnowledgeXmlImportReceipt"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/Hidden"
+        "409":
+          description: Conflicting revision, setup state or idempotency key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: Invalid scope, template, XML format or graph.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          $ref: "#/components/responses/Throttled"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /installation/setup/knowledge-imports/{importId}/receipt:
+    get:
+      operationId: getKnowledgeXmlImportReceipt
+      summary: Reopen a completed import receipt
+      description: Allow the verified claim owner or same bound founder after the claim completes. Return
+        only the exact durable receipt. The ordinary browser session may reopen it after restore.
+      tags:
+        - Installation
+      security:
+        - SetupBrowserSession: []
+        - BrowserSession: []
+      x-phase: setup
+      x-policy:
+        actor: browser_context
+        scope: installation
+        capability: setup:save
+        effect: read
+      parameters:
+        - name: importId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KnowledgeXmlImportReceipt"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/Hidden"
+        "409":
+          description: Conflicting revision, setup state or idempotency key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: Invalid scope, template, XML format or graph.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          $ref: "#/components/responses/Throttled"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /public/knowledge-xml/current/preview:
+    get:
+      operationId: previewPublicKnowledgeXml
+      summary: Preview public current-edition XML
+      description: Normalize selected shelves. Expose only currently published document editions and
+        authorized public links. Render the same metadata as the matching public stable file.
+      tags:
+        - Public
+      security: []
+      x-phase: knowledge
+      x-policy:
+        actor: public
+        scope: public
+        capability: public:read
+        effect: read
+      parameters:
+        - $ref: "#/components/parameters/PublicExportShelves"
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KnowledgeXmlSeries"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "404":
+          $ref: "#/components/responses/Hidden"
+        "422":
+          description: Invalid scope, template, XML format or graph.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          $ref: "#/components/responses/Throttled"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /public/knowledge-xml/current/file:
+    get:
+      operationId: downloadPublicKnowledgeXml
+      summary: Fetch public current-edition XML
+      description: Resolve authorization before any representation selection, existence disclosure or
+        conditional response. A matching ETag can return 304 only for the authorized result. Resolve
+        the selected shelf scope against live public visibility. Remove withdrawn editions and their
+        edges.
+      tags:
+        - Public
+      security: []
+      x-phase: knowledge
+      x-policy:
+        actor: public
+        scope: public
+        capability: public:read
+        effect: read
+      parameters:
+        - $ref: "#/components/parameters/PublicExportShelves"
+        - name: attachment
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+        - name: If-None-Match
+          in: header
+          required: false
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "200":
+          description: Exact UTF-8 XML bytes. Treat the body as data. Content-Disposition is inline unless
+            attachment=true.
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+            ETag:
+              required: true
+              schema:
+                type: string
+                minLength: 1
+            Teamseed-Snapshot-Id:
+              required: true
+              schema:
+                $ref: "#/components/schemas/Id"
+            Teamseed-As-Of:
+              required: true
+              schema:
+                type: string
+                format: date-time
+            Teamseed-SHA256:
+              required: true
+              schema:
+                type: string
+                pattern: ^[a-f0-9]{64}$
+            Content-Disposition:
+              required: true
+              schema:
+                type: string
+                minLength: 1
+          content:
+            application/xml:
+              schema:
+                type: string
+                contentMediaType: application/xml
+        "304":
+          description: Validator matched the authorized current snapshot.
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+            ETag:
+              required: true
+              schema:
+                type: string
+                minLength: 1
+            Teamseed-Snapshot-Id:
+              required: true
+              schema:
+                $ref: "#/components/schemas/Id"
+            Teamseed-As-Of:
+              required: true
+              schema:
+                type: string
+                format: date-time
+            Teamseed-SHA256:
+              required: true
+              schema:
+                type: string
+                pattern: ^[a-f0-9]{64}$
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "404":
+          $ref: "#/components/responses/Hidden"
+        "422":
+          description: Invalid scope, template, XML format or graph.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          $ref: "#/components/responses/Throttled"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /public/knowledge-xml/templates:
+    get:
+      operationId: listPublicKnowledgeXmlTemplates
+      summary: List published cooperative templates
+      tags:
+        - Public
+      security: []
+      x-phase: knowledge
+      x-policy:
+        actor: public
+        scope: public
+        capability: public:read
+        effect: read
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KnowledgeXmlPublicTemplatePage"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "404":
+          $ref: "#/components/responses/Hidden"
+        "422":
+          description: Invalid scope, template, XML format or graph.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          $ref: "#/components/responses/Throttled"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /public/knowledge-xml/templates/{templateId}/file:
+    get:
+      operationId: downloadPublicKnowledgeXmlTemplate
+      summary: Stream the latest approved template release
+      description: Resolve authorization before any representation selection, existence disclosure or
+        conditional response. A matching ETag can return 304 only for the authorized result. Resolve
+        only the current explicitly published release for the template.
+      tags:
+        - Public
+      security: []
+      x-phase: knowledge
+      x-policy:
+        actor: public
+        scope: public
+        capability: public:read
+        effect: read
+      parameters:
+        - name: templateId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+        - name: attachment
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+        - name: If-None-Match
+          in: header
+          required: false
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "200":
+          description: Exact UTF-8 XML bytes. Treat the body as data. Content-Disposition is inline unless
+            attachment=true.
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+            ETag:
+              required: true
+              schema:
+                type: string
+                minLength: 1
+            Teamseed-Snapshot-Id:
+              required: true
+              schema:
+                $ref: "#/components/schemas/Id"
+            Teamseed-As-Of:
+              required: true
+              schema:
+                type: string
+                format: date-time
+            Teamseed-SHA256:
+              required: true
+              schema:
+                type: string
+                pattern: ^[a-f0-9]{64}$
+            Content-Disposition:
+              required: true
+              schema:
+                type: string
+                minLength: 1
+          content:
+            application/xml:
+              schema:
+                type: string
+                contentMediaType: application/xml
+        "304":
+          description: Validator matched the authorized current snapshot.
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+            ETag:
+              required: true
+              schema:
+                type: string
+                minLength: 1
+            Teamseed-Snapshot-Id:
+              required: true
+              schema:
+                $ref: "#/components/schemas/Id"
+            Teamseed-As-Of:
+              required: true
+              schema:
+                type: string
+                format: date-time
+            Teamseed-SHA256:
+              required: true
+              schema:
+                type: string
+                pattern: ^[a-f0-9]{64}$
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "404":
+          $ref: "#/components/responses/Hidden"
+        "422":
+          description: Invalid scope, template, XML format or graph.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          $ref: "#/components/responses/Throttled"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /public/knowledge-xml/snapshots/{snapshotId}/file:
+    get:
+      operationId: downloadPublicKnowledgeXmlSnapshot
+      summary: Stream a retained public XML snapshot when still readable
+      description: Resolve authorization before any representation selection, existence disclosure or
+        conditional response. A matching ETag can return 304 only for the authorized result. Recheck
+        all projections and publication records. Return 404 if a withdrawal would make any included
+        content unavailable.
+      tags:
+        - Public
+      security: []
+      x-phase: knowledge
+      x-policy:
+        actor: public
+        scope: public
+        capability: public:read
+        effect: read
+      parameters:
+        - name: snapshotId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+        - name: attachment
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+        - name: If-None-Match
+          in: header
+          required: false
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "200":
+          description: Exact UTF-8 XML bytes. Treat the body as data. Content-Disposition is inline unless
+            attachment=true.
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+            ETag:
+              required: true
+              schema:
+                type: string
+                minLength: 1
+            Teamseed-Snapshot-Id:
+              required: true
+              schema:
+                $ref: "#/components/schemas/Id"
+            Teamseed-As-Of:
+              required: true
+              schema:
+                type: string
+                format: date-time
+            Teamseed-SHA256:
+              required: true
+              schema:
+                type: string
+                pattern: ^[a-f0-9]{64}$
+            Content-Disposition:
+              required: true
+              schema:
+                type: string
+                minLength: 1
+          content:
+            application/xml:
+              schema:
+                type: string
+                contentMediaType: application/xml
+        "304":
+          description: Validator matched the authorized current snapshot.
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+            ETag:
+              required: true
+              schema:
+                type: string
+                minLength: 1
+            Teamseed-Snapshot-Id:
+              required: true
+              schema:
+                $ref: "#/components/schemas/Id"
+            Teamseed-As-Of:
+              required: true
+              schema:
+                type: string
+                format: date-time
+            Teamseed-SHA256:
+              required: true
+              schema:
+                type: string
+                pattern: ^[a-f0-9]{64}$
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "404":
+          $ref: "#/components/responses/Hidden"
+        "422":
+          description: Invalid scope, template, XML format or graph.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          $ref: "#/components/responses/Throttled"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /installation/setup:
     get:
       operationId: getInstallationSetup
@@ -5755,6 +7365,636 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/Problem'}
   schemas:
+    KnowledgeXmlProfile:
+      type: string
+      enum:
+        - current_edition
+        - historical_knowledge
+        - template
+    KnowledgeXmlEmptyInput:
+      type: object
+      additionalProperties: false
+      required: []
+      properties: {}
+    KnowledgeXmlCurrentInput:
+      type: object
+      additionalProperties: false
+      required: []
+      properties:
+        documentIds:
+          type: array
+          items:
+            $ref: "#/components/schemas/Id"
+          minItems: 1
+          uniqueItems: true
+    KnowledgeXmlScope:
+      type: object
+      additionalProperties: false
+      required:
+        - mode
+      properties:
+        mode:
+          type: string
+          enum:
+            - all_authorized
+            - selected_documents
+            - entire_workspace
+            - template
+            - public_shelves
+        documentIds:
+          type: array
+          items:
+            $ref: "#/components/schemas/Id"
+          minItems: 1
+          uniqueItems: true
+        templateId:
+          $ref: "#/components/schemas/Id"
+        shelves:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicExportShelf"
+          uniqueItems: true
+    KnowledgeXmlSeries:
+      type: object
+      additionalProperties: false
+      required:
+        - seriesId
+        - profile
+        - scope
+        - xmlUrl
+        - audience
+        - head
+      properties:
+        seriesId:
+          $ref: "#/components/schemas/Id"
+        profile:
+          $ref: "#/components/schemas/KnowledgeXmlProfile"
+        scope:
+          $ref: "#/components/schemas/KnowledgeXmlScope"
+        xmlUrl:
+          type: string
+          format: uri
+          pattern: ^https?://
+        audience:
+          type: string
+          enum:
+            - authenticated
+            - public
+        head:
+          anyOf:
+            - $ref: "#/components/schemas/KnowledgeXmlSnapshot"
+            - type: "null"
+    KnowledgeXmlSnapshot:
+      type: object
+      additionalProperties: false
+      required:
+        - snapshotId
+        - seriesId
+        - profile
+        - formatVersion
+        - asOf
+        - sha256
+        - exactXmlUrl
+        - bytes
+        - counts
+      properties:
+        snapshotId:
+          $ref: "#/components/schemas/Id"
+        seriesId:
+          $ref: "#/components/schemas/Id"
+        profile:
+          $ref: "#/components/schemas/KnowledgeXmlProfile"
+        formatVersion:
+          const: 1
+        asOf:
+          type: string
+          format: date-time
+        sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        exactXmlUrl:
+          type: string
+          format: uri
+          pattern: ^https?://
+        bytes:
+          type: integer
+          minimum: 0
+        counts:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - kind
+              - count
+            properties:
+              kind:
+                type: string
+                minLength: 1
+              count:
+                type: integer
+                minimum: 0
+          description: Aggregate totals by record kind for the complete XML. Preview returns counts and
+            snapshot metadata.
+    KnowledgeXmlSeriesPage:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/KnowledgeXmlSeries"
+        nextCursor:
+          anyOf:
+            - type: string
+              minLength: 1
+            - type: "null"
+    KnowledgeXmlSnapshotPage:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/KnowledgeXmlSnapshot"
+        nextCursor:
+          anyOf:
+            - type: string
+              minLength: 1
+            - type: "null"
+    KnowledgeXmlBackup:
+      type: object
+      additionalProperties: false
+      required:
+        - backupId
+        - seriesId
+        - state
+        - requestedAt
+        - snapshot
+        - problem
+      properties:
+        backupId:
+          $ref: "#/components/schemas/Id"
+        seriesId:
+          $ref: "#/components/schemas/Id"
+        state:
+          type: string
+          enum:
+            - queued
+            - creating
+            - ready
+            - failed
+        requestedAt:
+          type: string
+          format: date-time
+        snapshot:
+          anyOf:
+            - $ref: "#/components/schemas/KnowledgeXmlSnapshot"
+            - type: "null"
+        problem:
+          anyOf:
+            - $ref: "#/components/schemas/Problem"
+            - type: "null"
+    KnowledgeXmlTemplateInput:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+        - sourceBylawVersionId
+        - chamberIds
+        - sourceVotingPolicyVersionId
+      properties:
+        title:
+          type: string
+          minLength: 1
+        sourceBylawVersionId:
+          $ref: "#/components/schemas/Id"
+        chamberIds:
+          type: array
+          items:
+            $ref: "#/components/schemas/Id"
+          minItems: 1
+          uniqueItems: true
+        sourceVotingPolicyVersionId:
+          $ref: "#/components/schemas/Id"
+        substitutions:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - sectionId
+              - markdown
+            properties:
+              sectionId:
+                $ref: "#/components/schemas/Id"
+              markdown:
+                type: string
+        chamberNames:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - chamberId
+              - name
+            properties:
+              chamberId:
+                $ref: "#/components/schemas/Id"
+              name:
+                type: string
+                minLength: 1
+        guidanceMarkdown:
+          type: string
+    KnowledgeXmlTemplateRevisionInput:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+        - sourceBylawVersionId
+        - chamberIds
+        - sourceVotingPolicyVersionId
+        - expectedRevision
+      properties:
+        title:
+          type: string
+          minLength: 1
+        sourceBylawVersionId:
+          $ref: "#/components/schemas/Id"
+        chamberIds:
+          type: array
+          items:
+            $ref: "#/components/schemas/Id"
+          minItems: 1
+          uniqueItems: true
+        sourceVotingPolicyVersionId:
+          $ref: "#/components/schemas/Id"
+        substitutions:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - sectionId
+              - markdown
+            properties:
+              sectionId:
+                $ref: "#/components/schemas/Id"
+              markdown:
+                type: string
+        chamberNames:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - chamberId
+              - name
+            properties:
+              chamberId:
+                $ref: "#/components/schemas/Id"
+              name:
+                type: string
+                minLength: 1
+        guidanceMarkdown:
+          type: string
+        expectedRevision:
+          type: integer
+          minimum: 0
+    KnowledgeXmlTemplatePublicationPreviewInput:
+      type: object
+      additionalProperties: false
+      required:
+        - expectedRevision
+        - snapshotId
+      properties:
+        expectedRevision:
+          type: integer
+          minimum: 0
+        snapshotId:
+          $ref: "#/components/schemas/Id"
+    KnowledgeXmlTemplatePublicationPreview:
+      type: object
+      additionalProperties: false
+      required:
+        - previewId
+        - templateId
+        - privateSnapshotId
+        - revision
+        - expiresAt
+        - proposedXmlUrl
+        - sha256
+        - counts
+      properties:
+        previewId:
+          $ref: "#/components/schemas/Id"
+        templateId:
+          $ref: "#/components/schemas/Id"
+        privateSnapshotId:
+          $ref: "#/components/schemas/Id"
+        revision:
+          type: integer
+          minimum: 0
+        expiresAt:
+          type: string
+          format: date-time
+        proposedXmlUrl:
+          type: string
+          format: uri
+          pattern: ^https?://
+        sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        counts:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - kind
+              - count
+            properties:
+              kind:
+                type: string
+                minLength: 1
+              count:
+                type: integer
+                minimum: 0
+    KnowledgeXmlTemplatePublicationInput:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required:
+            - state
+            - expectedRevision
+            - snapshotId
+            - previewId
+            - sha256
+          properties:
+            state:
+              const: published
+            expectedRevision:
+              type: integer
+              minimum: 0
+            snapshotId:
+              $ref: "#/components/schemas/Id"
+            previewId:
+              $ref: "#/components/schemas/Id"
+            sha256:
+              type: string
+              pattern: ^[a-f0-9]{64}$
+        - type: object
+          additionalProperties: false
+          required:
+            - state
+            - expectedRevision
+            - snapshotId
+          properties:
+            state:
+              const: withdrawn
+            expectedRevision:
+              type: integer
+              minimum: 0
+            snapshotId:
+              $ref: "#/components/schemas/Id"
+    KnowledgeXmlTemplate:
+      type: object
+      additionalProperties: false
+      required:
+        - templateId
+        - title
+        - revision
+        - draft
+        - privateSeries
+        - publicSeries
+        - publicationState
+      properties:
+        templateId:
+          $ref: "#/components/schemas/Id"
+        title:
+          type: string
+          minLength: 1
+        revision:
+          type: integer
+          minimum: 0
+        draft:
+          $ref: "#/components/schemas/KnowledgeXmlTemplateInput"
+        privateSeries:
+          $ref: "#/components/schemas/KnowledgeXmlSeries"
+        publicSeries:
+          anyOf:
+            - $ref: "#/components/schemas/KnowledgeXmlSeries"
+            - type: "null"
+        publicationState:
+          type: string
+          enum:
+            - private
+            - published
+            - withdrawn
+    KnowledgeXmlPublicTemplate:
+      type: object
+      additionalProperties: false
+      required:
+        - templateId
+        - title
+        - publicSeries
+      properties:
+        templateId:
+          $ref: "#/components/schemas/Id"
+        title:
+          type: string
+          minLength: 1
+        publicSeries:
+          $ref: "#/components/schemas/KnowledgeXmlSeries"
+    KnowledgeXmlPublicTemplatePage:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/KnowledgeXmlPublicTemplate"
+        nextCursor:
+          anyOf:
+            - type: string
+              minLength: 1
+            - type: "null"
+    KnowledgeXmlImportPreview:
+      type: object
+      additionalProperties: false
+      required:
+        - importId
+        - profile
+        - fileSha256
+        - sourceName
+        - sourceAsOf
+        - setupRevision
+        - expiresAt
+        - counts
+        - warnings
+        - eligibleAdministrators
+        - sampleRecords
+      properties:
+        importId:
+          $ref: "#/components/schemas/Id"
+        profile:
+          type: string
+          enum:
+            - historical_knowledge
+            - template
+        fileSha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        sourceName:
+          type: string
+          minLength: 1
+        sourceAsOf:
+          type: string
+          format: date-time
+        setupRevision:
+          type: integer
+          minimum: 0
+        expiresAt:
+          type: string
+          format: date-time
+        counts:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - kind
+              - count
+            properties:
+              kind:
+                type: string
+                minLength: 1
+              count:
+                type: integer
+                minimum: 0
+        warnings:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        eligibleAdministrators:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - participantId
+              - name
+            properties:
+              participantId:
+                $ref: "#/components/schemas/Id"
+              name:
+                type: string
+                minLength: 1
+        sampleRecords:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - kind
+              - id
+              - title
+            properties:
+              kind:
+                type: string
+                minLength: 1
+              id:
+                $ref: "#/components/schemas/Id"
+              title:
+                type: string
+                minLength: 1
+              versionId:
+                $ref: "#/components/schemas/Id"
+              citationUri:
+                type: string
+                format: uri
+    KnowledgeXmlImportCommit:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required:
+            - action
+            - fileSha256
+            - expectedSetupRevision
+          properties:
+            action:
+              const: start_from_template
+            fileSha256:
+              type: string
+              pattern: ^[a-f0-9]{64}$
+            expectedSetupRevision:
+              type: integer
+              minimum: 0
+        - type: object
+          additionalProperties: false
+          required:
+            - action
+            - fileSha256
+            - expectedSetupRevision
+            - mode
+            - administratorId
+          properties:
+            action:
+              const: restore_workspace
+            fileSha256:
+              type: string
+              pattern: ^[a-f0-9]{64}$
+            expectedSetupRevision:
+              type: integer
+              minimum: 0
+            mode:
+              type: string
+              enum:
+                - recovery
+                - test_copy
+            administratorId:
+              $ref: "#/components/schemas/Id"
+    KnowledgeXmlImportReceipt:
+      type: object
+      additionalProperties: false
+      required:
+        - importId
+        - profile
+        - fileSha256
+        - completedAt
+        - workspaceId
+        - continuationPath
+        - integrationDeliveryPaused
+      properties:
+        importId:
+          $ref: "#/components/schemas/Id"
+        profile:
+          type: string
+          enum:
+            - historical_knowledge
+            - template
+        fileSha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        completedAt:
+          type: string
+          format: date-time
+        workspaceId:
+          $ref: "#/components/schemas/Id"
+        continuationPath:
+          $ref: "#/components/schemas/SitePath"
+        integrationDeliveryPaused:
+          const: true
     Id: {type: string, minLength: 1, maxLength: 128, pattern: '^[A-Za-z0-9_-]+$'}
     Cursor: {type: string, minLength: 1, maxLength: 1024}
     Timestamp: {type: string, format: date-time, pattern: Z$}

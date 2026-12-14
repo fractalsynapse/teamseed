@@ -12,6 +12,7 @@ import type { RecordedInputs } from './redesign-model.ts';
 
 const founderAuthority = [
   'workspace:read', 'search:read', 'knowledge:read', 'knowledge:draft', 'knowledge:export',
+  'knowledge:backup_read', 'knowledge:backup_create',
   'authority:admin', 'membership:admin', 'identity:admin', 'chambers:read', 'policies:read', 'policies:evaluate',
   'proposals:read', 'proposals:draft', 'proposals:submit', 'proposals:review', 'arguments:read', 'arguments:moderate',
   'ballots:read', 'ballots:manage', 'ballots:finalize', 'decisions:read', 'audit:read', 'agents:manage',

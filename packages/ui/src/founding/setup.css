@@ -79,3 +79,8 @@
   .setup-steps li { font-size: 13px; }
   .setup-chamber, .setup-split, .founding-voting-fields .policy-field-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+.setup-restore-review { display: grid; grid-template-columns: minmax(0,1.25fr) minmax(0,1fr); gap: 20px; align-items: start; }
+.setup-restore-review .setup-panel { margin-block-end: 16px; }
+.setup-restore-review code { overflow-wrap: anywhere; }
+@media (max-width: 760px) { .setup-restore-review { grid-template-columns: 1fr; gap: 12px; } }

@@ -25,7 +25,7 @@ async function loadManifestMetadata(request: Request, editions: KnowledgeExport[
   return metadata;
 }
 
-export async function loadExportPage(request: Request, id: string) {
+export async function loadExportPage(request: Request, id: string, xml = false) {
   const create = id === 'new';
   const select = new URLSearchParams({ limit: '30' });
   const response = create
@@ -34,7 +34,7 @@ export async function loadExportPage(request: Request, id: string) {
 
   if (response.status === 401) {
     const url = new URL(request.url);
-    return { signIn: `${sitePath('sign-in')}?${new URLSearchParams({ continue: sitePath('knowledge') + url.search })}` };
+    return { signIn: `${sitePath('sign-in')}?${new URLSearchParams({ continue: url.pathname + url.search })}` };
   }
   if (!create && (response.status === 403 || response.status === 404)) return { unavailableSnapshot: true };
   if (!response.ok) return { unavailable: true };
@@ -61,5 +61,6 @@ export async function loadExportPage(request: Request, id: string) {
     if (!selected.ok) return { unavailable: true };
     options.items.unshift((await selected.json()).document);
   }
-  return { form: { initial: options, selectedId, csrf, action: apiEndpoint('createKnowledgeExport'), listPath: apiEndpoint('listDocuments') } };
+  return { form: { initial: options, selectedId, csrf, action: apiEndpoint(xml ? 'createCurrentKnowledgeXml' : 'createKnowledgeExport'), listPath: apiEndpoint('listDocuments'),
+    ...(xml ? { xmlPreviewPath: sitePath('knowledge-xml') } : {}) } };
 }

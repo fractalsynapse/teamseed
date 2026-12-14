@@ -181,6 +181,16 @@ TEAMSEED_NOTICE_DELIVERY=0 npm run audit -- sh -ec '
 '
 ```
 
+## Recover a workspace from Historical knowledge XML
+
+The founding administrator has workspace-wide backup creation and read authority. **Export → Historical knowledge** queues an export and keeps the previous complete backup available if a later one fails. Keep the saved XML private. It contains the workspace’s private records and retained artifacts.
+
+Use a fresh Compose installation with a verified local founding account. After claiming setup, choose **Restore Historical knowledge**, upload the file, and review the source, checksum, mode, and eligible administrators. **Recovery** reopens the cooperative on this installation. **Test copy** restores the same records inside an independent installation and records the mode on its restore receipt. Both pause outbound delivery and integrations. A validated Historical knowledge upload can be reviewed for 24 hours. The local staging limit is 64 MiB. The selected administrator signs in with the destination account. The previous provider identities remain in history.
+
+Review the destination’s broker, SMTP, and service-client settings before setting `TEAMSEED_RESTORE_RESUME_INTEGRATIONS=1` in the destination Compose environment and recreating its app container. The backup carries no deployment credentials. For a dedicated automation client, set `TEAMSEED_KNOWLEDGE_BACKUP_CLIENTS` in the app environment to a JSON array of entries with `id`, `label`, `clientId`, `subject`, and `enabled`. The API audience and the separate `knowledge:backup_create` and `knowledge:backup_read` scopes determine its authority.
+
+Run `npm run audit -- historical-xml` to rehearse the round trip. The runner creates a populated source, verifies a failed backup leaves the stable link intact, and tears down the source before restoring into fresh volumes in each mode. For visual evidence, point `TEAMSEED_XML_VISUAL_OUT` to a fresh directory and pass it to the historical and combined website runs. Run `node tests/visual/knowledge-xml-gate.mts` with the same directory to generate the exact comparison report. Missing captures and pixel differences fail the gate.
+
 ## Back up and restore a local installation
 
 Keep a backup of both PostgreSQL databases and the export volume. The application stores saved knowledge pack metadata and access scope in PostgreSQL and the exact Markdown in the export volume. Copy the original local configuration separately so the isolated restore uses the recorded issuer, loopback ports, and database credentials. Back up only stacks you control and restrict access to the resulting archives. [PostgreSQL backup format](https://www.postgresql.org/docs/18/app-pgdump.html) · [Docker volumes](https://docs.docker.com/engine/storage/volumes/#back-up-restore-or-migrate-data-volumes)

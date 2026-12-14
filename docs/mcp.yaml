@@ -46,7 +46,13 @@ bindings:
   personalSignInDetails: >-
     Bundled sign-in details, fresh sign-in proofs, email verification challenges, passwords, and change receipts
     are restricted to the credential owner's browser session. No tool, resource, schema, or sponsored grant exposes them.
-  browserOnly: [getSession, getAccountSignInDetails, saveAccountSignInDetails, reauthenticateAccountSignInDetails,
+  knowledgeXml: >-
+    Current edition uses the same HTTP source and exact edition pins. Return an authorized stable XML URL,
+    current snapshot metadata and exact resource. Use a bearer with the HTTP audience when fetching XML.
+    New XML tools and resources expose Current edition only. Historical backup and setup imports have no MCP
+    binding. Existing Markdown tools and resources preserve their shapes and retained bytes.
+  browserOnly: [stageKnowledgeXmlImport, getKnowledgeXmlImport, commitKnowledgeXmlImport, getKnowledgeXmlImportReceipt, createKnowledgeXmlTemplate, getKnowledgeXmlTemplate, reviseKnowledgeXmlTemplate, previewKnowledgeXmlTemplatePublication, setKnowledgeXmlTemplatePublication,
+    getSession, getAccountSignInDetails, saveAccountSignInDetails, reauthenticateAccountSignInDetails,
     beginAccountSignInChange, confirmAccountSignInChange, createContinuation, beginIdentityLink, unlinkIdentity, listInvitations, getInvitation,
     acceptInvitation, requestMembership, getWorkHome, listTeams, getTeam, search, listNotices, markNoticeRead,
     getNoticePreferences, saveNoticePreferences, sendProposalForReview, listProposalReviewNotes, requestProposalChanges,
@@ -169,6 +175,26 @@ observationCitation: >-
   of the original write. Use the URI in a proposal rationale or agent handoff to cite exact evidence.
   The current comparison on Measure is a separate projection.
 resources:
+  knowledge_xml_series:
+    uriTemplate: teamseed://knowledge-xml/series/{seriesId}
+    name: Current knowledge XML link and preview
+    mimeType: application/json
+    operationId: getKnowledgeXmlSeries
+    argumentBindings:
+      seriesId: path:seriesId
+    schema:
+      $ref: openapi.yaml#/components/schemas/KnowledgeXmlSeries
+    uiRoute: knowledge-xml
+  knowledge_xml_snapshot:
+    uriTemplate: teamseed://knowledge-xml/snapshots/{snapshotId}
+    name: Exact current-edition XML snapshot metadata
+    mimeType: application/json
+    operationId: getKnowledgeXmlSnapshot
+    argumentBindings:
+      snapshotId: path:snapshotId
+    schema:
+      $ref: openapi.yaml#/components/schemas/KnowledgeXmlSnapshot
+    uiRoute: knowledge-xml
   document_version:
     uriTemplate: teamseed://documents/{documentId}/versions/{versionId}
     name: Teamseed document edition
@@ -231,6 +257,58 @@ resourcePolicy: >-
   scopes. A successful resources/read returns one application/json text content item at the requested URI using the
   named schema. Avoid reusable caches for protected resource contents.
 tools:
+  teamseed_export_current_knowledge_xml:
+    description: Create a stable URL for authorized current-edition knowledge XML
+    audience: product
+    operationId: createCurrentKnowledgeXml
+    phase: knowledge
+    policy:
+      actor: human_or_scoped_agent
+      scope: knowledge
+      capability: knowledge:export
+      effect: create
+    annotations:
+      readOnlyHint: false
+      destructiveHint: false
+      idempotentHint: true
+      openWorldHint: false
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required:
+        - idempotencyKey
+      properties:
+        documentIds:
+          $ref: openapi.yaml#/components/schemas/KnowledgeXmlCurrentInput/properties/documentIds
+        idempotencyKey:
+          $ref: openapi.yaml#/components/parameters/IdempotencyKey/schema
+    argumentBindings:
+      documentIds: body:documentIds
+      idempotencyKey: header:Idempotency-Key
+    outputSchema:
+      type: object
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required:
+            - ok
+            - result
+          properties:
+            ok:
+              const: true
+            result:
+              $ref: openapi.yaml#/components/schemas/KnowledgeXmlSeries
+        - type: object
+          additionalProperties: false
+          required:
+            - ok
+            - problem
+          properties:
+            ok:
+              const: false
+            problem:
+              $ref: openapi.yaml#/components/schemas/Problem
+    uiRoute: knowledge-xml
   teamseed_search_knowledge:
     description: Find documents and their exact listed editions by text, document type, objective, or goal
     audience: product

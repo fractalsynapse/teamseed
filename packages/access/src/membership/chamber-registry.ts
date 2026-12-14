@@ -103,7 +103,7 @@ async function archiveBlockers(db: Executor, actor: Principal, row: ChamberRow, 
   if (row.state === 'archived') return [];
   const { rows: [counts] } = await db.query<{ holdings: number; invitations: number }>(`SELECT
     (SELECT count(*)::int FROM memberships WHERE workspace_id = $1 AND class = $2 AND state = 'active') AS holdings,
-    (SELECT count(*)::int FROM membership_invitations WHERE workspace_id = $1 AND class = $2 AND state = 'pending' AND expires_at > $3) AS invitations`,
+    (SELECT count(*)::int FROM membership_invitations WHERE workspace_id = $1 AND class = $2 AND state = 'pending' AND NOT restore_detached AND expires_at > $3) AS invitations`,
   [row.workspace_id, row.class, at]);
   const blockers: ChamberArchiveBlocker[] = [];
   const memberships = scopedCapability(actor, 'membership:admin', null) ? sitePath('admin-memberships') : undefined;

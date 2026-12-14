@@ -296,6 +296,20 @@ Riverbend’s built-in library uses the neutral cooperative shell. [Phase 1 visu
 | Public export after withdrawal | [Desktop](mockups/record/public-export-after-withdrawal.png) | [Mobile](mockups/record/public-export-after-withdrawal-mobile.png) |
 | Public export before v4 | [Desktop](mockups/record/public-export-before-v4.png) | [Mobile](mockups/record/public-export-before-v4-mobile.png) |
 
+**Built-in public XML exports and templates**
+
+Anonymous reader on the Riverbend built-in public origin. The Bylaws shelf initially has one published edition. Withdraw it and verify the earlier exact snapshot is unavailable. The template is explicitly made public before the template read.
+
+| State and interaction | Desktop | Mobile |
+| --- | --- | --- |
+| Open Export knowledge with all five published shelves selected. | [Desktop](knowledge-xml-mockups/public-shelves-desktop.png) | [Mobile](knowledge-xml-mockups/public-shelves-mobile.png) |
+| Select only Bylaws and verify the stable XML link, exact snapshot ID, and cutoff. | [Desktop](knowledge-xml-mockups/public-preview-desktop.png) | [Mobile](knowledge-xml-mockups/public-preview-mobile.png) |
+| Copy the public XML link and verify feedback. | [Desktop](knowledge-xml-mockups/public-copied-desktop.png) | [Mobile](knowledge-xml-mockups/public-copied-mobile.png) |
+| Withdraw the only Bylaws edition, verify the stable link is unchanged, and open the empty scope. | [Desktop](knowledge-xml-mockups/public-withdrawal-desktop.png) | [Mobile](knowledge-xml-mockups/public-withdrawal-mobile.png) |
+| Browse the explicitly published cooperative template. | [Desktop](knowledge-xml-mockups/public-templates-desktop.png) | [Mobile](knowledge-xml-mockups/public-templates-mobile.png) |
+| Open the published preview, verify the exact snapshot ID and cutoff, and copy the stable public link. | [Desktop](knowledge-xml-mockups/public-template-desktop.png) | [Mobile](knowledge-xml-mockups/public-template-mobile.png) |
+| Open a withdrawn template address and verify the public unavailable state. | [Desktop](knowledge-xml-mockups/public-template-withdrawn-desktop.png) | [Mobile](knowledge-xml-mockups/public-template-withdrawn-mobile.png) |
+
 #### public-edition
 
 **Published record** · `/record/{slug}` · `visitor` / `public` · [Sitemap](sitemap.yaml#L166)
@@ -615,6 +629,24 @@ The browser journey also follows a saved Chamber consent draft with all consent 
 The voting editor uses the shared contextual help dialog, opened from the question-mark button in the desktop and mobile voting references. The consent mode replaces relative weights and calculated shares with one consent control per participating chamber. **Approval counts** describes the base for the approval percentage. The help dialog works through the same votes under all three bases and explains abstentions and separately verified member approvals. Browser acceptance switches both methods, preserves unsaved settings when help closes, and checks the three percentages and the separate approval notice with sample votes.
 
 The same help control covers welcome, verification, credential claim, Purpose & objectives, Founding bylaws and import review, Chambers, Review, and the founding receipt. **Help: Record founding approvals** covers both evidence forms, gives examples of decision references, and distinguishes saving the evidence from recording the setup. Browser acceptance opens and closes help with the keyboard and the Close button, verifies the compact sheet and focus return, and confirms that unsaved Review dates and references stay in place.
+
+**Setup with reusable knowledge**
+
+Clean claimed installation with a verified Keycloak founding account and no saved founding inputs. Use the Riverbend template Revision 2 or the Riverbend historical archive, with Test copy selected in the restore references. The archive contains four documents, five editions, and zero ballots. Taylor Reed is eligible for local administrator binding. [Historical knowledge reference renderer](knowledge-xml-mockups/render-historical.mts)
+
+| State and interaction | Desktop | Mobile |
+| --- | --- | --- |
+| Continue from a verified first claim to the three setup paths. | [Desktop](knowledge-xml-mockups/setup-start-desktop.png) | [Mobile](knowledge-xml-mockups/setup-start-mobile.png) |
+| Select Start from template. | [Desktop](knowledge-xml-mockups/setup-template-desktop.png) | [Mobile](knowledge-xml-mockups/setup-template-mobile.png) |
+| Select Restore Historical knowledge. | [Desktop](knowledge-xml-mockups/setup-restore-desktop.png) | [Mobile](knowledge-xml-mockups/setup-restore-mobile.png) |
+| Continue to select a local XML file. | [Desktop](knowledge-xml-mockups/setup-upload-desktop.png) | [Mobile](knowledge-xml-mockups/setup-upload-mobile.png) |
+| Validate a Current edition file and confirm no founding data was written. | [Desktop](knowledge-xml-mockups/setup-invalid-desktop.png) | [Mobile](knowledge-xml-mockups/setup-invalid-mobile.png) |
+| Validate the released template and review the source, checksum, and founding inputs. | [Desktop](knowledge-xml-mockups/setup-template-review-desktop.png) | [Mobile](knowledge-xml-mockups/setup-template-review-mobile.png) |
+| Validate the archive, inspect its cutoff and checksum, and confirm Test copy and the administrator binding. | [Desktop](knowledge-xml-mockups/setup-restore-review-desktop.png) | [Mobile](knowledge-xml-mockups/setup-restore-review-mobile.png) |
+| Expire the staged restore before returning and verify that it calls for another validation. | [Desktop](knowledge-xml-mockups/setup-stale-desktop.png) | [Mobile](knowledge-xml-mockups/setup-stale-mobile.png) |
+| Return to the same verified claim after interrupting the confirmation. | [Desktop](knowledge-xml-mockups/setup-interrupted-desktop.png) | [Mobile](knowledge-xml-mockups/setup-interrupted-mobile.png) |
+| Commit the reviewed template and open editable Purpose & objectives with its linked bylaw sections. | [Desktop](knowledge-xml-mockups/setup-template-complete-desktop.png) | [Mobile](knowledge-xml-mockups/setup-template-complete-mobile.png) |
+| Complete the restore and reopen the exact destination receipt. | [Desktop](knowledge-xml-mockups/setup-restore-complete-desktop.png) | [Mobile](knowledge-xml-mockups/setup-restore-complete-mobile.png) |
 
 ### Provider-hosted sign-in and recovery
 
@@ -1066,6 +1098,64 @@ The all-documents preview starts with the first exact edition in title order. Th
 | Strategies | [Desktop](mockups/work/knowledge/strategies.png) | [Mobile](mockups/work/knowledge/strategies-mobile.png) |
 | Strategies by goal | [Desktop](mockups/work/knowledge/strategies-by-goal.png) | [Mobile](mockups/work/knowledge/strategies-by-goal-mobile.png) |
 | Strategies page 2 | [Desktop](mockups/work/knowledge/strategies-page-2.png) | [Mobile](mockups/work/knowledge/strategies-page-2-mobile.png) |
+
+#### knowledge-xml
+
+**Knowledge XML export** · `/work/knowledge/exports`
+
+Create an authorized Current edition series, reopen its exact history, and copy the stable XML link. [Approved contract](openapi.yaml) · [XML review](knowledge-xml-review.md)
+
+**Current edition workspace**
+
+Riverbend workspace. Taylor Reed has ordinary knowledge export and all five sample editions are readable. The access-changed state revokes access to one included edition after saving. The approved workspace PNGs use the authorized navigation, separate series URLs, and exact snapshot IDs. [Workspace reference renderer](knowledge-xml-mockups/render-workspace.mts)
+
+| State and interaction | Desktop | Mobile |
+| --- | --- | --- |
+| Open Export from Knowledge with the menu focused. | [Desktop](knowledge-xml-mockups/selector-desktop.png) | [Mobile](knowledge-xml-mockups/selector-mobile.png) |
+| Choose Current edition and preview all exportable documents. | [Desktop](knowledge-xml-mockups/current-all-desktop.png) | [Mobile](knowledge-xml-mockups/current-all-mobile.png) |
+| Open Change scope and select Riverbend bylaws and Reliable local service. | [Desktop](knowledge-xml-mockups/current-scope-desktop.png) | [Mobile](knowledge-xml-mockups/current-scope-mobile.png) |
+| Create a separate link for the two selected documents. | [Desktop](knowledge-xml-mockups/current-selected-desktop.png) | [Mobile](knowledge-xml-mockups/current-selected-mobile.png) |
+| Copy the stable link and verify the clipboard and confirmation. | [Desktop](knowledge-xml-mockups/current-copied-desktop.png) | [Mobile](knowledge-xml-mockups/current-copied-mobile.png) |
+| Activate the next strategy edition and reopen the stable preview. | [Desktop](knowledge-xml-mockups/current-newer-desktop.png) | [Mobile](knowledge-xml-mockups/current-newer-mobile.png) |
+| Open Export history and select the December 13 cutoff. | [Desktop](knowledge-xml-mockups/current-history-desktop.png) | [Mobile](knowledge-xml-mockups/current-history-mobile.png) |
+| Open the December 13 snapshot after the December 14 snapshot becomes current. | [Desktop](knowledge-xml-mockups/current-exact-desktop.png) | [Mobile](knowledge-xml-mockups/current-exact-mobile.png) |
+| Interrupt the browser transfer and open the retry state for the same bytes. | [Desktop](knowledge-xml-mockups/current-interrupted-desktop.png) | [Mobile](knowledge-xml-mockups/current-interrupted-mobile.png) |
+| Reopen the December 13 snapshot after the reader loses access to one edition. | [Desktop](knowledge-xml-mockups/current-denied-desktop.png) | [Mobile](knowledge-xml-mockups/current-denied-mobile.png) |
+
+#### knowledge-xml-admin
+
+**Knowledge backups and templates** · `/work/admin/knowledge-exports`
+
+Manage private template revisions and their public releases. Open workspace backup status with the approved backup authority. [Approved contract](openapi.yaml) · [XML review](knowledge-xml-review.md)
+
+**Historical knowledge administration**
+
+Riverbend workspace. Taylor has separate workspace backup read and create authority. The retained head uses the December 13, 2026 cutoff at 10:30 a.m. ET. The denied state uses an ordinary knowledge exporter without administrative or backup authority.
+
+| State and interaction | Desktop | Mobile |
+| --- | --- | --- |
+| Open Historical knowledge before creating the first backup. | [Desktop](knowledge-xml-mockups/backup-empty-desktop.png) | [Mobile](knowledge-xml-mockups/backup-empty-mobile.png) |
+| Submit an authorized backup request and pause at queued. | [Desktop](knowledge-xml-mockups/backup-queued-desktop.png) | [Mobile](knowledge-xml-mockups/backup-queued-mobile.png) |
+| Start the worker while the stable link still serves the exact saved snapshot. | [Desktop](knowledge-xml-mockups/backup-creating-desktop.png) | [Mobile](knowledge-xml-mockups/backup-creating-mobile.png) |
+| Open the completed snapshot and verify that Copy XML link uses the stable series URL. | [Desktop](knowledge-xml-mockups/backup-ready-desktop.png) | [Mobile](knowledge-xml-mockups/backup-ready-mobile.png) |
+| Fail the new request and verify its requested time and the retained head. | [Desktop](knowledge-xml-mockups/backup-failed-desktop.png) | [Mobile](knowledge-xml-mockups/backup-failed-mobile.png) |
+| Retry with a new intent and verify the queued request and retained head. | [Desktop](knowledge-xml-mockups/backup-retry-desktop.png) | [Mobile](knowledge-xml-mockups/backup-retry-mobile.png) |
+| Choose Historical knowledge as an ordinary exporter. | [Desktop](knowledge-xml-mockups/backup-denied-desktop.png) | [Mobile](knowledge-xml-mockups/backup-denied-mobile.png) |
+
+**Template authoring and publication**
+
+Riverbend workspace. Taylor Reed has template and publication authority. The template draws from Bylaws Edition 3 and Voting policy Edition 2. Administration lists the retained chambers and admission clauses by chamber name. The setup review and imported draft preserve the released file order. [Template audit fixture and verification](knowledge-xml-review.md#cooperative-template-visual-review)
+
+| State and interaction | Desktop | Mobile |
+| --- | --- | --- |
+| Open Template before creating the first reusable package. | [Desktop](knowledge-xml-mockups/template-empty-desktop.png) | [Mobile](knowledge-xml-mockups/template-empty-mobile.png) |
+| Select the two exact source editions and the three chambers, then save the private template. | [Desktop](knowledge-xml-mockups/template-create-desktop.png) | [Mobile](knowledge-xml-mockups/template-create-mobile.png) |
+| Open private Revision 1 and verify the authenticated XML address. | [Desktop](knowledge-xml-mockups/template-private-desktop.png) | [Mobile](knowledge-xml-mockups/template-private-mobile.png) |
+| Expand linked admission clauses and verify source keys. | [Desktop](knowledge-xml-mockups/template-dependencies-desktop.png) | [Mobile](knowledge-xml-mockups/template-dependencies-mobile.png) |
+| Edit the portable text of § 2.2 and keep its clause identity. | [Desktop](knowledge-xml-mockups/template-edit-desktop.png) | [Mobile](knowledge-xml-mockups/template-edit-mobile.png) |
+| Review the staged public projection of Revision 2. | [Desktop](knowledge-xml-mockups/template-confirm-desktop.png) | [Mobile](knowledge-xml-mockups/template-confirm-mobile.png) |
+| Publish the exact reviewed projection and copy its public address. | [Desktop](knowledge-xml-mockups/template-published-desktop.png) | [Mobile](knowledge-xml-mockups/template-published-mobile.png) |
+| Withdraw the public release and reopen the private template. | [Desktop](knowledge-xml-mockups/template-withdrawn-desktop.png) | [Mobile](knowledge-xml-mockups/template-withdrawn-mobile.png) |
 
 #### document-new
 
@@ -2492,3 +2582,11 @@ Run the [visual acceptance gate](local-development.md#verify-mockup-parity) thro
 | [Teamseed color palette](color-palette.png) | [Visual language](design.md#visual-language) |
 | [Investor copy](mockups/cooperative/membership/investors/copy.md) · [Mini prospectus PDF](mockups/cooperative/membership/investors/mini-prospectus.pdf) | [Investor page](#investor-inquiries) |
 | [Original mockup index](mockups/README.md) | Review rounds, approved baseline, and scenario notes |
+
+## Knowledge XML acceptance
+
+**Approved XML references.** The old Markdown export files and bookmarked snapshots remain available. The XML flow uses the [workflow](workflows.md#xml-knowledge-export-and-import) and [exact contract patch](knowledge-xml-contract.patch).
+
+Use Chromium with partial raster disabled, light mode, device scale 1, English (US), and America/New_York. Desktop uses 1440 × 900. Mobile uses 390 × 844. Capture the full page after the specified interaction. Pin the fixture clock to December 13, 2026 at 10:30 a.m. ET, then advance to the shown December 14 cutoff for changed-head states. Export previews show aggregate totals and snapshot metadata. Verify the record graph against the downloaded XML. Use decoded clipboard text and exact wire bytes as interaction evidence.
+
+[Current edition](#knowledge-xml) · [Backup and template administration](#knowledge-xml-admin) · [Founding import](#founding-setup) · [Public XML](#public-record)

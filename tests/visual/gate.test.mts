@@ -50,6 +50,18 @@ test('People and memberships references cover the five affected pages and both v
     ['admin-memberships', 4], ['admin-member', 6]]);
 });
 
+test('Knowledge XML references cover the four affected pages in both viewports', async () => {
+  const catalog = await readCatalog();
+  const affected = catalog.flatMap(({ id, screens }) => {
+    const references = screens.filter(screen => screen.file.startsWith('docs/knowledge-xml-mockups/'));
+    for (const pairs of Map.groupBy(references, screen => screen.state).values()) {
+      assert.deepEqual(pairs.map(screen => screen.viewport), ['Desktop', 'Mobile']);
+    }
+    return references.length ? [[id, references.length]] : [];
+  });
+  assert.deepEqual(affected, [['public-record', 14], ['founding-setup', 22], ['knowledge-xml', 20], ['knowledge-xml-admin', 30]]);
+});
+
 test('every indexed state, interaction, reference revision and fresh comparison must pass to close a page', () => {
   assert.equal(evaluatePage(page, [compared], true, []).closes, true);
   assert.equal(evaluatePage(page, [], true, []).closes, false);

@@ -15,7 +15,7 @@ export async function readAccount(pool: Pick<Pool, 'query'>, principal: Principa
   const displayName = principal.displayName ?? participantName(principal.id);
   if (!displayName) throw unavailableRecord();
   const query = await pool.query<{ id: string; provider: IdentityProvider; linked_at: Date }>(`
-    SELECT id, provider, linked_at FROM participant_identities WHERE participant_id = $1 AND revoked_at IS NULL ORDER BY provider, id
+    SELECT id, provider, linked_at FROM participant_identities WHERE participant_id = $1 AND revoked_at IS NULL AND NOT restore_detached ORDER BY provider, id
   `, [principal.id]);
   const memberships = await accountMemberships(pool, principal);
   const organizationName = (await requireInstallationWorkspace(pool)).name;
@@ -91,7 +91,7 @@ export async function completeIdentityLink(pool: Pool, principalId: string, prov
   return inTransaction(pool, async (transaction) => {
     await lockIdentities(transaction, principalId);
     const { rowCount } = await transaction.query(`INSERT INTO participant_identities (id, participant_id, provider, issuer, subject)
-      VALUES ($1, $2, $3, $4, $5) ON CONFLICT (issuer, subject) DO UPDATE SET revoked_at = NULL, linked_at = now()
+      VALUES ($1, $2, $3, $4, $5) ON CONFLICT (issuer, subject) WHERE NOT restore_detached DO UPDATE SET revoked_at = NULL, linked_at = now()
       WHERE participant_identities.participant_id = EXCLUDED.participant_id AND participant_identities.provider = EXCLUDED.provider
         AND participant_identities.revoked_at IS NOT NULL`, [`identity_${randomUUID()}`, principalId, provider, issuer, subject]);
     return rowCount === 1;

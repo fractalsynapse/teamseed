@@ -67,14 +67,24 @@ function decode(request: Request, path: Record<string, string>, method: Contract
     const numeric = (kind === 'integer' || kind === 'number') && typeof input === 'string' && decimal.test(input);
     return [name, numeric ? Number(input) : input];
   }));
-  const header: Record<string, string> = {};
+  const header: Record<string, string | number> = {};
   for (const parameter of method.parameters) {
     if (parameter.in !== 'header') continue;
     const value = request.headers.get(parameter.name);
-    if (value !== null) header[parameter.name] = value;
+    if (value === null) continue;
+    const kind = method.headerTypes.get(parameter.name);
+    header[parameter.name] = (kind === 'integer' || kind === 'number') && decimal.test(value) ? Number(value) : value;
   }
 
-  return { path, query, header, readBody: method.pngBody ? () => readPng(request) : request.body && method.validateBody ? () => readJson(request) : undefined,
+  const xmlBody = () => {
+    if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/xml') {
+      throw new OperationProblem(400, 'invalid_request', 'Choose a Teamseed XML file.');
+    }
+    return request.body ?? undefined;
+  };
+  const readBody = method.xmlBody ? async () => xmlBody() : method.pngBody ? () => readPng(request)
+    : request.body && method.validateBody ? () => readJson(request) : undefined;
+  return { path, query, header, readBody,
     browserCookie: readBrowserCookie(request.headers.get('cookie')),
     browserOrigin: request.headers.get('origin') ?? undefined };
 }
@@ -101,6 +111,8 @@ export const apiGateway = {
     app.use('/account/sign-in-changes/*', privateAccountRecords);
     app.use('/public/knowledge-export', noStoreRecords);
     app.use('/public/knowledge-export/preview', noStoreRecords);
+    app.use('/public/knowledge-xml/*', noStoreRecords);
+    app.use('/knowledge-xml/*', noStoreRecords);
     app.use('/public/records', noStoreRecords);
     app.use('/public/records/*', noStoreRecords);
     app.use('/publications/*', noStoreRecords);

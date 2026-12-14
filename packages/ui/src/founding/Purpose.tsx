@@ -3,7 +3,7 @@ import type { SetupEditing } from '../../../founding/src/model.ts';
 import { FoundingMarkdown } from './FoundingMarkdown.tsx';
 import { SetupActions, SetupHeading, type SaveDraft } from './setup-controls.tsx';
 
-export function Purpose({ saved, save, busy, dirty, help }: { saved: SetupEditing; save: SaveDraft; busy: boolean; dirty: () => void; help?: ReactNode }) {
+export function Purpose({ saved, save, busy, dirty, help, templateImported }: { saved: SetupEditing; save: SaveDraft; busy: boolean; dirty: () => void; help?: ReactNode; templateImported?: boolean }) {
   const initial = saved.draft.purposeAndObjectives;
   const [name, setName] = useState(saved.draft.organizationName ?? '');
   const [purpose, setPurpose] = useState(initial?.bodyMarkdown ?? '');
@@ -11,9 +11,7 @@ export function Purpose({ saved, save, busy, dirty, help }: { saved: SetupEditin
   const [open, setOpen] = useState(initial?.objectives[0]?.id);
   const [removed, setRemoved] = useState<{ item: typeof objectives[number]; index: number }>();
   const filled = name.trim() && purpose.trim() && objectives.every(item => item.title.trim() && item.bodyMarkdown.trim());
-  return <section className="setup-step">
-    <SetupHeading title="Purpose & objectives" lead="Write why your cooperative exists and what it is working toward." help={help} />
-    <form className="setup-step" onSubmit={event => {
+  const form = <form className="setup-step" onSubmit={event => {
       event.preventDefault();
       if (filled) save({ ...saved.draft, organizationName: name, purposeAndObjectives: { bodyMarkdown: purpose, objectives } });
     }}>
@@ -51,6 +49,32 @@ export function Purpose({ saved, save, busy, dirty, help }: { saved: SetupEditin
         })}</div>
       </section>
       <SetupActions busy={busy || !filled} />
-    </form>
+    </form>;
+  return <section className="setup-step">
+    <SetupHeading title="Purpose & objectives" lead="Write why your cooperative exists and what it is working toward." help={help} />
+    {templateImported ? <>
+      <div className="setup-note" role="status">
+        <strong>Template added to your founding draft</strong>
+        <p>Bylaws, chamber references, and voting rules are ready to edit.</p>
+      </div>
+      <div className="setup-template-purpose">
+        {form}
+        <aside className="setup-panel" aria-labelledby="template-inputs-heading">
+          <h2 id="template-inputs-heading">Founding inputs</h2>
+          <dl className="xml-setup-records">
+            <div><dt>Bylaws</dt><dd>{saved.draft.bylaws?.title}</dd></div>
+            <div><dt>Voting rules</dt><dd>Review the imported rules in Voting policy.</dd></div>
+            <div><dt>Chambers</dt><dd>{saved.draft.chambers.map(chamber => chamber.name).join(', ')}</dd></div>
+          </dl>
+          {saved.draft.chambers.some(chamber => chamber.bylawSections?.length) && <details>
+            <summary>Linked bylaw sections</summary>
+            <ul>{saved.draft.chambers.flatMap(chamber => (chamber.bylawSections ?? []).flatMap(link => {
+              const section = saved.draft.bylaws?.sections.find(item => item.id === link.sectionId);
+              return section ? [<li key={chamber.class + '/' + section.id}>{chamber.name} · {section.label}</li>] : [];
+            }))}</ul>
+          </details>}
+        </aside>
+      </div>
+    </> : form}
   </section>;
 }

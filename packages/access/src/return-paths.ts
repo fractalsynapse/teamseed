@@ -11,7 +11,9 @@ const allowed = sitemap.address.allowedContinuationTargets.map((routeId) => {
 const filters = new Set(['export', 'documentId', 'q', 'kind', 'types', 'teamId', 'edition', 'objectiveId', 'goalId', 'cursor', 'tab']);
 const routeFilters: Record<string, readonly string[]> = {
   notices: ['view'],
-  'founding-setup': ['step', 'document', 'view', 'draft', 'from', 'to', 'handoff', 'verification', 'configuration'],
+  'knowledge-xml': ['profile', 'series', 'snapshot', 'view'],
+  'knowledge-xml-admin': ['view', 'template', 'backup'],
+  'founding-setup': ['step', 'document', 'view', 'draft', 'from', 'to', 'handoff', 'verification', 'configuration', 'import', 'mode'],
   'membership-request': ['membershipId', 'outcomeId'],
   'admin-chamber': ['view'],
   'admin-memberships': ['view', 'class', 'state', 'invitation', 'holderKind', 'new', 'kind'],

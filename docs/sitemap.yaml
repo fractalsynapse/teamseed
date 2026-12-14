@@ -70,7 +70,7 @@ address:
     ballots, ballot, vote-receipt, decisions, decision, chambers, chamber, progress, measures, measure,
     strategy-progress, projects, project-new, project, administration, admin-memberships, admin-membership-subject,
     admin-member, admin-authority, admin-identity, admin-identity-recovery,
-    admin-policies, admin-publications, publication-preview, agent-grants, admin-audit, admin-organization, admin-chambers, admin-chamber, founding-setup]
+    admin-policies, admin-publications, publication-preview, agent-grants, admin-audit, admin-organization, admin-chambers, admin-chamber, founding-setup, knowledge-xml, knowledge-xml-admin]
 branding:
   profileOperation: getPublicWorkspaceProfile
   assetOperation: getPublicBrandAsset
@@ -142,14 +142,17 @@ routes:
     parent: home
     role: visitor
     access: public
-    operations: [getPublicWorkspaceProfile, listPublicRecords, previewPublicKnowledgeExport, downloadPublicKnowledgeExport]
+    operations: [getPublicWorkspaceProfile, listPublicRecords, previewPublicKnowledgeExport, downloadPublicKnowledgeExport,
+      previewPublicKnowledgeXml, downloadPublicKnowledgeXml, listPublicKnowledgeXmlTemplates, downloadPublicKnowledgeXmlTemplate, downloadPublicKnowledgeXmlSnapshot]
     roleNotes: >-
+      Export knowledge opens Current edition XML with the five existing shelves and a prominent Copy XML link.
+      Show only approved public templates and place the currently published XML link on each preview.
+      The legacy Markdown API remains addressable. Recheck withdrawal and upstream unavailable states.
       Show Bylaws, Purpose and objectives, Goals, and Strategies. Bind type=goal to the Goals shelf. Keep
       objectiveSlug and goalSlug in the URL. Use type=goal with objectiveSlug to list available goals for an
       objective. Preserve filters and return position. Open the current book from its title and keep its parent
-      link inside the card. Export knowledge selects shelves in this page. Show the authorized preview cutoff
-      and included editions before download. Download rechecks visibility and uses its own cutoff. Shelf selection
-      is independent of library search and pagination.
+      link inside the card. XML shelf selection is independent of library search and pagination.
+      Preview and stable reads resolve against the same authorized scope. Show the cutoff, snapshot ID and aggregate totals.
       Show the document edition number on each numbered book card. In external reader mode, redirect with 307
       to the same library path on the configured public record origin, preserving supported library and export
       parameters. Public record and export API responses remain served by Teamseed.
@@ -218,7 +221,8 @@ routes:
     operations: [getInstallationSetup, claimInstallationSetup, saveInstallationSetup, completeInstallationSetup,
       listFoundingDocumentDrafts, getFoundingDocumentDraft, compareFoundingDocumentDrafts,
       getFoundingDraftHandoff, createFoundingDraftGrant, revokeFoundingDraftGrant, previewFoundingBylawsImport,
-      getFoundingVotingConfiguration, evaluateFoundingVotingConfiguration, createContinuation, listInvitationChambers]
+      getFoundingVotingConfiguration, evaluateFoundingVotingConfiguration, createContinuation, listInvitationChambers, getDocumentVersion,
+      stageKnowledgeXmlImport, getKnowledgeXmlImport, commitKnowledgeXmlImport, getKnowledgeXmlImportReceipt]
     roleNotes: >-
       Keep the existing sign-in and bundled Keycloak verification before accepting the one-time local
       credential. A verified setup session opens no workspace records. After claim, use ordered steps
@@ -229,6 +233,11 @@ routes:
       purpose-objectives, documents to bylaws, and admissions to chambers. Preserve exact legacy
       document, draft, view, from, to, handoff and section fragment links. Old policy-text readers
       resolve to the private archive under voting-policy. Unknown links return to authorized setup.
+      After a verified claim, choose Start from scratch, Start from template, or Restore Historical knowledge.
+      XML import accepts a file. Confirm the exact staged fingerprint and destination revision. A template opens
+      editable Purpose & objectives and uses local ratification. A restore offers Recovery or Test copy,
+      maps the verified founder to an administrator during review, and opens the restore receipt.
+      Preserve a staged review through verified re-entry and fail closed when expired or stale.
       Purpose & objectives saves the cooperative name, the Markdown purpose, and a freely sized
       ordered list of titled objectives with stable IDs. Objective title bars open the editor below.
       Under Founding bylaws, use one book with searchable article and section contents, one selected
@@ -271,7 +280,13 @@ routes:
       configuration. Capture bylaw ratification evidence and separate configuration approval against
       the exact saved inputs. Confirm the pinned review and record once. Show a private receipt
       with the exact official editions, source book and configuration links and recorded chamber
-      evidence. Offer Manage people & memberships to the signed-in founder with current membership administration.
+      evidence. In the completed receipt, render the recorded purpose edition’s bodyMarkdown in a Purpose
+      panel and list the recorded objective editions by title in a separate Objectives panel below it.
+      Read those editions by their stored document and version IDs with getDocumentVersion under the
+      existing document read policy. Keep exact edition links and generic labels if a read is unavailable.
+      Group chamber citations by saved article, with each article individually expandable inside its chamber.
+      Keep the open chamber and article when returning from an exact bylaw section link.
+      Offer Manage people & memberships to the signed-in founder with current membership administration.
       Keep Invite a member when an eligible invitation chamber is available.
       Other accounts receive generic unavailable or configured states.
     navigation: false
@@ -295,8 +310,8 @@ routes:
     operations: [getSession, getWorkHome, listTeams, getBallot]
     roleNotes: >-
       Show a scoped next action in a pending account. Active participants see only tasks they can act on. Link
-      directly to the relevant ballot, proposal, or draft. The signed-in header's Export action opens the
-      Knowledge export flow with all authorized approved editions in force selected.
+      directly to the relevant ballot, proposal, or draft. The signed-in header's Export selector offers Current edition, Historical knowledge and Template.
+      Current edition defaults to all authorized editions in force. Show unavailable operator actions with their access requirement.
       For the first open ballot task shown, use getBallot for the task's targetId. Name the reader's eligible
       chamber and represented organization when available. If multiple capacities are eligible, direct the reader
       to select a capacity on the ballot. If the detail is unavailable, omit the capacity label.
@@ -424,6 +439,54 @@ routes:
       Download Markdown hands the saved file to the browser. After requesting the file, show Download requested
       and Retry download using the same saved downloadPath. The native download manager reports file completion.
       Offer a fresh snapshot when the saved snapshot is no longer available under current access.
+  knowledge-xml:
+    label: Knowledge export
+    path: /work/knowledge/exports
+    parent: knowledge
+    role: participant
+    access: record_policy
+    operations:
+      - createCurrentKnowledgeXml
+      - listKnowledgeXmlSeries
+      - getKnowledgeXmlSeries
+      - downloadKnowledgeXmlSeries
+      - listKnowledgeXmlSnapshots
+      - getKnowledgeXmlSnapshot
+      - downloadKnowledgeXmlSnapshot
+    roleNotes: Refresh Current edition head on an authorized read only when the exported records change.
+      Use profile, series and snapshot query values for authorized continuations and exact history.
+      Copy XML link is primary. Show scope, access, cutoff, checksum and aggregate record totals.
+      Document records and XML text belong in the fetched file. Download XML streams the exact
+      snapshot shown, even if the stable URL has advanced. Show exact history. The default preview and
+      stable URL resolve the same current snapshot. An earlier preview identifies its pinned snapshot
+      and links back to latest. A scope change creates a new address.
+    navigation: false
+  knowledge-xml-admin:
+    label: Knowledge backups and templates
+    path: /work/admin/knowledge-exports
+    parent: administration
+    role: operator
+    access: authorized_operator
+    operations:
+      - startKnowledgeXmlBackup
+      - getKnowledgeXmlBackup
+      - createKnowledgeXmlTemplate
+      - getKnowledgeXmlTemplate
+      - reviseKnowledgeXmlTemplate
+      - previewKnowledgeXmlTemplatePublication
+      - setKnowledgeXmlTemplatePublication
+      - listKnowledgeXmlSeries
+      - getKnowledgeXmlSeries
+      - downloadKnowledgeXmlSeries
+      - listKnowledgeXmlSnapshots
+      - getKnowledgeXmlSnapshot
+      - downloadKnowledgeXmlSnapshot
+    roleNotes: Backup actions require separate create and read authority. Show empty, queued, creating,
+      ready, failed and authorized retry states. Templates start private. Show sources and
+      replacements in private template management. Publication confirmation shows scope, exact
+      revision, access and aggregate totals. Publish or withdraw only with template and publication
+      authority. Link to the same stable XML preview and exact history.
+    navigation: false
   document-new:
     label: New document
     path: /work/knowledge/new
@@ -459,7 +522,7 @@ routes:
       listProgressUpdates, getProgressUpdate]
     roleNotes: >-
       Show the saved goal criterion, authorized exact relationships, and reports pinned to the selected edition. An effective strategy
-      edition can open the Knowledge export flow with that document selected. When the selected edition is the
+      edition can open Current edition XML with that document selected. When the selected edition is the
       candidate or governing base of a visible active discussion, a passage selection can open its proposal composer
       with that exact selection and stance. Preserve the authorized source edition and the target candidate separately.
       Use getDocument for authorized current-edition context, document type, and publication visibility. Use

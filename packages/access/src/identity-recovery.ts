@@ -40,7 +40,7 @@ export async function openIdentityRecovery(pool: Pool, workspaceId: string, firs
   return inTransaction(pool, async (transaction) => {
     await lockHolder(transaction, workspaceId, 'identity-recovery', ...pair);
     const { rowCount } = await transaction.query(`SELECT 1 FROM participant_identities
-      WHERE ((id = $1 AND participant_id = $2) OR (id = $3 AND participant_id = $4)) AND revoked_at IS NULL ORDER BY id FOR SHARE`,
+      WHERE ((id = $1 AND participant_id = $2) OR (id = $3 AND participant_id = $4)) AND revoked_at IS NULL AND NOT restore_detached ORDER BY id FOR SHARE`,
     [first.id, first.participantId, second.id, second.participantId]);
     if (rowCount !== 2) throw unavailableRecord();
     const { rows: [existing] } = await transaction.query<{ id: string }>(`SELECT id FROM identity_recovery_cases
@@ -63,7 +63,7 @@ async function caseById(db: Executor, workspace: string, id: string, lock = fals
 }
 
 async function proofsFor(db: Executor, id: string, lock = false) {
-  const { rows } = await db.query<ProofRow>(`SELECT p.participant_id, i.provider, p.verified_at, p.expires_at, i.revoked_at
+  const { rows } = await db.query<ProofRow>(`SELECT p.participant_id, i.provider, p.verified_at, p.expires_at, CASE WHEN i.restore_detached THEN COALESCE(i.revoked_at,i.linked_at) ELSE i.revoked_at END AS revoked_at
     FROM identity_recovery_proofs p JOIN participant_identities i ON i.id = p.identity_id
     WHERE p.recovery_id = $1 AND i.participant_id = p.participant_id ORDER BY p.participant_id ${lock ? 'FOR SHARE OF i' : ''}`, [id]);
   return rows;
@@ -115,7 +115,7 @@ export async function recordRecoveryProof(pool: Pool, actor: Principal, id: stri
     await mayProveRecovery(transaction, actor, id, provider);
     const { rowCount } = await transaction.query(`UPDATE identity_recovery_proofs p SET verified_at = $6, expires_at = $7
       FROM participant_identities i WHERE p.recovery_id = $1 AND p.participant_id = $2 AND p.identity_id = i.id
-        AND i.provider = $3 AND i.issuer = $4 AND i.subject = $5 AND i.revoked_at IS NULL`,
+        AND i.provider = $3 AND i.issuer = $4 AND i.subject = $5 AND i.revoked_at IS NULL AND NOT i.restore_detached`,
     [id, actor.id, provider, issuer, subject, now, new Date(now.getTime() + proofLifetime)]);
     if (!rowCount) return false;
     await transaction.query('UPDATE identity_recovery_cases SET revision = revision + 1 WHERE id = $1', [id]);

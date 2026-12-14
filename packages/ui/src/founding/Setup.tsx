@@ -1,3 +1,4 @@
+import { KnowledgeImport, type KnowledgeImportEndpoints } from './KnowledgeImport.tsx';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import type { FoundingEdition, FoundingReceipt, SetupEditing, SetupState } from '../../../founding/src/model.ts';
 import { membershipDeadline } from '../work/membership-labels.ts';
@@ -79,17 +80,24 @@ function UnavailableClaim() {
 
 type HelpSlots = Partial<Record<'entryHelp' | 'claimHelp' | 'purposeHelp' | 'bylawsHelp' | 'chambersHelp' | 'reviewHelp' | 'receiptHelp', ReactNode>>;
 
-export function FoundingSetup({ initial, endpoints, verification, requested, canInvite, membershipDirectory, query, logo, children, ...help }: {
-  initial: SetupState | null; endpoints: SetupEndpoints; verification: boolean; requested?: string; canInvite: boolean; membershipDirectory?: string;
-  query: string; logo: string; children?: ReactNode;
+export function FoundingSetup({ initial, endpoints, xmlImport, templateImported, verification, requested, canInvite, membershipDirectory, query, logo, children, ...help }: {
+  initial: SetupState | null; endpoints: SetupEndpoints; xmlImport?: KnowledgeImportEndpoints; verification: boolean; requested?: string; canInvite: boolean; membershipDirectory?: string;
+  templateImported?: boolean; query: string; logo: string; children?: ReactNode;
 } & HelpSlots) {
   const [state, setState] = useState(initial);
   const [privateRoute, setPrivateRoute] = useState(() => normalizeDraftRoute(new URLSearchParams(query)));
-  const wide = Boolean(privateRoute.view && state?.state === 'completed');
+  const wide = new URLSearchParams(query).get('view') === 'xml-import' || Boolean(privateRoute.view && state?.state === 'completed');
   let screen: ReactNode;
+  let importing = false;
   switch (state?.state) {
     case 'editing':
-      return <SetupEditor initial={state} endpoints={endpoints} requested={requested} draftRoute={privateRoute} logo={logo}
+      if (xmlImport && !requested && !state.draft.organizationName && !state.draft.purposeAndObjectives && !state.draft.bylaws &&
+        !state.draft.chambers.length && !state.votingConfiguration) {
+        importing = true;
+        screen = <KnowledgeImport state={state} endpoints={xmlImport} query={query} />;
+        break;
+      }
+      return <SetupEditor initial={state} endpoints={endpoints} requested={requested} templateImported={templateImported} draftRoute={privateRoute} logo={logo}
         help={{'purpose-objectives':help.purposeHelp,bylaws:help.bylawsHelp,chambers:help.chambersHelp,'voting-policy':children,review:help.reviewHelp}}
         finish={receipt => setState({ state: 'completed', receipt })} />;
     case 'claim':
@@ -128,8 +136,8 @@ export function FoundingSetup({ initial, endpoints, verification, requested, can
       screen = <><Lead title="Setup is temporarily unavailable">Retry to check whether your latest setup change was saved.</Lead>
         <div className="setup-actions"><Action href={setup}>Retry</Action><a href={signIn}>Sign in</a></div></>;
   }
-  return <><header className="setup-header"><a href="/setup" className="setup-brand"><img src={logo} alt="" />Teamseed</a><span>Setup</span></header>
-    <main id="main" className={`setup-main${wide ? '' : ' setup-compact'}`}>{screen}</main></>;
+  return <><header className={importing ? "setup-header xml-setup-header" : "setup-header"}><a href="/setup" className="setup-brand">{!importing && <img src={logo} alt="" />}Teamseed</a><span>Setup</span></header>
+    <main id="main" className={`setup-main${importing ? ' xml-setup-main' : wide ? '' : ' setup-compact'}`}>{screen}</main></>;
 }
 
 function SetupEntry({ verification, signInPath, help }: { verification: boolean; signInPath: string; help?: ReactNode }) {

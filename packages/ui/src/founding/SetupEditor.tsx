@@ -24,8 +24,8 @@ function allowed(requested: string | undefined, saved: SetupEditing) {
   return saved.nextStep;
 }
 
-export function SetupEditor({ initial, endpoints, requested, draftRoute, logo, help, finish }: { initial: SetupEditing; endpoints: SetupEndpoints;
-  requested?: string; draftRoute: DraftRoute; logo: string; help: Partial<Record<SetupStep, ReactNode>>; finish: (receipt: FoundingReceipt) => void }) {
+export function SetupEditor({ initial, endpoints, requested, templateImported, draftRoute, logo, help, finish }: { initial: SetupEditing; endpoints: SetupEndpoints;
+  requested?: string; templateImported?: boolean; draftRoute: DraftRoute; logo: string; help: Partial<Record<SetupStep, ReactNode>>; finish: (receipt: FoundingReceipt) => void }) {
   const [saved, setSaved] = useState(initial);
   const [route, setRoute] = useState(draftRoute);
   const [step, setStep] = useState<SetupStep>(() => draftRoute.view || draftRoute.handoff || draftRoute.configuration
@@ -106,7 +106,7 @@ export function SetupEditor({ initial, endpoints, requested, draftRoute, logo, h
           <button className="secondary" type="button" onClick={() => setStaleBase(undefined)}>Keep editing against latest</button>
         </div>
       </section>}
-      {step === 'purpose-objectives' && <Purpose {...common} />}
+      {step === 'purpose-objectives' && <Purpose {...common} templateImported={templateImported && !saved.draft.purposeAndObjectives} />}
       {step === 'bylaws' && <Bylaws {...common} {...{endpoints,route,visit}} />}
       {step === 'chambers' && <Chambers {...common} endpoints={endpoints} back={() => navigate('bylaws')} />}
       {step === 'voting-policy' && (route.view

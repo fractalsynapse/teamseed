@@ -5,11 +5,12 @@ import { operationMethod } from '../src/method.ts';
 
 test('every route uses a declared operation and MCP binds only eligible operations', () => {
   const { operations, routes, tools, resources } = loadContracts();
-  assert.equal(Object.keys(routes).length, 54);
-  assert.equal(operations.size, 162);
-  assert.equal(Object.keys(tools).length, 32);
-  assert.equal(Object.keys(resources).length, 6);
-  const humanOnly = ['listMembershipSubjects', 'getMembershipSubject', 'listDirectAdmissionOptions', 'recordDirectMembershipAdmission'];
+  assert.equal(Object.keys(routes).length, 56);
+  assert.equal(operations.size, 185);
+  assert.equal(Object.keys(tools).length, 33);
+  assert.equal(Object.keys(resources).length, 8);
+  const humanOnly = ['listMembershipSubjects', 'getMembershipSubject', 'listDirectAdmissionOptions', 'recordDirectMembershipAdmission',
+    'stageKnowledgeXmlImport', 'commitKnowledgeXmlImport', 'startKnowledgeXmlBackup', 'setKnowledgeXmlTemplatePublication'];
   for (const id of humanOnly) {
     assert.ok(operations.has(id));
     assert.ok(!Object.values(tools).some(tool => tool.operationId === id));

@@ -4,6 +4,7 @@ import type { LocalConfig } from '../../runtime/src/local-config.ts';
 import { localAccounts, sandboxTeamIds } from './local-accounts.ts';
 import type { Pool } from 'pg';
 import { accountMemberships } from './membership/memberships.ts';
+import { integrationsPaused } from '../../runtime/src/restoration.ts';
 import { effectiveAuthority } from './authority.ts';
 import { resolveSponsoredAgent, type GrantAuthority } from './agent-grants.ts';
 
@@ -24,6 +25,15 @@ export type Principal = {
   foundingCredential?: { issuer: string; clientId: string; subject: string };
   displayName?: string;
 };
+
+function knowledgeXmlReader(principal: Principal | null): Principal | null {
+  if (!principal) return principal;
+  const operator = principal.kind === 'human' && (principal.workspaceCapabilities ?? principal.capabilities).includes('authority:admin');
+  const capabilities = [...principal.capabilities];
+  if (operator) capabilities.push('knowledge:template_manage');
+  if (operator || capabilities.includes('knowledge:export') || capabilities.includes('knowledge:backup_read')) capabilities.push('knowledge:xml_read');
+  return { ...principal, capabilities };
+}
 
 export const employeeFixtureId = 'employee-author';
 
@@ -64,6 +74,14 @@ export function createSandboxPrincipals(config: LocalConfig, identity: LocalIden
     const audience = new URL(gateway === 'api' ? '/api/v1' : '/mcp', config.origin).href;
     const token = await identity.serviceToken(request.headers.get('authorization'), audience);
     if (!token) return null;
+    const backup = config.backupClients.find(row => row.enabled && row.clientId === token.client && row.subject === token.subject);
+    if (backup) {
+      if (gateway !== 'api') return null;
+      const capabilities = token.scopes.filter(scope => ['knowledge:backup_read', 'knowledge:backup_create'].includes(scope));
+      if (!capabilities.length) return null;
+      return { kind: 'agent', id: backup.id, workspaceId, teamIds: [], capabilities, workspaceCapabilities: capabilities };
+    }
+    if (await integrationsPaused(pool, workspaceId)) return null;
     if (token.scopes.includes('setup:draft:suggest')) {
       const agent = config.foundingDraftAgents.find(row => row.enabled && row.clientId === token.client && row.subject === token.subject);
       return agent ? { kind: 'integration', id: agent.id, workspaceId, teamIds: [], capabilities: ['setup:draft:suggest'],
@@ -87,7 +105,7 @@ export function createSandboxPrincipals(config: LocalConfig, identity: LocalIden
 
   return {
     async api(request: Request, exactReceipt?: { ballotId: string; receiptId: string }): Promise<Principal | null> {
-      if (request.headers.has('authorization')) return grantFor(request, 'api');
+      if (request.headers.has('authorization')) return knowledgeXmlReader(await grantFor(request, 'api'));
       const session = await sessions.resolve(request.headers.get('cookie'));
       const principal = session ? await resolveHuman(session.participantId) : null;
       if (!principal || !session) return null;
@@ -102,9 +120,14 @@ export function createSandboxPrincipals(config: LocalConfig, identity: LocalIden
           if (principal.workspaceCapabilities) principal.workspaceCapabilities = [...principal.workspaceCapabilities, 'ballots:cast'];
         }
       }
-      return { ...principal, csrfToken: session.csrfToken, sessionIdentityId: session.identityId, sessionDigest: session.sessionDigest };
+      return knowledgeXmlReader({ ...principal, csrfToken: session.csrfToken, sessionIdentityId: session.identityId, sessionDigest: session.sessionDigest });
     },
-    mcp: (request: Request) => grantFor(request, 'mcp'),
+    mcp: async (request: Request) => knowledgeXmlReader(await grantFor(request, 'mcp')),
+    async knowledgeXmlOwner(kind: 'human' | 'agent', id: string) {
+      if (kind === 'human') return resolveHuman(id);
+      const agent = await resolveSponsoredAgent(pool, workspaceId, 'teamseed-sponsored-api', new Date(), resolveHuman);
+      return agent?.id === id ? agent : null;
+    },
   };
 }
 

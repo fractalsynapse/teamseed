@@ -26,7 +26,7 @@ export function createBrowserSessions(pool: Pool, now: () => Date = () => new Da
       const identifier = randomBytes(32).toString('base64url');
       const { rowCount } = await pool.query(`INSERT INTO browser_sessions (identifier_digest, participant_id, expires_at, identity_id, oidc_logout_hint, authenticated_at)
         SELECT $1, $2, $3, $4, $5, $6 WHERE $4::text IS NULL OR EXISTS (
-          SELECT 1 FROM participant_identities WHERE id = $4 AND participant_id = $2 AND revoked_at IS NULL FOR UPDATE
+          SELECT 1 FROM participant_identities WHERE id = $4 AND participant_id = $2 AND revoked_at IS NULL AND NOT restore_detached FOR UPDATE
         )`, [digest(identifier), participantId, expiresAt, identity?.id ?? null, identity?.logoutHint ?? null, identity?.authenticatedAt ?? null]);
       if (!rowCount) throw new Error('The sign-in identity is unavailable.');
       return { identifier, csrfToken: csrfFor(identifier), expiresAt };
@@ -37,7 +37,7 @@ export function createBrowserSessions(pool: Pool, now: () => Date = () => new Da
         SET identifier_digest = $1, authenticated_at = $2, oidc_logout_hint = $3
         WHERE s.identifier_digest = $4 AND s.identity_id = $5 AND s.expires_at > $6
           AND EXISTS (SELECT 1 FROM participant_identities i WHERE i.id = s.identity_id AND i.participant_id = s.participant_id
-            AND i.issuer = $7 AND i.subject = $8 AND i.provider = 'teamseed' AND i.revoked_at IS NULL FOR SHARE)
+            AND i.issuer = $7 AND i.subject = $8 AND i.provider = 'teamseed' AND i.revoked_at IS NULL AND NOT i.restore_detached FOR SHARE)
         RETURNING s.expires_at`, [digest(identifier), authenticatedAt, logoutHint, sessionDigest, identityId, now(), issuer, subject]);
       return session ? { identifier, expiresAt: session.expires_at } : undefined;
     },

@@ -41,6 +41,7 @@ export function readLocalConfig(env: NodeJS.ProcessEnv = process.env) {
   const brokers = readBrokers(env.TEAMSEED_OIDC_BROKERS);
   return { origin, issuer, websiteLinks, brokers, knowledgeExportFilenamePrefix, identityOrigin, port, host: env.HOST ?? '127.0.0.1', externalReaderOrigin, initialOrganizationName,
     foundingDraftAgents: readAdmissionConnections(env.TEAMSEED_FOUNDING_DRAFT_AGENTS, 'Founding draft agents'),
+    backupClients: readAdmissionConnections(env.TEAMSEED_KNOWLEDGE_BACKUP_CLIENTS, 'Knowledge backup clients'),
     admissionConnections: readAdmissionConnections(env.TEAMSEED_ADMISSION_CONNECTIONS),
     demoWorkspaceId: env.TEAMSEED_DEMO_WORKSPACE_ID || undefined,
     preparedSandbox: env.TEAMSEED_PREPARED_SANDBOX === '1', retainedWorkspaceLayout: env.TEAMSEED_RETAINED_WORKSPACE_LAYOUT === '1' };
