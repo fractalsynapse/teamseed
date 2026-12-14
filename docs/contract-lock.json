@@ -1,11 +1,11 @@
 {
   "state": "locked",
   "version": "0.32.0-draft",
-  "approvedRevision": "0d1f391232866649573edbc2f2d39bf09aac1a0e",
-  "approval": "The maintainer explicitly approved this exact People & memberships follow-up contract revision.",
+  "approvedRevision": "08f735435f15983c9e6ec7e1d821f2ee4dd8e6bc",
+  "approval": "The maintainer explicitly approved this exact knowledge XML contract revision.",
   "files": {
-    "docs/sitemap.yaml": "a5a295a12507e63007aa6ada72572c28aa2225b5aedee541d65d94b7ea70cda8",
-    "docs/openapi.yaml": "0242869e81268e5e21fed296c88a836cf1657cac16a40a5274dca11f1f285a9e",
-    "docs/mcp.yaml": "5d0180c2173e6e17f2b70b659aeea1a0bac3a1c25da5ded3a6bc06c566963ac5"
+    "docs/sitemap.yaml": "fd0012f265f215bd3449623eda4e7bd355c7efe62bda169cf071b1905110e326",
+    "docs/openapi.yaml": "44175d315c69f0070c402e34cdbecc5a7a709f20c59dbd617643aaff346c9a50",
+    "docs/mcp.yaml": "939f3b0b379ef1d42243d2ed765d28fb0b8ab24c7d5ff1e15a51b0e22274f001"
   }
 }
