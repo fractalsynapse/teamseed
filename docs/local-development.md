@@ -117,6 +117,16 @@ TEAMSEED_FOUNDING_LONG_BYLAWS_FIXTURE=/absolute/path/to/bylaws-draft-2-exact.md 
   npm run audit -- founding-visual
 ```
 
+The completed founding receipt uses a separate retained Fractal Synapse fixture with the recorded Draft 4 bylaws and 21 links per chamber. Restore copies of the databases at their saved origins and run the six-reference gate as the recorded founder. The script changes only the disposable copy’s password and records the collapsed receipt, Customers with all articles collapsed, and Article II expanded under `.teamseed/visual/<audit-project>/founding-receipt/`.
+
+```sh
+TEAMSEED_AUDIT_RESTORE_DIR=/absolute/path/to/receipt-fixture \
+  TEAMSEED_AUDIT_PORT=4321 TEAMSEED_AUDIT_IDENTITY_PORT=18081 \
+  npm run audit -- founding-upgrade node tests/visual/founding-receipt.mts
+```
+
+Run the [voting policy reader checks](voting-policy-reader-review.md#strict-single-stack-checks) for the two retained Fractal Synapse consent states, the seeded weighted policy, and the Riverbend exact edition. Each profile compares the desktop and mobile capture with its approved PNG.
+
 Run the retained native Keycloak verification references separately with `npm run audit -- founding-provider-visual`. [Current setup scenarios](founding-setup-redesign-review.md#image-references)
 
 Rehearse a retained founding installation with `npm run audit -- founding-upgrade`. Set `TEAMSEED_AUDIT_RESTORE_DIR` to a backup directory with `teamseed.dump` and `keycloak.dump`, and set `TEAMSEED_FOUNDING_LONG_BYLAWS_FIXTURE` to the exact saved Markdown. Use the saved Teamseed and Keycloak origins by setting `TEAMSEED_AUDIT_PORT` and `TEAMSEED_AUDIT_IDENTITY_PORT`. The runner restores the dumps into disposable volumes, signs in with the cloned founder account, and checks the original draft ID and bytes before continuing into the bylaw editor.

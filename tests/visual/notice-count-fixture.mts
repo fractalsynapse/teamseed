@@ -10,6 +10,15 @@ export function markExistingRead(participant: string) {
 }
 
 export function showThreeUnread(participant: string, documentId: string, versionId: string) {
+  showUnreadPublications(participant, { documentId, versionId });
+}
+
+export function showTwoUnreadPublications(participant: string) {
+  showUnreadPublications(participant);
+}
+
+function showUnreadPublications(participant: string, extra?: { documentId: string; versionId: string }) {
+  const extraEdition = extra ? `, (3, '${extra.documentId}', '${extra.versionId}')` : '';
   sql(`BEGIN;
     ${markExistingRead(participant)}
     INSERT INTO work_events (id, workspace_id, event, target_kind, target_id, document_id, version_id,
@@ -18,8 +27,7 @@ export function showThreeUnread(participant: string, documentId: string, version
       'document', book.id, book.id, item.edition, 'governance-operator', 'published',
       'publication', book.title, '/work/knowledge/' || book.id, '${participant}', now()
     FROM (VALUES (1, 'doc_supplier_participation', 'ver_supplier_participation_1'),
-                  (2, 'doc_improve_supplier_participation', 'ver_improve_supplier_participation_1'),
-                  (3, '${documentId}', '${versionId}')) item(ord, doc, edition)
+                  (2, 'doc_improve_supplier_participation', 'ver_improve_supplier_participation_1')${extraEdition}) item(ord, doc, edition)
     JOIN governance_books book ON book.id=item.doc;
   COMMIT;`);
 }

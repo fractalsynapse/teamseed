@@ -7,7 +7,6 @@ import { sandboxMcpClient } from './live-clients.ts';
 import { csrfForRequest } from '../../packages/access/src/browser-sessions.ts';
 import { foundingDrafts, founder, setupDocuments, setupRatifications } from './founding-setup-fixture.mts';
 import { foundingCaptures } from '../visual/founding-captures.mts';
-import { sql } from '../visual/db.mts';
 
 const project = process.env.TEAMSEED_AUDIT_PROJECT;
 const origin = process.env.TEAMSEED_ACCEPTANCE_ORIGIN!;
@@ -49,6 +48,7 @@ test('founder records exact admissions and a connected service reports eligibili
     await expect(page.getByRole('heading', { name: 'Claim this installation' })).toBeVisible();
     await page.getByLabel('Setup credential').fill(stack('exec', '-T', 'app', 'node', 'scripts/setup-credential.ts'));
     await page.getByRole('button', { name: 'Claim and continue' }).click();
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await expect(page.getByLabel('Cooperative name')).toBeVisible();
     const claimed = await status(context.request.get(api + '/installation/setup'));
     const write = (path, data, method = 'POST', csrf = claimed.csrfToken) => context.request.fetch(api + path, {
@@ -84,20 +84,15 @@ test('founder records exact admissions and a connected service reports eligibili
     await expect(selected).toBeFocused();
     await expect(growers.getByLabel('Authorized role or body')).toHaveValue('Membership administrator');
     await page.getByRole('button', { name: 'Record founding setup' }).click();
-    await expect(page.getByRole('heading', { name: 'Your cooperative is ready' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Founding receipt' })).toBeVisible();
     const { receipt } = await status(context.request.get(api + '/installation/setup'));
     assert.deepEqual(receipt.chamberAdmissions.map(row => row.state), ['human_review', 'connection_required', 'unconfigured']);
     await expect(page.getByRole('link', { name: 'Invite a member' })).toBeVisible();
-    const currentTime = receipt.recordedAt;
-    try {
-      if (process.env.TEAMSEED_FOUNDING_ADMISSIONS) {
-        sql(`UPDATE installation_founding SET receipt=jsonb_set(receipt,'{recordedAt}',to_jsonb('2026-12-08T15:00:00.000Z'::text))`);
-        await page.reload();
-      }
-      await visuals.capture(page, 'admissions-receipt', 'founding administrator', 'Reopen the recorded receipt with three chamber states');
-    } finally {
-      if (process.env.TEAMSEED_FOUNDING_ADMISSIONS) sql(`UPDATE installation_founding SET receipt=jsonb_set(receipt,'{recordedAt}',to_jsonb('${currentTime}'::text))`);
-    }
+    const chamberRows = page.locator('.chambers .chamber');
+    await expect(chamberRows).toHaveCount(3);
+    await expect(chamberRows.filter({ hasText: 'Growers' })).toContainText('Human review');
+    await expect(chamberRows.filter({ hasText: 'Local shops' })).toContainText('Connection needed');
+    await expect(chamberRows.filter({ hasText: 'Admissions not set up' })).toHaveCount(1);
     const list = await status(context.request.get(api + '/admin/invitations/chambers'));
     assert.deepEqual(list.items.map(item => item.class), ['growers']);
     const growersSaved = await status(context.request.get(api + '/admin/chambers/chamber_growers'));

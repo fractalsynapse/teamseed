@@ -568,6 +568,8 @@ The website keeps the [corporate fallback](../../fractalsynapse-website/docs/des
 
 The [founding workflow](workflows.md#establish-the-cooperative-and-invite-members) starts with [bundled verification](#provider-required-action). The verified claim owner can save a draft, resume the first incomplete step, and record ratified founding editions. The receipt links to the two exact editions, [Membership administration](#admin-memberships), and [Work Home](#workspace).
 
+The [approved founding receipt redesign](founding-receipt-review.md) separates the governing records and keeps each chamber’s saved admissions status visible while its bylaw links are collapsed.
+
 The proposed [founding claim and setup help review](founding-claim-and-help-review.md) previews a verified founder claim and guidance for each setup step. The active references below apply to the approved workflow.
 
 The approved [founding redesign](founding-setup-redesign-review.md) defines the first incomplete step, stable section citations, and receipt for exact inputs. The Phase 3 editor, final admissions overlay, and earlier handoff and long-document images remain historical references for the earlier workflow. The provider verification and claim states retain their fixtures. [Earlier setup artwork](split-phase-3-review.md#mockup-review) · [Earlier admissions artwork](founding-chamber-admissions-review.md) · [Earlier handoff artwork](founding-draft-handoff-review.md) · [Earlier long-document artwork](founding-long-bylaws-review.md)
@@ -588,6 +590,7 @@ The approved [founding redesign](founding-setup-redesign-review.md) defines the 
 | [`POST /api/v1/installation/setup/draft-grants/{grantId}/revoke`](openapi.yaml#L620) · `revokeFoundingDraftGrant` | Browser only |
 | [`POST /api/v1/installation/setup/draft-grants/{grantId}/suggestions`](openapi.yaml#L651) · `submitFoundingDraftSuggestion` | [`teamseed_submit_founding_draft_suggestion`](mcp.yaml#L1278) |
 | [`POST /api/v1/installation/setup/complete`](openapi.yaml#L707) · `completeInstallationSetup` | Browser only |
+| [`GET /api/v1/documents/{documentId}/versions/{versionId}`](openapi.yaml#L1403) · `getDocumentVersion` for recorded Purpose Markdown and objective titles | [Existing exact-edition reader](#document-version) |
 
 **Sign-in and claim references**
 
@@ -629,6 +632,14 @@ The browser journey also follows a saved Chamber consent draft with all consent 
 The voting editor uses the shared contextual help dialog, opened from the question-mark button in the desktop and mobile voting references. The consent mode replaces relative weights and calculated shares with one consent control per participating chamber. **Approval counts** describes the base for the approval percentage. The help dialog works through the same votes under all three bases and explains abstentions and separately verified member approvals. Browser acceptance switches both methods, preserves unsaved settings when help closes, and checks the three percentages and the separate approval notice with sample votes.
 
 The same help control covers welcome, verification, credential claim, Purpose & objectives, Founding bylaws and import review, Chambers, Review, and the founding receipt. **Help: Record founding approvals** covers both evidence forms, gives examples of decision references, and distinguishes saving the evidence from recording the setup. Browser acceptance opens and closes help with the keyboard and the Close button, verifies the compact sheet and focus return, and confirms that unsaved Review dates and references stay in place.
+
+**Founding receipt** · [Approved fixture, viewports, and interaction details](founding-receipt-review.md)
+
+| State | Starting data and interaction | Desktop | Mobile |
+| --- | --- | --- | --- |
+| Receipt | Founding administrator, completed Fractal Synapse setup, all four chambers collapsed. Read the recorded Purpose Markdown, open an objective by its title, or go to the membership directory. | [Desktop](founding-receipt-refinements/receipt-desktop.png) | [Mobile](founding-receipt-refinements/receipt-mobile.png) |
+| Chamber open | Open Customers and find the six saved article titles in document order. Each starts collapsed. | [Desktop](founding-receipt-refinements/chamber-articles-desktop.png) | [Mobile](founding-receipt-refinements/chamber-articles-mobile.png) |
+| Article open | Open Article II within Customers and follow §2.3. Return to the same chamber, article, and reading position. | [Desktop](founding-receipt-refinements/article-expanded-desktop.png) | [Mobile](founding-receipt-refinements/article-expanded-mobile.png) |
 
 **Setup with reusable knowledge**
 
@@ -1226,7 +1237,9 @@ Exact citations, version comparisons, and approved public preview entry use this
 
 The reader distinguishes the edition in force from the first effective edition that replaced the one on screen. The historical v3 and current v4 Supplier onboarding references show **Updates** and **Changes** for that exact edition, its saved measure target, and its linked goal. The saved v5 candidate shows **Copy citation**, its own target, and its linked goal. The gate verifies the links and copies the candidate's exact citation at both widths.
 
-The policy reader states the inclusive thresholds and opens the full approved text. The comparison shows computed changes to the wording and structured targets. The gate checks the replacement date, all six affected sections, the exact adoption decision, and the option to select an earlier authorized base.
+The Supplier onboarding references use the shared XML Export menu. The historical, current, and candidate readers show Document editions help beside the citation. The comparison and sponsor fixtures preserve their authorized record links and use the same workspace header.
+
+The policy reader states the inclusive thresholds and opens the full approved text. The [voting policy reader](voting-policy-reader-review.md) separates the ordinary, chamber, and amendment rules. The comparison shows computed changes to the wording and structured targets. The gate checks the replacement date, all six affected sections, the exact adoption decision, and the option to select an earlier authorized base.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -1242,11 +1255,18 @@ The policy reader states the inclusive thresholds and opens the full approved te
 
 **Mockups**
 
-Fixture `/work/knowledge/doc_cooperative_voting_policy/versions/ver_cooperative_voting_policy_1`
+Seeded Fractal Synapse operator · `/work/knowledge/doc_cooperative_voting_policy/versions/ver_cooperative_voting_policy_1`
 
 | State | Desktop | Mobile |
 | --- | --- | --- |
-| Default | [Desktop](mockups/work/knowledge/doc_cooperative_voting_policy/versions/ver_cooperative_voting_policy_1/index.png) | [Mobile](mockups/work/knowledge/doc_cooperative_voting_policy/versions/ver_cooperative_voting_policy_1/mobile.png) |
+| Weighted policy · Four saved chamber shares | [Desktop](mockups/work/knowledge/doc_cooperative_voting_policy/versions/ver_cooperative_voting_policy_1/index.png) | [Mobile](mockups/work/knowledge/doc_cooperative_voting_policy/versions/ver_cooperative_voting_policy_1/mobile.png) |
+
+Retained Draft 4 Fractal Synapse founding administrator · exact approved policy linked from the private founding receipt. [Fixture and strict gate](voting-policy-reader-review.md#approved-visual-references)
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Founding consent · All disclosures closed | [Desktop](mockups/work/knowledge/founding-voting-policy/consent-desktop.png) | [Mobile](mockups/work/knowledge/founding-voting-policy/consent-mobile.png) |
+| Founding consent · Employee details, Bylaw amendments, and Full document open | [Desktop](mockups/work/knowledge/founding-voting-policy/details-desktop.png) | [Mobile](mockups/work/knowledge/founding-voting-policy/details-mobile.png) |
 
 Fixture `/work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboarding_3`
 

@@ -5,7 +5,7 @@ import EditionBody from './EditionBody.astro';
 import ProgressReports from './ProgressReports.astro';
 import ParticipationPriority from './ParticipationPriority.astro';
 import ProposedEdition from './ProposedEdition.astro';
-import VotingPolicySummary from './VotingPolicySummary.astro';
+import VotingPolicyReader from './VotingPolicyReader.astro';
 import GovernanceHelp from './GovernanceHelp.astro';
 import './book-actions.css';
 import type { PassageTarget } from './ArgumentComposer.tsx';
@@ -56,7 +56,7 @@ const editionStatus = edition.status === 'in_force' ? `Version ${edition.number}
 const subject = candidateReader ? `Candidate v${edition.number}` : reportType === 'goal' && parent ? parent.title :
   editionStatus;
 const policyContext = genericWorkspace ? `Exact edition · v${edition.number}` : `${organizationName} · Approved version ${edition.number}`;
-const context = effectivePolicy ? policyContext : `${label} · ${subject}`;
+const context = effectivePolicy ? (date ? `${policyContext} · Effective ${date}` : policyContext) : `${label} · ${subject}`;
 const policySandboxPath = canReadPolicyAdmin && capabilities?.includes('policies:evaluate')
   ? `${sitePath('admin-policies')}${genericWorkspace ? '?test=1' : '#sample-electorate'}` : undefined;
 const exportStrategy = exact && reportType === 'strategy' && edition.status === 'in_force' && capabilities?.includes('knowledge:export')
@@ -78,16 +78,11 @@ const exportStrategy = exact && reportType === 'strategy' && edition.status === 
     </div>}
   </header>
   {effectivePolicy ? <>
-    <VotingPolicySummary title={`${edition.title} · v${edition.number}`} rules={effectivePolicy} chamberLabels={edition.votingChamberLabels} inForce editorial
-      stateLabel={`${organizationName}’s single voting policy applies to every new ballot.`}
+    <VotingPolicyReader {edition}
       amendmentPath={capabilities?.includes('knowledge:draft') ? sitePath('document-revision', { documentId: edition.documentId }) : undefined}
-      sandboxPath={policySandboxPath} />
-    <details class="book-surface goal-text">
-      <summary>Full document</summary>
-      <CopyCitation citation={edition.citationUri} client:load />
-      <EditionBody edition={edition} {passageTargets} omitVotingRules />
-      <a href={`${sitePath('document', { documentId: edition.documentId })}?tab=versions`}>Version history</a>
-    </details>
+      sandboxPath={policySandboxPath}>
+      <EditionBody {edition} {passageTargets} omitVotingRules omitSingleSectionContents />
+    </VotingPolicyReader>
   </> : <>
   {(!candidateReader || showUpdates) && <nav class="book-actions book-actions-editorial" aria-label="Edition view">
     {showUpdates ? <a href={documentPath}>{documentLabel}</a> : <span aria-current="page">{documentLabel}</span>}

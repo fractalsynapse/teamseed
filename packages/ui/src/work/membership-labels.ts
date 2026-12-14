@@ -1,9 +1,11 @@
 export const classNames = { employee: 'Employee', customer: 'Customer', supplier: 'Supplier', investor: 'Investor' };
+const generatedChamberKey = /^ch_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function chamberLabel(key: string, recorded?: string | null, full = false) {
   const legacy = Object.hasOwn(classNames, key) ? classNames[key as keyof typeof classNames] : undefined;
-  if (recorded && recorded !== `${legacy} chamber`) return recorded;
+  if (recorded && recorded !== `${legacy} chamber` && !generatedChamberKey.test(recorded)) return recorded;
   if (legacy) return full ? `${legacy} chamber` : legacy;
+  if (generatedChamberKey.test(key)) return 'Unnamed chamber';
   return key.replace(/[-_]+/g, ' ');
 }
 export const membershipStates = { pending: 'Pending admission', active: 'Active', declined: 'Declined', revoked: 'Revoked' };

@@ -42,7 +42,11 @@ export const plan: Record<string, string[][]> = {
   ],
   'agent-grants': [scenario('agent-grants', 'verified')],
   'knowledge': [scenario('knowledge', 'catalog'), scenario('knowledge', 'exports')],
-  'document-version': [scenario('document-version'), isolated(scenario('draft-proposal-handoff', 'document-version'))],
+  'document-version': [
+    ['env', 'TEAMSEED_POLICY_READER_GATE=1', ...browser('voting-policy.spec.ts', '--grep', 'an operator reads the local policy edition')],
+    scenario('document-version'),
+    isolated(scenario('draft-proposal-handoff', 'document-version')),
+  ],
   'document-revision': [scenario('document-revision'), scenario('policy-editor-parity'), isolated(scenario('draft-proposal-handoff', 'document-revision'))],
   'proposal': [
     scenario('proposal', 'verified', 'main'), scenario('proposal', 'verified', 'moderation'), scenario('proposal', 'verified', 'updated'),

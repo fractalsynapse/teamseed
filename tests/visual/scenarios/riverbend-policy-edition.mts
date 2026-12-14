@@ -1,7 +1,6 @@
-import { readFile } from 'node:fs/promises';
 import { expect } from '@playwright/test';
 import { completeNeutralSignIn, enterNeutralProvider, provisionNeutralOperator, provisionNeutralParticipant } from '../../acceptance/neutral-fixture.ts';
-import { readCatalog } from '../catalog.mts';
+import { isRiverbendPolicyReference, readCatalog } from '../catalog.mts';
 import { sql } from '../db.mts';
 import { evaluatePage, writeReport } from '../report.mts';
 import { visualEnvironment } from '../session.mts';
@@ -45,7 +44,7 @@ const rows = await verify({ slug, variant: 'riverbend-policy-edition', desktopCo
         expect(await response.json()).toMatchObject({ id: versionId, number: 2, citationUri: citation,
           votingChamberLabels: labels, votingRules: rules });
         await expect(page.getByRole('heading', { name: 'Cooperative voting policy', level: 1 })).toBeVisible();
-        await expect(page.getByText('Exact edition · v2', { exact: true })).toBeVisible();
+        await expect(page.getByText(/^Exact edition · v2 · Effective /)).toBeVisible();
         await expect(page.getByText('Delivery partners', { exact: true })).toBeVisible();
         await expect(page.getByText(renamedChamber, { exact: true })).toHaveCount(0);
         await expect(page.getByRole('link', { name: '← Knowledge', exact: true })).toHaveAttribute('href', '/work/knowledge');
@@ -79,8 +78,7 @@ const rows = await verify({ slug, variant: 'riverbend-policy-edition', desktopCo
 });
 
 const entry = (await readCatalog()).find(item => item.id === slug);
-const screens = entry.screens.filter(({ file }) => file.startsWith(folder + '/'));
-const exceptions = JSON.parse(await readFile('tests/visual/exceptions.json', 'utf8'));
-const report = evaluatePage({ ...entry, screens }, rows, true, exceptions);
+const screens = entry.screens.filter(isRiverbendPolicyReference);
+const report = evaluatePage({ ...entry, screens }, rows, true, []);
 await writeReport([report]);
 if (!report.closes) process.exitCode = 1;

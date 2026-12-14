@@ -32,7 +32,7 @@ const restoreMode = receipt ? new URL(receipt.continuationPath, Astro.url).searc
 const reply = await fetchOperation(Astro.request, 'getInstallationSetup').catch(() => null);
 const initial = reply?.ok ? await reply.json() as SetupState : null;
 const invitations = initial?.state === 'completed' ? await fetchOperation(Astro.request, 'listInvitationChambers').catch(() => null) : null;
-const membershipDirectory = invitations?.ok || initial?.state === 'editing' ? sitePath('admin-memberships') : undefined;
+const membershipDirectory = invitations?.ok ? sitePath('admin-memberships') : undefined;
 const canInvite = Boolean(invitations?.ok && (await invitations.json()).items.length);
 const xmlImport = { stage: apiEndpoint('stageKnowledgeXmlImport'), preview: apiEndpoint('getKnowledgeXmlImport'), commit: apiEndpoint('commitKnowledgeXmlImport'), receipt: apiEndpoint('getKnowledgeXmlImportReceipt') };
 const endpoints = { state: apiEndpoint('getInstallationSetup'), history: apiEndpoint('listFoundingDocumentDrafts'),
@@ -40,7 +40,8 @@ const endpoints = { state: apiEndpoint('getInstallationSetup'), history: apiEndp
   handoff: apiEndpoint('getFoundingDraftHandoff'), authorize: apiEndpoint('createFoundingDraftGrant'), revoke: apiEndpoint('revokeFoundingDraftGrant'),
   suggest: apiEndpoint('submitFoundingDraftSuggestion'), mcp: mcpPath, claim: apiEndpoint('claimInstallationSetup'), save: apiEndpoint('saveInstallationSetup'),
   complete: apiEndpoint('completeInstallationSetup'), importBook: apiEndpoint('previewFoundingBylawsImport'),
-  configuration: apiEndpoint('getFoundingVotingConfiguration'), evaluate: apiEndpoint('evaluateFoundingVotingConfiguration') };
+  configuration: apiEndpoint('getFoundingVotingConfiguration'), evaluate: apiEndpoint('evaluateFoundingVotingConfiguration'),
+  edition: apiEndpoint('getDocumentVersion') };
 ---
 <PageFrame title="Set up Teamseed">
   {showRestore ? <>

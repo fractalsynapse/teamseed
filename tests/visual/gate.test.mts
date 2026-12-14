@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import sharp from 'sharp';
-import { isFoundingReference, isFoundingRedesignReference, isProjectReference, isPeopleMembershipReference, readCatalog } from './catalog.mts';
+import { isFoundingReference, isFoundingReceiptReference, isFoundingRedesignReference, isProjectReference, isPeopleMembershipReference, readCatalog } from './catalog.mts';
 import { compareImages } from './images.mts';
 import { commandsFor, fixtureParent, pagesFor } from './plan.mts';
 import { evaluatePage, type CaptureEvidence, type VisualException } from './report.mts';
@@ -27,6 +27,15 @@ test('the redesigned founding setup indexes all approved states in both viewport
   const page = (await readCatalog()).find(({ id }) => id === 'founding-setup')!;
   const references = page.screens.filter(isFoundingRedesignReference);
   assert.equal(references.length, 28);
+  for (const screens of Map.groupBy(references, screen => screen.state).values()) {
+    assert.deepEqual(screens.map(screen => screen.viewport), ['Desktop', 'Mobile']);
+  }
+});
+
+test('the completed founding receipt indexes three states at both widths', async () => {
+  const page = (await readCatalog()).find(({ id }) => id === 'founding-setup')!;
+  const references = page.screens.filter(isFoundingReceiptReference);
+  assert.equal(references.length, 6);
   for (const screens of Map.groupBy(references, screen => screen.state).values()) {
     assert.deepEqual(screens.map(screen => screen.viewport), ['Desktop', 'Mobile']);
   }

@@ -65,6 +65,7 @@ test('founder uses private long-draft history, MCP clause suggestions and exact 
     await provider.signIntoProvider(page, operator);
     await page.getByLabel('Setup credential').fill(stack('exec', '-T', 'app', 'node', 'scripts/setup-credential.ts'));
     await page.getByRole('button', { name: 'Claim and continue' }).click();
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await expect(page.getByLabel('Cooperative name')).toBeVisible();
     let saved = await read<SetupEditing>();
     const write = <T>(route: string, input?: object, code = 200, method = 'POST', key = randomUUID()) =>
@@ -236,7 +237,7 @@ test('founder uses private long-draft history, MCP clause suggestions and exact 
     await expect(attestation).toBeEnabled();
     await attestation.check();
     await page.getByRole('button', { name: 'Record founding setup' }).click();
-    await expect(page.getByRole('heading', { name: 'Your cooperative is ready' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Founding receipt' })).toBeVisible();
     const receipt = (await read<any>()).receipt;
     assert.equal(receipt.bylaws.editionNumber, 1);
     assert.equal(receipt.bylaws.sourceDraftNumber, 7);

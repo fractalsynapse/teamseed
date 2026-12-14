@@ -9,9 +9,10 @@ import type { Grant, Snapshot, SuggestionReceipt } from '../../packages/founding
 import { sectionText } from '../../packages/founding/src/section-layout.ts';
 import { foundingCaptures } from '../visual/founding-captures.mts';
 import { foundingAuditStack as stack, provisionFoundingService } from './founding-test-identity.mts';
-import { founder } from './founding-setup-fixture.mts';
+import { founder, fractalSynapseCharter } from './founding-setup-fixture.mts';
 import { sandboxMcpClient } from './live-clients.ts';
 import { configureAmendmentRule, verifyAmendmentWorkflow } from './founding-bylaw-amendments.mts';
+import { verifyFoundingReceipt } from './founding-receipt.mts';
 import { verifyFoundingSession } from './founding-session.mts';
 import { recordFoundingThroughReview, resolveFoundingNotes, saveFoundingEvidence } from './founding-review.mts';
 const origin = process.env.TEAMSEED_ACCEPTANCE_ORIGIN;
@@ -27,18 +28,6 @@ async function result<T>(request: Promise<APIResponse>, status = 200) {
   const body = await response.text();
   assert.equal(response.status(), status, body.slice(0, 650));
   return JSON.parse(body) as T;
-}
-function charter(body: string) {
-  const lines = body.split('\n');
-  const mission = lines.find(line => line.startsWith('> Fractal Synapse'));
-  assert.ok(mission);
-  const titles = ['Individual ownership', 'Environment and communities', 'Accessible AI'];
-  const objectiveLines = lines.filter(line => /^[123]\. /.test(line)).slice(0, 3);
-  assert.equal(objectiveLines.length, 3);
-  return { bodyMarkdown: mission.slice(2), objectives: titles.map((title, index) => ({
-    id: 'founding_objective_' + (index + 1), title,
-    bodyMarkdown: objectiveLines[index].replace(/^\d+\. /, ''),
-  })) };
 }
 test('founder works through the redesigned setup with the preserved bylaws', {
   skip: !process.env.TEAMSEED_AUDIT_PROJECT || !origin || !fixturePath, timeout: 215_000,
@@ -78,7 +67,6 @@ test('founder works through the redesigned setup with the preserved bylaws', {
     }
     const captureEntry = (state: string, role: string, interaction: string) =>
       entryVisuals.capture(page,state,role,interaction,{path:new URL(page.url()).pathname + new URL(page.url()).search});
-
     await page.goto(origin + '/setup');
     await captureEntry('welcome','visitor','Find help beside Set up Teamseed');
     await checkHelp('Get started with Teamseed','Start with a sentence');
@@ -104,6 +92,8 @@ test('founder works through the redesigned setup with the preserved bylaws', {
     await captureEntry('claim-expired','verified bundled account','Find help after a rejected setup credential');
     await page.getByLabel('Setup credential').fill(credential);
     await button('Claim and continue').click();
+    await expect(page.getByRole('radio', { name: /^Start from scratch/ })).toBeChecked();
+    await button('Continue').click();
     await expect(heading('Purpose & objectives')).toBeVisible();
     let saved = await read<SetupEditing>();
     const write = <T>(route: string, data: object, status=200, method='POST', key=randomUUID()) =>
@@ -112,13 +102,12 @@ test('founder works through the redesigned setup with the preserved bylaws', {
     async function save(draft: SetupEditing['draft'], extra: object = {}) {
       saved = await write<SetupEditing>('/draft',{expectedRevision:saved.revision,draft,...extra},200,'PUT');
     }
-
     await page.getByLabel('Cooperative name').fill(organizationName);
     await page.getByRole('textbox',{name:'Purpose wording',exact:true}).fill('The cooperative supplies shared infrastructure.');
     await button('Save and continue').click();
     await expect(heading('Founding bylaws')).toBeVisible();
     saved = await read<SetupEditing>();
-    const purposeAndObjectives = charter(original);
+    const purposeAndObjectives = fractalSynapseCharter(original);
     await save({...saved.draft,purposeAndObjectives});
     await open('purpose-objectives');
     await expect(page.getByRole('textbox',{name:'Individual ownership wording',exact:true})).toBeVisible();
@@ -476,14 +465,15 @@ test('founder works through the redesigned setup with the preserved bylaws', {
     await write('/complete',{...completion,bylawsDraftId:draft2},409);
     const recorded = await recordFoundingThroughReview(page);
     const key = (await recorded.request().allHeaders())['idempotency-key'];
-    const receipt = await recorded.json() as FoundingReceipt;
+    await expect(page).toHaveURL(origin + '/setup');
+    const { receipt } = await read<{ receipt: FoundingReceipt }>();
     assert.equal(receipt.recordedInputs?.configurationId,finalConfiguration.id);
     assert.equal(receipt.recordedInputs?.objectives.length,3);
     assert.equal(receipt.recordedInputs?.chambers.length,4);
     assert.deepEqual(await write<FoundingReceipt>('/complete',completion,200,'POST',key),receipt);
-    await page.goto(origin + '/setup');
-    await expect(heading('Your cooperative is ready')).toBeVisible();
+    await expect(heading('Founding receipt')).toBeVisible();
     await checkHelp('Use the founding receipt','preserves the founding inputs');
+    await verifyFoundingReceipt(page, receipt, await read<Snapshot>(bylawDrafts + '/' + finalBylaws));
     if (process.env.TEAMSEED_FOUNDING_AMENDMENTS) await verifyAmendmentWorkflow(browser, context, page, receipt, provider);
     passed = true;
   } catch (error) {

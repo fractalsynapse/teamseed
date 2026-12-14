@@ -142,6 +142,7 @@ test('fresh installation verifies a founder, secures the draft, and records the 
     const fixture = foundingDrafts[process.env.TEAMSEED_FOUNDING_VOTING_MODEL ?? 'weighted'];
     const draft = setupDocuments(fixture);
     await owner.page.reload();
+    await owner.page.getByRole('button', { name: 'Continue', exact: true }).click();
     await owner.page.getByLabel('Cooperative name').fill(draft.organizationName);
     await owner.page.getByRole('heading', { level: 1 }).click();
     await visuals.capture(owner.page, 'organization', 'setup owner', 'Enter an organization name without saving');
@@ -234,18 +235,8 @@ test('fresh installation verifies a founder, secures the draft, and records the 
     await expect(anonymousPage.getByRole('heading', { name: 'Teamseed is already set up' })).toBeVisible();
     await visuals.capture(anonymousPage, 'configured', 'visitor', 'Reopen setup after the founding actor completes the installation');
     await owner.page.goto(`${origin}/setup`);
-    await expect(owner.page.getByRole('heading', { name: 'Your cooperative is ready' })).toBeVisible();
+    await expect(owner.page.getByRole('heading', { name: 'Founding receipt' })).toBeVisible();
     await expect(owner.page.getByRole('link', { name: 'Invite a member' })).toHaveAttribute('href', receipt.invitationPath);
-    if (process.env.TEAMSEED_FOUNDING_VISUAL) {
-      const setReceiptTime = value => sql(`UPDATE installation_founding
-        SET receipt = jsonb_set(receipt, '{recordedAt}', to_jsonb('${new Date(value).toISOString()}'::text));`);
-      setReceiptTime('2026-12-08T15:00:00Z');
-      try {
-        await owner.page.reload();
-        await visuals.capture(owner.page, 'completed', 'founding administrator',
-          'Reopen the saved receipt with the reference instant in the verified ordinary session');
-      } finally { setReceiptTime(receipt.recordedAt); }
-    }
     for (const record of [receipt.bylaws, receipt.policy]) {
       const page = await owner.context.newPage();
       await page.goto(new URL(record.path, origin).href);
