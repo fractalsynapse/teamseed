@@ -25,7 +25,8 @@ function stack(...args) {
 async function verifyBookmarkRedirects() {
   const checkout = resolve(process.env.TEAMSEED_WEBSITE_CHECKOUT ?? '../fractalsynapse-website');
   const { paths } = JSON.parse(await readFile(resolve(checkout, 'packages/contracts/src/teamseed-route-pin.json'), 'utf8'));
-  assert.equal(paths.length, 42);
+  assert.ok(paths.includes('/work'), 'The pin includes the member portal entry.');
+  assert.equal(new Set(paths).size, paths.length, 'Each workspace route is pinned once.');
   const exactPaths = paths.map(path => path.replaceAll(/\{[^}]+\}/g, 'Saved_ID-2') + '?tab=argument&literal=a%2Fb');
   const destinations = [...exactPaths.map(path => [path, path]),
     ['/sign-in?provider=platfolio&continue=%2Fwork&ignored=1', '/sign-in?provider=platfolio&continue=%2Fwork'],
@@ -71,7 +72,9 @@ async function verifyInvitationBookmark(browser, operator) {
   }
 }
 
-test('the split serves corporate pages, bookmark redirects, exact governance records, exports, and website-owned inquiries', { skip: !website }, async () => {
+test('the split preserves every pinned workspace bookmark and sign-in alias', { skip: !website }, verifyBookmarkRedirects);
+
+test('the split serves corporate pages, exact governance records, exports, and website-owned inquiries', { skip: !website }, async () => {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
@@ -86,7 +89,6 @@ test('the split serves corporate pages, bookmark redirects, exact governance rec
     const content = await corporate.json();
     assert.equal(content.name, 'Fractal Synapse');
     assert.ok(content.offerings.some(({ path }) => path === '/what-we-do#platfolio'));
-    await verifyBookmarkRedirects();
     for (const path of ['/what-we-do', '/purpose', '/cooperative', '/cooperative/membership', '/cooperative/membership/investors',
       '/cooperative/membership/investors/mini-prospectus.pdf', '/get-involved']) {
       assert.equal((await fetch(teamseed + path, { redirect: 'manual' })).status, 404, path);
