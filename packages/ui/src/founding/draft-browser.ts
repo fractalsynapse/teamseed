@@ -2,7 +2,8 @@ import { expandPath } from '../../../contracts/src/path.ts';
 import type { DraftKind } from '../../../founding/src/draft-model.ts';
 
 export type SetupEndpoints = { state: string; claim: string; save: string; complete: string; history: string; exact: string; comparison: string;
-  handoff: string; authorize: string; revoke: string; suggest: string; mcp: string; importBook: string; configuration: string; evaluate: string };
+  handoff: string; authorize: string; revoke: string; suggest: string; mcp: string; importBook: string; configuration: string; evaluate: string;
+  edition: string };
 export type DraftRoute = { step?: 'bylaws' | 'voting-policy'; view?: 'history' | 'read' | 'changes'; document?: DraftKind;
   draft?: string; from?: string; to?: string; handoff?: string; section?: string; configuration?: string };
 export const foundingDocumentsPath = '/setup?step=bylaws';

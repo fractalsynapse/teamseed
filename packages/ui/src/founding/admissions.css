@@ -7,13 +7,9 @@
 .admission-badge.ready { background: var(--positive-tint); }
 .admission-badge.waiting { background: var(--attention-tint); }
 .admission-hint { color: var(--secondary); }
-.receipt-admissions dl { display: grid; gap: 12px; }
-.receipt-admissions dl div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; justify-content: space-between; }
-.receipt-admissions dd { margin: 0; }
 .admission-fields .setup-inset { overflow-wrap: anywhere; }
 @media (max-width: 760px) { .admission-fields { grid-template-columns: minmax(0, 1fr); } }
 
-.receipt-admissions dt { color: var(--secondary); font-size: 13px; font-weight: 650; }
 .admission-reader { --heading-font: system-ui, sans-serif; }
 .admission-reader-close {
   display: inline-flex; align-items: center; justify-content: center;

@@ -14,7 +14,7 @@ if (requested.includes('--inventory')) {
   console.log(JSON.stringify(catalog, null, 2));
 } else {
   if (requested.includes('founding-setup')) {
-    throw new Error('Run the founding references with npm run audit -- founding-visual on an unclaimed installation.');
+    throw new Error('Run founding-visual on an unclaimed installation and the retained receipt scenario separately. See docs/local-development.md.');
   }
   if (requested.includes('public-fallback')) {
     throw new Error('Run tests/visual/phase-6-fallback.mts under both neutral-visual and phase-4-website for the two approved Teamseed profiles.');
@@ -44,7 +44,7 @@ if (requested.includes('--inventory')) {
   const results = pages.map((page) => evaluatePage(page, [], false, exceptions, false));
   await writeReport(results);
   console.log(`Visual acceptance report: ${root}/report.md`);
-  console.log('Run npm run audit -- founding-visual separately for the first-run references.');
+  console.log('Use the first-run and retained receipt audits in docs/local-development.md for founding setup.');
   console.log('Run npm run audit -- neutral-visual node tests/visual/project-integration.mts for project integration.');
   console.log('Run npm run audit -- founding node --test tests/acceptance/people-memberships.test.mts for People & memberships.');
   console.log('Use the separate website and Teamseed fallback profile runs for their approved references.');

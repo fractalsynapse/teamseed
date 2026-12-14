@@ -568,6 +568,8 @@ The website keeps the [corporate fallback](../../fractalsynapse-website/docs/des
 
 The [founding workflow](workflows.md#establish-the-cooperative-and-invite-members) starts with [bundled verification](#provider-required-action). The verified claim owner can save a draft, resume the first incomplete step, and record ratified founding editions. The receipt links to the two exact editions, [Membership administration](#admin-memberships), and [Work Home](#workspace).
 
+The [approved founding receipt redesign](founding-receipt-review.md) separates the governing records and keeps each chamber’s saved admissions status visible while its bylaw links are collapsed.
+
 The proposed [founding claim and setup help review](founding-claim-and-help-review.md) previews a verified founder claim and guidance for each setup step. The active references below apply to the approved workflow.
 
 The approved [founding redesign](founding-setup-redesign-review.md) defines the first incomplete step, stable section citations, and receipt for exact inputs. The Phase 3 editor, final admissions overlay, and earlier handoff and long-document images remain historical references for the earlier workflow. The provider verification and claim states retain their fixtures. [Earlier setup artwork](split-phase-3-review.md#mockup-review) · [Earlier admissions artwork](founding-chamber-admissions-review.md) · [Earlier handoff artwork](founding-draft-handoff-review.md) · [Earlier long-document artwork](founding-long-bylaws-review.md)
@@ -588,6 +590,7 @@ The approved [founding redesign](founding-setup-redesign-review.md) defines the 
 | [`POST /api/v1/installation/setup/draft-grants/{grantId}/revoke`](openapi.yaml#L620) · `revokeFoundingDraftGrant` | Browser only |
 | [`POST /api/v1/installation/setup/draft-grants/{grantId}/suggestions`](openapi.yaml#L651) · `submitFoundingDraftSuggestion` | [`teamseed_submit_founding_draft_suggestion`](mcp.yaml#L1278) |
 | [`POST /api/v1/installation/setup/complete`](openapi.yaml#L707) · `completeInstallationSetup` | Browser only |
+| [`GET /api/v1/documents/{documentId}/versions/{versionId}`](openapi.yaml#L1403) · `getDocumentVersion` for recorded Purpose Markdown and objective titles | [Existing exact-edition reader](#document-version) |
 
 **Sign-in and claim references**
 
@@ -629,6 +632,14 @@ The browser journey also follows a saved Chamber consent draft with all consent 
 The voting editor uses the shared contextual help dialog, opened from the question-mark button in the desktop and mobile voting references. The consent mode replaces relative weights and calculated shares with one consent control per participating chamber. **Approval counts** describes the base for the approval percentage. The help dialog works through the same votes under all three bases and explains abstentions and separately verified member approvals. Browser acceptance switches both methods, preserves unsaved settings when help closes, and checks the three percentages and the separate approval notice with sample votes.
 
 The same help control covers welcome, verification, credential claim, Purpose & objectives, Founding bylaws and import review, Chambers, Review, and the founding receipt. **Help: Record founding approvals** covers both evidence forms, gives examples of decision references, and distinguishes saving the evidence from recording the setup. Browser acceptance opens and closes help with the keyboard and the Close button, verifies the compact sheet and focus return, and confirms that unsaved Review dates and references stay in place.
+
+**Founding receipt** · [Approved fixture, viewports, and interaction details](founding-receipt-review.md)
+
+| State | Starting data and interaction | Desktop | Mobile |
+| --- | --- | --- | --- |
+| Receipt | Founding administrator, completed Fractal Synapse setup, all four chambers collapsed. Read the recorded Purpose Markdown, open an objective by its title, or go to the membership directory. | [Desktop](founding-receipt-refinements/receipt-desktop.png) | [Mobile](founding-receipt-refinements/receipt-mobile.png) |
+| Chamber open | Open Customers and find the six saved article titles in document order. Each starts collapsed. | [Desktop](founding-receipt-refinements/chamber-articles-desktop.png) | [Mobile](founding-receipt-refinements/chamber-articles-mobile.png) |
+| Article open | Open Article II within Customers and follow §2.3. Return to the same chamber, article, and reading position. | [Desktop](founding-receipt-refinements/article-expanded-desktop.png) | [Mobile](founding-receipt-refinements/article-expanded-mobile.png) |
 
 **Setup with reusable knowledge**
 

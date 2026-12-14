@@ -37,7 +37,7 @@ if { [ "$mode" = founding-visual ] || { [ "$mode" = founding ] && [ "$#" = 1 ]; 
 fi
 if [ "$mode" = founding-upgrade ]; then
   : "${TEAMSEED_AUDIT_RESTORE_DIR:?Select the retained installation backup}"
-  : "${TEAMSEED_FOUNDING_LONG_BYLAWS_FIXTURE:?Select the exact founding bylaws backup}"
+  if [ "$#" = 1 ]; then : "${TEAMSEED_FOUNDING_LONG_BYLAWS_FIXTURE:?Select the exact founding bylaws backup}"; fi
   for database in teamseed keycloak; do test -s "$TEAMSEED_AUDIT_RESTORE_DIR/$database.dump"; done
 fi
 
@@ -229,7 +229,8 @@ case "$mode" in
       stack exec -T postgres pg_restore --exit-on-error --clean --if-exists -U postgres -d "$database" < "$TEAMSEED_AUDIT_RESTORE_DIR/$database.dump"
     done
     stack up --wait --wait-timeout 150
-    node --test tests/acceptance/founding-upgrade.test.mts
+    shift
+    if [ "$#" -gt 0 ]; then "$@"; else node --test tests/acceptance/founding-upgrade.test.mts; fi
     ;;
   historical-xml)
     historical_dir=$(mktemp -d)

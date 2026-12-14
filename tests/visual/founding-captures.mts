@@ -1,13 +1,13 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { expect } from '@playwright/test';
-import { isChamberAdmissionReference, isFoundingRedesignReference, isFoundingReference, isFoundingLongDraftReference, isFoundingHandoffReference, readCatalog } from './catalog.mts';
+import { isChamberAdmissionReference, isFoundingReceiptReference, isFoundingRedesignReference, isFoundingReference, isFoundingLongDraftReference, isFoundingHandoffReference, readCatalog } from './catalog.mts';
 import { compareImages } from './images.mts';
 import { evaluatePage } from './report.mts';
 import { visualEnvironment } from './session.mts';
 
 const pageIds = ['founding-setup', 'provider-required-action', 'proposal-review'];
-const visibleState = file => basename(file, '.png').replace(/-mobile$/, '');
+const visibleState = file => basename(file, '.png').replace(/-(?:desktop|mobile)$/, '');
 
 export async function foundingCaptures(id, family = 'phase-3', states?: readonly string[]) {
   const choices = {
@@ -15,6 +15,7 @@ export async function foundingCaptures(id, family = 'phase-3', states?: readonly
     admissions: [process.env.TEAMSEED_FOUNDING_ADMISSIONS, isChamberAdmissionReference, 'riverbend-chamber-admissions'],
     'long-drafts': [process.env.TEAMSEED_FOUNDING_DRAFT_VISUAL, isFoundingLongDraftReference, 'fractal-synapse-founding-long-drafts'],
     'agent-handoff': [process.env.TEAMSEED_FOUNDING_HANDOFF_VISUAL, isFoundingHandoffReference, 'riverbend-founding-handoff'],
+    receipt: [process.env.TEAMSEED_FOUNDING_RECEIPT_VISUAL, isFoundingReceiptReference, 'fractal-synapse-founding-receipt'],
     redesign: [process.env.TEAMSEED_FOUNDING_REDESIGN_VISUAL, isFoundingRedesignReference, 'fractal-synapse-founding-redesign'],
   };
   const [mode, filter, fixture] = choices[family];
@@ -24,7 +25,7 @@ export async function foundingCaptures(id, family = 'phase-3', states?: readonly
   const page = catalog.find(entry => entry.id === id);
   const expected = { ...page, screens: page.screens.filter(screen => filter(screen) && (!states || states.includes(visibleState(screen.file)))) };
   const exceptions = JSON.parse(await readFile('tests/visual/exceptions.json', 'utf8'));
-  const root = join(visualEnvironment().root, family === 'redesign' ? 'founding-redesign' : 'founding', id);
+  const root = join(visualEnvironment().root, family === 'receipt' ? 'founding-receipt' : family === 'redesign' ? 'founding-redesign' : 'founding', id);
   await mkdir(root, { recursive: true });
   const rows = [];
   return {

@@ -1,9 +1,8 @@
 import { KnowledgeImport, type KnowledgeImportEndpoints } from './KnowledgeImport.tsx';
 import { useState, type FormEvent, type ReactNode } from 'react';
-import type { FoundingEdition, FoundingReceipt, SetupEditing, SetupState } from '../../../founding/src/model.ts';
-import { membershipDeadline } from '../work/membership-labels.ts';
+import type { SetupEditing, SetupState } from '../../../founding/src/model.ts';
 import { useBrowserOperation } from '../work/useBrowserOperation.ts';
-import { AdmissionReceipt } from './Admissions.tsx';
+import { FoundingReceipt } from './FoundingReceipt.tsx';
 import { SetupEditor } from './SetupEditor.tsx';
 import { ConfigurationReader } from './ConfigurationReader.tsx';
 import { preserveSetupFragment, SetupMasthead, setupSignInPath, SetupTitle } from './setup-controls.tsx';
@@ -13,7 +12,6 @@ import { DraftReader } from './DraftReader.tsx';
 import { foundingPath, normalizeDraftRoute, type DraftRoute, type SetupEndpoints } from './draft-browser.ts';
 const setup = '/setup';
 const signIn = setupSignInPath();
-const ratificationDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
 
 function Lead({ title, help, children }: { title: string; help?: ReactNode; children: ReactNode }) {
   return <><SetupTitle title={title} help={help} tabIndex={-1} /><p className="setup-lead">{children}</p></>;
@@ -25,32 +23,6 @@ function Note({ title, children }: { title: string; children: ReactNode }) {
 
 function Action({ children, href }: { children: ReactNode; href: string }) {
   return <a className="primary-action" href={href} onClick={href.startsWith('/sign-in?') ? preserveSetupFragment : undefined}>{children}</a>;
-}
-
-function Record({ source, path }: { source: FoundingEdition; path?: string }) {
-  return <div className="setup-record"><strong>{path ? <a href={path}>{source.title} · v1</a> : source.title}</strong>
-    <p>Ratified <time dateTime={source.ratifiedOn}>{ratificationDate.format(new Date(source.ratifiedOn))}</time> · {source.ratificationReference}</p>{source.sourceDraftPath && <a href={source.sourceDraftPath}>Read founding draft {source.sourceDraftNumber}</a>}</div>;
-}
-
-function Receipt({ receipt, canInvite, membershipDirectory, help }: { receipt: FoundingReceipt; canInvite: boolean; membershipDirectory?: string; help?: ReactNode }) {
-  return <><Lead title="Your cooperative is ready" help={help}>{receipt.chamberAdmissions ? `${receipt.organizationName}’s ratified bylaws and voting policy are in force.`
-      : `${receipt.organizationName} can now invite members and use its ratified voting policy.`}</Lead>
-    <section className="setup-panel"><h2>Founding receipt</h2><dl className="setup-facts">
-      <div><dt>Recorded by</dt><dd>{receipt.recordedBy}</dd></div>
-      <div><dt>Effective</dt><dd><time dateTime={receipt.recordedAt}>{membershipDeadline(receipt.recordedAt)}</time></dd></div></dl>
-      <Record source={receipt.bylaws} path={receipt.bylaws.path} /><Record source={receipt.policy} path={receipt.policy.path} />
-      {receipt.recordedInputs && <div className="setup-record">
-        <h3>Recorded founding inputs</h3><a href={receipt.recordedInputs.configurationPath}>Read exact voting configuration</a>
-        <ul><li><a href={receipt.recordedInputs.purpose.path}>Read purpose</a></li>
-          {receipt.recordedInputs.objectives.map((item,index) => <li key={item.objectiveId}><a href={item.edition.path}>Read objective {index + 1}</a></li>)}
-          {receipt.recordedInputs.chambers.map(item => <li key={item.chamberId}>{item.name}<ul>{item.sections.map((section,index) => (
-            <li key={section.sectionId}><a href={section.path}>Read linked bylaw section {index + 1}</a></li>
-          ))}</ul></li>)}</ul>
-      </div>}
-    </section>
-    {receipt.chamberAdmissions && <AdmissionReceipt chambers={receipt.chamberAdmissions} settingsPath="/work/admin/chambers" />}
-    <div className="setup-actions">{membershipDirectory && <Action href={membershipDirectory}>Manage people &amp; memberships</Action>}{canInvite && <Action href={receipt.invitationPath}>Invite a member</Action>}
-      <a href={receipt.workspacePath}>Open workspace</a></div></>;
 }
 
 function Claim({ state, endpoint, onClaim, help }: { state: { accountLabel: string; csrfToken: string }; endpoint: string;
@@ -99,7 +71,7 @@ export function FoundingSetup({ initial, endpoints, xmlImport, templateImported,
       }
       return <SetupEditor initial={state} endpoints={endpoints} requested={requested} templateImported={templateImported} draftRoute={privateRoute} logo={logo}
         help={{'purpose-objectives':help.purposeHelp,bylaws:help.bylawsHelp,chambers:help.chambersHelp,'voting-policy':children,review:help.reviewHelp}}
-        finish={receipt => setState({ state: 'completed', receipt })} />;
+        finish={() => window.location.replace(setup)} />;
     case 'claim':
       screen = <Claim state={state} endpoint={endpoints.claim} onClaim={setState} help={help.claimHelp} />;
       break;
@@ -115,13 +87,13 @@ export function FoundingSetup({ initial, endpoints, xmlImport, templateImported,
             setPrivateRoute({}); window.history.replaceState(null,'',setup);
           }} /></main>
       </div>;
-      screen = privateRoute.view ? <DraftReader route={privateRoute} endpoints={endpoints} visit={next => {
+      if (!privateRoute.view) return <FoundingReceipt receipt={state.receipt} endpoints={endpoints}
+        logo={logo} help={help.receiptHelp} membershipDirectory={membershipDirectory} canInvite={canInvite} />;
+      screen = <DraftReader route={privateRoute} endpoints={endpoints} visit={next => {
         setPrivateRoute(next);
         const path = next.view ? foundingPath(next) : setup;
         window.history.replaceState(null, '', path);
-      }} /> : <Receipt receipt={state.receipt} help={help.receiptHelp}
-        membershipDirectory={membershipDirectory}
-        canInvite={state === initial ? canInvite : (state.receipt.chamberAdmissions?.some(row => row.state === 'human_review') ?? true)} />;
+      }} />;
       break;
     }
     case 'configured':
