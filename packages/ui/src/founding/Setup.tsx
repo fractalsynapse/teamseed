@@ -86,7 +86,7 @@ export function FoundingSetup({ initial, endpoints, xmlImport, verification, req
 } & HelpSlots) {
   const [state, setState] = useState(initial);
   const [privateRoute, setPrivateRoute] = useState(() => normalizeDraftRoute(new URLSearchParams(query)));
-  const wide = Boolean(privateRoute.view && state?.state === 'completed');
+  const wide = new URLSearchParams(query).get('view') === 'xml-import' || Boolean(privateRoute.view && state?.state === 'completed');
   let screen: ReactNode;
   switch (state?.state) {
     case 'editing':

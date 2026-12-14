@@ -1,4 +1,6 @@
-import { mkdir } from 'node:fs/promises';
+import { pollTask } from '../../../runtime/src/poll-task.ts';
+import { historicalBackups } from './historical-backups.ts';
+import { historicalFiles } from './historical-files.ts';
 import type { Context } from 'cordis';
 import type { LocalConfig } from '../../../runtime/src/local-config.ts';
 import type { Principal } from '../../../access/src/principal.ts';
@@ -16,11 +18,13 @@ export const knowledgeXmlPlugin = {
   async apply(ctx: Context, config: LocalConfig) {
     const { teamseedOperations: ops, teamseedPool: pool, teamseedPrincipals, teamseedInstallation } = ctx;
     const directory = process.env.TEAMSEED_EXPORT_DIRECTORY ?? '.teamseed/exports';
-    await mkdir(directory, { recursive: true });
+    const files = await historicalFiles(directory);
     const artifacts = localArtifacts(directory, 'xml');
     const origin = config.origin;
     const current = currentXml({ pool, artifacts, origin, owner: teamseedPrincipals.knowledgeXmlOwner });
     const publicXml = publicCurrentXml(pool, teamseedInstallation.workspaceId, config, artifacts);
+    const backup = historicalBackups(pool, teamseedInstallation.workspaceId, origin, files);
+    ctx.effect(() => pollTask(backup.tick, () => console.error('The Historical knowledge worker could not run.')));
     const templates = templatesXml(pool, config, artifacts);
     const register = (id: string, handler: (input: OperationInput, actor: Principal, channel: OperationChannel) => unknown) =>
       ctx.effect(() => ops.register(id, (input, actor, channel) => {
@@ -34,27 +38,42 @@ export const knowledgeXmlPlugin = {
       const series = await seriesScope(actor, input);
       if (series.profile === 'current_edition') return current.refresh(actor, series.id);
       if (channel !== 'api') throw unavailableRecord();
-      return { series, row: await templates.privateSeries(actor, series) };
+      return { series, row: await (series.profile === 'historical_knowledge' ? backup.head(actor, series) : templates.privateSeries(actor, series)) };
     }
     async function privateExact(actor: Principal, input: OperationInput, channel: OperationChannel) {
       const row = await fetchSnapshot(pool, actor.workspaceId, String(input.path.snapshotId));
       const series = await fetchSeries(pool, actor.workspaceId, row.series_id);
       if (series.profile === 'current_edition') return current.exact(actor, row.id);
       if (channel !== 'api') throw unavailableRecord();
-      await templates.privateSeries(actor, series);
+      await (series.profile === 'historical_knowledge' ? backup.head(actor, series) : templates.privateSeries(actor, series));
       return { series, row };
     }
     register('createCurrentKnowledgeXml', ({ body, header }, actor) =>
       current.create(actor, (body as { documentIds?: string[] }).documentIds, String(header['Idempotency-Key'])));
-    register('listKnowledgeXmlSeries', async ({ query }, actor) => {
+    register('startKnowledgeXmlBackup', ({ header }, actor, channel) => {
+      if (channel !== 'api') throw unavailableRecord();
+      return backup.start(actor, String(header['Idempotency-Key']));
+    });
+    register('getKnowledgeXmlBackup', ({ path }, actor, channel) => {
+      if (channel !== 'api') throw unavailableRecord();
+      return backup.status(actor, String(path.backupId));
+    });
+    register('listKnowledgeXmlSeries', async ({ query }, actor, channel) => {
       const cursor = query.cursor as string | undefined;
+      const mayBackUp = channel === 'api' && (actor.workspaceCapabilities ?? actor.capabilities).includes('knowledge:backup_read');
       if (query.profile === 'template') return templates.listPrivate(actor, cursor);
-      if (query.profile === 'historical_knowledge') return { items: [], nextCursor: null };
-      if (query.profile || !actor.capabilities.includes('knowledge:template_manage')) return current.list(actor, cursor);
-      const [editions, drafts] = await Promise.all([current.list(actor, cursor), templates.listPrivate(actor, cursor)]);
-      const items = [...editions.items, ...drafts.items].sort((a, b) => a.seriesId.localeCompare(b.seriesId, 'en'));
-      return { items: items.slice(0, 25),
-        nextCursor: items.length > 25 ? items[24].seriesId : editions.nextCursor ?? drafts.nextCursor };
+      if (query.profile === 'historical_knowledge') {
+        if (channel !== 'api') throw unavailableRecord();
+        return backup.list(actor, cursor);
+      }
+      if (query.profile === 'current_edition') return current.list(actor, cursor);
+      const empty = { items: [], nextCursor: null };
+      const pages = await Promise.all([actor.capabilities.includes('knowledge:export') ? current.list(actor, cursor) : empty,
+        actor.capabilities.includes('knowledge:template_manage') ? templates.listPrivate(actor, cursor) : empty,
+        mayBackUp ? backup.list(actor, cursor) : empty]);
+      const items = pages.flatMap(page => page.items).sort((a, b) => a.seriesId.localeCompare(b.seriesId, 'en'));
+      const next = pages.flatMap(page => page.nextCursor ? [page.nextCursor] : []).sort()[0] ?? null;
+      return { items: items.slice(0, 25), nextCursor: items.length > 25 ? items[24].seriesId : next };
     });
     register('getKnowledgeXmlSeries', async (input, actor, channel) => {
       const { series, row } = await privateHead(actor, input, channel);
@@ -65,9 +84,13 @@ export const knowledgeXmlPlugin = {
       if (!row) throw unavailableRecord();
       return download(row, input);
     });
-    register('listKnowledgeXmlSnapshots', async (input, actor) => {
+    register('listKnowledgeXmlSnapshots', async (input, actor, channel) => {
       const series = await seriesScope(actor, input);
       const cursor = input.query.cursor as string | undefined;
+      if (series.profile === 'historical_knowledge') {
+        if (channel !== 'api') throw unavailableRecord();
+        return backup.history(actor, series, cursor);
+      }
       return series.profile === 'current_edition' ? current.history(actor, series.id, cursor) : templates.history(actor, series, cursor);
     });
     register('getKnowledgeXmlSnapshot', async (input, actor, channel) => {

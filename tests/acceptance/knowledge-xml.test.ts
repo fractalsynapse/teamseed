@@ -6,6 +6,10 @@ import { origin, sandboxMcpClient, sandboxToken } from './live-clients.ts';
 import { signIn } from './browser/sign-in.ts';
 import { csrfForRequest } from '../../packages/access/src/browser-sessions.ts';
 
+const captureXml = async (...args: Parameters<typeof import('../visual/knowledge-xml-gate.mts').captureXml>) => {
+  if (process.env.TEAMSEED_XML_VISUAL_OUT) await (await import('../visual/knowledge-xml-gate.mts')).captureXml(...args);
+};
+
 const hash = (bytes: string) => createHash('sha256').update(bytes).digest('hex');
 
 test('current XML publishes stable links and reopens exact metadata through scoped API and MCP', async () => {
@@ -69,16 +73,34 @@ test('public XML streams identical bytes through the website, with no record det
   assert.equal((await fetch(rawPath, { headers: { 'If-None-Match': downstream.headers.get('ETag')! } })).status, 304);
   assert.equal((await fetch(website + '/api/v1/public/knowledge-xml/snapshots/xml_missing/file')).status, 404);
 
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ args: ['--disable-partial-raster'] });
   try {
     const page = await browser.newPage({ baseURL: origin.origin, viewport: { width: 390, height: 844 } });
     await signIn(page, '/work/knowledge', 'operator');
+    const menu = await page.getByRole('button', { name: 'Menu' }).boundingBox();
+    const exportAction = await page.locator('summary[aria-label=Export]').boundingBox();
+    assert.ok(menu && exportAction && Math.abs(menu.y - exportAction.y) < 12, 'Menu and Export share the compact header row.');
     await page.locator('summary[aria-label=Export]').click();
+    await captureXml(page, 'selector', 'Governance operator', 'Fractal Synapse combined audit workspace');
     await page.getByRole('link', { name: /^Current edition/ }).click();
+    await captureXml(page, 'current-scope', 'Governance operator', 'Fractal Synapse combined audit workspace');
     await page.getByRole('button', { name: 'Create XML link' }).click();
     await expect(page.getByRole('button', { name: 'Copy XML link' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Export totals' })).toBeVisible();
     await expect(page.getByText('Included editions', { exact: true })).toHaveCount(0);
+    await captureXml(page, 'current-all', 'Governance operator', 'Fractal Synapse combined audit workspace');
+    if (process.env.TEAMSEED_XML_VISUAL_OUT) {
+      await page.context().grantPermissions(['clipboard-read','clipboard-write']);
+      await page.getByRole('button', { name: 'Copy XML link' }).click();
+      await expect(page.getByText('XML link copied.')).toBeVisible();
+      await captureXml(page, 'current-copied', 'Governance operator', 'Fractal Synapse combined audit workspace');
+      await page.getByRole('link', { name: 'Export history' }).click();
+      await expect(page.getByRole('heading', { name: 'Exact snapshots' })).toBeVisible();
+      await captureXml(page, 'current-history', 'Governance operator', 'Fractal Synapse combined audit workspace');
+      await page.getByRole('link', { name: /^xml_snapshot_/ }).first().click();
+      await expect(page.getByRole('link', { name: 'Download this snapshot' })).toBeVisible();
+      await captureXml(page, 'current-exact', 'Governance operator', 'Fractal Synapse combined audit workspace');
+    }
     await page.goto(website + '/record?export=preview&shelves=purpose_and_objectives');
     await expect(page.getByRole('button', { name: 'Copy XML link' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'XML excerpt' })).toHaveCount(0);
@@ -89,7 +111,7 @@ test('public XML advances after withdrawal and blocks the withdrawn exact file',
   skip: !process.env.WEBSITE_ORIGIN || !process.env.TEAMSEED_AUDIT_PROJECT,
 }, async () => {
   const website = process.env.WEBSITE_ORIGIN!;
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ args: ['--disable-partial-raster'] });
   try {
     const page = await browser.newPage({ baseURL: origin.origin });
     await signIn(page, '/work/knowledge', 'operator');
@@ -120,6 +142,21 @@ test('public XML advances after withdrawal and blocks the withdrawn exact file',
 
     const previewUrl = website + '/api/v1/public/knowledge-xml/current/preview?shelves=bylaws';
     const before = await (await fetch(previewUrl)).json();
+    if (process.env.TEAMSEED_XML_VISUAL_OUT) {
+      const visitor = await browser.newPage({ timezoneId: 'America/New_York', locale: 'en-US', colorScheme: 'light', deviceScaleFactor: 1 });
+      await visitor.context().grantPermissions(['clipboard-read','clipboard-write']);
+      await visitor.goto(website + '/record?export=choose&shelves=bylaws');
+      await expect(visitor.getByRole('button', { name: 'Preview XML export' })).toBeVisible();
+      await captureXml(visitor, 'website-shelves', 'Anonymous visitor', 'Fractal Synapse combined audit publication');
+      await visitor.getByRole('button', { name: 'Preview XML export' }).click();
+      await expect(visitor.getByRole('button', { name: 'Copy XML link' })).toBeVisible();
+      await captureXml(visitor, 'website-preview', 'Anonymous visitor', 'Fractal Synapse combined audit publication');
+      await visitor.getByRole('button', { name: 'Copy XML link' }).click();
+      await expect(visitor.getByText('XML link copied.')).toBeVisible();
+      assert.equal(await visitor.evaluate(() => navigator.clipboard.readText()), before.xmlUrl);
+      await captureXml(visitor, 'website-copied', 'Anonymous visitor', 'Fractal Synapse combined audit publication');
+      await visitor.close();
+    }
     const first = await fetch(before.xmlUrl);
     assert.equal(first.status, 200);
     assert.ok((await first.text()).includes(versionId));
@@ -135,5 +172,12 @@ test('public XML advances after withdrawal and blocks the withdrawn exact file',
     const exact = await fetch(before.head.exactXmlUrl, { headers: { 'If-None-Match': validator } });
     assert.equal(exact.status, 404);
     assert.equal((await (await fetch(previewUrl)).json()).xmlUrl, before.xmlUrl);
+    if (process.env.TEAMSEED_XML_VISUAL_OUT) {
+      const visitor = await browser.newPage({ timezoneId: 'America/New_York', locale: 'en-US', colorScheme: 'light', deviceScaleFactor: 1 });
+      await visitor.goto(website + '/record?export=preview&shelves=bylaws');
+      await expect(visitor.getByRole('button', { name: 'Copy XML link' })).toBeVisible();
+      await captureXml(visitor, 'website-withdrawal', 'Anonymous visitor', 'Fractal Synapse withdrawn Bylaws shelf');
+      await visitor.close();
+    }
   } finally { await browser.close(); }
 });

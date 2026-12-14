@@ -5,5 +5,5 @@ export const teamGrantCapabilities: ReadonlySet<string> = new Set([
   ...sharedGrantCapabilities, 'proposals:read_review', 'proposals:review',
 ]);
 export const workspaceGrantCapabilities: ReadonlySet<string> = new Set([
-  ...sharedGrantCapabilities, 'knowledge:export', 'membership:admin', 'identity:admin', 'authority:admin', 'publication:manage',
+  ...sharedGrantCapabilities, 'knowledge:export', 'knowledge:backup_read', 'knowledge:backup_create', 'membership:admin', 'identity:admin', 'authority:admin', 'publication:manage',
 ]);

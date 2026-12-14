@@ -19,7 +19,7 @@ type InvitationState = 'pending' | 'accepted' | 'expired' | 'revoked';
 type AccountSetup = 'existing_account' | 'pending' | 'sent' | 'needs_review';
 type InvitationRow = {
   id: string; email: string; class: ChamberClass; organization_id: string | null; organization_name: string | null;
-  state: InvitationState; revision: number; expires_at: Date; recipient_display_name: string | null;
+  state: InvitationState; restore_detached: boolean; revision: number; expires_at: Date; recipient_display_name: string | null;
   chamber_name: string | null; admission_mode: AdmissionMode | null; account_setup: AccountSetup | null;
   affiliation_evidence: string | null; issued_by: string;
 };
@@ -29,7 +29,7 @@ const joined = `SELECT i.*, o.name AS organization_name, COALESCE(h.admission_mo
   LEFT JOIN membership_organizations o ON o.id = i.organization_id
   LEFT JOIN memberships h ON h.id = i.accepted_membership_id`;
 
-const stateAt = (row: InvitationRow, now: Date) => row.state === 'pending' && row.expires_at <= now ? 'expired' : row.state;
+const stateAt = (row: InvitationRow, now: Date) => row.state === 'pending' && (row.expires_at <= now || row.restore_detached) ? 'expired' : row.state;
 function projectInvitation(row: InvitationRow, now: Date, managed = false) {
   return { id: row.id, class: row.class, organizationName: row.organization_name, state: stateAt(row, now),
     expiresAt: row.expires_at.toISOString(), revision: row.revision, path: sitePath('invitation', { invitationId: row.id }),
@@ -65,7 +65,7 @@ export async function listInvitations(db: Executor, actor: Principal, input: Pag
   const recipient = managed ? undefined : await addresses(db, actor);
   return membershipPage(db, actor, input, [managed ? 'managed-invitations' : 'received-invitations', input.state ?? null], async (after, limit) => {
     const { rows } = await db.query<InvitationRow>(`${joined} WHERE i.workspace_id = $1 AND i.id COLLATE "C" > $2
-      AND ($3::text IS NULL OR (CASE WHEN i.state = 'pending' AND i.expires_at <= $4 THEN 'expired' ELSE i.state END) = $3)
+      AND ($3::text IS NULL OR (CASE WHEN i.state = 'pending' AND (i.expires_at <= $4 OR i.restore_detached) THEN 'expired' ELSE i.state END) = $3)
       ${recipient ? 'AND ' + recipientMatches(6) : ''}
       ORDER BY i.id COLLATE "C" LIMIT $5`, [actor.workspaceId, after, input.state ?? null, now, limit,
       ...(recipient ? [recipient.legacy, recipient.current, recipient.identity] : [])]);
@@ -122,15 +122,15 @@ export async function createInvitation(pool: Pool, actor: Principal, input: Invi
           WHERE affiliation.organization_id = $3 AND affiliation.participant_id = identity.participant_id
             AND affiliation.verified_at <= $4 AND affiliation.revoked_at IS NULL) AS affiliated
         FROM bundled_verified_addresses address JOIN participant_identities identity ON identity.id = address.identity_id
-        WHERE address.workspace_id = $1 AND address.email = $2 AND identity.revoked_at IS NULL LIMIT 2`, [actor.workspaceId, email, organization, now])
+        WHERE address.workspace_id = $1 AND address.email = $2 AND identity.revoked_at IS NULL AND NOT identity.restore_detached LIMIT 2`, [actor.workspaceId, email, organization, now])
         : { rows: [] };
       if (proofs.length > 1) throw conflict('The intended verified account could not be uniquely identified.');
       const [proof] = proofs;
       if (managed && organization && !affiliationEvidence && !proof?.affiliated) throw invalid('Enter the checked organization affiliation reference.');
       await transaction.query(`UPDATE membership_invitations SET state = 'expired', revision = revision + 1
-        WHERE workspace_id = $1 AND email = $2 AND organization_id IS NOT DISTINCT FROM $3 AND class = $4 AND state = 'pending' AND expires_at <= $5`, [...scope, now]);
+        WHERE workspace_id = $1 AND email = $2 AND organization_id IS NOT DISTINCT FROM $3 AND class = $4 AND state = 'pending' AND NOT restore_detached AND expires_at <= $5`, [...scope, now]);
       const { rows: [existing] } = await transaction.query<InvitationRow>(`${joined} WHERE i.workspace_id = $1 AND i.email = $2
-        AND i.organization_id IS NOT DISTINCT FROM $3 AND i.class = $4 AND i.state = 'pending'`, scope);
+        AND i.organization_id IS NOT DISTINCT FROM $3 AND i.class = $4 AND i.state = 'pending' AND NOT i.restore_detached`, scope);
       if (existing) return projectInvitation(existing, now, true);
       const expires = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
       const accountSetup: AccountSetup | null = managed ? proof ? 'existing_account' : 'pending' : null;

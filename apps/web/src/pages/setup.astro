@@ -1,4 +1,5 @@
 ---
+import type { ImportReceipt, KnowledgeImportPreview } from '../../../../packages/founding/src/template-import.ts';
 import PageFrame from '../../../../packages/ui/src/PageFrame.astro';
 import { FoundingSetup } from '../../../../packages/ui/src/founding/Setup.tsx';
 import FoundingSetupHelp from '../../../../packages/ui/src/founding/FoundingSetupHelp.astro';
@@ -15,6 +16,16 @@ import { mcpPath } from '../../../../packages/contracts/src/approved.ts';
 import '../../../../packages/ui/src/work/context-help.css';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
+const id = Astro.url.searchParams.get('import');
+const showRestore = Astro.url.searchParams.get('view') === 'xml-receipt' && id && /^[A-Za-z0-9_-]{1,128}$/.test(id);
+const [receiptReply, reviewReply] = showRestore ? await Promise.all([
+  fetchOperation(Astro.request, 'getKnowledgeXmlImportReceipt', { importId: id }),
+  fetchOperation(Astro.request, 'getKnowledgeXmlImport', { importId: id }),
+]) : [];
+const receipt = receiptReply?.ok ? await receiptReply.json() as ImportReceipt : undefined;
+const restoreReview = reviewReply?.ok ? await reviewReply.json() as KnowledgeImportPreview : undefined;
+if (showRestore && !receipt) Astro.response.status = 404;
+const restoreMode = receipt ? new URL(receipt.continuationPath, Astro.url).searchParams.get('mode') : null;
 const reply = await fetchOperation(Astro.request, 'getInstallationSetup').catch(() => null);
 const initial = reply?.ok ? await reply.json() as SetupState : null;
 const invitations = initial?.state === 'completed' ? await fetchOperation(Astro.request, 'listInvitationChambers').catch(() => null) : null;
@@ -29,7 +40,36 @@ const endpoints = { state: apiEndpoint('getInstallationSetup'), history: apiEndp
   configuration: apiEndpoint('getFoundingVotingConfiguration'), evaluate: apiEndpoint('evaluateFoundingVotingConfiguration') };
 ---
 <PageFrame title="Set up Teamseed">
-  <FoundingSetup client:load {initial} {endpoints} {xmlImport} {canInvite} {membershipDirectory} verification={Astro.url.searchParams.get('verification') === 'required'}
+  {showRestore ? <>
+    <header class="setup-header"><a href="/setup" class="setup-brand">Teamseed</a><span>Setup</span></header>
+    <main id="main" class="setup-main">
+      <a href="/setup">‹ Setup</a>
+      {receipt ? <>
+        <h1>Workspace restored</h1>
+        <p class="setup-lead">Your records are ready in this Teamseed installation.</p>
+        <p role="status"><strong>Complete</strong></p>
+        <div class="setup-restore-review">
+          <section class="setup-panel">
+            <h2>Restore receipt</h2>
+            <dl class="setup-facts">
+              {restoreReview && <><div><dt>Source</dt><dd>{restoreReview.sourceName}</dd></div>
+                <div><dt>As of</dt><dd><time datetime={restoreReview.sourceAsOf}>{restoreReview.sourceAsOf}</time></dd></div></>}
+              <div><dt>Mode</dt><dd>{restoreMode === 'test_copy' ? 'Test copy' : 'Recovery'}</dd></div>
+              <div><dt>Completed</dt><dd><time datetime={receipt.completedAt}>{receipt.completedAt}</time></dd></div>
+            </dl>
+            <details><summary>SHA-256 checksum</summary><code>{receipt.fileSha256}</code></details>
+            <div class="setup-actions">
+              <a class="primary-action" href={sitePath('workspace')}>Open workspace</a>
+              <a class="secondary-action" href={sitePath('admin-organization')}>Review organization settings</a>
+            </div>
+          </section>
+          <aside class="setup-panel"><h2>External connections</h2>
+            <p>Outbound delivery and external integrations are paused. Review connections before enabling them.</p>
+          </aside>
+        </div>
+      </> : <section class="setup-panel"><h1>Restore receipt unavailable</h1></section>}
+    </main>
+  </> : <FoundingSetup client:load {initial} {endpoints} {xmlImport} {canInvite} {membershipDirectory} verification={Astro.url.searchParams.get('verification') === 'required'}
     query={Astro.url.search} logo={logo.src} requested={Astro.url.searchParams.get('step') ?? undefined}>
     <FoundingSetupHelp slot="entry-help" topic="entry" />
     <FoundingSetupHelp slot="claim-help" topic="claim" />
@@ -39,5 +79,5 @@ const endpoints = { state: apiEndpoint('getInstallationSetup'), history: apiEndp
     <FoundingVotingHelp />
     <FoundingSetupHelp slot="review-help" topic="review" />
     <FoundingSetupHelp slot="receipt-help" topic="receipt" />
-  </FoundingSetup>
+  </FoundingSetup>}
 </PageFrame>

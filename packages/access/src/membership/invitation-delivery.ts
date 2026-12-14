@@ -1,3 +1,4 @@
+import { integrationsPaused } from '../../../runtime/src/restoration.ts';
 import type { Context } from 'cordis';
 import type { Pool } from 'pg';
 import { sitePath } from '../../../contracts/src/site.ts';
@@ -21,7 +22,7 @@ async function reserve(pool: Pool) {
     const { rows: [item] } = await transaction.query<Delivery>(`
       SELECT d.invitation_id, d.revision, i.email, i.expires_at, i.enrollment_subject, i.recipient_display_name
       FROM invitation_account_deliveries d JOIN membership_invitations i ON i.id = d.invitation_id
-      WHERE d.status = 'queued' AND i.state = 'pending' AND i.expires_at > clock_timestamp()
+      WHERE d.status = 'queued' AND i.state = 'pending' AND NOT i.restore_detached AND i.expires_at > clock_timestamp()
       ORDER BY d.updated_at, d.invitation_id LIMIT 1 FOR UPDATE OF d SKIP LOCKED`);
     if (item) await transaction.query("UPDATE invitation_account_deliveries SET status = 'dispatching', updated_at = clock_timestamp() WHERE invitation_id = $1",
       [item.invitation_id]);
@@ -74,7 +75,7 @@ async function ensureUser(realm: BundledRealm, item: Delivery) {
 async function deliver(pool: Pool, config: LocalConfig, realm: BundledRealm, item: Delivery) {
   const user = await ensureUser(realm, item);
   const result = await pool.query(`UPDATE membership_invitations
-    SET enrollment_subject = $2 WHERE id = $1 AND state = 'pending' AND expires_at > clock_timestamp()
+    SET enrollment_subject = $2 WHERE id = $1 AND state = 'pending' AND NOT restore_detached AND expires_at > clock_timestamp()
       AND (enrollment_subject IS NULL OR enrollment_subject = $2)`, [item.invitation_id, user.id]);
   if (!result.rowCount || user.emailVerified) return 'existing_account';
   await invitationClient(realm, config);
@@ -95,6 +96,7 @@ export const invitationDeliveryPlugin = {
     if (!admin) return;
     const pool = ctx.teamseedPool;
     async function dispatch() {
+      if (await integrationsPaused(pool)) return;
       const item = await reserve(pool);
       if (!item) return;
       let delivery: 'sent' | 'existing_account' | 'needs_review';

@@ -12,7 +12,7 @@ const filters = new Set(['export', 'documentId', 'q', 'kind', 'types', 'teamId',
 const routeFilters: Record<string, readonly string[]> = {
   notices: ['view'],
   'knowledge-xml': ['profile', 'series', 'snapshot', 'view'],
-  'knowledge-xml-admin': ['view', 'template'],
+  'knowledge-xml-admin': ['view', 'template', 'backup'],
   'founding-setup': ['step', 'document', 'view', 'draft', 'from', 'to', 'handoff', 'verification', 'configuration', 'import', 'mode'],
   'membership-request': ['membershipId', 'outcomeId'],
   'admin-chamber': ['view'],

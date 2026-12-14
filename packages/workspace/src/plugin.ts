@@ -1,3 +1,4 @@
+import { integrationsPaused } from '../../runtime/src/restoration.ts';
 import type { Context } from 'cordis';
 import type { Pool } from 'pg';
 import { firstMembershipPath } from '../../access/src/membership/founding-admission.ts';
@@ -130,7 +131,7 @@ export const workspacePlugin = {
     register('listNotices', ({ query }, principal) => listNotices(pool, principal, query));
     register('markNoticeRead', ({ path }, principal, key) => markNoticeRead(pool, principal, String(path.noticeId), key));
     const { workspaceId } = ctx.teamseedInstallation;
-    if (process.env.TEAMSEED_NOTICE_DELIVERY !== '0') ctx.effect(() => pollTask(() => projectPendingNotices(pool, workspaceId),
+    if (process.env.TEAMSEED_NOTICE_DELIVERY !== '0') ctx.effect(() => pollTask(async () => { if (!await integrationsPaused(pool, workspaceId)) await projectPendingNotices(pool, workspaceId); },
       () => console.error('The local notice queue could not be read.')));
   },
 };

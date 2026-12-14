@@ -7,3 +7,6 @@
 .xml-export-page .export-documents { display: grid; }
 .xml-export-page .export-search, .xml-export-page .export-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
 .xml-export-page .export-search input { min-width: 8rem; flex: 1; padding: 8px; border: 1px solid var(--control-border); border-radius: 6px; }
+.xml-export-page .export-status {
+  width: fit-content; padding: 4px 8px; border-radius: 5px; background: var(--positive-tint); font-size: 14px;
+}

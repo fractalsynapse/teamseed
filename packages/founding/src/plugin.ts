@@ -1,4 +1,5 @@
-import { templateImports } from './template-import.ts';
+import { createBrowserSessions } from '../../access/src/browser-sessions.ts';
+import { knowledgeImports } from './template-import.ts';
 import type { Context } from 'cordis';
 import type { Principal } from '../../access/src/principal.ts';
 import type { LocalConfig } from '../../runtime/src/local-config.ts';
@@ -28,7 +29,7 @@ export const foundingPlugin = {
     const { workspaceId } = ctx.teamseedInstallation;
     const pool = ctx.teamseedPool;
     const handoff = createDraftHandoff(pool, workspaceId, config);
-    const imports = templateImports(pool, workspaceId);
+    const imports = knowledgeImports(pool, workspaceId, config);
     async function browser(input: OperationInput) {
       const request = input.browserRequest;
       if (!request || request.headers.has('authorization')) {
@@ -91,12 +92,19 @@ export const foundingPlugin = {
       if (!proof) throw unavailableRecord();
       return imports.read(proof, String(input.path.importId));
     });
-    register('commitKnowledgeXmlImport', async input => imports.commit(await write(input), String(input.path.importId),
-      key(input), input.body as Parameters<typeof imports.commit>[3]));
-    register('getKnowledgeXmlImportReceipt', async input => {
+    register('commitKnowledgeXmlImport', async (input, principal) => {
+      const proof = await write(input);
+      const { receipt, binding } = await imports.commit(proof, String(input.path.importId), key(input), input.body as Parameters<typeof imports.commit>[3]);
+      if (binding && principal?.id !== binding.administratorId) {
+        const session = await createBrowserSessions(pool).issue(binding.administratorId, new Date(Date.now() + 8 * 60 * 60 * 1000),
+          { id: binding.identity, logoutHint: proof.logout_hint });
+        input.setBrowserSession?.(session.identifier, session.expiresAt);
+      }
+      return receipt;
+    });
+    register('getKnowledgeXmlImportReceipt', async (input, principal) => {
       const { proof } = await browser(input);
-      if (!proof) throw unavailableRecord();
-      return imports.receipt(proof, String(input.path.importId));
+      return imports.receipt(proof, String(input.path.importId), principal?.kind === 'human' ? principal.id : undefined);
     });
     register('getFoundingDraftHandoff', async input => handoff.read((await browser(input)).proof, input.query.suggestionId as string | undefined));
     register('createFoundingDraftGrant', async input => handoff.authorize(await write(input), input.body as FoundingGrantInput, key(input)));

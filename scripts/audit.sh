@@ -60,6 +60,7 @@ fi
 COMPOSE_FILE="$PWD/compose.yaml"
 fixture_dir=
 baseline_image=
+historical_dir=
 COMPOSE_PROJECT_NAME=$TEAMSEED_AUDIT_PROJECT
 TEAMSEED_PORT=${TEAMSEED_AUDIT_PORT:-14324}
 TEAMSEED_IDENTITY_PORT=${TEAMSEED_AUDIT_IDENTITY_PORT:-18087}
@@ -69,7 +70,7 @@ TEAMSEED_ACCEPTANCE_ORIGIN=http://127.0.0.1:$TEAMSEED_PORT
 TEAMSEED_ACCEPTANCE_ISSUER=http://127.0.0.1:$TEAMSEED_IDENTITY_PORT/realms/teamseed
 TEAMSEED_ACCEPTANCE_MAIL=http://127.0.0.1:$TEAMSEED_MAIL_PORT
 TEAMSEED_PREPARED_SANDBOX=0
-if [ "$mode" = neutral ] || [ "$mode" = neutral-visual ] || [ "$mode" = founding ] || [ "$mode" = founding-visual ] || [ "$mode" = founding-provider-visual ] || [ "$mode" = founding-upgrade ]; then
+if [ "$mode" = neutral ] || [ "$mode" = neutral-visual ] || [ "$mode" = historical-xml ] || [ "$mode" = founding ] || [ "$mode" = founding-visual ] || [ "$mode" = founding-provider-visual ] || [ "$mode" = founding-upgrade ]; then
   if [ "$mode" = neutral ] || [ "$mode" = neutral-visual ]; then TEAMSEED_PREPARED_SANDBOX=1; fi
   TEAMSEED_ORGANIZATION_NAME=${TEAMSEED_ORGANIZATION_NAME:-Riverbend Cooperative}
   export TEAMSEED_ORGANIZATION_NAME
@@ -105,6 +106,10 @@ cleanup() {
     docker compose -p "$restored_project" down --volumes --remove-orphans || result=1
   fi
   stack down --volumes --remove-orphans || result=1
+  if [ -n "$historical_dir" ]; then
+    rm -f "$historical_dir/source.xml" "$historical_dir/source.json"
+    rmdir "$historical_dir" || result=1
+  fi
   if [ -n "$baseline_image" ]; then docker image rm "$baseline_image" || result=1; fi
   if [ -n "$fixture_dir" ]; then
     rm -f "$fixture_dir/compose.json" "$fixture_dir/website-compose.json" "$fixture_dir/profile-names.json" "$fixture_dir/profile-names.next" \
@@ -217,6 +222,18 @@ case "$mode" in
     done
     stack up --wait --wait-timeout 150
     node --test tests/acceptance/founding-upgrade.test.mts
+    ;;
+  historical-xml)
+    historical_dir=$(mktemp -d)
+    TEAMSEED_HISTORICAL_AUDIT_DIR=$historical_dir
+    export TEAMSEED_HISTORICAL_AUDIT_DIR
+    stack up --wait --wait-timeout 150
+    node --test --test-concurrency=1 tests/acceptance/founding-knowledge-xml.test.mts
+    for mode in recovery test_copy; do
+      stack down --volumes --remove-orphans
+      stack up --wait --wait-timeout 150
+      TEAMSEED_HISTORICAL_RESTORE_MODE=$mode node --test --test-concurrency=1 tests/acceptance/historical-restore.test.mts
+    done
     ;;
   founding|founding-visual|founding-provider-visual)
     shift

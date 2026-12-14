@@ -35,7 +35,7 @@ export async function linkLocalSubject(pool: Pool, provider: IdentityProvider, i
       VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING`, [`identity_${randomUUID()}`, account.username, provider, issuer, subject]);
     const { rows: [link] } = await transaction.query<{ id: string; participantId: string }>(`
       SELECT id, participant_id AS "participantId" FROM participant_identities
-      WHERE issuer = $1 AND subject = $2 AND provider = $3 AND revoked_at IS NULL`, [issuer, subject, provider]);
+      WHERE issuer = $1 AND subject = $2 AND provider = $3 AND revoked_at IS NULL AND NOT restore_detached`, [issuer, subject, provider]);
     return link ?? null;
   });
 }

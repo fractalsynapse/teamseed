@@ -5,13 +5,14 @@ type Snapshot = { snapshotId: string; asOf: string; sha256: string; exactXmlUrl:
 interface Props {
   snapshot: Snapshot;
   scope: string;
+  historyTotals?: boolean;
   access: string;
   xmlUrl?: string;
   changePath?: string;
   historyPath?: string;
   returnPath?: string;
 }
-const { snapshot, scope, access, xmlUrl, changePath, historyPath, returnPath } = Astro.props;
+const { snapshot, scope, access, xmlUrl, historyTotals, changePath, historyPath, returnPath } = Astro.props;
 const download = new URL(snapshot.exactXmlUrl);
 download.searchParams.set('attachment', 'true');
 const date = new Date(snapshot.asOf);
@@ -20,7 +21,8 @@ const timeLabel = new Intl.DateTimeFormat('en-US', { timeStyle: 'short', timeZon
   .replace('AM', 'a.m.').replace('PM', 'p.m.');
 const labels = { document: 'Documents', edition: 'Editions', relationship: 'Relationships', measure: 'Measures', chamber: 'Chambers',
   bylaw: 'Bylaw books', voting_rule: 'Voting rule sets', ballot: 'Ballots' };
-const totals = Object.entries(labels).flatMap(([kind, label]) => {
+const historical = { governance_books: 'Documents', governance_editions: 'Editions', ballots: 'Ballots' };
+const totals = Object.entries(historyTotals ? historical : labels).flatMap(([kind, label]) => {
   const item = snapshot.counts.find(count => count.kind === kind);
   return item ? [{ label, count: item.count }] : [];
 });

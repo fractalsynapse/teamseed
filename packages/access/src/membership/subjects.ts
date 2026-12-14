@@ -23,7 +23,7 @@ const subjects = `WITH subjects AS (
       EXISTS (SELECT 1 FROM installation_founding f JOIN participant_identities i ON i.id = f.founder_identity_id
         WHERE f.workspace_id = $1 AND f.state = 'completed' AND i.participant_id = p.id) AS founder
     FROM workspace_participants p WHERE p.workspace_id = $1
-    AND EXISTS (SELECT 1 FROM participant_identities i WHERE i.participant_id = p.id AND i.revoked_at IS NULL)
+    AND EXISTS (SELECT 1 FROM participant_identities i WHERE i.participant_id = p.id AND i.revoked_at IS NULL AND NOT i.restore_detached)
     UNION ALL
     SELECT id, name, 'organization', false FROM membership_organizations WHERE workspace_id = $1
   ) SELECT s.*, lower(s.name) AS sort_name, (

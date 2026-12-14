@@ -46,7 +46,7 @@ const administrative = !limited && capabilities.some((ability) => ability.endsWi
     </nav>
     <div class="work-controls">
       <details class="work-menu" hidden><summary role="button" aria-controls="work-nav" aria-expanded="false">{editorial && <span class="editorial-menu-marker" aria-hidden="true">▸ </span>}Menu</summary></details>
-      {can('knowledge:export') && <ExportSelector />}
+      {can('knowledge:export') && <div class="work-export"><ExportSelector /></div>}
     </div>
   </header>
   <div class:list={['workspace', { limited, admission, 'profile-layout': profileLayout && !editorial, 'editorial-layout': editorial }]}>
@@ -115,7 +115,7 @@ const administrative = !limited && capabilities.some((ability) => ability.endsWi
   .work-utilities a:hover { color: var(--primary); text-decoration: underline; }
   .work-utilities .work-search[aria-current] { color: var(--primary); font-weight: 700; }
   .work-search[aria-current] .search-label { text-decoration: underline; text-underline-offset: 4px; }
-  .work-menu, .work-controls:where(:not(:has(.export-action))) { display: none; }
+  .work-menu, .work-controls:where(:not(:has(.work-export))) { display: none; }
   .account-link { border-left: 1px solid var(--divider); padding-left: 13px; font-weight: 650; }
   .work-utilities .account-link[aria-current] { color: var(--primary); }
   .account-link[aria-current] .member { outline: 1px solid var(--primary); outline-offset: 2px; }
@@ -142,10 +142,9 @@ const administrative = !limited && capabilities.some((ability) => ability.endsWi
     .work-controls { display: grid; grid-column: 1 / -1; grid-template-columns: 1fr auto; align-items: center; }
     .work-menu:not([hidden]) { display: block; grid-column: 1 / -1; grid-row: 1; border-top: 1px solid var(--divider); }
     .work-menu summary { min-height: 44px; padding-top: 10px; color: var(--link); font-size: 14px; font-weight: 660; cursor: pointer; }
-    .work-controls:has(.export-action) .work-menu { padding-right: 96px; }
-    .work-controls .export-action.editorial-button {
-      grid-column: 2; grid-row: 1; justify-self: end; align-self: start; margin-block: 3px; padding: 8px 13px; position: relative;
-    }
+    .work-controls:has(.work-export) .work-menu { padding-right: 96px; }
+    .work-export { grid-column: 2; grid-row: 1; justify-self: end; align-self: center; }
+    .work-export :global(.export-action.editorial-button) { margin-block: 0; padding: 8px 13px; }
     .work-nav { padding: 0 15px 8px; border-right: 0; border-bottom: 1px solid var(--divider); }
     .work-header:has(.work-menu:not([hidden]):not([open])) + .workspace .work-nav { display: none; }
     .workspace-name, .member-name { display: none; }

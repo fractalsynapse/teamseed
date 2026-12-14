@@ -1,5 +1,7 @@
 ---
 import WorkspaceLayout from '../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
+import { BackupActions } from '../../../../../../packages/ui/src/knowledge-xml/BackupActions.tsx';
+import type { historicalBackups } from '../../../../../../packages/knowledge/src/xml/historical-backups.ts';
 import SnapshotPreview from '../../../../../../packages/ui/src/knowledge-xml/SnapshotPreview.astro';
 import { KnowledgeTemplateForm, KnowledgeTemplatePublication } from '../../../../../../packages/ui/src/work/KnowledgeTemplateForm.tsx';
 import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
@@ -57,13 +59,43 @@ const sources = editing && allowed ? await Promise.all([
 const editions = (page: LibraryPage | null | undefined) => (page?.items ?? []).flatMap(item =>
   item.listedEdition ? [{ title: item.title, versionId: item.listedEdition.versionId }] : []);
 const manage = (operation: string) => expandPath(apiEndpoint(operation), { templateId: templateId ?? '' });
+type Backup = Awaited<ReturnType<ReturnType<typeof historicalBackups>['status']>>;
+const backupId = Astro.url.searchParams.get('backup');
+const mayReadBackup = account?.capabilities.includes('knowledge:backup_read') === true;
+const mayCreateBackup = account?.capabilities.includes('knowledge:backup_create') === true;
+const [history, job] = !templateMode ? await Promise.all([
+  mayReadBackup ? data<SeriesPage>('listKnowledgeXmlSeries', {}, { profile: 'historical_knowledge' }) : null,
+  mayReadBackup && backupId ? data<Backup>('getKnowledgeXmlBackup', { backupId }) : null,
+]) : [];
+const backupSeries = history?.items[0];
+const pending = job?.state === 'queued' || job?.state === 'creating';
+const backupState = job?.state ?? (backupSeries?.head ? 'ready' : undefined);
+const backupLabel = backupState ? backupState[0].toUpperCase() + backupState.slice(1) : undefined;
 const title = templateMode ? draft?.title ?? (editing ? 'New cooperative template' : 'Cooperative templates') : 'Historical knowledge';
 ---
 <WorkspaceLayout {title} mainClass="xml-export-page">
   <header class="export-heading"><a href={sitePath('administration')}>← Administration</a><h1>{title}</h1></header>
-  {!templateMode ? <section class="export-panel"><h2>Historical backup</h2>
-    <p>Complete workspace backup and recovery is unavailable.</p><a href={query({ view: 'template' })}>Cooperative templates</a></section>
-  : !allowed ? <section class="export-panel"><h2>Template authority required</h2>
+  {!templateMode ? <>
+    <p>Retrieve a complete workspace inventory for recovery or testing.</p>
+    {backupLabel && <p role="status" class="export-status"><strong>{backupLabel}</strong></p>}
+    {!mayReadBackup && !mayCreateBackup ? <section class="export-panel"><h2>Backup authority required</h2>
+      <p>Ask a workspace administrator for workspace-wide backup access.</p></section>
+      : <>
+      {pending && <section class="export-panel"><h2>{job?.state === 'queued' ? 'Backup queued' : 'Creating a backup'}</h2>
+        <p>The link continues to serve the latest completed backup while this one is being prepared.</p></section>}
+      {job?.state === 'failed' && <section class="export-panel"><h2>Backup failed</h2><p>{job.problem?.message}</p></section>}
+      {backupSeries?.head ? <SnapshotPreview snapshot={backupSeries.head} xmlUrl={backupSeries.xmlUrl} scope="Entire workspace" historyTotals
+        access="Workspace-wide backup read authority required." />
+        : !pending && job?.state !== 'failed' && <section class="export-panel"><h2>No backup yet</h2>
+          <p>Create a backup to make the entire workspace available through a private XML link.</p></section>}
+      <nav class="export-actions" aria-label="Backup actions">
+        {mayCreateBackup && csrf && <BackupActions client:load {csrf} {root} {pending} disabled={false}
+          endpoint={apiEndpoint('startKnowledgeXmlBackup')} label={job?.state === 'failed' ? 'Retry backup' : backupSeries?.head ? 'Create new backup' : 'Create backup'} />}
+        {backupSeries?.head && <a class="secondary-action editorial-button" href={sitePath('knowledge-xml') + '?' +
+          new URLSearchParams({ view: 'history', series: backupSeries.seriesId })}>Export history</a>}
+      </nav>
+    </>}
+  </>  : !allowed ? <section class="export-panel"><h2>Template authority required</h2>
     <p>Ask a workspace administrator to manage cooperative templates.</p></section>
   : editing && csrf ? <section class="export-panel">
     <KnowledgeTemplateForm client:load {csrf} {root} endpoint={draft ? manage('reviseKnowledgeXmlTemplate') : apiEndpoint('createKnowledgeXmlTemplate')}

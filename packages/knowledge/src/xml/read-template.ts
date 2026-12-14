@@ -3,12 +3,14 @@ import { SaxesParser, type SaxesTagNS } from 'saxes';
 import { OperationProblem } from '../../../runtime/src/problem.ts';
 import { xmlNamespace, xmlVersion } from './format.ts';
 
-type Part = { name: string; props: Record<string, string>; text: string; children: Part[] };
-export type TemplateFile = { sha256: string; source: string; asOf: string; records: Part[] };
+export type Part = { name: string; props: Record<string, string>; text: string; children: Part[] };
+export type TemplateFile = { profile: 'template'; sha256: string; snapshotId: string; source: string; asOf: string; records: Part[] };
+export type HistoricalFile = Omit<TemplateFile, 'profile'> & { profile: 'historical_knowledge'; blobs: Part[] };
 const invalid = () => new OperationProblem(422, 'invalid_input', 'Choose a valid Teamseed knowledge XML file.');
-const limit = 8 * 1024 * 1024;
+const templateLimit = 8 * 1024 * 1024;
+const archiveLimit = 64 * 1024 * 1024;
 
-export async function readTemplateFile(stream: ReadableStream<Uint8Array>) {
+export async function readKnowledgeFile(stream: ReadableStream<Uint8Array>): Promise<TemplateFile | HistoricalFile> {
   const parser = new SaxesParser({ xmlns: true, fragment: false, defaultXMLVersion: '1.0', forceXMLVersion: true });
   const decoder = new TextDecoder('utf-8', { fatal: true });
   const digest = createHash('sha256');
@@ -21,7 +23,7 @@ export async function readTemplateFile(stream: ReadableStream<Uint8Array>) {
   parser.on('error', () => { throw invalid(); });
   parser.on('opentag', (tag: SaxesTagNS) => {
     nodes++;
-    if (tag.uri !== xmlNamespace || stack.length >= 10 || nodes > 40_000) throw invalid();
+    if (tag.uri !== xmlNamespace || stack.length >= 10 || nodes > 1_500_000) throw invalid();
     const props = Object.fromEntries(Object.values(tag.attributes).filter(attr => !attr.uri).map(attr => [attr.local, attr.value]));
     const node = { name: tag.local, props, text: '', children: [] };
     const parent = stack.at(-1);
@@ -45,7 +47,7 @@ export async function readTemplateFile(stream: ReadableStream<Uint8Array>) {
       const chunk = await body.read();
       if (chunk.done) break;
       size += chunk.value.byteLength;
-      if (size > limit) throw new OperationProblem(413, 'invalid_input', 'The XML file exceeds the import staging capacity.');
+      if (size > (root?.props.profile === 'historical_knowledge' ? archiveLimit : templateLimit)) throw new OperationProblem(413, 'invalid_input', 'The XML file exceeds the import staging capacity.');
       digest.update(chunk.value);
       parser.write(decoder.decode(chunk.value, { stream: true }));
     }
@@ -59,9 +61,13 @@ export async function readTemplateFile(stream: ReadableStream<Uint8Array>) {
   if (root.props.profile === 'current_edition') {
     throw new OperationProblem(422, 'invalid_input', 'Current edition XML is for reading. Choose a template or Historical knowledge backup.');
   }
-  if (root.props.profile === 'historical_knowledge') throw new OperationProblem(503, 'unavailable', 'Historical knowledge restore is unavailable.');
-  if (root.props.profile !== 'template' || !root.props.asOf || !Number.isFinite(Date.parse(root.props.asOf))) throw invalid();
-  const [source, ...records] = root.children;
+  const profile = root.props.profile;
+  if (!['template', 'historical_knowledge'].includes(profile) || !root.props.asOf || !Number.isFinite(Date.parse(root.props.asOf))) throw invalid();
+  const [source, ...content] = root.children;
+  const boundary = content.findIndex(part => part.name === 'blob');
+  const records = boundary < 0 ? content : content.slice(0, boundary);
+  const blobs = boundary < 0 ? [] : content.slice(boundary);
+  if (blobs.some(part => part.name !== 'blob' || part.children.length) || (profile === 'template' && blobs.length)) throw invalid();
   if (root.text.trim() || Object.keys(root.props).some(key => !['version', 'profile', 'snapshotId', 'asOf'].includes(key))
     || source?.name !== 'source' || !source.text.trim() || source.children.length || Object.keys(source.props).length
     || records.some(record => record.name !== 'record')) throw invalid();
@@ -107,5 +113,13 @@ export async function readTemplateFile(stream: ReadableStream<Uint8Array>) {
   }
   for (const record of records) closeGraph(record);
   if (links.some(key => !keys.has(key))) throw invalid();
-  return { sha256: digest.digest('hex'), source: source.text, asOf: new Date(root.props.asOf).toISOString(), records };
+  const fields = { sha256: digest.digest('hex'), snapshotId: root.props.snapshotId, source: source.text,
+    asOf: new Date(root.props.asOf).toISOString(), records };
+  return profile === 'template' ? { profile, ...fields } : { profile: 'historical_knowledge', ...fields, blobs };
+}
+
+export async function readTemplateFile(stream: ReadableStream<Uint8Array>): Promise<TemplateFile> {
+  const file = await readKnowledgeFile(stream);
+  if (file.profile !== 'template') throw invalid();
+  return file;
 }

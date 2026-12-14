@@ -19,7 +19,7 @@ export async function saveBundledVerifiedAddress(db: Executor, identityId: strin
 export async function verifiedInvitationAddress(db: Executor, actor: Principal) {
   if (!actor.sessionIdentityId) return undefined;
   const { rows: [address] } = await db.query<{ email: string }>(`SELECT a.email FROM bundled_verified_addresses a
-    JOIN participant_identities i ON i.id = a.identity_id AND i.revoked_at IS NULL AND i.provider = 'teamseed'
+    JOIN participant_identities i ON i.id = a.identity_id AND i.revoked_at IS NULL AND NOT i.restore_detached AND i.provider = 'teamseed'
     WHERE a.workspace_id = $1 AND a.identity_id = $2 AND i.participant_id = $3`, [actor.workspaceId, actor.sessionIdentityId, actor.id]);
   return address?.email;
 }
@@ -35,14 +35,14 @@ export async function recordVerifiedInvitationIdentity(pool: Pool, options: {
     await lockChamberRegistry(transaction, workspaceId);
     const { rows: [bound] } = await transaction.query<Link>(`SELECT i.id, i.participant_id AS "participantId"
       FROM participant_identities i JOIN workspace_participants p ON p.id = i.participant_id
-      WHERE i.issuer = $1 AND i.subject = $2 AND i.provider = 'teamseed' AND i.revoked_at IS NULL AND p.workspace_id = $3`,
+      WHERE i.issuer = $1 AND i.subject = $2 AND i.provider = 'teamseed' AND i.revoked_at IS NULL AND NOT i.restore_detached AND p.workspace_id = $3`,
     [issuer, subject, workspaceId]);
     let link = existing ?? bound ?? null;
     if (!link && invitationId) {
       const { rows: [invitation] } = await transaction.query<{ id: string; recipient_display_name: string | null }>(`SELECT i.id, i.recipient_display_name
         FROM membership_invitations i JOIN workspace_chambers c USING (workspace_id, class)
         WHERE i.id = $1 AND i.workspace_id = $2 AND i.email = $3 AND i.enrollment_subject = $4
-          AND i.expires_at > now() AND i.state = 'pending' AND c.state = 'active' AND c.source = 'teamseed_invitation'`,
+          AND i.expires_at > now() AND i.state = 'pending' AND NOT i.restore_detached AND c.state = 'active' AND c.source = 'teamseed_invitation'`,
       [invitationId, workspaceId, email, subject]);
       if (!invitation) return null;
       const participantId = `participant_${randomUUID()}`;

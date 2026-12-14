@@ -8,7 +8,7 @@ export type XmlField = { name: string; value: Json };
 export type XmlLink = { relation: string; target: string; ordinal?: number };
 export type XmlRecord = {
   key: string; kind: string; id: string; title?: string; markdown?: string;
-  ordinal?: number; fields?: XmlField[]; links?: XmlLink[]; citation?: string; children?: XmlRecord[];
+  ordinal?: number; digest?: string; fields?: XmlField[]; links?: XmlLink[]; citation?: string; children?: XmlRecord[];
 };
 
 const invalidXml = /[^\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/u;
@@ -32,6 +32,7 @@ const field = (name: string, value: Json) => {
 
 function* recordXml(record: XmlRecord): Generator<string> {
   yield `<record${attribute('key', record.key)}${attribute('kind', record.kind)}${attribute('id', record.id)}`;
+  if (record.digest !== undefined) yield attribute('digest', record.digest);
   if (record.ordinal !== undefined) yield attribute('ordinal', String(record.ordinal));
   yield '>\n';
   if (record.title !== undefined && !invalidXml.test(record.title)) yield `<title>${xmlText(record.title)}</title>\n`;
@@ -53,11 +54,15 @@ export function* xmlRecords(records: Iterable<XmlRecord>) {
   for (const record of records) yield* recordXml(record);
 }
 
-export function* knowledgeXml(snapshot: { id: string; profile: XmlProfile; asOf: string }, source: string, records: Iterable<XmlRecord>) {
+export function* xmlHeader(snapshot: { id: string; profile: XmlProfile; asOf: string }, source: string) {
   yield '<?xml version="1.0" encoding="UTF-8"?>\n';
   yield `<knowledge xmlns="${xmlNamespace}" version="${xmlVersion}"${attribute('profile', snapshot.profile)}`;
   yield `${attribute('snapshotId', snapshot.id)}${attribute('asOf', snapshot.asOf)}>\n`;
   yield `<source>${xmlText(source)}</source>\n`;
+}
+
+export function* knowledgeXml(snapshot: { id: string; profile: XmlProfile; asOf: string }, source: string, records: Iterable<XmlRecord>) {
+  yield* xmlHeader(snapshot, source);
   yield* xmlRecords(records);
   yield '</knowledge>\n';
 }

@@ -4,6 +4,7 @@ import type { LocalConfig } from '../../runtime/src/local-config.ts';
 import { localAccounts, sandboxTeamIds } from './local-accounts.ts';
 import type { Pool } from 'pg';
 import { accountMemberships } from './membership/memberships.ts';
+import { integrationsPaused } from '../../runtime/src/restoration.ts';
 import { effectiveAuthority } from './authority.ts';
 import { resolveSponsoredAgent, type GrantAuthority } from './agent-grants.ts';
 
@@ -30,7 +31,7 @@ function knowledgeXmlReader(principal: Principal | null): Principal | null {
   const operator = principal.kind === 'human' && (principal.workspaceCapabilities ?? principal.capabilities).includes('authority:admin');
   const capabilities = [...principal.capabilities];
   if (operator) capabilities.push('knowledge:template_manage');
-  if (operator || capabilities.includes('knowledge:export')) capabilities.push('knowledge:xml_read');
+  if (operator || capabilities.includes('knowledge:export') || capabilities.includes('knowledge:backup_read')) capabilities.push('knowledge:xml_read');
   return { ...principal, capabilities };
 }
 
@@ -73,6 +74,14 @@ export function createSandboxPrincipals(config: LocalConfig, identity: LocalIden
     const audience = new URL(gateway === 'api' ? '/api/v1' : '/mcp', config.origin).href;
     const token = await identity.serviceToken(request.headers.get('authorization'), audience);
     if (!token) return null;
+    const backup = config.backupClients.find(row => row.enabled && row.clientId === token.client && row.subject === token.subject);
+    if (backup) {
+      if (gateway !== 'api') return null;
+      const capabilities = token.scopes.filter(scope => ['knowledge:backup_read', 'knowledge:backup_create'].includes(scope));
+      if (!capabilities.length) return null;
+      return { kind: 'agent', id: backup.id, workspaceId, teamIds: [], capabilities, workspaceCapabilities: capabilities };
+    }
+    if (await integrationsPaused(pool, workspaceId)) return null;
     if (token.scopes.includes('setup:draft:suggest')) {
       const agent = config.foundingDraftAgents.find(row => row.enabled && row.clientId === token.client && row.subject === token.subject);
       return agent ? { kind: 'integration', id: agent.id, workspaceId, teamIds: [], capabilities: ['setup:draft:suggest'],
