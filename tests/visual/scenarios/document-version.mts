@@ -6,6 +6,7 @@ import { clearUnreadFixture, showThreeUnread } from '../notice-count-fixture.mts
 import { finalizeDocumentAdoption } from './document-adoption-fixture.mts';
 import { session, submitCandidate } from './governance-fixture.mts';
 import { sandboxMcpClient, sandboxToken } from '../../acceptance/live-clients.ts';
+import { sitePath } from '../../../packages/contracts/src/site.ts';
 const policy='doc_cooperative_voting_policy';
 const root='docs/mockups/work/knowledge/';
 const path='/work/knowledge/';
@@ -59,6 +60,16 @@ async function checkStrategyEdition(page,number,target) {
     await expect(main.getByRole('link',{name:label,exact:true})).toHaveAttribute('href',version(number)+'?tab='+tab);
   }
 }
+async function checkEditionHelp(page) {
+  const trigger = page.getByRole('button', { name: 'Help: Document editions', exact: true });
+  const dialog = page.getByRole('dialog', { name: 'Document editions', exact: true });
+  await trigger.click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('A draft is an exact saved edition.');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+}
 const cases=[
   item('historical-reader',3,'index','mobile',async(page)=>{
     await heading(page,'Version 4 is in force',2);
@@ -68,14 +79,25 @@ const cases=[
       .toHaveAttribute('datetime',replacement.effectiveAt);
     await checkStrategyEdition(page,3,15);
     await expect(page.getByRole('link',{name:'Export this strategy'})).toHaveCount(0);
-  },{role:'supplier'}),
+  },{role:'supplier', after:checkEditionHelp}),
   item('current-reader',4,'index','mobile',async(page)=>{
     await heading(page,'Supplier onboarding',1);
     await checkStrategyEdition(page,4,10);
-    await expect(page.getByRole('link',{name:'Export this strategy'})).toHaveAttribute('href',path.slice(0,-1)+'/exports?documentId='+doc);
+    await expect(page.getByRole('link',{name:'Export this strategy'})).toHaveAttribute('href',sitePath('knowledge-xml')+'?'+new URLSearchParams({ documentId:doc }));
     await expect(page.getByRole('link',{name:'View adoption decision',exact:true})).toHaveAttribute('href',decision.path);
     await expect(page.locator('main ins, main del')).toHaveCount(0);
-  },{role:'supplier'}),
+  },{role:'supplier',async after(page) {
+    const exportMenu = page.locator('summary[aria-label="Export"]');
+    await exportMenu.press('Enter');
+    const choices = page.getByRole('navigation', { name: 'Export choices' });
+    await expect(choices.getByRole('link', { name: /^Current edition/ })).toHaveAttribute('href', sitePath('knowledge-xml'));
+    await expect(choices.getByRole('link', { name: /^Historical knowledge/ })).toHaveAttribute('href', sitePath('knowledge-xml-admin'));
+    await expect(choices.getByRole('link', { name: /^Template/ })).toHaveAttribute('href', sitePath('knowledge-xml-admin') + '?view=template');
+    await page.keyboard.press('Escape');
+    await expect(choices).toBeHidden();
+    await expect(exportMenu).toBeFocused();
+    await checkEditionHelp(page);
+  }}),
   item('comparison',4,'comparison','comparison-mobile',async(page,{width})=>{
     await heading(page,'Changes from v3 to v4',2);
     const selector=page.getByRole('combobox',{name:'Compare with'});
@@ -121,6 +143,7 @@ const cases=[
     const response=await page.request.get(`/api/v1/documents/${doc}/versions/ver_parity_reader_5`);
     expect(response.status()).toBe(200);
     await verifyCopiedCitation(page,page.getByRole('main'),(await response.json()).citationUri);
+    await checkEditionHelp(page);
   }}),
   {state:'explicit-base',role:'employee',path:version(4)+'?tab=changes&baseVersionId=ver_parity_reader_2',async check(page){
     await heading(page,'Changes from v2 to v4',2);
@@ -146,7 +169,7 @@ try {
   agentComparison=await compareThroughMcp();
   for(const role of Object.keys(roles)) showThreeUnread(role,original,'ver_supplier_onboarding_3');
   await withProfileNames(roles,()=>verify({slug:'document-version',variant:'exact-reader-and-comparison',cases,
-    desktopChromium:true,desktop:[1440,2100],mobileHeight:3100}));
+    desktopChromium:true,partialRaster:false,desktop:[1440,2100],mobileHeight:3100}));
 } finally {
   clearUnreadFixture();
   clearReaderFixture();

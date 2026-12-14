@@ -69,6 +69,6 @@ The first-run Prepare ballot artwork shows the older Teamseed masthead. Earlier 
 
 ### Visual decisions still open
 
-The retained Proposal review, Ballot, and Decision references and the Riverbend Ballot and Decision references predate contextual help. The latest captures match each affected reference outside the help icon. The six retained edition reader differences stay in the title controls. The four saved-draft and four proposal-help mockups need separate image review against the live shared workspace and dialog.
+The retained Proposal review, Ballot, and Decision references and the Riverbend Ballot and Decision references predate contextual help. The latest captures match each affected reference outside the help icon. The ten Supplier onboarding edition references include the approved workspace header and reader controls. The strict single-stack run `teamseed-audit-3256846` matched all ten and both seeded voting-policy references pixel for pixel. The Supplier onboarding scenarios disable Chromium partial raster to stabilize rounded control edges. The two sponsor handoff form references and four proposal-help references have their own visual review. [Exact-edition references](design-index.md#document-version)
 
 The retained Fractal Synapse 404 reference shows the cooperative name as text. The application uses its configured wordmark. The pre-change baseline reproduced the same desktop difference. The Riverbend check matched all six captures across the three fallback URLs and both viewports. [Fallback references](design-index.md#public-fallback)
