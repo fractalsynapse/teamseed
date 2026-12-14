@@ -15,7 +15,7 @@ const rules = preview?.policy.rules;
 const aggregation = rules?.aggregation;
 const approval = aggregation?.method === 'weighted_class_share'
   ? `${thresholdLabel(aggregation.approval).replace(/^At least /, '')} weighted approval`
-  : aggregation && approvalLabel(aggregation);
+  : aggregation && approvalLabel(aggregation, preview?.policy.chamberLabels);
 const quorum = aggregation?.method === 'weighted_class_share' && aggregation.requireAllClassQuorums
   ? rules?.chambers.length === 4 ? 'quorum in all four chambers' : 'quorum in all chambers'
   : 'quorum under the pinned policy';

@@ -6,6 +6,7 @@ import type { Snapshot } from '../../packages/founding/src/draft-model.ts';
 import { readRecordedCards, recordedEditionApiPath, verifyFoundingReceipt, verifyRecordedCards } from '../acceptance/founding-receipt.mts';
 import { sql } from './db.mts';
 import { foundingCaptures } from './founding-captures.mts';
+import { verifyFoundingPolicyReader } from './founding-policy-reader.mts';
 
 const origin = process.env.TEAMSEED_ACCEPTANCE_ORIGIN;
 assert.match(process.env.TEAMSEED_AUDIT_PROJECT ?? '', /^teamseed-audit-\d+$/);
@@ -88,6 +89,8 @@ try {
   const objective = page.locator('.objectives-card').getByRole('link', { name: cards.objectives[0].title, exact: true });
   await objective.click();
   await expect(page).toHaveURL(new URL(inputs.objectives[0].edition.path, origin).href);
+
+  if (process.argv.includes('--policy-preview')) await verifyFoundingPolicyReader(page, receipt);
 
   const unavailable = inputs.objectives[0].edition;
   await page.route(origin + recordedEditionApiPath(unavailable), route => route.fulfill({ status: 404 }));

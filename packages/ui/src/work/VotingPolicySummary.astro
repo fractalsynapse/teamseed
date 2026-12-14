@@ -7,8 +7,8 @@ import { AmendmentRuleSummary } from './AmendmentRuleFields.tsx';
 import './record-facts.css';
 
 interface Props { title: string; stateLabel: string; rules: VotingRules; exactPath?: string; amendmentPath?: string; sandboxPath?: string;
-  inForce?: boolean; compact?: boolean; sandbox?: boolean; editorial?: boolean; chamberLabels?: ChamberLabel[] }
-const { title, stateLabel, rules, exactPath, amendmentPath, sandboxPath, inForce, compact, sandbox, editorial, chamberLabels } = Astro.props;
+  inForce?: boolean; compact?: boolean; sandbox?: boolean; editorial?: boolean; chamberLabels?: ChamberLabel[]; reader?: boolean }
+const { title, stateLabel, rules, exactPath, amendmentPath, sandboxPath, inForce, compact, sandbox, editorial, chamberLabels, reader } = Astro.props;
 const labelOf = (key: string) => chamberLabel(key, chamberLabels?.find(item => item.class === key)?.name);
 const { aggregation, multiClass, allowAbstention, effectiveTiming, tallyVisibility } = rules;
 const disclosure = { members_after_finalization: 'Members can read aggregate tallies after finalization.',
@@ -25,11 +25,14 @@ const weightedRule = compact && aggregation.method === 'weighted_class_share' ? 
 const explainCommonQuorum = weightedRule?.requireAllClassQuorums && commonQuorum;
 const quorumHalfSlots = explainCommonQuorum && rules.chambers[0]?.quorumBy === 'eligible_slots'
   && rules.chambers[0].quorum.comparison === 'at_least' && rules.chambers[0].quorum.basisPoints === 5000;
+const consent = aggregation.method === 'chamber_consent';
+const readerApproval = consent ? 'Every required chamber must approve.' : approvalLabel(aggregation);
+const oneChamberQuorum = aggregation.method === 'weighted_class_share' && !aggregation.requireAllClassQuorums;
 ---
-<section class:list={['rule-summary', { compact, editorial }]} aria-label={inForce ? 'Policy in force' : 'Voting rules'}>
+<section class:list={['rule-summary', { compact, editorial, reader }]} aria-label={inForce ? 'Policy in force' : 'Voting rules'}>
   <header class="summary-title"><div><h2>{title}</h2>{editorial && !compact && <p class="policy-state">{stateLabel}</p>}</div>{inForce && <span>In force</span>}</header>
   {(!editorial || compact) && <p class="policy-state">{compact && exactPath ? <a href={exactPath}>{stateLabel}</a> : stateLabel}{sandbox && ' · Sandbox example'}</p>}
-  {weights.length > 0 && <ul class="shares" aria-label="Chamber shares">
+  {!reader && weights.length > 0 && <ul class="shares" aria-label="Chamber shares">
     {weights.map((entry) => <li><span>{labelOf(entry.class)}</span><strong>{percent.format(Number(entry.weight) / total)}</strong></li>)}
   </ul>}
   {weightedRule && <p class="compact-rule">Each chamber’s approval rate is weighted by its share above.
@@ -38,19 +41,24 @@ const quorumHalfSlots = explainCommonQuorum && rules.chambers[0]?.quorumBy === '
     ? <>At least <strong>half of eligible voting slots in each chamber</strong> must cast a vote.</>
     : <>Votes must represent <strong>{chamberQuorums[0]?.toLowerCase()} in each chamber</strong>.</>}
     {allowAbstention && ' Abstentions count toward quorum.'}{decisiveApproval && ' Only approve and reject votes enter the approval rate.'}</p>
-  : <dl class:list={{ 'record-facts': editorial && !compact }}>
-    {!weightedRule && <div><dt>Approval threshold</dt><dd>{approvalLabel(aggregation)}</dd></div>}
-    <div><dt>Quorum</dt><dd>{weightedRule && !weightedRule.requireAllClassQuorums
+    : <dl class:list={{ 'record-facts': editorial && !compact }}>
+    {!weightedRule && <div><dt>{reader && consent ? 'Approval' : 'Approval threshold'}</dt>
+      <dd>{reader ? readerApproval : approvalLabel(aggregation, chamberLabels)}</dd></div>}
+    <div><dt>Quorum</dt><dd>{(reader || weightedRule) && oneChamberQuorum
       ? 'At least one chamber with a positive share must meet its quorum.'
+      : reader && consent ? 'Every required chamber must meet the participation minimum shown in its row.'
       : commonQuorum ? `${chamberQuorums[0]} in every chamber`
       : <ul class="quorum-rules">{rules.chambers.map((rule) => <li>{labelOf(rule.class)} · {quorumText(rule)}</li>)}</ul>}</dd></div>
     {!compact && <><div><dt>Participation</dt><dd>{multiClass === 'one_slot_total' ? 'One vote per ballot. Choose a chamber when eligible in more than one.' : 'One slot in each eligible chamber.'}</dd></div>
     <div><dt>Abstentions</dt><dd>{allowAbstention ? `Count for quorum.${decisiveApproval ? ' Approval uses approve and reject votes.' : ''}` : 'Unavailable under this rule.'}</dd></div>
-    <div><dt>Tally visibility</dt><dd>{disclosure[tallyVisibility]}</dd></div>
-    <div><dt>Effective timing</dt><dd>{effectiveTiming === 'on_finalization' ? 'Adopted changes take effect when finalized.' : 'The ballot specifies the effective date if adopted.'}</dd></div></>}
+    <div><dt>{reader ? 'Who can see results' : 'Tally visibility'}</dt><dd>{reader && tallyVisibility === 'members_after_finalization'
+      ? 'Members can see vote totals once the result is final.' : disclosure[tallyVisibility]}</dd></div>
+    <div><dt>{reader ? 'When changes take effect' : 'Effective timing'}</dt><dd>{effectiveTiming === 'on_finalization'
+      ? 'Adopted changes take effect when finalized.'
+      : reader ? 'An adopted change takes effect on the date specified on its ballot.' : 'The ballot specifies the effective date if adopted.'}</dd></div></>}
   </dl>}
   {compact && allowAbstention && !explainCommonQuorum && <p class="abstention-note">Abstentions count toward quorum.</p>}
-  {!compact && rules.bylawAmendment && <details><summary>Bylaw amendments</summary>
+  {!reader && !compact && rules.bylawAmendment && <details><summary>Bylaw amendments</summary>
     <AmendmentRuleSummary rule={rules.bylawAmendment} chambers={chamberLabels ?? []} />
   </details>}
   {!compact && (exactPath || amendmentPath || sandboxPath) && <div class="commands">
@@ -93,6 +101,8 @@ const quorumHalfSlots = explainCommonQuorum && rules.chambers[0]?.quorumBy === '
   .editorial.compact .policy-state { margin-top: 13px; }
   .editorial.compact .policy-state a { text-underline-offset: 4px; }
   .editorial.compact .compact-rule { margin: 0; font-size: 15px; line-height: inherit; }
+  .reader .record-facts { margin: 14px 0 0; padding-bottom: 0; border-bottom: 0; }
+  .reader .record-facts dd { font-weight: 500; }
   @media (max-width: 760px) { .editorial { padding: 16px 15px; } }
   @media (max-width: 850px) { .editorial.compact .shares { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 620px) { .shares { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sandbox-jump { flex-basis: 100%; } }

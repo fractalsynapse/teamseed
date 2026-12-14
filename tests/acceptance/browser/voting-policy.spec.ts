@@ -3,7 +3,7 @@ import { apiEndpoint } from '../../../apps/web/src/api-client.ts';
 import { expandPath } from '../../../packages/contracts/src/path.ts';
 import { signIn } from './sign-in.ts';
 
-test('an operator reads the local policy edition and evaluates the mockup sample from the browser', async ({ page }) => {
+test('an operator reads the local policy edition and evaluates the mockup sample from the browser', async ({ page, isMobile }, testInfo) => {
   await signIn(page, '/work/admin', 'operator');
   await page.getByRole('link', { name: 'Voting policy', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Policy in force' })).toContainText('60% combined approval');
@@ -22,6 +22,22 @@ test('an operator reads the local policy edition and evaluates the mockup sample
   await page.getByRole('link', { name: 'Read exact policy edition' }).click();
   await expect(page.getByRole('heading', { name: 'Cooperative voting policy', level: 1, exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Policy in force' })).toContainText('60% combined approval');
+  const shares = page.getByRole('region', { name: 'Chambers', exact: true }).getByRole('list', { name: 'Chamber shares' });
+  await expect(shares.getByRole('listitem')).toHaveCount(4);
+  if (process.env.TEAMSEED_POLICY_READER_PREVIEWS === '1') {
+    const viewport = isMobile ? { width: 390, height: 854 } : { width: 1440, height: 868 };
+    await page.setViewportSize(viewport);
+    await page.evaluate(() => document.fonts.ready);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
+    await page.screenshot({ path: testInfo.outputPath('weighted-policy.png'), animations: 'disabled', fullPage: true, scale: 'css' });
+  }
+  const supplier = shares.locator('summary').filter({ hasText: 'Supplier' });
+  await supplier.press('Enter');
+  await expect(shares.locator('details[open]')).toHaveCount(1);
+  await expect(shares.locator('details[open]').getByText('Share of the combined result', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Version history', exact: true })).toBeVisible();
+  await page.locator('summary').filter({ has: page.getByText('Full document', { exact: true }) }).click();
+  await expect(page.getByRole('heading', { name: 'Decision rule', exact: true })).toBeVisible();
 });
 
 test('a policy amendment uses the policy already in force and previews only aggregate eligibility', async ({ page, browser, baseURL, isMobile }) => {

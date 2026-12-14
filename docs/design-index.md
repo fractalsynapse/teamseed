@@ -1237,7 +1237,7 @@ Exact citations, version comparisons, and approved public preview entry use this
 
 The reader distinguishes the edition in force from the first effective edition that replaced the one on screen. The historical v3 and current v4 Supplier onboarding references show **Updates** and **Changes** for that exact edition, its saved measure target, and its linked goal. The saved v5 candidate shows **Copy citation**, its own target, and its linked goal. The gate verifies the links and copies the candidate's exact citation at both widths.
 
-The policy reader states the inclusive thresholds and opens the full approved text. The comparison shows computed changes to the wording and structured targets. The gate checks the replacement date, all six affected sections, the exact adoption decision, and the option to select an earlier authorized base.
+The policy reader states the inclusive thresholds and opens the full approved text. A [proposed reader redesign](voting-policy-reader-review.md) separates the ordinary, chamber, and amendment rules. The comparison shows computed changes to the wording and structured targets. The gate checks the replacement date, all six affected sections, the exact adoption decision, and the option to select an earlier authorized base.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |

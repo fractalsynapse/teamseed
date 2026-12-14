@@ -62,16 +62,19 @@ async function checkStrategyEdition(page,number,target) {
 const cases=[
   item('policy','policy','index','mobile',async(page)=>{
     await heading(page,'Cooperative voting policy',1);
-    await expect(page.getByRole('region',{name:'Policy in force'}).getByRole('list',{name:'Chamber shares'}).getByRole('listitem')).toHaveCount(4);
+    await expect(page.getByRole('region',{name:'Chambers'}).getByRole('list',{name:'Chamber shares'}).getByRole('listitem')).toHaveCount(4);
     await expect(page.getByRole('link',{name:'Draft an amendment'})).toHaveAttribute('href',path+policy+'/revise');
     await expect(page.getByRole('link',{name:'Test with sample votes'})).toHaveAttribute('href','/work/admin/policies#sample-electorate');
     await expect(page.getByText('At least 60% combined approval',{exact:true})).toBeVisible();
     await expect(page.getByText('At least 50% of eligible slots in every chamber',{exact:true})).toBeVisible();
   },{role:'operator',async after(page) {
+    const chambers = page.getByRole('region', { name: 'Chambers' });
+    await chambers.locator('summary').filter({ hasText: 'Supplier' }).press('Enter');
+    await expect(chambers.locator('details[open]').getByText('Share of the combined result')).toBeVisible();
     const full=page.locator('details').filter({has:page.getByText('Full document',{exact:true})});
     await full.locator(':scope > summary').click();
     await expect(full.getByRole('heading',{name:'Decision rule',exact:true})).toBeVisible();
-    await expect(full.getByRole('link',{name:'Version history',exact:true})).toHaveAttribute('href',path+policy+'?tab=versions');
+    await expect(page.getByRole('link',{name:'Version history',exact:true})).toHaveAttribute('href',path+policy+'?tab=versions');
   }}),
   item('historical-reader',3,'index','mobile',async(page)=>{
     await heading(page,'Version 4 is in force',2);
@@ -85,7 +88,7 @@ const cases=[
   item('current-reader',4,'index','mobile',async(page)=>{
     await heading(page,'Supplier onboarding',1);
     await checkStrategyEdition(page,4,10);
-    await expect(page.getByRole('link',{name:'Export this strategy'})).toHaveAttribute('href',path.slice(0,-1)+'?export=new&documentId='+doc);
+    await expect(page.getByRole('link',{name:'Export this strategy'})).toHaveAttribute('href',path.slice(0,-1)+'/exports?documentId='+doc);
     await expect(page.getByRole('link',{name:'View adoption decision',exact:true})).toHaveAttribute('href',decision.path);
     await expect(page.locator('main ins, main del')).toHaveCount(0);
   },{role:'supplier'}),

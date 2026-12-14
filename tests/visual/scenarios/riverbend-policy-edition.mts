@@ -45,7 +45,7 @@ const rows = await verify({ slug, variant: 'riverbend-policy-edition', desktopCo
         expect(await response.json()).toMatchObject({ id: versionId, number: 2, citationUri: citation,
           votingChamberLabels: labels, votingRules: rules });
         await expect(page.getByRole('heading', { name: 'Cooperative voting policy', level: 1 })).toBeVisible();
-        await expect(page.getByText('Exact edition · v2', { exact: true })).toBeVisible();
+        await expect(page.getByText(/^Exact edition · v2 · Effective /)).toBeVisible();
         await expect(page.getByText('Delivery partners', { exact: true })).toBeVisible();
         await expect(page.getByText(renamedChamber, { exact: true })).toHaveCount(0);
         await expect(page.getByRole('link', { name: '← Knowledge', exact: true })).toHaveAttribute('href', '/work/knowledge');
