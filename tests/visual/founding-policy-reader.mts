@@ -1,10 +1,10 @@
-import { mkdir } from 'node:fs/promises';
-import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
 import type { FoundingReceipt } from '../../packages/founding/src/model.ts';
 import type { BookEdition } from '../../packages/knowledge/src/projection.ts';
 import { recordedEditionApiPath } from '../acceptance/founding-receipt.mts';
-import { visualEnvironment } from './session.mts';
+import { isFoundingPolicyReference, readCatalog } from './catalog.mts';
+import { capturePolicyReader } from './policy-reader-captures.mts';
+import { evaluatePage, writeReport } from './report.mts';
 
 export async function verifyFoundingPolicyReader(page: Page, receipt: FoundingReceipt) {
   const origin = new URL(page.url()).origin;
@@ -16,8 +16,13 @@ export async function verifyFoundingPolicyReader(page: Page, receipt: FoundingRe
   const names = edition.votingChamberLabels!.map(({ name }) => name);
   expect(names).toEqual(['Employees', 'Customers', 'Suppliers', 'Investors']);
 
-  const root = join(visualEnvironment().root, 'voting-policy-reader');
-  await mkdir(root, { recursive: true });
+  const entry = (await readCatalog()).find(({ id }) => id === 'document-version')!;
+  const screens = entry.screens.filter(isFoundingPolicyReference);
+  const references = 'docs/mockups/work/knowledge/founding-voting-policy/';
+  const rows = [];
+  const capture = (state: 'consent' | 'details', width: number) => capturePolicyReader(page,
+    references + state + (width === 390 ? '-mobile.png' : '-desktop.png'), state,
+    'founding administrator', 'retained Fractal Synapse Draft 4');
   for (const [width, height] of [[1440, 868], [390, 854]]) {
     await page.setViewportSize({ width, height });
     await page.goto(origin + receipt.policy.path);
@@ -35,9 +40,7 @@ export async function verifyFoundingPolicyReader(page: Page, receipt: FoundingRe
       `/work/knowledge/${edition.documentId}?tab=versions`);
     await expect(main.getByRole('button', { name: 'Copy citation', exact: true })).toBeVisible();
     await expect(chambers.locator('details[open]')).toHaveCount(0);
-    await page.evaluate(() => document.fonts.ready);
-    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-    await page.screenshot({ path: join(root, `policy-${width}.png`), fullPage: true, animations: 'disabled' });
+    rows.push(await capture('consent', width));
 
     const employee = chambers.locator('summary').filter({ has: page.getByText('Employees', { exact: true }) });
     await employee.press('Enter');
@@ -55,6 +58,10 @@ export async function verifyFoundingPolicyReader(page: Page, receipt: FoundingRe
     await page.mouse.move(0, 0);
     await amendment.blur();
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.screenshot({ path: join(root, `details-${width}.png`), fullPage: true, animations: 'disabled' });
+    rows.push(await capture('details', width));
   }
+
+  const report = evaluatePage({ ...entry, screens }, rows, true, []);
+  await writeReport([report]);
+  expect(report.closes, 'All four founding voting-policy references must match exactly').toBe(true);
 }

@@ -1,7 +1,6 @@
-import { readFile } from 'node:fs/promises';
 import { expect } from '@playwright/test';
 import { completeNeutralSignIn, enterNeutralProvider, provisionNeutralOperator, provisionNeutralParticipant } from '../../acceptance/neutral-fixture.ts';
-import { readCatalog } from '../catalog.mts';
+import { isRiverbendPolicyReference, readCatalog } from '../catalog.mts';
 import { sql } from '../db.mts';
 import { evaluatePage, writeReport } from '../report.mts';
 import { visualEnvironment } from '../session.mts';
@@ -79,8 +78,7 @@ const rows = await verify({ slug, variant: 'riverbend-policy-edition', desktopCo
 });
 
 const entry = (await readCatalog()).find(item => item.id === slug);
-const screens = entry.screens.filter(({ file }) => file.startsWith(folder + '/'));
-const exceptions = JSON.parse(await readFile('tests/visual/exceptions.json', 'utf8'));
-const report = evaluatePage({ ...entry, screens }, rows, true, exceptions);
+const screens = entry.screens.filter(isRiverbendPolicyReference);
+const report = evaluatePage({ ...entry, screens }, rows, true, []);
 await writeReport([report]);
 if (!report.closes) process.exitCode = 1;

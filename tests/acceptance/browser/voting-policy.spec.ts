@@ -2,8 +2,18 @@ import { expect, test } from '@playwright/test';
 import { apiEndpoint } from '../../../apps/web/src/api-client.ts';
 import { expandPath } from '../../../packages/contracts/src/path.ts';
 import { signIn } from './sign-in.ts';
+import { capturePolicyReader } from '../../visual/policy-reader-captures.mts';
+import { sql } from '../../visual/db.mts';
+import { clearUnreadFixture, markExistingRead, showTwoUnreadPublications } from '../../visual/notice-count-fixture.mts';
 
-test('an operator reads the local policy edition and evaluates the mockup sample from the browser', async ({ page, isMobile }, testInfo) => {
+const policyReaderGate = process.env.TEAMSEED_POLICY_READER_GATE === '1';
+
+test.afterEach(() => {
+  if (policyReaderGate) clearUnreadFixture();
+});
+
+
+test('an operator reads the local policy edition and evaluates the mockup sample from the browser', async ({ page, isMobile }) => {
   await signIn(page, '/work/admin', 'operator');
   await page.getByRole('link', { name: 'Voting policy', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Policy in force' })).toContainText('60% combined approval');
@@ -19,17 +29,24 @@ test('an operator reads the local policy edition and evaluates the mockup sample
   await page.getByRole('group', { name: 'Supplier', exact: true }).getByLabel('Eligible slots').fill('50');
   await page.getByRole('button', { name: 'Test policy', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('Quorum was not met in this test');
+  if (policyReaderGate) {
+    const operator = 'governance-operator';
+    if (isMobile) showTwoUnreadPublications(operator);
+    else sql(markExistingRead(operator));
+  }
   await page.getByRole('link', { name: 'Read exact policy edition' }).click();
   await expect(page.getByRole('heading', { name: 'Cooperative voting policy', level: 1, exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Policy in force' })).toContainText('60% combined approval');
   const shares = page.getByRole('region', { name: 'Chambers', exact: true }).getByRole('list', { name: 'Chamber shares' });
   await expect(shares.getByRole('listitem')).toHaveCount(4);
-  if (process.env.TEAMSEED_POLICY_READER_PREVIEWS === '1') {
-    const viewport = isMobile ? { width: 390, height: 854 } : { width: 1440, height: 868 };
-    await page.setViewportSize(viewport);
-    await page.evaluate(() => document.fonts.ready);
-    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
-    await page.screenshot({ path: testInfo.outputPath('weighted-policy.png'), animations: 'disabled', fullPage: true, scale: 'css' });
+  if (policyReaderGate) {
+    const notices = isMobile ? 'Notices, 2 unread' : 'Notices';
+    await expect(page.getByRole('link', { name: notices, exact: true })).toBeVisible();
+    await page.setViewportSize(isMobile ? { width: 390, height: 854 } : { width: 1440, height: 868 });
+    const reference = 'docs/mockups/work/knowledge/doc_cooperative_voting_policy/versions/ver_cooperative_voting_policy_1/'
+      + (isMobile ? 'mobile.png' : 'index.png');
+    const evidence = await capturePolicyReader(page, reference, 'weighted-policy', 'operator', 'seeded Fractal Synapse');
+    expect(evidence.comparison.matches, `Weighted policy differs from ${reference}. See ${evidence.diff}`).toBe(true);
   }
   const supplier = shares.locator('summary').filter({ hasText: 'Supplier' });
   await supplier.press('Enter');

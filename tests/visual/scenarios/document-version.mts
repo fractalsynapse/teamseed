@@ -43,8 +43,8 @@ async function adoptReaderEdition() {
   }
 }
 function item(state,referenced,desktop,mobile,check,options={}){
-  const prefix=referenced==='policy'?policy+'/versions/ver_cooperative_voting_policy_1':original+'/versions/ver_supplier_onboarding_'+referenced;
-  const actual=referenced==='policy'?prefix:doc+'/versions/ver_parity_reader_'+referenced;
+  const prefix=original+'/versions/ver_supplier_onboarding_'+referenced;
+  const actual=doc+'/versions/ver_parity_reader_'+referenced;
   return {state,role:'employee',path:path+actual,mockup:{1440:root+prefix+'/'+desktop+'.png',390:root+prefix+'/'+mobile+'.png'},viewportCapture:true,check,...options};
 }
 const heading=(page,name,level)=>expect(page.getByRole('heading',{name,exact:true,level})).toBeVisible();
@@ -60,22 +60,6 @@ async function checkStrategyEdition(page,number,target) {
   }
 }
 const cases=[
-  item('policy','policy','index','mobile',async(page)=>{
-    await heading(page,'Cooperative voting policy',1);
-    await expect(page.getByRole('region',{name:'Chambers'}).getByRole('list',{name:'Chamber shares'}).getByRole('listitem')).toHaveCount(4);
-    await expect(page.getByRole('link',{name:'Draft an amendment'})).toHaveAttribute('href',path+policy+'/revise');
-    await expect(page.getByRole('link',{name:'Test with sample votes'})).toHaveAttribute('href','/work/admin/policies#sample-electorate');
-    await expect(page.getByText('At least 60% combined approval',{exact:true})).toBeVisible();
-    await expect(page.getByText('At least 50% of eligible slots in every chamber',{exact:true})).toBeVisible();
-  },{role:'operator',async after(page) {
-    const chambers = page.getByRole('region', { name: 'Chambers' });
-    await chambers.locator('summary').filter({ hasText: 'Supplier' }).press('Enter');
-    await expect(chambers.locator('details[open]').getByText('Share of the combined result')).toBeVisible();
-    const full=page.locator('details').filter({has:page.getByText('Full document',{exact:true})});
-    await full.locator(':scope > summary').click();
-    await expect(full.getByRole('heading',{name:'Decision rule',exact:true})).toBeVisible();
-    await expect(page.getByRole('link',{name:'Version history',exact:true})).toHaveAttribute('href',path+policy+'?tab=versions');
-  }}),
   item('historical-reader',3,'index','mobile',async(page)=>{
     await heading(page,'Version 4 is in force',2);
     await expect(page.getByRole('link',{name:'Read the edition in force'})).toHaveAttribute('href',version(4));

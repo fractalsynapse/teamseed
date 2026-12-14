@@ -139,7 +139,7 @@ Each row links to the full image list and contract status for the indexed entry.
 | [Knowledge](design-index.md#knowledge) | 38 | Workspace · Collection and Edit and review | Shelf previews, full paged collections, team, draft and goal filters, snapshot scope, manifest, download and retry. |
 | [New document](design-index.md#document-new) | 4 | Workspace · Edit and review | Shared edition fields, linked records and draft review details beside the document. |
 | [Official document](design-index.md#document) | 10 | Workspace · Reader and Record detail | Document, Versions and applicable Progress or Updates sections. Goal Updates uses the same report rows as Strategy progress, with exact edition and evidence links. |
-| [Exact document edition](design-index.md#document-version) | 10 | Workspace · Reader | Historical, in-force, candidate, and policy editions, including version comparison and relevant exact links. |
+| [Exact document edition](design-index.md#document-version) | 18 | Workspace · Reader | Historical, in-force, candidate, and policy editions, including version comparison, exact links, and separate ordinary and bylaw amendment rules. |
 | [Propose revision](design-index.md#document-revision) | 20 | Workspace · Edit and review | Shared section editor, comparison, linked target, and stale-base recovery. The reusable policy editor uses two panels with separate add and edit selectors, a live chamber summary, disclosures, and the shared sandbox. |
 
 ### Governance

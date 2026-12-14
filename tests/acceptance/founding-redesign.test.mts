@@ -9,7 +9,7 @@ import type { Grant, Snapshot, SuggestionReceipt } from '../../packages/founding
 import { sectionText } from '../../packages/founding/src/section-layout.ts';
 import { foundingCaptures } from '../visual/founding-captures.mts';
 import { foundingAuditStack as stack, provisionFoundingService } from './founding-test-identity.mts';
-import { founder } from './founding-setup-fixture.mts';
+import { founder, fractalSynapseCharter } from './founding-setup-fixture.mts';
 import { sandboxMcpClient } from './live-clients.ts';
 import { configureAmendmentRule, verifyAmendmentWorkflow } from './founding-bylaw-amendments.mts';
 import { verifyFoundingReceipt } from './founding-receipt.mts';
@@ -28,18 +28,6 @@ async function result<T>(request: Promise<APIResponse>, status = 200) {
   const body = await response.text();
   assert.equal(response.status(), status, body.slice(0, 650));
   return JSON.parse(body) as T;
-}
-function charter(body: string) {
-  const lines = body.split('\n');
-  const mission = lines.find(line => line.startsWith('> Fractal Synapse'));
-  assert.ok(mission);
-  const titles = ['Individual ownership', 'Environment and communities', 'Accessible AI'];
-  const objectiveLines = lines.filter(line => /^[123]\. /.test(line)).slice(0, 3);
-  assert.equal(objectiveLines.length, 3);
-  return { bodyMarkdown: mission.slice(2), objectives: titles.map((title, index) => ({
-    id: 'founding_objective_' + (index + 1), title,
-    bodyMarkdown: objectiveLines[index].replace(/^\d+\. /, ''),
-  })) };
 }
 test('founder works through the redesigned setup with the preserved bylaws', {
   skip: !process.env.TEAMSEED_AUDIT_PROJECT || !origin || !fixturePath, timeout: 215_000,
@@ -119,7 +107,7 @@ test('founder works through the redesigned setup with the preserved bylaws', {
     await button('Save and continue').click();
     await expect(heading('Founding bylaws')).toBeVisible();
     saved = await read<SetupEditing>();
-    const purposeAndObjectives = charter(original);
+    const purposeAndObjectives = fractalSynapseCharter(original);
     await save({...saved.draft,purposeAndObjectives});
     await open('purpose-objectives');
     await expect(page.getByRole('textbox',{name:'Individual ownership wording',exact:true})).toBeVisible();

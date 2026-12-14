@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict';
+
 export const founder = { firstName: 'Jordan', lastName: 'Rivera', email: 'jordan@riverbend.example' };
 
 const organizationName = 'Riverbend Cooperative';
@@ -90,4 +92,17 @@ export function setupRatifications(saved, legacy = foundingDrafts.weighted) {
 export function setupCompletion(saved) {
   return { expectedRevision: saved.revision, bylawsDraftId: saved.documentDrafts.bylaws,
     votingPolicyDraftId: saved.documentDrafts.voting_policy, confirmRatified: true };
+}
+
+export function fractalSynapseCharter(body: string) {
+  const lines = body.split('\n');
+  const mission = lines.find(line => line.startsWith('> Fractal Synapse'));
+  assert.ok(mission);
+  const titles = ['Individual ownership', 'Environment and communities', 'Accessible AI'];
+  const objectiveLines = lines.filter(line => /^[123]\. /.test(line)).slice(0, 3);
+  assert.equal(objectiveLines.length, 3);
+  return { bodyMarkdown: mission.slice(2), objectives: titles.map((title, index) => ({
+    id: 'founding_objective_' + (index + 1), title,
+    bodyMarkdown: objectiveLines[index].replace(/^\d+\. /, ''),
+  })) };
 }

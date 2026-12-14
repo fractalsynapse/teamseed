@@ -90,7 +90,7 @@ try {
   await objective.click();
   await expect(page).toHaveURL(new URL(inputs.objectives[0].edition.path, origin).href);
 
-  if (process.argv.includes('--policy-preview')) await verifyFoundingPolicyReader(page, receipt);
+  if (process.argv.includes('--policy-gate')) await verifyFoundingPolicyReader(page, receipt);
 
   const unavailable = inputs.objectives[0].edition;
   await page.route(origin + recordedEditionApiPath(unavailable), route => route.fulfill({ status: 404 }));

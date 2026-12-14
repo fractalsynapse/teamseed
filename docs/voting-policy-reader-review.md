@@ -4,21 +4,39 @@ The [exact voting policy edition](design-index.md#document-version) separates or
 
 Each chamber row uses the name recorded with this policy edition. Its summary shows the required approval and participation for chamber consent, or the chamber’s share and participation rule for weighted voting. The disclosure shows how voting power, approval counts, and participation are measured. Bylaw amendments have their own panel with the saved rules and any caretaker provision. The full document opens from another disclosure. Both use the same chevron and keyboard interaction as the chamber rows.
 
-A founding administrator’s exact edition comes from `getDocumentVersion`. The existing response already includes the voting rules and saved chamber labels. The existing ballot preparation and administration summaries also use those labels when describing consent. The bindings, policy records, voting calculations, and permission rules stay in the current contract. [Sitemap](sitemap.yaml#L451) · [OpenAPI](openapi.yaml#L1865)
+A founding administrator’s exact edition comes from `getDocumentVersion`. The existing response already includes the voting rules and saved chamber labels. The existing ballot preparation and administration summaries also use those labels when describing consent. The bindings, policy records, voting calculations, and permission rules stay in the current contract. [Sitemap](sitemap.yaml#L395) · [OpenAPI](openapi.yaml#L1403)
 
-## Proposed visual references
+## Approved visual references
 
-The restored Draft 4 fixture uses the saved Fractal Synapse edition, its four chamber names, the ordinary chamber-consent rule, and the amendment caretaker rule. The founding administrator opens an individual chamber, Bylaw amendments, and Full document. The seeded weighted edition uses the Fractal Synapse operator. The Riverbend reader uses an authorized member and the recorded Delivery partners name after the chamber changes its live name. The Riverbend checks also exercise the policy operator’s sample-vote link and the applicant’s unavailable state. Each preview covers desktop and mobile in light mode.
+The retained Draft 4 Fractal Synapse fixture uses its founding administrator, the saved chamber-consent edition, and the amendment caretaker rule. Use Chromium with partial raster disabled, English (US), Eastern time, and device scale one. Open the Employees row, Bylaw amendments, and Full document for the expanded state.
 
-The proposed reader PNGs use the released XML **Export** menu in the shared workspace header. The two Fractal Synapse consent states retained every pixel in their approved-width page bodies during recovery. The four refreshed previews differ from the stash only at the header’s Export control and its surrounding spacing. The older voting-policy references remain active in the design index pending approval. The six approved founding receipt references are checked separately.
+For the seeded weighted edition, sign in as the Fractal Synapse operator and follow Read exact policy edition from Voting policy administration. The browser uses the desktop Chrome and Pixel 7 profiles. The desktop artwork has no unread notices and the mobile artwork has two. The fixture supplies those counts before opening the edition. Verify the saved shares, the Supplier disclosure, and the full policy text.
+
+For Riverbend, use the authorized member after Delivery partners has been renamed. The exact reader keeps the original label. Use the desktop Chrome profile for both widths. Verify the exact citation, the policy operator’s sandbox link, and the applicant’s unavailable state.
+
+All four states use 1440 × 868 and 390 × 854 viewports. The approved PNGs capture the full page, with the workspace XML Export menu in the shared header. Earlier policy artwork is available in Git history.
 
 | State | Desktop | Mobile |
 | --- | --- | --- |
-| Founding consent policy with all disclosures closed | [Desktop](voting-policy-reader-previews/consent-desktop.png) | [Mobile](voting-policy-reader-previews/consent-mobile.png) |
-| Employee voting details, bylaw amendments, and the saved text open | [Desktop](voting-policy-reader-previews/details-desktop.png) | [Mobile](voting-policy-reader-previews/details-mobile.png) |
-| Seeded weighted policy showing the four saved chamber shares | [Desktop](voting-policy-reader-previews/weighted-desktop.png) | [Mobile](voting-policy-reader-previews/weighted-mobile.png) |
-| Riverbend exact policy edition with the frozen Delivery partners label | [Desktop](voting-policy-reader-previews/riverbend-desktop.png) | [Mobile](voting-policy-reader-previews/riverbend-mobile.png) |
+| Founding consent policy with all disclosures closed | [Desktop](mockups/work/knowledge/founding-voting-policy/consent-desktop.png) | [Mobile](mockups/work/knowledge/founding-voting-policy/consent-mobile.png) |
+| Employee voting details, bylaw amendments, and the saved text open | [Desktop](mockups/work/knowledge/founding-voting-policy/details-desktop.png) | [Mobile](mockups/work/knowledge/founding-voting-policy/details-mobile.png) |
+| Seeded weighted policy showing the four saved chamber shares | [Desktop](mockups/work/knowledge/doc_cooperative_voting_policy/versions/ver_cooperative_voting_policy_1/index.png) | [Mobile](mockups/work/knowledge/doc_cooperative_voting_policy/versions/ver_cooperative_voting_policy_1/mobile.png) |
+| Riverbend exact policy edition with the frozen Delivery partners label | [Desktop](split-mockups/phase-2/work/knowledge/doc_riverbend_voting_policy/versions/ver_riverbend_policy_2/policy-exact.png) | [Mobile](split-mockups/phase-2/work/knowledge/doc_riverbend_voting_policy/versions/ver_riverbend_policy_2/policy-exact-mobile.png) |
 
-The retained single-stack audit `teamseed-audit-1261122` reproduced the six receipt references with zero changed pixels. The consent reader checks passed in both widths, including the saved names, keyboard and pointer disclosures, caretaker rule, and exact edition text. The seeded audit `teamseed-audit-1265329` passed the three weighted-policy browser tests and captured both previews.
+## Strict single-stack checks
 
-The December 14 recovery captured all four proposed states in both widths. The retained consent run preserved the page bodies from the earlier proposed PNGs pixel for pixel. The seeded weighted checks opened the Supplier row and the exact policy text and verified the version history link. The Riverbend reader kept its stored label after the rename, copied the exact citation, opened the sandbox for the operator, and returned 404 for the applicant. The exact-reader gate ran against its current approved references and reports the redesigned policy layouts as visual differences. Review the eight proposed PNGs before activating them in the design index.
+Use the [retained receipt fixture and its origin ports](local-development.md#verify-mockup-parity) for the first command. Run the three commands sequentially. The runner tears down each disposable stack before the next profile. Each comparison requires zero changed pixels.
+
+```sh
+TEAMSEED_AUDIT_RESTORE_DIR=/absolute/path/to/receipt-fixture \
+  TEAMSEED_AUDIT_PORT=4321 TEAMSEED_AUDIT_IDENTITY_PORT=18081 \
+  npm run audit -- founding-upgrade node tests/visual/founding-receipt.mts --policy-gate
+TEAMSEED_POLICY_READER_GATE=1 npm run audit -- npx playwright test voting-policy.spec.ts --workers=1
+npm run audit -- neutral-visual node tests/visual/scenarios/riverbend-policy-edition.mts
+```
+
+Use `npm run audit -- visual document-version` for the seeded weighted reader and Supplier onboarding edition scenarios. The retained founding and Riverbend readers use their separate profiles.
+
+The December 14 strict runs matched all eight approved references with zero changed pixels. The retained founder run was `teamseed-audit-3171792`, the seeded weighted run was `teamseed-audit-3174881`, and the Riverbend run was `teamseed-audit-3178513`.
+
+The seeded exact-edition rerun `teamseed-audit-3195789` also matched both weighted policy references after pinning the approved unread notice counts.

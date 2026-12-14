@@ -1237,7 +1237,7 @@ Exact citations, version comparisons, and approved public preview entry use this
 
 The reader distinguishes the edition in force from the first effective edition that replaced the one on screen. The historical v3 and current v4 Supplier onboarding references show **Updates** and **Changes** for that exact edition, its saved measure target, and its linked goal. The saved v5 candidate shows **Copy citation**, its own target, and its linked goal. The gate verifies the links and copies the candidate's exact citation at both widths.
 
-The policy reader states the inclusive thresholds and opens the full approved text. A [proposed reader redesign](voting-policy-reader-review.md) separates the ordinary, chamber, and amendment rules. The comparison shows computed changes to the wording and structured targets. The gate checks the replacement date, all six affected sections, the exact adoption decision, and the option to select an earlier authorized base.
+The policy reader states the inclusive thresholds and opens the full approved text. The [voting policy reader](voting-policy-reader-review.md) separates the ordinary, chamber, and amendment rules. The comparison shows computed changes to the wording and structured targets. The gate checks the replacement date, all six affected sections, the exact adoption decision, and the option to select an earlier authorized base.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -1253,11 +1253,18 @@ The policy reader states the inclusive thresholds and opens the full approved te
 
 **Mockups**
 
-Fixture `/work/knowledge/doc_cooperative_voting_policy/versions/ver_cooperative_voting_policy_1`
+Seeded Fractal Synapse operator · `/work/knowledge/doc_cooperative_voting_policy/versions/ver_cooperative_voting_policy_1`
 
 | State | Desktop | Mobile |
 | --- | --- | --- |
-| Default | [Desktop](mockups/work/knowledge/doc_cooperative_voting_policy/versions/ver_cooperative_voting_policy_1/index.png) | [Mobile](mockups/work/knowledge/doc_cooperative_voting_policy/versions/ver_cooperative_voting_policy_1/mobile.png) |
+| Weighted policy · Four saved chamber shares | [Desktop](mockups/work/knowledge/doc_cooperative_voting_policy/versions/ver_cooperative_voting_policy_1/index.png) | [Mobile](mockups/work/knowledge/doc_cooperative_voting_policy/versions/ver_cooperative_voting_policy_1/mobile.png) |
+
+Retained Draft 4 Fractal Synapse founding administrator · exact approved policy linked from the private founding receipt. [Fixture and strict gate](voting-policy-reader-review.md#approved-visual-references)
+
+| State | Desktop | Mobile |
+| --- | --- | --- |
+| Founding consent · All disclosures closed | [Desktop](mockups/work/knowledge/founding-voting-policy/consent-desktop.png) | [Mobile](mockups/work/knowledge/founding-voting-policy/consent-mobile.png) |
+| Founding consent · Employee details, Bylaw amendments, and Full document open | [Desktop](mockups/work/knowledge/founding-voting-policy/details-desktop.png) | [Mobile](mockups/work/knowledge/founding-voting-policy/details-mobile.png) |
 
 Fixture `/work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboarding_3`
 

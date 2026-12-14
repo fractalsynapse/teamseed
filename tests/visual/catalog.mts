@@ -14,6 +14,11 @@ export const isFoundingReceiptReference = ({ file }: { file: string }) => file.s
 
 export const isPeopleMembershipReference = ({ file }: { file: string }) => file.startsWith('docs/people-memberships-mockups/');
 
+export const isFoundingPolicyReference = ({ file }: { file: string }) =>
+  file.startsWith('docs/mockups/work/knowledge/founding-voting-policy/');
+export const isRiverbendPolicyReference = ({ file }: { file: string }) =>
+  file.startsWith('docs/split-mockups/phase-2/work/knowledge/doc_riverbend_voting_policy/versions/ver_riverbend_policy_2/policy-exact');
+
 function isHistoricalFoundingEditor(file: string) {
   return file.startsWith('docs/split-mockups/phase-3/setup/') &&
     !/\/(?:welcome|verification|claim|claim-expired|claimed-elsewhere|unavailable|configured)(?:-mobile)?\.png$/.test(file);
