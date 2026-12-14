@@ -1,0 +1,43 @@
+---
+import { sitePath } from '../../../contracts/src/site.ts';
+const current = sitePath('knowledge-xml');
+const administration = sitePath('knowledge-xml-admin');
+const choices = [
+  { name: 'Current edition', url: current, label: 'Approved documents in force for analysis and automation.' },
+  { name: 'Historical knowledge', url: administration, label: 'Complete workspace backups for recovery and test copies.' },
+  { name: 'Template', url: administration + '?view=template', label: 'Reusable bylaws, chambers, and voting rules.' },
+];
+---
+<details class="export-selector">
+  <summary aria-label="Export" class="primary-action editorial-button export-action">Export <span aria-hidden="true">⌄</span></summary>
+  <nav aria-label="Export choices">
+    {choices.map(choice => <a href={choice.url}><strong>{choice.name}</strong><span>{choice.label}</span></a>)}
+  </nav>
+</details>
+
+<script>
+  for (const menu of document.querySelectorAll<HTMLDetailsElement>('.export-selector')) {
+    menu.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || !menu.open) return;
+      menu.open = false;
+      menu.querySelector<HTMLElement>('summary')?.focus();
+    });
+    document.addEventListener('pointerdown', event => {
+      if (event.target instanceof Node && !menu.contains(event.target)) menu.open = false;
+    });
+  }
+</script>
+
+<style>
+  .export-selector { position: relative; }
+  .export-selector summary { cursor: pointer; list-style: none; }
+  .export-selector summary::-webkit-details-marker { display: none; }
+  .export-selector nav {
+    position: absolute; inset-inline-end: 0; inset-block-start: calc(100% + 7px); z-index: 12;
+    width: min(330px, calc(100vw - 32px)); padding: 8px; border: 1px solid var(--divider);
+    border-radius: 9px; background: var(--surface); box-shadow: 0 8px 22px #182a2324;
+  }
+  .export-selector nav a { display: grid; gap: 3px; padding: 9px 12px; border-radius: 6px; min-height: 44px; }
+  .export-selector nav a:hover, .export-selector nav a:focus-visible { background: var(--positive-tint); }
+  .export-selector nav span { color: var(--secondary); font-size: 14px; }
+</style>

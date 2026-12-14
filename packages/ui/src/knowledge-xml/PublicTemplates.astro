@@ -1,0 +1,24 @@
+---
+import SnapshotPreview from './SnapshotPreview.astro';
+
+type PublicTemplate = { templateId: string; title: string; publicSeries: { xmlUrl: string;
+  head: { snapshotId: string; sha256: string; asOf: string; exactXmlUrl: string; counts: { kind: string; count: number }[] } | null } };
+interface Props { root: string; templates: PublicTemplate[]; selected?: PublicTemplate; nextCursor?: string | null; missing?: boolean; }
+const { root, templates, selected, nextCursor, missing } = Astro.props;
+const listPath = root + '?export=templates';
+---
+<div class="public-template-library">
+  <h1>{selected?.title ?? 'Cooperative templates'}</h1>
+  {missing ? <p role="status">This template is no longer published. <a href={listPath}>View available templates</a></p>
+  : selected?.publicSeries.head ? <>
+    <SnapshotPreview snapshot={selected.publicSeries.head} xmlUrl={selected.publicSeries.xmlUrl}
+      scope="Cooperative template" access="Public · No sign-in required." />
+    <p><a href={listPath}>View all templates</a></p>
+  </> : <>
+    {templates.length ? <ul>{templates.map(template => <li><a href={root + '?' + new URLSearchParams({
+      export: 'templates', template: template.templateId,
+    })}>{template.title}</a></li>)}</ul> : <p>No cooperative templates are published.</p>}
+    {nextCursor && <a href={listPath + '&cursor=' + encodeURIComponent(nextCursor)}>More templates</a>}
+  </>}
+  <a href={root}>Back to governance documents</a>
+</div>

@@ -20,6 +20,7 @@ const initial = reply?.ok ? await reply.json() as SetupState : null;
 const invitations = initial?.state === 'completed' ? await fetchOperation(Astro.request, 'listInvitationChambers').catch(() => null) : null;
 const membershipDirectory = invitations?.ok || initial?.state === 'editing' ? sitePath('admin-memberships') : undefined;
 const canInvite = Boolean(invitations?.ok && (await invitations.json()).items.length);
+const xmlImport = { stage: apiEndpoint('stageKnowledgeXmlImport'), preview: apiEndpoint('getKnowledgeXmlImport'), commit: apiEndpoint('commitKnowledgeXmlImport') };
 const endpoints = { state: apiEndpoint('getInstallationSetup'), history: apiEndpoint('listFoundingDocumentDrafts'),
   exact: apiEndpoint('getFoundingDocumentDraft'), comparison: apiEndpoint('compareFoundingDocumentDrafts'),
   handoff: apiEndpoint('getFoundingDraftHandoff'), authorize: apiEndpoint('createFoundingDraftGrant'), revoke: apiEndpoint('revokeFoundingDraftGrant'),
@@ -28,7 +29,7 @@ const endpoints = { state: apiEndpoint('getInstallationSetup'), history: apiEndp
   configuration: apiEndpoint('getFoundingVotingConfiguration'), evaluate: apiEndpoint('evaluateFoundingVotingConfiguration') };
 ---
 <PageFrame title="Set up Teamseed">
-  <FoundingSetup client:load {initial} {endpoints} {canInvite} {membershipDirectory} verification={Astro.url.searchParams.get('verification') === 'required'}
+  <FoundingSetup client:load {initial} {endpoints} {xmlImport} {canInvite} {membershipDirectory} verification={Astro.url.searchParams.get('verification') === 'required'}
     query={Astro.url.search} logo={logo.src} requested={Astro.url.searchParams.get('step') ?? undefined}>
     <FoundingSetupHelp slot="entry-help" topic="entry" />
     <FoundingSetupHelp slot="claim-help" topic="claim" />

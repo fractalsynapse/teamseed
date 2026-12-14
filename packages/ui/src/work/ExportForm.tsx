@@ -1,8 +1,8 @@
 import { useRef, useState, type FormEvent } from 'react';
 import type { LibraryPage } from '../../../knowledge/src/library.ts';
 
-export function ExportForm({ action, listPath, csrf, initial, selectedId }: {
-  action: string; listPath: string; csrf: string; initial: LibraryPage; selectedId?: string;
+export function ExportForm({ action, listPath, csrf, initial, selectedId, xmlPreviewPath }: {
+  action: string; listPath: string; csrf: string; initial: LibraryPage; selectedId?: string; xmlPreviewPath?: string;
 }) {
   const [scope, setScope] = useState(selectedId ? 'selected' : 'all');
   const [selected, setSelected] = useState<string[]>(selectedId ? [selectedId] : []);
@@ -46,8 +46,9 @@ export function ExportForm({ action, listPath, csrf, initial, selectedId }: {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.message ?? 'The knowledge pack is unavailable.');
-      const next = new URL(result.previewPath, window.location.origin);
-      if (scope === 'selected' && selected.length > 1) next.searchParams.set('view', 'selection');
+      const next = new URL(xmlPreviewPath ?? result.previewPath, window.location.origin);
+      if (xmlPreviewPath) next.searchParams.set('series', result.seriesId);
+      else if (scope === 'selected' && selected.length > 1) next.searchParams.set('view', 'selection');
       window.location.assign(next.pathname + next.search);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'The knowledge pack could not be created.');
@@ -55,7 +56,7 @@ export function ExportForm({ action, listPath, csrf, initial, selectedId }: {
   }
 
   return <form className="export-form" onSubmit={create}>
-    <h2 id="prepare-title">{scope === 'selected' && !selectedId ? 'Choose documents' : 'Download snapshot'}</h2>
+    <h2 id="prepare-title">{scope === 'selected' && !selectedId ? 'Choose documents' : xmlPreviewPath ? 'Choose export scope' : 'Download snapshot'}</h2>
     {scope === 'selected' && <p>Each selected document is exported in full at the verified cutoff.</p>}
     <fieldset className="export-scope" disabled={busy}>
       <legend>Scope</legend>
@@ -92,7 +93,7 @@ export function ExportForm({ action, listPath, csrf, initial, selectedId }: {
     {error && <p role="alert">{error}</p>}
     <div className="export-actions">
       <button type="submit" className="primary-action" disabled={busy || (scope === 'selected' && selected.length === 0)}>{busy ? 'Working…'
-        : scope === 'selected' ? `Preview ${selected.length} ${selected.length === 1 ? 'document' : 'documents'}` : 'Prepare export'}</button>
+        : xmlPreviewPath ? 'Create XML link' : scope === 'selected' ? `Preview ${selected.length} ${selected.length === 1 ? 'document' : 'documents'}` : 'Prepare export'}</button>
       {scope === 'selected' && <button className="export-back" type="button" onClick={() => setScope('all')}>Back to export</button>}
     </div>
   </form>;

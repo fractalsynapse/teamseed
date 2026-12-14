@@ -60,7 +60,7 @@ const context = effectivePolicy ? policyContext : `${label} · ${subject}`;
 const policySandboxPath = canReadPolicyAdmin && capabilities?.includes('policies:evaluate')
   ? `${sitePath('admin-policies')}${genericWorkspace ? '?test=1' : '#sample-electorate'}` : undefined;
 const exportStrategy = exact && reportType === 'strategy' && edition.status === 'in_force' && capabilities?.includes('knowledge:export')
-  ? `${sitePath('knowledge')}?${new URLSearchParams({ export: 'new', documentId: edition.documentId })}` : undefined;
+  ? `${sitePath('knowledge-xml')}?${new URLSearchParams({ documentId: edition.documentId })}` : undefined;
 ---
 <WorkspaceLayout title={edition.title} {displayName} {capabilities}>
   <a class="book-back" href={sitePath(canReadPolicyAdmin ? 'admin-policies' : 'knowledge')}>← {canReadPolicyAdmin ? 'Voting policy' : 'Knowledge'}</a>

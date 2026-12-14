@@ -48,7 +48,7 @@ const path = sitePath('strategy-progress', { documentId });
 const projectsPath = strategyProjectPath(documentId);
 const updatesPath = strategyProjectPath(documentId, { tab: 'updates' });
 const current = sitePath('document', { documentId });
-const exportPath = `${sitePath('knowledge')}?${new URLSearchParams({ export: 'new', documentId })}`;
+const exportPath = `${sitePath('knowledge-xml')}?${new URLSearchParams({ documentId })}`;
 const measuresPath = `${sitePath('measures')}?${new URLSearchParams({ strategyId: documentId })}`;
 const measureFilter = new URLSearchParams(Astro.url.searchParams);
 measureFilter.delete('cursor');

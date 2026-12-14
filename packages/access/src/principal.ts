@@ -25,6 +25,15 @@ export type Principal = {
   displayName?: string;
 };
 
+function knowledgeXmlReader(principal: Principal | null): Principal | null {
+  if (!principal) return principal;
+  const operator = principal.kind === 'human' && (principal.workspaceCapabilities ?? principal.capabilities).includes('authority:admin');
+  const capabilities = [...principal.capabilities];
+  if (operator) capabilities.push('knowledge:template_manage');
+  if (operator || capabilities.includes('knowledge:export')) capabilities.push('knowledge:xml_read');
+  return { ...principal, capabilities };
+}
+
 export const employeeFixtureId = 'employee-author';
 
 export function createSandboxPrincipals(config: LocalConfig, identity: LocalIdentity, sessions: ReturnType<typeof createBrowserSessions>, workspaceId: string, pool: Pool) {
@@ -87,7 +96,7 @@ export function createSandboxPrincipals(config: LocalConfig, identity: LocalIden
 
   return {
     async api(request: Request, exactReceipt?: { ballotId: string; receiptId: string }): Promise<Principal | null> {
-      if (request.headers.has('authorization')) return grantFor(request, 'api');
+      if (request.headers.has('authorization')) return knowledgeXmlReader(await grantFor(request, 'api'));
       const session = await sessions.resolve(request.headers.get('cookie'));
       const principal = session ? await resolveHuman(session.participantId) : null;
       if (!principal || !session) return null;
@@ -102,9 +111,14 @@ export function createSandboxPrincipals(config: LocalConfig, identity: LocalIden
           if (principal.workspaceCapabilities) principal.workspaceCapabilities = [...principal.workspaceCapabilities, 'ballots:cast'];
         }
       }
-      return { ...principal, csrfToken: session.csrfToken, sessionIdentityId: session.identityId, sessionDigest: session.sessionDigest };
+      return knowledgeXmlReader({ ...principal, csrfToken: session.csrfToken, sessionIdentityId: session.identityId, sessionDigest: session.sessionDigest });
     },
-    mcp: (request: Request) => grantFor(request, 'mcp'),
+    mcp: async (request: Request) => knowledgeXmlReader(await grantFor(request, 'mcp')),
+    async knowledgeXmlOwner(kind: 'human' | 'agent', id: string) {
+      if (kind === 'human') return resolveHuman(id);
+      const agent = await resolveSponsoredAgent(pool, workspaceId, 'teamseed-sponsored-api', new Date(), resolveHuman);
+      return agent?.id === id ? agent : null;
+    },
   };
 }
 

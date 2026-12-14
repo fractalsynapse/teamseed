@@ -2,6 +2,7 @@
 import './named-picker.css';
 import './page-styles/editorial-workspace.css';
 import CooperativeBrand from '../public/CooperativeBrand.astro';
+import ExportSelector from './ExportSelector.astro';
 import PageFrame from '../PageFrame.astro';
 import { sitePath } from '../../../contracts/src/site.ts';
 import type { PublicWorkspaceProfile } from '../../../runtime/src/installation.ts';
@@ -45,7 +46,7 @@ const administrative = !limited && capabilities.some((ability) => ability.endsWi
     </nav>
     <div class="work-controls">
       <details class="work-menu" hidden><summary role="button" aria-controls="work-nav" aria-expanded="false">{editorial && <span class="editorial-menu-marker" aria-hidden="true">▸ </span>}Menu</summary></details>
-      {can('knowledge:export') && <a class="primary-action editorial-button export-action" href={`${sitePath('knowledge')}?export=new`}>Export</a>}
+      {can('knowledge:export') && <ExportSelector />}
     </div>
   </header>
   <div class:list={['workspace', { limited, admission, 'profile-layout': profileLayout && !editorial, 'editorial-layout': editorial }]}>

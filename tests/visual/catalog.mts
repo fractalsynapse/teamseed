@@ -30,7 +30,7 @@ export async function readCatalog() {
       websiteOwned: /External service boundary\. The Fractal Synapse website/.test(section),
       screens: section.split('\n').flatMap((line) => {
         const state = line.match(/^\| ([^|]+) \|/)?.[1];
-        return [...line.matchAll(/\[(Desktop|Mobile)\]\(((?:mockups|split-mockups|project-integration-mockups|people-memberships-mockups)\/[^)]+\.png)\)/g)].map(([, viewport, file]) =>
+        return [...line.matchAll(/\[(Desktop|Mobile)\]\(((?:mockups|split-mockups|project-integration-mockups|people-memberships-mockups|knowledge-xml-mockups)\/[^)]+\.png)\)/g)].map(([, viewport, file]) =>
           ({ state, viewport, file: 'docs/' + file }));
       }),
     }));
@@ -45,7 +45,7 @@ export async function readCatalog() {
   }
   const indexed = new Set(pages.flatMap(({ screens }) => screens.map(({ file }: { file: string }) => file)));
   const roots = ['docs/mockups', 'docs/split-mockups/phase-2', 'docs/split-mockups/phase-3', 'docs/split-mockups/founding-redesign',
-    'docs/split-mockups/phase-6', 'docs/project-integration-mockups', 'docs/people-memberships-mockups'];
+    'docs/split-mockups/phase-6', 'docs/project-integration-mockups', 'docs/people-memberships-mockups', 'docs/knowledge-xml-mockups'];
   const unindexed = (await Promise.all(roots.map(async (root) => {
     const files = await readdir(root, { recursive: true }).catch(error => {
       if (error.code === 'ENOENT' && root.endsWith('/phase-2')) return [];
@@ -61,7 +61,7 @@ export async function readCatalog() {
 export async function readReference(file: string) {
   const path = resolve(file);
   const name = relative(resolve('docs'), path);
-  if (!/^(?:mockups|split-mockups|branding-split-mockups|project-integration-mockups|people-memberships-mockups)\/.+\.png$/.test(name)) throw new Error('Invalid mockup path: ' + file);
+  if (!/^(?:mockups|split-mockups|branding-split-mockups|project-integration-mockups|people-memberships-mockups|knowledge-xml-mockups)\/.+\.png$/.test(name)) throw new Error('Invalid mockup path: ' + file);
   const png = await readFile(path);
   if (png.length < 24 || png.toString('hex', 0, 8) !== '89504e470d0a1a0a' || png.toString('ascii', 12, 16) !== 'IHDR') {
     throw new Error('Invalid mockup PNG: ' + file);

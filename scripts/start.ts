@@ -14,6 +14,7 @@ import { bundledIdentityBrand } from '../packages/access/src/bundled-identity-br
 import { createSandboxPrincipals, type SandboxPrincipals } from '../packages/access/src/principal.ts';
 import { loadContracts } from '../packages/contracts/src/approved.ts';
 import { knowledgePlugin } from '../packages/knowledge/src/plugin.ts';
+import { knowledgeXmlPlugin } from '../packages/knowledge/src/xml/plugin.ts';
 import { publicSitePlugin } from '../packages/publication/src/plugin.ts';
 import { progressPlugin } from '../packages/progress/src/plugin.ts';
 import { governancePlugin } from '../packages/governance/src/plugin.ts';
@@ -83,7 +84,7 @@ const root = new Context();
 
 try {
   await root.use(localServices, config);
-  for (const feature of [bundledIdentityBrand, invitationDeliveryPlugin, knowledgePlugin, accountPlugin, workspacePlugin, membershipPlugin, governancePlugin, progressPlugin, foundingPlugin]) {
+  for (const feature of [bundledIdentityBrand, invitationDeliveryPlugin, knowledgePlugin, knowledgeXmlPlugin, accountPlugin, workspacePlugin, membershipPlugin, governancePlugin, progressPlugin, foundingPlugin]) {
     requireServices(root, feature.inject);
     await root.use(feature, config);
   }

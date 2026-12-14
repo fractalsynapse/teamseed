@@ -1,3 +1,4 @@
+import { KnowledgeImport, type KnowledgeImportEndpoints } from './KnowledgeImport.tsx';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import type { FoundingEdition, FoundingReceipt, SetupEditing, SetupState } from '../../../founding/src/model.ts';
 import { membershipDeadline } from '../work/membership-labels.ts';
@@ -79,8 +80,8 @@ function UnavailableClaim() {
 
 type HelpSlots = Partial<Record<'entryHelp' | 'claimHelp' | 'purposeHelp' | 'bylawsHelp' | 'chambersHelp' | 'reviewHelp' | 'receiptHelp', ReactNode>>;
 
-export function FoundingSetup({ initial, endpoints, verification, requested, canInvite, membershipDirectory, query, logo, children, ...help }: {
-  initial: SetupState | null; endpoints: SetupEndpoints; verification: boolean; requested?: string; canInvite: boolean; membershipDirectory?: string;
+export function FoundingSetup({ initial, endpoints, xmlImport, verification, requested, canInvite, membershipDirectory, query, logo, children, ...help }: {
+  initial: SetupState | null; endpoints: SetupEndpoints; xmlImport?: KnowledgeImportEndpoints; verification: boolean; requested?: string; canInvite: boolean; membershipDirectory?: string;
   query: string; logo: string; children?: ReactNode;
 } & HelpSlots) {
   const [state, setState] = useState(initial);
@@ -89,6 +90,11 @@ export function FoundingSetup({ initial, endpoints, verification, requested, can
   let screen: ReactNode;
   switch (state?.state) {
     case 'editing':
+      if (xmlImport && !requested && !state.draft.organizationName && !state.draft.purposeAndObjectives && !state.draft.bylaws &&
+        !state.draft.chambers.length && !state.votingConfiguration) {
+        screen = <KnowledgeImport state={state} endpoints={xmlImport} query={query} />;
+        break;
+      }
       return <SetupEditor initial={state} endpoints={endpoints} requested={requested} draftRoute={privateRoute} logo={logo}
         help={{'purpose-objectives':help.purposeHelp,bylaws:help.bylawsHelp,chambers:help.chambersHelp,'voting-policy':children,review:help.reviewHelp}}
         finish={receipt => setState({ state: 'completed', receipt })} />;

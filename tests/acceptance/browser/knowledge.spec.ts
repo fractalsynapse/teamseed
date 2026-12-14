@@ -121,9 +121,8 @@ test('a new goal saves its criterion and exact objective with the first draft', 
   await expect(page).toHaveURL((url) => url.pathname === exact);
 });
 
-test('the workspace Export opens and downloads an approved snapshot', async ({ page }) => {
-  await openAsEmployee(page, '/work/knowledge');
-  await page.getByRole('link', { name: 'Export', exact: true }).click();
+test('a saved workspace Markdown export opens and downloads an approved snapshot', async ({ page }) => {
+  await openAsEmployee(page, '/work/knowledge?export=new');
   await expect(page.getByRole('heading', { level: 1, name: 'Export knowledge' })).toBeVisible();
   await page.getByRole('button', { name: 'Prepare export' }).click();
   await expect(page).toHaveURL(/\?export=pack_/);

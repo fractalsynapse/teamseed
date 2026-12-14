@@ -1,0 +1,92 @@
+---
+import WorkspaceLayout from '../../../../../../packages/ui/src/work/WorkspaceLayout.astro';
+import SnapshotPreview from '../../../../../../packages/ui/src/knowledge-xml/SnapshotPreview.astro';
+import { KnowledgeTemplateForm, KnowledgeTemplatePublication } from '../../../../../../packages/ui/src/work/KnowledgeTemplateForm.tsx';
+import { sitePath } from '../../../../../../packages/contracts/src/site.ts';
+import { expandPath } from '../../../../../../packages/contracts/src/path.ts';
+import { csrfForRequest } from '../../../../../../packages/access/src/browser-sessions.ts';
+import { readTemplateFile } from '../../../../../../packages/knowledge/src/xml/read-template.ts';
+import { indexDraftSections } from '../../../../../../packages/founding/src/draft-sections.ts';
+import type { templatesXml } from '../../../../../../packages/knowledge/src/xml/templates.ts';
+import type { LibraryPage } from '../../../../../../packages/knowledge/src/library.ts';
+import { workspaceEntry } from '../../../workspace-entry.ts';
+import { apiEndpoint, fetchOperation } from '../../../api-client.ts';
+import '../../../../../../packages/ui/src/work/page-styles/xml-export-page.css';
+import '../../../../../../packages/ui/src/founding/setup.css';
+
+type Service = ReturnType<typeof templatesXml>;
+type Template = Awaited<ReturnType<Service['get']>>;
+type SeriesPage = Awaited<ReturnType<Service['listPrivate']>>;
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const { redirect, account } = await workspaceEntry(Astro.request, Astro.url);
+if (redirect) return Astro.redirect(redirect);
+const root = sitePath('knowledge-xml-admin');
+const view = Astro.url.searchParams.get('view');
+const templateId = Astro.url.searchParams.get('template');
+const templateMode = view === 'template' || view === 'new' || view === 'edit';
+const allowed = account?.capabilities.includes('knowledge:template_manage');
+const csrf = csrfForRequest(Astro.request);
+const cursor = Astro.url.searchParams.get('cursor');
+const editing = view === 'new' || view === 'edit';
+function query(values: Record<string, string>) { return root + '?' + new URLSearchParams(values); }
+async function data<T>(operation: string, path: Record<string, string> = {}, filters?: Record<string, string>) {
+  const response = await fetchOperation(Astro.request, operation, path, filters && new URLSearchParams(filters));
+  return response.ok ? await response.json() as T : null;
+}
+const draft = allowed && templateId ? await data<Template>('getKnowledgeXmlTemplate', { templateId }) : null;
+const list = allowed && templateMode && !editing && !templateId ? await data<SeriesPage>('listKnowledgeXmlSeries', {}, {
+  profile: 'template', ...(cursor && { cursor }),
+}) : null;
+const listedTemplates = await Promise.all((list?.items ?? []).flatMap(item =>
+  item.scope.templateId ? [data<Template>('getKnowledgeXmlTemplate', { templateId: item.scope.templateId })] : []));
+const privateSnapshot = draft?.privateSeries.head;
+const xmlResponse = editing && privateSnapshot ? await fetchOperation(Astro.request, 'downloadKnowledgeXmlSnapshot',
+  { snapshotId: privateSnapshot.snapshotId }) : undefined;
+const templateFile = xmlResponse?.ok && xmlResponse.body ? await readTemplateFile(xmlResponse.body) : undefined;
+const bylaw = templateFile?.records.find(record => record.props.kind === 'bylaw');
+const markdown = bylaw?.children.find(record => record.name === 'markdown')?.text;
+const clauseSource = markdown ? Buffer.from(markdown) : undefined;
+const clauses = markdown && clauseSource ? indexDraftSections(markdown).map(({ position, label, startByte, endByte }) => ({
+  id: 'section_' + position, title: label, markdown: clauseSource.subarray(startByte, endByte).toString('utf8'),
+})) : [];
+const sources = editing && allowed ? await Promise.all([
+  data<LibraryPage>('listDocuments', {}, { types: 'bylaw', edition: 'effective' }),
+  data<LibraryPage>('listDocuments', {}, { types: 'policy', edition: 'effective' }),
+  data<{ items: { id: string; name: string; state: string }[] }>('listManagedChambers'),
+]) : [];
+const editions = (page: LibraryPage | null | undefined) => (page?.items ?? []).flatMap(item =>
+  item.listedEdition ? [{ title: item.title, versionId: item.listedEdition.versionId }] : []);
+const manage = (operation: string) => expandPath(apiEndpoint(operation), { templateId: templateId ?? '' });
+const title = templateMode ? draft?.title ?? (editing ? 'New cooperative template' : 'Cooperative templates') : 'Historical knowledge';
+---
+<WorkspaceLayout {title} mainClass="xml-export-page">
+  <header class="export-heading"><a href={sitePath('administration')}>← Administration</a><h1>{title}</h1></header>
+  {!templateMode ? <section class="export-panel"><h2>Historical backup</h2>
+    <p>Complete workspace backup and recovery is unavailable.</p><a href={query({ view: 'template' })}>Cooperative templates</a></section>
+  : !allowed ? <section class="export-panel"><h2>Template authority required</h2>
+    <p>Ask a workspace administrator to manage cooperative templates.</p></section>
+  : editing && csrf ? <section class="export-panel">
+    <KnowledgeTemplateForm client:load {csrf} {root} endpoint={draft ? manage('reviseKnowledgeXmlTemplate') : apiEndpoint('createKnowledgeXmlTemplate')}
+      bylaws={editions(sources[0])} policies={editions(sources[1])} chambers={sources[2]?.items.filter(chamber => chamber.state === 'active') ?? []}
+      draft={draft?.draft} revision={draft?.revision} {clauses} />
+  </section>
+  : draft?.privateSeries.head ? <>
+    <SnapshotPreview snapshot={draft.privateSeries.head} xmlUrl={draft.privateSeries.xmlUrl} scope="Cooperative template"
+      access="Private · Template authority required." historyPath={sitePath('knowledge-xml') + '?' + new URLSearchParams({ view: 'history', series: draft.privateSeries.seriesId })} />
+    {draft.publicSeries?.head && <SnapshotPreview snapshot={draft.publicSeries.head} xmlUrl={draft.publicSeries.xmlUrl} scope="Cooperative template"
+      access="Public · No sign-in required." />}
+    <nav class="export-actions" aria-label="Template editor">
+      <a href={query({ view: 'edit', template: draft.templateId })}>Review and edit founding inputs</a>
+      <a href={query({ view: 'template' })}>All templates</a>
+    </nav>
+    {csrf && account?.capabilities.includes('publication:manage') && <KnowledgeTemplatePublication client:load {csrf}
+      stage={manage('previewKnowledgeXmlTemplatePublication')} endpoint={manage('setKnowledgeXmlTemplatePublication')}
+      revision={draft.revision} snapshot={draft.privateSeries.head.snapshotId} publishedSnapshot={draft.publicSeries?.head?.snapshotId} />}
+  </> : <section class="export-panel">
+    <h2>{list?.items.length ? 'Private templates' : 'No templates to show'}</h2>
+    <a class="primary-action editorial-button" href={query({ view: 'new' })}>New template</a>
+    {listedTemplates.some(Boolean) && <ul>{listedTemplates.map(item => item && <li><a href={query({ view: 'template', template: item.templateId })}>
+      {item.title}</a></li>)}</ul>}
+    {list?.nextCursor && <a href={query({ view: 'template', cursor: list.nextCursor })}>More templates</a>}
+  </section>}
+</WorkspaceLayout>

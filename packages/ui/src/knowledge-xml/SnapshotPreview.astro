@@ -1,0 +1,82 @@
+---
+import './snapshot-preview.css';
+
+type Snapshot = { snapshotId: string; asOf: string; sha256: string; exactXmlUrl: string; counts: { kind: string; count: number }[] };
+interface Props {
+  snapshot: Snapshot;
+  scope: string;
+  access: string;
+  xmlUrl?: string;
+  changePath?: string;
+  historyPath?: string;
+  returnPath?: string;
+}
+const { snapshot, scope, access, xmlUrl, changePath, historyPath, returnPath } = Astro.props;
+const download = new URL(snapshot.exactXmlUrl);
+download.searchParams.set('attachment', 'true');
+const date = new Date(snapshot.asOf);
+const dateLabel = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'America/New_York' }).format(date);
+const timeLabel = new Intl.DateTimeFormat('en-US', { timeStyle: 'short', timeZone: 'America/New_York' }).format(date)
+  .replace('AM', 'a.m.').replace('PM', 'p.m.');
+const labels = { document: 'Documents', edition: 'Editions', relationship: 'Relationships', measure: 'Measures', chamber: 'Chambers',
+  bylaw: 'Bylaw books', voting_rule: 'Voting rule sets', ballot: 'Ballots' };
+const totals = Object.entries(labels).flatMap(([kind, label]) => {
+  const item = snapshot.counts.find(count => count.kind === kind);
+  return item ? [{ label, count: item.count }] : [];
+});
+---
+<div class="xml-preview">
+  <section class="xml-card" aria-label={xmlUrl ? 'XML link' : 'Exact download'}>
+    <h2>{xmlUrl ? 'XML link' : 'Download snapshot'}</h2>
+    {xmlUrl && <>
+      <p class="xml-address-label">Stable address</p>
+      <code class="xml-address">{xmlUrl}</code>
+      <p>Keep this address in your automation. Each fetch returns the latest available snapshot for this scope.</p>
+    </>}
+    <div class="xml-actions" data-copy-export>
+      {xmlUrl && <button class="primary-action editorial-button" type="button" data-xml-copy={xmlUrl}>Copy XML link</button>}
+      <a class:list={['editorial-button', xmlUrl ? 'secondary-action' : 'primary-action']} href={download.href} download>
+        {xmlUrl ? 'Download XML' : 'Download this snapshot'}
+      </a>
+      <span role="status" data-copy-export-status></span>
+    </div>
+    <p>{access}</p>
+  </section>
+  <section class="xml-card" aria-label="Snapshot">
+    <h2>Snapshot</h2>
+    <dl class="xml-facts">
+      <div><dt>Scope</dt><dd>{scope}</dd></div>
+      <div><dt>Snapshot</dt><dd>{snapshot.snapshotId}</dd></div>
+      <div><dt>As of</dt><dd><time datetime={snapshot.asOf}>{dateLabel} at {timeLabel} ET</time></dd></div>
+      <div><dt>Format</dt><dd>XML</dd></div>
+    </dl>
+    <div class="xml-totals">
+      <h3>Export totals</h3>
+      {totals.length ? <dl class="xml-facts">
+        {totals.map(({ label, count }) => <div><dt>{label}</dt><dd>{count}</dd></div>)}
+      </dl> : <p>No records in this scope.</p>}
+    </div>
+    <details class="xml-checksum"><summary>SHA-256 checksum</summary><code>{snapshot.sha256}</code></details>
+    {(changePath || historyPath || returnPath) && <nav class="xml-actions" aria-label="Export options">
+      {changePath && <a href={changePath}>Change scope</a>}
+      {historyPath && <a href={historyPath}>Export history</a>}
+      {returnPath && <a href={returnPath}>Return to latest</a>}
+    </nav>}
+  </section>
+</div>
+
+<script>
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-xml-copy]')) {
+    button.addEventListener('click', async () => {
+      const status = button.closest('[data-copy-export]')?.querySelector('[data-copy-export-status]');
+      const url = button.dataset.xmlCopy;
+      if (!status || !url) return;
+      try {
+        await navigator.clipboard.writeText(url);
+        status.textContent = 'XML link copied.';
+      } catch {
+        status.textContent = 'Select and copy the stable address above.';
+      }
+    });
+  }
+</script>

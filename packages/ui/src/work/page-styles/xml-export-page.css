@@ -1,0 +1,9 @@
+.xml-export-page .export-heading { margin-bottom: 24px; }
+.xml-export-page .export-heading h1 { margin: 8px 0; }
+.xml-export-page .export-panel { max-width: 45rem; padding: 20px; background: var(--surface); border: 1px solid var(--divider); border-radius: 10px; }
+.xml-export-page .export-form fieldset { margin-block: 14px; padding: 0; border: 0; }
+.xml-export-page .export-form legend, .xml-export-page .export-form label { font-weight: 650; }
+.xml-export-page .export-choice { display: flex; align-items: center; min-height: 44px; gap: 8px; }
+.xml-export-page .export-documents { display: grid; }
+.xml-export-page .export-search, .xml-export-page .export-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
+.xml-export-page .export-search input { min-width: 8rem; flex: 1; padding: 8px; border: 1px solid var(--control-border); border-radius: 6px; }

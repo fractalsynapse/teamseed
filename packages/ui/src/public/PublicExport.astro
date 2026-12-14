@@ -1,61 +1,29 @@
 ---
-import type { PublicKnowledgeExportManifest } from '../../../publication/src/public-export.ts';
+import SnapshotPreview from '../knowledge-xml/SnapshotPreview.astro';
 import { publicShelves } from '../../../publication/src/shelves.ts';
 
 interface Props {
-  action: string;
   root: string;
   filters: string[][];
   selectedShelves: string[];
   initiallyOpen: boolean;
-  manifest?: PublicKnowledgeExportManifest | null;
+  xml?: { xmlUrl: string; head: { snapshotId: string; asOf: string; sha256: string; exactXmlUrl: string; counts: { kind: string; count: number }[] } | null } | null;
   compactReader?: boolean;
 }
-const { action, root, filters, selectedShelves, initiallyOpen, manifest, compactReader } = Astro.props;
+const { root, filters, selectedShelves, initiallyOpen, xml, compactReader } = Astro.props;
 const selected = publicShelves.filter(({ id }) => !selectedShelves.length || selectedShelves.includes(id));
 const change = new URLSearchParams(filters);
 change.set('export', 'choose');
 for (const { id } of selected) change.append('shelves', id);
 const changePath = `${root}?${change}`;
-const cutoffTime = new Intl.DateTimeFormat('en-US', { timeStyle: 'short', timeZone: 'America/New_York' });
-const editionDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'America/New_York' });
-const cutoff = manifest ? new Date(manifest.asOf) : undefined;
+const scope = selected.length === publicShelves.length ? 'All published shelves' : selected.map(({ title }) => title).join(', ');
 ---
-{manifest !== undefined ? <div class="public-export snapshot">
-  <div class="export-intro">
-    <h1 class="editorial-title">Export knowledge</h1>
-    <p class="editorial-lede">Download the current public editions of the selected books as one Markdown file.</p>
-  </div>
-  <section aria-labelledby="public-snapshot-title">
-    <h2 id="public-snapshot-title">Public knowledge snapshot</h2>
-    {manifest ? <>
-      <p>{selected.length === publicShelves.length ? 'All shelves' : `${selected.length === 1 ? 'Selected shelf' : 'Selected shelves'} · ${selected.map(({ title }) => title).join(', ')}`}</p>
-      <dl class="pack-details">
-        <div><dt>Scope</dt><dd>Current public editions</dd></div>
-        <div><dt>Books</dt><dd>{manifest.documentCount}</dd></div>
-        <div><dt>As of</dt><dd>{cutoff && <time datetime={manifest.asOf}>
-          {editionDate.format(cutoff)} at {cutoffTime.format(cutoff).replace('AM', 'a.m.').replace('PM', 'p.m.')} ET
-        </time>}</dd></div>
-      </dl>
-      <form method="get" {action} class="export-actions">
-        {manifest.shelves.map((shelf) => <input type="hidden" name="shelves" value={shelf} />)}
-        <button type="submit" class="primary-action">Download Markdown</button>
-        <a class="cancel-export" href={changePath}>Change shelves</a>
-      </form>
-    </> : <div class="export-actions">
-      <p role="status">The public export preview is unavailable right now.</p>
-      <a class="cancel-export" href={changePath}>Change shelves</a>
-    </div>}
-  </section>
-  {manifest && <div class="included-editions">
-    <h3>Included editions</h3>
-    {manifest.editions.length ? <ul>
-      {manifest.editions.map(({ title, editionNumber, editionPath, publishedAt }) => <li>
-        <a href={editionPath}>{title}</a>
-        <span>{editionNumber !== null && `Edition ${editionNumber} · `}{editionDate.format(new Date(publishedAt))}</span>
-      </li>)}
-    </ul> : <p>No public books in the selected shelves at this cutoff.</p>}
-  </div>}
+{xml !== undefined ? <div class="public-export snapshot">
+  <div class="export-intro"><slot /></div>
+  {xml?.head ? <SnapshotPreview snapshot={xml.head} xmlUrl={xml.xmlUrl} {scope} access="Public · No sign-in required." changePath={changePath} />
+    : <section aria-label="Export knowledge"><p role="status">The public XML export is unavailable.</p>
+      <a class="secondary-action editorial-button" href={Astro.url.pathname + Astro.url.search}>Retry preview</a>
+      <a class="cancel-export" href={changePath}>Change shelves</a></section>}
 </div> : <div class="public-export editorial-intro" data-public-export>
   <div class="export-intro"><slot /></div>
   <button type="button" class="primary-action editorial-button" aria-expanded={initiallyOpen ? "true" : "false"} aria-controls="public-export-options" data-open-export hidden={initiallyOpen}>
@@ -64,11 +32,11 @@ const cutoff = manifest ? new Date(manifest.asOf) : undefined;
   </button>
   <section id="public-export-options" aria-labelledby="public-export-title" hidden={!initiallyOpen}>
     <h2 id="public-export-title" tabindex="-1">Export knowledge</h2>
-    <p>Download public governance books for use as AI context. Choose fewer shelves for a smaller pack.</p>
+    <p>Select which published shelves this XML link will follow.</p>
     <dl class="pack-details">
       <div><dt>Scope</dt><dd>Current public editions</dd></div>
-      <div><dt>Format</dt><dd>One Markdown file</dd></div>
-      <div><dt>Sources</dt><dd>Edition, publication date, and exact link for each book</dd></div>
+      <div><dt>Format</dt><dd>One XML file</dd></div>
+      <div><dt>Sources</dt><dd>Exact citations and relationships</dd></div>
     </dl>
     <form method="get" action={root}>
       {filters.map(([name, value]) => <input type="hidden" {name} {value} />)}
@@ -82,7 +50,7 @@ const cutoff = manifest ? new Date(manifest.asOf) : undefined;
         </div>
       </fieldset>
       <div class="export-actions">
-        <button type="submit" class="primary-action" disabled={!selected.length}>Preview export <span aria-hidden="true">→</span></button>
+        <button type="submit" class="primary-action" disabled={!selected.length}>Preview XML export <span aria-hidden="true">→</span></button>
         <button type="button" class="cancel-export" data-cancel-export>Cancel</button>
       </div>
     </form>
@@ -120,11 +88,6 @@ const cutoff = manifest ? new Date(manifest.asOf) : undefined;
 <style>
   .snapshot { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: end; }
   .editorial-intro { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: 18px 25px; }
-  .included-editions h3 { margin: 0 0 8px; font-size: 1.25rem; }
-  .included-editions ul { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--divider); }
-  .included-editions li { display: flex; justify-content: space-between; flex-wrap: wrap; column-gap: 16px; row-gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--divider); }
-  .included-editions a { color: var(--primary); font-weight: 650; }
-  .included-editions span { color: var(--secondary); font-size: .875rem; }
   .export-intro :global(p:last-child) { margin-block-end: 0; }
   [data-open-export] { min-height: 48px; }
   .editorial-intro .export-intro :global(p) { max-width: 63ch; }

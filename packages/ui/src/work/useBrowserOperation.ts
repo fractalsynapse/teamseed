@@ -16,7 +16,7 @@ export function useBrowserOperation(csrf: string) {
     setRetryAfter(0);
   }
 
-  async function submit<Result>(endpoint: string, values: object | undefined, consume: (value: Result) => void, method = 'POST', requestKey?: string) {
+  async function submit<Result>(endpoint: string, values: object | undefined, consume: (value: Result) => void, method = 'POST', requestKey?: string, requestHeaders?: Record<string, string>) {
     if (inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
@@ -29,7 +29,7 @@ export function useBrowserOperation(csrf: string) {
       const key = requestKey ?? (intent && keys.current.get(intent)) ?? crypto.randomUUID();
       if (intent) keys.current.set(intent, key);
       const response = await fetch(endpoint, {
-        method, body, headers: { 'Content-Type': file ? 'image/png' : 'application/json', 'Idempotency-Key': key, 'X-CSRF-Token': csrf },
+        method, body, headers: { 'Content-Type': file ? 'image/png' : 'application/json', 'Idempotency-Key': key, 'X-CSRF-Token': csrf, ...requestHeaders },
       });
       const result = await response.json();
       if (!response.ok) {

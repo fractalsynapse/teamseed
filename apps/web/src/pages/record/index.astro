@@ -1,13 +1,15 @@
 ---
 import PublicLayout from '../../../../../packages/ui/src/public/PublicLayout.astro';
+import PublicTemplates from '../../../../../packages/ui/src/knowledge-xml/PublicTemplates.astro';
 import PublicBookShelf from '../../../../../packages/ui/src/public/PublicBookShelf.astro';
 import PublicExport from '../../../../../packages/ui/src/public/PublicExport.astro';
 import { publicTypes } from '../../../../../packages/ui/src/public/public-record-labels.ts';
 import { sitePath } from '../../../../../packages/contracts/src/site.ts';
+import type { templatesXml } from '../../../../../packages/knowledge/src/xml/templates.ts';
+import type { seriesMetadata } from '../../../../../packages/knowledge/src/xml/snapshots.ts';
 import type { PublicBooks } from '../../../../../packages/publication/src/public-records.ts';
-import type { PublicKnowledgeExportManifest } from '../../../../../packages/publication/src/public-export.ts';
 import { publicShelves } from '../../../../../packages/publication/src/shelves.ts';
-import { apiEndpoint, fetchOperation } from '../../api-client.ts';
+import { fetchOperation } from '../../api-client.ts';
 import { publicFilterChoices } from '../../public-library.ts';
 import { publicReaderDestination } from '../../public-reader.ts';
 import type { WebLocals } from '../../server.ts';
@@ -20,29 +22,51 @@ for (const key of ['q', 'type', 'kind', 'objectiveSlug', 'goalSlug', 'cursor']) 
   if (value) query.set(key, value);
 }
 const root = sitePath('public-record');
-const action = apiEndpoint('downloadPublicKnowledgeExport');
 const exportState = Astro.url.searchParams.get('export');
 const selectedShelves = Astro.url.searchParams.getAll('shelves');
+const templateMode = exportState === 'templates';
+const templateId = Astro.url.searchParams.get('template');
 const readerQuery = new URLSearchParams(query);
+if (templateMode) {
+  readerQuery.set('export', 'templates');
+  if (templateId && /^[A-Za-z0-9_-]{1,128}$/.test(templateId)) readerQuery.set('template', templateId);
+}
 if (exportState === 'preview' || exportState === 'choose') {
   readerQuery.set('export', exportState);
   for (const shelf of selectedShelves) if (publicShelves.some(({ id }) => id === shelf)) readerQuery.append('shelves', shelf);
 }
 const external = publicReaderDestination((Astro.locals as WebLocals).publicProfile, root, readerQuery);
 if (external) return Astro.redirect(external, 307);
-const exportProps = { action, root, filters: [...query], selectedShelves };
-let manifest: PublicKnowledgeExportManifest | null | undefined;
+const exportProps = { root, filters: [...query], selectedShelves };
+let xml: ReturnType<typeof seriesMetadata> | null | undefined;
 if (exportState === 'preview') {
   const selection = new URLSearchParams(selectedShelves.map((shelf) => ['shelves', shelf]));
-  manifest = null;
+  xml = null;
   try {
-    const preview = await fetchOperation(Astro.request, 'previewPublicKnowledgeExport', {}, selection);
-    if (preview.ok) manifest = await preview.json();
+    const preview = await fetchOperation(Astro.request, 'previewPublicKnowledgeXml', {}, selection);
+    if (preview.ok) xml = await preview.json();
   } catch {
     // Keep the selected shelves available for retry when the preview service is unavailable.
   }
 }
-const response = exportState === 'preview' ? null : await fetchOperation(Astro.request, 'listPublicRecords', {}, query);
+type TemplatePage = Awaited<ReturnType<ReturnType<typeof templatesXml>['listPublic']>>;
+const templateQuery = new URLSearchParams();
+if (query.has('cursor')) templateQuery.set('cursor', query.get('cursor')!);
+const readTemplates = async () => {
+  do {
+    const result = await fetchOperation(Astro.request, 'listPublicKnowledgeXmlTemplates', {}, templateQuery).catch(() => null);
+    if (!result?.ok) return null;
+    const page = await result.json() as TemplatePage;
+    if (!templateId || page.items.some(item => item.templateId === templateId) || !page.nextCursor) return page;
+    templateQuery.set('cursor', page.nextCursor);
+  } while (true);
+};
+const templatePage = templateMode ? await readTemplates() : null;
+const selectedTemplate = templateId ? templatePage?.items.find(item => item.templateId === templateId) : undefined;
+if (templateMode && !templatePage) Astro.response.status = 503;
+if (templateMode && templatePage && templateId && !selectedTemplate) Astro.response.status = 404;
+if (exportState === 'preview' && !xml) Astro.response.status = 503;
+const response = exportState === 'preview' || templateMode ? null : await fetchOperation(Astro.request, 'listPublicRecords', {}, query);
 if (response?.status === 404) return Astro.rewrite('/404');
 const listing: PublicBooks = response?.ok ? await response.json() : { items: [], nextCursor: null };
 const objective = query.get('objectiveSlug') ?? '';
@@ -59,16 +83,20 @@ if (listing.nextCursor) query.set('cursor', listing.nextCursor);
 const selectedGoal = goals.find((book) => book.slug === goal);
 const strategyCount = filters && response?.ok && selectedGoal && query.get('type') === 'strategy'
   ? `${listing.items.length} ${listing.items.length === 1 ? 'strategy' : 'strategies'} for ${selectedGoal.title}${hadCursor || listing.nextCursor ? ' on this page' : ''}` : undefined;
-const isLibrary = manifest === undefined;
+const isLibrary = xml === undefined && !templateMode;
 ---
 <PublicLayout title={isLibrary ? 'Governance documents' : 'Export knowledge'}
     mainClass={isLibrary ? 'public-library-page editorial-study' : 'public-library-page'}>
   <section class={isLibrary ? 'public-library' : 'editorial-section public-preview'}>
-    <PublicExport {...exportProps} initiallyOpen={exportState === 'choose'} {manifest} compactReader>
+    {templateMode ? templatePage ? <PublicTemplates {root} templates={templatePage.items} selected={selectedTemplate}
+      nextCursor={templatePage.nextCursor} missing={Boolean(templateId && !selectedTemplate)} />
+      : <p role="status">The public template catalog is unavailable. <a href={Astro.url.pathname + Astro.url.search}>Try again</a></p>
+    : <PublicExport {...exportProps} initiallyOpen={exportState === 'choose'} {xml} compactReader>
       <h1>Governance documents</h1>
       <p>Read and cite the cooperative’s published bylaws, purpose, goals, and strategies.</p>
-    </PublicExport>
+    </PublicExport>}
     {isLibrary && <>
+    <p><a href={root + '?export=templates'}>Cooperative templates</a></p>
     <form class="public-search" action={root} role="search" aria-label="Governance library">
       <div class="search-book"><label for="record-search">Find a book</label>
         <input id="record-search" type="search" name="q" maxlength="200" value={query.get('q') ?? ''} placeholder="Search by title or keyword" />
