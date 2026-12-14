@@ -271,6 +271,16 @@ try {
   for (const size of [{ name: 'desktop', width: 1440, height: 900 }, { name: 'mobile', width: 390, height: 844 }]) {
     const page = await browser.newPage({ viewport: size, deviceScaleFactor: 1, colorScheme: 'light', locale: 'en-US', timezoneId: 'America/New_York' });
     for (const screen of screens) {
+      // The approved workspace references use the independent Riverbend renderer.
+      if (!screen.shell && (screen.name === 'selector' || screen.name.startsWith('current-'))) continue;
+      // Keep the approved Historical knowledge artwork with its own Riverbend renderer.
+      if (screen.name.startsWith('backup-') || ['setup-upload', 'setup-invalid', 'setup-restore-review',
+        'setup-interrupted', 'setup-restore-complete'].includes(screen.name)) continue;
+      // The approved template PNGs come from the single-stack visual review.
+      if (screen.name.startsWith('template-') || /^(?:public|website)-templates?(?:-withdrawn)?$/.test(screen.name) ||
+        ['setup-start', 'setup-template', 'setup-template-review', 'setup-template-complete'].includes(screen.name)) continue;
+      // The approved public Current edition PNGs come from the single-stack visual review.
+      if (/^(?:public|website)-(?:shelves|preview|copied|withdrawal|unavailable)$/.test(screen.name)) continue;
       await page.setContent(pageMarkup(screen));
       await page.evaluate(() => document.fonts.ready);
       assert.equal(await page.locator('h1').count(), 1, screen.name);
@@ -283,4 +293,4 @@ try {
 } finally {
   await browser.close();
 }
-console.log('Rendered ' + screens.length + ' review states in both widths.');
+console.log('Rendered the legacy review states in both widths.');

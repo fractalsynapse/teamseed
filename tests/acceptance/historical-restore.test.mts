@@ -11,6 +11,8 @@ import { provisionNeutralMcpToken } from './neutral-fixture.ts';
 import { sandboxMcpClient } from './live-clients.ts';
 import { captureXml } from '../visual/knowledge-xml-gate.mts';
 import { sql } from '../visual/db.mts';
+import { withReferenceTime } from '../visual/reference-time.mts';
+import { historicalReference } from './historical-xml-fixture.mts';
 
 const dir = process.env.TEAMSEED_HISTORICAL_AUDIT_DIR;
 const mode = process.env.TEAMSEED_HISTORICAL_RESTORE_MODE;
@@ -29,19 +31,22 @@ test(`Historical knowledge restores the exact graph and retained bytes in ${mode
   const browser = await chromium.launch({ args: ['--disable-partial-raster'] });
   try {
     const context = await browser.newContext({ baseURL: origin, timezoneId: 'America/New_York', locale: 'en-US',
-      viewport: mode === 'test_copy' ? { width: 390, height: 844 } : { width: 1440, height: 900 } });
+      colorScheme: 'light', deviceScaleFactor: 1, viewport: mode === 'test_copy' ? { width: 390, height: 844 } : { width: 1440, height: 900 } });
     const page = await context.newPage();
     await page.goto('/setup');
     await page.getByRole('link', { name: 'Verify founding account' }).click();
     await provider.signIntoProvider(page, account);
     await page.getByLabel('Setup credential').fill(foundingAuditStack('exec', '-T', 'app', 'node', 'scripts/setup-credential.ts'));
     await page.getByRole('button', { name: 'Claim and continue' }).click();
-    await captureXml(page, 'setup-start', 'Verified founder', 'Fresh claimed installation');
+    await expect(page.getByRole('heading', { name: 'Start your cooperative' })).toBeVisible();
+    await page.mouse.move(0, 0);
+    if (mode === 'test_copy') await captureXml(page, 'setup-start', 'Verified founder', 'Fresh claimed installation');
     await page.getByRole('radio', { name: /Restore Historical knowledge/ }).check();
-    await captureXml(page, 'setup-restore', 'Verified founder', 'Fresh claimed installation');
+    await page.mouse.move(0, 0);
+    if (mode === 'test_copy') await captureXml(page, 'setup-restore', 'Verified founder', 'Fresh claimed installation');
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
-
-    await captureXml(page, 'setup-upload', 'Verified founder', 'Fresh claimed installation');
+    await expect(page.getByRole('heading', { name: 'Choose a knowledge XML file' })).toBeVisible();
+    if (mode === 'test_copy') await captureXml(page, 'setup-upload', 'Verified founder', 'Fresh claimed installation');
 
     async function upload(buffer: Buffer, expected: number) {
       await page.getByLabel('Choose file').setInputFiles({ name: 'workspace.xml', mimeType: 'application/xml', buffer });
@@ -52,12 +57,23 @@ test(`Historical knowledge restores the exact graph and retained bytes in ${mode
       assert.equal(response.status(), expected, response.ok() ? undefined : await response.text());
       return response.json();
     }
-    const tampered = Buffer.from(bytes.toString().replace('Cooperative from template', 'Unverified archive title'));
+    const tampered = Buffer.from(bytes.toString().replace(source.outcome.organizationName, 'Unverified archive title'));
     assert.notEqual(sha(tampered), sha(bytes));
     await upload(tampered, 422);
     await upload(Buffer.from('<?xml version="1.0"?><knowledge xmlns="urn:teamseed:knowledge:1" version="1" profile="current_edition" snapshotId="sample" asOf="2026-12-13T15:30:00Z"><source>Riverbend Cooperative</source></knowledge>'), 422);
-    await captureXml(page, 'setup-invalid', 'Verified founder', 'Current edition supplied to verified setup');
+    await page.mouse.move(0, 0);
+    if (mode === 'test_copy') await captureXml(page, 'setup-invalid', 'Verified founder', 'Current edition supplied to verified setup');
     assert.equal(sql('SELECT count(*) FROM governance_books'), '0');
+    if (mode === 'test_copy' && process.env.TEAMSEED_XML_VISUAL_OUT) {
+      const expired = await upload(bytes, 201);
+      await expect(page.getByRole('heading', { name: 'Review workspace restore' })).toBeVisible();
+      assert.match(expired.importId, /^xml_import_[a-z0-9-]+$/);
+      sql(`UPDATE knowledge_xml_imports SET expires_at=clock_timestamp() - interval '1 second' WHERE id='${expired.importId}'`);
+      await page.reload();
+      await expect(page.getByRole('heading', { name: 'Review no longer current' })).toBeVisible();
+      await captureXml(page, 'setup-stale', 'Verified founder', 'Historical import staged review expired before reopening');
+      await page.getByRole('link', { name: 'Choose file again' }).click();
+    }
     const review = await upload(bytes, 201);
     assert.equal(review.profile, 'historical_knowledge');
     assert.equal(review.fileSha256, sha(bytes));
@@ -66,17 +82,29 @@ test(`Historical knowledge restores the exact graph and retained bytes in ${mode
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Review workspace restore' })).toBeVisible();
     await page.getByRole('radio', { name: mode === 'test_copy' ? /^Test copy/ : /^Recovery/ }).check();
+    await page.mouse.move(0, 0);
     if (mode === 'test_copy') await captureXml(page, 'setup-restore-review', 'Verified founder', 'Historical knowledge test copy review');
-    const [commit] = await Promise.all([
+    if (mode === 'test_copy' && process.env.TEAMSEED_XML_VISUAL_OUT) {
+      await page.route('**/knowledge-imports/*/commit', route => route.abort('connectionreset'), { times: 1 });
+      await page.getByRole('button', { name: 'Restore workspace' }).click();
+      await expect(page.getByRole('heading', { name: 'Resume import review' })).toBeVisible();
+      await captureXml(page, 'setup-interrupted', 'Verified founder', 'Historical restore connection interrupted after staging');
+      await page.getByRole('button', { name: 'Resume review' }).click();
+      await expect(page.getByRole('radio', { name: /^Test copy/ })).toBeChecked();
+    }
+    const confirmRestore = () => Promise.all([
       page.waitForResponse(response => response.url().endsWith('/commit') && response.request().method() === 'POST'),
       page.getByRole('button', { name: 'Restore workspace' }).click(),
     ]);
+    const pinnedReceipt = mode === 'test_copy' && Boolean(process.env.TEAMSEED_XML_VISUAL_OUT);
+    const [commit] = pinnedReceipt ? await withReferenceTime(historicalReference.completedAt, confirmRestore) : await confirmRestore();
     assert.equal(commit.status(), 200, commit.ok() ? undefined : await commit.text());
     const submitted = commit.request().postDataJSON();
     const originalHeaders = commit.request().headers();
     await expect(page.getByRole('heading', { name: 'Workspace restored' })).toBeVisible();
     const receipt = await read(context, 'getKnowledgeXmlImportReceipt', { path: { importId: review.importId } });
     assert.equal(receipt.profile, 'historical_knowledge');
+    if (pinnedReceipt) assert.equal(receipt.completedAt, historicalReference.completedAt);
     assert.equal(receipt.integrationDeliveryPaused, true);
     assert.equal(receipt.fileSha256, sha(bytes));
     await expect(page.getByText(mode === 'test_copy' ? 'Test copy' : 'Recovery', { exact: true })).toBeVisible();

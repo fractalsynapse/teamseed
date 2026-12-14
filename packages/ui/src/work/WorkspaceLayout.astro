@@ -19,6 +19,8 @@ const library = sitePath('public-record');
 const publicPath = publicProfile ? new URL(library, publicProfile.publicRecordOrigin).href : library;
 const { title, mainClass, displayName = workspaceAccount?.displayName, capabilities = workspaceAccount?.capabilities ?? [],
   limited = false, admission = false, profileLayout = retainedWorkspaceLayout === false, accountNotices = false, editorial = false } = Astro.props;
+const knowledgeExportLayout = mainClass?.split(' ').some(name => ['workspace-xml-current', 'workspace-xml-backup', 'workspace-xml-template'].includes(name)) ||
+  (profileLayout && mainClass === 'knowledge-directory');
 const unreadNoticeCount = workspaceAccount?.unreadNoticeCount ?? 0;
 const initials = displayName?.split(/\s+/).slice(0, 2).map((word) => word[0]).join('');
 const current = (id: string) => Astro.url.pathname === sitePath(id) ? 'page' : undefined;
@@ -27,7 +29,7 @@ const can = (capability: string) => !limited && capabilities.includes(capability
 const administrative = !limited && capabilities.some((ability) => ability.endsWith(':admin') || ability === 'publication:manage');
 ---
 <PageFrame title={title}>
-  <header class:list={['work-header', { admission, 'profile-layout': profileLayout && !editorial, 'editorial-layout': editorial }]}>
+  <header class:list={['work-header', { admission, 'knowledge-export-layout': knowledgeExportLayout, 'profile-layout': profileLayout && !editorial, 'editorial-layout': editorial }]}>
     <div class="workspace-brand">
       <CooperativeBrand href={sitePath('workspace')} size="workspace" />
     </div>
@@ -49,7 +51,7 @@ const administrative = !limited && capabilities.some((ability) => ability.endsWi
       {can('knowledge:export') && <div class="work-export"><ExportSelector /></div>}
     </div>
   </header>
-  <div class:list={['workspace', { limited, admission, 'profile-layout': profileLayout && !editorial, 'editorial-layout': editorial }]}>
+  <div class:list={['workspace', { limited, 'knowledge-export-layout': knowledgeExportLayout, admission, 'profile-layout': profileLayout && !editorial, 'editorial-layout': editorial }]}>
     <nav id="work-nav" aria-label="Workspace" class="work-nav">
       <a href={sitePath('workspace')} aria-current={current('workspace') ?? (Astro.params.teamId ? 'location' : undefined)}>Home</a>
       {can('knowledge:read') && <a href={sitePath('knowledge')} aria-current={section('knowledge')}>Knowledge</a>}
@@ -215,5 +217,20 @@ const administrative = !limited && capabilities.some((ability) => ability.endsWi
     .profile-layout .work-utilities { gap: 12px; }
     .profile-layout .work-utilities .work-search, .profile-layout .work-utilities .account-link { min-width: 0; }
     .profile-layout main { padding: 22px 15px 36px; }
+  }
+  .knowledge-export-layout .work-export :global(.export-action.editorial-button) {
+    display: inline-block; min-height: 44px; padding: 10px 16px 6px; border: 1px solid var(--primary);
+    font-size: 14px; font-weight: 680; line-height: 1.55; white-space: nowrap;
+  }
+  .knowledge-export-layout .work-nav a { display: flex; min-height: 44px; padding: 8px 11px; font-size: 15px; font-weight: 560; }
+  .knowledge-export-layout .work-nav a[aria-current] { font-weight: 680; color: var(--text); }
+  .knowledge-export-layout .work-nav a.public-site-link { margin-top: 17px; }
+  .knowledge-export-layout .search-icon::after { bottom: 0; }
+  @media (max-width: 760px) {
+    .work-header.knowledge-export-layout::after { inset-inline: 15px; }
+    .knowledge-export-layout .work-utilities { gap: 8px; }
+    .knowledge-export-layout .work-controls { padding-top: 0; }
+    .knowledge-export-layout .work-menu summary { min-height: 48px; padding-top: 2px; color: var(--text); gap: 3px; }
+    .knowledge-export-layout .work-export :global(.export-action.editorial-button) { padding-inline: 14px; }
   }
 </style>

@@ -39,3 +39,34 @@
   .knowledge-directory .filter-fields .relationship { flex-basis: 100%; }
   .knowledge-directory .filter-query input, .knowledge-directory .filter-query button { font-size: 14px; }
 }
+
+/* Compact bookshelves in the installation workspace. */
+body .workspace.knowledge-export-layout > main.knowledge-directory { max-width: 1220px; padding: 31px 43px 46px; }
+.knowledge-export-layout .knowledge-directory h1 { line-height: 1.13; }
+.knowledge-export-layout .knowledge-directory .shelf-header { margin-bottom: 17px; }
+.knowledge-export-layout .knowledge-directory .shelf-header p { font-size: 16px; }
+.knowledge-export-layout .knowledge-directory .library-content { gap: 16px; }
+.knowledge-export-layout .knowledge-directory .filters > label { font-weight: 700; }
+.knowledge-export-layout .knowledge-directory .filter-fields > div { flex-basis: 130px; }
+.knowledge-export-layout .knowledge-directory .filter-fields select { padding: 9px 11px; font-size: 14px; }
+.knowledge-export-layout .knowledge-directory .filter-query input { font-size: inherit; }
+.knowledge-export-layout .knowledge-directory .filter-query button {
+  padding: 8px 14px; font: inherit; font-weight: 650;
+}
+.knowledge-export-layout .knowledge-directory .group-heading { margin-bottom: 12px; }
+.knowledge-export-layout .knowledge-directory .group-heading h2 {
+  font-size: 25px; font-weight: 700; letter-spacing: -.02em; line-height: 1.13;
+}
+.knowledge-export-layout .knowledge-directory .book-card {
+  min-height: 116px; padding: 13px 14px; border-radius: 8px; border-inline-start-color: #bcccbf;
+}
+.knowledge-export-layout .knowledge-directory .book-card h3 { margin: 0; font: inherit; letter-spacing: normal; }
+.knowledge-export-layout .knowledge-directory .book-card h3 a { display: block; font-weight: 600; text-underline-offset: 3px; }
+.knowledge-export-layout .knowledge-directory .book-card > span,
+.knowledge-export-layout .knowledge-directory .book-card .book-edition { font-size: smaller; margin: 0; }
+@media (max-width: 760px) {
+  body .workspace.knowledge-export-layout > main.knowledge-directory { padding: 21px 15px 42px; }
+  .knowledge-export-layout .knowledge-directory .library-content { gap: 12px; }
+  .knowledge-export-layout .knowledge-directory .group-heading h2 { font-size: 23px; }
+  .knowledge-export-layout .knowledge-directory .book-grid { grid-template-columns: 1fr; }
+}

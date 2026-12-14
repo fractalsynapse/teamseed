@@ -37,7 +37,7 @@ export async function write(context, id, data, expected, path) {
   return (await browserOperation(context, id, { data, expected, path })).json();
 }
 
-async function enroll(browser, operator, chamber, nickname, { addUser, signIntoProvider }, organization) {
+export async function enroll(browser, operator, chamber, nickname, { addUser, signIntoProvider }, organization) {
   const provider = await addUser('teamseed', { nickname });
   const initial = await write(operator, 'createInvitation', { email: provider.email, class: chamber,
     ...(organization && { organizationId: organization.id, affiliationEvidence: 'Checked against the verified founding organization roster.' }),
@@ -79,7 +79,7 @@ export async function prepare(operator, current, version) {
   return { preview, candidate, path };
 }
 
-async function firstDecision(operator, prepared, voters, expected) {
+export async function firstDecision(operator, prepared, voters, expected, choiceFor = chamber => chamber === 'growers' ? 'approve' : 'reject') {
   const { preview, candidate, path } = prepared;
   const closesAt = new Date(Date.now() + 8000).toISOString();
   const pinned = { candidateVersionId: candidate.id, policyVersionId: preview.policy.id };
@@ -94,7 +94,7 @@ async function firstDecision(operator, prepared, voters, expected) {
     assert.equal(policyEditionNumber, 1);
     assert.equal(slots.length, 1);
     const receipt = await write(member, 'castVote', { candidateVersionId: pinned.candidateVersionId,
-      participationId: slots[0].id, choice: chamber === 'growers' ? 'approve' : 'reject' }, 200, ballotPath);
+      participationId: slots[0].id, choice: choiceFor(chamber) }, 200, ballotPath);
     receipts.push({ member, receipt });
   }
   await expect.poll(async () => (await read(operator, 'getBallot', { path: ballotPath })).ballot.state, { timeout: 20000 })

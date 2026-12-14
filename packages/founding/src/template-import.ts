@@ -1,3 +1,4 @@
+import { visualReferenceTime } from '../../runtime/src/visual-reference-time.ts';
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { compileSchema, loadContracts } from '../../contracts/src/approved.ts';
@@ -197,7 +198,8 @@ export function knowledgeImports(pool: Pool, workspace: string, config: LocalCon
           if (input.action !== expectedAction || input.fileSha256 !== row.file_sha256
             || input.expectedSetupRevision !== row.review.setupRevision) throw invalid();
           const receipt: ImportReceipt = row.receipt ?? { importId: id, profile: row.review.profile, fileSha256: row.file_sha256,
-            completedAt: new Date().toISOString(), workspaceId: workspace,
+            completedAt: ((input.action === 'restore_workspace' ? visualReferenceTime() : undefined) ?? new Date()).toISOString(),
+            workspaceId: workspace,
             continuationPath: sitePath('founding-setup') + (input.action === 'start_from_template'
               ? '?step=purpose-objectives' : '?' + new URLSearchParams({ view: 'xml-receipt', import: id, mode: input.mode })), integrationDeliveryPaused: true };
           if (row.receipt && input.action === 'start_from_template') return { receipt, binding: null };

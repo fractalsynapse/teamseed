@@ -1,5 +1,7 @@
 ---
 import type { ImportReceipt, KnowledgeImportPreview } from '../../../../packages/founding/src/template-import.ts';
+import { formatArchiveTime } from '../../../../packages/ui/src/knowledge-xml/archive-time.ts';
+import '../../../../packages/ui/src/founding/xml-setup.css';
 import PageFrame from '../../../../packages/ui/src/PageFrame.astro';
 import { FoundingSetup } from '../../../../packages/ui/src/founding/Setup.tsx';
 import FoundingSetupHelp from '../../../../packages/ui/src/founding/FoundingSetupHelp.astro';
@@ -18,10 +20,11 @@ import '../../../../packages/ui/src/work/context-help.css';
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const id = Astro.url.searchParams.get('import');
 const showRestore = Astro.url.searchParams.get('view') === 'xml-receipt' && id && /^[A-Za-z0-9_-]{1,128}$/.test(id);
+const showTemplateImport = Astro.url.searchParams.get('step') === 'purpose-objectives' && id && /^[A-Za-z0-9_-]{1,128}$/.test(id);
 const [receiptReply, reviewReply] = showRestore ? await Promise.all([
   fetchOperation(Astro.request, 'getKnowledgeXmlImportReceipt', { importId: id }),
   fetchOperation(Astro.request, 'getKnowledgeXmlImport', { importId: id }),
-]) : [];
+]) : showTemplateImport ? [await fetchOperation(Astro.request, 'getKnowledgeXmlImportReceipt', { importId: id })] : [];
 const receipt = receiptReply?.ok ? await receiptReply.json() as ImportReceipt : undefined;
 const restoreReview = reviewReply?.ok ? await reviewReply.json() as KnowledgeImportPreview : undefined;
 if (showRestore && !receipt) Astro.response.status = 404;
@@ -31,7 +34,7 @@ const initial = reply?.ok ? await reply.json() as SetupState : null;
 const invitations = initial?.state === 'completed' ? await fetchOperation(Astro.request, 'listInvitationChambers').catch(() => null) : null;
 const membershipDirectory = invitations?.ok || initial?.state === 'editing' ? sitePath('admin-memberships') : undefined;
 const canInvite = Boolean(invitations?.ok && (await invitations.json()).items.length);
-const xmlImport = { stage: apiEndpoint('stageKnowledgeXmlImport'), preview: apiEndpoint('getKnowledgeXmlImport'), commit: apiEndpoint('commitKnowledgeXmlImport') };
+const xmlImport = { stage: apiEndpoint('stageKnowledgeXmlImport'), preview: apiEndpoint('getKnowledgeXmlImport'), commit: apiEndpoint('commitKnowledgeXmlImport'), receipt: apiEndpoint('getKnowledgeXmlImportReceipt') };
 const endpoints = { state: apiEndpoint('getInstallationSetup'), history: apiEndpoint('listFoundingDocumentDrafts'),
   exact: apiEndpoint('getFoundingDocumentDraft'), comparison: apiEndpoint('compareFoundingDocumentDrafts'),
   handoff: apiEndpoint('getFoundingDraftHandoff'), authorize: apiEndpoint('createFoundingDraftGrant'), revoke: apiEndpoint('revokeFoundingDraftGrant'),
@@ -41,21 +44,21 @@ const endpoints = { state: apiEndpoint('getInstallationSetup'), history: apiEndp
 ---
 <PageFrame title="Set up Teamseed">
   {showRestore ? <>
-    <header class="setup-header"><a href="/setup" class="setup-brand">Teamseed</a><span>Setup</span></header>
-    <main id="main" class="setup-main">
-      <a href="/setup">‹ Setup</a>
+    <header class="setup-header xml-setup-header"><a href="/setup" class="setup-brand">Teamseed</a><span>Setup</span></header>
+    <main id="main" class="setup-main xml-setup-main">
+      <a href="/setup" class="xml-setup-back">‹ Setup</a>
       {receipt ? <>
         <h1>Workspace restored</h1>
-        <p class="setup-lead">Your records are ready in this Teamseed installation.</p>
-        <p role="status"><strong>Complete</strong></p>
+        <p class="xml-setup-lead">Your records are ready in this Teamseed installation.</p>
+        <p class="xml-restore-status" role="status">Complete</p>
         <div class="setup-restore-review">
           <section class="setup-panel">
             <h2>Restore receipt</h2>
             <dl class="setup-facts">
               {restoreReview && <><div><dt>Source</dt><dd>{restoreReview.sourceName}</dd></div>
-                <div><dt>As of</dt><dd><time datetime={restoreReview.sourceAsOf}>{restoreReview.sourceAsOf}</time></dd></div></>}
+                <div><dt>As of</dt><dd><time datetime={restoreReview.sourceAsOf}>{formatArchiveTime(restoreReview.sourceAsOf)}</time></dd></div></>}
               <div><dt>Mode</dt><dd>{restoreMode === 'test_copy' ? 'Test copy' : 'Recovery'}</dd></div>
-              <div><dt>Completed</dt><dd><time datetime={receipt.completedAt}>{receipt.completedAt}</time></dd></div>
+              <div><dt>Completed</dt><dd><time datetime={receipt.completedAt}>{formatArchiveTime(receipt.completedAt)}</time></dd></div>
             </dl>
             <details><summary>SHA-256 checksum</summary><code>{receipt.fileSha256}</code></details>
             <div class="setup-actions">
@@ -69,7 +72,7 @@ const endpoints = { state: apiEndpoint('getInstallationSetup'), history: apiEndp
         </div>
       </> : <section class="setup-panel"><h1>Restore receipt unavailable</h1></section>}
     </main>
-  </> : <FoundingSetup client:load {initial} {endpoints} {xmlImport} {canInvite} {membershipDirectory} verification={Astro.url.searchParams.get('verification') === 'required'}
+  </> : <FoundingSetup client:load {initial} {endpoints} {xmlImport} templateImported={Boolean(showTemplateImport && receipt?.profile === 'template')} {canInvite} {membershipDirectory} verification={Astro.url.searchParams.get('verification') === 'required'}
     query={Astro.url.search} logo={logo.src} requested={Astro.url.searchParams.get('step') ?? undefined}>
     <FoundingSetupHelp slot="entry-help" topic="entry" />
     <FoundingSetupHelp slot="claim-help" topic="claim" />

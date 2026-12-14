@@ -25,3 +25,10 @@
   .xml-card { padding: 15px; }
   .xml-actions [data-xml-copy] { flex: 1 0 100%; }
 }
+.xml-link-column { display: grid; min-width: 0; gap: 16px; }
+.xml-banner { padding: 14px 16px; border: 1px solid var(--divider); border-radius: 10px; }
+.xml-banner p { margin: 3px 0 0; color: var(--secondary); }
+.xml-banner button { margin-top: 12px; }
+.xml-banner-positive { background: var(--positive-tint); }
+.xml-banner-error { background: var(--negative-tint, #fbe8e9); }
+@media (max-width: 720px) { .xml-link-column { gap: 12px; } }
