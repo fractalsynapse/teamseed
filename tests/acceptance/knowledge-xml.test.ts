@@ -57,9 +57,10 @@ test('current XML publishes stable links and reopens exact metadata through scop
   } finally { await client.close(); }
 });
 
-test('public XML streams identical bytes through the website, with no record details in the preview', async () => {
-  const website = process.env.WEBSITE_ORIGIN;
-  assert.ok(website);
+test('public XML streams identical bytes through the website, with no record details in the preview', {
+  skip: !process.env.WEBSITE_ORIGIN,
+}, async () => {
+  const website = process.env.WEBSITE_ORIGIN!;
   const path = '/api/v1/public/knowledge-xml/current/preview?shelves=purpose_and_objectives';
   const preview = await fetch(website + path);
   assert.equal(preview.status, 200, preview.status === 200 ? undefined : await preview.text());

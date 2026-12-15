@@ -129,6 +129,19 @@ For deployment rollback, take the pre-upgrade snapshot before switching Teamseed
 
 Use a shared evidence directory across the Riverbend workspace run, Historical knowledge round trip, template creation and fresh setup, and the combined website run. Capture the template lifecycle after the historical fixture so its named template and public reader states are the final evidence for those pages. For the combined website run, exercise “current XML publishes,” “public XML advances,” and “the website serves an approved template” from `tests/acceptance/knowledge-xml.test.ts` under `npm run audit -- phase-4-website`. The workflow uses one disposable project at a time. The full comparison reads both design indexes with `node tests/visual/knowledge-xml-gate.mts`.
 
+For the public-library cutover, use a fresh evidence directory for the Riverbend and website public captures.
+
+```sh
+mkdir -p .teamseed/visual
+export TEAMSEED_XML_VISUAL_OUT="$(mktemp -d "$PWD/.teamseed/visual/public-xml.XXXXXX")"
+export TEAMSEED_TEMPLATE_AUDIT_DIR="$(mktemp -d)"
+npm run audit -- founding node --test tests/acceptance/founding-knowledge-xml.test.mts
+npm run audit -- phase-4-website node --test --test-name-pattern='public XML advances|the website serves an approved template' tests/acceptance/knowledge-xml.test.ts
+node tests/visual/knowledge-xml-gate.mts --public
+```
+
+The public XML report checks all 14 Riverbend public-library references and the 16 website references. Run the general website gate separately for the library layout and edition readers with `npm run audit -- phase-4-website node tests/visual/run.mts public-version`. That run also checks Markdown preview and download through HTTP before and after withdrawal.
+
 The December 14 full single-stack rerun matched all 102 approved references pixel for pixel after the maintainer approved the 18 public Current edition replacements. The live checks verified the copied addresses, that a withdrawn publication disappears from the stable feed, that its old exact file becomes unavailable, and that retry preserves the shelf choice. Both contract locks verified against their approved revisions.
 
 Promote Teamseed before the website after the full visual gate passes. Pin the website README’s executable build and the checked-in route table to the verified Teamseed release. The route table generator uses the approved Teamseed sitemap and verifies coverage of previously released bookmarks.

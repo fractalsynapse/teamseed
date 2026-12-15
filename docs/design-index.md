@@ -273,9 +273,9 @@ Entry to [Account Membership](#membership-request) and the proposed [investor pa
 
 **Public record** · `/record` · `visitor` / `public` · [Sitemap](sitemap.yaml#L149)
 
-The product uses **Governance documents** for this library. Numbered book cards show the current public document edition. **Export knowledge** opens the public shelf selector on this page. Preview the exact edition manifest and cutoff, then stream the currently public books at a fresh download cutoff. [Export scope](#knowledge-export).
+The product uses **Governance documents** for this library. Numbered book cards show the current public document edition. **Export knowledge** opens the XML shelf selector with all five shelves selected. The preview shows the cutoff and exact snapshot ID and offers an XML link. The public Markdown preview and download remain available through HTTP. [Export scope](#knowledge-export).
 
-The library cards show published book titles and edition numbers, including **Individual ownership**, Edition 1. The full goal title appears on its book, in the filter, and in related strategy cards. The export picker opens over the same library with all five shelves selected. The preview and streamed download use the recorded cutoff and exact edition links.
+The library cards show published book titles and edition numbers, including **Individual ownership**, Edition 1. The full goal title appears on its book, in the filter, and in related strategy cards. **Cooperative templates** opens the catalog of released templates.
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -291,10 +291,9 @@ Riverbend’s built-in library uses the neutral cooperative shell. [Phase 1 visu
 | State | Desktop | Mobile |
 | --- | --- | --- |
 | Default | [Desktop](mockups/record/index.png) | [Mobile](mockups/record/mobile.png) |
-| Choose shelves for export | [Desktop](mockups/record/export-knowledge-pack.png) | [Mobile](mockups/record/export-knowledge-pack-mobile.png) |
 | Filtered strategies | [Desktop](mockups/record/filtered-strategies.png) | [Mobile](mockups/record/filtered-strategies-mobile.png) |
-| Public export after withdrawal | [Desktop](mockups/record/public-export-after-withdrawal.png) | [Mobile](mockups/record/public-export-after-withdrawal-mobile.png) |
-| Public export before v4 | [Desktop](mockups/record/public-export-before-v4.png) | [Mobile](mockups/record/public-export-before-v4-mobile.png) |
+
+The XML workflow supersedes the six [archived Markdown browser references](mockups/README.md#archived-public-markdown-export). The Markdown fixture still checks the exact public editions before and after withdrawal through the locked HTTP endpoints.
 
 **Built-in public XML exports and templates**
 
@@ -2485,7 +2484,7 @@ The signed-in header opens export on [Knowledge](#knowledge). The workspace snap
 | [Export approved knowledge](workflows.md#export-current-approved-knowledge) from [Work Home](#workspace), [Knowledge](#knowledge), or an [effective strategy edition](#document-version) | [`POST /api/v1/knowledge-exports`](openapi.yaml#L1150) · `createKnowledgeExport` | [`teamseed_export_knowledge`](mcp.yaml#L638) | [Workspace export](mockups/work/knowledge/export.png) · [MCP result](mockups/mcp/knowledge-export-result.png) |
 | Reopen a snapshot on [Knowledge](#knowledge) or in the [MCP client](#mcp-client) | [`GET /api/v1/knowledge-exports/{exportId}`](openapi.yaml#L1187) · `getKnowledgeExport` | [`teamseed://knowledge-exports/{exportId}`](mcp.yaml#L141) returns the full manifest and Markdown. | [Earlier snapshot](mockups/work/knowledge/earlier-snapshot.png) · [Access changed](mockups/work/knowledge/snapshot-access-changed.png) |
 | Stream that snapshot’s full Markdown from [Knowledge](#knowledge) or an authorized client | [`GET /api/v1/knowledge-exports/{exportId}/file`](openapi.yaml#L1216) · `downloadKnowledgeExport` | The streamed file matches the Markdown and checksum from the export resource. | [Interrupted download](mockups/work/knowledge/download-interrupted.png) |
-| Download current publications from [Governance documents](#public-record) | [`GET /api/v1/public/knowledge-export`](openapi.yaml#L236) · `downloadPublicKnowledgeExport` | Public HTTP download | [Shelf selector](mockups/record/export-knowledge-pack.png) · [After withdrawal](mockups/record/public-export-after-withdrawal.png) |
+| Download current publications as Markdown | [`GET /api/v1/public/knowledge-export`](openapi.yaml#L236) · `downloadPublicKnowledgeExport` | Public HTTP download | [Public library and current export workflow](#public-record) |
 | [Use results to change direction](workflows.md#use-results-to-change-direction) by following a citation to [Measure detail](#measure) | [`GET /api/v1/measures/{measureId}/observations/{observationId}`](openapi.yaml#L2742) · `getObservation` | [`teamseed://measures/{measureId}/observations/{observationId}`](mcp.yaml#L150) | [Agent observation](mockups/work/progress/measures/measure_supplier_review_duration/agent-observation.png) · [Late observation](mockups/work/progress/measures/measure_supplier_review_duration/late-observation.png) |
 
 ### Progress reporting and Actions

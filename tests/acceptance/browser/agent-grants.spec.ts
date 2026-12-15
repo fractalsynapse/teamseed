@@ -6,14 +6,20 @@ import { compileSchema, loadContracts } from '../../../packages/contracts/src/ap
 import { endpoint, sandboxMcpClient, sponsoredToken } from '../live-clients.ts';
 import { signIn } from './sign-in.ts';
 
-test('the fully scoped local agent discovers every approved tool and resource template', async ({ page, isMobile }) => {
+test('the fully scoped local agent discovers every approved tool and resource template within its authority', async ({ page, isMobile }) => {
   test.skip(isMobile, 'The catalog proof creates one disposable grant for the local OAuth client.');
   await signIn(page, '/work/account', 'operator');
   const csrf = await page.locator('input[name="csrf"]').inputValue();
   const headers = () => ({ 'Idempotency-Key': randomUUID(), 'X-CSRF-Token': csrf });
   const { tools, resources, operations, bundle } = loadContracts();
-  const scopes = [...new Set([...Object.values(tools).map((tool) => tool.policy.capability),
-    ...Object.values(resources).map((resource) => operations.get(resource.operationId)!.operation['x-policy'].capability)])];
+  const resourceCapability = (resource: (typeof resources)[string]) => operations.get(resource.operationId)!.operation['x-policy'].capability;
+  const grantScope = compileSchema(bundle({ $ref: '#/components/schemas/GrantScope' }));
+  const scopes = [...new Set([...Object.values(tools).map(tool => tool.policy.capability),
+    ...Object.values(resources).map(resourceCapability)])].filter(scope => grantScope(scope));
+  const capabilities = new Set(scopes);
+  if (capabilities.has('knowledge:export')) capabilities.add('knowledge:xml_read');
+  const expectedTools = Object.entries(tools).filter(([, tool]) => capabilities.has(tool.policy.capability));
+  const expectedResources = Object.values(resources).filter(resource => capabilities.has(resourceCapability(resource)));
   const created = await page.request.post(apiEndpoint('createAgentGrant'), { headers: headers(),
     data: { agentId: 'sponsored-drafter', scopes, expiresAt: new Date(Date.now() + 120_000).toISOString() } });
   expect(created.status()).toBe(201);
@@ -22,7 +28,7 @@ test('the fully scoped local agent discovers every approved tool and resource te
   try {
     await client.connect(transport);
     const advertised = (await client.listTools()).tools;
-    expect(advertised.map(({ name }) => name).sort()).toEqual(Object.keys(tools).sort());
+    expect(advertised.map(({ name }) => name).sort()).toEqual(expectedTools.map(([name]) => name).sort());
     for (const tool of advertised) {
       const contract = tools[tool.name];
       expect(tool.annotations, tool.name).toEqual(contract.annotations);
@@ -32,8 +38,8 @@ test('the fully scoped local agent discovers every approved tool and resource te
     }
     const templates = (await client.listResourceTemplates()).resourceTemplates;
     expect(templates.map(({ uriTemplate }) => uriTemplate).sort())
-      .toEqual(Object.values(resources).map(({ uriTemplate }) => uriTemplate).sort());
-    for (const resource of Object.values(resources)) {
+      .toEqual(expectedResources.map(({ uriTemplate }) => uriTemplate).sort());
+    for (const resource of expectedResources) {
       expect(templates.find(({ uriTemplate }) => uriTemplate === resource.uriTemplate)).toMatchObject({ name: resource.name, mimeType: resource.mimeType });
     }
     const unavailable = await client.callTool({ name: 'teamseed_get_document', arguments: { documentId: 'doc_unknown' } });

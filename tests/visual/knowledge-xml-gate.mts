@@ -113,12 +113,13 @@ function templateExpectedRoute(file: string) {
 }
 
 
-async function strictReport(scope: 'workspace' | 'historical' | 'templates' | 'all') {
+async function strictReport(scope: 'workspace' | 'historical' | 'templates' | 'public' | 'all') {
   if (!output) throw new Error('Select the evidence directory for the XML visual gate.');
-  const teamseed = (await readCatalog()).filter(page => scope !== 'workspace' || page.id === 'knowledge-xml').flatMap(page => page.screens
+  const teamseed = (await readCatalog()).filter(page => (scope !== 'workspace' || page.id === 'knowledge-xml')
+    && (scope !== 'public' || page.id === 'public-record')).flatMap(page => page.screens
     .filter(screen => screen.file.startsWith('docs/knowledge-xml-mockups/') && (scope !== 'historical' || historicalScreen(screen.file))
       && (scope !== 'templates' || templateScreen(screen.file))).map(screen => ({ page: page.id, file: screen.file, repository: process.cwd() })));
-  const site = scope !== 'all' && scope !== 'templates' ? [] : (await readdir(join(website, 'docs/knowledge-xml-mockups')))
+  const site = scope !== 'all' && scope !== 'templates' && scope !== 'public' ? [] : (await readdir(join(website, 'docs/knowledge-xml-mockups')))
     .filter(file => (scope === 'templates' ? /^website-templates?(?:-withdrawn)?-(?:desktop|mobile)\.png$/ : /^website-.*\.png$/).test(file))
     .map(file => ({ page: 'website/public-record', file: 'docs/knowledge-xml-mockups/' + file, repository: website }));
   const lines = ['# Strict knowledge XML visual gate', '',
@@ -135,8 +136,9 @@ async function strictReport(scope: 'workspace' | 'historical' | 'templates' | 'a
     const dimensions = filename.endsWith('-desktop.png') ? viewports.desktop : viewports.mobile;
     const observed = value && value.referenceDigest === digest(await readFile(reference)) && value.file === filename
       && value.role && value.fixture && value.width === dimensions.width && value.height === dimensions.height
-      && (scope !== 'templates' || value.route === templateExpectedRoute(filename));
-    const comparison = observed && scope === 'templates' ? await compareImages(reference, value.path, value.diff) : value;
+      && (scope !== 'templates' || value.route === templateExpectedRoute(filename))
+      && (scope !== 'public' || value.route === '/record');
+    const comparison = observed && (scope === 'templates' || scope === 'public') ? await compareImages(reference, value.path, value.diff) : value;
     if (observed) captured++;
     if (observed && comparison?.matches && comparison.changed === 0) closed++;
     const result = observed && comparison ? comparison.matches ? 'Exact match' : `${comparison.changed} differing pixels` : 'Fixture or capture pending';
@@ -154,5 +156,5 @@ async function strictReport(scope: 'workspace' | 'historical' | 'templates' | 'a
 
 if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) await strictReport(
   process.argv.includes('--workspace') ? 'workspace' : process.argv.includes('--historical') ? 'historical' :
-    process.argv.includes('--templates') ? 'templates' : 'all',
+    process.argv.includes('--templates') ? 'templates' : process.argv.includes('--public') ? 'public' : 'all',
 );

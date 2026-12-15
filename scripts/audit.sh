@@ -53,7 +53,7 @@ check_project_available() {
 }
 check_project_available "$TEAMSEED_AUDIT_PROJECT"
 restored_project=
-if [ "$mode" = export-recovery ] || [ "$mode" = phase-1-rollback ] || [ "$mode" = project-upgrade ] || [ "$mode" = knowledge-xml-upgrade ]; then
+if [ "$mode" = export-recovery ] || [ "$mode" = phase-1-rollback ] || [ "$mode" = project-upgrade ] || [ "$mode" = knowledge-xml-upgrade ] || [ "$mode" = treeseed-split-upgrade ]; then
   restored_project=$TEAMSEED_AUDIT_PROJECT-restored
   check_project_available "$restored_project"
 fi
@@ -125,7 +125,7 @@ trap 'exit 129' HUP
 
 if [ "$mode" = visual ] || [ "$mode" = neutral-visual ] || [ "$mode" = phase-4-website ] || [ "$mode" = phase-5-website-upgrade ] ||
   [ "$mode" = founding ] || [ "$mode" = historical-xml ] ||
-  [ "$mode" = phase-1-upgrade ] || [ "$mode" = phase-1-rollback ]; then
+  [ "$mode" = phase-1-upgrade ] || [ "$mode" = phase-1-rollback ] || [ "$mode" = treeseed-split-adoption ]; then
   mkdir -p .teamseed
   fixture_dir=$(mktemp -d "$PWD/.teamseed/audit-fixtures.XXXXXX")
   chmod 755 "$fixture_dir"
@@ -174,6 +174,16 @@ case "$mode" in
     TEAMSEED_PROJECT_BASELINE_IMAGE=$baseline_image TEAMSEED_PROJECT_RESTORE=$restored_project \
       node --test tests/acceptance/project-upgrade.test.ts
     ;;
+  treeseed-split-upgrade)
+    baseline_image=$TEAMSEED_AUDIT_PROJECT:split-baseline
+    git archive 889526b58ab1cbabc0aa09f814e1c42790387452 | docker build --tag "$baseline_image" -
+    TEAMSEED_SPLIT_BASELINE_IMAGE=$baseline_image TEAMSEED_SPLIT_RESTORE_PROJECT=$restored_project \
+      node --test tests/acceptance/treeseed-split-upgrade.test.mts
+    ;;
+  treeseed-split-adoption)
+    stack up --wait --wait-timeout 150
+    node --test tests/acceptance/treeseed-split-adoption.test.mts
+    ;;
   knowledge-xml-upgrade)
     : "${TEAMSEED_XML_RELEASE_BASELINE:?Select the previous Teamseed release commit}"
     baseline_revision=$(git rev-parse --verify "$TEAMSEED_XML_RELEASE_BASELINE^{commit}")
@@ -209,6 +219,7 @@ case "$mode" in
       "$@"
     else
       node --test --test-concurrency=1 tests/acceptance/website-split.test.mts tests/acceptance/branding-settings.test.mts tests/acceptance/branding-sign-in.visual.test.mts
+      node --test --test-name-pattern='public XML streams identical bytes through the website' tests/acceptance/knowledge-xml.test.ts
       stack exec -T -e TEAMSEED_ISOLATED_ACCEPTANCE=1 website node --test packages/inquiries/tests/intake.integration.test.ts
       (
         cd "$website_root"

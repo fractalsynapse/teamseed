@@ -15,9 +15,10 @@ const documentId = 'doc_supplier_onboarding';
 const version3 = 'ver_supplier_onboarding_3';
 const version4 = 'ver_supplier_onboarding_4';
 const slug = 'supplier-onboarding';
-const publicOrigin = websiteVisualOrigin() ?? '';
-const oldLink = `${publicOrigin}/record/${slug}/versions/${version3}`;
-const newLink = `${publicOrigin}/record/${slug}/versions/${version4}`;
+const publicOrigin = websiteVisualOrigin() ?? origin;
+const oldLink = new URL(`/record/${slug}/versions/${version3}`, publicOrigin).href;
+const editionPath = `/record/${slug}/versions/${version4}`;
+const newLink = new URL(editionPath, publicOrigin).href;
 const browser = await chromium.launch();
 const output = new URL('preview-live/', artifacts('publication/'));
 const views = [];
@@ -43,6 +44,11 @@ try {
     views.push({ width, page });
   }
   const operator = views[0].page;
+  const profileResponse = await operator.request.get('/api/v1/public/workspace');
+  expect(profileResponse.status()).toBe(200);
+  const profile = await profileResponse.json();
+  const reviewedAddress = profile.publicReaderMode === 'external'
+    ? new URL(editionPath, profile.publicRecordOrigin).href : editionPath;
   const csrf = await operator.locator('input[name="csrf"]').inputValue();
   const write = async (path,data,status) => {
     const response = await operator.request.post(path,{data, headers:{'X-CSRF-Token':csrf,'Idempotency-Key':randomUUID()}});
@@ -149,7 +155,7 @@ Keep application materials with the review record and restrict access to authori
     await expect(page.getByRole('heading',{name:'This preview expired'})).toBeVisible();
     await expect(page.getByText('Review again',{exact:true})).toBeVisible();
     await expect(page.getByRole('region',{name:'What visitors will read'})).toHaveCount(0);
-    await expect(page.getByRole('region',{name:'Preview source'})).toContainText(newLink);
+    await expect(page.getByRole('region',{name:'Preview source'}).getByText(reviewedAddress,{exact:true})).toBeVisible();
   }
   await capture('expired',views);
   for (const {page} of views) {
@@ -187,7 +193,7 @@ Keep application materials with the review record and restrict access to authori
   await navigate(activePreview);
   for (const {page} of views) {
     await expect(page.getByRole('region',{name:'Publication confirmed'}).getByText('Edition 4 published',{exact:true})).toBeVisible();
-    await expect(page.getByRole('link',{name:'Open public edition'})).toHaveAttribute('href',newLink);
+    await expect(page.getByRole('link',{name:'Open public edition'})).toHaveAttribute('href',reviewedAddress);
     await expect(page.getByRole('button',{name:'Copy public link'})).toBeVisible();
   }
   await capture('published',views);
@@ -198,7 +204,8 @@ Keep application materials with the review record and restrict access to authori
   for (const {page} of views) {
     await expect(page.getByRole('heading',{name:'Ready to publish decision'})).toBeVisible();
     await expect(page.getByRole('button',{name:'Publish decision'})).toBeEnabled();
-    await expect(page.getByRole('region',{name:'Adopted edition'}).getByRole('link',{name:'Supplier onboarding'})).toHaveAttribute('href',newLink);
+    await expect(page.getByRole('region',{name:'Adopted edition'}).getByRole('link',{name:'Supplier onboarding · Strategy · Edition 4', exact:true}))
+      .toHaveAttribute('href',reviewedAddress);
     await expect(page.getByRole('heading',{name:'Effective date',exact:true})).toBeVisible();
   }
   await capture('decision',views);

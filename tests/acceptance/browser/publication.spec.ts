@@ -46,16 +46,17 @@ test('the operator reviews the same exact edition a visitor reads and withdraws 
     expect(open?.status()).toBe(200);
     expect(open?.headers()['cache-control']).toBe('no-store');
     await expect(visitor.getByRole('heading', { level: 1, name: fixture.title })).toBeVisible();
-    await expect(visitor.getByText(editionLabel, { exact: true })).toBeVisible();
+    await expect(visitor.getByText(`Current publication · ${editionLabel}`, { exact: true })).toBeVisible();
     await expect(visitor.getByRole('region', { name: 'Cite this edition' })).toContainText(`${editionLabel}. Published`);
     await expect(visitor.getByRole('article')).toHaveText(text.replace(/\s+/g, ' ').trim());
     await visitor.goto(publicPath);
-    await expect(visitor.getByText(editionLabel, { exact: true })).toBeVisible();
+    await expect(visitor.getByText(`Current publication · ${editionLabel}`, { exact: true })).toBeVisible();
     await visitor.goto(`/record?q=${encodeURIComponent(fixture.title)}`);
     await expect(visitor.getByRole('link', { name: `Read edition ${fixture.number} of ${fixture.title}` })).toHaveAttribute('href', exactPath);
     await visitor.goto(exactPath);
-    if (info.project.name === 'mobile') await visitor.locator('summary').filter({ hasText: /^Contents$/ }).click();
-    await visitor.getByRole('navigation', { name: 'Contents' }).getByRole('link', { name: fixture.exactSection, exact: true }).click();
+    const contents = visitor.getByRole('navigation', { name: 'Contents' });
+    if (!await contents.isVisible()) await visitor.locator('summary').filter({ hasText: /^Contents$/ }).click();
+    await contents.getByRole('link', { name: fixture.exactSection, exact: true }).click();
     await expect(visitor).toHaveURL(new RegExp(`#${fixture.exactSection.toLowerCase().replaceAll(' ', '-')}$`));
 
     await page.getByRole('link', { name: '← Publications', exact: true }).click();
