@@ -5,12 +5,9 @@ test('the generic unavailable page is usable on the assembled server', async ({ 
   const response = await page.goto('/an-unavailable-record');
   expect(response?.status()).toBe(404);
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
-  await expect(page.getByRole('main').getByRole('link', { name: 'Back to homepage' })).toHaveAttribute('href', '/');
-  const primary = page.getByRole('navigation', { name: 'Primary' });
-  await expect(primary.getByRole('link', { name: 'Governance documents' })).toBeVisible();
-  const island = page.locator('astro-island').filter({ has: primary });
-  await expect(island).toHaveCount(1);
-  await expect(island).not.toHaveAttribute('ssr', '');
+  const main = page.getByRole('main');
+  await expect(main.getByRole('link', { name: 'Back to Teamseed' })).toHaveAttribute('href', '/');
+  await expect(main.getByRole('link', { name: 'Browse governance documents' })).toHaveAttribute('href', '/record');
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
 });

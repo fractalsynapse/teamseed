@@ -19,6 +19,7 @@ test('a sponsored bylaws draft needs a proposal, eligible voters and a binding i
   const operator = page;
   const voters: Page[] = [];
   const { client, transport } = sandboxMcpClient(await sponsoredToken('mcp'));
+  let revokeGrant: (() => Promise<unknown>) | undefined;
   try {
     await signIn(operator, account, 'operator');
     for (const role of roles) {
@@ -28,8 +29,11 @@ test('a sponsored bylaws draft needs a proposal, eligible voters and a binding i
     }
     const commands = await sessionCommands(operator);
     const { effectiveVersion: before } = await commands.read('getDocument', { documentId });
-    await commands.write('createAgentGrant', { agentId: 'sponsored-drafter', targetIds: [documentId],
+    const grant = await commands.write('createAgentGrant', { agentId: 'sponsored-drafter', targetIds: [documentId],
       scopes: ['knowledge:read', 'knowledge:draft', 'proposals:draft'], expiresAt: new Date(Date.now() + 600_000).toISOString() }, {}, 201);
+    revokeGrant = () => commands.write('revokeAgentGrant', {
+      expectedRevision: grant.revision, reason: 'Complete the disposable bylaws lifecycle audit.',
+    }, { grantId: grant.id });
     await client.connect(transport);
     const titled = 'Fractal Synapse bylaws';
     const edition = await client.callTool({ name: 'teamseed_draft_version', arguments: {
@@ -131,7 +135,11 @@ test('a sponsored bylaws draft needs a proposal, eligible voters and a binding i
     await voters[0].goto(sitePath('document', { documentId }));
     await expect(voters[0].getByText(new RegExp(`Version ${before.number} in force`))).toBeVisible();
   } finally {
-    await client.close();
-    await Promise.allSettled(voters.map((voter) => voter.close()));
+    try {
+      await revokeGrant?.();
+    } finally {
+      await client.close();
+      await Promise.allSettled(voters.map((voter) => voter.close()));
+    }
   }
 });

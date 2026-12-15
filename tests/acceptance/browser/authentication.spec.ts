@@ -69,7 +69,7 @@ test('an expired sign-in offers linked-account support and keeps the original re
   await page.getByRole('link', { name: 'Trouble signing in?' }).click();
   await page.getByRole('link', { name: 'Recover a linked account' }).click();
   await expect(page.getByRole('heading', { name: 'Recover access to a linked account' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Contact Fractal Synapse' })).toHaveAttribute('href', '/get-involved?topic=account_access#contact');
+  await expect(page.getByRole('link', { name: 'Back to sign in' })).toHaveAttribute('href', '/sign-in?continue=%2Fwork%2Fknowledge');
   await page.getByRole('link', { name: 'Reset a password instead' }).click();
   await expect(page.getByRole('link', { name: 'Recover a Teamseed account' })).toHaveAttribute('href', '/sign-in?provider=teamseed&continue=%2Fwork%2Fknowledge');
 });
