@@ -16,7 +16,15 @@ Pin the last TeamSeed image and the candidate TreeSeed package before the rehear
 
 If acceptance fails, return to the prior image on the unchanged schema. Restore the coordinated snapshot when rehearsing data recovery, after accounting for writes since the snapshot. Keep release, deployment, and published package approval with the maintainer.
 
-## Local candidate evidence
+## Registry-backed cutover evidence
+
+The `0.1.0-beta.9` candidate passed the production build, locked contracts, 42 unit tests, and 12 visual-gate tests. The default disposable audit passed 30 HTTP and MCP checks, 106 browser cases, and 43 package integration tests. Its browser checks use the approved navigation, recovery, and grant contracts. The bylaws scenario revokes its disposable grant before later grant checks run.
+
+The Fractal Synapse rehearsal retained its migration ledger, exact citations, and saved Markdown and XML checksums. It created and downloaded a new Markdown export after the upgrade, then restored the coordinated snapshot with the pre-split image. The Riverbend image switch preserved the previously saved cooperative name, built-in reader, public profile, and migration ledger. Fresh founding and Supplier onboarding adoption, publication, and withdrawal passed on separate disposable installations.
+
+The combined website audit preserved pinned links, sign-in aliases, exact records, withdrawal, and exports. The public library and edition readers matched all 34 approved captures. The public XML gate matched all 30 approved captures. Ten additional comparisons of public and signed-in reader and editor states against the pre-split build had zero differing pixels.
+
+## Earlier candidate evidence
 
 The `0.1.0-beta.8` TeamSeed build passed eight live HTTP and MCP checks and 24 browser checks. Its external website checks preserved the pinned bookmarks and sign-in aliases, exact public records, exports, inquiry retry, and authorized invitation bookmark. Direct Chromium comparisons with `889526b` found zero differing pixels across ten captures at 1440 and 390 pixels wide. The captures cover the public library and exact ownership edition, plus the signed-in Supplier onboarding edition, comparison, and revision editor.
 
