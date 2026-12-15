@@ -1,3 +1,4 @@
+import { editionComparison } from '@fractalsynapse/treeseed/editions';
 import type { Pool } from 'pg';
 import type { Principal } from '../../access/src/principal.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
@@ -34,11 +35,10 @@ export async function readHistory(pool: Pool, principal: Principal, documentId: 
 export async function compareEditions(pool: Pool, principal: Principal, documentId: string, versionId: string, baseVersionId?: string) {
   const snapshot = await readBooks(pool, principal, new Date());
   const book = snapshot.book(documentId);
-  const edition = snapshot.exact(documentId, versionId);
-  if (!edition) throw unavailableRecord();
-  const baseId = baseVersionId ?? edition.parent_version_id;
-  const base = baseId ? snapshot.exact(documentId, baseId) : undefined;
-  if (baseId && !base) throw unavailableRecord();
+  const readExact = (id: string) => snapshot.exact(documentId, id);
+  const comparison = editionComparison(readExact(versionId), edition => baseVersionId ?? edition.parent_version_id, readExact);
+  if (!comparison) throw unavailableRecord();
+  const { candidate: edition, base } = comparison;
   return {
     baseVersion: base ? projectEdition(snapshot, book, base) : null,
     candidateVersion: projectEdition(snapshot, book, edition),

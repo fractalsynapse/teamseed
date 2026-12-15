@@ -19,9 +19,7 @@ import { publicSitePlugin } from '../packages/publication/src/plugin.ts';
 import { progressPlugin } from '../packages/progress/src/plugin.ts';
 import { governancePlugin } from '../packages/governance/src/plugin.ts';
 import { foundingPlugin } from '../packages/founding/src/plugin.ts';
-import { authorizeDraftReview } from '../packages/governance/src/draft-review.ts';
 import type { AuthorizeDraftReview } from '../packages/knowledge/src/draft-review.ts';
-import { readDraftProposalHandoff } from '../packages/governance/src/draft-proposal-handoff.ts';
 import type { ReadDraftProposalHandoff } from '../packages/knowledge/src/draft-handoff.ts';
 import { readLocalConfig, type LocalConfig } from '../packages/runtime/src/local-config.ts';
 import { loadInstallation, type Installation } from '../packages/runtime/src/installation.ts';
@@ -31,6 +29,7 @@ import { invitationDeliveryPlugin } from '../packages/access/src/membership/invi
 import { createMounts, type GatewayMounts } from '../packages/runtime/src/mounts.ts';
 import { createPool } from '../packages/runtime/src/postgres.ts';
 import { createOperations, type Operations } from '../packages/runtime/src/operations.ts';
+import type {} from './teamseed-draft-policy.ts';
 
 declare module 'cordis' {
   interface Context {
@@ -45,6 +44,7 @@ declare module 'cordis' {
 }
 
 const localServices = {
+  inject: ['teamseedDraftPolicy'],
   async apply(ctx: Context, config: LocalConfig) {
     const identity = createLocalIdentity(config);
     const mounts = createMounts();
@@ -63,8 +63,8 @@ const localServices = {
     ctx.provide('teamseedMounts', mounts);
     ctx.provide('teamseedPool', pool);
     ctx.provide('teamseedOperations', createOperations(loadContracts()));
-    ctx.provide('teamseedAuthorizeDraftReview', authorizeDraftReview);
-    ctx.provide('teamseedReadDraftProposalHandoff', readDraftProposalHandoff);
+    ctx.provide('teamseedAuthorizeDraftReview', ctx.teamseedDraftPolicy.authorizeDraftReview);
+    ctx.provide('teamseedReadDraftProposalHandoff', ctx.teamseedDraftPolicy.readDraftProposalHandoff);
     ctx.provide('teamseedInstallation', installation);
     ctx.provide('teamseedPrincipals', createSandboxPrincipals(config, identity, createBrowserSessions(pool), installation.workspaceId, pool));
     ctx.effect(() => mounts.register('/readyz', async (request) => {
@@ -88,8 +88,6 @@ export default definePlugin({
     }
 
     const operations = ctx.get('teamseedOperations')!;
-    const missing = [...operations.contracts.operations.keys()].filter(id => !operations.has(id));
-    if (missing.length) throw new Error(`Missing TeamSeed operations: ${missing.join(', ')}.`);
 
     for (const gateway of [apiGateway, mcpGateway, localSignInGateway, webGateway]) {
       await usePlugin(ctx, gateway, config);
@@ -106,6 +104,7 @@ export default definePlugin({
     ctx.provide('treeseedApplication', {
       host: config.host,
       port: config.port,
+      configureOperations(contributions) { operations.applyContributions(contributions); },
       handle(request, response) {
         const location = new URL(request.url ?? '/', config.origin);
         if (mounts.match(location)) return dispatch(request, response);

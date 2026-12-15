@@ -1,7 +1,7 @@
 ---
-import PublicBookView from '../../../../../../../packages/ui/src/public/PublicBookView.astro';
-import { loadPublicBook, publicReaderDestination } from '../../../../public-reader.ts';
-import type { WebLocals } from '../../../../server.ts';
+import PublicBookView from '../../../../packages/ui/src/public/PublicBookView.astro';
+import { loadPublicBook, publicReaderDestination } from '../public-reader.ts';
+import type { WebLocals } from '../server.ts';
 
 Astro.response.headers.set('Cache-Control', 'no-store');
 const book = await loadPublicBook(Astro.request, Astro.params.slug ?? '', Astro.params.versionId);

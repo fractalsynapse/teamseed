@@ -1,14 +1,23 @@
 {
   "version": 2,
-  "digest": "aae53372badd372bfb6aecd6845557cb5a368c6825a55fd6ca5886f20b74887f",
+  "digest": "93460f5b34297d0bc0a1eab54221ca8c6fda4d1dd559536b5e247a74669979ca",
   "name": "teamseed",
   "plugins": [
+    "teamseed-draft-policy",
     "teamseed"
   ],
-  "routes": [],
+  "routes": [
+    {
+      "id": "public-version",
+      "pattern": "/record/[slug]/versions/[versionId]"
+    }
+  ],
   "profile": {
     "name": "teamseed",
     "base": [
+      {
+        "manifest": "./scripts/teamseed-draft-policy.json"
+      },
       {
         "manifest": "./scripts/teamseed-plugin.json"
       }

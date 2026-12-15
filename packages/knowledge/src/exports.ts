@@ -1,3 +1,4 @@
+import { markdownHeaders } from '@fractalsynapse/treeseed/editions';
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type { Principal } from '../../access/src/principal.ts';
@@ -133,10 +134,7 @@ export function createExports(pool: Pool, artifacts: ArtifactStore, locations: (
     async download(principal: Principal, id: string) {
       const { receipt } = await getSavedExport(pool, principal, id);
       const { size, stream } = await artifacts.download(id);
-      return new Response(stream, { headers: {
-        'Content-Type': 'text/markdown; charset=utf-8', 'Content-Length': String(size),
-        'Content-Disposition': `attachment; filename="${receipt.filename}"`,
-      } });
+      return new Response(stream, { headers: markdownHeaders({ filename: receipt.filename, size }) });
     },
   };
 }

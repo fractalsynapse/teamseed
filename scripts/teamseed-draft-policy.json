@@ -1,0 +1,6 @@
+{
+  "id": "teamseed-draft-policy",
+  "sdk": 1,
+  "entry": "./teamseed-draft-policy.ts",
+  "provides": ["teamseedDraftPolicy"]
+}

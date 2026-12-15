@@ -2,6 +2,9 @@
   "name": "teamseed",
   "base": [
     {
+      "manifest": "./scripts/teamseed-draft-policy.json"
+    },
+    {
       "manifest": "./scripts/teamseed-plugin.json"
     }
   ],

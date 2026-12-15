@@ -1,3 +1,4 @@
+import { markdownHeaders } from '@fractalsynapse/treeseed/editions';
 import type { Pool, PoolClient } from 'pg';
 import type { PublicWorkspaceProfile } from '../../runtime/src/installation.ts';
 import { visualReferenceTime } from '../../runtime/src/visual-reference-time.ts';
@@ -101,5 +102,5 @@ export async function downloadPublicKnowledgeExport(pool: Pool, workspace: strin
     },
     async cancel() { await chunks.return(undefined); },
   });
-  return new Response(body, { headers: { 'Content-Type': 'text/markdown; charset=utf-8' } });
+  return new Response(body, { headers: markdownHeaders() });
 }

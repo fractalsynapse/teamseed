@@ -1,10 +1,11 @@
+import { reviewDigest } from '@fractalsynapse/treeseed/editions';
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { scopedCapability } from '../../access/src/authority.ts';
 import type { Principal } from '../../access/src/principal.ts';
 import { sitePath } from '../../contracts/src/site.ts';
 import { conflict, membershipPage, requireReason, type Executor, type PageInput } from '../../access/src/membership/records.ts';
-import { commitIntent, digestJson, type Json } from '../../runtime/src/idempotency.ts';
+import { commitIntent, type Json } from '../../runtime/src/idempotency.ts';
 import { ExpiredRecord, OperationProblem, unavailableRecord, type PublicationReviewReason } from '../../runtime/src/problem.ts';
 import { inTransaction } from '../../runtime/src/postgres.ts';
 import { appendWorkEvent } from '../../runtime/src/work-events.ts';
@@ -67,7 +68,7 @@ async function review(db: Executor, actor: Principal, input: PublicationCandidat
   }
   const snapshot = await readPublicSnapshot(db, actor.workspaceId);
   const edition = { ...snapshot.project(projection, true), publishedAt: null };
-  const digest = `sha256:${digestJson({ projection, edition, blockers } as Json)}`;
+  const digest = reviewDigest({ projection, edition, blockers } as Json, 'sha256:');
   return { projection, edition, digest, blockers, sourceDetails: projectSourceDetails(sourceDetails, snapshot, edition, projection.targets[0]) };
 }
 
