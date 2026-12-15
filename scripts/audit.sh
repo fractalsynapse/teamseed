@@ -219,6 +219,7 @@ case "$mode" in
       "$@"
     else
       node --test --test-concurrency=1 tests/acceptance/website-split.test.mts tests/acceptance/branding-settings.test.mts tests/acceptance/branding-sign-in.visual.test.mts
+      node --test --test-name-pattern='public XML streams identical bytes through the website' tests/acceptance/knowledge-xml.test.ts
       stack exec -T -e TEAMSEED_ISOLATED_ACCEPTANCE=1 website node --test packages/inquiries/tests/intake.integration.test.ts
       (
         cd "$website_root"
