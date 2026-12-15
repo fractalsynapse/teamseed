@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { chromium } from '@playwright/test';
+import { chromium, expect } from '@playwright/test';
 import { apiEndpoint } from '../../apps/web/src/api-client.ts';
 import { signIn } from './browser/sign-in.ts';
 import { origin, sandboxMcpClient, sandboxToken } from './live-clients.ts';
@@ -94,21 +94,30 @@ test('the operator completes chamber setup and archive in the browser at both wi
       const page = await browser.newPage({ baseURL: origin.href, viewport: { width, height: width === 390 ? 844 : 868 } });
       try {
         const name = `Regional contributors ${width}`;
+        const chamberButton = async (name: string) => {
+          const button = page.getByRole('button', { name, exact: true });
+          const island = page.locator('astro-island').filter({ has: button });
+          await expect(island).not.toHaveAttribute('ssr', '');
+          return button;
+        };
         await signIn(page, '/work/admin', 'operator');
         await page.getByRole('link', { name: 'Chambers', exact: true }).click();
         await page.getByRole('link', { name: 'New chamber' }).click();
-        await page.getByRole('button', { name: 'Create chamber' }).click();
+        const create = await chamberButton('Create chamber');
+        await create.click();
         await page.getByRole('heading', { name: 'Enter a chamber name' }).waitFor();
         await page.getByLabel('Chamber name').fill(name);
-        await page.getByRole('button', { name: 'Create chamber' }).click();
+        await create.click();
         await page.getByRole('heading', { name: 'Chamber created' }).waitFor();
         await page.getByText('Admissions not set up.', { exact: true }).waitFor();
         assert.match(page.url(), /\/work\/admin\/chambers\/chamber_/);
+        const save = await chamberButton('Save changes');
         await page.getByLabel('Chamber name').fill(`Verified ${name}`);
-        await page.getByRole('button', { name: 'Save changes' }).click();
+        await save.click();
         await page.getByRole('heading', { name: 'Chamber settings saved' }).waitFor();
         await page.getByRole('link', { name: 'Review archive' }).click();
-        await page.getByRole('button', { name: `Archive Verified ${name}` }).click();
+        const archive = await chamberButton(`Archive Verified ${name}`);
+        await archive.click();
         await page.getByRole('heading', { name: 'Chamber archived' }).waitFor();
         await page.getByRole('link', { name: 'Read chamber history' }).click();
         await page.getByRole('heading', { name: `Verified ${name}` }).waitFor();

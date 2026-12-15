@@ -77,7 +77,7 @@ test('section editing keeps a revised target in step with the wording and compar
   const governingData = page.locator('dl[aria-label="Changes to governing data"]');
   await expect(governingData.getByRole('link', { name: 'Application review time' })).toBeVisible();
   await expect(governingData.getByText('≤ 15 business days → ≤ 10 business days')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Export', exact: true })).toBeVisible();
+  await expect(page.getByRole('banner').locator('summary[aria-label="Export"]')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Onboarding commitment' })).toBeVisible();
   await expect(page.locator('ins').filter({ hasText: '10' })).toBeVisible();
   await expect(page.locator('del').filter({ hasText: '15' })).toBeVisible();

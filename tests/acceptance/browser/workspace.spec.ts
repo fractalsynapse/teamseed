@@ -9,7 +9,11 @@ test('workspace navigation follows the compact and wide mockups while keeping Ex
   await signIn(page, '/work');
   const nav = page.getByRole('navigation', { name: 'Workspace', exact: true });
   const header = page.getByRole('banner');
-  await expect(header.getByRole('link', { name: 'Export', exact: true })).toBeVisible();
+  const exportMenu = header.locator('summary[aria-label="Export"]');
+  await exportMenu.click();
+  await expect(header.getByRole('navigation', { name: 'Export choices' }).getByRole('link', { name: /^Current edition/ }))
+    .toHaveAttribute('href', sitePath('knowledge-xml'));
+  await exportMenu.click();
   const toggle = header.getByRole('button', { name: 'Menu' });
   if (isMobile) {
     await expect(nav).toBeHidden();

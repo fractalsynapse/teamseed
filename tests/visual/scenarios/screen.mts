@@ -117,8 +117,10 @@ export async function verify({ slug, variant = process.argv[3] ?? 'default', cas
               await page.setViewportSize(wideViewport);
               const warmResponse = await page.goto(item.warmPath);
               expect(warmResponse?.status(), item.warmPath).toBe(200);
-              await warmCapture(page, wideViewport, item.pageEnd?.(page));
-              await warmCapture(page, { width: 390, height: mobileHeight }, item.pageEnd?.(page));
+              const pageEnd = item.pageEnd?.(page);
+              const warmEnd = await pageEnd?.count() === 1 ? pageEnd : undefined;
+              await warmCapture(page, wideViewport, warmEnd);
+              await warmCapture(page, { width: 390, height: mobileHeight }, warmEnd);
               row.renderer.warmPath = item.warmPath;
             } else if (warmDesktop) {
               await page.setViewportSize(wideViewport);
