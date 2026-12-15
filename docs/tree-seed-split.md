@@ -1,6 +1,6 @@
 # TeamSeed runtime migration
 
-TeamSeed and TreeSeed share staging baseline `889526b`. TeamSeed's product extension owns the existing browser routes, gateway catalogs, authorization rules, and governance services. TreeSeed supplies the runtime, operation dispatcher, contract compiler, Markdown renderer, edition comparison primitives, book heading, theme tokens, retained artifact adapter, PostgreSQL adapter, and stable content digest. TeamSeed installs the exact public npm version `@fractalsynapse/treeseed@0.1.0-beta.9`. The published archive matches the artifact tested by TreeSeed Release, and its extracted files match `0.1.0-beta.8` apart from the package version. The build and launcher use the same reviewed profile lock. Deploy the lock, installed dependencies, and matching web build together. [TreeSeed release run](https://github.com/fractalsynapse/treeseed/actions/runs/49469534011)
+TeamSeed and TreeSeed share staging baseline `889526b`. TeamSeed's product extension owns the existing browser routes, gateway catalogs, authorization rules, and governance services. TreeSeed supplies the runtime, operation dispatcher, contract compiler, Markdown renderer, edition comparison primitives, book heading, theme tokens, retained artifact adapter, PostgreSQL adapter, and stable content digest. TeamSeed installs the exact public npm version `@fractalsynapse/treeseed@0.1.0-beta.10`. The registry archive matches the checksum of the tested candidate, and TreeSeed's release workflow published it with signed GitHub Actions provenance. The build and launcher use the same reviewed profile lock. Deploy the lock, installed dependencies, and matching web build together. [TreeSeed release run](https://github.com/fractalsynapse/treeseed/actions/runs/49629049714)
 
 ## Verify a deployment candidate
 
@@ -18,13 +18,15 @@ If acceptance fails, return to the prior image on the unchanged schema. Restore 
 
 ## Registry-backed cutover evidence
 
+The `0.1.0-beta.10` pin passed the production build, locked contracts, 43 unit tests, and 12 visual-gate tests. The default disposable audit passed 30 HTTP and MCP checks, 106 browser cases, and 43 integration tests. The hosted rehearsal verified HTTPS sign-in through local ingress. The external website's public library and edition readers matched all 34 approved screenshots with zero differing pixels.
+
+## Earlier candidate evidence
+
 The `0.1.0-beta.9` candidate passed the production build, locked contracts, 42 unit tests, and 12 visual-gate tests. The default disposable audit passed 30 HTTP and MCP checks, 106 browser cases, and 43 package integration tests. Its browser checks use the approved navigation, recovery, and grant contracts. The bylaws scenario revokes its disposable grant before later grant checks run.
 
 The Fractal Synapse rehearsal retained its migration ledger, exact citations, and saved Markdown and XML checksums. It created and downloaded a new Markdown export after the upgrade, then restored the coordinated snapshot with the pre-split image. The Riverbend image switch preserved the previously saved cooperative name, built-in reader, public profile, and migration ledger. Fresh founding and Supplier onboarding adoption, publication, and withdrawal passed on separate disposable installations.
 
 The combined website audit preserved pinned links, sign-in aliases, exact records, withdrawal, and exports. The public library and edition readers matched all 34 approved captures. The public XML gate matched all 30 approved captures. Ten additional comparisons of public and signed-in reader and editor states against the pre-split build had zero differing pixels.
-
-## Earlier candidate evidence
 
 The `0.1.0-beta.8` TeamSeed build passed eight live HTTP and MCP checks and 24 browser checks. Its external website checks preserved the pinned bookmarks and sign-in aliases, exact public records, exports, inquiry retry, and authorized invitation bookmark. Direct Chromium comparisons with `889526b` found zero differing pixels across ten captures at 1440 and 390 pixels wide. The captures cover the public library and exact ownership edition, plus the signed-in Supplier onboarding edition, comparison, and revision editor.
 

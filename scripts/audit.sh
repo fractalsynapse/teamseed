@@ -70,7 +70,7 @@ TEAMSEED_ACCEPTANCE_ORIGIN=http://127.0.0.1:$TEAMSEED_PORT
 TEAMSEED_ACCEPTANCE_ISSUER=http://127.0.0.1:$TEAMSEED_IDENTITY_PORT/realms/teamseed
 TEAMSEED_ACCEPTANCE_MAIL=http://127.0.0.1:$TEAMSEED_MAIL_PORT
 TEAMSEED_PREPARED_SANDBOX=0
-if [ "$mode" = neutral ] || [ "$mode" = neutral-visual ] || [ "$mode" = historical-xml ] || [ "$mode" = founding ] || [ "$mode" = founding-visual ] || [ "$mode" = founding-provider-visual ] || [ "$mode" = founding-upgrade ]; then
+if [ "$mode" = neutral ] || [ "$mode" = neutral-visual ] || [ "$mode" = historical-xml ] || [ "$mode" = founding ] || [ "$mode" = founding-visual ] || [ "$mode" = founding-provider-visual ] || [ "$mode" = founding-upgrade ] || [ "$mode" = hosted ]; then
   if [ "$mode" = neutral ] || [ "$mode" = neutral-visual ]; then TEAMSEED_PREPARED_SANDBOX=1; fi
   TEAMSEED_ORGANIZATION_NAME=${TEAMSEED_ORGANIZATION_NAME:-Riverbend Cooperative}
   export TEAMSEED_ORGANIZATION_NAME
@@ -114,6 +114,7 @@ cleanup() {
   if [ -n "$fixture_dir" ]; then
     rm -f "$fixture_dir/compose.json" "$fixture_dir/website-compose.json" "$fixture_dir/profile-names.json" "$fixture_dir/profile-names.next" \
       "$fixture_dir/reference-time.txt" "$fixture_dir/reference-time.next" "$fixture_dir/baseline-compose.json"
+    rm -f "$fixture_dir/hosted.json" "$fixture_dir/proxy.key" "$fixture_dir/proxy.crt"
     rmdir "$fixture_dir" || result=1
   fi
   exit "$result"
@@ -122,6 +123,27 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
+
+if [ "$mode" = hosted ]; then
+  mkdir -p .teamseed
+  fixture_dir=$(mktemp -d "$PWD/.teamseed/audit-hosted.XXXXXX")
+  TEAMSEED_HOSTED_PROXY_PORT=${TEAMSEED_HOSTED_PROXY_PORT:-24431}
+  TEAMSEED_HOSTED_ORIGIN=https://teamseed.example.test:$TEAMSEED_HOSTED_PROXY_PORT
+  TEAMSEED_HOSTED_IDENTITY=https://identity.example.test:$TEAMSEED_HOSTED_PROXY_PORT
+  TEAMSEED_HOSTED_CERTIFICATE_DIR=$fixture_dir
+  export TEAMSEED_HOSTED_PROXY_PORT TEAMSEED_HOSTED_ORIGIN TEAMSEED_HOSTED_IDENTITY TEAMSEED_HOSTED_CERTIFICATE_DIR
+  openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=teamseed.example.test' \
+    -addext 'subjectAltName=DNS:teamseed.example.test,DNS:identity.example.test' \
+    -keyout "$fixture_dir/proxy.key" -out "$fixture_dir/proxy.crt" 2>/dev/null
+  cat > "$fixture_dir/hosted.json" <<EOF
+{"services":{
+  "identity":{"environment":{"KC_HOSTNAME":"$TEAMSEED_HOSTED_IDENTITY","TEAMSEED_ORIGIN":"$TEAMSEED_HOSTED_ORIGIN"}},
+  "migrate":{"environment":{"TEAMSEED_DEPLOY_PROFILE":"hosted","TEAMSEED_ORIGIN":"$TEAMSEED_HOSTED_ORIGIN","TEAMSEED_OIDC_ISSUER":"$TEAMSEED_HOSTED_IDENTITY/realms/teamseed"}},
+  "app":{"environment":{"TEAMSEED_DEPLOY_PROFILE":"hosted","TEAMSEED_ORIGIN":"$TEAMSEED_HOSTED_ORIGIN","TEAMSEED_OIDC_ISSUER":"$TEAMSEED_HOSTED_IDENTITY/realms/teamseed","TEAMSEED_NOTICE_DELIVERY":"0","TEAMSEED_KEYCLOAK_ADMIN_CLIENT_ID":"hosted-audit-admin","TEAMSEED_KEYCLOAK_ADMIN_CLIENT_SECRET":"hosted-audit-only-secret"}}
+}}
+EOF
+  COMPOSE_FILE="$COMPOSE_FILE:$fixture_dir/hosted.json"
+fi
 
 if [ "$mode" = visual ] || [ "$mode" = neutral-visual ] || [ "$mode" = phase-4-website ] || [ "$mode" = phase-5-website-upgrade ] ||
   [ "$mode" = founding ] || [ "$mode" = historical-xml ] ||
@@ -158,7 +180,14 @@ if [ "$mode" = phase-4-website ] || [ "$mode" = phase-5-website-upgrade ]; then
   COMPOSE_FILE="$fixture_dir/website-compose.json"
 fi
 
-stack build app identity
+if [ -n "${TEAMSEED_AUDIT_IMAGE:-}" ]; then
+  TEAMSEED_IMAGE=$TEAMSEED_AUDIT_IMAGE
+  export TEAMSEED_IMAGE
+  docker image inspect "$TEAMSEED_IMAGE" --format '{{.Id}}'
+  stack build identity
+else
+  stack build app identity
+fi
 case "$mode" in
   visual)
     shift
@@ -270,6 +299,19 @@ case "$mode" in
   integration)
     stack up --wait --wait-timeout 150
     package_integration
+    ;;
+  hosted)
+    stack up --wait --wait-timeout 150 postgres identity
+    stack exec -T identity bash -euc '
+      cli=/opt/keycloak/bin/kcadm.sh
+      "$cli" config credentials --server http://127.0.0.1:8080 --realm master --user local-admin --password "$KC_BOOTSTRAP_ADMIN_PASSWORD"
+      "$cli" create users -r teamseed -s username=hosted-audit -s email=hosted-audit@example.test -s emailVerified=true -s enabled=true -s firstName=Hosted -s lastName=Audit
+      "$cli" set-password -r teamseed --username hosted-audit --new-password hosted-audit-only-password
+      "$cli" create clients -r teamseed -s clientId=hosted-audit-admin -s enabled=true -s publicClient=false -s serviceAccountsEnabled=true -s standardFlowEnabled=false -s secret=hosted-audit-only-secret
+      "$cli" add-roles -r teamseed --uusername service-account-hosted-audit-admin --cclientid realm-management --rolename manage-realm --rolename manage-users
+    '
+    stack up --wait --wait-timeout 150
+    node --test tests/acceptance/hosted-launch.mts
     ;;
   *)
     stack up --wait --wait-timeout 150
