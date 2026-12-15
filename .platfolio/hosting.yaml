@@ -1,0 +1,11 @@
+platform: {}
+services:
+  app:
+    hosting:
+      public: true
+      healthPath: /readyz
+      secrets:
+        - { name: PGPASSWORD, source: customer-held }
+        - { name: TEAMSEED_ACCOUNT_SMTP_URL, source: customer-held }
+        - { name: TEAMSEED_ACCOUNT_CODE_SECRET, source: customer-held }
+        - { name: TEAMSEED_KEYCLOAK_ADMIN_CLIENT_SECRET, source: customer-held }

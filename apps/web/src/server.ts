@@ -52,6 +52,10 @@ export const webGateway = {
         locals.teamseedPasswordReset = passwordReset.href;
         locals.signInBrokerLabels = signInBrokerLabels;
       }
+      request.headers.host = config.origin.host;
+      request.headers['x-forwarded-host'] = config.origin.host;
+      request.headers['x-forwarded-proto'] = config.origin.protocol.slice(0, -1);
+      for (const header of ['forwarded', 'x-forwarded-port', 'x-forwarded-for', ':authority']) delete request.headers[header];
       await handler(request, response, undefined, locals);
     }
 

@@ -18,6 +18,7 @@ export default defineConfig({
       protocol: site.protocol.slice(0, -1),
       hostname: site.hostname,
       port: site.port || (site.protocol === "https:" ? "443" : "80"),
-    }],
+    // The middleware entry point sets this host from the installation's configured origin.
+    }, { protocol: "https" }],
   },
 });

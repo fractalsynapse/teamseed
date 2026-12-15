@@ -23,3 +23,26 @@ test('the public origin follows saved reader mode and deployment configuration',
   assert.equal(projectOrganization({ ...workspace, public_reader_mode: 'external' }, config).profile.publicRecordOrigin, 'https://example.invalid');
   assert.throws(() => projectOrganization({ ...workspace, public_reader_mode: 'external' }, readLocalConfig({})), /saved public reader/);
 });
+
+test('hosted installations opt in to canonical HTTPS origins and exclude sandbox accounts', () => {
+  const env = {
+    TEAMSEED_DEPLOY_PROFILE: 'hosted',
+    TEAMSEED_ORIGIN: 'https://cooperative.example.test',
+    TEAMSEED_OIDC_ISSUER: 'https://identity.example.test/realms/cooperative',
+    TEAMSEED_OIDC_INTERNAL_ORIGIN: 'http://keycloak:8080',
+  };
+  const config = readLocalConfig(env);
+  assert.equal(config.origin.origin, env.TEAMSEED_ORIGIN);
+  assert.equal(config.host, '0.0.0.0');
+  assert.equal(config.identityOrigin.origin, env.TEAMSEED_OIDC_INTERNAL_ORIGIN);
+  assert.equal(readLocalConfig({}).host, '127.0.0.1');
+  assert.throws(() => readLocalConfig({ TEAMSEED_ORIGIN: env.TEAMSEED_ORIGIN }), /loopback/);
+  for (const change of [
+    { TEAMSEED_ORIGIN: 'http://cooperative.example.test' },
+    { TEAMSEED_ORIGIN: 'https://cooperative.example.test/prefix' },
+    { TEAMSEED_OIDC_ISSUER: 'https://localhost/realms/cooperative' },
+    { TEAMSEED_PREPARED_SANDBOX: '1' },
+    { TEAMSEED_DEMO_WORKSPACE_ID: 'demo' },
+    { TEAMSEED_PUBLIC_READER_ORIGIN: 'http://reader.example.test' },
+  ]) assert.throws(() => readLocalConfig({ ...env, ...change }));
+});

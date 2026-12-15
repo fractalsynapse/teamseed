@@ -7,7 +7,7 @@ import { getIdentityRecovery, listIdentityRecoveries, resolveIdentityRecovery } 
 import { resolveResume } from './return-paths.ts';
 import type { LocalConfig } from '../../runtime/src/local-config.ts';
 import { accountSignInChanges } from './account-sign-in/changes.ts';
-import { accountSignInMail, accountSignInProvider, type Confirmation, type DirectChange, type SignInChange } from './account-sign-in/provider.ts';
+import { accountSignInMail, accountSignInProvider, hostedAccountSignInMail, type Confirmation, type DirectChange, type SignInChange } from './account-sign-in/provider.ts';
 import { beginAccountReauthentication } from './account-sign-in/reauthentication.ts';
 import type { ProtectedEditor } from './account-sign-in/identity.ts';
 
@@ -15,7 +15,10 @@ export const accountPlugin = {
   inject: ['teamseedOperations', 'teamseedPool'],
   apply(ctx: Context, config: LocalConfig) {
     const signInChanges = accountSignInChanges({ pool: ctx.teamseedPool, issuer: config.issuer.href,
-      provider: accountSignInProvider(config), send: accountSignInMail(process.env.TEAMSEED_ACCOUNT_MAIL_ORIGIN),
+      provider: accountSignInProvider(config),
+      send: config.hosted
+        ? hostedAccountSignInMail(process.env.TEAMSEED_ACCOUNT_SMTP_URL, process.env.TEAMSEED_ACCOUNT_MAIL_FROM)
+        : accountSignInMail(process.env.TEAMSEED_ACCOUNT_MAIL_ORIGIN),
       secret: process.env.TEAMSEED_ACCOUNT_CODE_SECRET });
     ctx.effect(() => ctx.teamseedOperations.register('getAccountSignInDetails', (_, principal) => {
       if (!principal) throw unavailableRecord();
