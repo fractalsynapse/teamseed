@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { verify } from './screen.mts';
-import { expectAllExportShelves, openPublicExport } from './public-export-controls.mts';
+import { openPublicExport } from './public-export-controls.mts';
 
 const layout = { path: '/record', warmDesktop: true, warmPath: '/', pageEnd: (page) => page.getByRole('contentinfo') };
 const deployment = 'Guide teams through self-hosted deployment';
@@ -47,20 +47,12 @@ await verify({ slug: 'public-record', variant: 'published-library', desktopChrom
   },
   async after(page) {
     const picker = await openPublicExport(page);
-    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL((url) => url.pathname === '/record' && url.searchParams.get('export') === 'choose');
+    await expect(picker.getByRole('button', { name: 'Preview XML export' })).toBeEnabled();
+    await picker.getByRole('link', { name: 'Cancel', exact: true }).click();
+    await expect(page).toHaveURL(/\/record$/);
     await expect(picker).not.toBeVisible();
-    await expect(page.getByRole('button', { name: 'Export knowledge', exact: true })).toBeFocused();
-  },
-}, {
-  ...layout,
-  path: '/record?export=choose',
-  state: 'export-knowledge-pack',
-  mockup: { 1440: 'docs/mockups/record/export-knowledge-pack.png', 390: 'docs/mockups/record/export-knowledge-pack-mobile.png' },
-  async check(page) {
-    const panel=await expectAllExportShelves(page);
-    await expect(panel.getByRole('button',{name:'Preview export'})).toBeEnabled();
-    await expect(panel.getByText('Current public editions')).toBeVisible();
-    await expect(panel.getByText('Edition, publication date, and exact link for each book')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Export knowledge', exact: true })).toBeVisible();
   },
 }, {
   ...layout,
@@ -81,6 +73,12 @@ await verify({ slug: 'public-record', variant: 'published-library', desktopChrom
   },
   async after(page) {
     const filtered = page.url();
+    const picker = await openPublicExport(page);
+    await expect(picker.getByRole('button', { name: 'Preview XML export' })).toBeEnabled();
+    await page.keyboard.press('Escape');
+    await expect(picker).not.toBeVisible();
+    await expect(page.getByRole('button', { name: 'Export knowledge', exact: true })).toBeFocused();
+    await expect(page).toHaveURL(filtered);
     await page.getByRole('link', { name: deployment, exact: true }).click();
     await expect(page).toHaveURL(/\/record\/catalog-strategy-01$/);
     await page.goBack();

@@ -39,7 +39,8 @@ if (requested.includes('--inventory')) {
     .filter(page => !page.screens.length || page.screens.some(screen => !isProjectReference(screen))).map(page => ({
       ...page, screens: page.screens.filter(screen => !isFoundingReference(screen) && !isChamberAdmissionReference(screen) &&
         !isFoundingHandoffReference(screen) && !isFoundingLongDraftReference(screen) && !isProjectReference(screen) && !isPeopleMembershipReference(screen) &&
-        !isFoundingPolicyReference(screen) && !isRiverbendPolicyReference(screen)),
+        !isFoundingPolicyReference(screen) && !isRiverbendPolicyReference(screen)
+        && !(page.id === 'public-record' && screen.file.startsWith('docs/knowledge-xml-mockups/'))),
     }));
   const pages = pagesFor(initializedCatalog, requested);
   const results = pages.map((page) => evaluatePage(page, [], false, exceptions, false));
@@ -49,6 +50,9 @@ if (requested.includes('--inventory')) {
   console.log('Run npm run audit -- neutral-visual node tests/visual/project-integration.mts for project integration.');
   console.log('Run npm run audit -- founding node --test tests/acceptance/people-memberships.test.mts for People & memberships.');
   console.log('Use the separate website and Teamseed fallback profile runs for their approved references.');
+  if (pages.some(({ id }) => id === 'public-record')) {
+    console.log('Verify the built-in and website public XML references with knowledge-xml-gate.mts --public.');
+  }
   if (pages.some(({ id }) => id === 'document-version')) {
     console.log('Run the separate retained founding and Riverbend policy reader checks in docs/voting-policy-reader-review.md.');
   }

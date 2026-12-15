@@ -1,6 +1,6 @@
 # P7 contract review · Public knowledge export
 
-The proposed contract binds **Export knowledge** on [Governance documents](design-index.md#public-record) to one anonymous HTTP download. Visitors choose shelves, then download a single Markdown file. The existing signed-in workspace export continues to provide a permanent, access-controlled pack and the full MCP resource. [Export workflow](workflows.md#export-current-approved-knowledge) · [Public export mockup](mockups/record/export-knowledge-pack.png) · [Mobile mockup](mockups/record/export-knowledge-pack-mobile.png)
+The proposed contract binds **Export knowledge** on [Governance documents](design-index.md#public-record) to one anonymous HTTP download. Visitors choose shelves, then download a single Markdown file. The existing signed-in workspace export continues to provide a permanent, access-controlled pack and the full MCP resource. [Export workflow](workflows.md#export-current-approved-knowledge) · [Public export mockup](mockups/archive/record/export-knowledge-pack.png) · [Mobile mockup](mockups/archive/record/export-knowledge-pack-mobile.png)
 
 | Contract | Proposed change | Acceptance |
 | --- | --- | --- |

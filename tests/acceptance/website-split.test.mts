@@ -50,6 +50,7 @@ async function verifyBookmarkRedirects() {
 
 async function verifyInvitationBookmark(browser, operator) {
   await operator.goto(`${teamseed}/work/admin/memberships`);
+  await operator.getByRole('navigation', { name: 'People and membership views' }).getByRole('link', { name: 'Invitations', exact: true }).click();
   await operator.getByRole('link', { name: 'Create investor invitation' }).click();
   await operator.getByLabel('Recipient email').fill('investor-applicant@example.invalid');
   await operator.getByRole('button', { name: 'Create investor invitation' }).click();
@@ -183,7 +184,6 @@ test('the split serves corporate pages, exact governance records, exports, and w
       const preview = '/record?type=strategy&export=preview&shelves=goals&shelves=strategies';
       for (const [path, title, action] of [
         [library, 'Governance documents unavailable', 'Try again'],
-        [preview, 'Export preview unavailable', 'Try preview again'],
         [`${originPath}#public-benefit-objective`, 'Published record unavailable', 'Try again'],
         [`${exactPath}#public-benefit-objective`, 'Published record unavailable', 'Try again'],
       ]) {
@@ -193,7 +193,26 @@ test('the split serves corporate pages, exact governance records, exports, and w
         await expect(page.getByRole('heading', { name: title })).toBeVisible();
         await expect(page.getByRole('link', { name: action, exact: true })).toHaveAttribute('href', path);
       }
-      assert.equal((await fetch(`${website}/api/v1/public/knowledge-export`)).status, 503);
+      const unavailable = await page.goto(website + preview);
+      assert.equal(unavailable?.status(), 503);
+      assert.equal(unavailable?.headers()['cache-control'], 'no-store');
+      await expect(page.getByRole('status')).toContainText('Teamseed is temporarily unavailable');
+      const exportForm = page.getByRole('region', { name: 'Export knowledge' });
+      await expect(exportForm.getByRole('checkbox', { name: 'Goals' })).toBeChecked();
+      await expect(exportForm.getByRole('checkbox', { name: 'Strategies' })).toBeChecked();
+      await expect(exportForm.getByRole('checkbox', { name: 'Bylaws' })).not.toBeChecked();
+      const retry = page.waitForResponse(response => response.request().isNavigationRequest());
+      await exportForm.getByRole('button', { name: 'Retry preview' }).click();
+      const retryResponse = await retry;
+      assert.equal(retryResponse.status(), 503);
+      const retryUrl = new URL(retryResponse.url());
+      assert.equal(retryUrl.pathname, '/record');
+      assert.equal(retryUrl.searchParams.get('type'), 'strategy');
+      assert.equal(retryUrl.searchParams.get('export'), 'preview');
+      assert.deepEqual(retryUrl.searchParams.getAll('shelves'), ['goals', 'strategies']);
+      await expect(page.getByRole('status')).toContainText('Teamseed is temporarily unavailable');
+      assert.equal((await fetch(`${website}/api/v1/public/knowledge-xml/current/preview?shelves=goals&shelves=strategies`)).status, 503);
+      await page.goto(website + exactPath + '#public-benefit-objective');
       assert.equal((await fetch(`${website}/readyz`)).status, 200);
     } finally {
       await stack('up', '--wait', '--wait-timeout', '120', 'app');

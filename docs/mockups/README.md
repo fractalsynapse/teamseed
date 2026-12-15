@@ -89,8 +89,16 @@ The signed-in **Export** button still opens [all approved documents](work/knowle
 | Snapshot access changed | [Desktop](work/knowledge/snapshot-access-changed.png) · [Mobile](work/knowledge/snapshot-access-changed-mobile.png) | Build a fresh snapshot from current permissions before downloading. |
 | Workspace export after withdrawal | [Desktop](work/knowledge/snapshot-after-public-withdrawal.png) · [Mobile](work/knowledge/snapshot-after-public-withdrawal-mobile.png) | An authorized workspace export still includes v4 while it is in force. |
 | HTTP and MCP results · Proposed | [Desktop](mcp/knowledge-export-result.png) · [Mobile](mcp/knowledge-export-result-mobile.png) | Review the same authorized snapshot ID, cutoff, filename, and checksum through both interfaces. |
-| Public export before v4 release | [Desktop](record/public-export-before-v4.png) · [Mobile](record/public-export-before-v4-mobile.png) | The same 9:15 a.m. cutoff includes the public v3 strategy. |
-| Public export after withdrawal | [Desktop](record/public-export-after-withdrawal.png) · [Mobile](record/public-export-after-withdrawal-mobile.png) | Rebuild from current public books when the Supplier onboarding book has no current publication. |
+
+### Archived public Markdown export
+
+The [public XML workflow](../design-index.md#public-record) replaced these browser references. The Markdown preview and download remain covered through their HTTP contracts.
+
+| Earlier browser state | Desktop | Mobile |
+| --- | --- | --- |
+| Choose shelves | [Desktop](archive/record/export-knowledge-pack.png) | [Mobile](archive/record/export-knowledge-pack-mobile.png) |
+| Before v4 release | [Desktop](archive/record/public-export-before-v4.png) | [Mobile](archive/record/public-export-before-v4-mobile.png) |
+| After withdrawal | [Desktop](archive/record/public-export-after-withdrawal.png) | [Mobile](archive/record/public-export-after-withdrawal-mobile.png) |
 
 ## Round 18 · Membership and identity
 
@@ -498,7 +506,7 @@ The sample publications illustrate document titles, dates, and edition links. Th
 | `/purpose` | [Desktop](purpose/index.png) · [Mobile](purpose/mobile.png) | Read why Fractal Synapse exists and open the source document for any of its three public benefit objectives. |
 | `/record` | [Desktop library](record/index.png) · [Mobile library](record/mobile.png) | Browse Bylaws, Purpose and objectives, Goals, and Strategies. Eight sample goals and twelve sample strategies show how the cards work at scale. |
 | `/record` · Filtered strategies | [Desktop](record/filtered-strategies.png) · [Mobile](record/filtered-strategies-mobile.png) | Filter by objective and goal to see the two sample strategies for self-hosted deployments. Open a strategy from its title or jump to its goal from the card footer. |
-| `/record` · Export knowledge | [Desktop](record/export-knowledge-pack.png) · [Mobile](record/export-knowledge-pack-mobile.png) | Choose shelves for the public Markdown snapshot. Review the scope and exact source links for each book. |
+| `/record` · Export knowledge | [Desktop](../knowledge-xml-mockups/public-shelves-desktop.png) · [Mobile](../knowledge-xml-mockups/public-shelves-mobile.png) | Choose the shelves for the current public XML snapshot. |
 | `/record/bylaws` | [Desktop](record/bylaws/index.png) · [Mobile](record/bylaws/mobile.png) | Read all bylaws in one book. Use **Contents** to jump between articles. |
 | `/record/purpose` | [Desktop](record/purpose/index.png) · [Mobile](record/purpose/mobile.png) | Read the purpose book and follow it to the three public benefit objectives. |
 | `/record/pilot-self-hosted-deployments` | [Desktop](record/pilot-self-hosted-deployments/index.png) · [Mobile](record/pilot-self-hosted-deployments/mobile.png) | See what success looks like and follow the goal back to individual ownership or forward to its strategy. |
