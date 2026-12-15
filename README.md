@@ -40,6 +40,8 @@ npm run audit -- visual
 
 `npm test` checks contracts, types, source size, unit behavior, and the visual gate itself. The live audit exercises HTTP, MCP, Playwright, and package integration. The visual audit checks indexed roles and states against the approved mockups. [Audit commands](docs/local-development.md#run-a-single-stack-audit) · [Visual acceptance guide](docs/local-development.md#verify-mockup-parity)
 
+Use the [Platfolio handoff](docs/platfolio.md) to prepare an HTTPS installation while preserving its database, identity realm, and export volume.
+
 ## Project references
 
 | Reference | Use it to |

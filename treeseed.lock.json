@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "digest": "5ed2d5f391df86301e8e9dd4e7242002a08cfc2001021d281f2efe71435cfe38",
+  "digest": "cd9fd98116afd1c05df2bab17b161b6ab74946ccacfa05615e05c0cb637014d5",
   "name": "teamseed",
   "plugins": [
     "teamseed"
