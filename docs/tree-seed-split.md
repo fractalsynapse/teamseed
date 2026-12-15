@@ -1,6 +1,20 @@
 # TeamSeed runtime migration
 
-TeamSeed and TreeSeed share staging baseline `889526b`. TeamSeed's product extension owns the existing browser routes, gateway catalogs, authorization rules, and governance services. TreeSeed supplies the runtime, operation dispatcher, contract compiler, Markdown renderer, edition comparison primitives, book heading, theme tokens, retained artifact adapter, PostgreSQL adapter, and stable content digest. TeamSeed installs the exact public npm version `@fractalsynapse/treeseed@0.1.0-beta.10`. The registry archive matches the checksum of the tested candidate, and TreeSeed's release workflow published it with signed GitHub Actions provenance. The build and launcher use the same reviewed profile lock. Deploy the lock, installed dependencies, and matching web build together. [TreeSeed release run](https://github.com/fractalsynapse/treeseed/actions/runs/49629049714)
+TeamSeed and TreeSeed share staging baseline `889526b`. TeamSeed's product extension owns the existing browser routes, gateway catalogs, authorization rules, and governance services. TreeSeed supplies the runtime, operation dispatcher, contract compiler, Markdown renderer, edition comparison primitives, book heading, theme tokens, retained artifact adapter, PostgreSQL adapter, and stable content digest. The published TeamSeed 0.1.0 image installs the exact public npm version `@fractalsynapse/treeseed@0.1.0-beta.10`. The registry archive matches the checksum of the tested candidate, and TreeSeed's release workflow published it with signed GitHub Actions provenance. The build and launcher use the same reviewed profile lock. Deploy the lock, installed dependencies, and matching web build together. [TreeSeed release run](https://github.com/fractalsynapse/treeseed/actions/runs/49629049714)
+
+## Shared publishing candidate
+
+The next TeamSeed candidate pins TreeSeed `0.1.0-beta.11`. Its exact-edition comparison, publication review digest, and Markdown download headers come from the shared SDK. Its grants, visibility, effective dates, proposal handoff and adoption transactions continue through the retained TeamSeed adapter and product extension. The TeamSeed draft policy and exact public edition page now have explicit profile entries. The page retains the locked `public-version` ID and the existing Astro template, address, redirect and withdrawal behavior.
+
+The rehearsal uses the reviewed npm archive and a registry-shaped TeamSeed lock. The Docker build seeds its npm cache with the local archive so that npm verifies the same integrity it will use after publication. The resulting application image embeds the SDK and matching profile and web digests. The temporary cache seed is absent from the final image. The public npm release and the refreshed TeamSeed image are pending CI release approval. Platfolio hosting is on hold.
+
+The local candidate passed the Fractal Synapse upgrade and restored rollback against `889526b`. It retained its migration checksums, exact citations, and saved Markdown and XML bytes and created a new export. HTTPS sign-in, fresh Riverbend founding, the external website, and Supplier onboarding adoption, publication and withdrawal passed. All 34 approved public reader captures and 12 approved exact workspace edition captures matched pixel for pixel. Ten additional public and signed-in comparisons matched the pre-split browser captures exactly.
+
+The default image audit passed 30 HTTP and MCP checks, 106 browser cases and 43 integration tests. The Riverbend image switch from the published TeamSeed 0.1.0 image preserved its saved organization name, built-in reader and migration ledger.
+
+The public and workspace XML gates matched all 50 approved captures. The retained Fractal Synapse founding receipt and policy reader and the Riverbend exact policy reader passed their own profile checks.
+
+The approved mockup gates still report 76 differences across Fractal Synapse Knowledge, document revision and publication preview, plus the Riverbend policy editor. The same fixtures and Chromium settings reproduced all 76 differences on the pre-split `889526b` image. Direct comparison matched all 88 captured states at zero pixel tolerance across those two profiles. The approved references remain open for maintainer review.
 
 ## Verify a deployment candidate
 
