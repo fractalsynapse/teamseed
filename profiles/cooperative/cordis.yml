@@ -1,0 +1,112 @@
+bundles:
+  - "@fractalsynapse/treeseed/profiles/publication"
+patches:
+  - id: publication-site
+    disabled: true
+  - insert:
+      - id: teamseed-draft-policy
+        name: ../../packages/governance/src/draft-policy-plugin.ts
+      - id: teamseed-installation
+        name: ../../packages/runtime/src/installation-plugin.ts
+      - id: teamseed-identity-brand
+        name: ../../packages/access/src/bundled-identity-brand.ts
+      - id: teamseed-invitation-delivery
+        name: ../../packages/access/src/membership/invitation-delivery.ts
+      - id: teamseed-documents
+        name: ../../packages/knowledge/src/document-plugin.ts
+      - id: teamseed-document-versions
+        name: ../../packages/knowledge/src/version-policy-plugin.ts
+      - id: teamseed-markdown-export
+        name: ../../packages/knowledge/src/markdown-export-plugin.ts
+      - id: teamseed-historical-xml
+        name: ../../packages/knowledge/src/xml/plugin.ts
+      - id: teamseed-knowledge-xml
+        name: ../../packages/knowledge/src/xml/operations-plugin.ts
+      - id: teamseed-accounts
+        name: ../../packages/access/src/account-plugin.ts
+      - id: teamseed-workspace-session
+        name: ../../packages/workspace/src/workspace-session-plugin.ts
+      - id: teamseed-work-home
+        name: ../../packages/workspace/src/work-home-plugin.ts
+      - id: teamseed-workspace-profile
+        name: ../../packages/workspace/src/workspace-profile-plugin.ts
+      - id: teamseed-workspace-brand
+        name: ../../packages/workspace/src/workspace-brand-plugin.ts
+      - id: teamseed-sign-in-settings
+        name: ../../packages/workspace/src/sign-in-settings-plugin.ts
+      - id: teamseed-teams
+        name: ../../packages/workspace/src/teams-plugin.ts
+      - id: teamseed-workspace-search
+        name: ../../packages/workspace/src/workspace-search-plugin.ts
+      - id: teamseed-notices
+        name: ../../packages/workspace/src/notices-plugin.ts
+      - id: teamseed-chamber-administration
+        name: ../../packages/access/src/membership/chamber-administration-plugin.ts
+      - id: teamseed-chamber-admissions
+        name: ../../packages/access/src/membership/chamber-admissions-plugin.ts
+      - id: teamseed-invitations
+        name: ../../packages/access/src/membership/invitations-plugin.ts
+      - id: teamseed-membership
+        name: ../../packages/access/src/membership/membership-plugin.ts
+      - id: teamseed-membership-subjects
+        name: ../../packages/access/src/membership/membership-subjects-plugin.ts
+      - id: teamseed-membership-organizations
+        name: ../../packages/access/src/membership/membership-organizations-plugin.ts
+      - id: teamseed-organization-affiliations
+        name: ../../packages/access/src/membership/organization-affiliations-plugin.ts
+      - id: teamseed-representations
+        name: ../../packages/access/src/membership/representations-plugin.ts
+      - id: teamseed-authority-grants
+        name: ../../packages/access/src/membership/authority-grants-plugin.ts
+      - id: teamseed-identity-connections
+        name: ../../packages/access/src/membership/identity-connections-plugin.ts
+      - id: teamseed-agent-grants
+        name: ../../packages/access/src/membership/agent-grants-plugin.ts
+      - id: teamseed-measures
+        name: ../../packages/progress/src/measures-plugin.ts
+      - id: teamseed-observations
+        name: ../../packages/progress/src/observations-plugin.ts
+      - id: teamseed-progress-updates
+        name: ../../packages/progress/src/progress-updates-plugin.ts
+      - id: teamseed-projects
+        name: ../../packages/progress/src/projects-plugin.ts
+      - id: teamseed-project-links
+        name: ../../packages/progress/src/project-links-plugin.ts
+      - id: teamseed-founding
+        name: ../../packages/founding/src/plugin.ts
+      - id: teamseed-public-records
+        name: ../../packages/publication/src/public-records-plugin.ts
+      - id: teamseed-publication
+        name: ../../packages/publication/src/plugin.ts
+      - id: teamseed-sign-in
+        name: ../../packages/access/src/browser-sign-in.ts
+      - id: teamseed-proposals
+        name: ../../packages/governance/src/proposals-plugin.ts
+      - id: teamseed-deliberation
+        name: ../../packages/governance/src/deliberation-plugin.ts
+      - id: teamseed-chambers
+        name: ../../packages/governance/src/chambers-plugin.ts
+      - id: teamseed-voting-policy
+        name: ../../packages/governance/src/voting-policy-plugin.ts
+      - id: teamseed-ballots
+        name: ../../packages/governance/src/ballots-plugin.ts
+      - id: teamseed-decisions
+        name: ../../packages/governance/src/decisions-plugin.ts
+      - id: teamseed-caretaker
+        name: ../../packages/governance/src/caretaker-plugin.ts
+      - id: teamseed-governance-pages
+        name: ../../packages/governance/src/site/route-plugin.ts
+      - id: teamseed-ui-pages
+        name: ../../packages/ui/src/site/route-plugin.ts
+      - id: teamseed-publication-pages
+        name: ../../packages/publication/src/site/route-plugin.ts
+      - id: teamseed-knowledge-pages
+        name: ../../packages/knowledge/src/site/route-plugin.ts
+      - id: teamseed-progress-pages
+        name: ../../packages/progress/src/site/route-plugin.ts
+      - id: teamseed-access-pages
+        name: ../../packages/access/src/site/route-plugin.ts
+      - id: teamseed-founding-pages
+        name: ../../packages/founding/src/site/route-plugin.ts
+      - id: teamseed-product
+        name: ../../packages/runtime/src/product-policy.ts

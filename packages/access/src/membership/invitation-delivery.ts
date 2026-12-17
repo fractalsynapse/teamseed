@@ -113,7 +113,8 @@ export const invitationDeliveryPlugin = {
 };
 
 export default definePlugin({
-  mount(ctx) {
+  inject: ['teamseedConfig','teamseedPool'],
+  apply(ctx) {
     return invitationDeliveryPlugin.apply(ctx, ctx.teamseedConfig);
   },
 });

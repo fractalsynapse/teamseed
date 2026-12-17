@@ -1,3 +1,31 @@
 import { definePlugin } from '@fractalsynapse/treeseed/sdk';
 
-export default definePlugin({ mount() {} });
+export default definePlugin({
+  routes: [
+    {id: 'home', pattern: '/', entrypoint: './pages/index.astro'},
+    {id: 'not-found', pattern: '/404', entrypoint: './pages/404.astro'},
+    {id: 'admin-identity-recovery', pattern: '/work/admin/identity/recoveries/[recoveryId]', entrypoint: './pages/work/admin/identity/recoveries/[recoveryId].astro'},
+    {id: 'invitation', pattern: '/work/account/invitations/[invitationId]', entrypoint: './pages/work/account/invitations/[invitationId].astro'},
+    {id: 'team', pattern: '/work/teams/[teamId]', entrypoint: './pages/work/teams/[teamId].astro'},
+    {id: 'admin-authority', pattern: '/work/admin/authority', entrypoint: './pages/work/admin/authority.astro'},
+    {id: 'admin-member', pattern: '/work/admin/memberships/[membershipId]', entrypoint: './pages/work/admin/memberships/[membershipId].astro'},
+    {id: 'notices', pattern: '/work/account/notices', entrypoint: './pages/work/account/notices.astro'},
+    {id: 'admin-chamber', pattern: '/work/admin/chambers/[chamberId]', entrypoint: './pages/work/admin/chambers/[chamberId].astro'},
+    {id: 'search', pattern: '/work/search', entrypoint: './pages/work/search.astro'},
+    {id: 'admin-publications', pattern: '/work/admin/publications', entrypoint: './pages/work/admin/publications/index.astro'},
+    {id: 'admin-policies', pattern: '/work/admin/policies', entrypoint: './pages/work/admin/policies.astro'},
+    {id: 'publication-preview', pattern: '/work/admin/publications/previews/[previewId]', entrypoint: './pages/work/admin/publications/previews/[previewId].astro'},
+    {id: 'membership-request', pattern: '/work/account/membership', entrypoint: './pages/work/account/membership.astro'},
+    {id: 'admin-membership-subject', pattern: '/work/admin/membership-subjects/[holderKind]/[holderId]', entrypoint: './pages/work/admin/membership-subjects/[holderKind]/[holderId].astro'},
+    {id: 'agent-grants', pattern: '/work/account/agents', entrypoint: './pages/work/account/agents.astro'},
+    {id: 'admin-identity', pattern: '/work/admin/identity', entrypoint: './pages/work/admin/identity.astro'},
+    {id: 'admin-memberships', pattern: '/work/admin/memberships', entrypoint: './pages/work/admin/memberships/index.astro'},
+    {id: 'admin-organization', pattern: '/work/admin/organization', entrypoint: './pages/work/admin/organization.astro'},
+    {id: 'knowledge-xml-admin', pattern: '/work/admin/knowledge-exports', entrypoint: './pages/work/admin/knowledge-exports.astro'},
+    {id: 'admin-audit', pattern: '/work/admin/audit', entrypoint: './pages/work/admin/audit.astro'},
+    {id: 'workspace', pattern: '/work', entrypoint: './pages/work/index.astro'},
+    {id: 'administration', pattern: '/work/admin', entrypoint: './pages/work/admin/index.astro'},
+    {id: 'admin-chambers', pattern: '/work/admin/chambers', entrypoint: './pages/work/admin/chambers/index.astro'},
+    {id: 'account', pattern: '/work/account', entrypoint: './pages/work/account/index.astro'},
+    {id: 'invitations', pattern: '/work/account/invitations', entrypoint: './pages/work/account/invitations/index.astro'},
+  ], apply() {} });

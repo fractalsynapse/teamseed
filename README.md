@@ -26,7 +26,7 @@ Use `docker compose down` to stop the stack and retain local records and exports
 
 ## Develop and verify
 
-TeamSeed’s `cooperative` Cordis profile extends TreeSeed’s `publication` profile. The packaged `trsd` launcher runs the shared publishing services, Astro host, HTTP API and MCP gateway. TeamSeed contributes the approved catalogs, governance services, specialized pages and the direct `trsd setup credential` command. [Cooperative profile](treeseed.json) · [Architecture](docs/architecture.md) · [Split handoff](docs/tree-seed-split.md)
+TeamSeed’s `cooperative` Cordis profile extends TreeSeed’s `publication` profile. The packaged `trsd` launcher runs the shared publishing services, Astro host, HTTP API and MCP gateway. TeamSeed contributes the approved catalogs, governance services, specialized pages and the direct `trsd setup credential` command. [Cooperative profile](profiles/cooperative/cordis.yml) · [Architecture](docs/architecture.md) · [Split handoff](docs/tree-seed-split.md)
 
 For local checks and audits, use Node.js 24 and Linux `flock` from util-linux. Stop the development stack before running an audit. The runner creates and removes its own disposable Compose stack.
 

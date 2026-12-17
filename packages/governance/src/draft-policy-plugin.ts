@@ -11,7 +11,9 @@ declare module 'cordis' {
 }
 
 export default definePlugin({
-  mount(ctx) {
+  provides: ['teamseedDraftPolicy'],
+  inject: ['publishingDataAccess'],
+  apply(ctx) {
     ctx.provide('teamseedDraftPolicy', { authorizeDraftReview: draftReviewPolicy(ctx.publishingDataAccess), readDraftProposalHandoff });
   },
 });

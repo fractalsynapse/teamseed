@@ -1,6 +1,5 @@
-import type { OperationHandler } from '@fractalsynapse/treeseed/operations';
 import type { Principal } from '../../access/src/principal.ts';
-import { definePlugin } from '@fractalsynapse/treeseed/sdk';
+import { definePlugin, defineOperations } from '@fractalsynapse/treeseed/sdk';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
 import { visualReferenceTime } from '../../runtime/src/visual-reference-time.ts';
 import { readBooks } from './books.ts';
@@ -10,19 +9,20 @@ import { projectBook, projectEdition, projectRelationships } from './projection.
 import type {} from '@fractalsynapse/treeseed/publishing/document-versions';
 
 export default definePlugin({
-  mount() {},
-  operations(ctx): Record<string, OperationHandler<Principal>> {
+  inject: ['teamseedPool','publishingDocumentVersions','publishingDataAccess'],
+  operations: defineOperations<Principal>()(ctx => {
     const { teamseedPool: pool, publishingDocumentVersions: versions } = ctx;
-    return {
-      listDocuments: async ({ query }, principal) => {
+    return { ctx, pool, versions };
+  }, {
+      listDocuments: ({ ctx, pool }) => async ({ query }, principal) => {
         if (!principal) throw unavailableRecord();
         return pageBooks(ctx.publishingDataAccess, pool, principal, query, visualReferenceTime() ?? new Date());
       },
-      createDocument: async ({ body, header }, principal) => {
+      createDocument: ({ ctx, pool }) => async ({ body, header }, principal) => {
         if (!principal) throw unavailableRecord();
         return createBook(ctx.publishingDataAccess, pool, principal, body as Parameters<typeof createBook>[3], String(header['Idempotency-Key']));
       },
-      getDocument: async ({ path, query }, principal) => {
+      getDocument: ({ ctx, pool, versions }) => async ({ path, query }, principal) => {
         if (!principal) throw unavailableRecord();
         const snapshot = await readBooks(ctx.publishingDataAccess, pool, principal, visualReferenceTime() ?? new Date(), undefined, versions);
         const book = snapshot.book(String(path.documentId));
@@ -39,6 +39,5 @@ export default definePlugin({
           ...(selected && selectedVersion?.ogsm ? { ogsm: projectRelationships(snapshot, selected, mode) } : {}),
         };
       },
-    };
-  },
+    }),
 });

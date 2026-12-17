@@ -7,7 +7,7 @@ import projects from '../src/projects-plugin.ts';
 import projectLinks from '../src/project-links-plugin.ts';
 
 test('projects and project links contribute their own locked operations', async () => {
-  const profile = resolveLockedProfile(fileURLToPath(new URL('../../../treeseed.json', import.meta.url)));
+  const profile = await resolveLockedProfile(fileURLToPath(new URL('../../../profiles/cooperative/cordis.yml', import.meta.url)));
   const ctx = new Context();
   ctx.provide('teamseedPool', { query() { throw new Error('Registration must not query the database.'); } });
   try {
@@ -16,7 +16,7 @@ test('projects and project links contribute their own locked operations', async 
       ['teamseed-project-links', projectLinks, ['listProjectStrategies', 'saveStrategyProjectLink']],
     ] as const) {
       assert.deepEqual(profile.operations.filter(operation => operation.owner === owner).map(operation => operation.id), expected);
-      assert.deepEqual(Object.keys(plugin.operations!(ctx, {})), expected);
+      assert.deepEqual(Object.keys(plugin.operations!.bind(ctx, {})), expected);
     }
   } finally {
     await ctx.fiber.dispose();

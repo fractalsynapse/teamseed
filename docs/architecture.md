@@ -13,9 +13,9 @@ The product is the cooperative’s shared governance record. Purpose and objecti
 | Browser | Shared Astro build, assets, routes and render context | Governance pages, identity return, navigation and presentation. [Sitemap](sitemap.yaml) |
 | HTTP | Hono request decoding and operation dispatch under `/api/v1` | Operation catalog, governance and publishing bindings, request proof and response policy. [OpenAPI](openapi.yaml) |
 | MCP | Streamable HTTP, tool and resource registration, and OAuth resource discovery | Approved tool and resource bindings, capability checks and principal resolution. [MCP catalog](mcp.yaml) |
-| CLI | Profile and lifecycle commands plus contributed command dispatch | `trsd setup credential` from the founding extension. [Plugin manifest](../plugins/teamseed-founding.json) |
+| CLI | Profile and lifecycle commands plus contributed command dispatch | `trsd setup credential` from the founding extension. [Founding plugin](../packages/founding/src/plugin.ts) |
 
-TeamSeed’s `cooperative` profile extends TreeSeed’s `publication` profile. It adds the JSON manifests under `plugins/` and selects TeamSeed’s product contribution. Each manifest points to a domain package or a UI package and declares its service dependencies. TreeSeed resolves and mounts them through Cordis. The lock records the selected manifests, catalogs, routes, migrations and installed package version. The TreeSeed host verifies completion of migration and the matching web build before accepting traffic. Keycloak runs as a separate service. [Profile](../treeseed.json) · [Split handoff](tree-seed-split.md)
+TeamSeed’s `cooperative` profile loads the installed TreeSeed `publication` bundle, disables its publication site, and inserts the TeamSeed components. The YAML assigns stable Cordis IDs and module names. The owning packages declare injected services and application contributions in TypeScript. TreeSeed resolves the shared plan for Astro and the Cordis runtime, verifies the lock and matching build before readiness, and runs migrations before serving. Keycloak runs as a separate service. [Profile](../profiles/cooperative/cordis.yml) · [Split handoff](tree-seed-split.md)
 
 ```mermaid
 flowchart LR
