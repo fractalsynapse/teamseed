@@ -130,7 +130,6 @@ if [ "$mode" = hosted ]; then
   cat > "$fixture_dir/hosted.json" <<EOF
 {"services":{
   "identity":{"environment":{"KC_HOSTNAME":"$TEAMSEED_HOSTED_IDENTITY","TEAMSEED_ORIGIN":"$TEAMSEED_HOSTED_ORIGIN"}},
-  "migrate":{"environment":{"TEAMSEED_DEPLOY_PROFILE":"hosted","TEAMSEED_ORIGIN":"$TEAMSEED_HOSTED_ORIGIN","TEAMSEED_OIDC_ISSUER":"$TEAMSEED_HOSTED_IDENTITY/realms/teamseed"}},
   "app":{"environment":{"TEAMSEED_DEPLOY_PROFILE":"hosted","TEAMSEED_ORIGIN":"$TEAMSEED_HOSTED_ORIGIN","TEAMSEED_OIDC_ISSUER":"$TEAMSEED_HOSTED_IDENTITY/realms/teamseed","TEAMSEED_NOTICE_DELIVERY":"0","TEAMSEED_KEYCLOAK_ADMIN_CLIENT_ID":"hosted-audit-admin","TEAMSEED_KEYCLOAK_ADMIN_CLIENT_SECRET":"hosted-audit-only-secret"}}
 }}
 EOF
@@ -190,7 +189,7 @@ case "$mode" in
     sh tests/acceptance/compose-lifecycle.sh
     ;;
   treeseed-split-adoption)
-    stack up --wait --wait-timeout 150 || { stack logs --no-color --tail 35 migrate app; exit 1; }
+    stack up --wait --wait-timeout 150 || { stack logs --no-color --tail 35 app identity postgres; exit 1; }
     node --test tests/acceptance/treeseed-split-adoption.test.mts
     ;;
   export-recovery)
@@ -221,10 +220,11 @@ case "$mode" in
     if [ "$#" -gt 0 ]; then "$@"; else node --test tests/acceptance/neutral-installation.test.ts; fi
     ;;
   founding-credential)
-    stack up --wait --wait-timeout 150 postgres identity migrate
+    stack up --wait --wait-timeout 150 postgres identity
     stack run --rm --no-deps --user root --entrypoint sh app -ec '
       mv dist /tmp/tree-build
       test ! -e dist
+      ./node_modules/.bin/trsd migrate
       credential=$(./node_modules/.bin/trsd setup credential)
       test -n "$credential"
     '
