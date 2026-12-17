@@ -27,7 +27,12 @@ declare module 'cordis' {
 }
 
 export default definePlugin({
-  async mount(ctx) {
+  provides: ['teamseedConfig', 'teamseedContracts', 'teamseedPool', 'teamseedInstallation', 'teamseedPrincipals', 'teamseedAuthorizeDraftReview', 'teamseedReadDraftProposalHandoff', 'teamseedBrowserSessions'],
+  migrations: ['./../../../config/postgres/migrations/001_teamseed_governance.sql'],
+  prepareRequires: ['publishingDataAccess'],
+  inputs: ['./../../../config/fractal-synapse'],
+  inject: ['teamseedDraftPolicy','publishingDatabase','publishingDataAccess','browserSessionStorage'],
+  async apply(ctx) {
     const config = readLocalConfig();
     const identity = createLocalIdentity(config);
     const pool = ctx.publishingDatabase;

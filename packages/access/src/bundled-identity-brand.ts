@@ -31,7 +31,8 @@ export const bundledIdentityBrand = {
 };
 
 export default definePlugin({
-  mount(ctx) {
+  inject: ['teamseedConfig','teamseedPool','publishingDataAccess'],
+  apply(ctx) {
     return bundledIdentityBrand.apply(ctx, ctx.teamseedConfig);
   },
 });

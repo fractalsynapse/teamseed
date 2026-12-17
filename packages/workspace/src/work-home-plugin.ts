@@ -1,15 +1,14 @@
-import type { OperationHandler } from '@fractalsynapse/treeseed/operations';
 import { participantOperation } from '../../runtime/src/operations.ts';
-import { definePlugin } from '@fractalsynapse/treeseed/sdk';
+import { definePlugin, defineOperations } from '@fractalsynapse/treeseed/sdk';
 import type { Principal } from '../../access/src/principal.ts';
 import { workHome } from './work-home.ts';
 
 export default definePlugin({
-  mount() {},
-  operations(ctx): Record<string, OperationHandler<Principal>> {
+  inject: ['teamseedPool','publishingDataAccess'],
+  operations: defineOperations<Principal>()(ctx => {
     const pool = ctx.teamseedPool;
-    return {
-      getWorkHome: participantOperation((_input, principal) => workHome(ctx.publishingDataAccess, pool, principal)),
-    };
-  },
+    return { ctx, pool };
+  }, {
+      getWorkHome: ({ ctx, pool }) => participantOperation((_input, principal) => workHome(ctx.publishingDataAccess, pool, principal)),
+    }),
 });

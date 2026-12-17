@@ -1,6 +1,5 @@
-import type { OperationHandler } from '@fractalsynapse/treeseed/operations';
 import { issueSetupCredential } from './proof.ts';
-import { definePlugin } from '@fractalsynapse/treeseed/sdk';
+import { definePlugin, defineOperations, defineCommands } from '@fractalsynapse/treeseed/sdk';
 import { knowledgeImports } from './template-import.ts';
 import type { Principal } from '../../access/src/principal.ts';
 import type { OperationInput } from '../../runtime/src/operations.ts';
@@ -18,8 +17,9 @@ import { checkFoundingRevision } from './records.ts';
 import type { ImportInput, SandboxInput } from './redesign-model.ts';
 
 export default definePlugin({
-  mount() {},
-  operations(ctx): Record<string, OperationHandler<Principal>> {
+  commandRequires: {'setup credential': ['teamseedConfig', 'teamseedPool', 'teamseedInstallation']},
+  inject: ['teamseedConfig','teamseedPool','teamseedInstallation','publishingExportStorage','teamseedBrowserSessions','publishingDataAccess'],
+  operations: defineOperations<Principal>()(ctx => {
     const config = ctx.teamseedConfig;
     const { workspaceId } = ctx.teamseedInstallation;
     const pool = ctx.teamseedPool;
@@ -43,44 +43,45 @@ export default definePlugin({
       const record = await readDraftOwner(pool, workspaceId, proof, principal?.kind === 'human' ? principal.id : null);
       return { record, kind: input.path.documentKind as DraftKind };
     }
-    return {
-      getInstallationSetup: async (input, principal) => installationSetupState(pool, workspaceId,
+    return { ctx, config, workspaceId, pool, handoff, imports, browser, write, key, documentDraft };
+  }, {
+      getInstallationSetup: ({ workspaceId, pool, browser }) => async (input, principal) => installationSetupState(pool, workspaceId,
           (await browser(input)).proof, principal?.kind === 'human' ? principal.id : undefined),
-      claimInstallationSetup: async input => claimInstallation(ctx.publishingDataAccess, pool, workspaceId, await write(input),
+      claimInstallationSetup: ({ ctx, workspaceId, pool, write, key }) => async input => claimInstallation(ctx.publishingDataAccess, pool, workspaceId, await write(input),
           (input.body as { credential: string }).credential, key(input)),
-      saveInstallationSetup: async input => saveInstallationDraft(ctx.publishingDataAccess, pool, workspaceId, await write(input), input.body as SaveSetupInput, key(input)),
-      previewFoundingBylawsImport: async input => {
+      saveInstallationSetup: ({ ctx, workspaceId, pool, write, key }) => async input => saveInstallationDraft(ctx.publishingDataAccess, pool, workspaceId, await write(input), input.body as SaveSetupInput, key(input)),
+      previewFoundingBylawsImport: ({ workspaceId, pool, write }) => async input => {
           const record = await readDraftOwner(pool, workspaceId, await write(input));
           const request = input.body as ImportInput;
           checkFoundingRevision(record, request.expectedRevision);
           const id = record.document_drafts.bylaws;
           return previewBook(request, id ? await exactDraft(pool, workspaceId, 'bylaws', id) : undefined, record.draft.organizationName);
       },
-      evaluateFoundingVotingConfiguration: async input => {
+      evaluateFoundingVotingConfiguration: ({ workspaceId, pool, write }) => async input => {
           const record = await readDraftOwner(pool, workspaceId, await write(input));
           const request = input.body as SandboxInput;
           checkFoundingRevision(record, request.expectedRevision);
           return evaluateFoundingRules(record, request);
       },
-      getFoundingVotingConfiguration: async (input, principal) => {
+      getFoundingVotingConfiguration: ({ workspaceId, pool, browser }) => async (input, principal) => {
           const { proof } = await browser(input);
           await readDraftOwner(pool, workspaceId, proof, principal?.kind === 'human' ? principal.id : null);
           return exactConfiguration(pool, workspaceId, String(input.path.configurationId));
       },
-      completeInstallationSetup: async (input, principal) => {
+      completeInstallationSetup: ({ ctx, workspaceId, pool, write, key }) => async (input, principal) => {
           const { receipt, session } = await completeInstallation(ctx.publishingDataAccess, ctx.teamseedBrowserSessions, pool, workspaceId, await write(input), input.body as CompletionInput,
             key(input), principal?.kind === 'human' ? principal.id : undefined);
           if (session) input.setBrowserSession?.(session.identifier, session.expiresAt);
           return receipt;
       },
-      stageKnowledgeXmlImport: async input => imports.stage(await write(input), Number(input.header['Teamseed-Setup-Revision']),
+      stageKnowledgeXmlImport: ({ imports, write, key }) => async input => imports.stage(await write(input), Number(input.header['Teamseed-Setup-Revision']),
           key(input), input.body as ReadableStream<Uint8Array>),
-      getKnowledgeXmlImport: async input => {
+      getKnowledgeXmlImport: ({ imports, browser }) => async input => {
           const { proof } = await browser(input);
           if (!proof) throw unavailableRecord();
           return imports.read(proof, String(input.path.importId));
       },
-      commitKnowledgeXmlImport: async (input, principal) => {
+      commitKnowledgeXmlImport: ({ ctx, imports, write, key }) => async (input, principal) => {
           const proof = await write(input);
           const { receipt, binding } = await imports.commit(proof, String(input.path.importId), key(input), input.body as Parameters<typeof imports.commit>[3]);
           if (binding && principal?.id !== binding.administratorId) {
@@ -90,39 +91,36 @@ export default definePlugin({
           }
           return receipt;
       },
-      getKnowledgeXmlImportReceipt: async (input, principal) => {
+      getKnowledgeXmlImportReceipt: ({ imports, browser }) => async (input, principal) => {
           const { proof } = await browser(input);
           return imports.receipt(proof, String(input.path.importId), principal?.kind === 'human' ? principal.id : undefined);
       },
-      getFoundingDraftHandoff: async input => handoff.read((await browser(input)).proof, input.query.suggestionId as string | undefined),
-      createFoundingDraftGrant: async input => handoff.authorize(await write(input), input.body as FoundingGrantInput, key(input)),
-      revokeFoundingDraftGrant: async input => handoff.revoke(await write(input), String(input.path.grantId), key(input)),
-      submitFoundingDraftSuggestion: async (input, principal) => {
+      getFoundingDraftHandoff: ({ handoff, browser }) => async input => handoff.read((await browser(input)).proof, input.query.suggestionId as string | undefined),
+      createFoundingDraftGrant: ({ handoff, write, key }) => async input => handoff.authorize(await write(input), input.body as FoundingGrantInput, key(input)),
+      revokeFoundingDraftGrant: ({ handoff, write, key }) => async input => handoff.revoke(await write(input), String(input.path.grantId), key(input)),
+      submitFoundingDraftSuggestion: ({ handoff, key }) => async (input, principal) => {
           if (!principal) throw unavailableRecord();
           return handoff.submit(principal, String(input.path.grantId), input.body as Suggestions, key(input));
       },
-      async listFoundingDocumentDrafts(input, principal) {
+      listFoundingDocumentDrafts: ({ workspaceId, pool, documentDraft }) => async (input, principal) => {
         const { record, kind } = await documentDraft(input, principal);
         return draftHistory(pool, workspaceId, record, kind, Number(input.query.limit ?? 25), input.query.cursor as string | undefined);
       },
-      async getFoundingDocumentDraft(input, principal) {
+      getFoundingDocumentDraft: ({ workspaceId, pool, documentDraft }) => async (input, principal) => {
         const { kind } = await documentDraft(input, principal);
         return exactDraft(pool, workspaceId, kind, String(input.path.draftId));
       },
-      async compareFoundingDocumentDrafts(input, principal) {
+      compareFoundingDocumentDrafts: ({ workspaceId, pool, documentDraft }) => async (input, principal) => {
         const { kind } = await documentDraft(input, principal);
         const [from, to] = await Promise.all([exactDraft(pool, workspaceId, kind, String(input.query.fromDraftId)),
           exactDraft(pool, workspaceId, kind, String(input.query.toDraftId))]);
         return compareDrafts(from, to);
       },
-    };
-  },
-  commands(ctx) {
-    return {
-      async 'setup credential'(args) {
+    }),
+  commands: defineCommands(ctx => ({ ctx }), {
+      'setup credential': ({ ctx }) => async (args) => {
         if (args.length) throw new Error('The setup credential command takes no arguments.');
         process.stdout.write(`${await issueSetupCredential(ctx.get('teamseedPool')!)}\n`);
       },
-    };
-  },
+    }),
 });

@@ -1,5 +1,4 @@
-import type { OperationHandler } from '@fractalsynapse/treeseed/operations';
-import { definePlugin } from '@fractalsynapse/treeseed/sdk';
+import { definePlugin, defineOperations } from '@fractalsynapse/treeseed/sdk';
 import { pollTask } from '../../../runtime/src/poll-task.ts';
 import { historicalBackups } from './historical-backups.ts';
 import type {} from '@fractalsynapse/treeseed/publishing/export-storage';
@@ -14,23 +13,25 @@ declare module 'cordis' {
 }
 
 export default definePlugin({
-  async mount(ctx) {
+  provides: ['teamseedKnowledgeBackups'],
+  inject: ['teamseedPool','teamseedConfig','teamseedInstallation','publishingExportStorage','publishingDataAccess'],
+  async apply(ctx) {
     const files = ctx.publishingExportStorage.archive;
     const backup = historicalBackups(ctx.publishingDataAccess, ctx.teamseedPool, ctx.teamseedInstallation.workspaceId, ctx.teamseedConfig.origin, files);
     ctx.provide('teamseedKnowledgeBackups', backup);
     ctx.effect(() => pollTask(backup.tick, () => console.error('The Historical knowledge worker could not run.')));
   },
-  operations(ctx): Record<string, OperationHandler<Principal>> {
+  operations: defineOperations<Principal>()(ctx => {
     const backup = ctx.teamseedKnowledgeBackups;
-    return {
-      startKnowledgeXmlBackup: participantOperation(({ header }, actor, _key, channel) => {
+    return { ctx, backup };
+  }, {
+      startKnowledgeXmlBackup: ({ backup }) => participantOperation(({ header }, actor, _key, channel) => {
           if (channel !== 'api') throw unavailableRecord();
           return backup.start(actor, String(header['Idempotency-Key']));
       }),
-      getKnowledgeXmlBackup: participantOperation(({ path }, actor, _key, channel) => {
+      getKnowledgeXmlBackup: ({ backup }) => participantOperation(({ path }, actor, _key, channel) => {
           if (channel !== 'api') throw unavailableRecord();
           return backup.status(actor, String(path.backupId));
       }),
-    };
-  },
+    }),
 });

@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const roots = ['packages', 'plugins', 'scripts', 'tests', 'config', 'docs'];
+const roots = ['packages', 'scripts', 'tests', 'config', 'docs'];
 const javascript = /\.(?:[cm]?js|jsx)$/;
 const source = /\.(?:[cm]?[jt]sx?|astro|css)$/;
 const themeOutput = fileURLToPath(new URL('../config/keycloak/themes/teamseed/login/resources/js/', import.meta.url));
