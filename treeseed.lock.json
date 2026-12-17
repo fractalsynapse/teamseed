@@ -1,6 +1,6 @@
 {
   "version": 4,
-  "digest": "e9f1269c6f5447222ce4699925aa010fc7c50b594292f3c7a21752769881e2e1",
+  "digest": "fc65e5b32f14cac937ee54743267deddf06112080a887e72f1234a450e92c1ca",
   "name": "cooperative",
   "plugins": [
     "publishing-database",
