@@ -61,7 +61,7 @@ try {
     const copyInput=({documentId,baseVersionId})=>({...revisionInput,baseVersionId,
       measureTargetChanges:record.version.measureTargets.map(({measureId,...target})=>({measureId:documentId+'_'+measureId,...target}))});
     const teamReview=strategies.team_review;
-    sql(`UPDATE governance_books SET team_id='${reviewerTeam}', visibility='team' WHERE id='${teamReview.documentId}';`);
+    sql(`UPDATE documents SET team_id='${reviewerTeam}', visibility='team' WHERE id='${teamReview.documentId}';`);
     const teamCandidate=await author.write('createDocumentVersion',{...copyInput(teamReview),bodyMarkdown:body},{documentId:teamReview.documentId},201);
     const ready=await submitCandidate(author,operator,{...candidate,...teamReview,candidateVersionId:teamCandidate.id,deliberate:false});
     const pinnedStrategy=strategies.pinned_ballot;

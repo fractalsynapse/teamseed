@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { sitePath } from '../../../packages/contracts/src/site.ts';
+import { sitePath } from '../../../packages/ui/src/site/routes.ts';
 import { recordModeration } from './proposal-moderation-receipt.mts';
 
 const visible = (locator) => expect(locator).toBeVisible();

@@ -1,13 +1,21 @@
 import type { Principal } from '../../access/src/principal.ts';
 import { validCsrf } from '../../access/src/browser-sessions.ts';
-import type { ApprovedContracts } from '../../contracts/src/approved.ts';
-import { OperationProblem } from './problem.ts';
-import { createOperationRegistry } from '@fractalsynapse/treeseed/operations';
+import { OperationProblem, unavailableRecord } from './problem.ts';
+import { type OperationPolicy, type OperationChannel, type OperationHandler, type OperationInput } from '@fractalsynapse/treeseed/operations';
 
 export type { OperationChannel, OperationInput } from '@fractalsynapse/treeseed/operations';
 
-export function createOperations(contracts: ApprovedContracts) {
-  return createOperationRegistry<Principal>(contracts, {
+export function participantOperation(
+  handle: (input: OperationInput, principal: Principal, key: string, channel: OperationChannel) => unknown,
+): OperationHandler<Principal> {
+  return (input, principal, channel) => {
+    if (!principal) throw unavailableRecord();
+    return handle(input, principal, String(input.header['Idempotency-Key'] ?? ''), channel);
+  };
+}
+
+export function teamSeedOperationPolicy(): OperationPolicy<Principal> {
+  return {
     problem: (status, code, message) => new OperationProblem(status, code, message),
     authorize(method, principal) {
       const policy = method.operation['x-policy'];
@@ -33,7 +41,5 @@ export function createOperations(contracts: ApprovedContracts) {
     scope(method, principal) {
       return principal?.grants ? { ...principal, operationCapability: method.operation['x-policy'].capability } : principal;
     },
-  });
+  };
 }
-
-export type Operations = ReturnType<typeof createOperations>;

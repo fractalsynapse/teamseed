@@ -1,10 +1,11 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import type { Principal } from '../../access/src/principal.ts';
 import { scopedCapability } from '../../access/src/authority.ts';
 import { accountMemberships, listMemberships, type projectMembership } from '../../access/src/membership/memberships.ts';
 import { chamberRows } from '../../access/src/membership/chamber-registry.ts';
 import { labelByClass, type ChamberLabel } from '../../access/src/membership/chamber-labels.ts';
 import { membershipPage, type ChamberClass, type PageInput } from '../../access/src/membership/records.ts';
-import { sitePath } from '../../contracts/src/site.ts';
+import { sitePath } from '../../ui/src/site/routes.ts';
 import { readBooks } from '../../knowledge/src/books.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
 import { canWriteProposal, type Executor } from './proposal-records.ts';
@@ -50,11 +51,11 @@ async function activeRoster(db: Executor, actor: Principal, chamber: ChamberClas
   return roster;
 }
 
-async function chamberActivity(db: Executor, actor: Principal, chamber: ChamberClass, at: Date): Promise<ChamberActivity[]> {
-  const snapshot = await readBooks(db, actor, at);
+async function chamberActivity(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, chamber: ChamberClass, at: Date): Promise<ChamberActivity[]> {
+  const snapshot = await readBooks(publishing, db, actor, at);
   const readableIds = (scope: string) => [...snapshot.books.values()].filter((book) => canWriteProposal(actor, book, scope)).map(({ id }) => id);
-  const context = `FROM ballots b JOIN governance_editions rule ON rule.id = b.policy_version_id
-    JOIN governance_editions edition ON edition.id = b.candidate_version_id`;
+  const context = `FROM ballots b JOIN ${publishing.readProjection('edition')} rule ON rule.id = b.policy_version_id
+    JOIN ${publishing.readProjection('edition')} edition ON edition.id = b.candidate_version_id`;
   const includesClass = `rule.content -> 'votingRules' -> 'chambers' @> jsonb_build_array(jsonb_build_object('class', $2::text))`;
   type Activity = { id: string; proposal_id: string; document_id: string; version_id: string; title: string; chamber_labels: ChamberLabel[] | null };
   function candidateMetadata(item: Activity) {
@@ -69,10 +70,10 @@ async function chamberActivity(db: Executor, actor: Principal, chamber: ChamberC
     db.query<Activity & { outcome: string }>(`SELECT d.id, b.proposal_id, b.document_id, b.chamber_labels, edition.id AS version_id, edition.content ->> 'title' AS title, d.outcome
       ${context} JOIN governance_decisions d ON d.ballot_id = b.id WHERE b.document_id = ANY($1::text[]) AND ${includesClass}
       ORDER BY d.decided_at DESC, d.id LIMIT 4`, [readableIds('decisions:read'), chamber]),
-    effectiveVotingPolicy(db, actor, at),
+    effectiveVotingPolicy(publishing, db, actor, at),
   ]);
   const discussion = policy?.rules.chambers.some(({ class: capacity }) => capacity === chamber)
-    ? await listProposals(db, actor, { state: 'deliberation', limit: 4 }, at) : undefined;
+    ? await listProposals(publishing, db, actor, { state: 'deliberation', limit: 4 }, at) : undefined;
   const openBallots = open.rows.map((item) => ({ target: { type: 'proposal', id: item.proposal_id, versionId: item.version_id },
     ...candidateMetadata(item), stateLabel: 'Open', path: sitePath('ballot', { ballotId: item.id }) }));
   const openProposals = (discussion?.items ?? []).map((item) => ({
@@ -88,12 +89,12 @@ async function chamberActivity(db: Executor, actor: Principal, chamber: ChamberC
   ];
 }
 
-export async function getChamber(db: Executor, actor: Principal, chamberId: string, at = new Date()): Promise<{
+export async function getChamber(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, chamberId: string, at = new Date()): Promise<{
   chamber: Chamber; visibleActivity: ChamberActivity[]; roster?: ChamberMembership[];
 }> {
   const chamber = (await actorChambers(db, actor, true)).find(({ id }) => id === chamberId);
   if (!chamber) throw unavailableRecord();
-  const [visibleActivity, roster] = await Promise.all([chamberActivity(db, actor, chamber.class, at),
+  const [visibleActivity, roster] = await Promise.all([chamberActivity(publishing, db, actor, chamber.class, at),
     scopedCapability(actor, 'membership:admin', null) ? activeRoster(db, actor, chamber.class) : undefined]);
   return { chamber, visibleActivity, ...(roster ? { roster } : {}) };
 }

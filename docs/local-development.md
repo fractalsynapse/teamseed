@@ -4,7 +4,7 @@ The repository starts one Teamseed application, Keycloak, PostgreSQL 18, and a M
 
 ## Start and inspect the stack
 
-From the repository root, run the following commands. The local defaults work without an `.env` file. Copy `.env.example` to `.env` to set a different free port or local credentials before first startup.
+Use a fresh Compose project and database for the platform extension candidate. From the repository root, run the following commands. The local defaults work without an `.env` file. Copy `.env.example` to `.env` to set a different free port or local credentials before first startup.
 
 ```sh
 docker compose config --quiet
@@ -23,12 +23,12 @@ Every service has a hard memory limit and a matching memory-plus-swap limit. The
 The default stack reserves a workspace and starts its bundled Keycloak realm. On a fresh installation, the home and workspace URLs open `/setup`. The library, chamber registry, and membership directory start empty. Founding setup records the purpose and objectives, sectioned bylaws, chamber citations, and structured voting configuration supplied by the founder. Set `TEAMSEED_ORGANIZATION_NAME` before starting if you want a cooperative name on the initial sign-in screen.
 
 1. In the local Keycloak administration console, create the founder’s account in the `teamseed` realm with a working email address and an initial password. The account can verify its email from setup. In the local stack, the verification message goes to Mailpit.
-2. Run `docker compose exec app npm run setup:credential` from the installation checkout. Enter the credential on the verified setup screen within 30 minutes. Re-running the command replaces the previous unused credential.
+2. Run `docker compose exec app ./node_modules/.bin/trsd setup credential` from the installation checkout. Enter the credential on the verified setup screen within 30 minutes. Re-running the command replaces the previous unused credential.
 3. Enter the cooperative name, chambers and admission rules, and the ratified text and source for the bylaws and voting policy. Review and confirm the exact saved draft. The receipt opens the two editions and the invitation form. To resume an interrupted draft, sign in with the same verified account.
 
 The founding administrator can invite members and prepare regular binding ballots. To cast a vote, the founder needs a separately admitted membership. The built-in public reader starts enabled. **Administration → Organization settings** lets an authorized operator edit the name or select a separate public reader when `TEAMSEED_PUBLIC_READER_ORIGIN` is configured. [Founding workflow](workflows.md#establish-the-cooperative-and-invite-members)
 
-The [website repository](../../fractalsynapse-website/README.md#run-with-teamseed-locally) owns the Fractal Synapse Compose override and optional demo fixtures. Keep demo settings and volumes in a dedicated Compose project. When starting a new cooperative after a demo, use a fresh project and omit the demo workspace, demo accounts, and demo realm settings. Preserve the retained project if it contains user-authored records. [Cutover procedure](split-phase-6-review.md#local-deployment-and-portal-origin)
+The TeamSeed audit uses the Fractal Synapse override in `config/fractal-synapse/audit.compose.yaml` to seed a fresh TeamSeed database. It uses the website checkout’s demo definitions and distinct reader when selected. Keep demo settings and volumes in a dedicated Compose project. When starting a new cooperative after a demo, use a fresh project and omit the demo workspace, demo accounts, and demo realm settings. Preserve the retained project if it contains user-authored records. [Cutover procedure](split-phase-6-review.md#local-deployment-and-portal-origin)
 
 Organization settings manages uploaded branding. Identity administrators set the sign-in heading, provider presentation, and order. A distinct public reader and any website links are configured at deployment. The optional `TEAMSEED_OIDC_BROKERS` JSON registry maps stable keys to the provisioned `issuer`, `clientId`, `credentialRef`, and `label`, plus an optional Keycloak `alias`. Store credentials in the provider deployment. Test and verify a connection before showing it at sign-in. [Branding and sign-in](branding-split-review.md)
 
@@ -53,11 +53,11 @@ npm test
 npm run audit
 npm run audit -- integration
 npm run audit -- lifecycle
+npm run audit -- founding-credential
+npm run audit -- historical-xml
 npm run audit -- export-recovery
 npm run audit -- neutral
 npm run audit -- founding
-npm run audit -- phase-1-upgrade
-npm run audit -- phase-1-rollback
 npm run audit -- phase-4-website
 ```
 
@@ -67,15 +67,13 @@ To check bylaw amendment voting on a fresh installation, set `TEAMSEED_FOUNDING_
 
 The lifecycle audit verifies volume retention through restart, then removes its working database before running the deliberately failing migration. The export recovery audit checks a pack over 2 MiB and brings down the source stack before starting the restore. Both run under the same host lock. [Implementation evidence](checklist.md#evidence-and-handoffs)
 
-The Phase 1 upgrade audit builds the released tree at `c30e6c7`, saves an export, then starts the current build against the same disposable volumes. It compares the published records, the verified Platfolio holding, and the saved export across HTTP and MCP. [Phase 1 upgrade evidence](split-profile-migration.md#phase-1-implementation-evidence)
+The historical Phase 1 upgrade evidence used the earlier schema. That audit builds the released tree at `c30e6c7`, saves an export, then starts the current build against the same disposable volumes. It compares the published records, the verified Platfolio holding, and the saved export across HTTP and MCP. [Phase 1 upgrade evidence](split-profile-migration.md#phase-1-implementation-evidence)
 
 The Phase 1 rollback audit adds a pre-migration snapshot of the Teamseed and Keycloak databases and export volume. After the upgrade checks, it stops the source stack and restores that snapshot with the released image in a separate disposable project. It checks the released migration ledger, both identity providers, exact editions, saved exports, and export retry. A finalized ballot also exercises its pinned candidate and voting policy, the decision, and private receipt access through the upgrade and restore. [Rollback evidence](split-review.md#released-build-rollback)
 
 The website audit adds the sibling Fractal Synapse website and its separate inquiry database and mail inbox to the same disposable project. It checks both approved shared sign-in references and the branding settings workflow. Install Node dependencies and Chromium in both checkouts. The audit uses website port `14325` and website mail port `18089` by default. Set `TEAMSEED_WEBSITE_CHECKOUT` for a different website checkout. Set `TEAMSEED_AUDIT_RESTORE_DIR` to rehearse an upgrade from a local backup containing `teamseed.dump`, `keycloak.dump`, `website.dump`, and `exports/`. Use the same origin ports as the backup for its saved identity issuer. The runner holds the same host lock and tears down both applications. [Website implementation](../../fractalsynapse-website/docs/website-split-review.md#local-implementation)
 
 For the branding page gate, pass `node tests/visual/branding-split.mts fractal` to the website audit with a retained Fractal Synapse backup and its origin ports. Run Riverbend separately with `npm run audit -- neutral-visual node tests/visual/branding-split.mts riverbend`. The gate checks the live interactions and exact desktop and mobile PNGs. Use `--review` to collect evidence for approval while references are pending. The report records the path, role, fixture, viewport, interaction, and PNG comparison under `.teamseed/visual/`. [Branding page matrix](design-index.md#branding-and-sign-in-verification)
-
-Use `npm run audit -- phase-5-website-upgrade` to rehearse the released Fractal Synapse upgrade in that combined project. The runner builds Teamseed at `c30e6c7`, creates governance and knowledge-export evidence on the released app, then starts the current Teamseed build against the same data. It checks the website’s exact citations and new inquiry receipt after selecting the external reader.
 
 Run the Phase 1 visual profiles sequentially. Each command stops at the first page with an interaction or pixel difference. The scenario produces the fresh capture, diff, and per-viewport results in its disposable audit’s evidence directory. The Fractal Synapse Administration state runs in the regular gate.
 
@@ -122,16 +120,14 @@ The completed founding receipt uses a separate retained Fractal Synapse fixture 
 ```sh
 TEAMSEED_AUDIT_RESTORE_DIR=/absolute/path/to/receipt-fixture \
   TEAMSEED_AUDIT_PORT=4321 TEAMSEED_AUDIT_IDENTITY_PORT=18081 \
-  npm run audit -- founding-upgrade node tests/visual/founding-receipt.mts
+  npm run audit -- founding node tests/visual/founding-receipt.mts
 ```
 
 Run the [voting policy reader checks](voting-policy-reader-review.md#strict-single-stack-checks) for the two retained Fractal Synapse consent states, the seeded weighted policy, and the Riverbend exact edition. Each profile compares the desktop and mobile capture with its approved PNG.
 
 Run the retained native Keycloak verification references separately with `npm run audit -- founding-provider-visual`. [Current setup scenarios](founding-setup-redesign-review.md#image-references)
 
-Rehearse a retained founding installation with `npm run audit -- founding-upgrade`. Set `TEAMSEED_AUDIT_RESTORE_DIR` to a backup directory with `teamseed.dump` and `keycloak.dump`, and set `TEAMSEED_FOUNDING_LONG_BYLAWS_FIXTURE` to the exact saved Markdown. Use the saved Teamseed and Keycloak origins by setting `TEAMSEED_AUDIT_PORT` and `TEAMSEED_AUDIT_IDENTITY_PORT`. The runner restores the dumps into disposable volumes, signs in with the cloned founder account, and checks the original draft ID and bytes before continuing into the bylaw editor.
-
-Run `npm run audit -- neutral-visual node tests/visual/project-integration.mts` for the 33 project integration states in both viewports. Append a page ID such as `project` to focus the run. The audit pins the Riverbend roles and reporting clock and records page captures, interaction failures, and exact comparison results. Run `npm run audit -- project-upgrade` to rehearse installing migration 056 over the preceding Teamseed release, restarting with retained data, and restoring a pre-migration snapshot. [Project image matrix](project-integration-review.md#all-image-states) · [Implementation plan](project-integration-plan.md)
+Run `npm run audit -- neutral-visual node tests/visual/project-integration.mts` for the 33 project integration states in both viewports. Append a page ID such as `project` to focus the run. The audit pins the Riverbend roles and reporting clock and records page captures, interaction failures, and exact comparison results. [Project image matrix](project-integration-review.md#all-image-states) · [Implementation plan](project-integration-plan.md)
 
 Open the report in the fresh run directory printed by the command. Each capture records its role, fixture scenario, viewport, interaction, and linked mockup. The gate compares the full image dimensions and decoded pixels with the artwork. It saves the rendered image and highlights differences. Unvisited states stay open if the run stops early.
 
@@ -214,7 +210,7 @@ backup=$(mktemp -d "$PWD/.teamseed/backups/installation.XXXXXX")
 docker compose stop app identity
 docker compose exec -T postgres pg_dump -U postgres -Fc teamseed > "$backup/teamseed.dump"
 docker compose exec -T postgres pg_dump -U postgres -Fc keycloak > "$backup/keycloak.dump"
-docker compose run --rm --no-deps -T --entrypoint tar app -C /var/lib/teamseed/exports -cf - . > "$backup/exports.tar"
+docker compose run --rm --no-deps -T --entrypoint tar app -C /var/lib/treeseed/exports -cf - . > "$backup/exports.tar"
 printf 'Backup directory: %s\n' "$backup"
 ```
 
@@ -225,7 +221,7 @@ docker compose stop
 docker compose -p teamseed-restored up --wait postgres
 docker compose -p teamseed-restored exec -T postgres pg_restore --exit-on-error -U postgres -d teamseed < "$backup/teamseed.dump"
 docker compose -p teamseed-restored exec -T postgres pg_restore --exit-on-error -U postgres -d keycloak < "$backup/keycloak.dump"
-docker compose -p teamseed-restored run --rm --no-deps -T --entrypoint tar app -C /var/lib/teamseed/exports -xf - < "$backup/exports.tar"
+docker compose -p teamseed-restored run --rm --no-deps -T --entrypoint tar app -C /var/lib/treeseed/exports -xf - < "$backup/exports.tar"
 docker compose -p teamseed-restored up --wait
 ```
 
@@ -261,7 +257,6 @@ npm run audit -- visual document-version
 npm run audit -- visual document-revision
 npm run audit -- visual ballot
 npm run audit -- visual vote-receipt
-npm run audit -- phase-1-upgrade
 ```
 
 The invitation, Account Membership, membership administration, and policy administration routes have references for both profiles. The Fractal Synapse runs check the released references. Their reports list the Riverbend images as missing because the separate neutral runs check those images. Closing the routes requires evidence from both profiles. The neutral Membership review command covers administrator admission, affiliation, and representation. The governing-decision states remain recorded separately in the review packet. [Phase 2 visual results](split-phase-2-review.md#implementation-evidence)

@@ -1,21 +1,22 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import type { ChamberClass } from '../../access/src/membership/records.ts';
 import { chamberLabelsAt } from '../../access/src/membership/chamber-labels.ts';
 import { lockChamberRegistry } from '../../access/src/membership/chamber-registry.ts';
-import type { VotingRules } from '../../contracts/src/voting-rules.ts';
-import { amendmentVotingRules, weightText, weightUnits } from '../../contracts/src/voting-rules.ts';
+import type { VotingRules } from './voting-rules.ts';
+import { amendmentVotingRules, weightText, weightUnits } from './voting-rules.ts';
 import { eligibleSeats, type EligibleSeat } from './electorate.ts';
 import { amendmentSeats } from './amendment-electorate.ts';
 import { assessAmendment } from './bylaw-caretaker.ts';
 import type { BallotRow } from './ballot-records.ts';
 import type { Executor } from './proposal-records.ts';
 
-export async function freezeBallot(transaction: PoolClient, row: BallotRow, workspaceId: string, rules: VotingRules, at: Date) {
+export async function freezeBallot(publishing: Pick<PublishingDataAccess, 'readProjection'>, transaction: PoolClient, row: BallotRow, workspaceId: string, rules: VotingRules, at: Date) {
   if (row.snapshot_recorded_at || row.opens_at > at) return row;
   await lockChamberRegistry(transaction, workspaceId);
   const branch = row.uses_bylaw_amendment ? rules.bylawAmendment! : undefined;
-  const consent = branch ? await assessAmendment(transaction, workspaceId, branch, row.opens_at, 'frozen') : null;
+  const consent = branch ? await assessAmendment(publishing, transaction, workspaceId, branch, row.opens_at, 'frozen') : null;
   const selected = consent ? amendmentVotingRules(rules, consent) : rules;
   const labels = await chamberLabelsAt(transaction, workspaceId, (branch?.chambers ?? rules.chambers).map(rule => rule.class), row.opens_at);
   const seats = consent ? await amendmentSeats(transaction, workspaceId, selected.chambers, row.opens_at)

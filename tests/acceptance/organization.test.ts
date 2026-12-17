@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { chromium } from '@playwright/test';
-import { apiEndpoint } from '../../apps/web/src/api-client.ts';
-import { compileSchema, loadContracts } from '../../packages/contracts/src/approved.ts';
+import { apiEndpoint } from '../../packages/ui/src/site/api-client.ts';
+import { compileSchema, loadContracts } from '../../packages/runtime/src/product-catalog.ts';
 import { signIn } from './browser/sign-in.ts';
 import { origin, sandboxMcpClient, sandboxToken } from './live-clients.ts';
 

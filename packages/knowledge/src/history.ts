@@ -1,3 +1,5 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
+import { type DocumentVersions } from '@fractalsynapse/treeseed/documents';
 import type { Pool } from 'pg';
 import type { Principal } from '../../access/src/principal.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
@@ -18,27 +20,31 @@ export function effectiveEditionSuccessors(editions: readonly Adoption[]) {
   return replacements;
 }
 
-export async function readHistory(pool: Pool, principal: Principal, documentId: string, limit: number, cursor?: string) {
-  const snapshot = await readBooks(pool, principal, new Date());
+export async function readHistory(publishing: Pick<PublishingDataAccess, 'versions'>,
+  pool: Pool, principal: Principal, documentId: string, limit: number, cursor?: string,
+  versions: DocumentVersions = publishing.versions,
+) {
+  const snapshot = await readBooks(publishing, pool, principal, new Date(), undefined, versions);
   const book = snapshot.book(documentId);
   const { rows: [workspace] } = await pool.query<{ signing_key: string }>('SELECT signing_key FROM library_cursor_keys WHERE workspace_id=$1', [principal.workspaceId]);
   if (!workspace) throw new OperationProblem(503, 'unavailable', 'Version history is unavailable.');
   const codec = listCursor<{ number: number }>(workspace.signing_key, JSON.stringify([principal.id, principal.kind, principal.workspaceId, documentId, limit, 'versions']));
   const after = cursor ? codec.decode(cursor).number : Infinity;
-  const editions = snapshot.history(documentId).filter((edition) => edition.number < after);
-  const items = editions.slice(0, limit).map((edition) => projectEditionSummary(snapshot, book, edition));
-  const last = items.at(-1);
-  return { items, nextCursor: last && editions.length > limit ? codec.encode({ number: last.number }) : null };
+  const { items, nextNumber } = versions.pageDocumentVersions(snapshot.history(documentId), limit, after);
+  return { items: items.map(edition => projectEditionSummary(snapshot, book, edition)),
+    nextCursor: nextNumber === undefined ? null : codec.encode({ number: nextNumber }) };
 }
 
-export async function compareEditions(pool: Pool, principal: Principal, documentId: string, versionId: string, baseVersionId?: string) {
-  const snapshot = await readBooks(pool, principal, new Date());
+export async function compareEditions(publishing: Pick<PublishingDataAccess, 'versions'>,
+  pool: Pool, principal: Principal, documentId: string, versionId: string, baseVersionId?: string,
+  versions: DocumentVersions = publishing.versions,
+) {
+  const snapshot = await readBooks(publishing, pool, principal, new Date(), undefined, versions);
   const book = snapshot.book(documentId);
-  const edition = snapshot.exact(documentId, versionId);
-  if (!edition) throw unavailableRecord();
-  const baseId = baseVersionId ?? edition.parent_version_id;
-  const base = baseId ? snapshot.exact(documentId, baseId) : undefined;
-  if (baseId && !base) throw unavailableRecord();
+  const readExact = (id: string) => snapshot.exact(documentId, id);
+  const comparison = versions.readVersionComparison(readExact, versionId, baseVersionId);
+  if (!comparison) throw unavailableRecord();
+  const { candidate: edition, base } = comparison;
   return {
     baseVersion: base ? projectEdition(snapshot, book, base) : null,
     candidateVersion: projectEdition(snapshot, book, edition),

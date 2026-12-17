@@ -1,3 +1,4 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import { createHash } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { publicShelves, type PublicShelf } from '../../../publication/src/shelves.ts';
@@ -7,7 +8,7 @@ import type { LocalConfig } from '../../../runtime/src/local-config.ts';
 import { unavailableRecord } from '../../../runtime/src/problem.ts';
 import { visualReferenceTime } from '../../../runtime/src/visual-reference-time.ts';
 import type { Book, DocumentType } from '../books.ts';
-import type { ArtifactStore } from '../artifacts.ts';
+import type { ArtifactStore } from '@fractalsynapse/treeseed/artifacts';
 import { xmlKey, type XmlRecord } from './format.ts';
 import { fetchSeries, fetchSnapshot, insertSeries, seriesMetadata, storeHead, xmlTransaction, type XmlGraph } from './snapshots.ts';
 
@@ -20,7 +21,7 @@ export function publicXmlLinks(origin: URL, shelves: readonly PublicShelf[], sna
   return { stable: stable.href, exact: publicPath(origin, `snapshots/${snapshotId}/file`) };
 }
 
-async function readPublicXmlGraph(db: PoolClient, workspace: string, shelves: PublicShelf[], origin: string, source: string, snapshot: PublicationSnapshot): Promise<XmlGraph> {
+async function readPublicXmlGraph(publishing: Pick<PublishingDataAccess, 'reader'>, db: PoolClient, workspace: string, shelves: PublicShelf[], origin: string, source: string, snapshot: PublicationSnapshot): Promise<XmlGraph> {
   const types = new Set<DocumentType>(publicShelves.filter(shelf => shelves.includes(shelf.id)).flatMap(shelf => [...shelf.types]));
   const visible = [...snapshot.current.values()].filter(entry =>
     !entry.withdrawn && entry.source.kind === 'document' && entry.edition.documentType && types.has(entry.edition.documentType));
@@ -46,7 +47,7 @@ async function readPublicXmlGraph(db: PoolClient, workspace: string, shelves: Pu
     records.push({ key: xmlKey('document', edition.slug), kind: 'document', id: edition.slug, title: edition.title,
       fields: [{ name: 'document_type', value: edition.documentType as Book['document_type'] }],
       children: [{ key: xmlKey('edition', version), kind: 'edition', id: version,
-        markdown: await readPublishedBody(db, workspace, entry.id), links,
+        markdown: await readPublishedBody(publishing, db, workspace, entry.id), links,
         citation: new URL(edition.editionPath, origin).href, fields: [
           { name: 'edition_number', value: edition.editionNumber },
           { name: 'published_at', value: entry.publishedAt },
@@ -59,30 +60,30 @@ async function readPublicXmlGraph(db: PoolClient, workspace: string, shelves: Pu
   return { source, records, pins };
 }
 
-export function publicCurrentXml(pool: Pool, workspace: string, config: LocalConfig, artifacts: ArtifactStore) {
+export function publicCurrentXml(publishing: Pick<PublishingDataAccess, 'reader' | 'workspaces' | 'xml'>, pool: Pool, workspace: string, config: LocalConfig, artifacts: ArtifactStore) {
   return {
     async refresh(selection: PublicShelf[] | undefined) {
       const ordered = publicShelves.map(shelf => shelf.id).filter(shelf => !selection || selection.includes(shelf));
       const id = 'xml_public_' + createHash('sha256').update(JSON.stringify([workspace, ordered])).digest('hex');
-      return xmlTransaction(pool, async db => {
-        await insertSeries(db, { id, workspace_id: workspace, profile: 'current_edition', audience: 'public',
+      return xmlTransaction(publishing, pool, async db => {
+        await insertSeries(publishing, db, { id, workspace_id: workspace, profile: 'current_edition', audience: 'public',
           scope: { mode: 'public_shelves', shelves: ordered }, owner_id: null, owner_kind: null });
-        const series = await fetchSeries(db, workspace, id, true);
-        const profile = await readPublicProfile(db, config);
-        const snapshot = await readPublicSnapshot(db, workspace);
+        const series = await fetchSeries(publishing, db, workspace, id, true);
+        const profile = await readPublicProfile(publishing, db, config);
+        const snapshot = await readPublicSnapshot(publishing, db, workspace);
         const at = visualReferenceTime() ?? new Date();
-        const graph = await readPublicXmlGraph(db, workspace, ordered, profile.publicRecordOrigin, profile.name, snapshot);
-        const row = await storeHead(db, artifacts, series, graph, at);
+        const graph = await readPublicXmlGraph(publishing, db, workspace, ordered, profile.publicRecordOrigin, profile.name, snapshot);
+        const row = await storeHead(publishing, db, artifacts, series, graph, at);
         const origin = new URL(profile.publicRecordOrigin);
         return { row, metadata: seriesMetadata(series, row, origin, publicXmlLinks(origin, ordered, row.id)) };
       });
     },
     async exact(id: string) {
-      return xmlTransaction(pool, async db => {
-        const row = await fetchSnapshot(db, workspace, id);
-        const series = await fetchSeries(db, workspace, row.series_id);
+      return xmlTransaction(publishing, pool, async db => {
+        const row = await fetchSnapshot(publishing, db, workspace, id);
+        const series = await fetchSeries(publishing, db, workspace, row.series_id);
         if (series.audience !== 'public' || series.profile !== 'current_edition') throw unavailableRecord();
-        const visible = new Set((await readPublicSnapshot(db, workspace)).eligible.map(entry => entry.id));
+        const visible = new Set((await readPublicSnapshot(publishing, db, workspace)).eligible.map(entry => entry.id));
         if (row.pins.some(pin => !pin.publicationId || !visible.has(pin.publicationId))) throw unavailableRecord();
         return row;
       });

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { Pool } from 'pg';
-import { inTransaction } from '../../runtime/src/postgres.ts';
+import { inTransaction } from '@fractalsynapse/treeseed/postgres';
 
 type LocalAccount = {
   username: string;

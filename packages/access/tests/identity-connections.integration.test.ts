@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { readLocalConfig } from '../../runtime/src/local-config.ts';
-import { createPool } from '../../runtime/src/postgres.ts';
+import { createTestPool, publishing } from '../../runtime/tests/selected-test-database.ts';
 import { changeIdentityConnection } from '../src/identity-connections.ts';
 import type { Principal } from '../src/principal.ts';
 
 test('broker settings must match the deployed adapter before they can be saved', {
   skip: process.env.TEAMSEED_ISOLATED_ACCEPTANCE !== '1',
 }, async () => {
-  const pool = createPool();
+  const pool = await createTestPool();
   const id = `connection_${randomUUID()}`;
   const workspaceId = `workspace_${randomUUID()}`;
   const actor: Principal = { id: 'governance-operator', workspaceId, kind: 'human', teamIds: [], capabilities: ['identity:admin'] };
@@ -21,7 +21,7 @@ test('broker settings must match the deployed adapter before they can be saved',
     TEAMSEED_OIDC_BROKERS: JSON.stringify({ platfolio: { issuer, clientId, credentialRef, label: 'Platfolio' } }),
   });
   const settings = { issuer, clientId, credentialRef, expectedRevision: 1 };
-  const save = (values = settings, key = randomUUID()) => changeIdentityConnection(pool, actor, id,
+  const save = (values = settings, key = randomUUID()) => changeIdentityConnection(publishing, pool, actor, id,
     { operation: 'saveIdentityConnection', settings: values }, key, config);
 
   try {

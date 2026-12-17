@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { apiEndpoint } from '../../../apps/web/src/api-client.ts';
-import { expandPath } from '../../../packages/contracts/src/path.ts';
+import { apiEndpoint } from '../../../packages/ui/src/site/api-client.ts';
+import { expandPath } from '@fractalsynapse/treeseed/web/paths';
 import { signIn } from './sign-in.ts';
 
 test('a supplier can find their own capacity and browse all four chambers', async ({ page, isMobile }) => {

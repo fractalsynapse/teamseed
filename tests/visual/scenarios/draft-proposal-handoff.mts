@@ -18,9 +18,13 @@ const mock = review ? references + '/revise/sponsor-handoff' : references + '/ve
 
 stageReaderFixture();
 try {
-  sql(`UPDATE governance_editions SET participant_visible=false, author_id='sponsored-drafter', sponsor_id='${sponsor}',
+  sql(`BEGIN;
+    UPDATE document_editions SET participant_visible=false, author_id='sponsored-drafter',
     content=jsonb_set(jsonb_set(content, '{bodyMarkdown}', to_jsonb(E'## Scope\\n\\nThe member admission bylaw governs admission decisions.'::text)),
-      '{measureTargets}', '[]') WHERE id='ver_parity_reader_5';`);
+      '{measureTargets}', '[]') WHERE id='ver_parity_reader_5';
+    INSERT INTO edition_evidence (version_id, sponsor_id) VALUES ('ver_parity_reader_5', '${sponsor}')
+    ON CONFLICT (version_id) DO UPDATE SET sponsor_id = EXCLUDED.sponsor_id;
+    COMMIT;`);
   showThreeUnread(sponsor, 'doc_supplier_onboarding', 'ver_supplier_onboarding_3');
   await withProfileNames({ [sponsor]: 'Avery Chen' }, () => verify({
     slug: mode, variant: 'sponsored-draft', desktop: [1440, 900], mobileHeight: 844, desktopContext: true, partialRaster: false,

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { expandPath } from '../../../contracts/src/path.ts';
+import { expandPath } from '@fractalsynapse/treeseed/web/paths';
 import type { RecordedEdition, RecordedInputs } from '../../../founding/src/redesign-model.ts';
 import type { BookEdition } from '../../../knowledge/src/projection.ts';
 import { getDraftData } from './useDraftResource.ts';

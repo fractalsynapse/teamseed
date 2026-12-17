@@ -1,7 +1,8 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import type { PoolClient } from 'pg';
 import type { RecordedAdmission } from '../../../access/src/membership/admission-policy.ts';
 import type { Principal } from '../../../access/src/principal.ts';
-import { votingChamberKeys, validateVotingRules, type VotingRules } from '../../../contracts/src/voting-rules.ts';
+import { votingChamberKeys, validateVotingRules, type VotingRules } from '../../../governance/src/voting-rules.ts';
 import { normalizeOrganizationName } from '../../../runtime/src/installation.ts';
 import { OperationProblem, unavailableRecord } from '../../../runtime/src/problem.ts';
 import type { Json } from '../../../runtime/src/idempotency.ts';
@@ -55,10 +56,10 @@ export function substituteTemplateClauses(bodyMarkdown: string, sections: DraftS
     sections.map(section => ({ position: section.position, sectionId: section.id }))) };
 }
 
-export async function templateGraph(db: PoolClient, actor: Principal, input: TemplateInput, at: Date): Promise<XmlGraph> {
+export async function templateGraph(publishing: Pick<PublishingDataAccess, 'versions'>, db: PoolClient, actor: Principal, input: TemplateInput, at: Date): Promise<XmlGraph> {
   const title = normalizeOrganizationName(input.title);
   if (!title) throw invalid('Enter a template name on one line.');
-  const snapshot = await readBooks(db, actor, at);
+  const snapshot = await readBooks(publishing, db, actor, at);
   const versions = [...snapshot.books.values()].flatMap(book => {
     const edition = snapshot.effective(book.id);
     return edition ? [{ book, edition }] : [];

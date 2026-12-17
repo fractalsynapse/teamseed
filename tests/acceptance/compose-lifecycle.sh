@@ -14,7 +14,7 @@ stack() {
 }
 
 fault_stack() {
-  docker compose -p "$project" -f compose.yaml -f "$scratch/failure.yaml" "$@"
+  COMPOSE_FILE="$COMPOSE_FILE:$scratch/failure.yaml" docker compose -p "$project" "$@"
 }
 
 trap 'rm -r -- "$scratch"' EXIT
@@ -30,6 +30,16 @@ keycloak_realm() {
 }
 
 stack config --quiet
+stack up --wait --wait-timeout 150 postgres
+db() { stack exec -T postgres psql -U postgres -d teamseed -v ON_ERROR_STOP=1 -Atqc "$1"; }
+db 'CREATE TABLE schema_migrations (retired text)'
+if stack run --rm migrate > "$scratch/old-ledger.log" 2>&1; then
+  printf '%s\n' 'The obsolete database ledger unexpectedly passed migration.' >&2
+  exit 1
+fi
+grep -q 'obsolete migration ledger' "$scratch/old-ledger.log"
+test "$(db "SELECT to_regclass('public.treeseed_schema_migrations') IS NULL")" = t
+db 'DROP TABLE schema_migrations'
 stack up --wait --wait-timeout 150
 fixture=$(fixture_revision)
 realm=$(keycloak_realm)
@@ -49,27 +59,60 @@ node tests/acceptance/compose-readiness.ts "$TEAMSEED_ACCEPTANCE_ORIGIN"
 stack up --wait --wait-timeout 150
 printf '%s\n' 'Readiness reported PostgreSQL loss and recovered after the database restarted.'
 
+db 'ALTER TABLE treeseed_schema_migrations ALTER COLUMN sequence DROP IDENTITY;
+    UPDATE treeseed_schema_migrations SET sequence = -sequence'
+test "$(curl -sS -o /dev/null -w '%{http_code}' "$TEAMSEED_ACCEPTANCE_ORIGIN/readyz")" = 503
+db 'UPDATE treeseed_schema_migrations SET sequence = -sequence;
+    ALTER TABLE treeseed_schema_migrations ALTER COLUMN sequence ADD GENERATED ALWAYS AS IDENTITY (START WITH 3)'
+test "$(curl -sS -o /dev/null -w '%{http_code}' "$TEAMSEED_ACCEPTANCE_ORIGIN/readyz")" = 200
+printf '%s\n' 'Readiness refused the reversed migration ledger and accepted the restored order.'
+
 # The fault scenario requires an empty database. Retire the first stack
 # before reusing its project and ports.
 stack down --volumes
-cp config/postgres/migrations/*.sql "$scratch/"
 printf '%s\n' 'SELECT * FROM migration_acceptance_missing_relation;' > "$scratch/999_intentional_failure.sql"
+cat > "$scratch/migrate.sh" <<'SH'
+#!/bin/sh
+set -eu
+cp /acceptance/999_intentional_failure.sql config/postgres/migrations/
+node --input-type=module-typescript <<'NODE'
+import { readFileSync, writeFileSync } from 'node:fs';
+const read = (file: string) => JSON.parse(readFileSync(file, 'utf8'));
+const manifest = read('plugins/teamseed-installation.json');
+manifest.migrations.push('./../config/postgres/migrations/999_intentional_failure.sql');
+writeFileSync('plugins/migration-test-extension.json', JSON.stringify(manifest));
+const profile = read('treeseed.json');
+profile.plugins = profile.plugins.map(plugin => plugin.manifest === './plugins/teamseed-installation.json'
+  ? { manifest: './plugins/migration-test-extension.json' } : plugin);
+writeFileSync('migration-test.json', JSON.stringify(profile));
+NODE
+./node_modules/.bin/trsd --profile migration-test.json plugin build
+exec ./node_modules/.bin/trsd --profile migration-test.json migrate
+SH
 cat > "$scratch/failure.yaml" <<EOF
 services:
   migrate:
-    environment:
-      TEAMSEED_MIGRATIONS_DIRECTORY: /acceptance-migrations
+    user: '0:0'
+    command: [sh, /acceptance/migrate.sh]
     volumes:
-      - $scratch:/acceptance-migrations:ro
+      - $scratch:/acceptance:ro
 EOF
 
 if fault_stack up --wait --wait-timeout 150; then
   printf '%s\n' 'The intentionally failing migration unexpectedly started the app.' >&2
   exit 1
 fi
-fault_stack logs migrate | grep -q 'relation "migration_acceptance_missing_relation" does not exist'
+fault_logs=$(fault_stack logs --no-color migrate)
+if ! printf '%s\n' "$fault_logs" | grep -q 'relation "migration_acceptance_missing_relation" does not exist'; then
+  printf '%s\n' "$fault_logs" >&2
+  exit 1
+fi
 test -z "$(fault_stack ps --status running --quiet app)"
 rolled_back=$(fault_stack exec -T postgres psql -U postgres -d teamseed -Atqc \
-  "SELECT to_regclass('public.schema_migrations') IS NULL AND to_regclass('public.local_fixture_manifests') IS NULL")
+  "SELECT to_regclass('public.treeseed_schema_migrations') IS NULL
+    AND to_regclass('public.documents') IS NULL AND to_regclass('public.local_fixture_manifests') IS NULL")
 test "$rolled_back" = t
 printf '%s\n' 'The failing migration rolled back and prevented app startup.'
+stack up --force-recreate --wait --wait-timeout 150
+test -n "$(fixture_revision)"
+printf '%s\n' 'The reviewed profile migrated the same database successfully on retry.'

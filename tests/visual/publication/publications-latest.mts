@@ -153,7 +153,7 @@ async function run() {
   facts.push({role:'member',state:'management_unavailable'});
   fixture(`INSERT INTO authority_grants (id,workspace_id,participant_id,capabilities,issued_by,reason)
     SELECT 'audit_admin_preview_only',workspace_id,'employee-author',ARRAY['publication:manage'],'governance-operator','Isolated preview-only browser fixture'
-    FROM governance_books WHERE id='${documentId}';`);
+    FROM documents WHERE id='${documentId}';`);
   expect((await employee.goto(`${root}?record=${earlier.id}`)).status()).toBe(200);
   await expect(employee.getByRole('link',{name:'New preview'})).toBeVisible();
   await expect(employee.getByRole('link',{name:'Review withdrawal'})).toHaveCount(0);

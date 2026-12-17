@@ -1,0 +1,17 @@
+{
+  "id": "teamseed-access-pages",
+  "sdk": 2,
+  "entry": "./../packages/access/src/site/route-plugin.ts",
+  "routes": [
+    {
+      "id": "account-recovery",
+      "pattern": "/sign-in/recovery",
+      "entrypoint": "./../packages/access/src/site/pages/sign-in/recovery.astro"
+    },
+    {
+      "id": "sign-in",
+      "pattern": "/sign-in",
+      "entrypoint": "./../packages/access/src/site/pages/sign-in/index.astro"
+    }
+  ]
+}

@@ -1,4 +1,5 @@
-import { sitePath } from '../../../contracts/src/site.ts';
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
+import { sitePath } from '../../../ui/src/site/routes.ts';
 import { readBooks } from '../../../knowledge/src/books.ts';
 import { renderBookMarkdown } from '../../../knowledge/src/reader-markdown.ts';
 import { OperationProblem, unavailableRecord } from '../../../runtime/src/problem.ts';
@@ -22,16 +23,16 @@ export function citeBylaw(selection: BylawSelection, markdown: string) {
   return { ...selection, sectionTitle, path: sitePath('document-version', selection) + '#' + encodeURIComponent(selection.sectionId) };
 }
 
-export async function visibleAdmissionBylaw(db: Executor, actor: Principal, bylaw: BylawCitation | undefined, at: Date) {
+export async function visibleAdmissionBylaw(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, bylaw: BylawCitation | undefined, at: Date) {
   if (!bylaw || !actor.capabilities.includes('knowledge:read')) return undefined;
-  const snapshot = await readBooks(db, actor, at);
+  const snapshot = await readBooks(publishing, db, actor, at);
   const edition = snapshot.exact(bylaw.documentId, bylaw.versionId);
   if (edition) return { ...bylaw, editionNumber: edition.number };
 }
 
-export async function resolveAdmissionBylaw(db: Executor, actor: Principal, selection: BylawSelection, at: Date) {
+export async function resolveAdmissionBylaw(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, selection: BylawSelection, at: Date) {
   if (!actor.capabilities.includes('knowledge:read')) throw unavailableRecord();
-  const snapshot = await readBooks(db, actor, at);
+  const snapshot = await readBooks(publishing, db, actor, at);
   const book = snapshot.book(selection.documentId);
   const edition = snapshot.effective(selection.documentId);
   if (book.document_type !== 'bylaw' || edition?.id !== selection.versionId) {

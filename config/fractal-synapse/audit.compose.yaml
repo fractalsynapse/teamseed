@@ -1,0 +1,30 @@
+services:
+  migrate:
+    environment: &fractal-environment
+      TEAMSEED_ORGANIZATION_NAME: Fractal Synapse
+      TEAMSEED_FRAC_AUDIT_FIXTURE: "1"
+      TEAMSEED_PUBLIC_READER_ORIGIN: ${TEAMSEED_PUBLIC_READER_ORIGIN:-http://127.0.0.1:4322}
+      TEAMSEED_WEBSITE_HOME_PATH: /
+      TEAMSEED_WEBSITE_ACCOUNT_ACCESS_PATH: /get-involved?topic=account_access#contact
+      TEAMSEED_WEBSITE_INVESTOR_PATH: /cooperative/membership/investors
+      TEAMSEED_KNOWLEDGE_EXPORT_PREFIX: fractalsynapse
+      TEAMSEED_RETAINED_WORKSPACE_LAYOUT: '1'
+      TEAMSEED_DEMO_WORKSPACE_ID: ${TEAMSEED_DEMO_WORKSPACE_ID:-}
+      TEAMSEED_OIDC_BROKERS: >-
+        {"platfolio":{"issuer":"http://127.0.0.1:${TEAMSEED_IDENTITY_PORT:-18081}/realms/platfolio-local","clientId":"teamseed-broker","credentialRef":"platfolio_broker_secret","label":"Platfolio"}}
+    volumes:
+      - ${FRACTAL_SYNAPSE_DEPLOYMENT_DIR:-../fractalsynapse-website/deployment/fractal-synapse}:/app/deployment/fractal-synapse:ro
+      - ${FRACTAL_SYNAPSE_WORDMARK_FILE:-../fractalsynapse-website/docs/mockups/assets/fractalsynapse-wordmark.png}:/app/deployment-assets/wordmark.png:ro
+  app:
+    environment:
+      <<: *fractal-environment
+      TEAMSEED_DEMO_ACCOUNTS_FILE: ${TEAMSEED_DEMO_ACCOUNTS_CONTAINER_FILE:-}
+      TEAMSEED_DEMO_FIXTURE_FILE: /app/deployment/fractal-synapse/fixtures/supplier-onboarding.json
+    volumes:
+      - ${FRACTAL_SYNAPSE_DEPLOYMENT_DIR:-../fractalsynapse-website/deployment/fractal-synapse}:/app/deployment/fractal-synapse:ro
+  identity:
+    environment:
+      TEAMSEED_RETAINED_WORKSPACE_LAYOUT: '1'
+    volumes:
+      - ${FRACTAL_SYNAPSE_PRIMARY_REALM:-./config/keycloak/neutral-realm.json}:/opt/keycloak/data/import/teamseed-realm.json:ro
+      - ${FRACTAL_SYNAPSE_DEPLOYMENT_DIR:-../fractalsynapse-website/deployment/fractal-synapse}/keycloak/platfolio-local-realm.json:/opt/keycloak/data/import/platfolio-local-realm.json:ro

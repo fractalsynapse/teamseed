@@ -1,0 +1,15 @@
+{
+  "id": "teamseed-workspace-brand",
+  "sdk": 2,
+  "entry": "./../packages/workspace/src/workspace-brand-plugin.ts",
+  "requires": [
+    "teamseedPool",
+    "teamseedConfig",
+    "publishingDataAccess"
+  ],
+  "operations": [
+    "getPublicBrandAsset",
+    "saveOrganizationBrandAsset",
+    "removeOrganizationBrandAsset"
+  ]
+}

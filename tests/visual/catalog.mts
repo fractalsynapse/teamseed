@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { resolve, relative } from 'node:path';
-import { loadContracts } from '../../packages/contracts/src/approved.ts';
+import { loadContracts } from '../../packages/runtime/src/product-catalog.ts';
 
 export const isChamberAdmissionReference = ({ file }: { file: string }) => file.startsWith('docs/split-mockups/founding-chamber-admissions/');
 export const isFoundingLongDraftReference = ({ file }: { file: string }) => file.startsWith('docs/split-mockups/founding-draft-handoff/setup/long-bylaws/');

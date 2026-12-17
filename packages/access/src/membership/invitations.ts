@@ -1,6 +1,7 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
-import { sitePath } from '../../../contracts/src/site.ts';
+import { sitePath } from '../../../ui/src/site/routes.ts';
 import { localAccounts } from '../local-accounts.ts';
 import { scopedCapability } from '../authority.ts';
 import type { Principal } from '../principal.ts';
@@ -93,7 +94,7 @@ export async function listInvitationOrganizationOptions(db: Executor, actor: Pri
 
 type InvitationInput = { class: ChamberClass; organizationId?: string; email: string; recipientDisplayName?: string; affiliationEvidence?: string };
 
-export async function createInvitation(pool: Pool, actor: Principal, input: InvitationInput, key: string, now: Date) {
+export async function createInvitation(publishing: Pick<PublishingDataAccess, 'commitIntent'>, pool: Pool, actor: Principal, input: InvitationInput, key: string, now: Date) {
   if (actor.kind !== 'human' || !scopedCapability(actor, 'membership:admin', null)) {
     throw new OperationProblem(403, 'not_authorized', 'Issuing an invitation requires workspace-wide membership authority.');
   }
@@ -101,7 +102,7 @@ export async function createInvitation(pool: Pool, actor: Principal, input: Invi
   const organization = input.organizationId ?? null;
   const recipientDisplayName = input.recipientDisplayName?.trim() || null;
   const affiliationEvidence = input.affiliationEvidence?.trim() || null;
-  return commitIntent(pool, {
+  return commitIntent(publishing, pool, {
     workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'createInvitation', targetId: organization ?? actor.workspaceId,
     idempotencyKey: key, normalizedInput: { class: input.class, email, organization, ...(recipientDisplayName && { recipientDisplayName }),
       ...(affiliationEvidence && { affiliationEvidence }) },
@@ -146,9 +147,9 @@ export async function createInvitation(pool: Pool, actor: Principal, input: Invi
   });
 }
 
-export async function acceptInvitation(pool: Pool, actor: Principal, id: string, input: Revision, key: string, now: Date) {
+export async function acceptInvitation(publishing: Pick<PublishingDataAccess, 'commitIntent'>, pool: Pool, actor: Principal, id: string, input: Revision, key: string, now: Date) {
   const recipient = await addresses(pool, actor);
-  return commitIntent(pool, {
+  return commitIntent(publishing, pool, {
     workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'acceptInvitation', targetId: id, idempotencyKey: key, normalizedInput: input,
   }, {
     async authorize(transaction) {
@@ -180,8 +181,8 @@ export async function acceptInvitation(pool: Pool, actor: Principal, id: string,
   });
 }
 
-export async function revokeInvitation(pool: Pool, actor: Principal, id: string, input: Revision, key: string, now: Date) {
-  return commitIntent(pool, {
+export async function revokeInvitation(publishing: Pick<PublishingDataAccess, 'commitIntent'>, pool: Pool, actor: Principal, id: string, input: Revision, key: string, now: Date) {
+  return commitIntent(publishing, pool, {
     workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'revokeInvitation', targetId: id, idempotencyKey: key, normalizedInput: input,
   }, {
     async authorize(transaction) {
@@ -198,8 +199,8 @@ export async function revokeInvitation(pool: Pool, actor: Principal, id: string,
   });
 }
 
-export function retryInvitationAccountSetup(pool: Pool, actor: Principal, id: string, input: Revision, key: string, now: Date) {
-  return commitIntent(pool, {
+export function retryInvitationAccountSetup(publishing: Pick<PublishingDataAccess, 'commitIntent'>, pool: Pool, actor: Principal, id: string, input: Revision, key: string, now: Date) {
+  return commitIntent(publishing, pool, {
     workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'retryInvitationAccountSetup', targetId: id, idempotencyKey: key, normalizedInput: input,
   }, {
     async authorize(transaction) {

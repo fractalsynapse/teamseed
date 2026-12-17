@@ -1,7 +1,7 @@
 ---
 import type { projectElectorate } from '../../../governance/src/electorate.ts';
 import { chamberLabel, membershipDeadline, membershipTime } from './membership-labels.ts';
-import type { VotingRules } from '../../../contracts/src/voting-rules.ts';
+import type { VotingRules } from '../../../governance/src/voting-rules.ts';
 
 type Electorate = ReturnType<typeof projectElectorate>;
 interface Props { electorate: Omit<Electorate, 'classes'> & { classes: (Electorate['classes'][number] & { chamberName?: string })[] };

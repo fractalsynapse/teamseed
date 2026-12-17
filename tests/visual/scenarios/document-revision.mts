@@ -11,7 +11,7 @@ const policy='doc_cooperative_voting_policy';
 const goal='doc_improve_supplier_participation';
 const url=(doc)=>'/work/knowledge/'+doc+'/revise';
 let savedEffect;
-const restore=()=>sql(`UPDATE governance_adoptions SET effective_at=convert_from(decode('${savedEffect}','base64'),'UTF8')::timestamptz WHERE version_id='ver_parity_reader_4';`);
+const restore=()=>sql(`UPDATE effective_editions SET effective_at=convert_from(decode('${savedEffect}','base64'),'UTF8')::timestamptz WHERE version_id='ver_parity_reader_4';`);
 const item=(state,doc,stem,check,options={})=>({state,role:doc===policy?'operator':'employee',path:url(doc),check,viewportCapture:true,
   async prepareImage(page){
     await page.evaluate(()=>{document.activeElement?.blur();window.scrollTo(0,0);});
@@ -200,7 +200,7 @@ try{
         expect(saved).toMatchObject({successCriterion:after,ogsm:{parent:{documentId:'doc_public_benefit',versionId:'ver_public_benefit_1'}}});
         expect(bookSections(saved.bodyMarkdown)[0].body).toBe(original);
       } finally {
-        sql(`DELETE FROM governance_editions WHERE id='${versionId}' AND document_id='${goal}' AND author_id='employee-author';`);
+        sql(`DELETE FROM document_editions WHERE id='${versionId}' AND document_id='${goal}' AND author_id='employee-author';`);
       }
     }},
     item('in-review',strategy,'in-review',async(page)=>{
@@ -224,7 +224,7 @@ try{
       sql(`BEGIN;
         DELETE FROM proposal_candidates WHERE proposal_id='${proposalId}' AND version_id='${draftId}';
         DELETE FROM proposals WHERE id='${proposalId}' AND document_id='${strategy}' AND candidate_version_id='${draftId}';
-        DELETE FROM governance_editions WHERE id='${draftId}' AND document_id='${strategy}';
+        DELETE FROM document_editions WHERE id='${draftId}' AND document_id='${strategy}';
       COMMIT;`);
     }}),
     item('stale-base',strategy,'stale-base',async(page)=>{
@@ -250,10 +250,10 @@ try{
     },{path:url(stale),async before(){
       clearReaderFixture();
       stageReaderFixture({includeCandidates:false});
-      const original=sql("SELECT effective_at::text FROM governance_adoptions WHERE version_id='ver_parity_reader_4';");
+      const original=sql("SELECT effective_at::text FROM effective_editions WHERE version_id='ver_parity_reader_4';");
       expect(original).toMatch(/^\d{4}-\d{2}-\d{2}/);
       savedEffect=Buffer.from(original).toString('base64');
-      sql("UPDATE governance_adoptions SET effective_at=now()+interval '1 day' WHERE version_id='ver_parity_reader_4';");
+      sql("UPDATE effective_editions SET effective_at=now()+interval '1 day' WHERE version_id='ver_parity_reader_4';");
     },async after(page){
       await page.getByRole('button',{name:'Start a draft from v4'}).click();
       await page.getByRole('button',{name:'Save draft',exact:true}).click();

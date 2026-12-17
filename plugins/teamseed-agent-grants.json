@@ -1,0 +1,14 @@
+{
+  "id": "teamseed-agent-grants",
+  "sdk": 2,
+  "entry": "./../packages/access/src/membership/agent-grants-plugin.ts",
+  "requires": [
+    "teamseedPool",
+    "publishingDataAccess"
+  ],
+  "operations": [
+    "listAgentGrants",
+    "createAgentGrant",
+    "revokeAgentGrant"
+  ]
+}

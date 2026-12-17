@@ -4,7 +4,7 @@ import { argumentReaderBylineText } from './proposal-labels.ts';
 import { ArgumentModeration } from './ArgumentModeration';
 import { ArgumentActivity, type ArgumentEndpoints } from './ArgumentActivity';
 import type { getArgument, projectArgument } from '../../../governance/src/argument-records.ts';
-import { sitePath } from '../../../contracts/src/site.ts';
+import { sitePath } from '../site/routes.ts';
 
 interface Props { argument: ReturnType<typeof projectArgument>; candidateNumber?: number; moderation?: { endpoint: string; csrf: string; actorLabel?: string; auditPath?: string };
   endpoints: ArgumentEndpoints; csrf: string; selection?: Awaited<ReturnType<typeof getArgument>>; returnPath: string; currentCandidate?: { path: string; number: number };

@@ -1,0 +1,15 @@
+{
+  "id": "teamseed-projects",
+  "sdk": 2,
+  "entry": "./../packages/progress/src/projects-plugin.ts",
+  "requires": [
+    "teamseedPool",
+    "publishingDataAccess"
+  ],
+  "operations": [
+    "listProjects",
+    "getProject",
+    "createProject",
+    "updateProject"
+  ]
+}

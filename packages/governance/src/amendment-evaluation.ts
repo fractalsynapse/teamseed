@@ -1,5 +1,5 @@
 import { invalid } from '../../access/src/membership/records.ts';
-import { amendmentConsent, amendmentVotingRules, weightUnits, type AmendmentConsent, type AmendmentScenario, type VotingRules } from '../../contracts/src/voting-rules.ts';
+import { amendmentConsent, amendmentVotingRules, weightUnits, type AmendmentConsent, type AmendmentScenario, type VotingRules } from './voting-rules.ts';
 import { tallyElectorate, type ChamberTallyInput } from './voting-tally.ts';
 
 export function tallySelectedRules(rules: VotingRules, samples: ChamberTallyInput[]) {

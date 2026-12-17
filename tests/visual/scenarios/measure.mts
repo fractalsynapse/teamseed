@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { observationCitation, observationPath } from '../../../packages/contracts/src/observation-links.ts';
+import { observationCitation, observationPath } from '../../../packages/progress/src/observation-links.ts';
 import { paintWorkspaceAtReferenceWidths, verify, verifyCopiedCitation } from './screen.mts';
 import { sql } from '../db.mts';
 import { withProfileNames } from '../profile-names.ts';

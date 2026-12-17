@@ -1,10 +1,12 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
+import { recordDocumentAuthority, recordEditionEvidence, recordEffectiveEvidence } from '../../knowledge/src/edition-evidence.ts';
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { OperationProblem } from '../../runtime/src/problem.ts';
 import type { LocalConfig } from '../../runtime/src/local-config.ts';
-import { inventory } from '../../knowledge/src/xml/historical-inventory.ts';
+import { archiveTables, inventory } from '../../knowledge/src/xml/historical-inventory.ts';
 import type { ArchiveRow } from '../../knowledge/src/xml/historical-graph.ts';
-import type { HistoricalFiles } from '../../knowledge/src/xml/historical-files.ts';
+import type { HistoricalFiles } from '@fractalsynapse/treeseed/xml/archive-files';
 import { administratorChoices, invalidArchive, retainedRecipe, type HistoricalPayload } from '../../knowledge/src/xml/historical-import.ts';
 import type { FoundingProof } from './proof.ts';
 
@@ -13,30 +15,21 @@ export type RestoreAction = {
   mode: 'recovery' | 'test_copy'; administratorId: string;
 };
 
-export async function assertEmptyDestination(db: PoolClient, workspace: string) {
-  const { rows: [installation] } = await db.query<{ count: string }>('SELECT count(*)::text AS count FROM workspaces');
-  if (installation.count !== '1') throw new OperationProblem(409, 'transition_conflict', 'Restore requires an empty single-workspace installation.');
+export async function assertEmptyDestination(publishing: Pick<PublishingDataAccess, 'archive' | 'workspaces' | 'xml'>, db: PoolClient, workspace: string) {
+  if (await publishing.workspaces.countWorkspaces(db) !== '1') {
+    throw new OperationProblem(409, 'transition_conflict', 'Restore requires an empty single-workspace installation.');
+  }
   const durable = inventory.filter(table => !['workspaces', 'installation_founding'].includes(table.name));
-  const { rows: [found] } = await db.query<{ exists: boolean }>(`SELECT (${durable.map(table =>
-    `EXISTS (SELECT 1 FROM ${table.name}${table.name === 'identity_connections' ? " WHERE state<>'unconfigured'" :
-      table.name === 'knowledge_xml_imports' ? ' WHERE receipt IS NOT NULL' : ''})`).join(' OR ')}) AS exists`);
-  const { rowCount } = await db.query('SELECT 1 FROM installation_workspace WHERE workspace_id=$1', [workspace]);
-  if (found.exists || !rowCount) throw new OperationProblem(409, 'transition_conflict', 'A restore needs a destination without existing workspace records.');
+  const found = await publishing.archive.archiveHasRows(db, durable.map(table => ({
+    ...table, predicate: table.name === 'identity_connections' ? 'configured' : table.name === 'knowledge_xml_imports' ? 'recorded' : undefined,
+  })));
+  const installed = await publishing.workspaces.installedWorkspace(db);
+  if (found || installed?.id !== workspace) throw new OperationProblem(409, 'transition_conflict', 'A restore needs a destination without existing workspace records.');
 }
 
-// Decode JSON columns in PostgreSQL before populating the typed row. This also preserves large JSON numbers.
-function typedJson(columns: string[], structured: Set<string>, row: string) {
-  return `json_build_object(${columns.flatMap(column => [`'${column}'`, structured.has(column)
-    ? `(${row}->>'${column}')::json` : `${row}->'${column}'`]).join(',')})`;
-}
-
-async function insertRows(db: PoolClient, name: string, columns: string[], rows: ArchiveRow[], structured: Set<string>, overriding = false) {
-  if (!rows.length) return;
-  const list = columns.join(',');
+async function restoreRecords(name: string, write: () => Promise<void>) {
   try {
-    await db.query(`INSERT INTO ${name} (${list}) ${overriding ? 'OVERRIDING SYSTEM VALUE' : ''}
-      SELECT ${columns.map(column => 'typed.' + column).join(',')} FROM json_array_elements($1::json) data
-      CROSS JOIN LATERAL json_populate_record(NULL::${name},${typedJson(columns, structured, 'data')}) typed`, [JSON.stringify(rows)]);
+    await write();
   } catch (error) {
     if (error instanceof Error && 'code' in error && typeof error.code === 'string' && /^(22|23)/.test(error.code)) {
       const constraint = 'constraint' in error && typeof error.constraint === 'string' ? ` (${error.constraint})` : '';
@@ -46,16 +39,14 @@ async function insertRows(db: PoolClient, name: string, columns: string[], rows:
   }
 }
 
-export async function applyArchiveRows(db: PoolClient, workspace: string, archive: HistoricalPayload, proof: FoundingProof, config: LocalConfig) {
-  const { rows: jsonColumns } = await db.query<{ table_name: string; column_name: string }>(`SELECT table_name,column_name
-    FROM information_schema.columns WHERE table_schema='public' AND udt_name IN ('json','jsonb')`);
+export async function applyArchiveRows(publishing: Pick<PublishingDataAccess, 'archive' | 'workspaces' | 'xml'>, db: PoolClient, workspace: string, archive: HistoricalPayload, proof: FoundingProof, config: LocalConfig) {
+  const jsonColumns = await publishing.archive.readArchiveJsonColumns(db, inventory);
   const structured = (name: string) => new Set(jsonColumns.filter(column => column.table_name === name).map(column => column.column_name));
   const source = archive.tables.workspaces[0];
   const founding = archive.tables.installation_founding[0];
   await db.query('DELETE FROM identity_connections WHERE workspace_id=$1 AND state=\'unconfigured\'', [workspace]);
   const reader = source.public_reader_mode === 'external' && !config.externalReaderOrigin ? 'built_in' : source.public_reader_mode;
-  await db.query('UPDATE workspaces SET name=$2,public_reader_mode=$3,revision=$4 WHERE id=$1',
-    [workspace, source.name, reader, source.revision]);
+  await publishing.workspaces.restoreWorkspace(db, workspace, source.name, reader, source.revision);
   for (const table of inventory) {
     if (table.name === 'workspaces' || table.name === 'installation_founding') continue;
     let rows = (archive.tables[table.name] ?? []).map(row => table.columns.includes('workspace_id') ? { ...row, workspace_id: workspace } : row);
@@ -76,9 +67,8 @@ export async function applyArchiveRows(db: PoolClient, workspace: string, archiv
     }
     if (table.name === 'publications') {
       // The publication retains its original preview ID for provenance, with an expired inert FK parent.
-      await insertRows(db, 'publication_previews', ['id','workspace_id','creator_id','preview','expires_at'],
-        rows.map(row => ({ id: row.preview_id, workspace_id: workspace, creator_id: 'restored-history',
-          preview: '{}', expires_at: '1970-01-01T00:00:00Z' })), new Set(['preview']));
+      await restoreRecords('publication_previews', () =>
+        publishing.archive.stageRestoredPublicationPreviews(db, workspace, rows.map(row => row.preview_id)));
     }
     if (table.name === 'voting_membership_periods') {
       await db.query('DELETE FROM voting_membership_periods WHERE membership_id IN (SELECT id FROM memberships WHERE workspace_id=$1)', [workspace]);
@@ -87,22 +77,36 @@ export async function applyArchiveRows(db: PoolClient, workspace: string, archiv
       columns = [...columns, 'owner_digest', 'review', 'expires_at'];
       rows = rows.map(row => ({ ...row, owner_digest: 'restore-detached', review: '{}', expires_at: '1970-01-01T00:00:00Z' }));
     }
-    await insertRows(db, table.name, columns, rows, structured(table.name), table.name === 'publications' || table.name === 'founding_draft_events');
+    const fields = columns.filter(column => !table.supplement?.fields.includes(column));
+    await restoreRecords(table.name, async () => {
+      await publishing.archive.insertArchiveRows(db, table, fields, rows, structured(table.name),
+        table.name === 'publications' || table.name === 'founding_draft_events');
+      for (const row of rows) {
+        if (table.resource === 'document') await recordDocumentAuthority(db, row.id!, row.grant_id ?? undefined, row.sponsor_id ?? undefined);
+        if (table.resource === 'edition') await recordEditionEvidence(db, row.id!, {
+          grant: row.grant_id, sponsor: row.sponsor_id, chamberLabels: row.chamber_labels ? JSON.parse(row.chamber_labels) : null,
+        });
+        if (table.resource === 'effectiveEdition') {
+          if (row.decision_id) await recordEffectiveEvidence(db, row.version_id!, { decisionId: row.decision_id });
+          else if (row.founding_source_id) await recordEffectiveEvidence(db, row.version_id!, { ratificationId: row.founding_source_id });
+        }
+      }
+    });
   }
   const columns = inventory[1].columns.filter(column => column !== 'workspace_id');
   await db.query(`UPDATE installation_founding SET ${columns.map(column => `${column}=source.${column}`).join(',')},
     issuer=$3,subject=$4,credential_digest=NULL,credential_expires_at=NULL
-    FROM json_populate_record(NULL::installation_founding,${typedJson(columns, structured('installation_founding'), '$2::json')}) source WHERE installation_founding.workspace_id=$1`,
+    FROM json_populate_record(NULL::installation_founding,${publishing.archive.archivedJson(columns, structured('installation_founding'), '$2::json')}) source WHERE installation_founding.workspace_id=$1`,
   [workspace, JSON.stringify(founding), founding.state === 'completed' ? proof.issuer : null, founding.state === 'completed' ? proof.subject : null]);
   for (const series of archive.tables.knowledge_xml_series ?? []) {
-    if (series.head_id) await db.query('UPDATE knowledge_xml_series SET head_id=$2 WHERE id=$1', [series.id, series.head_id]);
+    if (series.head_id) await publishing.xml.setSnapshotHead(db, series.id!, series.head_id);
   }
 }
 
-export async function validateDestination(db: PoolClient, workspace: string, archive: HistoricalPayload, proof: FoundingProof, config: LocalConfig) {
-  await assertEmptyDestination(db, workspace);
+export async function validateDestination(publishing: Pick<PublishingDataAccess, 'archive' | 'workspaces' | 'xml'>, db: PoolClient, workspace: string, archive: HistoricalPayload, proof: FoundingProof, config: LocalConfig) {
+  await assertEmptyDestination(publishing, db, workspace);
   await db.query('SAVEPOINT historical_review');
-  try { await applyArchiveRows(db, workspace, archive, proof, config); }
+  try { await applyArchiveRows(publishing, db, workspace, archive, proof, config); }
   catch (error) {
     if (error instanceof OperationProblem) throw error;
     if (error instanceof Error && 'code' in error && typeof error.code === 'string' && /^(22|23)/.test(error.code)) {
@@ -115,13 +119,13 @@ export async function validateDestination(db: PoolClient, workspace: string, arc
   }
 }
 
-export async function restoreArchive(db: PoolClient, workspace: string, archive: HistoricalPayload, files: HistoricalFiles,
+export async function restoreArchive(publishing: Pick<PublishingDataAccess, 'archive' | 'workspaces' | 'xml'>, db: PoolClient, workspace: string, archive: HistoricalPayload, files: HistoricalFiles,
   config: LocalConfig, proof: FoundingProof, importId: string, input: RestoreAction) {
   if (!administratorChoices(archive.tables).some(actor => actor.participantId === input.administratorId)) {
     throw invalidArchive('Choose a recorded workspace administrator to bind.');
   }
-  await assertEmptyDestination(db, workspace);
-  await applyArchiveRows(db, workspace, archive, proof, config);
+  await assertEmptyDestination(publishing, db, workspace);
+  await applyArchiveRows(publishing, db, workspace, archive, proof, config);
   const identity = 'identity_' + randomUUID();
   await db.query(`INSERT INTO participant_identities(id,participant_id,provider,issuer,subject)
     VALUES($1,$2,'teamseed',$3,$4)`, [identity, input.administratorId, proof.issuer, proof.subject]);
@@ -132,10 +136,7 @@ export async function restoreArchive(db: PoolClient, workspace: string, archive:
 
   // Restored generated numbers must not be reused on the next ordinary write.
   for (const [table, column] of [['publications', 'publication_sequence'], ['founding_draft_events', 'id']]) {
-    const { rows: [row] } = await db.query<{ next: string; sequence: string }>(
-      `SELECT (COALESCE(max(${column}),0)+1)::text AS next, pg_get_serial_sequence('${table}','${column}') AS sequence FROM ${table}`);
-    if (!/^public\.[a-z_]+_seq$/.test(row.sequence) || !/^[1-9][0-9]*$/.test(row.next)) throw new Error('Restored sequence cannot be advanced.');
-    await db.query(`ALTER SEQUENCE ${row.sequence} RESTART WITH ${row.next}`);
+    await publishing.archive.advanceArchiveSequence(db, archiveTables.get(table)!, column);
   }
 
   const recipes = new Map((archive.tables.knowledge_xml_backup_recipes ?? []).map(row => [row.snapshot_id, retainedRecipe(row)]));
@@ -146,12 +147,12 @@ export async function restoreArchive(db: PoolClient, workspace: string, archive:
     await files.install(row.id!, 'application/xml', row.sha256!, recipes.get(row.id));
   }
   const bytes = await files.install(archive.snapshotId, 'application/xml', archive.sha256, archive.recipe);
-  await db.query(`INSERT INTO knowledge_xml_snapshots(id,workspace_id,series_id,snapshot_at,content_digest,sha256,bytes,counts,pins)
-    VALUES($1,$2,$3,$4,$5,$6,$7,$8,'[]')`, [archive.snapshotId, workspace, archive.seriesId, archive.asOf,
-    archive.recipe.prefixDigest, archive.sha256, bytes, JSON.stringify(archive.counts)]);
+  await publishing.xml.insertSnapshot(db, { id: archive.snapshotId, workspace_id: workspace, series_id: archive.seriesId,
+    snapshot_at: new Date(archive.asOf), content_digest: archive.recipe.prefixDigest, sha256: archive.sha256, bytes,
+    counts: archive.counts, pins: [] });
   await db.query('INSERT INTO knowledge_xml_backup_recipes(snapshot_id,prefix_digest,blobs) VALUES($1,$2,$3)',
     [archive.snapshotId, archive.recipe.prefixDigest, JSON.stringify(archive.recipe.blobs)]);
-  await db.query("UPDATE knowledge_xml_series SET head_id=$2 WHERE id=$1", [archive.seriesId, archive.snapshotId]);
+  await publishing.xml.setSnapshotHead(db, archive.seriesId, archive.snapshotId);
   await db.query(`INSERT INTO knowledge_xml_backup_jobs(id,workspace_id,series_id,requested_at,state,started_at,snapshot_id)
     VALUES($1,$2,$3,$4,'ready',$5,$6)`, [archive.backupId, workspace, archive.seriesId, archive.requestedAt, archive.asOf, archive.snapshotId]);
   return { identity, administratorId: input.administratorId };

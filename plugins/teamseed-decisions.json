@@ -1,0 +1,14 @@
+{
+  "id": "teamseed-decisions",
+  "sdk": 2,
+  "entry": "./../packages/governance/src/decisions-plugin.ts",
+  "requires": [
+    "teamseedPool",
+    "publishingDataAccess"
+  ],
+  "operations": [
+    "listDecisionDocumentOptions",
+    "listDecisions",
+    "getDecision"
+  ]
+}

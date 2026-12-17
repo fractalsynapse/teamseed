@@ -1,8 +1,9 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import type { Principal } from '../../access/src/principal.ts';
 import type { ChamberLabel } from '../../access/src/membership/chamber-labels.ts';
 import { membershipPage, type PageInput } from '../../access/src/membership/records.ts';
-import type { AmendmentConsent } from '../../contracts/src/voting-rules.ts';
-import { sitePath } from '../../contracts/src/site.ts';
+import type { AmendmentConsent } from './voting-rules.ts';
+import { sitePath } from '../../ui/src/site/routes.ts';
 import { readBooks, type BookSnapshot } from '../../knowledge/src/books.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
 import { canWriteProposal, type Executor } from './proposal-records.ts';
@@ -29,23 +30,23 @@ export function projectBallot(row: BallotRow, at: Date) {
     ...(row.terminal_state === 'cancelled' && row.cancelled_at ? { cancelledAt: row.cancelled_at.toISOString() } : {}) };
 }
 
-export async function ballotParticipationPresent(db: Executor, workspaceId: string, participantIds: string[]) {
+export async function ballotParticipationPresent(publishing: Pick<PublishingDataAccess, 'readProjection'>, db: Executor, workspaceId: string, participantIds: string[]) {
   // A receipt references the exact participation record. Return only category presence for the recovery reviewer.
   const { rows: [row] } = await db.query<{ present: boolean }>(`SELECT EXISTS (
     SELECT 1 FROM ballot_participation participation
     JOIN ballots ballot ON ballot.id = participation.ballot_id
-    JOIN governance_books book ON book.id = ballot.document_id
+    JOIN ${publishing.readProjection('document')} book ON book.id = ballot.document_id
     WHERE book.workspace_id = $1 AND participation.participant_id = ANY($2)
   ) AS present`, [workspaceId, participantIds]);
   return row.present;
 }
 
-export async function ballotById(db: Executor, actor: Principal, id: string, capability: string, at: Date, lock = false) {
+export async function ballotById(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, id: string, capability: string, at: Date, lock = false) {
   if (actor.kind !== 'human') throw unavailableRecord();
-  const { rows: [row] } = await db.query<BallotRow>(`SELECT b.* FROM ballots b JOIN governance_books document ON document.id = b.document_id
+  const { rows: [row] } = await db.query<BallotRow>(`SELECT b.* FROM ballots b JOIN ${publishing.readProjection('document')} document ON document.id = b.document_id
     WHERE b.id = $1 AND document.workspace_id = $2 ${lock ? 'FOR UPDATE OF b' : ''}`, [id, actor.workspaceId]);
   if (!row) throw unavailableRecord();
-  const snapshot = await readBooks(db, actor, at);
+  const snapshot = await readBooks(publishing, db, actor, at);
   const readable = readableBallotCandidate(snapshot, actor, row, capability);
   if (!readable) throw unavailableRecord();
   return { row, snapshot, ...readable };
@@ -59,8 +60,8 @@ export function readableBallotCandidate(snapshot: BookSnapshot, actor: Principal
   return { book, candidate };
 }
 
-export async function listBallots(db: Executor, actor: Principal, input: PageInput & { state?: BallotState }, at = new Date()) {
-  const snapshot = await readBooks(db, actor, at);
+export async function listBallots(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, input: PageInput & { state?: BallotState }, at = new Date()) {
+  const snapshot = await readBooks(publishing, db, actor, at);
   const documents = [...snapshot.books.values()].filter((book) => canWriteProposal(actor, book, 'ballots:read')).map(({ id }) => id);
   return membershipPage(db, actor, input, ['ballots', input.state ?? null, documents], async (after, limit) => {
     const { rows } = await db.query<BallotRow>(`WITH visible AS (

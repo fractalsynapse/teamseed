@@ -46,7 +46,7 @@ test('founder records exact admissions and a connected service reports eligibili
     await page.getByRole('link', { name: 'Verify founding account' }).click();
     await provider.signIntoProvider(page, operator);
     await expect(page.getByRole('heading', { name: 'Claim this installation' })).toBeVisible();
-    await page.getByLabel('Setup credential').fill(stack('exec', '-T', 'app', 'node', 'scripts/setup-credential.ts'));
+    await page.getByLabel('Setup credential').fill(stack('exec', '-T', 'app', 'npm', 'run', '--silent', 'setup:credential'));
     await page.getByRole('button', { name: 'Claim and continue' }).click();
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await expect(page.getByLabel('Cooperative name')).toBeVisible();

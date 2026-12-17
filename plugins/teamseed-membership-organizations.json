@@ -1,0 +1,12 @@
+{
+  "id": "teamseed-membership-organizations",
+  "sdk": 2,
+  "entry": "./../packages/access/src/membership/membership-organizations-plugin.ts",
+  "requires": [
+    "teamseedPool",
+    "publishingDataAccess"
+  ],
+  "operations": [
+    "createMembershipOrganization"
+  ]
+}

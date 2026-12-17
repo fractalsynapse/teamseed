@@ -61,9 +61,9 @@ async function chooseRobin(page) {
 }
 
 async function reviewAvery(page) {
-  await person(page, 'Avery Chen').getByRole('link', { name: 'Revoke representation' }).click();
-  await heading(page, 'Revoke Avery Chen’s representation?');
-  const input = page.getByLabel('Reason', { exact: true });
+  await person(page, 'Avery Chen').getByRole('link', { name: 'End representation' }).click();
+  await heading(page, 'End representation');
+  const input = page.getByLabel('Private reason', { exact: true });
   await input.fill(revokeReason);
   await input.blur();
 }
@@ -185,13 +185,18 @@ await withProfileNames(profileNames, async () => {
         await reviewAvery(page);
         const posted = page.waitForResponse(response => response.request().method() === 'POST' &&
           new URL(response.url()).pathname.endsWith('/' + averyRepresentationId + '/revoke'));
-        await page.getByRole('button', { name: 'Revoke representation', exact: true }).click();
+        await page.getByRole('button', { name: 'End representation', exact: true }).click();
         const response = await posted;
         expect(response.status(), response.ok() ? undefined : await response.text()).toBe(200);
         expect(response.request().postDataJSON().expectedRevision).toBe(1);
-        await heading(page, 'Supplier representation updated');
-        await expect(person(page, 'Avery Chen')).toContainText('Representation revoked');
-        await expect(person(page, 'Avery Chen').locator('time')).toHaveAttribute('datetime', /T/);
+        await heading(page, 'Representation ended');
+        const receipt = page.getByRole('status').filter({ hasText: 'Avery Chen' });
+        await expect(receipt).toBeVisible();
+        await expect(receipt.locator('time')).toHaveAttribute('datetime', /T/);
+        const record = await (await page.request.get('/api/v1/admin/memberships/' + supplierId)).json();
+        expect(record.state).toBe('active');
+        expect(record.reviewContext.people.find(person => person.representationId === averyRepresentationId))
+          .toMatchObject({ capacity: 'former_representative' });
       }},
       { ...step('source-sync-exception', 'mem_northline_supplier', supplier, async page => {
         await heading(page, 'Platfolio activity is delayed');

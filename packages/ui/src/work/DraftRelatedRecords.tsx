@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { expandPath } from '../../../contracts/src/path.ts';
+import { expandPath } from '@fractalsynapse/treeseed/web/paths';
 import type { BookEdition } from '../../../knowledge/src/projection.ts';
 import { NamedPicker } from './NamedPicker.tsx';
 

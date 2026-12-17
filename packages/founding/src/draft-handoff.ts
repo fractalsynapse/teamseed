@@ -1,8 +1,9 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import type { Principal } from '../../access/src/principal.ts';
-import { sitePath } from '../../contracts/src/site.ts';
-import { validateVotingRules, votingChamberKeys } from '../../contracts/src/voting-rules.ts';
+import { sitePath } from '../../ui/src/site/routes.ts';
+import { validateVotingRules, votingChamberKeys } from '../../governance/src/voting-rules.ts';
 import type { LocalConfig } from '../../runtime/src/local-config.ts';
 import { commitIntent, digestJson } from '../../runtime/src/idempotency.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
@@ -11,7 +12,6 @@ import type { FoundingProof } from './proof.ts';
 import { exactDraft, readDraftOwner } from './draft-history.ts';
 import { completeBook } from './book-records.ts';
 import { registryDigest } from './configuration-records.ts';
-import { prepareRedesign } from './setup-state.ts';
 import { applyClauseChanges, draftValidation, indexDraftSections } from './draft-sections.ts';
 import { checkFoundingRevision, founderActor, readFoundingRecord, requireClaim, type FoundingDb } from './records.ts';
 import type { DraftContent, DraftKind, FoundingGrantInput, Grant, Handoff, Snapshot, Suggestion, Suggestions } from './draft-model.ts';
@@ -31,7 +31,7 @@ async function audit(db: FoundingDb, workspace: string, event: string, actor: st
   await db.query('INSERT INTO founding_draft_events (workspace_id,event,actor_id,target_id) VALUES ($1,$2,$3,$4)', [workspace, event, actor, id]);
 }
 
-export function createDraftHandoff(pool: Pool, workspace: string, config: LocalConfig) {
+export function createDraftHandoff(publishing: Pick<PublishingDataAccess, 'commitIntent'>, pool: Pool, workspace: string, config: LocalConfig) {
   const agents = config.foundingDraftAgents.filter(agent => agent.enabled);
   const { issuer } = config;
   const intent = (proof: FoundingProof, operationId: string, idempotencyKey: string, targetId = workspace) =>
@@ -53,10 +53,10 @@ export function createDraftHandoff(pool: Pool, workspace: string, config: LocalC
   }
 
   function authorize(proof: FoundingProof, input: FoundingGrantInput, key: string) {
-    return commitIntent(pool, { ...intent(proof, 'createFoundingDraftGrant', key), normalizedInput: input }, {
+    return commitIntent(publishing, pool, { ...intent(proof, 'createFoundingDraftGrant', key), normalizedInput: input }, {
       async authorize(tx) { await requireClaim(tx, workspace, proof, { lock: true }); },
       async execute(tx) {
-        const record = await prepareRedesign(tx, workspace, await readFoundingRecord(tx, workspace), proof);
+        const record = await readFoundingRecord(tx, workspace);
         checkFoundingRevision(record, input.expectedRevision);
         const agent = agents.find(row => row.id === input.agentId);
         if (!agent) throw unavailableRecord();
@@ -87,7 +87,7 @@ export function createDraftHandoff(pool: Pool, workspace: string, config: LocalC
   }
 
   function revoke(proof: FoundingProof, grantId: string, key: string) {
-    return commitIntent(pool, { ...intent(proof, 'revokeFoundingDraftGrant', key, grantId), normalizedInput: {} }, {
+    return commitIntent(publishing, pool, { ...intent(proof, 'revokeFoundingDraftGrant', key, grantId), normalizedInput: {} }, {
       async authorize(tx) { await requireClaim(tx, workspace, proof, { lock: true }); },
       async execute(tx) {
         const changed = await tx.query(`UPDATE founding_draft_grants SET revoked_at=clock_timestamp() WHERE workspace_id=$1 AND id=$2 AND revoked_at IS NULL`,
@@ -112,7 +112,7 @@ export function createDraftHandoff(pool: Pool, workspace: string, config: LocalC
       if (!row || row.expired || row.revoked_at) throw unavailableRecord();
       return row;
     }
-    return commitIntent(pool, { workspaceId: workspace, actorId: actor.id, operationId: 'submitFoundingDraftSuggestion',
+    return commitIntent(publishing, pool, { workspaceId: workspace, actorId: actor.id, operationId: 'submitFoundingDraftSuggestion',
       targetId: grantId, idempotencyKey: key, normalizedInput: input }, {
       async authorize(tx) { await authorized(tx); },
       async execute(tx) {

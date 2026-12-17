@@ -1,13 +1,14 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import { canReadProposalReview, scopedCapability } from '../../access/src/authority.ts';
 import { selectRecordAuthority } from '../../access/src/agent-grants.ts';
 import { participantName } from '../../access/src/local-accounts.ts';
 import type { Principal } from '../../access/src/principal.ts';
-import { sitePath } from '../../contracts/src/site.ts';
+import { sitePath } from '../../ui/src/site/routes.ts';
 import { readBooks, type Book, type BookSnapshot, type Edition } from '../../knowledge/src/books.ts';
 import { projectEdition } from '../../knowledge/src/projection.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
 
-export type Executor = Parameters<typeof readBooks>[0];
+export type Executor = Parameters<typeof readBooks>[1];
 export type ProposalState = 'draft' | 'in_review' | 'deliberation' | 'voting' | 'decided';
 export type ProposalRow = {
   id: string; document_id: string; base_version_id: string | null; candidate_version_id: string; title: string;
@@ -71,12 +72,12 @@ export async function proposalById(db: Executor, workspace: string, id: string, 
   return row;
 }
 
-export async function readProposalContext(db: Executor, actor: Principal, id: string, now = new Date(), metadata = false) {
+export async function readProposalContext(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, id: string, now = new Date(), metadata = false) {
   const row = metadata
     ? (await db.query<ProposalRow>(`${selectReadableProposals} WHERE p.workspace_id = $1 AND p.id = $2`, [actor.workspaceId, id])).rows[0]
     : await proposalById(db, actor.workspaceId, id);
   if (!row) throw unavailableRecord();
-  const snapshot = await readBooks(db, actor, now);
+  const snapshot = await readBooks(publishing, db, actor, now);
   const book = snapshot.book(row.document_id);
   if (!canReadProposal(actor, book, row)) throw unavailableRecord();
   return { row, snapshot, book };
@@ -86,8 +87,8 @@ function comparisonFor(snapshot: BookSnapshot, book: Book, base: Edition | undef
   return { baseVersion: base ? projectEdition(snapshot, book, base) : null, candidateVersion: projectEdition(snapshot, book, candidate) };
 }
 
-export async function getProposal(db: Executor, actor: Principal, id: string, versionId?: string, now = new Date()) {
-  const { row, snapshot, book } = await readProposalContext(db, actor, id, now, true);
+export async function getProposal(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, id: string, versionId?: string, now = new Date()) {
+  const { row, snapshot, book } = await readProposalContext(publishing, db, actor, id, now, true);
   const active = !versionId || versionId === row.candidate_version_id;
   const candidate = snapshot.exact(book.id, active ? row.candidate_version_id : versionId);
   if (!candidate) throw unavailableRecord();

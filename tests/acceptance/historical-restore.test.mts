@@ -36,7 +36,7 @@ test(`Historical knowledge restores the exact graph and retained bytes in ${mode
     await page.goto('/setup');
     await page.getByRole('link', { name: 'Verify founding account' }).click();
     await provider.signIntoProvider(page, account);
-    await page.getByLabel('Setup credential').fill(foundingAuditStack('exec', '-T', 'app', 'node', 'scripts/setup-credential.ts'));
+    await page.getByLabel('Setup credential').fill(foundingAuditStack('exec', '-T', 'app', 'npm', 'run', '--silent', 'setup:credential'));
     await page.getByRole('button', { name: 'Claim and continue' }).click();
     await expect(page.getByRole('heading', { name: 'Start your cooperative' })).toBeVisible();
     await page.mouse.move(0, 0);
@@ -63,7 +63,7 @@ test(`Historical knowledge restores the exact graph and retained bytes in ${mode
     await upload(Buffer.from('<?xml version="1.0"?><knowledge xmlns="urn:teamseed:knowledge:1" version="1" profile="current_edition" snapshotId="sample" asOf="2026-12-13T15:30:00Z"><source>Riverbend Cooperative</source></knowledge>'), 422);
     await page.mouse.move(0, 0);
     if (mode === 'test_copy') await captureXml(page, 'setup-invalid', 'Verified founder', 'Current edition supplied to verified setup');
-    assert.equal(sql('SELECT count(*) FROM governance_books'), '0');
+    assert.equal(sql('SELECT count(*) FROM documents'), '0');
     if (mode === 'test_copy' && process.env.TEAMSEED_XML_VISUAL_OUT) {
       const expired = await upload(bytes, 201);
       await expect(page.getByRole('heading', { name: 'Review workspace restore' })).toBeVisible();

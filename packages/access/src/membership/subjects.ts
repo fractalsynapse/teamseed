@@ -1,4 +1,4 @@
-import { sitePath } from '../../../contracts/src/site.ts';
+import { sitePath } from '../../../ui/src/site/routes.ts';
 import { OperationProblem, unavailableRecord } from '../../../runtime/src/problem.ts';
 import { scopedCapability } from '../authority.ts';
 import type { Principal } from '../principal.ts';

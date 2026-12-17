@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { Pool } from 'pg';
-import { inTransaction } from '../../runtime/src/postgres.ts';
+import { inTransaction } from '@fractalsynapse/treeseed/postgres';
 
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
 type Intent = { state: string; verifier: string; nonce: string; destination: string; provider: string;

@@ -1,11 +1,13 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type { LocalConfig } from './local-config.ts';
 import { readPresentation, type PublicPresentation } from './presentation.ts';
+import type { PublicReaderMode, WorkspaceRecord } from '@fractalsynapse/treeseed/publishing/data-access';
 import { OperationProblem } from './problem.ts';
 
-export type PublicReaderMode = 'built_in' | 'external';
-export type InstallationWorkspace = { id: string; name: string; public_reader_mode: PublicReaderMode; revision: number };
+export type { PublicReaderMode };
+export type InstallationWorkspace = WorkspaceRecord;
 export type Installation = { workspaceId: string; retainedWorkspaceLayout: boolean; setupRequired: () => Promise<boolean> };
 type Executor = Pick<Pool, 'query'>;
 
@@ -20,14 +22,12 @@ export function normalizeOrganizationName(value: string) {
   return name && [...name].length <= 240 && !/[\r\n]/.test(name) ? name : null;
 }
 
-export async function readInstallationWorkspace(db: Executor): Promise<InstallationWorkspace | undefined> {
-  const { rows: [workspace] } = await db.query<InstallationWorkspace>(`SELECT w.* FROM installation_workspace i
-    JOIN workspaces w ON w.id = i.workspace_id`);
-  return workspace;
+export async function readInstallationWorkspace(publishing: Pick<PublishingDataAccess, 'workspaces'>, db: Executor): Promise<InstallationWorkspace | undefined> {
+  return publishing.workspaces.installedWorkspace(db);
 }
 
-export async function requireInstallationWorkspace(db: Executor) {
-  const workspace = await readInstallationWorkspace(db);
+export async function requireInstallationWorkspace(publishing: Pick<PublishingDataAccess, 'workspaces'>, db: Executor) {
+  const workspace = await readInstallationWorkspace(publishing, db);
   if (!workspace) throw new OperationProblem(503, 'unavailable', 'The installation workspace is unavailable.');
   return workspace;
 }
@@ -48,19 +48,17 @@ export function projectOrganization(workspace: InstallationWorkspace, config: Lo
 export type OrganizationSettings = ReturnType<typeof projectOrganization>;
 export type PublicWorkspaceProfile = OrganizationSettings['profile'];
 
-export async function readPublicProfile(db: Executor, config: LocalConfig): Promise<PublicWorkspaceProfile> {
-  const workspace = await requireInstallationWorkspace(db);
+export async function readPublicProfile(publishing: Pick<PublishingDataAccess, 'workspaces'>, db: Executor, config: LocalConfig): Promise<PublicWorkspaceProfile> {
+  const workspace = await requireInstallationWorkspace(publishing, db);
   return projectOrganization(workspace, config, await readPresentation(db, workspace.id, config)).profile;
 }
 
-export async function prepareInstallation(client: PoolClient, config: LocalConfig, initial?: { id: string; name: string; demo?: boolean }) {
-  let workspace = await readInstallationWorkspace(client);
+export async function prepareInstallation(publishing: Pick<PublishingDataAccess, 'workspaces'>, client: PoolClient, config: LocalConfig, initial?: { id: string; name: string; demo?: boolean }) {
+  let workspace = await readInstallationWorkspace(publishing, client);
   if (!workspace) {
     const id = initial?.id ?? `ws_${randomUUID()}`;
     const name = initial?.name ?? config.initialOrganizationName;
-    const { rows: [created] } = await client.query<InstallationWorkspace>(`INSERT INTO workspaces (id, name)
-      VALUES ($1, $2) RETURNING *`, [id, name]);
-    await client.query('INSERT INTO installation_workspace (workspace_id) VALUES ($1)', [id]);
+    const created = await publishing.workspaces.createInstallationWorkspace(client, id, name);
     await client.query('INSERT INTO installation_founding (workspace_id, state) VALUES ($1, $2)',
       [id, initial?.demo || config.preparedSandbox ? 'legacy' : 'unclaimed']);
     workspace = created;
@@ -70,8 +68,8 @@ export async function prepareInstallation(client: PoolClient, config: LocalConfi
   return workspace;
 }
 
-export async function loadInstallation(db: Executor, config: LocalConfig): Promise<Installation> {
-  const workspace = await requireInstallationWorkspace(db);
+export async function loadInstallation(publishing: Pick<PublishingDataAccess, 'workspaces'>, db: Executor, config: LocalConfig): Promise<Installation> {
+  const workspace = await requireInstallationWorkspace(publishing, db);
   if (workspace.public_reader_mode === 'external' && !config.externalReaderOrigin) {
     throw new Error('The saved reader mode requires a distinct external public reader origin.');
   }

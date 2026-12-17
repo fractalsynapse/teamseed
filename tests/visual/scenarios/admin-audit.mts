@@ -1,5 +1,5 @@
 import { chromium, expect } from '@playwright/test';
-import { sitePath } from '../../../packages/contracts/src/site.ts';
+import { sitePath } from '../../../packages/ui/src/site/routes.ts';
 import { withProfileNames } from '../profile-names.ts';
 import { session } from './governance-fixture.mts';
 import { paintWorkspaceAtReferenceWidths, verify } from './screen.mts';

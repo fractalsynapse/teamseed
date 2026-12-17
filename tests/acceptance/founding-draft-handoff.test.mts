@@ -63,7 +63,7 @@ test('founder uses private long-draft history, MCP clause suggestions and exact 
     await page.goto(origin + '/setup');
     await page.getByRole('link', { name: 'Verify founding account' }).click();
     await provider.signIntoProvider(page, operator);
-    await page.getByLabel('Setup credential').fill(stack('exec', '-T', 'app', 'node', 'scripts/setup-credential.ts'));
+    await page.getByLabel('Setup credential').fill(stack('exec', '-T', 'app', 'npm', 'run', '--silent', 'setup:credential'));
     await page.getByRole('button', { name: 'Claim and continue' }).click();
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await expect(page.getByLabel('Cooperative name')).toBeVisible();

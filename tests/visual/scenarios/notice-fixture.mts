@@ -73,7 +73,7 @@ export async function withNoticeFixtures(use) {
     const operator = await session(browser, 'operator');
     for (const book of [memberBook, reviewBook]) {
       cloneStrategy(sql, book, baseVersion(book));
-      sql(`UPDATE governance_editions SET content=jsonb_set(content,'{measureTargets}','[]') WHERE document_id='${book}';`);
+      sql(`UPDATE document_editions SET content=jsonb_set(content,'{measureTargets}','[]') WHERE document_id='${book}';`);
     }
     const draft = await proposalFixture(author, operator, { documentId: memberBook, title: 'Supplier onboarding' });
     expect(draft.version.number).toBe(4);
@@ -106,9 +106,9 @@ export async function withNoticeFixtures(use) {
         DELETE FROM ballots WHERE document_id='${memberBook}';
         DELETE FROM proposal_candidates WHERE document_id IN ('${reviewBook}','${memberBook}');
         DELETE FROM proposals WHERE document_id IN ('${reviewBook}','${memberBook}');
-        DELETE FROM governance_adoptions WHERE document_id IN ('${reviewBook}','${memberBook}');
-        DELETE FROM governance_editions WHERE document_id IN ('${reviewBook}','${memberBook}');
-        DELETE FROM governance_books WHERE id IN ('${reviewBook}','${memberBook}');
+        DELETE FROM effective_editions WHERE document_id IN ('${reviewBook}','${memberBook}');
+        DELETE FROM document_editions WHERE document_id IN ('${reviewBook}','${memberBook}');
+        DELETE FROM documents WHERE id IN ('${reviewBook}','${memberBook}');
       COMMIT;`);
       await client.close();
       await browser.close();

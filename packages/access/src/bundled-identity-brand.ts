@@ -1,3 +1,4 @@
+import { definePlugin } from '@fractalsynapse/treeseed/sdk';
 import type { Context } from 'cordis';
 import { requireInstallationWorkspace } from '../../runtime/src/installation.ts';
 import type { LocalConfig } from '../../runtime/src/local-config.ts';
@@ -5,14 +6,13 @@ import { pollTask } from '../../runtime/src/poll-task.ts';
 import { bundledKeycloakAdmin } from './bundled-keycloak-admin.ts';
 
 export const bundledIdentityBrand = {
-  inject: ['teamseedPool'],
   async apply(ctx: Context, config: LocalConfig) {
     const admin = bundledKeycloakAdmin(config);
     if (!admin) return;
     let lastName: string | undefined;
 
     const sync = async () => {
-      const { name } = await requireInstallationWorkspace(ctx.teamseedPool);
+      const { name } = await requireInstallationWorkspace(ctx.publishingDataAccess, ctx.teamseedPool);
       if (name === lastName) return;
       const realm = await admin();
       const current = await realm();
@@ -29,3 +29,9 @@ export const bundledIdentityBrand = {
     ctx.effect(() => pollTask(sync, () => console.error('The bundled identity profile could not be synchronized.'), 2_000));
   },
 };
+
+export default definePlugin({
+  mount(ctx) {
+    return bundledIdentityBrand.apply(ctx, ctx.teamseedConfig);
+  },
+});

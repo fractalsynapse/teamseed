@@ -1,4 +1,4 @@
-import type { ChamberRule, Threshold, VotingRules } from '../../../contracts/src/voting-rules.ts';
+import type { ChamberRule, Threshold, VotingRules } from '../../../governance/src/voting-rules.ts';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { BookEdition } from '../../../knowledge/src/projection.ts';
 import type { ChamberLabel } from '../../../access/src/membership/chamber-labels.ts';

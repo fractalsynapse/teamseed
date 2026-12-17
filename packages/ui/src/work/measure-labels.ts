@@ -1,4 +1,4 @@
-import type { ComparisonStatus } from '../../../contracts/src/measure-target.ts';
+import type { ComparisonStatus } from '../../../progress/src/measure-target.ts';
 
 export const comparisonStatusLabels: Record<ComparisonStatus, string> = {
   within_target: 'Within target',

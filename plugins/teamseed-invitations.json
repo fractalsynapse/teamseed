@@ -1,0 +1,20 @@
+{
+  "id": "teamseed-invitations",
+  "sdk": 2,
+  "entry": "./../packages/access/src/membership/invitations-plugin.ts",
+  "requires": [
+    "teamseedPool",
+    "publishingDataAccess"
+  ],
+  "operations": [
+    "listInvitationChambers",
+    "listInvitations",
+    "getInvitation",
+    "acceptInvitation",
+    "listManagedInvitations",
+    "listInvitationOrganizationOptions",
+    "createInvitation",
+    "revokeInvitation",
+    "retryInvitationAccountSetup"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "teamseed-representations",
+  "sdk": 2,
+  "entry": "./../packages/access/src/membership/representations-plugin.ts",
+  "requires": [
+    "teamseedPool",
+    "publishingDataAccess"
+  ],
+  "operations": [
+    "listRepresentativeOptions",
+    "listRepresentations",
+    "createRepresentation",
+    "revokeRepresentation"
+  ]
+}

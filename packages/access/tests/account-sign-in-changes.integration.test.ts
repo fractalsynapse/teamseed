@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { createPool } from '../../runtime/src/postgres.ts';
+import { createTestPool, sessionStorage } from '../../runtime/tests/selected-test-database.ts';
 import { createBrowserSessions, sessionCookie } from '../src/browser-sessions.ts';
 import type { Principal } from '../src/principal.ts';
 import { accountSignInChanges } from '../src/account-sign-in/changes.ts';
@@ -12,10 +12,10 @@ const skip = process.env.TEAMSEED_ISOLATED_ACCEPTANCE !== '1';
 const issuer = 'https://teamseed.example.invalid/realms/teamseed';
 
 test('direct writes and single-address proof preserve account ownership and retry safety', { skip }, async () => {
-  const pool = createPool();
+  const pool = await createTestPool();
   const identity = `credential_fixture_${randomUUID()}`;
   const participant = `credential_fixture_member_${randomUUID()}`;
-  const sessions = createBrowserSessions(pool);
+  const sessions = createBrowserSessions(pool, sessionStorage);
   let time = new Date();
   const advance = (seconds: number) => { time = new Date(time.getTime() + seconds * 1000); };
   const messages: { address: string; code?: string }[] = [];
@@ -23,7 +23,7 @@ test('direct writes and single-address proof preserve account ownership and retr
   let result: 'saved' | 'unconfirmed' = 'saved';
   let writes = 0;
   let deliver = true;
-  const changes = accountSignInChanges({ pool, issuer, now: () => time,
+  const changes = accountSignInChanges({ pool, storage: sessionStorage, issuer, now: () => time,
     async send(address, code) { messages.push({ address, code }); return Boolean(code) && deliver; },
     provider: async () => ({
       async read(subject) { assert.equal(subject, identity); return { details, snapshot: JSON.stringify(details) }; },
@@ -55,13 +55,13 @@ test('direct writes and single-address proof preserve account ownership and retr
     assert.equal((await changes.read(actor)).username, 'updated');
 
     const intentKey = randomUUID();
-    const intent = await beginAccountReauthentication(pool, issuer, actor, 'password', intentKey);
-    assert.deepEqual(await beginAccountReauthentication(pool, issuer, actor, 'password', intentKey), intent);
+    const intent = await beginAccountReauthentication(sessionStorage, pool, issuer, actor, 'password', intentKey);
+    assert.deepEqual(await beginAccountReauthentication(sessionStorage, pool, issuer, actor, 'password', intentKey), intent);
     const intentId = new URL(intent.nextPath, issuer).searchParams.get('reauthenticate')!;
     assert.equal(await consumeAccountReauthentication(pool, intentId, identity, 'another-session'), undefined);
     assert.equal(await consumeAccountReauthentication(pool, intentId, identity, actor.sessionDigest!), 'password');
     assert.equal(await consumeAccountReauthentication(pool, intentId, identity, actor.sessionDigest!), undefined);
-    const unused = await beginAccountReauthentication(pool, issuer, actor, 'email', randomUUID());
+    const unused = await beginAccountReauthentication(sessionStorage, pool, issuer, actor, 'email', randomUUID());
     const unusedId = new URL(unused.nextPath, issuer).searchParams.get('reauthenticate')!;
     await pool.query(`UPDATE account_reauthentication_intents SET expires_at = clock_timestamp() - interval '1 second' WHERE id = $1`, [unusedId]);
     assert.equal(await consumeAccountReauthentication(pool, unusedId, identity, actor.sessionDigest!), undefined);

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { createPool } from '../../runtime/src/postgres.ts';
+import { createTestPool, publishing } from '../../runtime/tests/selected-test-database.ts';
 import { supplierFixture } from '../../../tests/fixtures/supplier-onboarding.ts';
 import type { Principal } from '../src/principal.ts';
 import { acceptInvitation, createInvitation, getInvitation, revokeInvitation } from '../src/membership/invitations.ts';
@@ -15,7 +15,7 @@ const operator: Principal = { id: 'governance-operator', workspaceId: supplierFi
 const customer = { ...operator, id: 'customer-delegate', capabilities: ['account:read', 'account:write'] };
 
 test('a source activity authorization is specific to the holding and participant and a stale replay cannot restore it', { skip }, async () => {
-  const pool = createPool();
+  const pool = await createTestPool();
   const db = await pool.connect();
   const holding = 'mem_fixture_supplier';
   const actor = { ...customer, id: 'source-authorization-test' };
@@ -49,31 +49,31 @@ test('a source activity authorization is specific to the holding and participant
 });
 
 test('investor invitations are hidden from other participants and reject expiry and revocation', { skip }, async () => {
-  const pool = createPool();
+  const pool = await createTestPool();
   try {
     const now = new Date();
     const email = 'customer-delegate@example.invalid';
-    const old = await createInvitation(pool, operator, { email, class: 'investor' }, randomUUID(), new Date(now.getTime() - 9 * 86400_000));
+    const old = await createInvitation(publishing, pool, operator, { email, class: 'investor' }, randomUUID(), new Date(now.getTime() - 9 * 86400_000));
     await assert.rejects(getInvitation(pool, operator, old.id, now), { status: 404 });
     assert.equal((await getInvitation(pool, customer, old.id, now)).state, 'expired');
-    await assert.rejects(acceptInvitation(pool, customer, old.id, { expectedRevision: old.revision }, randomUUID(), now), { status: 409 });
-    const issue = await createInvitation(pool, operator, { email, class: 'investor' }, randomUUID(), now);
-    const duplicate = await createInvitation(pool, operator, { email, class: 'investor' }, randomUUID(), now);
+    await assert.rejects(acceptInvitation(publishing, pool, customer, old.id, { expectedRevision: old.revision }, randomUUID(), now), { status: 409 });
+    const issue = await createInvitation(publishing, pool, operator, { email, class: 'investor' }, randomUUID(), now);
+    const duplicate = await createInvitation(publishing, pool, operator, { email, class: 'investor' }, randomUUID(), now);
     assert.notEqual(issue.id, old.id);
     assert.equal(duplicate.id, issue.id);
     const key = randomUUID();
     const revision = { expectedRevision: issue.revision };
-    const revoked = await revokeInvitation(pool, operator, issue.id, revision, key, now);
+    const revoked = await revokeInvitation(publishing, pool, operator, issue.id, revision, key, now);
     assert.equal(revoked.state, 'revoked');
-    assert.deepEqual(await revokeInvitation(pool, operator, issue.id, revision, key, now), revoked);
-    await assert.rejects(acceptInvitation(pool, customer, revoked.id, { expectedRevision: revoked.revision }, randomUUID(), now), { status: 409 });
+    assert.deepEqual(await revokeInvitation(publishing, pool, operator, issue.id, revision, key, now), revoked);
+    await assert.rejects(acceptInvitation(publishing, pool, customer, revoked.id, { expectedRevision: revoked.revision }, randomUUID(), now), { status: 409 });
   } finally {
     await pool.end();
   }
 });
 
 test('organization membership is reported separately from verified representation and write scope', { skip }, async () => {
-  const pool = createPool();
+  const pool = await createTestPool();
   try {
     const { items: [holder] } = await listMemberships(pool, operator, { class: 'supplier' });
     assert.equal(holder.organizationId, 'org_fixture_supplier');
@@ -83,7 +83,7 @@ test('organization membership is reported separately from verified representatio
     assert.deepEqual((await listRepresentativeOptions(pool, operator, holder.id, {})).items, []);
     await assert.rejects(listRepresentativeOptions(pool, operator, holder.id, { participantId: person.participantId }), { status: 404 });
     assert.equal((await accountMemberships(pool, customer)).some((item) => item.id === holder.id), false);
-    await assert.rejects(createRepresentation(pool, operator, {
+    await assert.rejects(createRepresentation(publishing, pool, operator, {
       membershipId: holder.id, participantId: customer.id, reason: 'An unrelated person cannot represent this organization.',
     }, randomUUID()), { status: 409 });
   } finally {
@@ -92,7 +92,7 @@ test('organization membership is reported separately from verified representatio
 });
 
 test('the pending investor queue preserves exact ordering and binds its cursor to the filters', { skip }, async () => {
-  const pool = createPool();
+  const pool = await createTestPool();
   const db = await pool.connect();
   try {
     await db.query('BEGIN');
@@ -132,21 +132,21 @@ test('the pending investor queue preserves exact ordering and binds its cursor t
 });
 
 test('an accepted invitation cannot introduce an active holding after its chamber is archived', { skip }, async () => {
-  const pool = createPool();
+  const pool = await createTestPool();
   const authority = { ...operator, capabilities: [...operator.capabilities, 'authority:admin'] };
   try {
     const now = new Date();
-    const chamber = await createChamber(pool, authority, { name: `Archive admission ${randomUUID()}`,
+    const chamber = await createChamber(publishing, pool, authority, { name: `Archive admission ${randomUUID()}`,
       admissionMode: 'administrator_review' }, randomUUID(), now);
     const holding = `mem_${randomUUID()}`;
     await pool.query(`INSERT INTO memberships (id, workspace_id, participant_id, class, state, source, admission_mode, pending_since)
       VALUES ($1,$2,'investor-applicant',$3,'pending','teamseed_invitation','administrator_review',$4)`,
     [holding, operator.workspaceId, chamber.class, now]);
-    await updateChamber(pool, authority, chamber.id, { expectedRevision: chamber.revision, state: 'archived' }, randomUUID(), now);
+    await updateChamber(publishing, pool, authority, chamber.id, { expectedRevision: chamber.revision, state: 'archived' }, randomUUID(), now);
     const input = { expectedRevision: 1, reason: 'Review the previously accepted invitation.' };
-    await assert.rejects(decideMembership(pool, operator, holding, { ...input, decision: 'admit' }, randomUUID(), now),
+    await assert.rejects(decideMembership(publishing, pool, operator, holding, { ...input, decision: 'admit' }, randomUUID(), now),
       { status: 409, message: 'This chamber no longer accepts new members.' });
-    const outcome = await decideMembership(pool, operator, holding, { ...input, decision: 'decline' }, randomUUID(), now);
+    const outcome = await decideMembership(publishing, pool, operator, holding, { ...input, decision: 'decline' }, randomUUID(), now);
     assert.equal(outcome.state, 'declined');
   } finally {
     await pool.end();
@@ -154,7 +154,7 @@ test('an accepted invitation cannot introduce an active holding after its chambe
 });
 
 test('representative options require a visible person and verification from the membership source', { skip }, async () => {
-  const pool = createPool();
+  const pool = await createTestPool();
   const transaction = await pool.connect();
   const id = 'employee-author';
   try {
@@ -180,7 +180,7 @@ test('representative options require a visible person and verification from the 
 });
 
 test('Platfolio sync delays preserve the last verified organization snapshot and ignore stale attempts', { skip }, async () => {
-  const pool = createPool();
+  const pool = await createTestPool();
   const transaction = await pool.connect();
   try {
     await transaction.query('BEGIN');

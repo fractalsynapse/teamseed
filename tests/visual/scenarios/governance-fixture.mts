@@ -2,7 +2,7 @@ import { expect, type Browser, type Page } from '@playwright/test';
 import { signIn } from '../../acceptance/browser/sign-in.ts';
 import { sessionCommands } from '../../acceptance/browser/session-commands.ts';
 
-import type { MeasureTarget } from '../../../packages/contracts/src/measure-target.ts';
+import type { MeasureTarget } from '../../../packages/progress/src/measure-target.ts';
 
 export { sessionCommands };
 

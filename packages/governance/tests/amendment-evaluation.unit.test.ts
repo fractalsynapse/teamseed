@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { validateVotingRules, type ChamberRule, type VotingRules } from '../../contracts/src/voting-rules.ts';
+import { validateVotingRules, type ChamberRule, type VotingRules } from '../src/voting-rules.ts';
 import { evaluateSamples } from '../src/amendment-evaluation.ts';
 import { commencementAnniversary } from '../src/bylaw-caretaker.ts';
 

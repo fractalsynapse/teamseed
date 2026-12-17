@@ -1,5 +1,5 @@
 import type { Principal } from '../../access/src/principal.ts';
-import { sitePath } from '../../contracts/src/site.ts';
+import { sitePath } from '../../ui/src/site/routes.ts';
 import type { Book, Edition } from '../../knowledge/src/books.ts';
 import type { ReadDraftProposalHandoff } from '../../knowledge/src/draft-handoff.ts';
 import { canReadProposal, canWriteProposal, proposalReviewPath, selectProposals, type Executor, type ProposalRow } from './proposal-records.ts';

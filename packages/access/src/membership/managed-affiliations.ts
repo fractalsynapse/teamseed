@@ -1,3 +1,4 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import type { Pool, PoolClient } from 'pg';
 import { commitIntent } from '../../../runtime/src/idempotency.ts';
 import { OperationProblem, unavailableRecord } from '../../../runtime/src/problem.ts';
@@ -23,11 +24,11 @@ export async function recordManagedAffiliation(transaction: PoolClient, organiza
   [organization, participantId, evidence, verifier, at]);
 }
 
-export function recordOrganizationAffiliation(pool: Pool, actor: Principal, organizationId: string,
+export function recordOrganizationAffiliation(publishing: Pick<PublishingDataAccess, 'commitIntent'>, pool: Pool, actor: Principal, organizationId: string,
   input: { email: string; evidenceReference: string }, key: string, at = new Date()) {
   const email = input.email.trim().toLowerCase();
   const evidenceReference = requireReason(input.evidenceReference);
-  return commitIntent(pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'recordOrganizationAffiliation',
+  return commitIntent(publishing, pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'recordOrganizationAffiliation',
     targetId: organizationId, idempotencyKey: key, normalizedInput: { email, evidenceReference } }, {
     async authorize(transaction) {
       if (actor.kind !== 'human' || !scopedCapability(actor, 'membership:admin', null)) {

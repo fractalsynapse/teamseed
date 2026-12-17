@@ -1,0 +1,12 @@
+{
+  "id": "teamseed-teams",
+  "sdk": 2,
+  "entry": "./../packages/workspace/src/teams-plugin.ts",
+  "requires": [
+    "teamseedPool"
+  ],
+  "operations": [
+    "listTeams",
+    "getTeam"
+  ]
+}

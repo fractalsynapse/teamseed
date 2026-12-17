@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { verify } from './screen.mts';
-import { observationPath } from '../../../packages/contracts/src/observation-links.ts';
+import { observationPath } from '../../../packages/progress/src/observation-links.ts';
 import { sql } from '../db.mts';
 import { withProfileNames } from '../profile-names.ts';
 import { withReferenceTime } from '../reference-time.mts';

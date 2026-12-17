@@ -1,10 +1,11 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import { visualReferenceTime } from '../../runtime/src/visual-reference-time.ts';
-import { sitePath } from '../../contracts/src/site.ts';
+import { sitePath } from '../../ui/src/site/routes.ts';
 import { ballotParticipationPresent } from '../../governance/src/ballot-records.ts';
 import { commitIntent } from '../../runtime/src/idempotency.ts';
-import { inTransaction } from '../../runtime/src/postgres.ts';
+import { inTransaction } from '@fractalsynapse/treeseed/postgres';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
 import { participantName, verifiedSubject, type IdentityProof, type IdentityProvider } from './local-accounts.ts';
 import { checkRevision, conflict, invalid, lockHolder, membershipPage, requireReason, type Executor, type PageInput } from './membership/records.ts';
@@ -74,17 +75,17 @@ function stage(record: CaseRow, proofs: ProofRow[], now: Date): State {
   return proofs.length === 2 && proofs.every((proof) => isFresh(proof, now)) ? 'review_ready' : 'proof_required';
 }
 
-async function impactsFor(db: Executor, workspace: string, record: CaseRow): Promise<Impact[]> {
+async function impactsFor(publishing: Pick<PublishingDataAccess, 'readProjection'>, db: Executor, workspace: string, record: CaseRow): Promise<Impact[]> {
   if (record.disposition) return record.disposition.impacts;
   const participants = [record.participant_a, record.participant_b];
-  const ballots = await ballotParticipationPresent(db, workspace, participants);
+  const ballots = await ballotParticipationPresent(publishing, db, workspace, participants);
   const { rows: [presence] } = await db.query<{ memberships: boolean; grants: boolean; documents: boolean }>(`SELECT
     (EXISTS (SELECT 1 FROM memberships WHERE workspace_id = $1 AND participant_id = ANY($2)) OR
      EXISTS (SELECT 1 FROM membership_representations r JOIN memberships m ON m.id = r.membership_id
        WHERE m.workspace_id = $1 AND r.participant_id = ANY($2))) AS memberships,
     (EXISTS (SELECT 1 FROM authority_grants WHERE workspace_id = $1 AND participant_id = ANY($2)) OR
      EXISTS (SELECT 1 FROM agent_grants WHERE workspace_id = $1 AND sponsor_id = ANY($2))) AS grants,
-    EXISTS (SELECT 1 FROM governance_editions e JOIN governance_books b ON b.id = e.document_id
+    EXISTS (SELECT 1 FROM ${publishing.readProjection('edition')} e JOIN ${publishing.readProjection('document')} b ON b.id = e.document_id
       WHERE b.workspace_id = $1 AND e.author_id = ANY($2)) AS documents`, [workspace, participants]);
   const values = [presence.memberships, ballots, presence.grants, presence.documents];
   return recoveryKinds.map((kind, index) => ({ kind, state: values[index] ? 'present' : 'none' }));
@@ -140,7 +141,7 @@ async function projectProvenAccount(db: Executor, viewer: Principal, proof: Proo
   return { ...(displayName && { displayName }), holdings };
 }
 
-async function projectCase(db: Executor, workspace: string, record: CaseRow, now: Date, viewer?: Principal) {
+async function projectCase(publishing: Pick<PublishingDataAccess, 'readProjection'>, db: Executor, workspace: string, record: CaseRow, now: Date, viewer?: Principal) {
   const proofs = await proofsFor(db, record.id);
   const presented = await Promise.all(proofs.map(async (proof) => {
     const accountSummary = viewer && isFresh(proof, now) ? await projectProvenAccount(db, viewer, proof) : undefined;
@@ -148,33 +149,33 @@ async function projectCase(db: Executor, workspace: string, record: CaseRow, now
       verifiedAt: proof.verified_at?.toISOString() ?? null, expiresAt: proof.expires_at?.toISOString() ?? null,
       ...(accountSummary && { accountSummary }) };
   }));
-  return { id: record.id, state: stage(record, proofs, now), revision: record.revision, impacts: await impactsFor(db, workspace, record),
+  return { id: record.id, state: stage(record, proofs, now), revision: record.revision, impacts: await impactsFor(publishing, db, workspace, record),
     proofs: presented,
     disposition: record.disposition && { decision: record.disposition.decision, actorId: record.disposition.actorId,
       reason: record.disposition.reason, recordedAt: record.disposition.recordedAt },
     path: sitePath('admin-identity-recovery', { recoveryId: record.id }) };
 }
 
-export async function getIdentityRecovery(db: Executor, actor: Principal, id: string, now = recoveryTime()) {
+export async function getIdentityRecovery(publishing: Pick<PublishingDataAccess, 'readProjection'>, db: Executor, actor: Principal, id: string, now = recoveryTime()) {
   if (actor.kind !== 'human' || !scopedCapability(actor, 'identity:admin', null)) throw unavailableRecord();
-  return projectCase(db, actor.workspaceId, await caseById(db, actor.workspaceId, id), now, actor);
+  return projectCase(publishing, db, actor.workspaceId, await caseById(db, actor.workspaceId, id), now, actor);
 }
 
-export async function listIdentityRecoveries(db: Executor, actor: Principal, input: PageInput, now = recoveryTime()) {
+export async function listIdentityRecoveries(publishing: Pick<PublishingDataAccess, 'readProjection'>, db: Executor, actor: Principal, input: PageInput, now = recoveryTime()) {
   return membershipPage(db, actor, input, ['identity-recoveries'], async (after, limit) => {
     const { rows } = await db.query<CaseRow>(`SELECT * FROM identity_recovery_cases
       WHERE workspace_id = $1 AND id COLLATE "C" > $2 ORDER BY id COLLATE "C" LIMIT $3`, [actor.workspaceId, after, limit]);
-    return Promise.all(rows.map((record) => projectCase(db, actor.workspaceId, record, now)));
+    return Promise.all(rows.map((record) => projectCase(publishing, db, actor.workspaceId, record, now)));
   });
 }
 
 type Resolution = { expectedRevision: number; decision: Choice; reason: string; reviewedCategories: Kind[] };
 
-export async function resolveIdentityRecovery(pool: Pool, actor: Principal, id: string, input: Resolution, key: string, now = recoveryTime()) {
+export async function resolveIdentityRecovery(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection'>, pool: Pool, actor: Principal, id: string, input: Resolution, key: string, now = recoveryTime()) {
   const reviewed = [...input.reviewedCategories].sort();
   if (reviewed.length !== recoveryKinds.length || recoveryKinds.some((kind) => !reviewed.includes(kind))) throw invalid('Review every affected category.');
   const reason = requireReason(input.reason);
-  return commitIntent(pool, {
+  return commitIntent(publishing, pool, {
     workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'recordIdentityRecoveryDisposition', targetId: id, idempotencyKey: key,
     normalizedInput: { ...input, reviewedCategories: reviewed, reason },
   }, {
@@ -184,9 +185,9 @@ export async function resolveIdentityRecovery(pool: Pool, actor: Principal, id: 
       checkRevision(record.revision, input.expectedRevision);
       if (stage(record, await proofsFor(transaction, id, true), now) !== 'review_ready') throw conflict('Both recorded accounts need fresh provider proof.');
       const disposition: Disposition = { decision: input.decision, actorId: actor.id, reason, recordedAt: now.toISOString(),
-        reviewedCategories: reviewed, impacts: await impactsFor(transaction, actor.workspaceId, record) };
+        reviewedCategories: reviewed, impacts: await impactsFor(publishing, transaction, actor.workspaceId, record) };
       await transaction.query('UPDATE identity_recovery_cases SET disposition = $2, revision = revision + 1 WHERE id = $1', [id, JSON.stringify(disposition)]);
-      return projectCase(transaction, actor.workspaceId, { ...record, disposition, revision: record.revision + 1 }, now);
+      return projectCase(publishing, transaction, actor.workspaceId, { ...record, disposition, revision: record.revision + 1 }, now);
     },
   });
 }

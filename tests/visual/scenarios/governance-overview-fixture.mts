@@ -52,19 +52,18 @@ export function stageOverviewRecords({ proposals = false, ballotArchive = false,
   if (chambers) values.push(chamberValues);
   const fixture = `(VALUES ${values.join(',')}) AS fixture(id,title,type,edition,adopted,recorded,effective)`;
   sql(`BEGIN;
-    INSERT INTO governance_books (id,workspace_id,document_type,title,visibility)
+    INSERT INTO documents (id,workspace_id,document_type,title,visibility)
     SELECT '${overviewBallotDocument}',workspace_id,document_type,title,visibility
-    FROM governance_books WHERE id='doc_supplier_onboarding';
-    INSERT INTO governance_editions (id,document_id,number,author_id,created_at,content)
+    FROM documents WHERE id='doc_supplier_onboarding';
+    INSERT INTO document_editions (id,document_id,number,author_id,created_at,content)
     SELECT 'ver_overview_supplier_3','${overviewBallotDocument}',number,author_id,created_at,jsonb_set(content,'{measureTargets}','[]')
-    FROM governance_editions WHERE id='ver_supplier_onboarding_3';
-    INSERT INTO governance_adoptions
-    SELECT document_id,id,'baseline_overview_supplier',created_at
-    FROM governance_editions WHERE id='ver_overview_supplier_3';
-    INSERT INTO governance_books (id,workspace_id,document_type,title,visibility)
+    FROM document_editions WHERE id='ver_supplier_onboarding_3';
+    WITH fixture(document_id,version_id,decision_id,effective_at) AS (SELECT document_id,id,'baseline_overview_supplier',created_at
+    FROM document_editions WHERE id='ver_overview_supplier_3'), pinned AS (INSERT INTO effective_editions (document_id, version_id, effective_at) SELECT document_id::text, version_id::text, effective_at::timestamptz FROM fixture ON CONFLICT(version_id) DO NOTHING RETURNING version_id) INSERT INTO edition_effective_evidence (version_id, decision_id) SELECT pinned.version_id, fixture.decision_id::text FROM pinned JOIN fixture ON fixture.version_id=pinned.version_id WHERE fixture.decision_id IS NOT NULL ON CONFLICT(version_id) DO NOTHING;
+    INSERT INTO documents (id,workspace_id,document_type,title,visibility)
     SELECT 'doc_overview_'||fixture.id,source.workspace_id,fixture.type,fixture.title,'organization'
-    FROM ${fixture} CROSS JOIN governance_books source WHERE source.id='doc_supplier_onboarding';
-    INSERT INTO governance_editions (id,document_id,number,parent_version_id,author_id,created_at,content,participant_visible)
+    FROM ${fixture} CROSS JOIN documents source WHERE source.id='doc_supplier_onboarding';
+    INSERT INTO document_editions (id,document_id,number,parent_version_id,author_id,created_at,content,participant_visible)
     SELECT 'ver_overview_'||fixture.id||'_'||n,'doc_overview_'||fixture.id,n,
       CASE WHEN n>1 THEN 'ver_overview_'||fixture.id||'_'||(n-1) END,'employee-author',
       fixture.recorded::timestamptz-(fixture.edition-n+1)*interval '1 day',
@@ -73,7 +72,7 @@ export function stageOverviewRecords({ proposals = false, ballotArchive = false,
         'links',CASE WHEN fixture.type='strategy' THEN source.content->'links' ELSE '[]'::jsonb END,'measureTargets','[]'::jsonb),
       fixture.id<>'supplier_checklist'
     FROM ${fixture} CROSS JOIN LATERAL generate_series(1,fixture.edition) n
-    CROSS JOIN governance_editions source WHERE source.id='ver_supplier_onboarding_3'
+    CROSS JOIN document_editions source WHERE source.id='ver_supplier_onboarding_3'
     ORDER BY fixture.id,n;
     INSERT INTO proposals (id,workspace_id,document_id,base_version_id,candidate_version_id,title,rationale,state,created_by,created_at,ballot_id,decision_id)
     SELECT 'proposal_overview_'||fixture.id,book.workspace_id,book.id,
@@ -82,13 +81,12 @@ export function stageOverviewRecords({ proposals = false, ballotArchive = false,
       CASE WHEN fixture.adopted THEN 'decided' WHEN fixture.id='supplier_checklist' THEN 'draft' ELSE 'deliberation' END,
       'employee-author',fixture.recorded::timestamptz-interval '4 days',
       CASE WHEN fixture.adopted THEN 'ballot_overview_'||fixture.id END,CASE WHEN fixture.adopted THEN 'decision_overview_'||fixture.id END
-    FROM ${fixture} JOIN governance_books book ON book.id='doc_overview_'||fixture.id;
+    FROM ${fixture} JOIN documents book ON book.id='doc_overview_'||fixture.id;
     INSERT INTO proposal_candidates (proposal_id,document_id,version_id,rationale,revision,actor_id,saved_at,discussion_opened_at)
     SELECT id,document_id,candidate_version_id,rationale,revision,created_by,created_at,CASE WHEN state<>'draft' THEN created_at END
     FROM proposals WHERE id IN (${ids('proposal')});
-    INSERT INTO governance_adoptions (document_id,version_id,decision_id,effective_at)
-    SELECT document_id,base_version_id,'baseline_'||id,created_at-interval '1 day'
-    FROM proposals WHERE id IN (${ids('proposal')}) AND base_version_id IS NOT NULL;
+    WITH fixture(document_id,version_id,decision_id,effective_at) AS (SELECT document_id,base_version_id,'baseline_'||id,created_at-interval '1 day'
+    FROM proposals WHERE id IN (${ids('proposal')}) AND base_version_id IS NOT NULL), pinned AS (INSERT INTO effective_editions (document_id, version_id, effective_at) SELECT document_id::text, version_id::text, effective_at::timestamptz FROM fixture ON CONFLICT(version_id) DO NOTHING RETURNING version_id) INSERT INTO edition_effective_evidence (version_id, decision_id) SELECT pinned.version_id, fixture.decision_id::text FROM pinned JOIN fixture ON fixture.version_id=pinned.version_id WHERE fixture.decision_id IS NOT NULL ON CONFLICT(version_id) DO NOTHING;
     INSERT INTO ballots (id,document_id,proposal_id,candidate_version_id,policy_version_id,opens_at,closes_at,terminal_state,mode,created_at,created_by,decision_id)
     SELECT p.ballot_id,p.document_id,p.id,p.candidate_version_id,'ver_cooperative_voting_policy_1',
       p.created_at,fixture.recorded::timestamptz-interval '1 hour','finalized','binding',p.created_at,'governance-operator',p.decision_id
@@ -96,9 +94,8 @@ export function stageOverviewRecords({ proposals = false, ballotArchive = false,
     INSERT INTO governance_decisions (id,ballot_id,outcome,class_tallies,decided_at,decided_by,effective_at,adopted_version_id)
     SELECT p.decision_id,p.ballot_id,'adopted','[]',fixture.recorded::timestamptz,'governance-operator',fixture.effective::timestamptz,p.candidate_version_id
     FROM ${fixture} JOIN proposals p ON p.id='proposal_overview_'||fixture.id WHERE fixture.adopted;
-    INSERT INTO governance_adoptions
-    SELECT p.document_id,d.adopted_version_id,d.id,d.effective_at
-    FROM governance_decisions d JOIN proposals p ON p.decision_id=d.id WHERE d.id IN (${ids('decision')});
+    WITH fixture(document_id,version_id,decision_id,effective_at) AS (SELECT p.document_id,d.adopted_version_id,d.id,d.effective_at
+    FROM governance_decisions d JOIN proposals p ON p.decision_id=d.id WHERE d.id IN (${ids('decision')})), pinned AS (INSERT INTO effective_editions (document_id, version_id, effective_at) SELECT document_id::text, version_id::text, effective_at::timestamptz FROM fixture ON CONFLICT(version_id) DO NOTHING RETURNING version_id) INSERT INTO edition_effective_evidence (version_id, decision_id) SELECT pinned.version_id, fixture.decision_id::text FROM pinned JOIN fixture ON fixture.version_id=pinned.version_id WHERE fixture.decision_id IS NOT NULL ON CONFLICT(version_id) DO NOTHING;
     COMMIT;`);
 }
 
@@ -131,8 +128,8 @@ export function clearOverviewRecords() {
     DELETE FROM ballots WHERE document_id IN (${overviewDocuments});
     DELETE FROM proposal_candidates WHERE document_id IN (${overviewDocuments});
     DELETE FROM proposals WHERE document_id IN (${overviewDocuments});
-    DELETE FROM governance_adoptions WHERE document_id IN (${overviewDocuments});
-    DELETE FROM governance_editions WHERE document_id IN (${overviewDocuments});
-    DELETE FROM governance_books WHERE id IN (${overviewDocuments});
+    DELETE FROM effective_editions WHERE document_id IN (${overviewDocuments});
+    DELETE FROM document_editions WHERE document_id IN (${overviewDocuments});
+    DELETE FROM documents WHERE id IN (${overviewDocuments});
     COMMIT;`);
 }

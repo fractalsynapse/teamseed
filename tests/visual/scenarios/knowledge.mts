@@ -288,7 +288,7 @@ if(mode==='catalog'){
       expect(await readPack(page,before)).toContain('15 business days');
       await expect(page.getByRole('region',{name:'New edition available'})).toHaveCount(0);
     }));
-    sql(`UPDATE governance_adoptions SET effective_at='${cutoverEffectiveAt}' WHERE version_id='${cutoffNew}';`);
+    sql(`UPDATE effective_editions SET effective_at='${cutoverEffectiveAt}' WHERE version_id='${cutoffNew}';`);
     const current=await browserPack([cutoffBook], afterCutover);
     await variants('after-effective',
       snapshot('earlier-snapshot',before,cutoffOld,async(page)=>{
@@ -306,7 +306,7 @@ if(mode==='catalog'){
       expect(await readPack(page,withdrawn)).toContain('10 business days');
       expect((await page.request.get('/api/v1/public/records/'+publicationSlug)).status()).toBe(404);
     }));
-    sql(`UPDATE governance_books SET visibility='team',team_id='team_audit_hidden' WHERE id='${cutoffBook}';`);
+    sql(`UPDATE documents SET visibility='team',team_id='team_audit_hidden' WHERE id='${cutoffBook}';`);
     try{await variants('changed-access',item('snapshot-access-changed',async(page)=>{
       await heading(page,'This snapshot is unavailable');
       await expect(page.getByRole('link',{name:'Download Markdown',exact:true})).toHaveCount(0);
@@ -316,7 +316,7 @@ if(mode==='catalog'){
       await expect(page).toHaveURL((url) => url.pathname === path && url.searchParams.get('export') === 'new');
       await heading(page, 'Download snapshot');
     }}));}finally{
-      sql(`UPDATE governance_books SET visibility='organization',team_id=NULL WHERE id='${cutoffBook}';`);
+      sql(`UPDATE documents SET visibility='organization',team_id=NULL WHERE id='${cutoffBook}';`);
     }
   }finally{await browser.close();}
 }

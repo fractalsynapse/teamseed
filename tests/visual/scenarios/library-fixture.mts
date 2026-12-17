@@ -34,11 +34,11 @@ try {
       DELETE FROM publication_audit WHERE publication_id IN (SELECT id FROM publications WHERE slug='browser-cooperative-bylaws');
       DELETE FROM publications WHERE slug='browser-cooperative-bylaws';
       DELETE FROM publication_series WHERE slug='browser-cooperative-bylaws';
-      INSERT INTO governance_books (id,workspace_id,document_type,title,visibility)
-      SELECT '${book}',workspace_id,document_type,title,visibility FROM governance_books WHERE id='doc_supplier_onboarding' ON CONFLICT (id) DO NOTHING;
-      INSERT INTO governance_editions (id,document_id,number,parent_version_id,author_id,created_at,content)
-      SELECT '${v3}','${book}',3,NULL,author_id,created_at,content FROM governance_editions WHERE id='ver_supplier_onboarding_3' ON CONFLICT (id) DO NOTHING;
-      INSERT INTO governance_adoptions VALUES ('${book}','${v3}','decision_library_check_3',now()-interval '1 day') ON CONFLICT (version_id) DO NOTHING;
+      INSERT INTO documents (id,workspace_id,document_type,title,visibility)
+      SELECT '${book}',workspace_id,document_type,title,visibility FROM documents WHERE id='doc_supplier_onboarding' ON CONFLICT (id) DO NOTHING;
+      INSERT INTO document_editions (id,document_id,number,parent_version_id,author_id,created_at,content)
+      SELECT '${v3}','${book}',3,NULL,author_id,created_at,content FROM document_editions WHERE id='ver_supplier_onboarding_3' ON CONFLICT (id) DO NOTHING;
+      WITH fixture(document_id,version_id,decision_id,effective_at) AS (VALUES ('${book}','${v3}','decision_library_check_3',now()-interval '1 day')), pinned AS (INSERT INTO effective_editions (document_id, version_id, effective_at) SELECT document_id::text, version_id::text, effective_at::timestamptz FROM fixture ON CONFLICT(version_id) DO NOTHING RETURNING version_id) INSERT INTO edition_effective_evidence (version_id, decision_id) SELECT pinned.version_id, fixture.decision_id::text FROM pinned JOIN fixture ON fixture.version_id=pinned.version_id WHERE fixture.decision_id IS NOT NULL ON CONFLICT(version_id) DO NOTHING;
       COMMIT;`);
     await publish('doc_fractal_synapse_bylaws','ver_fractal_synapse_bylaws_1','bylaws');
     await publish('doc_supplier_participation','ver_supplier_participation_1','supplier-participation-public-check');
@@ -49,10 +49,10 @@ try {
       ('bylaws','supplier-participation-public-check','supplier-goal-public-check','guided-self-hosted-deployment','${slug}');`);
   } else if(phase==='withdraw') {
     fixture(`BEGIN;
-      INSERT INTO governance_editions (id,document_id,number,parent_version_id,author_id,created_at,content)
+      INSERT INTO document_editions (id,document_id,number,parent_version_id,author_id,created_at,content)
       SELECT '${v4}','${book}',4,'${v3}',author_id,now(),jsonb_set(jsonb_set(content,'{bodyMarkdown}',to_jsonb(replace(content->>'bodyMarkdown','15 business days','10 business days'))),'{measureTargets,0,target}','"10"')
-      FROM governance_editions WHERE id='${v3}' ON CONFLICT (id) DO NOTHING;
-      INSERT INTO governance_adoptions VALUES ('${book}','${v4}','decision_library_check_4',now()-interval '1 minute') ON CONFLICT (version_id) DO NOTHING;
+      FROM document_editions WHERE id='${v3}' ON CONFLICT (id) DO NOTHING;
+      WITH fixture(document_id,version_id,decision_id,effective_at) AS (VALUES ('${book}','${v4}','decision_library_check_4',now()-interval '1 minute')), pinned AS (INSERT INTO effective_editions (document_id, version_id, effective_at) SELECT document_id::text, version_id::text, effective_at::timestamptz FROM fixture ON CONFLICT(version_id) DO NOTHING RETURNING version_id) INSERT INTO edition_effective_evidence (version_id, decision_id) SELECT pinned.version_id, fixture.decision_id::text FROM pinned JOIN fixture ON fixture.version_id=pinned.version_id WHERE fixture.decision_id IS NOT NULL ON CONFLICT(version_id) DO NOTHING;
       COMMIT;`);
     await publish(book,v4,slug);
     const response=await page.request.get('/api/v1/public/knowledge-export?shelves=strategies');
@@ -77,9 +77,9 @@ try {
       DELETE FROM publication_previews WHERE preview->'source'->>'documentId'='${book}';
       DELETE FROM notice_reads WHERE event_id IN (SELECT id FROM work_events WHERE document_id='${book}');
       DELETE FROM work_events WHERE document_id='${book}';
-      DELETE FROM governance_adoptions WHERE document_id='${book}';
-      DELETE FROM governance_editions WHERE document_id='${book}';
-      DELETE FROM governance_books WHERE id='${book}';
+      DELETE FROM effective_editions WHERE document_id='${book}';
+      DELETE FROM document_editions WHERE document_id='${book}';
+      DELETE FROM documents WHERE id='${book}';
       COMMIT;`);
   } else throw new Error(`Unsupported fixture phase ${phase}`);
   console.log(`Public library fixture: ${phase}`);

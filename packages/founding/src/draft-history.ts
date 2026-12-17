@@ -1,16 +1,15 @@
 import { randomUUID } from 'node:crypto';
-import { sitePath } from '../../contracts/src/site.ts';
+import { sitePath } from '../../ui/src/site/routes.ts';
 import { listCursor } from '../../knowledge/src/cursors.ts';
 import { digestJson } from '../../runtime/src/idempotency.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
-import type { VotingRules } from '../../contracts/src/voting-rules.ts';
-import { draftKinds, type DraftEdit, type DraftKind, type DraftSummary, type FoundingDocument, type Ratifications, type Snapshot, type Suggestion } from './draft-model.ts';
-import type { FoundingDraft, FoundingRecord, RatifiedDocument, SaveSetupInput } from './model.ts';
+import type { VotingRules } from '../../governance/src/voting-rules.ts';
+import { type DraftEdit, type DraftKind, type DraftSummary, type FoundingDocument, type Ratifications, type Snapshot, type Suggestion } from './draft-model.ts';
+import type { FoundingRecord, RatifiedDocument, SaveSetupInput } from './model.ts';
 import { draftValidation, indexDraftSections } from './draft-sections.ts';
 import { requireClaim, type FoundingDb } from './records.ts';
 import type { FoundingProof } from './proof.ts';
 import type { Pool } from 'pg';
-import { inTransaction } from '../../runtime/src/postgres.ts';
 import { asBook } from './book-records.ts';
 import type { BookSection } from './redesign-model.ts';
 
@@ -45,13 +44,10 @@ export function documentText(document: FoundingDocument): FoundingDocument {
 }
 
 export async function readDraftOwner(pool: Pool, workspace: string, proof: FoundingProof | null, completedParticipant?: string | null) {
-  const options = { allowCompleted: completedParticipant !== undefined, completedParticipant: completedParticipant ?? undefined };
-  const record = await requireClaim(pool, workspace, proof, options);
-  if (proof && record.state === 'claimed' && draftKinds.some(kind => wording(record.draft, kind) && !record.document_drafts[kind])) {
-    return inTransaction(pool, async tx => migrateLegacyDraft(tx, workspace,
-      await requireClaim(tx, workspace, proof, { ...options, lock: true }), proof.display_name));
-  }
-  return record;
+  return requireClaim(pool, workspace, proof, {
+    allowCompleted: completedParticipant !== undefined,
+    completedParticipant: completedParticipant ?? undefined,
+  });
 }
 
 async function saveSnapshot(db: FoundingDb, workspace: string, kind: DraftKind, content: FoundingDocument, rules: VotingRules | undefined,
@@ -81,53 +77,29 @@ async function saveSnapshot(db: FoundingDb, workspace: string, kind: DraftKind, 
   return id;
 }
 
-const wording = (draft: FoundingRecord['draft'], kind: DraftKind) => kind === 'bylaws' ? draft.bylaws : draft.policy?.document;
-type LegacyDocument = FoundingDocument & { ratifiedOn?: string; ratificationReference?: string };
-
-export async function migrateLegacyDraft(db: FoundingDb, workspace: string, record: FoundingRecord, author: string) {
-  if (record.state !== 'claimed' || !draftKinds.some(kind => wording(record.draft, kind) && !record.document_drafts[kind])) return record;
-  const input = { draft: record.draft, expectedRevision: record.revision };
-  const next = await saveDocumentDrafts(db, workspace, record, input, author);
-  for (const kind of draftKinds) {
-    const legacy = wording(record.draft, kind) as LegacyDocument | undefined;
-    const id = next.documentDrafts[kind];
-    if (id && legacy?.ratifiedOn && legacy.ratificationReference) {
-      next.ratifications[kind] = { draftId: id, ratifiedOn: legacy.ratifiedOn, ratificationReference: legacy.ratificationReference };
-    }
-  }
-  const draft = record.draft;
-  const { rows: [updated] } = await db.query<FoundingRecord>(`UPDATE installation_founding
-    SET draft=$2, document_drafts=$3, ratifications=$4 WHERE workspace_id=$1 RETURNING *`,
-  [workspace, draft, next.documentDrafts, next.ratifications]);
-  return updated;
-}
-
 export async function saveDocumentDrafts(db: FoundingDb, workspace: string, record: FoundingRecord,
-  input: Omit<SaveSetupInput, 'draft'> & { draft: FoundingRecord['draft'] }, author: string) {
+  input: SaveSetupInput, author: string) {
   const documentDrafts = { ...record.document_drafts };
   const ratifications: Ratifications = { ...record.ratifications };
-  for (const kind of draftKinds) {
-    if (record.redesigned && kind === 'voting_policy') continue;
-    const baseId = record.document_drafts[kind];
-    const content = wording(input.draft, kind);
-    const edit = input.documentEdits?.[kind];
-    if (!content && (baseId || edit)) throw draftValidation('Keep each saved founding document in the setup draft.');
-    if (content) {
-      const previous = baseId ? await exactDraft(db, workspace, kind, baseId) : undefined;
-      const text = 'summary' in content ? documentText(content) : { title: content.title, bodyMarkdown: content.bodyMarkdown,
-        summary: previous?.document.summary ?? 'Governing bylaws of the cooperative.' };
-      documentDrafts[kind] = await saveSnapshot(db, workspace, kind, text,
-        kind === 'voting_policy' ? input.draft.policy?.rules : undefined, previous, edit, author, 'sections' in content ? content.sections : undefined);
+  const kind = 'bylaws';
+  const baseId = record.document_drafts[kind];
+  const content = input.draft.bylaws;
+  const edit = input.documentEdits?.[kind];
+  if (!content && (baseId || edit)) throw draftValidation('Keep each saved founding document in the setup draft.');
+  if (content) {
+    const previous = baseId ? await exactDraft(db, workspace, kind, baseId) : undefined;
+    const text = { title: content.title, bodyMarkdown: content.bodyMarkdown,
+      summary: previous?.document.summary ?? 'Governing bylaws of the cooperative.' };
+    documentDrafts[kind] = await saveSnapshot(db, workspace, kind, text, undefined, previous, edit, author, content.sections);
+  }
+  if (documentDrafts[kind] !== baseId) delete ratifications[kind];
+  const supplied = input.ratifications?.[kind];
+  if (supplied === null) delete ratifications[kind];
+  if (supplied) {
+    if (supplied.draftId !== documentDrafts[kind] || baseId !== documentDrafts[kind] || !supplied.ratificationReference.trim()) {
+      throw draftValidation('Record ratification evidence against the exact saved draft.');
     }
-    if (documentDrafts[kind] !== baseId) delete ratifications[kind];
-    const supplied = input.ratifications?.[kind];
-    if (supplied === null) delete ratifications[kind];
-    if (supplied) {
-      if (supplied.draftId !== documentDrafts[kind] || baseId !== documentDrafts[kind] || !supplied.ratificationReference.trim()) {
-        throw draftValidation('Record ratification evidence against the exact saved draft.');
-      }
-      ratifications[kind] = supplied;
-    }
+    ratifications[kind] = supplied;
   }
   return { documentDrafts, ratifications };
 }

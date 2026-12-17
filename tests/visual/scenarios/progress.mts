@@ -3,7 +3,7 @@ import { verify } from './screen.mts';
 import { withProfileNames } from '../profile-names.ts';
 import { withReferenceTime } from '../reference-time.mts';
 import { progressOverviewTime, progressProfiles, stageProgressOverview } from './progress-reporting-fixture.mts';
-import { observationPath } from '../../../packages/contracts/src/observation-links.ts';
+import { observationPath } from '../../../packages/progress/src/observation-links.ts';
 
 const path = '/work/progress';
 const updates = page => page.getByRole('region', { name: 'Latest updates' });

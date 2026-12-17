@@ -1,8 +1,9 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import type { Pool } from 'pg';
 import type { Principal } from '../../access/src/principal.ts';
 import { scopedCapability } from '../../access/src/authority.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
-import { sitePath } from '../../contracts/src/site.ts';
+import { sitePath } from '../../ui/src/site/routes.ts';
 import { readBooks, type Book, type BookSnapshot, type DocumentType, type Edition } from './books.ts';
 import { listCursor, type PagePosition } from './cursors.ts';
 import { authoredParent, projectBook, projectEditionSummary } from './projection.ts';
@@ -73,8 +74,8 @@ export async function pageResults<T extends PagePosition>(pool: Pool, principal:
   return { items, nextCursor: last && orderedBooks.length > limit ? cursor.encode({ id: last.id, title: last.title }) : null };
 }
 
-export async function pageBooks(pool: Pool, principal: Principal, query: BookQuery, now: Date) {
-  const snapshot = await readBooks(pool, principal, now);
+export async function pageBooks(publishing: Pick<PublishingDataAccess, 'versions'>, pool: Pool, principal: Principal, query: BookQuery, now: Date) {
+  const snapshot = await readBooks(publishing, pool, principal, now);
   const current = !query.edition || query.edition === 'effective';
   const books = Array.from(selectBooks(snapshot, principal, query), ({ book, selected }) => {
     const projection = projectBook(snapshot, book, selected, current ? 'current' : 'exact');

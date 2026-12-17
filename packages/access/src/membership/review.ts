@@ -1,4 +1,5 @@
-import { sitePath } from '../../../contracts/src/site.ts';
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
+import { sitePath } from '../../../ui/src/site/routes.ts';
 import { openBallotsForHolding } from '../../../governance/src/ballot-impact.ts';
 import { readAuthorizedDecision } from '../../../governance/src/decision-records.ts';
 import { OperationProblem, unavailableRecord } from '../../../runtime/src/problem.ts';
@@ -53,7 +54,7 @@ async function relatedOrganizationHoldings(db: Executor, actor: Principal, holdi
   return rows.map(({ id, class: chamber, state }) => ({ membershipId: id, class: chamber, state, path: sitePath('admin-member', { membershipId: id }) }));
 }
 
-async function sourceAdmissionDecision(db: Executor, actor: Principal, holding: MembershipRow, at: Date) {
+async function sourceAdmissionDecision(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, holding: MembershipRow, at: Date) {
   if (holding.source === 'teamseed_invitation') {
     const evidence = await currentAdmissionEvidence(db, holding.id, at);
     const { rows: [direct] } = evidence ? { rows: [] } : await db.query<{ decision_id: string }>(
@@ -62,7 +63,7 @@ async function sourceAdmissionDecision(db: Executor, actor: Principal, holding: 
     const decisionId = evidence?.decision_id ?? direct?.decision_id;
     if (!decisionId) return undefined;
     try {
-      const row = await verifyEffectiveAdmissionDecision(db, actor, decisionId, at);
+      const row = await verifyEffectiveAdmissionDecision(publishing, db, actor, decisionId, at);
       return { path: sitePath('decision', { decisionId: row.id }), recordedAt: row.decided_at.toISOString(),
         authorizedOutcome: evidence?.authorized_outcome ?? 'admit' as const };
     } catch (error) {
@@ -76,7 +77,7 @@ async function sourceAdmissionDecision(db: Executor, actor: Principal, holding: 
   [holding.id, at]);
   if (!evidence) return undefined;
   try {
-    const { row } = await readAuthorizedDecision(db, actor, evidence.decision_id, at);
+    const { row } = await readAuthorizedDecision(publishing, db, actor, evidence.decision_id, at);
     if (row.mode !== 'binding' || row.decided_at > evidence.verified_at) return undefined;
     return { path: sitePath('decision', { decisionId: row.id }), recordedAt: row.decided_at.toISOString() };
   } catch (error) {
@@ -85,9 +86,9 @@ async function sourceAdmissionDecision(db: Executor, actor: Principal, holding: 
   }
 }
 
-async function recordedMembershipEvidence(db: Executor, actor: Principal, id: string, at: Date) {
+async function recordedMembershipEvidence(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, id: string, at: Date) {
   const { rows } = await db.query<{ mode: 'authorized_review' | 'binding_decision' | 'founding_decision' | null;
-    basis: EndMembershipEvidence['basis'] | null; recorded_at: Date; admission_bylaw: Parameters<typeof visibleAdmissionBylaw>[2];
+    basis: EndMembershipEvidence['basis'] | null; recorded_at: Date; admission_bylaw: Parameters<typeof visibleAdmissionBylaw>[3];
     actor_id: string; display_name: string | null; authority_label: string | null }>(
     `SELECT d.direct_admission_evidence #>> '{authorization,mode}' AS mode, d.end_membership_evidence->>'basis' AS basis,
       d.recorded_at, d.admission_bylaw, d.actor_id, p.display_name, d.direct_admission_evidence->>'authorityLabel' AS authority_label
@@ -96,7 +97,7 @@ async function recordedMembershipEvidence(db: Executor, actor: Principal, id: st
       ORDER BY d.revision DESC`, [id, actor.workspaceId]);
   const admission = rows.find(row => row.mode);
   const endedMembershipBasis = rows.find(row => row.basis)?.basis;
-  const bylaw = await visibleAdmissionBylaw(db, actor, admission?.admission_bylaw, at);
+  const bylaw = await visibleAdmissionBylaw(publishing, db, actor, admission?.admission_bylaw, at);
   const recordedBy = admission && (admission.display_name ?? participantName(admission.actor_id));
   const authorityLabel = admission?.authority_label;
   return { ...(admission?.mode && { directAdmissionAuthority: { mode: admission.mode, recordedAt: admission.recorded_at.toISOString(),
@@ -104,17 +105,17 @@ async function recordedMembershipEvidence(db: Executor, actor: Principal, id: st
     ...(endedMembershipBasis && { endedMembershipBasis }) };
 }
 
-export async function getMembershipReview(db: Executor, actor: Principal, membershipId: string, at: Date) {
+export async function getMembershipReview(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, membershipId: string, at: Date) {
   if (actor.kind !== 'human' || !scopedCapability(actor, 'membership:admin', null)) throw unavailableRecord();
   const holding = await membershipById(db, actor.workspaceId, membershipId);
   const membership = projectMembership(holding);
   const [people, relatedHoldings, openBallotImpact, sourceDecision, admissionBylaw, recordedEvidence] = await Promise.all([
     holding.organization_id ? organizationPeople(db, holding, at) : undefined,
     holding.organization_id ? relatedOrganizationHoldings(db, actor, holding, at) : undefined,
-    openBallotsForHolding(db, actor, holding.id, at),
-    sourceAdmissionDecision(db, actor, holding, at),
-    visibleAdmissionBylaw(db, actor, holding.admission_bylaw ?? undefined, at),
-    recordedMembershipEvidence(db, actor, membershipId, at),
+    openBallotsForHolding(publishing, db, actor, holding.id, at),
+    sourceAdmissionDecision(publishing, db, actor, holding, at),
+    visibleAdmissionBylaw(publishing, db, actor, holding.admission_bylaw ?? undefined, at),
+    recordedMembershipEvidence(publishing, db, actor, membershipId, at),
   ]);
   return { ...membership, ...(holding.holder_name && { holderDisplayName: holding.holder_name }),
     reviewContext: { ...recordedEvidence, ...(admissionBylaw && { admissionBylaw }), ...(people && { people }), ...(relatedHoldings && { relatedHoldings }), openBallotImpact,

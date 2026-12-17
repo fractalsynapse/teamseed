@@ -1,0 +1,16 @@
+{
+  "id": "teamseed-membership-subjects",
+  "sdk": 2,
+  "entry": "./../packages/access/src/membership/membership-subjects-plugin.ts",
+  "requires": [
+    "teamseedPool",
+    "teamseedConfig",
+    "publishingDataAccess"
+  ],
+  "operations": [
+    "listMembershipSubjects",
+    "getMembershipSubject",
+    "listDirectAdmissionOptions",
+    "recordDirectMembershipAdmission"
+  ]
+}

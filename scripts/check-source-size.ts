@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const roots = ['apps', 'packages', 'scripts', 'tests', 'config', 'docs'];
+const roots = ['packages', 'plugins', 'scripts', 'tests', 'config', 'docs'];
 const javascript = /\.(?:[cm]?js|jsx)$/;
 const source = /\.(?:[cm]?[jt]sx?|astro|css)$/;
 const themeOutput = fileURLToPath(new URL('../config/keycloak/themes/teamseed/login/resources/js/', import.meta.url));
@@ -23,7 +23,7 @@ for (const root of roots) {
       console.error(`${path} must be authored in TypeScript.`);
     }
     const content = readFileSync(path, 'utf8');
-    if (root === 'apps' && file.name.endsWith('.astro') && /<style(?:\s|>)/i.test(content)) {
+    if (path.includes('/src/site/pages/') && file.name.endsWith('.astro') && /<style(?:\s|>)/i.test(content)) {
       violations++;
       console.error(`${path} embeds page CSS. Import the shared UI stylesheet instead.`);
     }

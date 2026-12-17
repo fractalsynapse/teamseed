@@ -1,10 +1,11 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import type { Principal } from '../../access/src/principal.ts';
 import { selectRecordAuthority } from '../../access/src/agent-grants.ts';
 import { accountMemberships } from '../../access/src/membership/memberships.ts';
 import { withChamberLabels, type ChamberLabel } from '../../access/src/membership/chamber-labels.ts';
 import { membershipPage, type PageInput } from '../../access/src/membership/records.ts';
-import { sitePath } from '../../contracts/src/site.ts';
-import type { AmendmentConsent, VotingRules } from '../../contracts/src/voting-rules.ts';
+import { sitePath } from '../../ui/src/site/routes.ts';
+import type { AmendmentConsent, VotingRules } from './voting-rules.ts';
 import { documentChoice, namedChoices, type ChoiceQuery } from '../../access/src/named-choices.ts';
 import { bookTitle, readBooks, type Book } from '../../knowledge/src/books.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
@@ -21,9 +22,9 @@ export type DecisionRow = {
   bylaw_approval_evidence: { reference: string; confirmedAt: string; confirmedBy: string } | null;
 };
 
-const selectDecision = `SELECT d.*, b.proposal_id, b.document_id, b.candidate_version_id, b.policy_version_id, b.mode, b.chamber_labels, b.amendment_consent,
+const selectDecision = (publishing: Pick<PublishingDataAccess, 'readProjection'>, db: Executor) => `SELECT d.*, b.proposal_id, b.document_id, b.candidate_version_id, b.policy_version_id, b.mode, b.chamber_labels, b.amendment_consent,
   rule.content -> 'votingRules' ->> 'tallyVisibility' AS tally_visibility
-  FROM governance_decisions d JOIN ballots b ON b.id = d.ballot_id JOIN governance_editions rule ON rule.id = b.policy_version_id`;
+  FROM governance_decisions d JOIN ballots b ON b.id = d.ballot_id JOIN ${publishing.readProjection('edition')} rule ON rule.id = b.policy_version_id`;
 
 function authorized(actor: Principal, book: Book) {
   return canWriteProposal(actor, book, 'decisions:read') && (actor.kind === 'human'
@@ -45,12 +46,12 @@ async function projectDecision(db: Executor, actor: Principal, book: Book, row: 
     path: sitePath('decision', { decisionId: row.id }), citationUri: `teamseed://decisions/${row.id}` };
 }
 
-export async function listDecisions(db: Executor, actor: Principal, input: PageInput & { documentId?: string }, at = new Date()) {
-  const snapshot = await readBooks(db, actor, at);
+export async function listDecisions(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, input: PageInput & { documentId?: string }, at = new Date()) {
+  const snapshot = await readBooks(publishing, db, actor, at);
   const ids = [...snapshot.books.values()].filter((book) => authorized(actor, book)).map(({ id }) => id);
   if (input.documentId && !ids.includes(input.documentId)) throw unavailableRecord();
   return membershipPage(db, actor, input, ['decisions', input.documentId ?? null, ids], async (after, limit) => {
-    const { rows } = await db.query<DecisionRow>(`${selectDecision}
+    const { rows } = await db.query<DecisionRow>(`${selectDecision(publishing, db)}
       LEFT JOIN governance_decisions previous ON previous.id = $2
       WHERE b.document_id = ANY($1::text[]) AND ($3::text IS NULL OR b.document_id = $3)
       AND (previous.id IS NULL OR (d.decided_at, d.id COLLATE "C") < (previous.decided_at, previous.id COLLATE "C"))
@@ -60,9 +61,9 @@ export async function listDecisions(db: Executor, actor: Principal, input: PageI
   });
 }
 
-export function listDecisionDocumentOptions(db: Executor, actor: Principal, input: ChoiceQuery & { documentId?: string }, at = new Date()) {
+export function listDecisionDocumentOptions(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, input: ChoiceQuery & { documentId?: string }, at = new Date()) {
   return namedChoices(db, actor, input, ['decision-documents'], input.documentId, async () => {
-    const snapshot = await readBooks(db, actor, at);
+    const snapshot = await readBooks(publishing, db, actor, at);
     if (input.documentId) {
       const book = snapshot.book(input.documentId);
       if (!authorized(actor, book)) throw unavailableRecord();
@@ -75,17 +76,17 @@ export function listDecisionDocumentOptions(db: Executor, actor: Principal, inpu
   });
 }
 
-export async function readAuthorizedDecision(db: Executor, actor: Principal, id: string, at = new Date()) {
-  const { rows: [row] } = await db.query<DecisionRow>(`${selectDecision} WHERE d.id = $1`, [id]);
+export async function readAuthorizedDecision(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, id: string, at = new Date()) {
+  const { rows: [row] } = await db.query<DecisionRow>(`${selectDecision(publishing, db)} WHERE d.id = $1`, [id]);
   if (!row) throw unavailableRecord();
-  const snapshot = await readBooks(db, actor, at);
+  const snapshot = await readBooks(publishing, db, actor, at);
   const book = snapshot.book(row.document_id);
   const candidate = snapshot.exact(row.document_id, row.candidate_version_id);
   if (!authorized(actor, book) || !candidate) throw unavailableRecord();
   return { book, row, candidate };
 }
 
-export async function getDecision(db: Executor, actor: Principal, id: string, at = new Date()) {
-  const { row, book, candidate } = await readAuthorizedDecision(db, actor, id, at);
+export async function getDecision(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, id: string, at = new Date()) {
+  const { row, book, candidate } = await readAuthorizedDecision(publishing, db, actor, id, at);
   return projectDecision(db, actor, book, row, candidate.content.title);
 }

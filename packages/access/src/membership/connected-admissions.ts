@@ -1,3 +1,4 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { commitIntent, digestJson } from '../../../runtime/src/idempotency.ts';
@@ -29,10 +30,10 @@ async function activeConnection(db: PoolClient, workspace: string, chamberId: st
   return { chamber, admission };
 }
 
-export function saveAdmissionHolder(pool: Pool, actor: Principal, chamberId: string, externalHolderId: string,
+export function saveAdmissionHolder(publishing: Pick<PublishingDataAccess, 'commitIntent'>, pool: Pool, actor: Principal, chamberId: string, externalHolderId: string,
   input: HolderInput, key: string, connections: AdmissionConnection[]) {
   const evidenceRef = requireReason(input.evidenceRef);
-  return commitIntent<MappedHolder>(pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'saveChamberAdmissionHolder',
+  return commitIntent<MappedHolder>(publishing, pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'saveChamberAdmissionHolder',
     targetId: chamberId + '/' + externalHolderId, idempotencyKey: key, normalizedInput: { ...input, evidenceRef } }, {
     async authorize(db, replay) {
       if (actor.kind !== 'human' || !scopedCapability(actor, 'membership:admin', null)) {
@@ -68,13 +69,13 @@ export function saveAdmissionHolder(pool: Pool, actor: Principal, chamberId: str
   });
 }
 
-export async function recordEligibility(pool: Pool, actor: Principal, chamberId: string, report: Report,
+export async function recordEligibility(publishing: Pick<PublishingDataAccess, 'commitIntent'>, pool: Pool, actor: Principal, chamberId: string, report: Report,
   channel: OperationChannel, key: string, connections: AdmissionConnection[]) {
   if (actor.kind !== 'integration') throw unavailableRecord();
   if (!Number.isSafeInteger(report.sourceRevision)) throw invalid('Enter a valid source revision.');
   const normalized = { ...report, evidenceRef: requireReason(report.evidenceRef) };
   const scope = [actor.workspaceId, chamberId, actor.id, report.externalHolderId];
-  return commitIntent(pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'recordChamberEligibility',
+  return commitIntent(publishing, pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'recordChamberEligibility',
     targetId: chamberId, idempotencyKey: key, normalizedInput: normalized }, {
     async authorize(db) {
       const { admission } = await activeConnection(db, actor.workspaceId, chamberId, connections);

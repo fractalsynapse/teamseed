@@ -1,3 +1,6 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
+import { livePublicEditions } from '@fractalsynapse/treeseed/publishing/reader';
+import { streamMarkdown } from '@fractalsynapse/treeseed/publishing/export';
 import type { Pool, PoolClient } from 'pg';
 import type { PublicWorkspaceProfile } from '../../runtime/src/installation.ts';
 import { visualReferenceTime } from '../../runtime/src/visual-reference-time.ts';
@@ -8,11 +11,11 @@ import { publicShelves, type PublicShelf } from './shelves.ts';
 const oneLine = (title: string) => title.replace(/[\r\n]+/g, ' ');
 type ExportProfile = (client: PoolClient) => Promise<Pick<PublicWorkspaceProfile, 'name' | 'publicRecordOrigin'>>;
 
-async function readSelection(client: PoolClient, workspace: string, shelves?: readonly PublicShelf[]) {
+async function readSelection(publishing: Pick<PublishingDataAccess, 'reader'>, client: PoolClient, workspace: string, shelves?: readonly PublicShelf[]) {
   const cutoff = visualReferenceTime()
     ?? (await client.query<{ cutoff: Date }>('SELECT statement_timestamp() AS cutoff')).rows[0].cutoff;
-  const snapshot = await readPublicSnapshot(client, workspace);
-  const entries = [...snapshot.current.values()].filter((entry) => !entry.withdrawn);
+  const snapshot = await readPublicSnapshot(publishing, client, workspace);
+  const entries = livePublicEditions(snapshot);
   const byType = new Map<string, PublishedEntry[]>();
   for (const entry of entries) {
     const { kind, documentType, versionId } = entry.edition;
@@ -27,22 +30,12 @@ async function readSelection(client: PoolClient, workspace: string, shelves?: re
   return { asOf: cutoff.toISOString(), snapshot, entries, groups };
 }
 
-// Keep one read snapshot open for selection, citations and streamed text.
-async function* publicExportRead(pool: Pool, workspace: string, shelves?: readonly PublicShelf[]) {
-  const client = await pool.connect();
-  let transactionError: Error | undefined;
-  try {
-    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
-    yield { client, ...await readSelection(client, workspace, shelves) };
-  } finally {
-    try { await client.query('ROLLBACK'); }
-    catch (error) { transactionError = error instanceof Error ? error : new Error(String(error)); }
-    finally { client.release(transactionError); }
-  }
+function publicExportRead(publishing: Pick<PublishingDataAccess, 'exports' | 'reader'>, pool: Pool, workspace: string, shelves?: readonly PublicShelf[]) {
+  return publishing.exports.readSnapshot(pool, client => readSelection(publishing, client, workspace, shelves));
 }
 
-export async function previewPublicKnowledgeExport(pool: Pool, workspace: string, shelves?: readonly PublicShelf[]) {
-  for await (const { asOf, groups } of publicExportRead(pool, workspace, shelves)) {
+export async function previewPublicKnowledgeExport(publishing: Pick<PublishingDataAccess, 'exports' | 'reader'>, pool: Pool, workspace: string, shelves?: readonly PublicShelf[]) {
+  for await (const { selection: { asOf, groups } } of publicExportRead(publishing, pool, workspace, shelves)) {
     const editions = groups.flatMap(({ books }) => books.map(({ edition, publishedAt }) => {
       const { bodyMarkdown: _text, successCriterion: _criterion, ...summary } = edition;
       return { ...summary, publishedAt };
@@ -54,8 +47,8 @@ export async function previewPublicKnowledgeExport(pool: Pool, workspace: string
 
 export type PublicKnowledgeExportManifest = Awaited<ReturnType<typeof previewPublicKnowledgeExport>>;
 
-async function* publicMarkdown(pool: Pool, workspace: string, readProfile: ExportProfile, shelves?: readonly PublicShelf[]) {
-  for await (const { client, asOf, snapshot, entries, groups } of publicExportRead(pool, workspace, shelves)) {
+async function* publicMarkdown(publishing: Pick<PublishingDataAccess, 'exports' | 'reader'>, pool: Pool, workspace: string, readProfile: ExportProfile, shelves?: readonly PublicShelf[]) {
+  for await (const { client, selection: { asOf, snapshot, entries, groups } } of publicExportRead(publishing, pool, workspace, shelves)) {
     const { name, publicRecordOrigin } = await readProfile(client);
     const exactPaths = new Map(entries.map(({ edition }) => [edition.publicPath, edition.editionPath]));
     yield `# ${oneLine(name)} public knowledge pack\n\nCurrent public editions as of ${asOf}.\n\n`;
@@ -76,7 +69,7 @@ async function* publicMarkdown(pool: Pool, workspace: string, readProfile: Expor
           for (const [path, title] of related) yield `- ${oneLine(title)} · <${new URL(path, publicRecordOrigin).href}>\n`;
           yield '\n';
         }
-        yield book.bodyMarkdown ?? await readPublishedBody(client, workspace, entry.id);
+        yield book.bodyMarkdown ?? await readPublishedBody(publishing, client, workspace, entry.id);
         yield '\n\n---\n\n';
       }
     }
@@ -84,22 +77,6 @@ async function* publicMarkdown(pool: Pool, workspace: string, readProfile: Expor
   }
 }
 
-export async function downloadPublicKnowledgeExport(pool: Pool, workspace: string, readProfile: ExportProfile, shelves?: readonly PublicShelf[]) {
-  const chunks = publicMarkdown(pool, workspace, readProfile, shelves);
-  // Establish the cutoff and surface database setup errors before committing HTTP headers.
-  const first = await chunks.next();
-  const encoder = new TextEncoder();
-  const body = new ReadableStream<Uint8Array>({
-    start(controller) {
-      if (first.done) controller.close();
-      else controller.enqueue(encoder.encode(first.value));
-    },
-    async pull(controller) {
-      const next = await chunks.next();
-      if (next.done) controller.close();
-      else controller.enqueue(encoder.encode(next.value));
-    },
-    async cancel() { await chunks.return(undefined); },
-  });
-  return new Response(body, { headers: { 'Content-Type': 'text/markdown; charset=utf-8' } });
+export async function downloadPublicKnowledgeExport(publishing: Pick<PublishingDataAccess, 'exports' | 'reader'>, pool: Pool, workspace: string, readProfile: ExportProfile, shelves?: readonly PublicShelf[]) {
+  return streamMarkdown(publicMarkdown(publishing, pool, workspace, readProfile, shelves));
 }

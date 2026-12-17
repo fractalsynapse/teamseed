@@ -18,7 +18,7 @@ export function stageReviewElectorate(classes, effectiveAt) {
       SELECT '${fixture}'||class||'_'||n AS holder, class, source, n, workspace_id
       FROM (VALUES ${values}) AS entry(class,source,count)
       CROSS JOIN LATERAL generate_series(1,entry.count) n
-      CROSS JOIN (SELECT workspace_id FROM governance_books WHERE id='doc_supplier_onboarding') workspace;
+      CROSS JOIN (SELECT workspace_id FROM documents WHERE id='doc_supplier_onboarding') workspace;
     INSERT INTO membership_organizations (id,workspace_id,name)
       SELECT holder,workspace_id,initcap(class)||' organization '||n FROM review_electorate_roster WHERE class <> 'employee';
     INSERT INTO memberships (id,workspace_id,participant_id,class,organization_id,state,source,effective_at)

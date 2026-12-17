@@ -3,12 +3,12 @@ services:
     build: .
     expose: ['4321']
     volumes:
-      - exports:/var/lib/teamseed/exports
+      - exports:/var/lib/treeseed/exports
     environment:
       HOST: '0.0.0.0'
       PORT: '4321'
       TEAMSEED_DEPLOY_PROFILE: hosted
-      TEAMSEED_EXPORT_DIRECTORY: /var/lib/teamseed/exports
+      TREESEED_EXPORT_DIRECTORY: /var/lib/treeseed/exports
       TEAMSEED_ORIGIN:
       TEAMSEED_OIDC_ISSUER:
       TEAMSEED_OIDC_INTERNAL_ORIGIN: ''
