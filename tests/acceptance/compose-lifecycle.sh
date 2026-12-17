@@ -30,10 +30,10 @@ keycloak_realm() {
 }
 
 stack config --quiet
-stack up --wait --wait-timeout 150 postgres
+stack up --wait --wait-timeout 150 postgres identity
 db() { stack exec -T postgres psql -U postgres -d teamseed -v ON_ERROR_STOP=1 -Atqc "$1"; }
 db 'CREATE TABLE schema_migrations (retired text)'
-if stack run --rm migrate > "$scratch/old-ledger.log" 2>&1; then
+if timeout 25 docker compose -p "$project" run --rm --no-deps app > "$scratch/old-ledger.log" 2>&1; then
   printf '%s\n' 'The obsolete database ledger unexpectedly passed migration.' >&2
   exit 1
 fi
@@ -45,7 +45,7 @@ fixture=$(fixture_revision)
 realm=$(keycloak_realm)
 test -n "$fixture"
 test -n "$realm"
-stack run --rm migrate
+stack up --no-deps --force-recreate --wait --wait-timeout 150 app
 test "$fixture" = "$(fixture_revision)"
 
 stack down
@@ -87,11 +87,12 @@ profile.plugins = profile.plugins.map(plugin => plugin.manifest === './plugins/t
 writeFileSync('migration-test.json', JSON.stringify(profile));
 NODE
 ./node_modules/.bin/trsd --profile migration-test.json plugin build
-exec ./node_modules/.bin/trsd --profile migration-test.json migrate
+./node_modules/.bin/trsd --profile migration-test.json build
+exec ./node_modules/.bin/trsd --profile migration-test.json serve
 SH
 cat > "$scratch/failure.yaml" <<EOF
 services:
-  migrate:
+  app:
     user: '0:0'
     command: [sh, /acceptance/migrate.sh]
     volumes:
@@ -102,7 +103,7 @@ if fault_stack up --wait --wait-timeout 150; then
   printf '%s\n' 'The intentionally failing migration unexpectedly started the app.' >&2
   exit 1
 fi
-fault_logs=$(fault_stack logs --no-color migrate)
+fault_logs=$(fault_stack logs --no-color app)
 if ! printf '%s\n' "$fault_logs" | grep -q 'relation "migration_acceptance_missing_relation" does not exist'; then
   printf '%s\n' "$fault_logs" >&2
   exit 1

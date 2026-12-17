@@ -1,11 +1,18 @@
-platform: {}
+platform:
+  resources:
+    database: { name: postgres, kind: postgres }
 services:
   app:
     hosting:
       public: true
       healthPath: /readyz
+      references:
+        - { variable: PGHOST, database: postgres, output: PGHOST }
+        - { variable: PGPORT, database: postgres, output: PGPORT }
+        - { variable: PGDATABASE, database: postgres, output: POSTGRES_DB }
+        - { variable: PGUSER, database: postgres, output: POSTGRES_USER }
+        - { variable: PGPASSWORD, database: postgres, output: POSTGRES_PASSWORD }
       secrets:
-        - { name: PGPASSWORD, source: customer-held }
         - { name: TEAMSEED_ACCOUNT_SMTP_URL, source: customer-held }
         - { name: TEAMSEED_ACCOUNT_CODE_SECRET, source: customer-held }
         - { name: TEAMSEED_KEYCLOAK_ADMIN_CLIENT_SECRET, source: customer-held }
