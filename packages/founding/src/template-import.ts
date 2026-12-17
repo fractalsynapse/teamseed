@@ -1,12 +1,13 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import { visualReferenceTime } from '../../runtime/src/visual-reference-time.ts';
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
-import { compileSchema, loadContracts } from '../../contracts/src/approved.ts';
-import { sitePath } from '../../contracts/src/site.ts';
-import { validateVotingRules, type VotingRules } from '../../contracts/src/voting-rules.ts';
+import { compileSchema, loadContracts } from '../../runtime/src/product-catalog.ts';
+import { sitePath } from '../../ui/src/site/routes.ts';
+import { validateVotingRules, type VotingRules } from '../../governance/src/voting-rules.ts';
 import { remapVotingRules } from '../../knowledge/src/xml/template-graph.ts';
 import { readKnowledgeFile, type TemplateFile } from '../../knowledge/src/xml/read-template.ts';
-import { historicalFiles } from '../../knowledge/src/xml/historical-files.ts';
+import type { HistoricalFiles } from '@fractalsynapse/treeseed/xml/archive-files';
 import { administratorChoices, prepareHistoricalImport, type HistoricalPayload } from '../../knowledge/src/xml/historical-import.ts';
 import { restoreArchive, validateDestination, type RestoreAction } from './historical-restore.ts';
 import type { LocalConfig } from '../../runtime/src/local-config.ts';
@@ -119,7 +120,7 @@ async function seedTemplate(db: PoolClient, workspace: string, record: FoundingR
   [workspace, { bylaws: book, chambers }, documentDrafts, configuration.id]);
 }
 
-export function knowledgeImports(pool: Pool, workspace: string, config: LocalConfig) {
+export function knowledgeImports(publishing: Pick<PublishingDataAccess, 'archive' | 'commitIntent' | 'workspaces' | 'xml'>, pool: Pool, workspace: string, config: LocalConfig, files: HistoricalFiles) {
   async function stageRecord(db: Pick<Pool, 'query'>, proof: FoundingProof, id: string) {
     const { rows: [stage] } = await db.query<Stage>(`SELECT * FROM knowledge_xml_imports
       WHERE id=$1 AND workspace_id=$2 AND owner_digest=$3`, [id, workspace, founderActor(proof)]);
@@ -130,7 +131,7 @@ export function knowledgeImports(pool: Pool, workspace: string, config: LocalCon
     async stage(proof: FoundingProof, expected: number, key: string, stream: ReadableStream<Uint8Array>) {
       fromFreshClaim(await readFoundingRecord(pool, workspace), proof, expected);
       const file = await readKnowledgeFile(stream);
-      return commitIntent<KnowledgeImportPreview>(pool, { workspaceId: workspace, actorId: founderActor(proof), targetId: workspace,
+      return commitIntent<KnowledgeImportPreview>(publishing, pool, { workspaceId: workspace, actorId: founderActor(proof), targetId: workspace,
         operationId: 'stageKnowledgeXmlImport', idempotencyKey: key, normalizedInput: { expected, sha256: file.sha256 } }, {
         async authorize(db, replay) {
           fromFreshClaim(await readFoundingRecord(db, workspace, true), proof, expected);
@@ -152,8 +153,8 @@ export function knowledgeImports(pool: Pool, workspace: string, config: LocalCon
             };
           } else {
             await db.query("SELECT pg_advisory_xact_lock(hashtext('historical-artifacts:' || $1))", [workspace]);
-            const archive = await prepareHistoricalImport(db, file, await historicalFiles());
-            await validateDestination(db, workspace, archive, proof, config);
+            const archive = await prepareHistoricalImport(publishing, db, file, files);
+            await validateDestination(publishing, db, workspace, archive, proof, config);
             payload = { profile: 'historical_knowledge', archive };
             review = { ...base, profile: 'historical_knowledge', eligibleAdministrators: administratorChoices(archive.tables),
               counts: archive.counts,
@@ -184,7 +185,7 @@ export function knowledgeImports(pool: Pool, workspace: string, config: LocalCon
       return row.receipt;
     },
     commit(proof: FoundingProof, id: string, key: string, input: ImportCommit) {
-      return commitIntent(pool, { workspaceId: workspace, actorId: founderActor(proof), targetId: id,
+      return commitIntent(publishing, pool, { workspaceId: workspace, actorId: founderActor(proof), targetId: id,
         operationId: 'commitKnowledgeXmlImport', idempotencyKey: key, normalizedInput: input }, {
         async authorize(db) {
           const record = await readFoundingRecord(db, workspace, true);
@@ -217,7 +218,7 @@ export function knowledgeImports(pool: Pool, workspace: string, config: LocalCon
           if (!row.payload) throw unavailableRecord();
           if (input.action === 'restore_workspace') {
             if (!('profile' in row.payload) || row.payload.profile !== 'historical_knowledge') throw invalid();
-            const binding = await restoreArchive(db, workspace, row.payload.archive, await historicalFiles(), config, proof, id, input);
+            const binding = await restoreArchive(publishing, db, workspace, row.payload.archive, files, config, proof, id, input);
             const restored = { ...receipt, workspaceId: row.payload.archive.workspaceId };
             await db.query('UPDATE knowledge_xml_imports SET receipt=$2,payload=NULL,bound_administrator_id=$3 WHERE id=$1',
               [id, restored, binding.administratorId]);

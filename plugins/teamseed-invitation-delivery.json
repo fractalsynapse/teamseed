@@ -1,0 +1,9 @@
+{
+  "id": "teamseed-invitation-delivery",
+  "sdk": 2,
+  "entry": "./../packages/access/src/membership/invitation-delivery.ts",
+  "requires": [
+    "teamseedConfig",
+    "teamseedPool"
+  ]
+}

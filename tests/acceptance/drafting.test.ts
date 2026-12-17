@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import type { MeasureTarget } from '../../packages/contracts/src/measure-target.ts';
+import type { MeasureTarget } from '../../packages/progress/src/measure-target.ts';
 import { origin, sandboxMcpClient, sandboxToken } from './live-clients.ts';
 
 test('a scoped MCP target change saves wording and the structured target in one immutable candidate', async () => {

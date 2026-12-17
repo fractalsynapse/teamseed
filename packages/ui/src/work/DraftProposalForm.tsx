@@ -1,6 +1,6 @@
 import type { FormEvent } from 'react';
 import { useState } from 'react';
-import { expandPath } from '../../../contracts/src/path.ts';
+import { expandPath } from '@fractalsynapse/treeseed/web/paths';
 import type { projectProposal } from '../../../governance/src/proposal-records.ts';
 import { useBrowserOperation } from './useBrowserOperation.ts';
 

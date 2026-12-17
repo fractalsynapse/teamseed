@@ -1,26 +1,188 @@
-# TeamSeed runtime migration
+# TeamSeed as a TreeSeed extension
 
-TeamSeed and TreeSeed share staging baseline `889526b`. TeamSeed's product extension owns the existing browser routes, gateway catalogs, authorization rules, and governance services. TreeSeed supplies the runtime, operation dispatcher, contract compiler, Markdown renderer, edition comparison primitives, book heading, theme tokens, retained artifact adapter, PostgreSQL adapter, and stable content digest. TeamSeed installs the exact public npm version `@fractalsynapse/treeseed@0.1.0-beta.10`. The registry archive matches the checksum of the tested candidate, and TreeSeed's release workflow published it with signed GitHub Actions provenance. The build and launcher use the same reviewed profile lock. Deploy the lock, installed dependencies, and matching web build together. [TreeSeed release run](https://github.com/fractalsynapse/treeseed/actions/runs/49629049714)
+TeamSeed’s `cooperative` profile extends the packaged `publication` profile and selects its own product catalogs and presentation. TreeSeed resolves the selected services, builds the Astro output, applies the ordered migrations, validates the operation catalog, and serves HTTP, MCP, browser routes, and contributed CLI commands through `trsd`.
 
-## Verify a deployment candidate
+| Concern | TreeSeed | TeamSeed |
+| --- | --- | --- |
+| Application | `trsd build`, `migrate`, `serve`, Cordis lifecycles, request routing, HTTP and MCP gateways | Catalogs, authorization and wire policy, origin and identity configuration, route contributions and governance controls |
+| Books and releases | Common PostgreSQL documents, exact editions, effective-edition history, release timeline, preview digests, confirmed and withdrawn releases | Governance document kinds, scopes, review and effective-date policy, evidence and relationships from ballots, chambers and OGSM |
+| Reading and sharing | Shared Astro frame and book reader, Markdown and section anchors, edition comparison, Markdown, XML and retained archive storage, export streaming and XML snapshots | Brand and reference labels, governance content and citations, cooperative XML templates and Historical knowledge record selection |
+| Database | Publishing baseline and locked transactional migration runner | One fresh governance baseline referencing the core tables |
 
-- Run `npm test` and `npm run build`. Review the exact TreeSeed tarball and both dependency locks.
-- Validate the same archive in both products and follow the maintainer-approved TreeSeed release process. After publication, pin the exact version and integrity from npm, regenerate the TeamSeed profile lock, and rerun the production build and audits. [TreeSeed release process](https://github.com/fractalsynapse/treeseed/blob/main/docs/tree-seed-split.md#delivery-and-releases)
-- Use `npm run audit -- treeseed-split-upgrade` to rehearse the upgrade on a disposable copy of the split baseline. It upgrades and restores the database, identity realm, and export volume and verifies the applied migration checksums, exact reader and API edition, and retained Markdown and XML bytes. It also creates and reads a new export after the upgrade.
-- Use `npm run audit -- treeseed-split-adoption` to follow the Supplier onboarding revision through a binding decision, effective edition, public citations, and withdrawal in the disposable Fractal Synapse fixture.
-- Run the [single-stack acceptance](local-development.md#run-a-single-stack-audit) for all affected TeamSeed profiles and the [visual gates](local-development.md#verify-mockup-parity) for the affected pages. The direct [composition capture script](../tests/visual/composition-parity.mts) compares baseline and candidate pixels under the same browser and fixture. Its results supplement the approved-reference gate.
+## Plugin layout
 
-## Cutover and rollback
+The cooperative profile inherits 17 TreeSeed plugins and selects 53 TeamSeed plugins under `plugins/`. All TeamSeed entries live in `packages/`. The 56 contributed Astro entries live beside their domain packages and shared UI. TeamSeed’s profile selects zero provider replacements. The build checks the manifest location, shared service and schema ownership, and exact agreement between the 185 declared operations and the approved HTTP and MCP catalog. TreeSeed matches the manifest IDs to each feature’s exported handlers before opening the listener. [Deployment profile](../treeseed.json) · [Ownership check](../scripts/check-platform-extension.ts)
 
-Pin the last TeamSeed image and the candidate TreeSeed package before the rehearsal. Keep the existing application origin, Keycloak issuer and database, PostgreSQL database, and artifacts volume. The split has no new TeamSeed migrations. Quiesce writes and outbound delivery before capturing a coordinated PostgreSQL, Keycloak, and export snapshot. Start the candidate and check readiness, account sign-in, exact citations, scoped access, and one write before reopening traffic.
+| Plugin manifests | Contribution |
+| --- | --- |
+| Installation, product | Installation settings, approved catalogs, principal and request policy, and governance migrations. The product binds TeamSeed to TreeSeed’s HTTP, MCP and Astro host. |
+| Draft policy, documents, document versions | TeamSeed scopes, review handoff and relationship rules. The version adapter requires `publishingDocumentVersions` for edition writes, effective and exact reads, history, and comparison. |
+| Workspace | Session, work home, public and administrative workspace profile, branding, sign-in settings, teams, search, and notices. The notice plugin runs delivery polling. |
+| Membership and access | Chamber administration, connected chamber admissions, invitations, membership records, membership subjects, membership organizations, organization affiliations, representations, authority grants, identity connections, and agent grants. |
+| Progress | Measures, observations, progress updates, projects, and project-to-strategy links. |
+| Founding, accounts, identity brand, invitation delivery, sign-in | Cooperative onboarding and identity flows, including the contributed `trsd setup credential` command. The gateway reads the founding operation IDs from the resolved profile for its browser proof and cookie policy. |
+| Proposals, deliberation, chambers, voting policy, ballots, decisions, caretaker | Governance operations and the caretaker's background task. |
+| Public records, publication, Markdown export, Knowledge XML, Historical XML | Exact public edition route, release and export bindings, XML series and templates, and the Historical knowledge backup service and worker. |
 
-If acceptance fails, return to the prior image on the unchanged schema. Restore the coordinated snapshot when rehearsing data recovery, after accounting for writes since the snapshot. Keep release, deployment, and published package approval with the maintainer.
+The project and link manifests show how two entity plugins expose different operation sets from one package. The ballot and version manifests show how TeamSeed adapters require a bundled publishing service. `trsd plugin inspect` shows the selected operation owners without starting a database or starting the app. [Projects](../plugins/teamseed-projects.json) · [Project links](../plugins/teamseed-project-links.json) · [Ballots](../plugins/teamseed-ballots.json) · [Document versions](../plugins/teamseed-document-versions.json)
+
+TeamSeed plugin manifests declare `publishingDataAccess` where they use it. Plugins pass narrow parts of the selected service contract to their feature functions alongside the unmodified PostgreSQL pool or transaction. Cross-domain queries join through TreeSeed’s named read projections. Idempotent writes, edition adoption, and XML restore use the operation’s current transaction. TeamSeed’s build guard checks shared table ownership and rejects publishing dependencies attached to an executor. [Installation manifest](../plugins/teamseed-installation.json) · [Ownership check](../scripts/check-platform-extension.ts)
+
+TreeSeed owns ordinary browser session storage. TeamSeed binds session issuance, reauthentication, account updates, and revocation to verified cooperative identities. Founding proof records stay with TeamSeed’s setup workflow. Historical knowledge excludes live browser sessions. [Cooperative sign-in adapter](../packages/access/src/browser-sessions.ts)
+
+## Fresh installation rehearsal
+
+Use a separate PostgreSQL database, Keycloak realm and artifact storage for each installation. The candidate starts with fresh migration histories. The earlier releases and their data remain available in their own checkouts or Compose projects.
+
+```sh
+npm ci
+npm test
+npm run build
+docker compose -p teamseed-candidate up --build --wait
+docker compose -p teamseed-candidate exec app ./node_modules/.bin/trsd setup credential
+```
+
+TeamSeed pins the published registry version `0.1.0-beta.16` and its verified integrity. npm installs the exact registry archive for the reviewed profile. Regenerate the profile lock with `trsd plugin build` when a declared input or npm lock changes.
+
+```sh
+npm ci
+npm test
+./node_modules/.bin/trsd plugin check
+./node_modules/.bin/trsd build
+```
+
+Use a fresh PostgreSQL database for recovery. In TeamSeed setup, choose Historical knowledge recovery, upload the saved XML, review the identity proof and retained files, and commit the recovery. Test copy uses the same reviewed XML with its own disposable installation and identity realm. [Fresh recovery audit](local-development.md#run-a-single-stack-audit)
+
+Use [the single-stack runner](local-development.md#run-a-single-stack-audit) for the disposable Fractal Synapse and Riverbend profiles. Run the adoption, hosted, lifecycle, historical XML, and external website cases against the candidate image. For visual acceptance compare the indexed states to the approved artwork and the paired baseline `889526b` at zero pixel tolerance. The [composition capture script](../tests/visual/composition-parity.mts) covers public and signed-in reader and editor states.
+
+## Release and launch handoff
+
+Review the TreeSeed package, profile lock and image together. After release approval, publish TreeSeed through tagged CI and confirm the public npm integrity and the GHCR image digest. Verify the TeamSeed pin against the published archive, then rerun its clean build and image audits before tagging TeamSeed. Record each verified artifact digest and profile digest with the release. Use the [Platfolio hosting guide](platfolio.md) after deployment approval.
+
+For the first installation, run `trsd migrate` from the reviewed image against an empty application database. Verify readiness, HTTPS sign-in, exact citations, a scoped write, and export before opening traffic. Once records exist, preserve a coordinated PostgreSQL, Keycloak and artifact snapshot before subsequent changes. Roll back to the previous image on compatible storage, or restore that snapshot after reconciling intervening writes.
+
+## Published TreeSeed 0.1.0-beta.16
+
+TreeSeed promoted through staging PR #12 and main PR #13. Tagged CI verified `7b71bb5`, published `@fractalsynapse/treeseed@0.1.0-beta.16` to npm’s `next` channel with provenance, and published `ghcr.io/fractalsynapse/treeseed@sha256:3355757bd96372068097ab4409e0e41adc5bba8a49b44d4c543a0ab9cd153481`. The public npm archive, the tested CI archive, and the local rehearsal archive match byte for byte. The official release metadata identifies that image and commit. [Staging PR](https://github.com/fractalsynapse/treeseed/pull/12) · [Main PR](https://github.com/fractalsynapse/treeseed/pull/13) · [Tagged CI](https://github.com/fractalsynapse/treeseed/actions/runs/49942893807) · [Release metadata](https://github.com/fractalsynapse/treeseed/releases/tag/0.1.0-beta.16)
+
+TeamSeed installed the registry package with an empty npm cache and rebuilt with its standard Dockerfile. The image `teamseed-local:beta16-registry` has ID `sha256:9f9436d745e041297901a3ee66b10e9269884f8ae0d3c65185f7517d35aca792`. The npm lock preserves the reviewed package version and integrity. npm normalized the order of the command aliases in the lock, so the rebuilt web stamp records profile digest `313434a46e36f9cdb5311f0aaa879f12bf0adcad934f282f73b59cd024e6c517`. The image contains all 183 registry SDK files. All 99 browser assets match the local rehearsal byte for byte. The registry-built image passed 30 HTTP and MCP checks, 106 browser cases, 43 integration tests, hosted HTTPS sign-in, and the companion website XML recovery audit. Ten paired captures matched the pre-split control at zero pixel tolerance. The approved browser, OpenAPI, and MCP catalogs match `889526b` byte for byte. Live Platfolio deployment is on hold.
+
+## Local beta.16 gateway composition rehearsal
+
+TreeSeed Runtime composes the Web, API, and MCP Cordis providers. TeamSeed inherits the same providers. Both images contain the 183 reviewed SDK files and matching web build stamps. TeamSeed’s 99 browser assets match beta.15 byte for byte. The approved browser, HTTP, and MCP catalogs match `889526b`. Both migration baselines retain their beta.15 checksums.
+
+| Artifact | Local verification |
+| --- | --- |
+| `@fractalsynapse/treeseed@0.1.0-beta.16` | `sha512-pLc7JMv2mJ9aH1EBzXUv3FRywJo/nBY1wrYMxSsf0cJmdSkWrYB7lvQZ2OrIDo2gn6uM9Id3ht0HVCxbyO7k0g==` |
+| `treeseed-local:gateway-composition` | `sha256:129d6b2b50c0fde58967fa913ba165efb08ff519cf90c4fec62274f88f67cf4e` |
+| `publication` profile | `0bacc03f5f8b06a0c932087b31f9bc9b25aefca6c1515e3372421f5cea9b4db8` |
+| `teamseed-local:gateway-composition` | `sha256:a7e4c3fe23b04b4e429245f748c23eebbeb5b7fc0e0604e83c72be6daf3cadaa` |
+| `cooperative` profile | `075d2b348f947894ec821db4e2c63394480c766d50eb13148ebeca22f093f06c` |
+
+Both source suites passed. The independent packed consumer served a request through an independently selected API gateway and rejected an application profile missing its MCP gateway. The full standalone publishing audit passed. TeamSeed passed 30 live HTTP and MCP checks, 106 applicable browser cases, and 43 integration tests. Ten paired reader and editor captures matched the pre-split control at zero pixel tolerance. The disposable hosted stack passed HTTPS sign-in through ingress. The companion website passed its integrated checks, including XML retry and all eight outage screenshots. This rehearsal preceded tagged publication.
+
+## Earlier SDK 2 beta.15 rehearsal
+
+Both images contain the same 174 files from the reviewed TreeSeed archive. Each Astro build stamp matches the selected profile lock. The shared baseline owns browser session storage. TeamSeed plugins declare their Cordis dependencies and pass publishing contracts separately from their PostgreSQL transactions.
+
+| Artifact | Local verification |
+| --- | --- |
+| `@fractalsynapse/treeseed@0.1.0-beta.15` | `sha512-GLaus6UUAOsdeOeKecLQWdJOkj5qnKywzpJCF9KglbEws6VquHIxBQ2hVBRm5eUOSySeVMtu6Cprr6yjEruDUg==` |
+| `treeseed-local:session-services` | `sha256:d8e8bbf04140d115ded9063d3bda73e9185c8a4d333309665432439d9ff09dae` |
+| `publication` profile | `de4417ae147f95b0805a8e8cb84a849158d80022cf696c7a9a2d4ae9e85a3383` |
+| `teamseed-local:session-services` | `sha256:2c91d6476576cfdcb61f3a7a56502c93746f063aba409ccec47e16be53e2a287` |
+| `cooperative` profile | `2e017a6ad05f6d096e56e4df8eb32c85b9845b56ed09d149baa7ce2bc8524c73` |
+
+The source suites, clean packed consumer, and disposable TreeSeed publishing audit passed. TeamSeed’s sitemap, OpenAPI and MCP files match `889526b` byte for byte. The reviewed candidate uses fresh databases. Release and live Platfolio deployment remain on hold.
+
+TeamSeed passed 30 HTTP and MCP checks, 105 browser cases in the full run, and all 43 integration tests. One proposal scenario timed out at its final scroll check and passed with the same 30-second limit in isolation. The hosted HTTPS, setup credential, and Historical knowledge recovery and test-copy checks passed. Ten paired desktop and mobile captures match the pre-split image at zero pixel tolerance. All 99 browser assets match beta.14 byte for byte. All 47 Account captures match the preceding Account rehearsal at zero pixel tolerance, including its existing differences against the approved artwork. The companion website passed the XML retry and all eight outage captures on its second run. One desktop footer wordmark differed on the first run.
+
+## Earlier SDK 2 beta.14 rehearsal
+
+Both images contain the same 171 files from the reviewed TreeSeed archive. Each image’s Astro stamp matches its own profile lock.
+
+| Artifact | Local verification |
+| --- | --- |
+| `@fractalsynapse/treeseed@0.1.0-beta.14` | `sha512-sR8uDyZWCdSz5b1aWET3t36TIT1I824CF/GWd3LWM7VmgigpCM+tX5efZeiJNaSjl/07R3piolRHuxvOeXOxMw==` |
+| `treeseed-local:ownership-final` | `sha256:77bccf88f47412b341c82b5834a1d4fe462977f98ad3ad770b9cc610313d6ffd` |
+| `publication` profile | `46bf98ecc1c95167c719105dcbe513b21cb8c7e367a922a1b658e5ad9096e999` |
+| `teamseed-local:ownership-final` | `sha256:aafe4b45651e1a4a7ae96d87e5f5e1d8c03c69d3a3863b72ef9f4252669de3bd` |
+| `cooperative` profile | `ea4a1ff867d12f16e9c20c12294d0eb912bc116d20f40fcc2f82e09941e75ec4` |
+
+The clean packed consumer exercised direct CLI commands and independent working-group and collection provider selection. The standalone publishing audit passed from a fresh database. Both source suites passed and the TeamSeed sitemap, OpenAPI and MCP catalogs match `889526b` byte for byte. The final TeamSeed image passed 30 live HTTP and MCP checks, 106 browser cases and 43 package integration cases. The default profile skipped eight HTTP and MCP cases and 26 browser cases scoped to other fixtures or viewports. Ten paired desktop and mobile captures matched the pre-split control at zero pixel tolerance. The contributed setup credential command ran with no Web build. Historical knowledge restored the exact record graph and retained bytes in both recovery and test-copy mode. The disposable hosted profile passed HTTPS sign-in behind ingress. The companion website audit passed exact reads, public XML byte matching, and the current XML outage and retry flow. npm, GHCR and Platfolio await their release and deployment approvals.
+
+## Earlier SDK 2 beta.13 rehearsal
+
+| Artifact | Verified value |
+| --- | --- |
+| `@fractalsynapse/treeseed@0.1.0-beta.13` | `sha512-f9yku2ZeLuuYpu5qA5FO9tx2/JTghCOUmxiqE5QqR589VnIiWiRzrTpAvZ+KbbyZI6kkXylvb9DeOB9gfpK/XA==` |
+| `treeseed-local:sdk2-final` | `sha256:1ce28fc810d08a2550c64255a7308464477b807d6eb2b1129c7b496f171380a0` |
+| TreeSeed profile digest | `9860e3b079e1849e9f75a68178e00361f6ea891356b74964d9f6b94ad00b3dc1` |
+| `teamseed-local:sdk2-verified` | `sha256:9ee12d90c367c57db8e29fa8f2e86d105eb1fbfba054f00f188cb7520cc25972` |
+| TeamSeed profile digest | `8bf33bccc0bde8e6e4f2951075b33a83582dba787bb101ed8fa831f3ec8dcfca` |
+
+The 162 files in the packed SDK match both local images byte for byte. Both image stamps match the selected profile locks. TeamSeed’s production lock uses an exact registry version and integrity. The local image seeded npm’s cache from the candidate archive to verify the same lock before publication.
+
+TreeSeed’s standalone publishing audit and clean packed consumer passed. TeamSeed’s approved sitemap, OpenAPI, and MCP catalogs match `889526b` byte for byte. The fresh database audits covered first-run setup, HTTPS sign-in, Supplier onboarding adoption and withdrawal, saved Markdown and XML bytes, Historical knowledge recovery and test copy, and the companion website’s current XML recovery flow. The adoption rehearsal forced an evidence write to fail after the decision and effective edition were written and verified rollback of both records. The lifecycle rehearsal rejected an obsolete ledger and a reversed ledger, rolled back a failing migration, and reapplied the reviewed profile successfully. The setup command issued a credential without an Astro build.
+
+Both source suites passed. The final TeamSeed image passed 30 HTTP and MCP checks and all 43 package integration cases. Its full browser run passed 105 cases, with 26 profile and viewport skips. Playwright recorded `net::ERR_NETWORK_CHANGED` in the remaining case during the reviewer’s OIDC callback. That case passed on a fresh disposable stack using the same image. The fresh founding visual gate passed, including its two approved exceptions.
+
+The 88 indexed Fractal Synapse and Riverbend publishing and knowledge captures matched the approved references at zero pixel tolerance. Ten paired reader and editor captures matched the pre-split control. The 185 workspace and administration captures, 66 Riverbend project captures, and 22 People & memberships captures matched the preceding rehearsal images at zero pixel tolerance. Their artwork reports still show the same differences against the saved references. Preserve those reports with the release review.
+
+## TreeSeed 0.1.0-beta.12 publication
+
+Tagged CI published the reviewed package to npm's `next` channel and pushed `ghcr.io/fractalsynapse/treeseed@sha256:e829090fcd5c43d9ec705bc4c8bcf81493cdab8968141c6e9c7198821da8a2cc`. The registry download has the CI archive's integrity listed below. The tagged run's post-publish verifier stopped before tests because its MCP test dependency was missing. The registry-installed derivative passed locally using the corrected verifier, which was promoted through staging and main. [TreeSeed release run](https://github.com/fractalsynapse/treeseed/actions/runs/49880100699) · [Verifier fix](https://github.com/fractalsynapse/treeseed/pull/11)
+
+TeamSeed installed the exact version with an empty npm cache and built `teamseed-local:beta12-registry` through its standard Dockerfile. The local image ID is `sha256:0ecee6db64a4c7f1300b3f539412e217f703357281f1b153c6db343060517c58`. Each image matches all 122 npm package files and its selected profile digest. All 100 files in TeamSeed's browser output, including the profile stamp, match the preceding candidate byte for byte.
+
+The registry-backed TeamSeed build passed `npm test` and the disposable audit with 30 live HTTP and MCP checks, 106 browser cases, and 43 package integration tests. Its approved sitemap, OpenAPI, and MCP catalogs match `889526b`.
+
+## Earlier shared-data rehearsal artifacts
+
+| Artifact | Digest |
+| --- | --- |
+| `@fractalsynapse/treeseed@0.1.0-beta.12` archive | `sha512-CI8pMWY6iwntjWtmUnxhhFrnwEBiBa6tOaQhw0N0dJMV/ucUa4lDmQZxeenMpIxFntDIpumXIgmTCRYtrYudtw==` |
+| TreeSeed local image | `sha256:0f17e22566a0e34f4c4b88ece17b95e214b4e86942278c1c02c2ec95c059f37b` |
+| TreeSeed profile | `aae759f1b6c785d565c53c048a5792fe9fd39a5a98fcb408553b7fe06f70e5ab` |
+| TeamSeed local image | `sha256:e24c67dc138ab445e10ebef8994c2a4132202f71ada9873062c98c9ecac91007` |
+| TeamSeed profile | `0dbf1093d0797931caf39ddc4f5c5ea631bb8ec8e4e0d2e43a4fb5f72706b26f` |
+
+The two local candidate images contain the same 122 packaged files and their web stamps match the selected profiles. The TreeSeed profile applies `publishing-database/001_publishing.sql`. The TeamSeed profile applies that same migration, followed by `teamseed-installation/001_teamseed.sql`. The image digests identify the disposable rehearsal images. CI will record the registry image digests after release approval.
+
+The earlier shared-data candidate passed both repositories’ `npm test` suites, the independent packed consumer, and the standalone publishing audit. TeamSeed passed Supplier onboarding through adoption, exact publication and withdrawal, plus 30 HTTP and MCP checks, 106 browser cases, and 43 integration tests. Historical knowledge restored the exact graph and retained bytes in both recovery and test-copy modes. The companion website audit passed. All 99 browser assets and both migration files match the preceding TeamSeed image byte for byte.
+
+The candidate matched all 273 paired Fractal Synapse and Riverbend captures at zero pixel tolerance. Ten additional reader and editor captures matched the pre-split baseline. The saved artwork still records the same discrepancies on both images.
+
+The entity-plugin candidate passed TeamSeed’s `npm test` and the disposable audit with 30 HTTP and MCP checks, 106 browser cases, and 43 integration tests. All 99 packaged browser assets match the preceding TeamSeed image bit for bit. The approved browser, OpenAPI and MCP catalogs have the same bytes as the pre-split baseline. The locked web profile stamp records the new composition.
+
+All 185 Fractal Synapse captures, 66 Riverbend project captures, and 22 Riverbend People & memberships captures match the preceding TeamSeed image with zero differing pixels. Both images show the same differences against the saved artwork. The visual fixtures follow the existing setup-path choice, XML export menu, and End representation flow. The companion website audit passed exact reading, authorization, public XML and recovery. The Historical knowledge audit passed founding import and both recovery and test-copy restore modes.
+
+The preceding feature-plugin candidate passed both repositories’ `npm test` suites, the independent packed-consumer check, and the standalone TreeSeed publishing audit. The migration lifecycle audit exercised readiness loss, failure rollback and safe retry. All ten paired reader and editor captures matched `889526b` at zero pixel tolerance. Supplier onboarding verified adoption, exact publication and withdrawal after ballot finalization began using the selected TreeSeed version service.
+
+## Earlier cutover rehearsal
+
+Earlier image pairs established the fixture and artwork coverage below. These results predate the SDK 2 candidate.
+
+- Both repositories passed `npm test`. The independent packed consumer added a CLI command and a contracted operation, replaced a provider and page, and exercised the HTTP and MCP bindings against the reviewed archive.
+- TreeSeed’s fresh stack passed Keycloak sign-in, working-group authorization, linked editing and comparison, ordered release confirmation, exact reads through browser, HTTP and MCP, Markdown export, and withdrawal.
+- The TeamSeed candidate passed the Supplier onboarding adoption and publication rehearsal, local HTTPS ingress, fresh founding with the contributed setup command and the exact Draft 2 fixture, and Historical knowledge recovery and test-copy restores. The founding gate closed 40 references, including two existing approved rendering exceptions.
+- The default TeamSeed audit passed 30 live HTTP and MCP tests, 106 browser tests, and 43 package integration tests. The default profile skipped 10 live tests scoped to other installation profiles or migration rehearsals and 26 browser cases scoped to different fixtures or viewports.
+- The lifecycle audit verified persistent volumes, readiness after database loss, a complete rollback of a failing locked migration, and successful retry on the same database. A saved Markdown pack over 2 MiB kept its exact bytes through a later governing edition, restart, and restore.
+- TeamSeed’s approved sitemap, OpenAPI, and MCP files match `889526b`. Ten paired composition captures matched that image at zero pixel tolerance. We refreshed 76 artwork references from the same pre-split image. All 84 Fractal Synapse and four Riverbend captures matched the approved artwork on the rerun. The Fractal Synapse report leaves the four Riverbend cases for the dedicated Riverbend run, which closed all four. The website’s 34 library and edition captures, both sign-in references, and 16 current XML captures also matched the approved artwork.
+
+The companion website’s recovery gate uses the current XML preview and approved XML outage artwork. The scenario checks the 503, preserved Bylaws selection, and successful retry once TeamSeed is back. The companion catalog archives the retired Markdown outage references. The combined website audit passed. All eight recovery screenshots matched at zero pixel tolerance, and both XML retry checks passed.
+
+## Evidence from earlier candidates
+
+The reports below predate the fresh-schema extension. They keep the baseline evidence and the earlier published package history available for comparison.
+
+The earlier application candidate matched `889526b` directly across 88 Fractal Synapse and Riverbend captures. The artwork gate reported 76 mismatches reproduced on the baseline with the same fixtures and Chromium. The prior artwork remains available in Git and the baseline audit records the original mismatches.
 
 ## Registry-backed cutover evidence
 
 The `0.1.0-beta.10` pin passed the production build, locked contracts, 43 unit tests, and 12 visual-gate tests. The default disposable audit passed 30 HTTP and MCP checks, 106 browser cases, and 43 integration tests. The hosted rehearsal verified HTTPS sign-in through local ingress. The external website's public library and edition readers matched all 34 approved screenshots with zero differing pixels.
 
-## Earlier candidate evidence
+### Earlier candidate evidence
 
 The `0.1.0-beta.9` candidate passed the production build, locked contracts, 42 unit tests, and 12 visual-gate tests. The default disposable audit passed 30 HTTP and MCP checks, 106 browser cases, and 43 package integration tests. Its browser checks use the approved navigation, recovery, and grant contracts. The bylaws scenario revokes its disposable grant before later grant checks run.
 

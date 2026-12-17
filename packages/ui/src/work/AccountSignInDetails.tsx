@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { expandPath } from '../../../contracts/src/path.ts';
+import { expandPath } from '@fractalsynapse/treeseed/web/paths';
 import type { CredentialKind, SignInDetails } from '../../../access/src/account-sign-in/provider.ts';
 import { useBrowserOperation } from './useBrowserOperation.ts';
 import { PasswordChangeFields, ProfileEditAction } from './PasswordChangeFields.tsx';

@@ -1,4 +1,4 @@
-import { apiEndpoint } from '../../../apps/web/src/api-client.ts';
+import { apiEndpoint } from '../../../packages/ui/src/site/api-client.ts';
 import { expect, type Page, type TestInfo } from '@playwright/test';
 import sharp from 'sharp';
 import { withProfileNames } from '../../visual/profile-names.ts';

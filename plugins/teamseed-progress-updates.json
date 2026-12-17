@@ -1,0 +1,14 @@
+{
+  "id": "teamseed-progress-updates",
+  "sdk": 2,
+  "entry": "./../packages/progress/src/progress-updates-plugin.ts",
+  "requires": [
+    "teamseedPool",
+    "publishingDataAccess"
+  ],
+  "operations": [
+    "listProgressUpdates",
+    "getProgressUpdate",
+    "recordProgressUpdate"
+  ]
+}

@@ -41,12 +41,11 @@ const book = (id, type, title, parent) => {
   const content = literal(JSON.stringify({ title, summary:'Track the outcomes from supplier onboarding.', bodyMarkdown:'## Scope\nReview applications.', links, measureTargets,
     ...(type === 'goal' && { successCriterion: 'Increase verified supplier participation.' }) }));
   return `
-    INSERT INTO governance_books (id,workspace_id,document_type,title,team_id,visibility)
+    INSERT INTO documents (id,workspace_id,document_type,title,team_id,visibility)
       SELECT ${literal(id)},workspace_id,${literal(type)},${literal(title)},'team_operations','organization' FROM installation_workspace;
-    INSERT INTO governance_editions (id,document_id,number,created_at,content)
+    INSERT INTO document_editions (id,document_id,number,created_at,content)
       VALUES (${literal(version(id))},${literal(id)},${id === supplier ? 4 : id === quality ? 2 : 1},'2026-12-18T17:00:00Z',${content});
-    INSERT INTO governance_adoptions (document_id,version_id,decision_id,effective_at)
-      VALUES (${literal(id)},${literal(version(id))},${literal('decision_' + id)},'2026-12-18T17:00:00Z');
+    WITH fixture(document_id,version_id,decision_id,effective_at) AS (VALUES (${literal(id)},${literal(version(id))},${literal('decision_' + id)},'2026-12-18T17:00:00Z')), pinned AS (INSERT INTO effective_editions (document_id, version_id, effective_at) SELECT document_id::text, version_id::text, effective_at::timestamptz FROM fixture ON CONFLICT(version_id) DO NOTHING RETURNING version_id) INSERT INTO edition_effective_evidence (version_id, decision_id) SELECT pinned.version_id, fixture.decision_id::text FROM pinned JOIN fixture ON fixture.version_id=pinned.version_id WHERE fixture.decision_id IS NOT NULL ON CONFLICT(version_id) DO NOTHING;
   `;
 };
 
@@ -59,9 +58,9 @@ function supplierAdoption(actorId) {
   const policy = 'policy_supplier_adoption_visual';
   const candidate = version(supplier);
   return `
-    INSERT INTO governance_books (id,workspace_id,document_type,title,visibility)
+    INSERT INTO documents (id,workspace_id,document_type,title,visibility)
       SELECT '${policy}',workspace_id,'policy','Supplier onboarding voting policy','organization' FROM installation_workspace;
-    INSERT INTO governance_editions (id,document_id,number,created_at,content)
+    INSERT INTO document_editions (id,document_id,number,created_at,content)
       VALUES ('${version(policy)}','${policy}',1,'2026-12-08T17:00:00Z',${policyContent});
     INSERT INTO proposals (id,workspace_id,document_id,candidate_version_id,title,rationale,state,created_by,ballot_id,decision_id)
       SELECT '${proposal}',workspace_id,'${supplier}','${candidate}','Supplier onboarding','Adopt the onboarding strategy',

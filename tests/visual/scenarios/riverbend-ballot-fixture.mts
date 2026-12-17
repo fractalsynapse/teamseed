@@ -76,11 +76,11 @@ async function stageRiverbendGovernance(scheduleBallot) {
     INSERT INTO membership_representations (id, membership_id, organization_id, participant_id, created_by, reason, created_at)
       VALUES ('rep_riverbend_northline', 'mem_riverbend_delivery-partners_1', '${organization}', '${representative.participantId}',
         '${operator.participantId}', 'Riverbend audit verified representative', '${holdingStart}');
-    INSERT INTO governance_books (id, workspace_id, document_type, title, visibility)
+    INSERT INTO documents (id, workspace_id, document_type, title, visibility)
       SELECT '${documentId}', workspace_id, 'guide', '${title}', 'organization' FROM installation_workspace;
-    INSERT INTO governance_editions (id, document_id, number, created_at, content)
+    INSERT INTO document_editions (id, document_id, number, created_at, content)
       VALUES ('${baseId}', '${documentId}', 1, '${holdingStart}', '${base}');
-    INSERT INTO governance_adoptions VALUES ('${documentId}', '${baseId}', 'adopted_delivery_1', '${holdingStart}');
+    WITH fixture(document_id,version_id,decision_id,effective_at) AS (VALUES ('${documentId}', '${baseId}', 'adopted_delivery_1', '${holdingStart}')), pinned AS (INSERT INTO effective_editions (document_id, version_id, effective_at) SELECT document_id::text, version_id::text, effective_at::timestamptz FROM fixture ON CONFLICT(version_id) DO NOTHING RETURNING version_id) INSERT INTO edition_effective_evidence (version_id, decision_id) SELECT pinned.version_id, fixture.decision_id::text FROM pinned JOIN fixture ON fixture.version_id=pinned.version_id WHERE fixture.decision_id IS NOT NULL ON CONFLICT(version_id) DO NOTHING;
   COMMIT;`);
 
   const browser = await chromium.launch();

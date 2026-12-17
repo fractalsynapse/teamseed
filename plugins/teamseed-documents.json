@@ -1,0 +1,15 @@
+{
+  "id": "teamseed-documents",
+  "sdk": 2,
+  "entry": "./../packages/knowledge/src/document-plugin.ts",
+  "requires": [
+    "teamseedPool",
+    "publishingDocumentVersions",
+    "publishingDataAccess"
+  ],
+  "operations": [
+    "listDocuments",
+    "createDocument",
+    "getDocument"
+  ]
+}

@@ -1,13 +1,15 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
+import { downloadMarkdownArtifact } from '@fractalsynapse/treeseed/publishing/export';
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type { Principal } from '../../access/src/principal.ts';
-import { targetText } from '../../contracts/src/measure-target.ts';
-import { sitePath } from '../../contracts/src/site.ts';
+import { targetText } from '../../progress/src/measure-target.ts';
+import { sitePath } from '../../ui/src/site/routes.ts';
 import type { OperationChannel } from '../../runtime/src/operations.ts';
 import { commitIntent } from '../../runtime/src/idempotency.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 import { visualReferenceTime } from '../../runtime/src/visual-reference-time.ts';
-import type { ArtifactStore } from './artifacts.ts';
+import type { ArtifactStore } from '@fractalsynapse/treeseed/artifacts';
 import { readBooks, type BookSnapshot, type Edition } from './books.ts';
 import { authoredParent, projectEditionSummary } from './projection.ts';
 
@@ -23,11 +25,11 @@ function allowExport(principal: Principal) {
   }
 }
 
-async function getSavedExport(pool: Pool | PoolClient, principal: Principal, id: string) {
+async function getSavedExport(publishing: Pick<PublishingDataAccess, 'exports' | 'versions'>, pool: Pool | PoolClient, principal: Principal, id: string) {
   allowExport(principal);
-  const { rows: [record] } = await pool.query<StoredExport>('SELECT receipt, editions FROM knowledge_exports WHERE id=$1 AND workspace_id=$2', [id, principal.workspaceId]);
+  const record = await publishing.exports.findMarkdownArtifact<ExportReceipt, EditionEntry>(pool, principal.workspaceId, id);
   if (!record) throw unavailableRecord();
-  const current = await readBooks(pool, principal, new Date());
+  const current = await readBooks(publishing, pool, principal, new Date());
   if (record.editions.some(({ documentId, versionId }) => !current.exact(documentId, versionId))) throw unavailableRecord();
   return record;
 }
@@ -85,26 +87,26 @@ function* markdown(snapshot: BookSnapshot, entries: { entry: EditionEntry; editi
   }
 }
 
-export function createExports(pool: Pool, artifacts: ArtifactStore, locations: (id: string) => Pick<ExportReceipt, 'downloadPath' | 'resourceUri'>,
+export function createExports(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'exports' | 'versions' | 'workspaces'>, pool: Pool, artifacts: ArtifactStore, locations: (id: string) => Pick<ExportReceipt, 'downloadPath' | 'resourceUri'>,
   filenamePrefix = 'teamseed') {
   return {
     create(principal: Principal, selected: string[] | undefined, idempotencyKey: string, origin?: OperationChannel) {
       const selection = selected ? [...selected].sort() : undefined;
-      return commitIntent<ExportReceipt>(pool, {
+      return commitIntent<ExportReceipt>(publishing, pool, {
         workspaceId: principal.workspaceId, actorId: principal.id, operationId: 'createKnowledgeExport', targetId: principal.workspaceId,
         idempotencyKey, normalizedInput: { documentIds: selection ?? null },
       }, {
         async authorize(transaction, replay) {
           allowExport(principal);
           if (replay && typeof replay === 'object' && !Array.isArray(replay) && typeof replay.exportId === 'string') {
-            await getSavedExport(transaction, principal, replay.exportId);
+            await getSavedExport(publishing, transaction, principal, replay.exportId);
           }
         },
         async execute(transaction) {
           const cutoff = visualReferenceTime() ?? new Date();
-          const { rows: [workspace] } = await transaction.query<{ name: string }>('SELECT name FROM workspaces WHERE id=$1', [principal.workspaceId]);
+          const workspace = await publishing.workspaces.readWorkspace(transaction, principal.workspaceId);
           if (!workspace) throw unavailableRecord();
-          const snapshot = await readBooks(transaction, principal, cutoff);
+          const snapshot = await readBooks(publishing, transaction, principal, cutoff);
           const eligible = selectEditions(snapshot, selection);
           const editions = eligible.map(({ entry }) => entry);
           const exportId = `pack_${randomUUID()}`;
@@ -113,30 +115,22 @@ export function createExports(pool: Pool, artifacts: ArtifactStore, locations: (
           const { rows: definitions } = await transaction.query<MeasureDefinition>(
             'SELECT id, title, unit FROM strategy_measures WHERE id = ANY($1::text[]) AND document_id = ANY($2::text[])',
             [ids, editions.map(({ documentId }) => documentId)]);
-          const sha256 = await artifacts.write(exportId, markdown(snapshot, eligible, new Map(definitions.map((measure) => [measure.id, measure])), workspace.name));
-          const receipt: ExportReceipt = {
+          const body = markdown(snapshot, eligible, new Map(definitions.map((measure) => [measure.id, measure])), workspace.name);
+          return publishing.exports.saveMarkdownArtifact(transaction, artifacts, principal.workspaceId, exportId, editions, body, sha256 => ({
             exportId, asOf, documentCount: editions.length, filename: `${filenamePrefix}-knowledge-${asOf.slice(0, 10)}.md`, sha256,
             selection: selection ? 'selected_documents' : 'all_authorized', ...(origin ? { origin } : {}),
             previewPath: `${sitePath('knowledge')}?${new URLSearchParams({ export: exportId })}`, ...locations(exportId),
-          };
-          // A receipt becomes addressable only after the immutable artifact is durable and the database commits.
-          await transaction.query('INSERT INTO knowledge_exports (id, workspace_id, receipt, editions) VALUES ($1,$2,$3,$4::jsonb)',
-            [exportId, principal.workspaceId, receipt, JSON.stringify(editions)]);
-          return receipt;
+          }));
         },
       });
     },
     async read(principal: Principal, id: string): Promise<KnowledgeExport> {
-      const saved = await getSavedExport(pool, principal, id);
+      const saved = await getSavedExport(publishing, pool, principal, id);
       return { ...saved, markdown: await artifacts.read(id) };
     },
     async download(principal: Principal, id: string) {
-      const { receipt } = await getSavedExport(pool, principal, id);
-      const { size, stream } = await artifacts.download(id);
-      return new Response(stream, { headers: {
-        'Content-Type': 'text/markdown; charset=utf-8', 'Content-Length': String(size),
-        'Content-Disposition': `attachment; filename="${receipt.filename}"`,
-      } });
+      const { receipt } = await getSavedExport(publishing, pool, principal, id);
+      return downloadMarkdownArtifact(artifacts, id, receipt.filename);
     },
   };
 }

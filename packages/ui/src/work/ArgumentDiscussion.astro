@@ -5,7 +5,7 @@ import type { ArgumentComposition } from './ArgumentComposer';
 import type { getArgument, listArguments } from '../../../governance/src/argument-records.ts';
 import type { ArgumentEndpoints } from './ArgumentActivity';
 import { discussionBylineText } from './proposal-labels.ts';
-import { expandPath } from '../../../contracts/src/path.ts';
+import { expandPath } from '@fractalsynapse/treeseed/web/paths';
 
 interface Props {
   page?: Awaited<ReturnType<typeof listArguments>>; listPath: string; overview: boolean; candidateVersionId: string;

@@ -1,4 +1,4 @@
-import { sitePath } from '../../contracts/src/site.ts';
+import { sitePath } from '../../ui/src/site/routes.ts';
 import type { Principal } from '../../access/src/principal.ts';
 import type { Pool } from 'pg';
 import { listCursor } from '../../knowledge/src/cursors.ts';

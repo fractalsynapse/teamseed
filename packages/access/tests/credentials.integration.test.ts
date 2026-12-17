@@ -1,17 +1,17 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
-import { createPool } from '../../runtime/src/postgres.ts';
+import { createTestPool, sessionStorage } from '../../runtime/tests/selected-test-database.ts';
 import { readLocalConfig } from '../../runtime/src/local-config.ts';
 import { createBrowserSessions, sessionCookie, validCsrf } from '../src/browser-sessions.ts';
 import { createLocalIdentity } from '../src/local-identity.ts';
 
 test('browser sessions, API tokens, and MCP tokens stay in their own credential lanes', async () => {
   if (process.env.TEAMSEED_ISOLATED_ACCEPTANCE !== '1') throw new Error('Run the integration suite in the isolated Compose project.');
-  const pool = createPool();
+  const pool = await createTestPool();
   const config = readLocalConfig();
   const identity = createLocalIdentity(config);
-  const sessions = createBrowserSessions(pool);
+  const sessions = createBrowserSessions(pool, sessionStorage);
   const audience = (path: string) => new URL(path, config.origin).href;
   const expiresAt = new Date(Date.now() + 60_000);
   const session = await sessions.issue('fixture_employee', expiresAt);

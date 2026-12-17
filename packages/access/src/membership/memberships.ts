@@ -1,6 +1,7 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
-import { sitePath } from '../../../contracts/src/site.ts';
+import { sitePath } from '../../../ui/src/site/routes.ts';
 import type { Principal } from '../principal.ts';
 import { OperationProblem, unavailableRecord } from '../../../runtime/src/problem.ts';
 import { commitIntent } from '../../../runtime/src/idempotency.ts';
@@ -121,11 +122,11 @@ export type EndMembershipEvidence = { basis: 'resignation' | 'verified_loss_of_e
 
 type DecisionInput = ReasonedRevision & { decision: 'admit' | 'decline' | 'revoke'; memberSummary?: string; endMembershipEvidence?: EndMembershipEvidence };
 
-export async function decideMembership(pool: Pool, actor: Principal, id: string, input: DecisionInput, key: string, at?: Date) {
+export async function decideMembership(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions'>, pool: Pool, actor: Principal, id: string, input: DecisionInput, key: string, at?: Date) {
   const reason = requireReason(input.reason);
   const end = input.endMembershipEvidence && { ...input.endMembershipEvidence, reference: requireReason(input.endMembershipEvidence.reference) };
   const memberSummary = input.memberSummary?.trim() || null;
-  return commitIntent(pool, {
+  return commitIntent(publishing, pool, {
     workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'decideMembership', targetId: id, idempotencyKey: key,
     normalizedInput: { decision: input.decision, expectedRevision: input.expectedRevision, reason, ...(end && { endMembershipEvidence: end }), ...(memberSummary ? { memberSummary } : {}) },
   }, {
@@ -157,7 +158,7 @@ export async function decideMembership(pool: Pool, actor: Principal, id: string,
         if (!evidence || evidence.membership_revision !== row.revision || evidence.authorized_outcome !== input.decision) {
           throw conflict('Record a governing decision that authorizes this outcome.');
         }
-        await verifyEffectiveAdmissionDecision(transaction, actor, evidence.decision_id, now);
+        await verifyEffectiveAdmissionDecision(publishing, transaction, actor, evidence.decision_id, now);
       }
       if (input.decision === 'admit' && row.organization_id) {
         const { rowCount } = await transaction.query(`SELECT 1 FROM organization_affiliation_evidence WHERE organization_id = $1

@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import type { EditionContent } from '../../packages/knowledge/src/books.ts';
 
 type SourceBook = { id: string; title: string; versionId: string };
@@ -16,6 +17,8 @@ export type SupplierFixture = {
 };
 
 export function supplierFixture(): SupplierFixture {
-  return JSON.parse(readFileSync(process.env.TEAMSEED_DEMO_FIXTURE_FILE ??
-    new URL('../../../fractalsynapse-website/deployment/fractal-synapse/fixtures/supplier-onboarding.json', import.meta.url), 'utf8'));
+  const website = process.env.TEAMSEED_WEBSITE_CHECKOUT;
+  const path = 'deployment/fractal-synapse/fixtures/supplier-onboarding.json';
+  const fixture = website ? resolve(website, path) : new URL(`../../../fractalsynapse-website/${path}`, import.meta.url);
+  return JSON.parse(readFileSync(process.env.TEAMSEED_DEMO_FIXTURE_FILE ?? fixture, 'utf8'));
 }

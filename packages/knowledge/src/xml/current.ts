@@ -1,9 +1,10 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import type { Pool, PoolClient } from 'pg';
 import type { Principal } from '../../../access/src/principal.ts';
 import { commitIntent, type Json } from '../../../runtime/src/idempotency.ts';
 import { OperationProblem, unavailableRecord } from '../../../runtime/src/problem.ts';
 import { visualReferenceTime } from '../../../runtime/src/visual-reference-time.ts';
-import type { ArtifactStore } from '../artifacts.ts';
+import type { ArtifactStore } from '@fractalsynapse/treeseed/artifacts';
 import { readBooks, type Edition } from '../books.ts';
 import { projectEditionSummary } from '../projection.ts';
 import { xmlKey, type XmlField, type XmlRecord } from './format.ts';
@@ -17,9 +18,9 @@ function requireExport(principal: Principal) {
   if (!principal.capabilities.includes('knowledge:export') || !principal.capabilities.includes('knowledge:read')) throw unavailableRecord();
 }
 
-async function assertPins(db: PoolClient, principal: Principal, pins: XmlPin[], at: Date) {
+async function assertPins(publishing: Pick<PublishingDataAccess, 'versions'>, db: PoolClient, principal: Principal, pins: XmlPin[], at: Date) {
   requireExport(principal);
-  const visible = await readBooks(db, exportPrincipal(principal), at);
+  const visible = await readBooks(publishing, db, exportPrincipal(principal), at);
   if (pins.some(pin => !visible.exact(pin.documentId, pin.versionId))) throw unavailableRecord();
 }
 
@@ -35,9 +36,9 @@ function editionFields(edition: Edition): XmlField[] {
   ];
 }
 
-export async function readCurrentKnowledgeGraph(db: PoolClient, producer: Principal, series: XmlSeries, cutoff: Date): Promise<XmlGraph> {
+export async function readCurrentKnowledgeGraph(publishing: Pick<PublishingDataAccess, 'versions' | 'workspaces'>, db: PoolClient, producer: Principal, series: XmlSeries, cutoff: Date): Promise<XmlGraph> {
   requireExport(producer);
-  const snapshot = await readBooks(db, exportPrincipal(producer), cutoff);
+  const snapshot = await readBooks(publishing, db, exportPrincipal(producer), cutoff);
   const selected = series.scope.documentIds ?? [...snapshot.books.keys()];
   const candidates = selected.flatMap(documentId => {
     const edition = snapshot.effective(documentId);
@@ -69,13 +70,13 @@ export async function readCurrentKnowledgeGraph(db: PoolClient, producer: Princi
     records.push({ key: measureKeys.get(measure.id)!, id: measure.id, kind: 'measure', title: measure.title,
       fields: [{ name: 'unit', value: measure.unit }], links: [{ relation: 'measures', target: xmlKey('document', measure.document_id) }] });
   }
-  const { rows: [workspace] } = await db.query<{ name: string }>('SELECT name FROM workspaces WHERE id=$1', [producer.workspaceId]);
+  const workspace = await publishing.workspaces.readWorkspace(db, producer.workspaceId);
   if (!workspace) throw unavailableRecord();
   const pins = candidates.map(({ book, edition }) => ({ documentId: book.id, versionId: edition.id }));
   return { source: workspace.name, records, pins };
 }
 
-export function currentXml(context: XmlContext) {
+export function currentXml(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'versions' | 'workspaces' | 'xml'>, context: XmlContext) {
   const { pool, artifacts, origin, owner } = context;
   async function authorize(db: PoolClient, actor: Principal, series: XmlSeries, pins: XmlPin[], at: Date) {
     if (series.audience !== 'authenticated' || series.profile !== 'current_edition' || !series.owner_kind || !series.owner_id) {
@@ -83,24 +84,24 @@ export function currentXml(context: XmlContext) {
     }
     const producer = actor.id === series.owner_id && actor.kind === series.owner_kind ? actor : await owner(series.owner_kind, series.owner_id);
     if (!producer) throw unavailableRecord();
-    await assertPins(db, producer, pins, at);
-    if (producer !== actor) await assertPins(db, actor, pins, at);
+    await assertPins(publishing, db, producer, pins, at);
+    if (producer !== actor) await assertPins(publishing, db, actor, pins, at);
     return producer;
   }
   async function refresh(actor: Principal, id: string) {
-    return xmlTransaction(pool, async db => {
+    return xmlTransaction(publishing, pool, async db => {
       const at = visualReferenceTime() ?? new Date();
-      const series = await fetchSeries(db, actor.workspaceId, id, true);
+      const series = await fetchSeries(publishing, db, actor.workspaceId, id, true);
       const producer = await authorize(db, actor, series, [], at);
-      const graph = await readCurrentKnowledgeGraph(db, producer, series, at);
-      if (producer !== actor) await assertPins(db, actor, graph.pins, at);
-      return { series, row: await storeHead(db, artifacts, series, graph, at) };
+      const graph = await readCurrentKnowledgeGraph(publishing, db, producer, series, at);
+      if (producer !== actor) await assertPins(publishing, db, actor, graph.pins, at);
+      return { series, row: await storeHead(publishing, db, artifacts, series, graph, at) };
     });
   }
   async function exact(actor: Principal, id: string) {
-    return xmlTransaction(pool, async db => {
-      const row = await fetchSnapshot(db, actor.workspaceId, id);
-      const series = await fetchSeries(db, actor.workspaceId, row.series_id);
+    return xmlTransaction(publishing, pool, async db => {
+      const row = await fetchSnapshot(publishing, db, actor.workspaceId, id);
+      const series = await fetchSeries(publishing, db, actor.workspaceId, row.series_id);
       await authorize(db, actor, series, row.pins, visualReferenceTime() ?? new Date());
       return { series, row };
     });
@@ -112,20 +113,20 @@ export function currentXml(context: XmlContext) {
       const selection = documentIds ? [...documentIds].sort() : undefined;
       if (actor.kind === 'integration') throw unavailableRecord();
       const ownerKind = actor.kind;
-      const id = await commitIntent(pool, { workspaceId: actor.workspaceId, actorId: actor.id,
+      const id = await commitIntent(publishing, pool, { workspaceId: actor.workspaceId, actorId: actor.id,
         operationId: 'createCurrentKnowledgeXml', targetId: actor.workspaceId, idempotencyKey: key, normalizedInput: selection ?? null }, {
         async authorize(db) {
           requireExport(actor);
           if (!selection) return;
           const at = visualReferenceTime() ?? new Date();
-          const snapshot = await readBooks(db, exportPrincipal(actor), at);
+          const snapshot = await readBooks(publishing, db, exportPrincipal(actor), at);
           if (selection.some(documentId => !snapshot.effective(documentId))) {
             throw new OperationProblem(422, 'invalid_input', 'Choose readable documents with editions in force.');
           }
         },
         async execute(db) {
           const id = xmlId('series');
-          await insertSeries(db, { id, workspace_id: actor.workspaceId, profile: 'current_edition', audience: 'authenticated',
+          await insertSeries(publishing, db, { id, workspace_id: actor.workspaceId, profile: 'current_edition', audience: 'authenticated',
             scope: selection ? { mode: 'selected_documents', documentIds: selection } : { mode: 'all_authorized' },
             owner_id: actor.id, owner_kind: ownerKind });
           return id;
@@ -135,13 +136,11 @@ export function currentXml(context: XmlContext) {
       return seriesMetadata(series, row, origin);
     },
     async list(actor: Principal, cursor: string | undefined) {
-      return xmlTransaction(pool, async db => {
-        const { rows } = await db.query<XmlSeries>(`SELECT * FROM knowledge_xml_series
-          WHERE workspace_id=$1 AND id>$2 AND profile='current_edition' AND audience='authenticated'
-          ORDER BY id LIMIT 26`, [actor.workspaceId, cursor ?? '']);
+      return xmlTransaction(publishing, pool, async db => {
+        const rows = await publishing.xml.listSeries(db, actor.workspaceId, 'current_edition', 'authenticated', cursor ?? '', 26);
         const items = await Promise.all(rows.slice(0, 25).map(async series => {
           if (!series.head_id) return null;
-          const row = await fetchSnapshot(db, actor.workspaceId, series.head_id);
+          const row = await fetchSnapshot(publishing, db, actor.workspaceId, series.head_id);
           try { await authorize(db, actor, series, row.pins, visualReferenceTime() ?? new Date()); }
           catch (error) { if (error instanceof OperationProblem && error.status === 404) return null; throw error; }
           return seriesMetadata(series, row, origin);
@@ -150,15 +149,12 @@ export function currentXml(context: XmlContext) {
       });
     },
     async history(actor: Principal, id: string, cursor: string | undefined) {
-      return xmlTransaction(pool, async db => {
-        const series = await fetchSeries(db, actor.workspaceId, id);
+      return xmlTransaction(publishing, pool, async db => {
+        const series = await fetchSeries(publishing, db, actor.workspaceId, id);
         await authorize(db, actor, series, [], visualReferenceTime() ?? new Date());
-        const after = cursor ? await fetchSnapshot(db, actor.workspaceId, cursor) : null;
+        const after = cursor ? await fetchSnapshot(publishing, db, actor.workspaceId, cursor) : null;
         if (after && after.series_id !== id) throw unavailableRecord();
-        const { rows } = await db.query<XmlSnapshot>(`SELECT * FROM knowledge_xml_snapshots
-          WHERE (workspace_id, series_id)=($1,$2) AND
-          ($3::text IS NULL OR (snapshot_at,id)<(SELECT snapshot_at,id FROM knowledge_xml_snapshots WHERE id=$3))
-          ORDER BY snapshot_at DESC,id DESC LIMIT 26`, [actor.workspaceId, id, cursor ?? null]);
+        const rows = await publishing.xml.listSnapshots(db, actor.workspaceId, id, cursor, 26);
         const items = await Promise.all(rows.slice(0, 25).map(async row => {
           try { await authorize(db, actor, series, row.pins, visualReferenceTime() ?? new Date()); }
           catch (error) { if (error instanceof OperationProblem && error.status === 404) return null; throw error; }

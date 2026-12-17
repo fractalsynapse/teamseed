@@ -1,0 +1,12 @@
+{
+  "id": "teamseed-workspace-search",
+  "sdk": 2,
+  "entry": "./../packages/workspace/src/workspace-search-plugin.ts",
+  "requires": [
+    "teamseedPool",
+    "publishingDataAccess"
+  ],
+  "operations": [
+    "search"
+  ]
+}

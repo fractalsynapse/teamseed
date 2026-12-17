@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium, expect } from '@playwright/test';
-import { adoptedStrategy } from '../visual/scenarios/document-adoption-fixture.mts';
+import { adoptedStrategy, adoptionEffectiveAt } from '../visual/scenarios/document-adoption-fixture.mts';
 import { session } from '../visual/scenarios/governance-fixture.mts';
 
 const origin = process.env.TEAMSEED_ACCEPTANCE_ORIGIN;
@@ -16,7 +16,7 @@ test('Supplier onboarding adoption, publication, and withdrawal keep exact recor
   try {
     const author = await session(browser, 'employee');
     const operator = await session(browser, 'operator');
-    const { documentId, version, decision } = await adoptedStrategy(browser, author, operator);
+    const { documentId, version, decision } = await adoptedStrategy(browser, author, operator, adoptionEffectiveAt, true);
     const saved = await author.read('getDocumentVersion', { documentId, versionId: version.id });
     assert.equal(saved.decisionId, decision.id);
     assert.match(saved.bodyMarkdown, /10 business days/);

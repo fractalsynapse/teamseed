@@ -35,7 +35,7 @@ export async function stageMeasureDetail() {
       links: [],
     }, { documentId: document.id }, 201);
     sql(`BEGIN;
-      UPDATE governance_editions SET participant_visible=true WHERE id='${edition.id}';
+      UPDATE document_editions SET participant_visible=true WHERE id='${edition.id}';
       DELETE FROM strategy_measures WHERE id='${copy.documentId}_measure_supplier_feedback_response';
       UPDATE strategy_measures SET measurement_instructions='${reviewMethod}' WHERE id='${copy.documentId}_measure_supplier_review_duration';
       COMMIT;`);

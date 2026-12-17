@@ -1,3 +1,4 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import type { Principal } from '../../access/src/principal.ts';
 import { membershipPage, type PageInput } from '../../access/src/membership/records.ts';
 import { readBooks, type BookSnapshot } from '../../knowledge/src/books.ts';
@@ -17,10 +18,10 @@ export type AuditRow = { id: string; target_kind: WorkEvent['target']['kind'] | 
   argument_id: string | null; candidate_version_id: string | null; previous_visibility: Visibility | null; discussion_opened: boolean };
 type AuditFilter = PageInput & { proposalId?: string; candidateVersionId?: string; argumentId?: string };
 
-async function canFilterAudit(db: Executor, actor: Principal, input: AuditFilter, books: BookSnapshot, documentIds: string[]) {
+async function canFilterAudit(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, input: AuditFilter, books: BookSnapshot, documentIds: string[]) {
   try {
     if (input.proposalId) {
-      const { proposal } = await getProposal(db, actor, input.proposalId, input.candidateVersionId);
+      const { proposal } = await getProposal(publishing, db, actor, input.proposalId, input.candidateVersionId);
       const book = books.books.get(proposal.documentId);
       return Boolean(book && documentIds.includes(book.id) && canWriteProposal(actor, book, 'proposals:read'));
     }
@@ -29,7 +30,7 @@ async function canFilterAudit(db: Executor, actor: Principal, input: AuditFilter
         SELECT a.proposal_id FROM proposal_arguments a JOIN proposals p ON p.id = a.proposal_id
         WHERE a.id = $1 AND p.workspace_id = $2 AND p.document_id = ANY($3::text[])`, [input.argumentId, actor.workspaceId, documentIds]);
       if (!row) return false;
-      const { book, row: argument } = await readVisibleArgument(db, actor, row.proposal_id, input.argumentId);
+      const { book, row: argument } = await readVisibleArgument(publishing, db, actor, row.proposal_id, input.argumentId);
       return books.exact(book.id, argument.candidate_version_id) !== undefined;
     }
     return true;
@@ -39,15 +40,15 @@ async function canFilterAudit(db: Executor, actor: Principal, input: AuditFilter
   }
 }
 
-export async function listAuditEvents(db: Executor, actor: Principal, input: AuditFilter) {
+export async function listAuditEvents(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, input: AuditFilter) {
   const { proposalId, candidateVersionId, argumentId } = input;
   if ((candidateVersionId && !proposalId) || (argumentId && proposalId))
     throw new OperationProblem(400, 'invalid_request', 'Choose a proposal and optional candidate, or one argument.');
-  const books = await readBooks(db, actor, new Date());
+  const books = await readBooks(publishing, db, actor, new Date());
   const bookIds = [...books.books.values()].filter((book) => canWriteProposal(actor, book, 'audit:read')).map(({ id }) => id);
   const publicationScope = scopedCapability(actor, 'audit:read', null);
   return membershipPage(db, actor, input, ['audit', bookIds, publicationScope, proposalId ?? null, candidateVersionId ?? null, argumentId ?? null], async (after, limit) => {
-    if (!await canFilterAudit(db, actor, input, books, bookIds)) return [];
+    if (!await canFilterAudit(publishing, db, actor, input, books, bookIds)) return [];
     const { rows } = await db.query<AuditRow>(`WITH moderation AS (
         SELECT id, 'argument' AS target_kind, argument_id AS target_id, argument_revision_id, actor_id, visibility, reason, recorded_at, previous_visibility
         FROM proposal_argument_moderation
@@ -67,7 +68,7 @@ export async function listAuditEvents(db: Executor, actor: Principal, input: Aud
         UNION ALL
         SELECT e.id, 'publication', p.id, p.version_id, e.actor_id, NULL, e.recorded_at, e.reason, 'publication.' || e.operation, e.operation,
           NULL, NULL, NULL, false, NULL, NULL, NULL, false, NULL
-        FROM publication_audit e JOIN publications p ON p.id = e.publication_id WHERE p.workspace_id = $1 AND $5::boolean
+        FROM ${publishing.readProjection('releaseAudit')} e JOIN ${publishing.readProjection('release')} p ON p.id = e.publication_id WHERE p.workspace_id = $1 AND $5::boolean
         UNION ALL
         SELECT w.id, w.target_kind, w.target_id, w.version_id, w.actor_id, w.sponsor_id, w.occurred_at, NULL, w.event, w.result,
           w.document_id, CASE WHEN w.target_kind = 'proposal' THEN w.target_id ELSE b.proposal_id END, NULL, false,
@@ -96,7 +97,7 @@ export async function listAuditEvents(db: Executor, actor: Principal, input: Aud
         pub.slug AS publication_slug, pub.withdrawn_at IS NOT NULL AS publication_withdrawn
       FROM recent e
       LEFT JOIN (${selectProposals}) pr ON pr.id = e.proposal_id AND pr.workspace_id = $1
-      LEFT JOIN publications pub ON e.target_kind = 'publication' AND pub.id = e.target_id AND pub.workspace_id = $1
+      LEFT JOIN ${publishing.readProjection('release')} pub ON e.target_kind = 'publication' AND pub.id = e.target_id AND pub.workspace_id = $1
       LEFT JOIN strategy_measures measure ON e.target_kind = 'measure' AND measure.id = e.target_id AND measure.document_id = e.document_id
       LEFT JOIN strategy_observations observation ON e.target_kind = 'observation' AND observation.id = e.target_id
         AND observation.document_id = e.document_id AND observation.strategy_version_id = e.version_id
@@ -109,7 +110,8 @@ export async function listAuditEvents(db: Executor, actor: Principal, input: Aud
       LEFT JOIN agent_grants agent ON e.target_kind = 'agent_grant' AND agent.id = e.target_id AND agent.workspace_id = $1
       LEFT JOIN identity_connections connection ON e.target_kind = 'identity_connection' AND connection.id = e.target_id AND connection.workspace_id = $1
       LEFT JOIN workspace_participants author ON author.id = e.actor_id AND author.workspace_id = $1
-      LEFT JOIN workspace_participants sponsor ON sponsor.id = e.sponsor_id AND sponsor.workspace_id = $1
+      LEFT JOIN edition_evidence evidence ON evidence.version_id = e.id
+      LEFT JOIN workspace_participants sponsor ON sponsor.id = evidence.sponsor_id AND sponsor.workspace_id = $1
       LEFT JOIN workspace_participants target_person ON target_person.id = COALESCE(membership.participant_id, authority.participant_id)
         AND target_person.workspace_id = $1
       ORDER BY e.recorded_at DESC, e.id COLLATE "C" DESC`,

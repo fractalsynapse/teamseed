@@ -1,4 +1,4 @@
-import { expandPath } from '../../../contracts/src/path.ts';
+import { expandPath } from '@fractalsynapse/treeseed/web/paths';
 import type { BookEdition } from '../../../knowledge/src/projection.ts';
 
 type Parent = NonNullable<NonNullable<BookEdition['ogsm']>['parent']>;

@@ -37,7 +37,7 @@ test('a fresh verified founder imports the exact released template and adopts it
     await page.goto('/setup');
     await page.getByRole('link', { name: 'Verify founding account' }).click();
     await provider.signIntoProvider(page, account);
-    await page.getByLabel('Setup credential').fill(foundingAuditStack('exec', '-T', 'app', 'node', 'scripts/setup-credential.ts'));
+    await page.getByLabel('Setup credential').fill(foundingAuditStack('exec', '-T', 'app', 'npm', 'run', '--silent', 'setup:credential'));
     await page.getByRole('button', { name: 'Claim and continue' }).click();
     await expect(page.getByRole('heading', { name: 'Start your cooperative' })).toBeVisible();
     await screenshot('setup-start', 'Fresh claimed installation');
@@ -61,7 +61,7 @@ test('a fresh verified founder imports the exact released template and adopts it
     await upload(Buffer.from(currentEdition), 422);
     await expect(page.getByText('Current edition XML is for reading', { exact: true })).toBeVisible();
     await screenshot('setup-invalid', 'Current edition supplied to verified setup');
-    assert.equal(sql('SELECT count(*) FROM governance_books'), '0');
+    assert.equal(sql('SELECT count(*) FROM documents'), '0');
     const preview = await upload(bytes, 201);
     assert.equal(preview.profile, 'template');
     assert.equal(preview.fileSha256, sha256);

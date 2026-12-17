@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import type { listArgumentComments } from '../../../governance/src/argument-comments.ts';
 import type { projectArgument } from '../../../governance/src/argument-records.ts';
 import { renderBookMarkdown, type PassageAnchor } from '../../../knowledge/src/reader-markdown.ts';
-import { expandPath } from '../../../contracts/src/path.ts';
+import { expandPath } from '@fractalsynapse/treeseed/web/paths';
 import { membershipShortDate, membershipTime } from './membership-labels.ts';
 import { argumentVisibilityChanged, discussionByline } from './proposal-labels.ts';
 import { PassageSelector, type PassageSection } from './PassageSelector.tsx';

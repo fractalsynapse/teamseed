@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { sitePath } from '../../../packages/contracts/src/site.ts';
+import { sitePath } from '../../../packages/ui/src/site/routes.ts';
 import { sandboxMcpClient, sponsoredToken } from '../live-clients.ts';
 import { sessionCommands } from './session-commands.ts';
 import { signIn } from './sign-in.ts';

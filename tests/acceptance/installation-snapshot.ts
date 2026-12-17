@@ -4,7 +4,7 @@ import { promisify } from 'node:util';
 
 const run = promisify(execFile);
 const databases = ['teamseed', 'keycloak'] as const;
-const exportDirectory = '/var/lib/teamseed/exports';
+const exportDirectory = '/var/lib/treeseed/exports';
 
 function snapshotCommand(project: string, image?: string) {
   const auditProject = process.env.TEAMSEED_AUDIT_PROJECT ?? '';

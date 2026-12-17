@@ -1,6 +1,7 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
-import { sitePath } from '../../contracts/src/site.ts';
+import { sitePath } from '../../ui/src/site/routes.ts';
 import { recordFoundingEdition } from '../../knowledge/src/founding-editions.ts';
 import { appendWorkEvent } from '../../runtime/src/work-events.ts';
 import { visualReferenceTime } from '../../runtime/src/visual-reference-time.ts';
@@ -19,7 +20,7 @@ const founderAuthority = [
   'publication:manage', 'publication:withdraw', 'progress:read', 'progress:manage', 'progress:update',
 ];
 
-export async function activateFoundingDraft(db: PoolClient, workspaceId: string, draft: CompleteDraft, identity: FoundingIdentity) {
+export async function activateFoundingDraft(publishing: Pick<PublishingDataAccess, 'versions' | 'workspaces'>, db: PoolClient, workspaceId: string, draft: CompleteDraft, identity: FoundingIdentity) {
   const participantId = `participant_${randomUUID()}`;
   const identityId = `identity_${randomUUID()}`;
   const at = visualReferenceTime() ?? (await db.query<{ at: Date }>(
@@ -30,15 +31,14 @@ export async function activateFoundingDraft(db: PoolClient, workspaceId: string,
     VALUES ($1,$2,'teamseed',$3,$4,$5)`, [identityId, participantId, identity.issuer, identity.subject, at]);
   await db.query(`INSERT INTO authority_grants (id, workspace_id, participant_id, capabilities, issued_by, reason, issued_at)
     VALUES ($1,$2,$3,$4,$3,'Recorded founding setup',$5)`, [`authority_${randomUUID()}`, workspaceId, participantId, founderAuthority, at]);
-  await db.query(`UPDATE workspaces SET name = $2, public_reader_mode = 'built_in', revision = revision + 1 WHERE id = $1`,
-    [workspaceId, draft.organizationName]);
-  const bylaws = await recordFoundingEdition(db, workspaceId, participantId, at, 'bylaw', draft.bylaws);
+  await publishing.workspaces.updateWorkspace(db, workspaceId, draft.organizationName, 'built_in');
+  const bylaws = await recordFoundingEdition(publishing, db, workspaceId, participantId, at, 'bylaw', draft.bylaws);
   const purposeSource = { ratifiedOn: at.toISOString().slice(0, 10), ratificationReference: 'Recorded founding setup' };
-  const purpose = await recordFoundingEdition(db, workspaceId, participantId, at, 'purpose', { ...purposeSource,
+  const purpose = await recordFoundingEdition(publishing, db, workspaceId, participantId, at, 'purpose', { ...purposeSource,
     title: 'Purpose', summary: 'The cooperative’s founding purpose.', bodyMarkdown: draft.purpose.bodyMarkdown });
   const objectives: RecordedInputs['objectives'] = [];
   for (const { id, title, bodyMarkdown } of draft.purpose.objectives) {
-    const { documentId, versionId, path } = await recordFoundingEdition(db, workspaceId, participantId, at, 'objective',
+    const { documentId, versionId, path } = await recordFoundingEdition(publishing, db, workspaceId, participantId, at, 'objective',
       { ...purposeSource, title, summary: title, bodyMarkdown }, undefined,
       [{ relation: 'governed_by', target: { type: 'document', id: purpose.documentId, versionId: purpose.versionId } }]);
     objectives.push({ objectiveId: id, edition: { documentId, versionId, path } });
@@ -66,7 +66,7 @@ export async function activateFoundingDraft(db: PoolClient, workspaceId: string,
     const state = admission?.state ?? 'human_review';
     if (state !== 'connected_system') chamberAdmissions.push({ chamberId, name: chamber.name, state, path: sitePath('admin-chamber', { chamberId }) });
   }
-  const policy = await recordFoundingEdition(db, workspaceId, participantId, at, 'policy', draft.policy.document, draft.policy.rules);
+  const policy = await recordFoundingEdition(publishing, db, workspaceId, participantId, at, 'policy', draft.policy.document, draft.policy.rules);
   await db.query('INSERT INTO cooperative_voting_policies (workspace_id, document_id) VALUES ($1,$2)', [workspaceId, policy.documentId]);
   const receipt: FoundingReceipt = { id: `founding_${randomUUID()}`, organizationName: draft.organizationName, recordedAt: at.toISOString(),
     recordedById: participantId, recordedBy: identity.display_name, workspacePath: sitePath('workspace'),

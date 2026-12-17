@@ -134,12 +134,12 @@ test('public XML streams identical bytes through the website, with no record det
       await expect(page.getByText('Selected documents', { exact: true })).toBeVisible();
       await captureXml(page, 'current-selected', 'Governance operator', 'Scoped Current edition link with two saved documents');
 
-      sql(`INSERT INTO governance_editions (id, document_id, number, parent_version_id, created_at, content)
+      sql(`INSERT INTO document_editions (id, document_id, number, parent_version_id, created_at, content)
         SELECT 'ver_supplier_onboarding_xml_audit', document_id, 900, id, '2026-12-14T13:00:00Z',
           jsonb_set(content, '{summary}', '"Revised application review cutoff"')
-        FROM governance_editions WHERE id='ver_supplier_onboarding_3';
-        INSERT INTO governance_adoptions VALUES ('doc_supplier_onboarding','ver_supplier_onboarding_xml_audit',
-          'fixture_audit_xml_head','2026-12-14T13:00:00Z');`);
+        FROM document_editions WHERE id='ver_supplier_onboarding_3';
+        WITH fixture(document_id,version_id,decision_id,effective_at) AS (VALUES ('doc_supplier_onboarding','ver_supplier_onboarding_xml_audit',
+          'fixture_audit_xml_head','2026-12-14T13:00:00Z')), pinned AS (INSERT INTO effective_editions (document_id, version_id, effective_at) SELECT document_id::text, version_id::text, effective_at::timestamptz FROM fixture ON CONFLICT(version_id) DO NOTHING RETURNING version_id) INSERT INTO edition_effective_evidence (version_id, decision_id) SELECT pinned.version_id, fixture.decision_id::text FROM pinned JOIN fixture ON fixture.version_id=pinned.version_id WHERE fixture.decision_id IS NOT NULL ON CONFLICT(version_id) DO NOTHING;`);
       try {
         await withReferenceTime('2026-12-14T13:00:00Z', async () => {
           await page.goto(stablePreview);
@@ -147,15 +147,15 @@ test('public XML streams identical bytes through the website, with no record det
           await captureXml(page, 'current-newer', 'Governance operator', 'Supplier onboarding activates a newer exact edition at unchanged URL');
         });
       } finally {
-        sql("DELETE FROM governance_adoptions WHERE version_id='ver_supplier_onboarding_xml_audit'; DELETE FROM governance_editions WHERE id='ver_supplier_onboarding_xml_audit'");
+        sql("DELETE FROM effective_editions WHERE version_id='ver_supplier_onboarding_xml_audit'; DELETE FROM document_editions WHERE id='ver_supplier_onboarding_xml_audit'");
       }
-      sql("UPDATE governance_books SET visibility='team',team_id='team_xml_hidden' WHERE id='doc_supplier_onboarding'");
+      sql("UPDATE documents SET visibility='team',team_id='team_xml_hidden' WHERE id='doc_supplier_onboarding'");
       try {
         assert.equal((await page.goto(exact))?.status(), 404);
         await expect(page.getByRole('heading', { name: 'Snapshot unavailable' })).toBeVisible();
         await captureXml(page, 'current-denied', 'Governance operator', 'Saved snapshot contains an edition the viewer can no longer read');
       } finally {
-        sql("UPDATE governance_books SET visibility='organization',team_id=NULL WHERE id='doc_supplier_onboarding'");
+        sql("UPDATE documents SET visibility='organization',team_id=NULL WHERE id='doc_supplier_onboarding'");
       }
     }
     await page.goto(website + '/record?export=preview&shelves=purpose_and_objectives');

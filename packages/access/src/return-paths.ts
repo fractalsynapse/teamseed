@@ -1,6 +1,6 @@
-import { readApprovedFile } from '../../contracts/src/files.ts';
-import type { SiteRoute } from '../../contracts/src/approved.ts';
-import { sitePath } from '../../contracts/src/site.ts';
+import { readApprovedFile } from '../../runtime/src/catalog-files.ts';
+import type { SiteRoute } from '../../runtime/src/product-catalog.ts';
+import { sitePath } from '../../ui/src/site/routes.ts';
 
 const sitemap = readApprovedFile<{ address: { allowedContinuationTargets: string[] }; routes: Record<string, SiteRoute> }>('sitemap.yaml');
 const allowed = sitemap.address.allowedContinuationTargets.map((routeId) => {

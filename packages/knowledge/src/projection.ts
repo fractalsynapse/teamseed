@@ -1,4 +1,4 @@
-import { sitePath } from '../../contracts/src/site.ts';
+import { sitePath } from '../../ui/src/site/routes.ts';
 import type { Book, BookSnapshot, Edition } from './books.ts';
 
 const pathFor = (book: Book, edition?: Edition) => edition

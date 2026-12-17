@@ -26,7 +26,7 @@ Use `docker compose down` to stop the stack and retain local records and exports
 
 ## Develop and verify
 
-Astro serves the web UI and React islands in `apps/web`. Hono serves the API in `apps/api`, and `apps/mcp` serves the MCP tools and resource templates. Cordis composes the shared TypeScript packages that implement governance, documents, publication, progress, and access. [Architecture](docs/architecture.md) · [UI architecture](docs/ui-architecture.md)
+TeamSeed’s `cooperative` Cordis profile extends TreeSeed’s `publication` profile. The packaged `trsd` launcher runs the shared publishing services, Astro host, HTTP API and MCP gateway. TeamSeed contributes the approved catalogs, governance services, specialized pages and the direct `trsd setup credential` command. [Cooperative profile](treeseed.json) · [Architecture](docs/architecture.md) · [Split handoff](docs/tree-seed-split.md)
 
 For local checks and audits, use Node.js 24 and Linux `flock` from util-linux. Stop the development stack before running an audit. The runner creates and removes its own disposable Compose stack.
 

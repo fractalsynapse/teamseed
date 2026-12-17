@@ -1,3 +1,4 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import type { PoolClient } from 'pg';
 import { digestJson } from '../../../runtime/src/idempotency.ts';
 import { archiveTables, excludedTables, inventory, type ArchiveTable } from './historical-inventory.ts';
@@ -8,14 +9,13 @@ export type ArchiveRows = Map<string, ArchiveRow[]>;
 export type Edge = { source: string; target: string; from: string[]; to: string[]; required: boolean };
 export type ArchiveLayout = { edges: Edge[] };
 const safeName = /^[a-z_][a-z0-9_]*$/;
-function sqlName(name: string) {
-  if (!safeName.test(name)) throw new Error('Unrecognized archive schema identifier.');
-  return name;
-}
 export const shaPattern = /^[0-9a-f]{64}$/;
 export const idPattern = /^[A-Za-z0-9_-]{1,128}$/;
 
 const additionalEdges: Edge[] = [
+  { source: 'governance_books', from: ['grant_id'], target: 'agent_grants', to: ['id'], required: true },
+  { source: 'governance_editions', from: ['grant_id'], target: 'agent_grants', to: ['id'], required: true },
+  { source: 'governance_adoptions', from: ['founding_source_id'], target: 'founding_ratifications', to: ['id'], required: true },
   { source: 'governance_adoptions', from: ['decision_id'], target: 'governance_decisions', to: ['id'], required: false },
   { source: 'proposals', from: ['ballot_id'], target: 'ballots', to: ['id'], required: false },
   { source: 'proposals', from: ['decision_id'], target: 'governance_decisions', to: ['id'], required: false },
@@ -27,19 +27,8 @@ const additionalEdges: Edge[] = [
   { source: 'knowledge_xml_templates', from: ['public_series_id'], target: 'knowledge_xml_series', to: ['id'], required: true },
 ];
 
-export async function archiveLayout(db: Pick<PoolClient, 'query'>): Promise<ArchiveLayout> {
-  const { rows: tables } = await db.query<{ tablename: string }>("SELECT tablename FROM pg_tables WHERE schemaname='public'");
-  if (tables.some(({ tablename }) => !archiveTables.has(tablename) && !excludedTables.has(tablename))
-    || inventory.some(table => !tables.some(row => row.tablename === table.name))) {
-    throw new Error('The database contains records without a Historical knowledge disposition.');
-  }
-  const { rows } = await db.query<Pick<Edge, 'source' | 'target' | 'from' | 'to'>>(`
-    SELECT s.relname AS source, t.relname AS target, array_agg(a.attname::text ORDER BY k.ordinal) AS "from",
-      array_agg(b.attname::text ORDER BY k.ordinal) AS "to"
-    FROM pg_constraint c JOIN pg_class s ON s.oid=c.conrelid JOIN pg_class t ON t.oid=c.confrelid
-    CROSS JOIN LATERAL unnest(c.conkey,c.confkey) WITH ORDINALITY k(sa,ta,ordinal)
-    JOIN pg_attribute a ON a.attrelid=s.oid AND a.attnum=k.sa JOIN pg_attribute b ON b.attrelid=t.oid AND b.attnum=k.ta
-    WHERE c.contype='f' AND c.connamespace='public'::regnamespace GROUP BY c.oid,s.relname,t.relname ORDER BY c.oid`);
+export async function archiveLayout(publishing: Pick<PublishingDataAccess, 'archive'>, db: Pick<PoolClient, 'query'>): Promise<ArchiveLayout> {
+  const rows = await publishing.archive.inspectArchiveSchema(db, inventory, excludedTables);
   const edges = rows.filter(edge => {
     const source = archiveTables.get(edge.source);
     const target = archiveTables.get(edge.target);
@@ -63,7 +52,7 @@ export function archiveKey(table: string, row: ArchiveRow) {
   return identity(archiveTables.get(table)!, row);
 }
 
-function scope(table: ArchiveTable, workspace: string) {
+function scope(publishing: Pick<PublishingDataAccess, 'readProjection'>, db: PoolClient, table: ArchiveTable, workspace: string) {
   if (table.name === 'workspaces') return { where: 't.id=$1', params: [workspace] };
   const predicates: string[] = [];
   const params: unknown[] = [];
@@ -72,7 +61,7 @@ function scope(table: ArchiveTable, workspace: string) {
   if (table.name === 'account_sign_in_changes') predicates.push("t.state='saved'");
   if (table.name === 'knowledge_xml_backup_jobs') predicates.push("t.state IN ('ready','failed')");
   if (table.name === 'knowledge_xml_snapshots') predicates.push(`NOT EXISTS (
-    SELECT 1 FROM knowledge_xml_series s WHERE s.id=t.series_id AND s.profile='template' AND s.audience='public'
+    SELECT 1 FROM ${publishing.readProjection('xmlSeries')} s WHERE s.id=t.series_id AND s.profile='template' AND s.audience='public'
       AND NOT EXISTS (SELECT 1 FROM knowledge_xml_template_releases r WHERE r.snapshot_id=t.id))`);
   return { where: predicates.length ? predicates.join(' AND ') : 'true', params };
 }
@@ -111,46 +100,28 @@ export function archiveDocumentLinks(row: ArchiveRow, exists: (key: string) => b
   return outgoing;
 }
 
-export async function* readArchiveRecords(db: PoolClient, layout: ArchiveLayout, physical: string, logical: string): AsyncGenerator<XmlRecord> {
+export async function* readArchiveRecords(publishing: Pick<PublishingDataAccess, 'archive' | 'readProjection'>, db: PoolClient, layout: ArchiveLayout, physical: string, logical: string): AsyncGenerator<XmlRecord> {
   const known = new Set<string>();
   for (const name of logicalTargets) {
-    const { rows } = await db.query<{ id: string }>(`SELECT id FROM ${name}`);
-    for (const { id } of rows) known.add(xmlKey(name, id));
+    for (const id of await publishing.archive.readArchiveIds(db, archiveTables.get(name)!)) known.add(xmlKey(name, id));
   }
   for (const table of inventory) {
-    const { where, params } = scope(table, physical);
     const edges = layout.edges.filter(edge => edge.source === table.name);
-    const refs = edges.map(edge => {
-      const target = archiveTables.get(edge.target)!;
-      const conditions = edge.from.map((column, i) => `p.${sqlName(edge.to[i])}=t.${sqlName(column)}`).join(' AND ');
-      return `(SELECT json_build_array(${target.keys.map(key => `p.${sqlName(key)}::text`).join(',')})
-        FROM ${sqlName(target.name)} p WHERE ${conditions})`;
-    });
-    const columns = table.columns.map(column => `'${sqlName(column)}', t.${column}::text`);
-    // Build JSON in PostgreSQL from textual values to preserve decimals and sub-millisecond timestamps.
-    const records = `SELECT json_build_object(${columns.join(',')}) AS data,
-      json_build_array(${refs.join(',')}) AS targets FROM ${sqlName(table.name)} t WHERE ${where}
-      ORDER BY ${table.keys.map(key => `t.${sqlName(key)}`).join(',')}`;
-    await db.query(`DECLARE historical_rows NO SCROLL CURSOR FOR ${records}`, params);
-    for (;;) {
-      const { rows } = await db.query<{ data: ArchiveRow; targets: (string[] | null)[] }>('FETCH FORWARD 200 FROM historical_rows');
-      if (!rows.length) break;
-      for (const { data, targets } of rows) {
-        const row = Object.fromEntries(table.columns.map(column => [column, canonicalId(column, table, data[column], physical, logical)]));
-        const links = targets.flatMap((parts, index) => {
-          if (!parts) return [];
-          const edge = edges[index];
-          const target = archiveTables.get(edge.target)!;
-          const targetRow = Object.fromEntries(target.keys.map((column, i) => [column, canonicalId(column, target, parts[i], physical, logical)]));
-          return [{ relation: relation(edge), target: identity(target, targetRow) }];
-        });
-        if (table.name === 'governance_editions') links.push(...archiveDocumentLinks(row, key => known.has(key)));
-        yield { key: identity(table, row), kind: table.name, id: recordId(table, row), digest: digestJson(row),
-          title: row.title || row.display_name || row.name || undefined, markdown: prose(row), links,
-          fields: Object.entries(row).map(([name, value]) => ({ name, value })) };
-      }
+    const refs = edges.map(edge => ({ from: edge.from, to: edge.to, target: archiveTables.get(edge.target)! }));
+    for await (const { data, targets } of publishing.archive.readArchiveTable(db, table, refs, scope(publishing, db, table, physical))) {
+      const row = Object.fromEntries(table.columns.map(column => [column, canonicalId(column, table, data[column], physical, logical)]));
+      const links = targets.flatMap((parts, index) => {
+        if (!parts) return [];
+        const edge = edges[index];
+        const target = archiveTables.get(edge.target)!;
+        const targetRow = Object.fromEntries(target.keys.map((column, i) => [column, canonicalId(column, target, parts[i], physical, logical)]));
+        return [{ relation: relation(edge), target: identity(target, targetRow) }];
+      });
+      if (table.name === 'governance_editions') links.push(...archiveDocumentLinks(row, key => known.has(key)));
+      yield { key: identity(table, row), kind: table.name, id: recordId(table, row), digest: digestJson(row),
+        title: row.title || row.display_name || row.name || undefined, markdown: prose(row), links,
+        fields: Object.entries(row).map(([name, value]) => ({ name, value })) };
     }
-    await db.query('CLOSE historical_rows');
   }
 }
 

@@ -1,10 +1,11 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import type { Principal } from '../../access/src/principal.ts';
 import { conflict, invalid, type ChamberClass } from '../../access/src/membership/records.ts';
 import { labelByClass } from '../../access/src/membership/chamber-labels.ts';
-import { sitePath } from '../../contracts/src/site.ts';
-import { weightText, weightUnits, type VotingRules } from '../../contracts/src/voting-rules.ts';
+import { sitePath } from '../../ui/src/site/routes.ts';
+import { weightText, weightUnits, type VotingRules } from './voting-rules.ts';
 import { commitIntent } from '../../runtime/src/idempotency.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
 import { ballotById, ballotState, type BallotRow } from './ballot-records.ts';
@@ -91,8 +92,8 @@ export async function postOpeningRepresentations(db: Executor, row: BallotRow, a
   });
 }
 
-export async function getVoteReceipt(db: Executor, actor: Principal, id: string, receiptId: string, at = new Date()) {
-  const { row } = await ballotById(db, actor, id, 'ballots:cast', at);
+export async function getVoteReceipt(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, id: string, receiptId: string, at = new Date()) {
+  const { row } = await ballotById(publishing, db, actor, id, 'ballots:cast', at);
   const { rows: [vote] } = await db.query<Receipt & { class: string }>(`SELECT v.id, v.ballot_id, v.participation_id, v.received_at, s.class
     FROM ballot_votes v JOIN ballot_seats s USING (ballot_id, membership_id)
     WHERE v.id = $1 AND v.ballot_id = $2 AND v.participant_id = $3`, [receiptId, id, actor.id]);
@@ -100,21 +101,21 @@ export async function getVoteReceipt(db: Executor, actor: Principal, id: string,
   return receipt(row, vote, vote.class);
 }
 
-export async function castVote(pool: Pool, actor: Principal, id: string, input: Cast, key: string, at?: Date) {
-  return commitIntent<ReturnType<typeof receipt>>(pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'castVote',
+export async function castVote(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions'>, pool: Pool, actor: Principal, id: string, input: Cast, key: string, at?: Date) {
+  return commitIntent<ReturnType<typeof receipt>>(publishing, pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'castVote',
     targetId: id, idempotencyKey: key, normalizedInput: input }, {
     async authorize(transaction) {
-      await ballotById(transaction, actor, id, 'ballots:cast', at ?? new Date());
+      await ballotById(publishing, transaction, actor, id, 'ballots:cast', at ?? new Date());
     },
     async execute(transaction) {
-      const { row } = await ballotById(transaction, actor, id, 'ballots:cast', at ?? new Date(), true);
+      const { row } = await ballotById(publishing, transaction, actor, id, 'ballots:cast', at ?? new Date(), true);
       const now = await votingTime(transaction, at);
       if (ballotState(row, now) !== 'open' || row.candidate_version_id !== input.candidateVersionId) {
         throw conflict('This ballot is closed, or the candidate does not match the ballot.');
       }
-      const { rules: policyRules } = await getVotingPolicy(transaction, actor, row.policy_version_id, now);
+      const { rules: policyRules } = await getVotingPolicy(publishing, transaction, actor, row.policy_version_id, now);
       if (input.choice === 'abstain' && !policyRules.allowAbstention) throw invalid('This ballot does not offer abstention.');
-      const frozen = await freezeBallot(transaction, row, actor.workspaceId, policyRules, now);
+      const frozen = await freezeBallot(publishing, transaction, row, actor.workspaceId, policyRules, now);
       const rules = pinnedBallotRules(frozen, policyRules);
       const { rows: [membership] } = await transaction.query<{ id: string }>(`SELECT m.id FROM memberships m
         JOIN ballot_participation p ON p.membership_id = m.id WHERE p.id = $1 AND p.ballot_id = $2 AND p.participant_id = $3
@@ -136,6 +137,6 @@ export async function castVote(pool: Pool, actor: Principal, id: string, input: 
       if (!vote) throw conflict('A vote has already been accepted for this voting entitlement.');
       return receipt(frozen, vote, slot.class);
     },
-    replay: (transaction, prior) => getVoteReceipt(transaction, actor, id, prior.id, at),
+    replay: (transaction, prior) => getVoteReceipt(publishing, transaction, actor, id, prior.id, at),
   });
 }

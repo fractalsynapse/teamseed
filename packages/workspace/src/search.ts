@@ -1,7 +1,8 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import type { Pool } from 'pg';
 import { scopedCapability } from '../../access/src/authority.ts';
 import type { Principal } from '../../access/src/principal.ts';
-import { sitePath } from '../../contracts/src/site.ts';
+import { sitePath } from '../../ui/src/site/routes.ts';
 import { ballotState, type BallotRow } from '../../governance/src/ballot-records.ts';
 import { canReadProposal, projectProposal, selectProposals, type ProposalRow } from '../../governance/src/proposal-records.ts';
 import { readBooks, type BookSnapshot, type DocumentType } from '../../knowledge/src/books.ts';
@@ -29,9 +30,9 @@ export type SearchHit = {
 const proposalStates = { draft: 'Draft', in_review: 'In review', deliberation: 'In deliberation', voting: 'Voting', decided: 'Decided' };
 const decisionStates = { adopted: 'Adopted', rejected: 'Rejected', no_quorum: 'No quorum' };
 
-export async function searchWorkspace(pool: Pool, actor: Principal, query: SearchQuery, now = new Date()) {
+export async function searchWorkspace(publishing: Pick<PublishingDataAccess, 'versions'>, pool: Pool, actor: Principal, query: SearchQuery, now = new Date()) {
   if (query.teamId) getTeam(actor, query.teamId);
-  const books = await readBooks(pool, actor, now);
+  const books = await readBooks(publishing, pool, actor, now);
   const scope = [...books.books.values()].filter((book) => !query.teamId || book.team_id === query.teamId);
   const allowedDocuments = (capability: string) => scope.filter((book) => scopedCapability(actor, capability, book.team_id)).map(({ id }) => id);
   const wants = (kind: SearchKind) => !query.kind || query.kind === kind;

@@ -1,6 +1,6 @@
 import { chromium, expect } from '@playwright/test';
 import { sandboxMcpClient, sandboxToken } from '../../acceptance/live-clients.ts';
-import { observationPath } from '../../../packages/contracts/src/observation-links.ts';
+import { observationPath } from '../../../packages/progress/src/observation-links.ts';
 import { sql } from '../db.mts';
 import { showThreeUnread } from '../notice-count-fixture.mts';
 import { withProfileNames } from '../profile-names.ts';
@@ -26,7 +26,7 @@ async function stageStrategy() {
       title: document.title, baseVersionId: null, summary: 'Evidence for the December supplier onboarding update.',
       bodyMarkdown: '## December reviews\n\nTwo of the first three application reviews exceeded the target.', links: [],
     }, { documentId: document.id }, 201);
-    sql(`UPDATE governance_editions SET participant_visible=true WHERE id='${evidenceEdition.id}';`);
+    sql(`UPDATE document_editions SET participant_visible=true WHERE id='${evidenceEdition.id}';`);
     const measureId = copy.documentId + '_measure_supplier_review_duration';
     for (const [instant, value] of [['2026-12-21T17:00:00.000Z', '12'], ['2026-12-23T17:00:00.000Z', '9']]) {
       await withReferenceTime(instant, () => api.post('/api/v1/measures/' + measureId + '/observations', { observedAt: instant, value, evidence: [] }));

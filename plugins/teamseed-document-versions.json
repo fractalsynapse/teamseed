@@ -1,0 +1,18 @@
+{
+  "id": "teamseed-document-versions",
+  "sdk": 2,
+  "entry": "./../packages/knowledge/src/version-policy-plugin.ts",
+  "requires": [
+    "teamseedPool",
+    "teamseedAuthorizeDraftReview",
+    "teamseedReadDraftProposalHandoff",
+    "publishingDocumentVersions",
+    "publishingDataAccess"
+  ],
+  "operations": [
+    "createDocumentVersion",
+    "listDocumentVersions",
+    "compareDocumentVersions",
+    "getDocumentVersion"
+  ]
+}

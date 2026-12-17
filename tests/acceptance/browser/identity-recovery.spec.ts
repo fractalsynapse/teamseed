@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { apiEndpoint } from '../../../apps/web/src/api-client.ts';
-import { expandPath } from '../../../packages/contracts/src/path.ts';
+import { apiEndpoint } from '../../../packages/ui/src/site/api-client.ts';
+import { expandPath } from '@fractalsynapse/treeseed/web/paths';
 import { signIn, submitProvider, submitProviderPassword } from './sign-in.ts';
 
 test('two existing participants verify provider control and an operator records a separate-account disposition', async ({ page, browser, baseURL, isMobile }) => {

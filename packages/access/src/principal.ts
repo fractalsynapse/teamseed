@@ -1,4 +1,5 @@
-import type { createBrowserSessions } from './browser-sessions.ts';
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
+import type { BrowserSessions } from './browser-sessions.ts';
 import type { LocalIdentity } from './local-identity.ts';
 import type { LocalConfig } from '../../runtime/src/local-config.ts';
 import { localAccounts, sandboxTeamIds } from './local-accounts.ts';
@@ -37,7 +38,7 @@ function knowledgeXmlReader(principal: Principal | null): Principal | null {
 
 export const employeeFixtureId = 'employee-author';
 
-export function createSandboxPrincipals(config: LocalConfig, identity: LocalIdentity, sessions: ReturnType<typeof createBrowserSessions>, workspaceId: string, pool: Pool) {
+export function createSandboxPrincipals(publishing: Pick<PublishingDataAccess, 'readProjection'>, config: LocalConfig, identity: LocalIdentity, sessions: BrowserSessions, workspaceId: string, pool: Pool) {
   const accountCapabilities = ['account:read', 'account:write'];
   const legacyAccounts = workspaceId === config.demoWorkspaceId;
   function human(id: string): Principal | null {
@@ -112,7 +113,7 @@ export function createSandboxPrincipals(config: LocalConfig, identity: LocalIden
       if (exactReceipt && !principal.capabilities.includes('ballots:cast')) {
         // An ended holding retains its own receipt. This capability is confined to the exact receipt request.
         const { rowCount } = await pool.query(`SELECT 1 FROM ballot_votes v JOIN ballots b ON b.id = v.ballot_id
-          JOIN governance_books book ON book.id = b.document_id
+          JOIN ${publishing.readProjection('document')} book ON book.id = b.document_id
           WHERE book.workspace_id = $1 AND v.participant_id = $2 AND v.ballot_id = $3 AND v.id = $4`,
         [workspaceId, principal.id, exactReceipt.ballotId, exactReceipt.receiptId]);
         if (rowCount) {

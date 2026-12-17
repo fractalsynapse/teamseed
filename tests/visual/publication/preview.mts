@@ -1,6 +1,6 @@
 import { sql as fixture } from '../db.mts';
 import { artifacts } from '../session.mts';
-import { sitePath } from '../../../packages/contracts/src/site.ts';
+import { sitePath } from '../../../packages/ui/src/site/routes.ts';
 import { withProfileNames } from '../profile-names.ts';
 import { withReferenceTime } from '../reference-time.mts';
 import { verifyCopiedCitation } from '../scenarios/screen.mts';
@@ -66,7 +66,7 @@ async function run() {
   pinNotices();
   fixture(`
     BEGIN;
-    UPDATE governance_editions e SET content = jsonb_set(
+    UPDATE document_editions e SET content = jsonb_set(
       jsonb_set(content, '{summary}', '"How we review supplier applications, keep applicants informed, and measure review time."'),
       '{bodyMarkdown}', to_jsonb($body$## Scope
 
@@ -96,7 +96,7 @@ Report application review time and the share of reviews that meet the target eac
 
 Keep application materials with the review record and restrict access to authorized participants.$body$::text))
     WHERE e.id = '${version4}';
-    UPDATE governance_editions SET content = jsonb_set(content, '{links}', COALESCE(content->'links', '[]') ||
+    UPDATE document_editions SET content = jsonb_set(content, '{links}', COALESCE(content->'links', '[]') ||
       '[{"relation":"governed_by","target":{"type":"document","id":"doc_fractal_synapse_bylaws","versionId":"ver_fractal_synapse_bylaws_1"}}]'::jsonb)
     WHERE id='${version4}';
     COMMIT;
@@ -221,7 +221,7 @@ Keep application materials with the review record and restrict access to authori
     expect((await employee.goto(path(decision))).status()).toBe(404);
     fixture(`INSERT INTO authority_grants (id,workspace_id,participant_id,capabilities,issued_by,reason)
       SELECT 'audit_preview_preview_only',workspace_id,'employee-author',ARRAY['publication:manage'],'governance-operator','Isolated preview-owner check'
-      FROM governance_books WHERE id='${documentId}';`);
+      FROM documents WHERE id='${documentId}';`);
     expect((await employee.goto(path(decision))).status()).toBe(404);
     expect((await employee.request.get('/api/v1/publication-previews/'+decision.id)).status()).toBe(404);
     facts.push({role:'different publisher',state:'cannot read another reviewer’s preview'});

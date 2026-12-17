@@ -1,4 +1,4 @@
-import { amendmentVotingRules } from '../../../contracts/src/voting-rules.ts';
+import { amendmentVotingRules } from '../../../governance/src/voting-rules.ts';
 import { useState, type FormEvent } from 'react';
 import type { getBallot } from '../../../governance/src/ballot-detail.ts';
 import type { Choice, getVoteReceipt } from '../../../governance/src/ballot-participation.ts';

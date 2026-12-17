@@ -1,4 +1,4 @@
-import type { AmendmentScenario, VotingRules } from '../../contracts/src/voting-rules.ts';
+import type { AmendmentScenario, VotingRules } from '../../governance/src/voting-rules.ts';
 import type { ChamberTallyInput } from '../../governance/src/voting-tally.ts';
 import type { DraftSection } from './draft-model.ts';
 

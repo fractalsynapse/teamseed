@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { chromium, expect } from '@playwright/test';
-import { loadContracts } from '../../../packages/contracts/src/approved.ts';
+import { loadContracts } from '../../../packages/runtime/src/product-catalog.ts';
 import { origin, sandboxMcpClient, sandboxToken, sponsoredToken } from '../../acceptance/live-clients.ts';
 import { session } from './governance-fixture.mts';
 import { visualEnvironment } from '../session.mts';

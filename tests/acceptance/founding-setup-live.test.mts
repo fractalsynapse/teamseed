@@ -35,7 +35,7 @@ test('first-run setup starts without example governance records or members', {
   skip: !auditProject || Boolean(process.env.TEAMSEED_DEMO_WORKSPACE_ID),
 }, async () => {
   assert.equal(sql("SELECT state FROM installation_founding;"), 'unclaimed');
-  const tables = ['local_fixture_manifests', 'governance_books', 'governance_editions', 'workspace_chambers',
+  const tables = ['local_fixture_manifests', 'documents', 'document_editions', 'workspace_chambers',
     'cooperative_voting_policies', 'imported_public_editions', 'workspace_participants', 'memberships', 'proposals',
     'ballots', 'governance_decisions', 'progress_projects'];
   const populated = sql(tables.map(table => `SELECT '${table}' WHERE EXISTS (SELECT 1 FROM ${table})`).join(' UNION ALL '));
@@ -108,10 +108,10 @@ test('fresh installation verifies a founder, secures the draft, and records the 
 
     const candidates = [await openClaim(user), await openClaim(rival)];
     await visuals.capture(candidates[0].page, 'claim', 'verified bundled account', 'Read the verified account and credential form');
-    const replaced = stack('exec', '-T', 'app', 'node', 'scripts/setup-credential.ts');
+    const replaced = stack('exec', '-T', 'app', 'npm', 'run', '--silent', 'setup:credential');
     sql("UPDATE installation_founding SET credential_expires_at = clock_timestamp() - interval '1 second';");
     await status(mutation(candidates[0].context, 'claim', candidates[0].setup.csrfToken, { credential: replaced }), 422);
-    const credential = stack('exec', '-T', 'app', 'node', 'scripts/setup-credential.ts');
+    const credential = stack('exec', '-T', 'app', 'npm', 'run', '--silent', 'setup:credential');
     assert.match(credential, /^[A-Za-z0-9_-]{43}$/);
     const run = (candidate, path, data, options) => mutation(candidate.context, path, candidate.setup.csrfToken, data, options);
     await status(run(candidates[0], 'claim', { credential: replaced }), 422);
@@ -202,7 +202,7 @@ test('fresh installation verifies a founder, secures the draft, and records the 
     await visuals.capture(owner.page, 'review-confirmed', 'setup owner', 'Confirm the exact saved ratification before submission');
     const data = setupCompletion(ready);
     await status(run(owner, 'complete', { ...data, expectedRevision: revision }), 409);
-    const priorRows = sql(`SELECT count(*) FROM workspace_participants; SELECT count(*) FROM governance_books; SELECT count(*) FROM work_events;`);
+    const priorRows = sql(`SELECT count(*) FROM workspace_participants; SELECT count(*) FROM documents; SELECT count(*) FROM work_events;`);
     sql(`CREATE FUNCTION audit_fail_founding() RETURNS trigger LANGUAGE plpgsql AS $body$
       BEGIN RAISE EXCEPTION 'Isolated founding transaction test'; END; $body$;
       CREATE TRIGGER audit_fail_founding BEFORE INSERT ON founding_ratifications FOR EACH ROW EXECUTE FUNCTION audit_fail_founding();`);
@@ -210,7 +210,7 @@ test('fresh installation verifies a founder, secures the draft, and records the 
       await status(run(owner, 'complete', data), 503);
       assert.equal((await state(owner.context)).revision, ready.revision);
       assert.equal((await owner.context.cookies()).some(cookie => cookie.name === 'teamseed_session'), false);
-      assert.equal(sql(`SELECT count(*) FROM workspace_participants; SELECT count(*) FROM governance_books; SELECT count(*) FROM work_events;`), priorRows);
+      assert.equal(sql(`SELECT count(*) FROM workspace_participants; SELECT count(*) FROM documents; SELECT count(*) FROM work_events;`), priorRows);
     } finally {
       sql('DROP TRIGGER audit_fail_founding ON founding_ratifications; DROP FUNCTION audit_fail_founding();');
     }
@@ -222,7 +222,7 @@ test('fresh installation verifies a founder, secures the draft, and records the 
     assert.deepEqual(await body(run(owner, 'complete', data, { key }), 200), receipt);
     assert.deepEqual(await state(owner.context), { state: 'completed', receipt });
     assert.equal(sql(`SELECT count(*) FROM work_events WHERE event='installation.founded';`), '1');
-    assert.equal(sql('SELECT count(*) FROM founding_ratifications r JOIN governance_adoptions a ON a.founding_source_id = r.id AND a.effective_at = r.recorded_at WHERE a.decision_id IS NULL;'), '2');
+    assert.equal(sql('SELECT count(*) FROM founding_ratifications r JOIN edition_effective_evidence evidence ON evidence.ratification_id = r.id JOIN effective_editions a ON evidence.version_id = a.version_id AND a.effective_at = r.recorded_at WHERE evidence.decision_id IS NULL;'), '2');
     assert.equal(sql('SELECT count(*) FROM cooperative_voting_policies;'), '1');
     const session = await body(owner.context.request.get(`${origin}/api/v1/me`));
     assert.equal(session.participantId, receipt.recordedById);

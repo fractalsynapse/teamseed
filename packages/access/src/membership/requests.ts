@@ -1,3 +1,4 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import type { Pool } from 'pg';
 import { readBooks } from '../../../knowledge/src/books.ts';
 import { commitIntent } from '../../../runtime/src/idempotency.ts';
@@ -8,13 +9,13 @@ import { conflict, invalid, type ChamberClass } from './records.ts';
 
 type Request = { class: ChamberClass; organizationId?: string; statement: string; evidence?: { type: string; id: string; versionId?: string }[] };
 
-export async function requestMembership(pool: Pool, actor: Principal, input: Request, key: string, now: Date) {
+export async function requestMembership(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'versions'>, pool: Pool, actor: Principal, input: Request, key: string, now: Date) {
   if (input.class !== 'investor') throw new OperationProblem(403, 'not_authorized', 'This membership is managed by its designated source.');
   const statement = input.statement.trim();
   const organization = input.organizationId ?? null;
   if (!statement) throw invalid('Enter the admission information requested by the inviter.');
   const evidence = input.evidence ?? [];
-  return commitIntent(pool, {
+  return commitIntent(publishing, pool, {
     workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'requestMembership', targetId: organization ?? actor.id,
     idempotencyKey: key, normalizedInput: { ...input, organization, statement, evidence },
   }, {
@@ -25,7 +26,7 @@ export async function requestMembership(pool: Pool, actor: Principal, input: Req
         )`, [actor.workspaceId, actor.id, organization]);
       if (!rowCount) throw unavailableRecord();
       if (!evidence.length) return;
-      const books = await readBooks(transaction, actor, now);
+      const books = await readBooks(publishing, transaction, actor, now);
       for (const target of evidence) {
         if (target.type !== 'document' || !actor.capabilities.includes('knowledge:read')) throw unavailableRecord();
         books.book(target.id);

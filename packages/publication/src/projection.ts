@@ -1,8 +1,9 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import MarkdownIt from 'markdown-it';
 import { scopedCapability } from '../../access/src/authority.ts';
 import type { Principal } from '../../access/src/principal.ts';
 import type { Executor } from '../../access/src/membership/records.ts';
-import { sitePath } from '../../contracts/src/site.ts';
+import { sitePath } from '../../ui/src/site/routes.ts';
 import { readAuthorizedDecision } from '../../governance/src/decision-records.ts';
 import { readBooks } from '../../knowledge/src/books.ts';
 import { authoredParent } from '../../knowledge/src/projection.ts';
@@ -23,9 +24,9 @@ export function hasWorkspaceMarkdownLinks(text: string) {
   }));
 }
 
-async function adoptionDecision(db: Executor, actor: Principal, decisionId: string, versionId: string, now: Date) {
+async function adoptionDecision(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, decisionId: string, versionId: string, now: Date) {
   try {
-    const { row } = await readAuthorizedDecision(db, actor, decisionId, now);
+    const { row } = await readAuthorizedDecision(publishing, db, actor, decisionId, now);
     if (row.mode !== 'binding' || row.adopted_version_id !== versionId) return null;
     return { id: row.id, path: sitePath('decision', { decisionId: row.id }), decidedAt: row.decided_at.toISOString() };
   } catch (error) {
@@ -34,12 +35,12 @@ async function adoptionDecision(db: Executor, actor: Principal, decisionId: stri
   }
 }
 
-export async function renderPublicationSource(db: Executor, actor: Principal, input: PublicationCandidate, now: Date, includeSourceDetails = false) {
+export async function renderPublicationSource(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions' | 'workspaces'>, db: Executor, actor: Principal, input: PublicationCandidate, now: Date, includeSourceDetails = false) {
   const { slug, source } = input;
   const blockers: string[] = [];
   if (!scopedCapability(actor, 'publication:manage', null)) throw unavailableRecord();
   if (source.kind === 'decision') {
-    const { book, row, candidate } = await readAuthorizedDecision(db, actor, source.decisionId, now);
+    const { book, row, candidate } = await readAuthorizedDecision(publishing, db, actor, source.decisionId, now);
     if (book.visibility !== 'organization') throw unavailableRecord();
     if (row.mode !== 'binding') blockers.push('A sandbox decision cannot be published.');
     const bookTitle = candidate.content.title.slice(0, 185);
@@ -49,7 +50,7 @@ export async function renderPublicationSource(db: Executor, actor: Principal, in
     const edition = `${bookTitle} version ${candidate.number}`;
     let outcome = `${summary} Recorded ${decisionDate.format(row.decided_at)}.`;
     if (adopted) {
-      const { rows: [workspace] } = await db.query<{ name: string }>('SELECT name FROM workspaces WHERE id = $1', [actor.workspaceId]);
+      const workspace = await publishing.workspaces.readWorkspace(db, actor.workspaceId);
       if (!workspace) throw unavailableRecord();
       const name = workspace.name.replace(/[\\`*_{}\[\]()#+.!<>|~-]/g, '\\$&');
       outcome = `${name} adopted ${edition} on ${decisionDate.format(row.decided_at)}.`;
@@ -70,7 +71,7 @@ export async function renderPublicationSource(db: Executor, actor: Principal, in
     return { projection, blockers, sourceDetails };
   }
 
-  const snapshot = await readBooks(db, actor, now);
+  const snapshot = await readBooks(publishing, db, actor, now);
   const book = snapshot.book(source.documentId);
   const version = snapshot.exact(book.id, source.versionId);
   if (!version || book.visibility !== 'organization') throw unavailableRecord();
@@ -93,6 +94,6 @@ export async function renderPublicationSource(db: Executor, actor: Principal, in
   };
   const sourceDetails: PreviewSourceDetails = { path: sitePath('document-version', { documentId: book.id, versionId: version.id }),
     effectiveAt: version.effectiveAt?.toISOString() ?? null,
-    adoptionDecision: includeSourceDetails && version.decisionId ? await adoptionDecision(db, actor, version.decisionId, version.id, now) : null };
+    adoptionDecision: includeSourceDetails && version.decisionId ? await adoptionDecision(publishing, db, actor, version.decisionId, version.id, now) : null };
   return { projection, blockers, sourceDetails };
 }

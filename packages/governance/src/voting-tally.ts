@@ -1,9 +1,9 @@
 import { invalid, type ChamberClass } from '../../access/src/membership/records.ts';
 
-import { validateVotingRules, voteWeightScale, weightText, weightUnits, type ChamberRule, type Threshold, type VotingRules } from '../../contracts/src/voting-rules.ts';
+import { validateVotingRules, voteWeightScale, weightText, weightUnits, type ChamberRule, type Threshold, type VotingRules } from './voting-rules.ts';
 
-export type { VotingRules } from '../../contracts/src/voting-rules.ts';
-export { weightText, weightUnits } from '../../contracts/src/voting-rules.ts';
+export type { VotingRules } from './voting-rules.ts';
+export { weightText, weightUnits } from './voting-rules.ts';
 
 export type ChamberTallyInput = { class: ChamberClass; eligibleSlots: number; eligibleWeight: string; castSlots: number;
   approve: string; reject: string; abstain: string };

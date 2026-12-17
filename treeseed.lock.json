@@ -1,21 +1,1420 @@
 {
-  "version": 2,
-  "digest": "aae53372badd372bfb6aecd6845557cb5a368c6825a55fd6ca5886f20b74887f",
-  "name": "teamseed",
+  "version": 4,
+  "digest": "e9f1269c6f5447222ce4699925aa010fc7c50b594292f3c7a21752769881e2e1",
+  "name": "cooperative",
   "plugins": [
-    "teamseed"
+    "publishing-database",
+    "publishing-policy",
+    "publishing-releases",
+    "publishing-document-versions",
+    "browser-session-storage",
+    "publishing-presentation",
+    "publishing-export-storage",
+    "web-gateway",
+    "api-gateway",
+    "mcp-gateway",
+    "identity-accounts",
+    "teamseed-governance-pages",
+    "teamseed-ui-pages",
+    "teamseed-publication-pages",
+    "teamseed-knowledge-pages",
+    "teamseed-progress-pages",
+    "teamseed-access-pages",
+    "teamseed-founding-pages",
+    "publishing-data-access",
+    "working-groups",
+    "publishing-identity",
+    "application-runtime",
+    "publishing-books",
+    "teamseed-draft-policy",
+    "publishing-collections",
+    "teamseed-installation",
+    "teamseed-identity-brand",
+    "teamseed-invitation-delivery",
+    "teamseed-documents",
+    "teamseed-document-versions",
+    "teamseed-markdown-export",
+    "teamseed-historical-xml",
+    "teamseed-accounts",
+    "teamseed-workspace-session",
+    "teamseed-work-home",
+    "teamseed-workspace-profile",
+    "teamseed-workspace-brand",
+    "teamseed-sign-in-settings",
+    "teamseed-teams",
+    "teamseed-workspace-search",
+    "teamseed-notices",
+    "teamseed-chamber-administration",
+    "teamseed-chamber-admissions",
+    "teamseed-invitations",
+    "teamseed-membership",
+    "teamseed-membership-subjects",
+    "teamseed-membership-organizations",
+    "teamseed-organization-affiliations",
+    "teamseed-representations",
+    "teamseed-authority-grants",
+    "teamseed-identity-connections",
+    "teamseed-agent-grants",
+    "teamseed-measures",
+    "teamseed-observations",
+    "teamseed-progress-updates",
+    "teamseed-projects",
+    "teamseed-project-links",
+    "teamseed-founding",
+    "teamseed-public-records",
+    "teamseed-publication",
+    "teamseed-sign-in",
+    "teamseed-proposals",
+    "teamseed-deliberation",
+    "teamseed-chambers",
+    "teamseed-voting-policy",
+    "teamseed-ballots",
+    "teamseed-decisions",
+    "teamseed-caretaker",
+    "teamseed-product",
+    "teamseed-knowledge-xml"
   ],
-  "routes": [],
+  "routes": [
+    {
+      "id": "proposal",
+      "pattern": "/work/governance/proposals/[proposalId]"
+    },
+    {
+      "id": "chamber",
+      "pattern": "/work/governance/chambers/[chamberId]"
+    },
+    {
+      "id": "vote-receipt",
+      "pattern": "/work/governance/ballots/[ballotId]/receipts/[receiptId]"
+    },
+    {
+      "id": "governance",
+      "pattern": "/work/governance"
+    },
+    {
+      "id": "chambers",
+      "pattern": "/work/governance/chambers"
+    },
+    {
+      "id": "decision",
+      "pattern": "/work/governance/decisions/[decisionId]"
+    },
+    {
+      "id": "proposal-review",
+      "pattern": "/work/governance/proposals/[proposalId]/review"
+    },
+    {
+      "id": "ballots",
+      "pattern": "/work/governance/ballots"
+    },
+    {
+      "id": "decisions",
+      "pattern": "/work/governance/decisions"
+    },
+    {
+      "id": "ballot",
+      "pattern": "/work/governance/ballots/[ballotId]"
+    },
+    {
+      "id": "proposals",
+      "pattern": "/work/governance/proposals"
+    },
+    {
+      "id": "home",
+      "pattern": "/"
+    },
+    {
+      "id": "not-found",
+      "pattern": "/404"
+    },
+    {
+      "id": "admin-identity-recovery",
+      "pattern": "/work/admin/identity/recoveries/[recoveryId]"
+    },
+    {
+      "id": "invitation",
+      "pattern": "/work/account/invitations/[invitationId]"
+    },
+    {
+      "id": "team",
+      "pattern": "/work/teams/[teamId]"
+    },
+    {
+      "id": "admin-authority",
+      "pattern": "/work/admin/authority"
+    },
+    {
+      "id": "admin-member",
+      "pattern": "/work/admin/memberships/[membershipId]"
+    },
+    {
+      "id": "notices",
+      "pattern": "/work/account/notices"
+    },
+    {
+      "id": "admin-chamber",
+      "pattern": "/work/admin/chambers/[chamberId]"
+    },
+    {
+      "id": "search",
+      "pattern": "/work/search"
+    },
+    {
+      "id": "admin-publications",
+      "pattern": "/work/admin/publications"
+    },
+    {
+      "id": "admin-policies",
+      "pattern": "/work/admin/policies"
+    },
+    {
+      "id": "publication-preview",
+      "pattern": "/work/admin/publications/previews/[previewId]"
+    },
+    {
+      "id": "membership-request",
+      "pattern": "/work/account/membership"
+    },
+    {
+      "id": "admin-membership-subject",
+      "pattern": "/work/admin/membership-subjects/[holderKind]/[holderId]"
+    },
+    {
+      "id": "agent-grants",
+      "pattern": "/work/account/agents"
+    },
+    {
+      "id": "admin-identity",
+      "pattern": "/work/admin/identity"
+    },
+    {
+      "id": "admin-memberships",
+      "pattern": "/work/admin/memberships"
+    },
+    {
+      "id": "admin-organization",
+      "pattern": "/work/admin/organization"
+    },
+    {
+      "id": "knowledge-xml-admin",
+      "pattern": "/work/admin/knowledge-exports"
+    },
+    {
+      "id": "admin-audit",
+      "pattern": "/work/admin/audit"
+    },
+    {
+      "id": "workspace",
+      "pattern": "/work"
+    },
+    {
+      "id": "administration",
+      "pattern": "/work/admin"
+    },
+    {
+      "id": "admin-chambers",
+      "pattern": "/work/admin/chambers"
+    },
+    {
+      "id": "account",
+      "pattern": "/work/account"
+    },
+    {
+      "id": "invitations",
+      "pattern": "/work/account/invitations"
+    },
+    {
+      "id": "public-edition",
+      "pattern": "/record/[slug]"
+    },
+    {
+      "id": "public-version",
+      "pattern": "/record/[slug]/versions/[versionId]"
+    },
+    {
+      "id": "public-record",
+      "pattern": "/record"
+    },
+    {
+      "id": "strategy-progress",
+      "pattern": "/work/knowledge/[documentId]/progress"
+    },
+    {
+      "id": "document-revision",
+      "pattern": "/work/knowledge/[documentId]/revise"
+    },
+    {
+      "id": "knowledge",
+      "pattern": "/work/knowledge"
+    },
+    {
+      "id": "knowledge-xml",
+      "pattern": "/work/knowledge/exports"
+    },
+    {
+      "id": "document-version",
+      "pattern": "/work/knowledge/[documentId]/versions/[versionId]"
+    },
+    {
+      "id": "document",
+      "pattern": "/work/knowledge/[documentId]"
+    },
+    {
+      "id": "document-new",
+      "pattern": "/work/knowledge/new"
+    },
+    {
+      "id": "progress",
+      "pattern": "/work/progress"
+    },
+    {
+      "id": "projects",
+      "pattern": "/work/progress/projects"
+    },
+    {
+      "id": "measures",
+      "pattern": "/work/progress/measures"
+    },
+    {
+      "id": "project",
+      "pattern": "/work/progress/projects/[projectId]"
+    },
+    {
+      "id": "project-new",
+      "pattern": "/work/progress/projects/new"
+    },
+    {
+      "id": "measure",
+      "pattern": "/work/progress/measures/[measureId]"
+    },
+    {
+      "id": "account-recovery",
+      "pattern": "/sign-in/recovery"
+    },
+    {
+      "id": "sign-in",
+      "pattern": "/sign-in"
+    },
+    {
+      "id": "founding-setup",
+      "pattern": "/setup"
+    }
+  ],
+  "operations": [
+    {
+      "id": "listDocuments",
+      "owner": "teamseed-documents",
+      "replace": false
+    },
+    {
+      "id": "createDocument",
+      "owner": "teamseed-documents",
+      "replace": false
+    },
+    {
+      "id": "getDocument",
+      "owner": "teamseed-documents",
+      "replace": false
+    },
+    {
+      "id": "createDocumentVersion",
+      "owner": "teamseed-document-versions",
+      "replace": false
+    },
+    {
+      "id": "listDocumentVersions",
+      "owner": "teamseed-document-versions",
+      "replace": false
+    },
+    {
+      "id": "compareDocumentVersions",
+      "owner": "teamseed-document-versions",
+      "replace": false
+    },
+    {
+      "id": "getDocumentVersion",
+      "owner": "teamseed-document-versions",
+      "replace": false
+    },
+    {
+      "id": "createKnowledgeExport",
+      "owner": "teamseed-markdown-export",
+      "replace": false
+    },
+    {
+      "id": "getKnowledgeExport",
+      "owner": "teamseed-markdown-export",
+      "replace": false
+    },
+    {
+      "id": "downloadKnowledgeExport",
+      "owner": "teamseed-markdown-export",
+      "replace": false
+    },
+    {
+      "id": "startKnowledgeXmlBackup",
+      "owner": "teamseed-historical-xml",
+      "replace": false
+    },
+    {
+      "id": "getKnowledgeXmlBackup",
+      "owner": "teamseed-historical-xml",
+      "replace": false
+    },
+    {
+      "id": "getAccountSignInDetails",
+      "owner": "teamseed-accounts",
+      "replace": false
+    },
+    {
+      "id": "saveAccountSignInDetails",
+      "owner": "teamseed-accounts",
+      "replace": false
+    },
+    {
+      "id": "reauthenticateAccountSignInDetails",
+      "owner": "teamseed-accounts",
+      "replace": false
+    },
+    {
+      "id": "beginAccountSignInChange",
+      "owner": "teamseed-accounts",
+      "replace": false
+    },
+    {
+      "id": "confirmAccountSignInChange",
+      "owner": "teamseed-accounts",
+      "replace": false
+    },
+    {
+      "id": "createContinuation",
+      "owner": "teamseed-accounts",
+      "replace": false
+    },
+    {
+      "id": "beginIdentityLink",
+      "owner": "teamseed-accounts",
+      "replace": false
+    },
+    {
+      "id": "beginIdentityRecoveryProof",
+      "owner": "teamseed-accounts",
+      "replace": false
+    },
+    {
+      "id": "listIdentityRecoveryCases",
+      "owner": "teamseed-accounts",
+      "replace": false
+    },
+    {
+      "id": "getIdentityRecoveryCase",
+      "owner": "teamseed-accounts",
+      "replace": false
+    },
+    {
+      "id": "recordIdentityRecoveryDisposition",
+      "owner": "teamseed-accounts",
+      "replace": false
+    },
+    {
+      "id": "unlinkIdentity",
+      "owner": "teamseed-accounts",
+      "replace": false
+    },
+    {
+      "id": "getSession",
+      "owner": "teamseed-workspace-session",
+      "replace": false
+    },
+    {
+      "id": "getWorkHome",
+      "owner": "teamseed-work-home",
+      "replace": false
+    },
+    {
+      "id": "getPublicWorkspaceProfile",
+      "owner": "teamseed-workspace-profile",
+      "replace": false
+    },
+    {
+      "id": "getOrganizationSettings",
+      "owner": "teamseed-workspace-profile",
+      "replace": false
+    },
+    {
+      "id": "saveOrganizationSettings",
+      "owner": "teamseed-workspace-profile",
+      "replace": false
+    },
+    {
+      "id": "getPublicBrandAsset",
+      "owner": "teamseed-workspace-brand",
+      "replace": false
+    },
+    {
+      "id": "saveOrganizationBrandAsset",
+      "owner": "teamseed-workspace-brand",
+      "replace": false
+    },
+    {
+      "id": "removeOrganizationBrandAsset",
+      "owner": "teamseed-workspace-brand",
+      "replace": false
+    },
+    {
+      "id": "getSignInSettings",
+      "owner": "teamseed-sign-in-settings",
+      "replace": false
+    },
+    {
+      "id": "saveSignInSettings",
+      "owner": "teamseed-sign-in-settings",
+      "replace": false
+    },
+    {
+      "id": "listTeams",
+      "owner": "teamseed-teams",
+      "replace": false
+    },
+    {
+      "id": "getTeam",
+      "owner": "teamseed-teams",
+      "replace": false
+    },
+    {
+      "id": "search",
+      "owner": "teamseed-workspace-search",
+      "replace": false
+    },
+    {
+      "id": "getNoticePreferences",
+      "owner": "teamseed-notices",
+      "replace": false
+    },
+    {
+      "id": "saveNoticePreferences",
+      "owner": "teamseed-notices",
+      "replace": false
+    },
+    {
+      "id": "listNotices",
+      "owner": "teamseed-notices",
+      "replace": false
+    },
+    {
+      "id": "markNoticeRead",
+      "owner": "teamseed-notices",
+      "replace": false
+    },
+    {
+      "id": "listManagedChambers",
+      "owner": "teamseed-chamber-administration",
+      "replace": false
+    },
+    {
+      "id": "createChamber",
+      "owner": "teamseed-chamber-administration",
+      "replace": false
+    },
+    {
+      "id": "getManagedChamber",
+      "owner": "teamseed-chamber-administration",
+      "replace": false
+    },
+    {
+      "id": "updateChamber",
+      "owner": "teamseed-chamber-administration",
+      "replace": false
+    },
+    {
+      "id": "saveChamberAdmissionHolder",
+      "owner": "teamseed-chamber-admissions",
+      "replace": false
+    },
+    {
+      "id": "recordChamberEligibility",
+      "owner": "teamseed-chamber-admissions",
+      "replace": false
+    },
+    {
+      "id": "listInvitationChambers",
+      "owner": "teamseed-invitations",
+      "replace": false
+    },
+    {
+      "id": "listInvitations",
+      "owner": "teamseed-invitations",
+      "replace": false
+    },
+    {
+      "id": "getInvitation",
+      "owner": "teamseed-invitations",
+      "replace": false
+    },
+    {
+      "id": "acceptInvitation",
+      "owner": "teamseed-invitations",
+      "replace": false
+    },
+    {
+      "id": "listManagedInvitations",
+      "owner": "teamseed-invitations",
+      "replace": false
+    },
+    {
+      "id": "listInvitationOrganizationOptions",
+      "owner": "teamseed-invitations",
+      "replace": false
+    },
+    {
+      "id": "createInvitation",
+      "owner": "teamseed-invitations",
+      "replace": false
+    },
+    {
+      "id": "revokeInvitation",
+      "owner": "teamseed-invitations",
+      "replace": false
+    },
+    {
+      "id": "retryInvitationAccountSetup",
+      "owner": "teamseed-invitations",
+      "replace": false
+    },
+    {
+      "id": "getMembershipOutcome",
+      "owner": "teamseed-membership",
+      "replace": false
+    },
+    {
+      "id": "requestMembership",
+      "owner": "teamseed-membership",
+      "replace": false
+    },
+    {
+      "id": "listMemberships",
+      "owner": "teamseed-membership",
+      "replace": false
+    },
+    {
+      "id": "recordMembershipAdmissionEvidence",
+      "owner": "teamseed-membership",
+      "replace": false
+    },
+    {
+      "id": "getMembership",
+      "owner": "teamseed-membership",
+      "replace": false
+    },
+    {
+      "id": "decideMembership",
+      "owner": "teamseed-membership",
+      "replace": false
+    },
+    {
+      "id": "listMembershipSubjects",
+      "owner": "teamseed-membership-subjects",
+      "replace": false
+    },
+    {
+      "id": "getMembershipSubject",
+      "owner": "teamseed-membership-subjects",
+      "replace": false
+    },
+    {
+      "id": "listDirectAdmissionOptions",
+      "owner": "teamseed-membership-subjects",
+      "replace": false
+    },
+    {
+      "id": "recordDirectMembershipAdmission",
+      "owner": "teamseed-membership-subjects",
+      "replace": false
+    },
+    {
+      "id": "createMembershipOrganization",
+      "owner": "teamseed-membership-organizations",
+      "replace": false
+    },
+    {
+      "id": "recordOrganizationAffiliation",
+      "owner": "teamseed-organization-affiliations",
+      "replace": false
+    },
+    {
+      "id": "listRepresentativeOptions",
+      "owner": "teamseed-representations",
+      "replace": false
+    },
+    {
+      "id": "listRepresentations",
+      "owner": "teamseed-representations",
+      "replace": false
+    },
+    {
+      "id": "createRepresentation",
+      "owner": "teamseed-representations",
+      "replace": false
+    },
+    {
+      "id": "revokeRepresentation",
+      "owner": "teamseed-representations",
+      "replace": false
+    },
+    {
+      "id": "listAuthorityParticipantOptions",
+      "owner": "teamseed-authority-grants",
+      "replace": false
+    },
+    {
+      "id": "listAuthorityGrants",
+      "owner": "teamseed-authority-grants",
+      "replace": false
+    },
+    {
+      "id": "getAuthorityDelegationOptions",
+      "owner": "teamseed-authority-grants",
+      "replace": false
+    },
+    {
+      "id": "createAuthorityGrant",
+      "owner": "teamseed-authority-grants",
+      "replace": false
+    },
+    {
+      "id": "revokeAuthorityGrant",
+      "owner": "teamseed-authority-grants",
+      "replace": false
+    },
+    {
+      "id": "listIdentityConnections",
+      "owner": "teamseed-identity-connections",
+      "replace": false
+    },
+    {
+      "id": "listIdentityConnectionOptions",
+      "owner": "teamseed-identity-connections",
+      "replace": false
+    },
+    {
+      "id": "saveIdentityConnection",
+      "owner": "teamseed-identity-connections",
+      "replace": false
+    },
+    {
+      "id": "verifyIdentityConnection",
+      "owner": "teamseed-identity-connections",
+      "replace": false
+    },
+    {
+      "id": "disableIdentityConnection",
+      "owner": "teamseed-identity-connections",
+      "replace": false
+    },
+    {
+      "id": "listAgentGrants",
+      "owner": "teamseed-agent-grants",
+      "replace": false
+    },
+    {
+      "id": "createAgentGrant",
+      "owner": "teamseed-agent-grants",
+      "replace": false
+    },
+    {
+      "id": "revokeAgentGrant",
+      "owner": "teamseed-agent-grants",
+      "replace": false
+    },
+    {
+      "id": "listMeasureStrategyOptions",
+      "owner": "teamseed-measures",
+      "replace": false
+    },
+    {
+      "id": "listMeasures",
+      "owner": "teamseed-measures",
+      "replace": false
+    },
+    {
+      "id": "getStrategyProgress",
+      "owner": "teamseed-measures",
+      "replace": false
+    },
+    {
+      "id": "getMeasure",
+      "owner": "teamseed-measures",
+      "replace": false
+    },
+    {
+      "id": "createMeasure",
+      "owner": "teamseed-measures",
+      "replace": false
+    },
+    {
+      "id": "listObservations",
+      "owner": "teamseed-observations",
+      "replace": false
+    },
+    {
+      "id": "getObservation",
+      "owner": "teamseed-observations",
+      "replace": false
+    },
+    {
+      "id": "recordObservation",
+      "owner": "teamseed-observations",
+      "replace": false
+    },
+    {
+      "id": "listProgressUpdates",
+      "owner": "teamseed-progress-updates",
+      "replace": false
+    },
+    {
+      "id": "getProgressUpdate",
+      "owner": "teamseed-progress-updates",
+      "replace": false
+    },
+    {
+      "id": "recordProgressUpdate",
+      "owner": "teamseed-progress-updates",
+      "replace": false
+    },
+    {
+      "id": "listProjects",
+      "owner": "teamseed-projects",
+      "replace": false
+    },
+    {
+      "id": "getProject",
+      "owner": "teamseed-projects",
+      "replace": false
+    },
+    {
+      "id": "createProject",
+      "owner": "teamseed-projects",
+      "replace": false
+    },
+    {
+      "id": "updateProject",
+      "owner": "teamseed-projects",
+      "replace": false
+    },
+    {
+      "id": "listProjectStrategies",
+      "owner": "teamseed-project-links",
+      "replace": false
+    },
+    {
+      "id": "saveStrategyProjectLink",
+      "owner": "teamseed-project-links",
+      "replace": false
+    },
+    {
+      "id": "getInstallationSetup",
+      "owner": "teamseed-founding",
+      "replace": false
+    },
+    {
+      "id": "claimInstallationSetup",
+      "owner": "teamseed-founding",
+      "replace": false
+    },
+    {
+      "id": "saveInstallationSetup",
+      "owner": "teamseed-founding",
+      "replace": false
+    },
+    {
+      "id": "previewFoundingBylawsImport",
+      "owner": "teamseed-founding",
+      "replace": false
+    },
+    {
+      "id": "evaluateFoundingVotingConfiguration",
+      "owner": "teamseed-founding",
+      "replace": false
+    },
+    {
+      "id": "getFoundingVotingConfiguration",
+      "owner": "teamseed-founding",
+      "replace": false
+    },
+    {
+      "id": "completeInstallationSetup",
+      "owner": "teamseed-founding",
+      "replace": false
+    },
+    {
+      "id": "stageKnowledgeXmlImport",
+      "owner": "teamseed-founding",
+      "replace": false
+    },
+    {
+      "id": "getKnowledgeXmlImport",
+      "owner": "teamseed-founding",
+      "replace": false
+    },
+    {
+      "id": "commitKnowledgeXmlImport",
+      "owner": "teamseed-founding",
+      "replace": false
+    },
+    {
+      "id": "getKnowledgeXmlImportReceipt",
+      "owner": "teamseed-founding",
+      "replace": false
+    },
+    {
+      "id": "getFoundingDraftHandoff",
+      "owner": "teamseed-founding",
+      "replace": false
+    },
+    {
+      "id": "createFoundingDraftGrant",
+      "owner": "teamseed-founding",
+      "replace": false
+    },
+    {
+      "id": "revokeFoundingDraftGrant",
+      "owner": "teamseed-founding",
+      "replace": false
+    },
+    {
+      "id": "submitFoundingDraftSuggestion",
+      "owner": "teamseed-founding",
+      "replace": false
+    },
+    {
+      "id": "listFoundingDocumentDrafts",
+      "owner": "teamseed-founding",
+      "replace": false
+    },
+    {
+      "id": "getFoundingDocumentDraft",
+      "owner": "teamseed-founding",
+      "replace": false
+    },
+    {
+      "id": "compareFoundingDocumentDrafts",
+      "owner": "teamseed-founding",
+      "replace": false
+    },
+    {
+      "id": "listPublicRecords",
+      "owner": "teamseed-public-records",
+      "replace": false
+    },
+    {
+      "id": "previewPublicKnowledgeExport",
+      "owner": "teamseed-public-records",
+      "replace": false
+    },
+    {
+      "id": "downloadPublicKnowledgeExport",
+      "owner": "teamseed-public-records",
+      "replace": false
+    },
+    {
+      "id": "getPublicRecord",
+      "owner": "teamseed-public-records",
+      "replace": false
+    },
+    {
+      "id": "listPublications",
+      "owner": "teamseed-publication",
+      "replace": false
+    },
+    {
+      "id": "createPublicationPreview",
+      "owner": "teamseed-publication",
+      "replace": false
+    },
+    {
+      "id": "getPublicationPreview",
+      "owner": "teamseed-publication",
+      "replace": false
+    },
+    {
+      "id": "publishEdition",
+      "owner": "teamseed-publication",
+      "replace": false
+    },
+    {
+      "id": "withdrawEdition",
+      "owner": "teamseed-publication",
+      "replace": false
+    },
+    {
+      "id": "listProposalDocumentOptions",
+      "owner": "teamseed-proposals",
+      "replace": false
+    },
+    {
+      "id": "listProposals",
+      "owner": "teamseed-proposals",
+      "replace": false
+    },
+    {
+      "id": "getProposal",
+      "owner": "teamseed-proposals",
+      "replace": false
+    },
+    {
+      "id": "listProposalCandidates",
+      "owner": "teamseed-proposals",
+      "replace": false
+    },
+    {
+      "id": "createProposal",
+      "owner": "teamseed-proposals",
+      "replace": false
+    },
+    {
+      "id": "replaceProposalCandidate",
+      "owner": "teamseed-proposals",
+      "replace": false
+    },
+    {
+      "id": "listProposalReviewNotes",
+      "owner": "teamseed-proposals",
+      "replace": false
+    },
+    {
+      "id": "sendProposalForReview",
+      "owner": "teamseed-proposals",
+      "replace": false
+    },
+    {
+      "id": "openDeliberation",
+      "owner": "teamseed-proposals",
+      "replace": false
+    },
+    {
+      "id": "requestProposalChanges",
+      "owner": "teamseed-proposals",
+      "replace": false
+    },
+    {
+      "id": "listArguments",
+      "owner": "teamseed-deliberation",
+      "replace": false
+    },
+    {
+      "id": "getArgument",
+      "owner": "teamseed-deliberation",
+      "replace": false
+    },
+    {
+      "id": "listArgumentRevisions",
+      "owner": "teamseed-deliberation",
+      "replace": false
+    },
+    {
+      "id": "postArgument",
+      "owner": "teamseed-deliberation",
+      "replace": false
+    },
+    {
+      "id": "reviseArgument",
+      "owner": "teamseed-deliberation",
+      "replace": false
+    },
+    {
+      "id": "setArgumentUpvote",
+      "owner": "teamseed-deliberation",
+      "replace": false
+    },
+    {
+      "id": "moderateArgument",
+      "owner": "teamseed-deliberation",
+      "replace": false
+    },
+    {
+      "id": "listArgumentComments",
+      "owner": "teamseed-deliberation",
+      "replace": false
+    },
+    {
+      "id": "postArgumentComment",
+      "owner": "teamseed-deliberation",
+      "replace": false
+    },
+    {
+      "id": "moderateArgumentThread",
+      "owner": "teamseed-deliberation",
+      "replace": false
+    },
+    {
+      "id": "listAuditEvents",
+      "owner": "teamseed-deliberation",
+      "replace": false
+    },
+    {
+      "id": "listChambers",
+      "owner": "teamseed-chambers",
+      "replace": false
+    },
+    {
+      "id": "getChamber",
+      "owner": "teamseed-chambers",
+      "replace": false
+    },
+    {
+      "id": "evaluateVotingPolicy",
+      "owner": "teamseed-voting-policy",
+      "replace": false
+    },
+    {
+      "id": "listVotingPolicies",
+      "owner": "teamseed-voting-policy",
+      "replace": false
+    },
+    {
+      "id": "getBylawAmendmentCaretaker",
+      "owner": "teamseed-voting-policy",
+      "replace": false
+    },
+    {
+      "id": "recordBylawAmendmentCommencement",
+      "owner": "teamseed-voting-policy",
+      "replace": false
+    },
+    {
+      "id": "getVotingPolicy",
+      "owner": "teamseed-voting-policy",
+      "replace": false
+    },
+    {
+      "id": "previewBallot",
+      "owner": "teamseed-ballots",
+      "replace": false
+    },
+    {
+      "id": "openBallot",
+      "owner": "teamseed-ballots",
+      "replace": false
+    },
+    {
+      "id": "cancelBallot",
+      "owner": "teamseed-ballots",
+      "replace": false
+    },
+    {
+      "id": "finalizeBallot",
+      "owner": "teamseed-ballots",
+      "replace": false
+    },
+    {
+      "id": "listBallots",
+      "owner": "teamseed-ballots",
+      "replace": false
+    },
+    {
+      "id": "getBallot",
+      "owner": "teamseed-ballots",
+      "replace": false
+    },
+    {
+      "id": "castVote",
+      "owner": "teamseed-ballots",
+      "replace": false
+    },
+    {
+      "id": "getVoteReceipt",
+      "owner": "teamseed-ballots",
+      "replace": false
+    },
+    {
+      "id": "listDecisionDocumentOptions",
+      "owner": "teamseed-decisions",
+      "replace": false
+    },
+    {
+      "id": "listDecisions",
+      "owner": "teamseed-decisions",
+      "replace": false
+    },
+    {
+      "id": "getDecision",
+      "owner": "teamseed-decisions",
+      "replace": false
+    },
+    {
+      "id": "createCurrentKnowledgeXml",
+      "owner": "teamseed-knowledge-xml",
+      "replace": false
+    },
+    {
+      "id": "listKnowledgeXmlSeries",
+      "owner": "teamseed-knowledge-xml",
+      "replace": false
+    },
+    {
+      "id": "getKnowledgeXmlSeries",
+      "owner": "teamseed-knowledge-xml",
+      "replace": false
+    },
+    {
+      "id": "downloadKnowledgeXmlSeries",
+      "owner": "teamseed-knowledge-xml",
+      "replace": false
+    },
+    {
+      "id": "listKnowledgeXmlSnapshots",
+      "owner": "teamseed-knowledge-xml",
+      "replace": false
+    },
+    {
+      "id": "getKnowledgeXmlSnapshot",
+      "owner": "teamseed-knowledge-xml",
+      "replace": false
+    },
+    {
+      "id": "downloadKnowledgeXmlSnapshot",
+      "owner": "teamseed-knowledge-xml",
+      "replace": false
+    },
+    {
+      "id": "createKnowledgeXmlTemplate",
+      "owner": "teamseed-knowledge-xml",
+      "replace": false
+    },
+    {
+      "id": "getKnowledgeXmlTemplate",
+      "owner": "teamseed-knowledge-xml",
+      "replace": false
+    },
+    {
+      "id": "reviseKnowledgeXmlTemplate",
+      "owner": "teamseed-knowledge-xml",
+      "replace": false
+    },
+    {
+      "id": "previewKnowledgeXmlTemplatePublication",
+      "owner": "teamseed-knowledge-xml",
+      "replace": false
+    },
+    {
+      "id": "setKnowledgeXmlTemplatePublication",
+      "owner": "teamseed-knowledge-xml",
+      "replace": false
+    },
+    {
+      "id": "previewPublicKnowledgeXml",
+      "owner": "teamseed-knowledge-xml",
+      "replace": false
+    },
+    {
+      "id": "downloadPublicKnowledgeXml",
+      "owner": "teamseed-knowledge-xml",
+      "replace": false
+    },
+    {
+      "id": "listPublicKnowledgeXmlTemplates",
+      "owner": "teamseed-knowledge-xml",
+      "replace": false
+    },
+    {
+      "id": "downloadPublicKnowledgeXmlTemplate",
+      "owner": "teamseed-knowledge-xml",
+      "replace": false
+    },
+    {
+      "id": "downloadPublicKnowledgeXmlSnapshot",
+      "owner": "teamseed-knowledge-xml",
+      "replace": false
+    }
+  ],
+  "commands": [
+    {
+      "id": "setup credential",
+      "owner": "teamseed-founding",
+      "requires": [
+        "teamseedConfig",
+        "teamseedPool",
+        "teamseedInstallation"
+      ]
+    }
+  ],
+  "migrations": [
+    {
+      "id": "publishing-database/001_publishing_core.sql",
+      "checksum": "bfcca392537d1b5c209dc23806ef0234db4739f4a97089c871304b2cdaa4a43b"
+    },
+    {
+      "id": "teamseed-installation/001_teamseed_governance.sql",
+      "checksum": "c2566d8374f7e42b8b4f3a883c0417c6aa8858191d4a95126ff5e894455a957d"
+    }
+  ],
   "profile": {
-    "name": "teamseed",
-    "base": [
-      {
-        "manifest": "./scripts/teamseed-plugin.json"
-      }
-    ],
+    "name": "cooperative",
     "required": [
       "treeseedApplication"
     ],
-    "webBuild": true
+    "plugins": [
+      {
+        "manifest": "./plugins/teamseed-draft-policy.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-installation.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-identity-brand.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-invitation-delivery.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-documents.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-document-versions.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-markdown-export.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-historical-xml.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-knowledge-xml.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-accounts.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-workspace-session.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-work-home.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-workspace-profile.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-workspace-brand.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-sign-in-settings.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-teams.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-workspace-search.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-notices.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-chamber-administration.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-chamber-admissions.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-invitations.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-membership.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-membership-subjects.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-membership-organizations.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-organization-affiliations.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-representations.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-authority-grants.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-identity-connections.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-agent-grants.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-measures.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-observations.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-progress-updates.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-projects.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-project-links.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-founding.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-public-records.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-publication.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-sign-in.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-proposals.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-deliberation.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-chambers.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-voting-policy.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-ballots.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-decisions.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-caretaker.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-governance-pages.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-ui-pages.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-publication-pages.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-knowledge-pages.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-progress-pages.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-access-pages.json"
+      },
+      {
+        "manifest": "./plugins/teamseed-founding-pages.json"
+      }
+    ],
+    "sdk": 2,
+    "extends": "publication",
+    "product": {
+      "manifest": "./plugins/teamseed-product.json"
+    }
   }
 }

@@ -1,3 +1,4 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import { readAuthorizedDecision } from '../../../governance/src/decision-records.ts';
@@ -23,9 +24,9 @@ function requireAdmissionAuthority(actor: Principal) {
   }
 }
 
-export function createMembershipOrganization(pool: Pool, actor: Principal, input: { name: string }, key: string) {
+export function createMembershipOrganization(publishing: Pick<PublishingDataAccess, 'commitIntent'>, pool: Pool, actor: Principal, input: { name: string }, key: string) {
   const name = normalizeOrganizationName(input.name);
-  return commitIntent(pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'createMembershipOrganization',
+  return commitIntent(publishing, pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'createMembershipOrganization',
     targetId: actor.workspaceId, idempotencyKey: key, normalizedInput: { name } }, {
     async authorize() { requireAdmissionAuthority(actor); },
     async execute(transaction) {
@@ -43,8 +44,8 @@ export async function currentAdmissionEvidence(db: Executor, membershipId: strin
   return evidence;
 }
 
-export async function verifyEffectiveAdmissionDecision(db: Executor, actor: Principal, decisionId: string, at: Date) {
-  const { row, candidate } = await readAuthorizedDecision(db, actor, decisionId, at);
+export async function verifyEffectiveAdmissionDecision(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, decisionId: string, at: Date) {
+  const { row, candidate } = await readAuthorizedDecision(publishing, db, actor, decisionId, at);
   if (row.mode !== 'binding' || row.outcome !== 'adopted' || row.adopted_version_id !== candidate.id ||
     !row.effective_at || row.effective_at > at || candidate.decisionId !== row.id || !candidate.effectiveAt || candidate.effectiveAt > at) {
     throw conflict('Choose a binding adopted decision that is already in effect.');
@@ -52,16 +53,16 @@ export async function verifyEffectiveAdmissionDecision(db: Executor, actor: Prin
   return row;
 }
 
-export function recordMembershipAdmissionEvidence(pool: Pool, actor: Principal, id: string, input: EvidenceInput, key: string, at = new Date()) {
+export function recordMembershipAdmissionEvidence(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions'>, pool: Pool, actor: Principal, id: string, input: EvidenceInput, key: string, at = new Date()) {
   const verificationStatement = requireReason(input.verificationStatement);
-  return commitIntent(pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'recordMembershipAdmissionEvidence',
+  return commitIntent(publishing, pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'recordMembershipAdmissionEvidence',
     targetId: id, idempotencyKey: key, normalizedInput: { ...input, verificationStatement } }, {
     async authorize(transaction) {
       requireAdmissionAuthority(actor);
       await lockChamberRegistry(transaction, actor.workspaceId);
       const holding = await membershipById(transaction, actor.workspaceId, id);
       await requireAssignedReviewer(transaction, actor, holding.class);
-      await verifyEffectiveAdmissionDecision(transaction, actor, input.decisionId, at);
+      await verifyEffectiveAdmissionDecision(publishing, transaction, actor, input.decisionId, at);
     },
     async execute(transaction) {
       await lockChamberRegistry(transaction, actor.workspaceId);

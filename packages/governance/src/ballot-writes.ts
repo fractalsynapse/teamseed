@@ -1,3 +1,4 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type { Principal } from '../../access/src/principal.ts';
@@ -21,13 +22,12 @@ export async function votingTime(db: Pick<PoolClient, 'query'>, at?: Date) {
   return now;
 }
 
-export async function lockVotingBooks(transaction: PoolClient, workspaceId: string, documentId: string) {
+export async function lockVotingBooks(publishing: Pick<PublishingDataAccess, 'versions'>, transaction: PoolClient, workspaceId: string, documentId: string) {
   const policy = await designatedPolicyId(transaction, workspaceId);
-  await transaction.query('SELECT id FROM governance_books WHERE id = ANY($1::text[]) ORDER BY id COLLATE "C" FOR UPDATE',
-    [[documentId, ...(policy ? [policy] : [])]]);
+  await publishing.versions.lockDocuments(transaction, [documentId, ...(policy ? [policy] : [])]);
 }
 
-export async function openBallot(pool: Pool, actor: Principal, proposalId: string, input: BallotInput, key: string, at?: Date) {
+export async function openBallot(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions'>, pool: Pool, actor: Principal, proposalId: string, input: BallotInput, key: string, at?: Date) {
   const requestedOpen = new Date(input.opensAt);
   const closesAt = new Date(input.closesAt);
   const effectiveAt = input.effectiveAtIfAdopted ? new Date(input.effectiveAtIfAdopted) : null;
@@ -36,19 +36,19 @@ export async function openBallot(pool: Pool, actor: Principal, proposalId: strin
   }
   const normalizedInput = { ...input, opensAt: requestedOpen.toISOString(), closesAt: closesAt.toISOString(),
     effectiveAtIfAdopted: effectiveAt?.toISOString() ?? null };
-  return commitIntent<ReturnType<typeof projectBallot>>(pool, {
+  return commitIntent<ReturnType<typeof projectBallot>>(publishing, pool, {
     workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'openBallot', targetId: proposalId, idempotencyKey: key, normalizedInput,
   }, {
     async authorize(transaction) {
-      const { book } = await readProposalContext(transaction, actor, proposalId);
+      const { book } = await readProposalContext(publishing, transaction, actor, proposalId);
       if (actor.kind !== 'human' || !canWriteProposal(actor, book, 'ballots:manage')) throw unavailableRecord();
     },
     async execute(transaction) {
       const source = await proposalById(transaction, actor.workspaceId, proposalId);
-      await lockVotingBooks(transaction, actor.workspaceId, source.document_id);
+      await lockVotingBooks(publishing, transaction, actor.workspaceId, source.document_id);
       await proposalById(transaction, actor.workspaceId, proposalId, true);
       const now = await votingTime(transaction, at);
-      const { row, policy, amendmentRule } = await ballotPreparationContext(transaction, actor, proposalId, input.candidateVersionId, now);
+      const { row, policy, amendmentRule } = await ballotPreparationContext(publishing, transaction, actor, proposalId, input.candidateVersionId, now);
       if (input.policyVersionId !== policy.id) {
         throw new OperationProblem(409, 'version_conflict', 'The voting policy changed. Review it and confirm the ballot again.', { currentVersionId: policy.id });
       }
@@ -58,7 +58,7 @@ export async function openBallot(pool: Pool, actor: Principal, proposalId: strin
         throw invalid(policy.rules.effectiveTiming === 'scheduled_in_ballot'
           ? 'The voting policy requires an effective date on the ballot.' : 'This rule makes an adopted edition effective on finalization.');
       }
-      const { rowCount: pending } = await transaction.query(`SELECT 1 FROM governance_adoptions WHERE document_id = $1 AND effective_at > $2`, [row.document_id, now]);
+      const pending = await publishing.versions.hasFutureEffectiveEdition(transaction, row.document_id, now);
       if (pending) throw conflict('An adopted successor is waiting to take effect.');
       const { rowCount: active } = await transaction.query('SELECT 1 FROM ballots WHERE document_id = $1 AND terminal_state IS NULL', [row.document_id]);
       if (active) throw conflict('This document already has a scheduled or unfinalized ballot.');
@@ -70,7 +70,7 @@ export async function openBallot(pool: Pool, actor: Principal, proposalId: strin
         await installationBallotMode(transaction, actor.workspaceId), now, actor.id, Boolean(amendmentRule)]);
       if (!ballot) throw conflict('This document already has a scheduled or unfinalized ballot.');
       await transaction.query(`UPDATE proposals SET state = 'voting', ballot_id = $2, revision = revision + 1 WHERE id = $1`, [proposalId, ballot.id]);
-      await freezeBallot(transaction, ballot, actor.workspaceId, policy.rules, now);
+      await freezeBallot(publishing, transaction, ballot, actor.workspaceId, policy.rules, now);
       const result = projectBallot(ballot, now);
       await appendWorkEvent(transaction, actor.workspaceId, actor.id, { event: 'ballot.created', result: result.state, documentId: row.document_id,
         target: { kind: 'ballot', id: ballot.id, versionId: ballot.candidate_version_id },
@@ -80,23 +80,23 @@ export async function openBallot(pool: Pool, actor: Principal, proposalId: strin
   });
 }
 
-export async function cancelBallot(pool: Pool, actor: Principal, id: string, input: Cancellation, key: string, at?: Date) {
+export async function cancelBallot(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions'>, pool: Pool, actor: Principal, id: string, input: Cancellation, key: string, at?: Date) {
   const reason = requireReason(input.reason);
-  return commitIntent<ReturnType<typeof projectBallot>>(pool, {
+  return commitIntent<ReturnType<typeof projectBallot>>(publishing, pool, {
     workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'cancelBallot', targetId: id, idempotencyKey: key,
     normalizedInput: { ...input, reason },
   }, {
-    async authorize(transaction) { await ballotById(transaction, actor, id, 'ballots:manage', new Date()); },
+    async authorize(transaction) { await ballotById(publishing, transaction, actor, id, 'ballots:manage', new Date()); },
     async execute(transaction) {
-      const { row } = await ballotById(transaction, actor, id, 'ballots:manage', at ?? new Date(), true);
+      const { row } = await ballotById(publishing, transaction, actor, id, 'ballots:manage', at ?? new Date(), true);
       const now = await votingTime(transaction, at);
       const state = ballotState(row, now);
       if (row.candidate_version_id !== input.candidateVersionId || !['scheduled', 'open'].includes(state)) {
         throw conflict('Review the current ballot state and the pinned candidate before cancelling.');
       }
       if (state === 'open') {
-        const policy = await getVotingPolicy(transaction, actor, row.policy_version_id, now);
-        await freezeBallot(transaction, row, actor.workspaceId, policy.rules, now);
+        const policy = await getVotingPolicy(publishing, transaction, actor, row.policy_version_id, now);
+        await freezeBallot(publishing, transaction, row, actor.workspaceId, policy.rules, now);
       }
       const { rows: [cancelled] } = await transaction.query<BallotRow>(`UPDATE ballots SET terminal_state = 'cancelled',
         cancelled_at = $2, cancelled_by = $3, cancel_reason = $4 WHERE id = $1 RETURNING *`, [id, now, actor.id, reason]);

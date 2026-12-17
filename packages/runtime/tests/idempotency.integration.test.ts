@@ -3,11 +3,11 @@ import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import type { PoolClient } from 'pg';
 import { commitIntent, IdempotencyConflict } from '../src/idempotency.ts';
-import { createPool } from '../src/postgres.ts';
+import { createTestPool, publishing } from './selected-test-database.ts';
 
 test('PostgreSQL commits a write and its retry receipt together', async () => {
   if (process.env.TEAMSEED_ISOLATED_ACCEPTANCE !== '1') throw new Error('Run the integration suite in the isolated Compose project.');
-  const pool = createPool();
+  const pool = await createTestPool();
   const workspace = `test_${randomUUID()}`;
   const intent = {
     workspaceId: workspace, actorId: 'integration', operationId: 'fixture_test', targetId: 'fixture',
@@ -20,7 +20,7 @@ test('PostgreSQL commits a write and its retry receipt together', async () => {
   const allow = async () => {};
 
   try {
-    await assert.rejects(commitIntent(pool, intent, {
+    await assert.rejects(commitIntent(publishing, pool, intent, {
       authorize: allow,
       async execute(transaction) {
         await insert(transaction);
@@ -32,12 +32,12 @@ test('PostgreSQL commits a write and its retry receipt together', async () => {
 
     const actions = { authorize: allow, execute: insert };
     const [first, replay] = await Promise.all([
-      commitIntent(pool, intent, actions),
-      commitIntent(pool, { ...intent, normalizedInput: { unit: 'days', target: 10 } }, actions),
+      commitIntent(publishing, pool, intent, actions),
+      commitIntent(publishing, pool, { ...intent, normalizedInput: { unit: 'days', target: 10 } }, actions),
     ]);
     assert.deepEqual(first, replay);
-    await assert.rejects(commitIntent(pool, { ...intent, normalizedInput: { target: 15, unit: 'days' } }, actions), IdempotencyConflict);
-    await assert.rejects(commitIntent(pool, intent, {
+    await assert.rejects(commitIntent(publishing, pool, { ...intent, normalizedInput: { target: 15, unit: 'days' } }, actions), IdempotencyConflict);
+    await assert.rejects(commitIntent(publishing, pool, intent, {
       ...actions, authorize: async () => { throw new Error('access revoked'); },
     }), /access revoked/);
     assert.equal((await pool.query('SELECT 1 FROM idempotent_writes WHERE workspace_id=$1', [workspace])).rowCount, 1);

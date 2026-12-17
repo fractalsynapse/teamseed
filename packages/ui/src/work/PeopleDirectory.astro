@@ -1,5 +1,5 @@
 ---
-import { sitePath } from '../../../contracts/src/site.ts';
+import { sitePath } from '../site/routes.ts';
 import type { listMembershipSubjects } from '../../../access/src/membership/subjects.ts';
 import './page-styles/people-memberships.css';
 type Props = { directory: Awaited<ReturnType<typeof listMembershipSubjects>>; filters: URLSearchParams; chamberSettings: boolean; invite: string };

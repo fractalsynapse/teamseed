@@ -3,7 +3,7 @@ import { participantName } from '../../access/src/local-accounts.ts';
 import type { Principal } from '../../access/src/principal.ts';
 import type { BookSnapshot } from '../../knowledge/src/books.ts';
 import { hasProgressAccess } from '../../progress/src/records.ts';
-import { proposalDiscussionPath, sitePath } from '../../contracts/src/site.ts';
+import { proposalDiscussionPath, sitePath } from '../../ui/src/site/routes.ts';
 import type { AuditRow } from './argument-audit.ts';
 import { canReadProposal, proposalReviewPath } from './proposal-records.ts';
 

@@ -1,8 +1,9 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import { scopedCapability } from '../../access/src/authority.ts';
 import { selectRecordAuthority } from '../../access/src/agent-grants.ts';
 import type { Executor, PageInput } from '../../access/src/membership/records.ts';
 import type { Principal } from '../../access/src/principal.ts';
-import { sitePath } from '../../contracts/src/site.ts';
+import { sitePath } from '../../ui/src/site/routes.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
 import { availableTeams } from '../../workspace/src/teams.ts';
 import { hasProgressAccess, progressBooks } from './records.ts';
@@ -28,8 +29,8 @@ export const projectLink = (row: LinkRow) => ({
 });
 export type StrategyProjectLink = ReturnType<typeof projectLink>;
 
-export async function projectReadScope(db: Executor, actor: Principal, at: Date) {
-  const books = await progressBooks(db, actor, 'progress:read', at);
+export async function projectReadScope(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, at: Date) {
+  const books = await progressBooks(publishing, db, actor, 'progress:read', at);
   const strategies = [...books.books.values()].filter(book => book.document_type === 'strategy' && hasProgressAccess(actor, book, 'progress:read'));
   const reportIds = strategies.filter(book => hasProgressAccess(actor, book, 'progress:update') &&
     (!actor.grants || selectRecordAuthority(actor, 'progress:update', book.id, book.team_id, book.visibility))).map(book => book.id);
@@ -40,7 +41,7 @@ export async function projectReadScope(db: Executor, actor: Principal, at: Date)
 
 type ProjectScope = Awaited<ReturnType<typeof projectReadScope>>;
 
-export async function readableProjectRows(db: Executor, actor: Principal, scope: ProjectScope, at: Date,
+export async function readableProjectRows(publishing: Pick<PublishingDataAccess, 'readProjection'>, db: Executor, actor: Principal, scope: ProjectScope, at: Date,
   filter: ProjectFilter & { projectId?: string; detail?: boolean }) {
   const { rows } = await db.query<ReadRow>(`
     SELECT p.id, p.title, p.summary, CASE WHEN $10::boolean THEN p.overview_markdown END AS overview_markdown,
@@ -54,7 +55,7 @@ export async function readableProjectRows(db: Executor, actor: Principal, scope:
     LEFT JOIN LATERAL (
       SELECT max(up.recorded_at) AS last_report_at,
         coalesce(bool_or(up.document_id = $5), false) AS matches_strategy
-      FROM progress_updates up JOIN governance_adoptions ad ON ad.version_id = up.version_id
+      FROM progress_updates up JOIN ${publishing.readProjection('effectiveEdition')} ad ON ad.version_id = up.version_id
       WHERE up.project_id = p.id AND up.document_id = ANY($6::text[]) AND ad.effective_at <= $9
     ) historical ON true
     WHERE p.workspace_id = $1 AND ($2::text IS NULL OR p.id = $2) AND ($3::text = 'all' OR p.state = $3)
@@ -82,9 +83,9 @@ export type Project = ReturnType<typeof projectView>;
 export type ProjectPage = { items: { project: Project; link?: StrategyProjectLink }[]; nextCursor: string | null;
   canCreate: boolean; canManageStrategyLinks?: boolean };
 
-export async function requireReadableProject(db: Executor, actor: Principal, id: string, at: Date,
+export async function requireReadableProject(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, id: string, at: Date,
   scope?: ProjectScope, detail = false) {
-  const [result] = await readableProjectRows(db, actor, scope ?? await projectReadScope(db, actor, at), at,
+  const [result] = await readableProjectRows(publishing, db, actor, scope ?? await projectReadScope(publishing, db, actor, at), at,
     { projectId: id, state: 'all', detail });
   if (!result) throw unavailableRecord();
   return result;

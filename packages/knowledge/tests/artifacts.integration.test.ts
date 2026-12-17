@@ -4,7 +4,7 @@ import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { localArtifacts } from '../src/artifacts.ts';
+import { localArtifacts } from '@fractalsynapse/treeseed/artifacts';
 
 test('an interrupted write exposes no partial file and a successful retry yields exact bytes', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'teamseed-exports-'));

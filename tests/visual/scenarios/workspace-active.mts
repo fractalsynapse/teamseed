@@ -20,20 +20,19 @@ const closesAt = '2026-12-15T22:00:00.000Z';
 
 function seedBooks() {
   sql(`BEGIN;
-    INSERT INTO governance_books (id, workspace_id, document_type, title, visibility)
+    INSERT INTO documents (id, workspace_id, document_type, title, visibility)
       SELECT fixture.id, source.workspace_id, source.document_type, source.title, 'organization'
-      FROM governance_books source
+      FROM documents source
       CROSS JOIN (VALUES ('${fixtureBooks[0]}'), ('${fixtureBooks[1]}')) fixture(id)
       WHERE source.id='doc_supplier_onboarding';
-    INSERT INTO governance_editions (id, document_id, number, author_id, created_at, content)
+    INSERT INTO document_editions (id, document_id, number, author_id, created_at, content)
       SELECT 'ver_' || fixture.id, fixture.id, 3, source.author_id, source.created_at,
         jsonb_set(source.content, '{measureTargets}', '[]')
-      FROM governance_editions source
-      JOIN governance_books fixture ON fixture.id IN ('${fixtureBooks.join("','")}')
+      FROM document_editions source
+      JOIN documents fixture ON fixture.id IN ('${fixtureBooks.join("','")}')
       WHERE source.id='ver_supplier_onboarding_3';
-    INSERT INTO governance_adoptions (document_id, version_id, decision_id, effective_at)
-      SELECT document_id, id, 'decision_' || id, created_at FROM governance_editions
-      WHERE document_id IN ('${fixtureBooks.join("','")}');
+    WITH fixture(document_id,version_id,decision_id,effective_at) AS (SELECT document_id, id, 'decision_' || id, created_at FROM document_editions
+      WHERE document_id IN ('${fixtureBooks.join("','")}')), pinned AS (INSERT INTO effective_editions (document_id, version_id, effective_at) SELECT document_id::text, version_id::text, effective_at::timestamptz FROM fixture ON CONFLICT(version_id) DO NOTHING RETURNING version_id) INSERT INTO edition_effective_evidence (version_id, decision_id) SELECT pinned.version_id, fixture.decision_id::text FROM pinned JOIN fixture ON fixture.version_id=pinned.version_id WHERE fixture.decision_id IS NOT NULL ON CONFLICT(version_id) DO NOTHING;
   COMMIT;`);
 }
 
@@ -175,9 +174,9 @@ try {
       DELETE FROM ballots WHERE document_id IN (${ids});
       DELETE FROM proposal_candidates WHERE document_id IN (${ids});
       DELETE FROM proposals WHERE document_id IN (${ids});
-      DELETE FROM governance_adoptions WHERE document_id IN (${ids});
-      DELETE FROM governance_editions WHERE document_id IN (${ids});
-      DELETE FROM governance_books WHERE id IN (${ids});
+      DELETE FROM effective_editions WHERE document_id IN (${ids});
+      DELETE FROM document_editions WHERE document_id IN (${ids});
+      DELETE FROM documents WHERE id IN (${ids});
     COMMIT;`);
     await mcp?.close();
     await browser.close();

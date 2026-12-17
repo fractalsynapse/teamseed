@@ -24,7 +24,7 @@ test('founder authorizes an agent and reviews both founding documents', {
     await page.goto(origin + '/setup');
     await page.getByRole('link', { name: 'Verify founding account' }).click();
     await provider.signIntoProvider(page, operator);
-    await page.getByLabel('Setup credential').fill(foundingAuditStack('exec', '-T', 'app', 'node', 'scripts/setup-credential.ts'));
+    await page.getByLabel('Setup credential').fill(foundingAuditStack('exec', '-T', 'app', 'npm', 'run', '--silent', 'setup:credential'));
     await page.getByRole('button', { name: 'Claim and continue' }).click();
     await expect(page.getByLabel('Cooperative name')).toBeVisible();
     const api = origin + '/api/v1/installation/setup';

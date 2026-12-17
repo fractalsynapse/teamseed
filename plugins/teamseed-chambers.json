@@ -1,0 +1,13 @@
+{
+  "id": "teamseed-chambers",
+  "sdk": 2,
+  "entry": "./../packages/governance/src/chambers-plugin.ts",
+  "requires": [
+    "teamseedPool",
+    "publishingDataAccess"
+  ],
+  "operations": [
+    "listChambers",
+    "getChamber"
+  ]
+}

@@ -1,3 +1,4 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import { commitIntent } from '../../runtime/src/idempotency.ts';
@@ -75,11 +76,11 @@ export function listAuthorityParticipantOptions(db: Executor, actor: Principal,
 
 type GrantInput = { participantId: string; teamId?: string; capabilities: string[]; reason: string };
 
-export async function createAuthorityGrant(pool: Pool, actor: Principal, input: GrantInput, key: string) {
+export async function createAuthorityGrant(publishing: Pick<PublishingDataAccess, 'commitIntent'>, pool: Pool, actor: Principal, input: GrantInput, key: string) {
   const teamId = input.teamId ?? null;
   const reason = requireReason(input.reason);
   const capabilities = [...input.capabilities].sort();
-  return commitIntent(pool, {
+  return commitIntent(publishing, pool, {
     workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'createAuthorityGrant', targetId: input.participantId, idempotencyKey: key,
     normalizedInput: { ...input, teamId, capabilities, reason },
   }, {
@@ -109,9 +110,9 @@ async function authorityById(db: Executor, workspace: string, id: string) {
   return row;
 }
 
-export async function revokeAuthorityGrant(pool: Pool, actor: Principal, id: string, input: ReasonedRevision, key: string) {
+export async function revokeAuthorityGrant(publishing: Pick<PublishingDataAccess, 'commitIntent'>, pool: Pool, actor: Principal, id: string, input: ReasonedRevision, key: string) {
   const reason = requireReason(input.reason);
-  return commitIntent(pool, {
+  return commitIntent(publishing, pool, {
     workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'revokeAuthorityGrant', targetId: id, idempotencyKey: key, normalizedInput: { ...input, reason },
   }, {
     async authorize(transaction) { await authorityById(transaction, actor.workspaceId, id); },

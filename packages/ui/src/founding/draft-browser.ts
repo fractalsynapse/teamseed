@@ -1,4 +1,4 @@
-import { expandPath } from '../../../contracts/src/path.ts';
+import { expandPath } from '@fractalsynapse/treeseed/web/paths';
 import type { DraftKind } from '../../../founding/src/draft-model.ts';
 
 export type SetupEndpoints = { state: string; claim: string; save: string; complete: string; history: string; exact: string; comparison: string;

@@ -1,4 +1,4 @@
-import type { MeasureTarget } from '../../../contracts/src/measure-target.ts';
+import type { MeasureTarget } from '../../../progress/src/measure-target.ts';
 import { findTargetChangeSection } from '../../../knowledge/src/targets.ts';
 import type { compareSections } from './book-sections.ts';
 import { groupTargetChanges, MeasureChangeRows, type TargetChange } from './MeasureChangeRows.tsx';

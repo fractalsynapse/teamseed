@@ -1,10 +1,11 @@
+import { definePlugin } from '@fractalsynapse/treeseed/sdk';
 import { integrationsPaused } from '../../../runtime/src/restoration.ts';
 import type { Context } from 'cordis';
 import type { Pool } from 'pg';
-import { sitePath } from '../../../contracts/src/site.ts';
+import { sitePath } from '../../../ui/src/site/routes.ts';
 import type { LocalConfig } from '../../../runtime/src/local-config.ts';
 import { pollTask } from '../../../runtime/src/poll-task.ts';
-import { inTransaction } from '../../../runtime/src/postgres.ts';
+import { inTransaction } from '@fractalsynapse/treeseed/postgres';
 import { bundledKeycloakAdmin, type BundledRealm } from '../bundled-keycloak-admin.ts';
 
 const clientId = 'teamseed-invitation-return';
@@ -90,7 +91,6 @@ async function deliver(pool: Pool, config: LocalConfig, realm: BundledRealm, ite
 }
 
 export const invitationDeliveryPlugin = {
-  inject: ['teamseedPool'],
   apply(ctx: Context, config: LocalConfig) {
     const admin = bundledKeycloakAdmin(config);
     if (!admin) return;
@@ -111,3 +111,9 @@ export const invitationDeliveryPlugin = {
     ctx.effect(() => pollTask(dispatch, () => console.error('An invitation delivery could not be recorded.'), 2_000));
   },
 };
+
+export default definePlugin({
+  mount(ctx) {
+    return invitationDeliveryPlugin.apply(ctx, ctx.teamseedConfig);
+  },
+});

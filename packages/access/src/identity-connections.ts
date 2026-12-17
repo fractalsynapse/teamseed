@@ -1,6 +1,7 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import type { Pool } from 'pg';
 import { commitIntent } from '../../runtime/src/idempotency.ts';
-import { inTransaction } from '../../runtime/src/postgres.ts';
+import { inTransaction } from '@fractalsynapse/treeseed/postgres';
 import { appendWorkEvent } from '../../runtime/src/work-events.ts';
 import { visualReferenceTime } from '../../runtime/src/visual-reference-time.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
@@ -35,10 +36,10 @@ function matchesDeployedBroker(config: LocalConfig, row: Pick<ConnectionRow, 'pr
   return Boolean(broker && row.issuer === broker.issuer && row.client_id === broker.clientId && row.credential_ref === broker.credentialRef);
 }
 
-export async function brokerAvailable(db: Executor, config: LocalConfig, provider: string) {
+export async function brokerAvailable(publishing: Pick<PublishingDataAccess, 'readProjection'>, db: Executor, config: LocalConfig, provider: string) {
   if (!Object.hasOwn(config.brokers, provider)) return false;
   const { rows: [row] } = await db.query<ConnectionRow>(`SELECT c.* FROM identity_connections c
-    JOIN installation_workspace i ON i.workspace_id = c.workspace_id WHERE c.provider = $1`, [provider]);
+    JOIN ${publishing.readProjection('installation')} i ON i.workspace_id = c.workspace_id WHERE c.provider = $1`, [provider]);
   return Boolean(row?.enabled && row.state === 'verified' && matchesDeployedBroker(config, row));
 }
 
@@ -64,8 +65,8 @@ type Settings = Revision & { issuer: string; clientId: string; credentialRef: st
 type Change = { operation: 'saveIdentityConnection'; settings: Settings } | { operation: 'verifyIdentityConnection'; settings: Revision }
   | { operation: 'disableIdentityConnection'; settings: ReasonedRevision };
 
-export async function changeIdentityConnection(pool: Pool, actor: Principal, id: string, change: Change, key: string, config: LocalConfig) {
-  return commitIntent(pool, {
+export async function changeIdentityConnection(publishing: Pick<PublishingDataAccess, 'commitIntent'>, pool: Pool, actor: Principal, id: string, change: Change, key: string, config: LocalConfig) {
+  return commitIntent(publishing, pool, {
     workspaceId: actor.workspaceId, actorId: actor.id, operationId: change.operation, targetId: id, idempotencyKey: key, normalizedInput: change.settings,
   }, {
     async authorize(transaction) {

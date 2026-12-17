@@ -1,0 +1,19 @@
+{
+  "id": "teamseed-historical-xml",
+  "sdk": 2,
+  "entry": "./../packages/knowledge/src/xml/plugin.ts",
+  "requires": [
+    "teamseedPool",
+    "teamseedConfig",
+    "teamseedInstallation",
+    "publishingExportStorage",
+    "publishingDataAccess"
+  ],
+  "operations": [
+    "startKnowledgeXmlBackup",
+    "getKnowledgeXmlBackup"
+  ],
+  "provides": [
+    "teamseedKnowledgeBackups"
+  ]
+}

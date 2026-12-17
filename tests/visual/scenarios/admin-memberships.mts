@@ -26,7 +26,7 @@ function stageMemberships() {
     CREATE TEMP TABLE visual_admin_membership_sources ON COMMIT DROP AS
       SELECT * FROM memberships WHERE id LIKE 'mem_fixture_%';
     INSERT INTO workspaces (id, name) VALUES ('${hiddenWorkspace}', 'Hidden visual fixture');
-    SELECT initialize_legacy_chambers('${hiddenWorkspace}');
+    SELECT seed_example_chambers('${hiddenWorkspace}');
     UPDATE memberships SET workspace_id='${hiddenWorkspace}'
       WHERE workspace_id=(SELECT workspace_id FROM visual_admin_membership_sources WHERE class='employee');
     UPDATE membership_organizations SET name='Juniper Circuit Fund' WHERE id='org_fixture_investor';

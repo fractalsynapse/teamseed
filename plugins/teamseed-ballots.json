@@ -1,0 +1,20 @@
+{
+  "id": "teamseed-ballots",
+  "sdk": 2,
+  "entry": "./../packages/governance/src/ballots-plugin.ts",
+  "requires": [
+    "teamseedPool",
+    "publishingDocumentVersions",
+    "publishingDataAccess"
+  ],
+  "operations": [
+    "previewBallot",
+    "openBallot",
+    "cancelBallot",
+    "finalizeBallot",
+    "listBallots",
+    "getBallot",
+    "castVote",
+    "getVoteReceipt"
+  ]
+}

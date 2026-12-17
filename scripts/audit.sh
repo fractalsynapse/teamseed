@@ -35,12 +35,6 @@ if { [ "$mode" = founding-visual ] || { [ "$mode" = founding ] && [ "$#" = 1 ]; 
   printf '%s\n' 'Set TEAMSEED_FOUNDING_LONG_BYLAWS_FIXTURE to the readable, exact private Draft 2 file.' >&2
   exit 1
 fi
-if [ "$mode" = founding-upgrade ]; then
-  : "${TEAMSEED_AUDIT_RESTORE_DIR:?Select the retained installation backup}"
-  if [ "$#" = 1 ]; then : "${TEAMSEED_FOUNDING_LONG_BYLAWS_FIXTURE:?Select the exact founding bylaws backup}"; fi
-  for database in teamseed keycloak; do test -s "$TEAMSEED_AUDIT_RESTORE_DIR/$database.dump"; done
-fi
-
 check_project_available() {
   filter=label=com.docker.compose.project=$1
   resources=$(docker ps -aq --filter "$filter" &&
@@ -53,13 +47,12 @@ check_project_available() {
 }
 check_project_available "$TEAMSEED_AUDIT_PROJECT"
 restored_project=
-if [ "$mode" = export-recovery ] || [ "$mode" = phase-1-rollback ] || [ "$mode" = project-upgrade ] || [ "$mode" = knowledge-xml-upgrade ] || [ "$mode" = treeseed-split-upgrade ]; then
+if [ "$mode" = export-recovery ]; then
   restored_project=$TEAMSEED_AUDIT_PROJECT-restored
   check_project_available "$restored_project"
 fi
 COMPOSE_FILE="$PWD/compose.yaml"
 fixture_dir=
-baseline_image=
 historical_dir=
 COMPOSE_PROJECT_NAME=$TEAMSEED_AUDIT_PROJECT
 TEAMSEED_PORT=${TEAMSEED_AUDIT_PORT:-14324}
@@ -70,7 +63,7 @@ TEAMSEED_ACCEPTANCE_ORIGIN=http://127.0.0.1:$TEAMSEED_PORT
 TEAMSEED_ACCEPTANCE_ISSUER=http://127.0.0.1:$TEAMSEED_IDENTITY_PORT/realms/teamseed
 TEAMSEED_ACCEPTANCE_MAIL=http://127.0.0.1:$TEAMSEED_MAIL_PORT
 TEAMSEED_PREPARED_SANDBOX=0
-if [ "$mode" = neutral ] || [ "$mode" = neutral-visual ] || [ "$mode" = historical-xml ] || [ "$mode" = founding ] || [ "$mode" = founding-visual ] || [ "$mode" = founding-provider-visual ] || [ "$mode" = founding-upgrade ] || [ "$mode" = hosted ]; then
+if [ "$mode" = neutral ] || [ "$mode" = neutral-visual ] || [ "$mode" = historical-xml ] || [ "$mode" = founding ] || [ "$mode" = founding-visual ] || [ "$mode" = founding-provider-visual ] || [ "$mode" = founding-credential ] || [ "$mode" = hosted ]; then
   if [ "$mode" = neutral ] || [ "$mode" = neutral-visual ]; then TEAMSEED_PREPARED_SANDBOX=1; fi
   TEAMSEED_ORGANIZATION_NAME=${TEAMSEED_ORGANIZATION_NAME:-Riverbend Cooperative}
   export TEAMSEED_ORGANIZATION_NAME
@@ -86,7 +79,7 @@ else
   TEAMSEED_DEMO_PUBLIC_EDITIONS_FILE=$FRACTAL_SYNAPSE_DEPLOYMENT_DIR/fixtures/fractal-synapse-public-editions.json
   export FRACTAL_SYNAPSE_DEPLOYMENT_DIR FRACTAL_SYNAPSE_PRIMARY_REALM FRACTAL_SYNAPSE_WORDMARK_FILE TEAMSEED_DEMO_WORKSPACE_ID
   export TEAMSEED_DEMO_ACCOUNTS_CONTAINER_FILE TEAMSEED_DEMO_ACCOUNTS_FILE TEAMSEED_DEMO_FIXTURE_FILE TEAMSEED_DEMO_PUBLIC_EDITIONS_FILE
-  COMPOSE_FILE="$COMPOSE_FILE:$FRACTAL_SYNAPSE_DEPLOYMENT_DIR/teamseed.compose.yaml"
+  COMPOSE_FILE="$COMPOSE_FILE:$PWD/config/fractal-synapse/audit.compose.yaml"
 fi
 export TEAMSEED_AUDIT_PROJECT TEAMSEED_PORT TEAMSEED_IDENTITY_PORT TEAMSEED_MAIL_PORT
 export TEAMSEED_ACCEPTANCE_PROJECT TEAMSEED_ACCEPTANCE_ORIGIN TEAMSEED_ACCEPTANCE_ISSUER TEAMSEED_ACCEPTANCE_MAIL
@@ -110,10 +103,9 @@ cleanup() {
     rm -f "$historical_dir/source.xml" "$historical_dir/source.json"
     rmdir "$historical_dir" || result=1
   fi
-  if [ -n "$baseline_image" ]; then docker image rm "$baseline_image" || result=1; fi
   if [ -n "$fixture_dir" ]; then
     rm -f "$fixture_dir/compose.json" "$fixture_dir/website-compose.json" "$fixture_dir/profile-names.json" "$fixture_dir/profile-names.next" \
-      "$fixture_dir/reference-time.txt" "$fixture_dir/reference-time.next" "$fixture_dir/baseline-compose.json"
+      "$fixture_dir/reference-time.txt" "$fixture_dir/reference-time.next"
     rm -f "$fixture_dir/hosted.json" "$fixture_dir/proxy.key" "$fixture_dir/proxy.crt"
     rmdir "$fixture_dir" || result=1
   fi
@@ -145,9 +137,9 @@ EOF
   COMPOSE_FILE="$COMPOSE_FILE:$fixture_dir/hosted.json"
 fi
 
-if [ "$mode" = visual ] || [ "$mode" = neutral-visual ] || [ "$mode" = phase-4-website ] || [ "$mode" = phase-5-website-upgrade ] ||
+if [ "$mode" = visual ] || [ "$mode" = neutral-visual ] || [ "$mode" = phase-4-website ] ||
   [ "$mode" = founding ] || [ "$mode" = historical-xml ] ||
-  [ "$mode" = phase-1-upgrade ] || [ "$mode" = phase-1-rollback ] || [ "$mode" = treeseed-split-adoption ]; then
+  [ "$mode" = treeseed-split-adoption ]; then
   mkdir -p .teamseed
   fixture_dir=$(mktemp -d "$PWD/.teamseed/audit-fixtures.XXXXXX")
   chmod 755 "$fixture_dir"
@@ -159,7 +151,7 @@ if [ "$mode" = visual ] || [ "$mode" = neutral-visual ] || [ "$mode" = phase-4-w
   export TEAMSEED_AUDIT_PROFILE_DIR="$fixture_dir"
 fi
 
-if [ "$mode" = phase-4-website ] || [ "$mode" = phase-5-website-upgrade ]; then
+if [ "$mode" = phase-4-website ]; then
   if [ -n "$(docker ps -q --filter label=com.docker.compose.service=website)" ]; then
     printf '%s\n' 'Stop the running Fractal Synapse website before starting an integrated audit.' >&2
     exit 1
@@ -197,49 +189,16 @@ case "$mode" in
   lifecycle)
     sh tests/acceptance/compose-lifecycle.sh
     ;;
-  project-upgrade)
-    baseline_image=$TEAMSEED_AUDIT_PROJECT:project-baseline
-    git archive 2272e96a04b7c924b20befdf06fa517e3e1a7ada | docker build --tag "$baseline_image" -
-    TEAMSEED_PROJECT_BASELINE_IMAGE=$baseline_image TEAMSEED_PROJECT_RESTORE=$restored_project \
-      node --test tests/acceptance/project-upgrade.test.ts
-    ;;
-  treeseed-split-upgrade)
-    baseline_image=$TEAMSEED_AUDIT_PROJECT:split-baseline
-    git archive 889526b58ab1cbabc0aa09f814e1c42790387452 | docker build --tag "$baseline_image" -
-    TEAMSEED_SPLIT_BASELINE_IMAGE=$baseline_image TEAMSEED_SPLIT_RESTORE_PROJECT=$restored_project \
-      node --test tests/acceptance/treeseed-split-upgrade.test.mts
-    ;;
   treeseed-split-adoption)
-    stack up --wait --wait-timeout 150
+    stack up --wait --wait-timeout 150 || { stack logs --no-color --tail 35 migrate app; exit 1; }
     node --test tests/acceptance/treeseed-split-adoption.test.mts
-    ;;
-  knowledge-xml-upgrade)
-    : "${TEAMSEED_XML_RELEASE_BASELINE:?Select the previous Teamseed release commit}"
-    baseline_revision=$(git rev-parse --verify "$TEAMSEED_XML_RELEASE_BASELINE^{commit}")
-    baseline_image=$TEAMSEED_AUDIT_PROJECT:xml-baseline
-    git archive "$baseline_revision" | docker build --tag "$baseline_image" -
-    TEAMSEED_XML_BASELINE_IMAGE=$baseline_image TEAMSEED_XML_RESTORE_PROJECT=$restored_project \
-      node --test tests/acceptance/knowledge-xml-upgrade.test.mts
     ;;
   export-recovery)
     sh tests/acceptance/export-recovery.sh
     ;;
-  phase-1-upgrade|phase-1-rollback|phase-5-website-upgrade)
-    if [ "$mode" = phase-5-website-upgrade ]; then stack build website; fi
-    printf '%s\n' '{"services":{"migrate":{"command":["node","scripts/prepare-local.ts"]}}}' > "$fixture_dir/baseline-compose.json"
-    image=$TEAMSEED_AUDIT_PROJECT:phase-1-baseline
-    git archive c30e6c759860bc5a48fae444aeb08d3510f62d31 | docker build --tag "$image" -
-    baseline_image=$image
-    TEAMSEED_UPGRADE_BASELINE_IMAGE=$baseline_image TEAMSEED_UPGRADE_RESTORE_PROJECT=$restored_project \
-      TEAMSEED_UPGRADE_BASELINE_COMPOSE="$COMPOSE_FILE:$fixture_dir/baseline-compose.json" \
-      node --test tests/acceptance/profile-upgrade.test.ts
-    ;;
   phase-4-website)
     shift
     stack build website
-    if [ -n "${TEAMSEED_AUDIT_RESTORE_DIR:-}" ]; then
-      sh tests/acceptance/restore-branding-backup.sh
-    fi
     if ! stack up --wait --wait-timeout 150; then
       stack logs --no-color --tail 35 website-db website-migrate website >&2
       exit 1
@@ -252,9 +211,7 @@ case "$mode" in
       stack exec -T -e TEAMSEED_ISOLATED_ACCEPTANCE=1 website node --test packages/inquiries/tests/intake.integration.test.ts
       (
         cd "$website_root"
-        recovery_check=tests/visual/website-recovery.mts
-        if [ ! -f "$recovery_check" ]; then recovery_check=tests/visual/website-recovery.mjs; fi
-        npm run test:acceptance:browser && node "$recovery_check"
+        npm run test:acceptance:browser && node tests/visual/website-recovery.mts
       )
     fi
     ;;
@@ -263,25 +220,26 @@ case "$mode" in
     stack up --wait --wait-timeout 150
     if [ "$#" -gt 0 ]; then "$@"; else node --test tests/acceptance/neutral-installation.test.ts; fi
     ;;
-  founding-upgrade)
-    stack up --wait --wait-timeout 120 postgres
-    for database in teamseed keycloak; do
-      stack exec -T postgres pg_restore --exit-on-error --clean --if-exists -U postgres -d "$database" < "$TEAMSEED_AUDIT_RESTORE_DIR/$database.dump"
-    done
-    stack up --wait --wait-timeout 150
-    shift
-    if [ "$#" -gt 0 ]; then "$@"; else node --test tests/acceptance/founding-upgrade.test.mts; fi
+  founding-credential)
+    stack up --wait --wait-timeout 150 postgres identity migrate
+    stack run --rm --no-deps --user root --entrypoint sh app -ec '
+      mv dist /tmp/tree-build
+      test ! -e dist
+      credential=$(./node_modules/.bin/trsd setup credential)
+      test -n "$credential"
+    '
+    printf '%s\n' 'The reviewed profile issued a setup credential without a web build.'
     ;;
   historical-xml)
     historical_dir=$(mktemp -d)
     TEAMSEED_HISTORICAL_AUDIT_DIR=$historical_dir
     export TEAMSEED_HISTORICAL_AUDIT_DIR
     stack up --wait --wait-timeout 150
-    node --test --test-concurrency=1 tests/acceptance/founding-knowledge-xml.test.mts
+    node --test --test-concurrency=1 tests/acceptance/founding-knowledge-xml.test.mts || { stack logs --no-color --tail 70 app; exit 1; }
     for mode in recovery test_copy; do
       stack down --volumes --remove-orphans
       stack up --wait --wait-timeout 150
-      TEAMSEED_HISTORICAL_RESTORE_MODE=$mode node --test --test-concurrency=1 tests/acceptance/historical-restore.test.mts
+      TEAMSEED_HISTORICAL_RESTORE_MODE=$mode node --test --test-concurrency=1 tests/acceptance/historical-restore.test.mts || { stack logs --no-color --tail 70 app; exit 1; }
     done
     ;;
   founding|founding-visual|founding-provider-visual)

@@ -1,5 +1,6 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import { createHash } from 'node:crypto';
-import { sitePath } from '../../../contracts/src/site.ts';
+import { sitePath } from '../../../ui/src/site/routes.ts';
 import { unavailableRecord } from '../../../runtime/src/problem.ts';
 import type { Principal } from '../principal.ts';
 import { visibleAdmissionBylaw, type BylawCitation } from './admission-policy.ts';
@@ -36,12 +37,12 @@ export async function latestMembershipOutcomes(db: Executor, actor: Principal) {
   return rows.map(outcomeLink);
 }
 
-export async function getMembershipOutcome(db: Executor, actor: Principal, membershipId: string, outcomeId: string) {
+export async function getMembershipOutcome(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, membershipId: string, outcomeId: string) {
   const { rows } = await db.query<OutcomeRow>(`SELECT d.membership_id, d.revision, d.decision, d.recorded_at, d.member_summary, d.chamber_name, d.admission_bylaw
     ${readableOutcomes} AND m.id = $3`, [actor.workspaceId, actor.id, membershipId]);
   const outcome = rows.find((row) => outcomeLink(row).outcomeId === outcomeId);
   if (!outcome) throw unavailableRecord();
-  const admissionBylaw = await visibleAdmissionBylaw(db, actor, outcome.admission_bylaw ?? undefined, new Date());
+  const admissionBylaw = await visibleAdmissionBylaw(publishing, db, actor, outcome.admission_bylaw ?? undefined, new Date());
   return { id: outcomeId, membershipId, ...(admissionBylaw && { admissionBylaw }), path: outcomeLink(outcome).path,
     decision: outcome.decision, recordedAt: outcome.recorded_at.toISOString(),
     ...(outcome.chamber_name && { chamberName: outcome.chamber_name }),

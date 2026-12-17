@@ -52,23 +52,23 @@ try{
 }finally{await browser.close();}
 sql(`BEGIN;
   CREATE TABLE visual_official_copy_backup AS
-    SELECT id, content FROM governance_editions WHERE id IN ('ver_improve_supplier_participation_1','ver_supplier_onboarding_2','ver_supplier_onboarding_3');
+    SELECT id, content FROM document_editions WHERE id IN ('ver_improve_supplier_participation_1','ver_supplier_onboarding_2','ver_supplier_onboarding_3');
   CREATE TABLE visual_official_date_backup AS
-    SELECT version_id, effective_at FROM governance_adoptions WHERE version_id='ver_supplier_onboarding_2';
+    SELECT version_id, effective_at FROM effective_editions WHERE version_id='ver_supplier_onboarding_2';
   CREATE TABLE visual_official_scope_backup AS
-    SELECT book.id, book.visibility, book.team_id FROM governance_books AS book
+    SELECT book.id, book.visibility, book.team_id FROM documents AS book
     WHERE book.id<>'${strategy}' AND EXISTS (
-      SELECT 1 FROM governance_editions AS edition
+      SELECT 1 FROM document_editions AS edition
       CROSS JOIN LATERAL jsonb_array_elements(edition.content->'links') AS link
       WHERE edition.document_id=book.id AND link->>'relation'='serves_goal' AND link->'target'->>'id'='${goal}'
     );
-  UPDATE governance_editions SET content=jsonb_set(content,'{successCriterion}',to_jsonb('At least 80% of complete supplier applications reviewed within the applicable target by Mar 31, 2027.'::text))
+  UPDATE document_editions SET content=jsonb_set(content,'{successCriterion}',to_jsonb('At least 80% of complete supplier applications reviewed within the applicable target by Mar 31, 2027.'::text))
     WHERE id='ver_improve_supplier_participation_1';
-  UPDATE governance_editions SET content=jsonb_set(content,'{summary}',to_jsonb(CASE
+  UPDATE document_editions SET content=jsonb_set(content,'{summary}',to_jsonb(CASE
     WHEN id='ver_supplier_onboarding_2' THEN 'Set the application review target at 20 business days.'
     ELSE 'Set a 15-business-day target and give applicants a point of contact.' END))
     WHERE id IN ('ver_supplier_onboarding_2','ver_supplier_onboarding_3');
-  UPDATE governance_adoptions SET effective_at='2026-10-10T12:00Z' WHERE version_id='ver_supplier_onboarding_2';
+  UPDATE effective_editions SET effective_at='2026-10-10T12:00Z' WHERE version_id='ver_supplier_onboarding_2';
 COMMIT;`);
 const slug='document';
 const root='docs/mockups/work/knowledge/';
@@ -186,13 +186,13 @@ try {
   const options={slug,desktopChromium:true,desktop:[1440,1600],mobileHeight:2500};
   await withProfileNames(Object.fromEntries(roles.map(role=>[role,'Avery Chen'])),async()=>{
     const failures=[];
-    sql("UPDATE governance_books SET visibility='team',team_id='team_audit_hidden' WHERE id IN (SELECT id FROM visual_official_scope_backup)");
+    sql("UPDATE documents SET visibility='team',team_id='team_audit_hidden' WHERE id IN (SELECT id FROM visual_official_scope_backup)");
     try {
       await verify({...options,variant:'goal-reader',cases:goalCases});
     } catch (error) {
       failures.push(error);
     } finally {
-      sql('UPDATE governance_books AS book SET visibility=backup.visibility,team_id=backup.team_id FROM visual_official_scope_backup AS backup WHERE book.id=backup.id');
+      sql('UPDATE documents AS book SET visibility=backup.visibility,team_id=backup.team_id FROM visual_official_scope_backup AS backup WHERE book.id=backup.id');
     }
     await verify({...options,variant:'reader-and-history',cases:readerCases}).catch(error=>failures.push(error));
     if (failures.length) throw new AggregateError(failures,'Official document interactions failed.');
@@ -200,9 +200,9 @@ try {
 } finally {
   clearUnreadFixture();
   sql(`BEGIN;
-    UPDATE governance_editions AS edition SET content=backup.content
+    UPDATE document_editions AS edition SET content=backup.content
       FROM visual_official_copy_backup AS backup WHERE edition.id=backup.id;
-    UPDATE governance_adoptions AS adoption SET effective_at=backup.effective_at FROM visual_official_date_backup AS backup WHERE adoption.version_id=backup.version_id;
+    UPDATE effective_editions AS adoption SET effective_at=backup.effective_at FROM visual_official_date_backup AS backup WHERE adoption.version_id=backup.version_id;
     DROP TABLE visual_official_copy_backup, visual_official_date_backup, visual_official_scope_backup;
   COMMIT;`);
   const reportIds=[report.id,earlierReport.id].filter(id=>/^[\w-]+$/.test(id));

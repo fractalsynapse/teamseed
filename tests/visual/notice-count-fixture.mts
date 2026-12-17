@@ -28,7 +28,7 @@ function showUnreadPublications(participant: string, extra?: { documentId: strin
       'publication', book.title, '/work/knowledge/' || book.id, '${participant}', now()
     FROM (VALUES (1, 'doc_supplier_participation', 'ver_supplier_participation_1'),
                   (2, 'doc_improve_supplier_participation', 'ver_improve_supplier_participation_1')${extraEdition}) item(ord, doc, edition)
-    JOIN governance_books book ON book.id=item.doc;
+    JOIN documents book ON book.id=item.doc;
   COMMIT;`);
 }
 

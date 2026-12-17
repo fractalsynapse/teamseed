@@ -1,4 +1,4 @@
-import type { VotingRules } from '../../contracts/src/voting-rules.ts';
+import type { VotingRules } from '../../governance/src/voting-rules.ts';
 import type { DraftEdits, DraftPointers, FoundingDocument, Ratifications } from './draft-model.ts';
 import type { ChamberLinkIssue, ConfigurationApproval, ConfigurationSave, ConfigurationSnapshot, FoundingBook, PurposeAndObjectives,
   RecordedInputs, SectionLink } from './redesign-model.ts';
@@ -11,9 +11,7 @@ export type FoundingAdmission = { bylawSection: SectionLink } & (
   | { kind: 'connected_system'; sourceLabel: string });
 export type FoundingChamber = { class: string; name: string; admissionMode?: 'administrator_review' | 'recorded_governance_decision';
   bylawSections?: SectionLink[]; admission?: FoundingAdmission };
-export type FoundingPolicy = { document: FoundingDocument; rules: VotingRules };
 export type FoundingDraft = { organizationName?: string; chambers: FoundingChamber[]; purposeAndObjectives?: PurposeAndObjectives; bylaws?: FoundingBook };
-export type StoredFoundingDraft = Omit<FoundingDraft, 'bylaws'> & { bylaws?: FoundingDocument | FoundingBook; policy?: FoundingPolicy };
 export type CompleteDraft = { organizationName: string; chambers: FoundingChamber[]; bylaws: RatifiedDocument;
   book: FoundingBook; purpose: PurposeAndObjectives; purposeDigest: string; configuration: ConfigurationSnapshot;
   policy: { document: RatifiedDocument; rules: VotingRules } };
@@ -36,7 +34,7 @@ export type SetupState = SetupEditing | { state: 'sign_in' | 'unavailable'; sign
 
 export type FoundingRecord = {
   state: 'legacy' | 'unclaimed' | 'claimed' | 'completed'; issuer: string | null; subject: string | null;
-  revision: number; saved_at: Date; draft: StoredFoundingDraft; credential_digest: string | null; credential_expires_at: Date | null;
+  revision: number; saved_at: Date; draft: FoundingDraft; credential_digest: string | null; credential_expires_at: Date | null;
   receipt: FoundingReceipt | null; founder_identity_id: string | null; document_drafts: DraftPointers; ratifications: Ratifications;
-  configuration_id: string | null; configuration_approval: ConfigurationApproval | null; redesigned: boolean;
+  configuration_id: string | null; configuration_approval: ConfigurationApproval | null;
 };

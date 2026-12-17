@@ -1,10 +1,11 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import type { Pool } from 'pg';
 import type { Principal } from '../../access/src/principal.ts';
 import type { ChamberClass } from '../../access/src/membership/records.ts';
 import { withChamberLabels, type ChamberLabel } from '../../access/src/membership/chamber-labels.ts';
-import type { VotingRules } from '../../contracts/src/voting-rules.ts';
+import type { VotingRules } from './voting-rules.ts';
 import { projectEdition } from '../../knowledge/src/projection.ts';
-import { inTransaction } from '../../runtime/src/postgres.ts';
+import { inTransaction } from '@fractalsynapse/treeseed/postgres';
 import { ballotById, ballotState, projectBallot } from './ballot-records.ts';
 import { freezeBallot, frozenSeats } from './ballot-snapshot.ts';
 import { participationSlots, postOpeningRepresentations, type Choice } from './ballot-participation.ts';
@@ -33,13 +34,13 @@ export async function ballotTally(db: Executor, id: string, rules: VotingRules, 
   return { ...result, classTallies: withChamberLabels(result.classTallies, labels) };
 }
 
-export async function getBallot(pool: Pool, actor: Principal, id: string, at?: Date) {
+export async function getBallot(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, pool: Pool, actor: Principal, id: string, at?: Date) {
   return inTransaction(pool, async (transaction) => {
-    const { row, snapshot, book, candidate } = await ballotById(transaction, actor, id, 'ballots:read', at ?? new Date(), true);
+    const { row, snapshot, book, candidate } = await ballotById(publishing, transaction, actor, id, 'ballots:read', at ?? new Date(), true);
     const now = await votingTime(transaction, at);
-    const { policy, policyEditionNumber } = await getVotingPolicyWithEditionNumber(transaction, actor, row.policy_version_id, now);
+    const { policy, policyEditionNumber } = await getVotingPolicyWithEditionNumber(publishing, transaction, actor, row.policy_version_id, now);
     const ballot = projectBallot(row, now);
-    const current = ballot.state === 'cancelled' ? row : await freezeBallot(transaction, row, actor.workspaceId, policy.rules, now);
+    const current = ballot.state === 'cancelled' ? row : await freezeBallot(publishing, transaction, row, actor.workspaceId, policy.rules, now);
     const rules = pinnedBallotRules(current, policy.rules);
     const slots = await participationSlots(transaction, current, actor, rules, now);
     const postOpening = await postOpeningRepresentations(transaction, current, actor, rules, now);
@@ -48,7 +49,7 @@ export async function getBallot(pool: Pool, actor: Principal, id: string, at?: D
     const canManage = canWriteProposal(actor, book, 'ballots:manage');
     const branch = row.uses_bylaw_amendment ? policy.rules.bylawAmendment : undefined;
     const amendmentConsent = current.amendment_consent ?? (branch && ballot.state === 'scheduled'
-      ? await assessAmendment(transaction, actor.workspaceId, branch, now, 'projected') : undefined);
+      ? await assessAmendment(publishing, transaction, actor.workspaceId, branch, now, 'projected') : undefined);
     const frozen = canManage && current.snapshot_recorded_at
       ? projectElectorate(await frozenSeats(transaction, id), rules, row.opens_at, 'frozen') : undefined;
     const electorate = frozen ? { ...frozen, classes: withChamberLabels(frozen.classes, current.chamber_labels) }

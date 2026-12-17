@@ -1,0 +1,42 @@
+---
+import ProposalLayout from '../../../../../../../../../ui/src/work/ProposalLayout.astro';
+import ProposalHeader from '../../../../../../../../../ui/src/work/ProposalHeader.astro';
+import { ReceiptFacts } from '../../../../../../../../../ui/src/work/BallotVote.tsx';
+import '../../../../../../../../../ui/src/work/proposals.css';
+import '../../../../../../../../../ui/src/work/record-facts.css';
+import '../../../../../../../../../ui/src/work/focused-ballot.css';
+import type { getVoteReceipt } from '../../../../../../../ballot-participation.ts';
+import type { getBallot } from '../../../../../../../ballot-detail.ts';
+import { sitePath } from '../../../../../../../../../ui/src/site/routes.ts';
+import { workspaceEntry } from '../../../../../../../../../ui/src/site/workspace-entry.ts';
+import { fetchOperation } from '../../../../../../../../../ui/src/site/api-client.ts';
+import '../../../../../../../../../ui/src/work/page-styles/vote-receipt-page.css';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const entry = await workspaceEntry(Astro.request, Astro.url);
+if (entry.redirect) return Astro.redirect(entry.redirect);
+if (!entry.account) return Astro.rewrite('/404');
+const ballotId = Astro.params.ballotId ?? '';
+const result = await fetchOperation(Astro.request, 'getVoteReceipt', { ballotId, receiptId: Astro.params.receiptId ?? '' });
+if (!result.ok) return Astro.rewrite('/404');
+const receipt: Awaited<ReturnType<typeof getVoteReceipt>> = await result.json();
+const ballot = entry.account.capabilities.includes('ballots:read') ? await fetchOperation(Astro.request, 'getBallot', { ballotId }) : undefined;
+const detail: Awaited<ReturnType<typeof getBallot>> | undefined = ballot?.ok ? await ballot.json() : undefined;
+const ballotPath = sitePath('ballot', { ballotId });
+const reusable = Astro.locals.retainedWorkspaceLayout === false;
+---
+<ProposalLayout mainClass="vote-receipt-page" title="Vote receipt" displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="ballots">
+  <Fragment slot="header">
+    {reusable ? <>
+      <a class="workspace-back" href={ballotPath}>← Ballot</a>
+      <header class="workspace-heading"><div><h1>Vote receipt</h1>
+        {detail && <p>{detail.candidate.title} · Candidate v{detail.candidate.number}</p>}</div></header>
+    </> : <ProposalHeader title="Vote receipt" back={{ path: ballotPath, label: 'Ballot' }}
+      caption={detail && `${detail.candidate.title} · Candidate v${detail.candidate.number}`} />}
+  </Fragment>
+  <section class={reusable ? 'organization-panel focused-ballot focused-receipt' : 'proposal-panel private-receipt'} aria-label="Private receipt">
+    <ReceiptFacts {receipt} candidate={detail?.candidate} mode={detail?.ballot.mode} candidatePath={detail?.candidate.path}
+      capacity={detail?.slots.find(({ id }) => id === receipt.participationId)} stacked={reusable} />
+    {detail && <a href={ballotPath} class="secondary-action editorial-button">Return to ballot <span aria-hidden="true">→</span></a>}
+  </section>
+</ProposalLayout>

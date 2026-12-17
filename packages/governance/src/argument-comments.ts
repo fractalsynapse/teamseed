@@ -1,3 +1,4 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import type { Principal } from '../../access/src/principal.ts';
@@ -40,9 +41,9 @@ async function commentById(db: Executor, revisionId: string, commentId: string, 
   return row;
 }
 
-export async function listArgumentComments(db: Executor, actor: Principal, proposalId: string, argumentId: string,
+export async function listArgumentComments(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, proposalId: string, argumentId: string,
   input: PageInput & { argumentRevisionId: string; parentId?: string }) {
-  const { moderator, row: argument } = await readVisibleArgument(db, actor, proposalId, argumentId, input.argumentRevisionId);
+  const { moderator, row: argument } = await readVisibleArgument(publishing, db, actor, proposalId, argumentId, input.argumentRevisionId);
   if (input.parentId) await commentById(db, input.argumentRevisionId, input.parentId, moderator);
   return membershipPage(db, actor, input,
     ['argument-comments', proposalId, argumentId, input.argumentRevisionId, input.parentId ?? null, moderator, actor.grants ?? []],
@@ -60,17 +61,17 @@ export async function listArgumentComments(db: Executor, actor: Principal, propo
     });
 }
 
-export async function postArgumentComment(pool: Pool, actor: Principal, proposalId: string, argumentId: string, input: CommentInput, key: string) {
+export async function postArgumentComment(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'versions'>, pool: Pool, actor: Principal, proposalId: string, argumentId: string, input: CommentInput, key: string) {
   const bodyMarkdown = input.bodyMarkdown.trim();
   if (!bodyMarkdown) throw new OperationProblem(422, 'invalid_input', 'Enter a comment.');
-  return commitIntent<ReturnType<typeof projectComment>>(pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'postArgumentComment',
+  return commitIntent<ReturnType<typeof projectComment>>(publishing, pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'postArgumentComment',
     targetId: argumentId, idempotencyKey: key, normalizedInput: { ...input, bodyMarkdown, proposalId } }, {
     async authorize(transaction, replay) {
-      await lockArgumentForWriter(transaction, actor, proposalId, argumentId);
+      await lockArgumentForWriter(publishing, transaction, actor, proposalId, argumentId);
       if (replay) await commentById(transaction, input.argumentRevisionId, replay.id, false);
     },
     async execute(transaction) {
-      const context = await lockArgumentForWriter(transaction, actor, proposalId, argumentId);
+      const context = await lockArgumentForWriter(publishing, transaction, actor, proposalId, argumentId);
       checkWritableRevision(context, input.argumentRevisionId);
       const { anchor } = input;
       if (anchor && (input.parentId || anchor.sourceType !== 'argument' || anchor.sourceId !== argumentId
@@ -88,18 +89,18 @@ export async function postArgumentComment(pool: Pool, actor: Principal, proposal
   });
 }
 
-export async function moderateArgumentThread(pool: Pool, actor: Principal, proposalId: string, argumentId: string,
+export async function moderateArgumentThread(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'versions'>, pool: Pool, actor: Principal, proposalId: string, argumentId: string,
   commentId: string, input: ThreadInput, key: string) {
   const reason = requireReason(input.reason);
   async function lockThread(transaction: Executor) {
     if (actor.kind !== 'human') throw unavailableRecord();
-    await proposalDiscussion(transaction, actor, proposalId, 'arguments:moderate', true);
+    await proposalDiscussion(publishing, transaction, actor, proposalId, 'arguments:moderate', true);
     await argumentById(transaction, proposalId, argumentId, true, input.argumentRevisionId);
     const record = await commentById(transaction, input.argumentRevisionId, commentId, true);
     if (record.parent_id) throw unavailableRecord();
     return record;
   }
-  return commitIntent(pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'moderateArgumentThread',
+  return commitIntent(publishing, pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'moderateArgumentThread',
     targetId: commentId, idempotencyKey: key, normalizedInput: { ...input, reason, proposalId, argumentId } }, {
     async authorize(transaction) { await lockThread(transaction); },
     async execute(transaction) {

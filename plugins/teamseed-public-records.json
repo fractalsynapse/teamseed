@@ -1,0 +1,20 @@
+{
+  "id": "teamseed-public-records",
+  "sdk": 2,
+  "entry": "./../packages/publication/src/public-records-plugin.ts",
+  "requires": [
+    "teamseedConfig",
+    "teamseedPool",
+    "teamseedInstallation",
+    "publishingDataAccess"
+  ],
+  "operations": [
+    "listPublicRecords",
+    "previewPublicKnowledgeExport",
+    "downloadPublicKnowledgeExport",
+    "getPublicRecord"
+  ],
+  "provides": [
+    "teamseedPublicLibraryCursorKey"
+  ]
+}

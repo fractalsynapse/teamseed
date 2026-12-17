@@ -1,4 +1,4 @@
-import type { VotingRules } from '../../contracts/src/voting-rules.ts';
+import type { VotingRules } from '../../governance/src/voting-rules.ts';
 import type { Configuration, ConfigurationChamber } from './redesign-model.ts';
 
 type Rule = VotingRules['chambers'][number];

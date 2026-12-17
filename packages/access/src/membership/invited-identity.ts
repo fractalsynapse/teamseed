@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
-import { inTransaction } from '../../../runtime/src/postgres.ts';
+import { inTransaction } from '@fractalsynapse/treeseed/postgres';
 import { normalizeOrganizationName } from '../../../runtime/src/installation.ts';
 import { verifiedSubject, type IdentityProof, type IdentityProvider } from '../local-accounts.ts';
 import type { Principal } from '../principal.ts';

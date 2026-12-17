@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { expandPath } from '../../../contracts/src/path.ts';
+import { expandPath } from '@fractalsynapse/treeseed/web/paths';
 import type { BookEdition } from '../../../knowledge/src/projection.ts';
 import type { ChamberLabel } from '../../../access/src/membership/chamber-labels.ts';
-import type { MeasureTarget } from '../../../contracts/src/measure-target.ts';
+import type { MeasureTarget } from '../../../progress/src/measure-target.ts';
 import { applyEditionTargets, linkedTargetWordingStart, rebaseDraftTargets } from '../../../knowledge/src/targets.ts';
 import { bookSections, compareSections, joinBookSections, type BookSection } from './book-sections.ts';
 import { DraftVotingSandbox, PolicyAmendmentHeading, useVotingRuleMethod, VotingRuleFields } from './VotingRuleFields.tsx';

@@ -1,10 +1,11 @@
+import { oidcProvider } from '@fractalsynapse/treeseed/identity';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import type { LocalConfig } from '../../runtime/src/local-config.ts';
 
 export function createLocalIdentity(config: LocalConfig) {
   const { identityOrigin, issuer } = config;
-  const realmEndpoint = (relative: string) => new URL(`${issuer.pathname}/${relative}`, identityOrigin);
-  const jwks = createRemoteJWKSet(realmEndpoint('protocol/openid-connect/certs'), { timeoutDuration: 2_000 });
+  const provider = oidcProvider(issuer, identityOrigin);
+  const jwks = createRemoteJWKSet(provider.endpoint('protocol/openid-connect/certs'), { timeoutDuration: 2_000 });
 
   async function serviceToken(authorization: string | null, audience: string) {
     if (!authorization?.startsWith('Bearer ')) return null;
@@ -19,14 +20,7 @@ export function createLocalIdentity(config: LocalConfig) {
   }
 
   return {
-    async checkDiscovery() {
-      const response = await fetch(realmEndpoint('.well-known/openid-configuration'), { signal: AbortSignal.timeout(2_000) });
-      if (!response.ok) throw new Error(`OIDC discovery returned ${response.status}.`);
-      const data = await response.json();
-      if (data.issuer !== issuer.href || new URL(data.authorization_endpoint).origin !== issuer.origin) {
-        throw new Error('The local OIDC provider advertised a different issuer or browser origin.');
-      }
-    },
+    checkDiscovery: provider.checkDiscovery,
     serviceToken,
     async sandboxGrantSubject(authorization: string | null, audience: string, client: 'teamseed-sandbox-mcp' | 'teamseed-sandbox-api') {
       const token = await serviceToken(authorization, audience);
