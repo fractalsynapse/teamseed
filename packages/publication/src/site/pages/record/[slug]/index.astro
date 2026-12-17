@@ -1,0 +1,20 @@
+---
+import PublicBookView from '../../../../../../ui/src/public/PublicBookView.astro';
+import { loadPublicBook, publicReaderDestination } from '../../../../../../ui/src/site/public-reader.ts';
+import type { WebLocals } from '../../../../../../runtime/src/request-context.ts';
+import { publicEditionLabel } from '../../../../../../ui/src/public/public-record-labels.ts';
+
+Astro.response.headers.set('Cache-Control', 'no-store');
+const book = await loadPublicBook(Astro.request, Astro.params.slug ?? '');
+if (!book) return Astro.rewrite('/404');
+const external = publicReaderDestination((Astro.locals as WebLocals).publicProfile, book.publicPath);
+if (external) return Astro.redirect(external, 307);
+const adoptedLink = book.kind === 'decision' && book.links[0];
+const adoptedPath = adoptedLink && /^\/record\/([^/]+)\/versions\/([^/]+)$/.exec(adoptedLink.path);
+const adopted = adoptedPath ? await loadPublicBook(Astro.request, adoptedPath[1], adoptedPath[2]) : undefined;
+const adoptedHeading = adopted?.documentType === 'strategy' ? 'Adopted strategy' : undefined;
+if (adopted && adoptedLink) {
+  adoptedLink.title = [adopted.title, publicEditionLabel(adopted.editionNumber)].filter(Boolean).join(' · ');
+}
+---
+<PublicBookView {book} {adoptedHeading} />

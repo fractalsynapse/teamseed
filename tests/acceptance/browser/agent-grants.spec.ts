@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { apiEndpoint } from '../../../apps/web/src/api-client.ts';
-import { expandPath } from '../../../packages/contracts/src/path.ts';
-import { compileSchema, loadContracts } from '../../../packages/contracts/src/approved.ts';
+import { apiEndpoint } from '../../../packages/ui/src/site/api-client.ts';
+import { expandPath } from '@fractalsynapse/treeseed/web/paths';
+import { compileSchema, loadContracts } from '../../../packages/runtime/src/product-catalog.ts';
 import { endpoint, sandboxMcpClient, sponsoredToken } from '../live-clients.ts';
 import { signIn } from './sign-in.ts';
 

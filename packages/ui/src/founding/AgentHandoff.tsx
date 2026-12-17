@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { expandPath } from '../../../contracts/src/path.ts';
+import { expandPath } from '@fractalsynapse/treeseed/web/paths';
 import { draftKinds, type DraftContent, type DraftKind, type FoundingGrantInput, type FoundingDocument, type Grant, type Handoff, type SectionBinding, type Snapshot, type Suggestion } from '../../../founding/src/draft-model.ts';
 import type { SetupEditing } from '../../../founding/src/model.ts';
 import { renderBookMarkdown } from '../../../knowledge/src/reader-markdown.ts';

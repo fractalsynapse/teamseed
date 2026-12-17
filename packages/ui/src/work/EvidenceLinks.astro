@@ -1,6 +1,6 @@
 ---
 import type { Evidence } from '../../../governance/src/argument-records.ts';
-import { sitePath } from '../../../contracts/src/site.ts';
+import { sitePath } from '../site/routes.ts';
 
 interface Props { evidence: Evidence[]; evidenceTitles?: Record<string, string | undefined> }
 const { evidence, evidenceTitles } = Astro.props;

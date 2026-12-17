@@ -1,6 +1,7 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
-import { sitePath } from '../../../contracts/src/site.ts';
+import { sitePath } from '../../../ui/src/site/routes.ts';
 import { commitIntent } from '../../../runtime/src/idempotency.ts';
 import { OperationProblem } from '../../../runtime/src/problem.ts';
 import type { AdmissionConnection } from '../../../runtime/src/admission-connections.ts';
@@ -26,8 +27,8 @@ type DirectAdmissionReceipt = { membership: ReturnType<typeof projectMembership>
 
 const holdingPath = (membershipId: string) => sitePath('admin-member', { membershipId });
 
-async function effectiveBylaw(db: Executor, actor: Principal, selection: BylawSelection, at: Date) {
-  try { return await resolveAdmissionBylaw(db, actor, selection, at); }
+async function effectiveBylaw(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, selection: BylawSelection, at: Date) {
+  try { return await resolveAdmissionBylaw(publishing, db, actor, selection, at); }
   catch (error) {
     if (error instanceof OperationProblem && (error.status === 404 || error.status === 422)) return undefined;
     throw error;
@@ -52,7 +53,7 @@ export type DirectAdmissionOption = {
   existingHoldingPath?: string; sourceLabel?: string; authorityLabel?: string; bylaw?: BylawCitation; firstAdmissionBylaw?: BylawCitation;
 };
 
-async function admissionOption(db: Executor, actor: Principal, key: SubjectKey, row: ChamberRow, at: Date, connections: AdmissionConnection[]): Promise<DirectAdmissionOption> {
+async function admissionOption(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, key: SubjectKey, row: ChamberRow, at: Date, connections: AdmissionConnection[]): Promise<DirectAdmissionOption> {
   const base = { chamberId: row.id, chamberName: row.name, revision: row.revision,
     settingsPath: sitePath('admin-chamber', { chamberId: row.id }), modes: [] as Authorization['mode'][] };
   const { rows: [existing] } = await db.query<{ id: string }>(`SELECT id FROM memberships WHERE workspace_id = $1 AND class = $2
@@ -70,7 +71,7 @@ async function admissionOption(db: Executor, actor: Principal, key: SubjectKey, 
     return { ...base, blockedReason: 'not_configured' };
   }
   if (!admission.reviewerIds.includes(actor.id)) return { ...base, blockedReason: 'reviewer_required' };
-  const bylaw = await effectiveBylaw(db, actor, admission.bylaw, at);
+  const bylaw = await effectiveBylaw(publishing, db, actor, admission.bylaw, at);
   if (!bylaw) return { ...base, blockedReason: 'authority_unavailable' };
   const configured = { ...base, authorityLabel: admission.authorityLabel, bylaw };
   if (!admission.requiresDecision) {
@@ -79,14 +80,14 @@ async function admissionOption(db: Executor, actor: Principal, key: SubjectKey, 
   }
   const firstAdmissionBylaw = admission.firstAdmissionBylaw && await isFoundingChamber(db, actor.workspaceId, row.id)
     && !await hasEffectiveMembership(db, actor.workspaceId, at, row.class)
-    && await effectiveBylaw(db, actor, admission.firstAdmissionBylaw, at);
+    && await effectiveBylaw(publishing, db, actor, admission.firstAdmissionBylaw, at);
   return { ...configured, modes: firstAdmissionBylaw ? ['binding_decision', 'founding_decision'] as Authorization['mode'][]
     : ['binding_decision'] as Authorization['mode'][], ...(firstAdmissionBylaw && { firstAdmissionBylaw }) };
 }
 
-export async function listDirectAdmissionOptions(db: Executor, actor: Principal, key: SubjectKey, at: Date, connections: AdmissionConnection[]) {
+export async function listDirectAdmissionOptions(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, key: SubjectKey, at: Date, connections: AdmissionConnection[]) {
   await requireSubject(db, actor, key, at);
-  return { items: await Promise.all((await chamberRows(db, actor.workspaceId)).map(row => admissionOption(db, actor, key, row, at, connections))) };
+  return { items: await Promise.all((await chamberRows(db, actor.workspaceId)).map(row => admissionOption(publishing, db, actor, key, row, at, connections))) };
 }
 
 function normalizedAuthorization(authorization: Authorization): Authorization {
@@ -97,14 +98,14 @@ function normalizedAuthorization(authorization: Authorization): Authorization {
   }
 }
 
-export function recordDirectMembershipAdmission(pool: Pool, actor: Principal, input: DirectAdmission, idempotencyKey: string,
+export function recordDirectMembershipAdmission(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions'>, pool: Pool, actor: Principal, input: DirectAdmission, idempotencyKey: string,
   connections: AdmissionConnection[], referenceAt?: Date) {
   const authorization = normalizedAuthorization(input.authorization);
   const eligibilityEvidenceRef = requireReason(input.eligibilityEvidenceRef);
   const memberAcceptanceRef = requireReason(input.memberAcceptanceRef);
   const evidence = { authorization, eligibilityEvidenceRef, memberAcceptanceRef, confirmedEvidence: input.confirmedEvidence };
   const nextPath = subjectPath(input.holderKind, input.holderId) + '?' + new URLSearchParams({ view: 'admit', chamberId: input.chamberId });
-  return commitIntent<DirectAdmissionReceipt>(pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'recordDirectMembershipAdmission',
+  return commitIntent<DirectAdmissionReceipt>(publishing, pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'recordDirectMembershipAdmission',
     targetId: JSON.stringify([input.holderKind, input.holderId, input.chamberId]), idempotencyKey,
     normalizedInput: { ...input, ...evidence } }, {
     async authorize(transaction, replay) {
@@ -124,13 +125,13 @@ export function recordDirectMembershipAdmission(pool: Pool, actor: Principal, in
       if (row.revision !== input.expectedChamberRevision) {
         throw new OperationProblem(409, 'transition_conflict', 'The chamber changed. Review its current settings.', { nextPath });
       }
-      const option = await admissionOption(transaction, actor, input, row, at, connections);
+      const option = await admissionOption(publishing, transaction, actor, input, row, at, connections);
       if (option.existingHoldingPath) throw new OperationProblem(409, 'transition_conflict', 'The holder already has a recorded membership.',
         { nextPath: option.existingHoldingPath });
       if (!option.modes.includes(authorization.mode)) {
         throw new OperationProblem(409, 'transition_conflict', 'This admission authority is unavailable. Review the chamber’s current requirements.', { nextPath });
       }
-      if (authorization.mode === 'binding_decision') await verifyEffectiveAdmissionDecision(transaction, actor, authorization.decisionId, at);
+      if (authorization.mode === 'binding_decision') await verifyEffectiveAdmissionDecision(publishing, transaction, actor, authorization.decisionId, at);
       if (authorization.mode === 'founding_decision' && authorization.decisionOn > at.toISOString().slice(0, 10)) {
         throw invalid('Enter a founding decision date on or before today.');
       }

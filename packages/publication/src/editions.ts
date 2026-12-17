@@ -1,4 +1,5 @@
-import { sitePath } from '../../contracts/src/site.ts';
+import { indexPublicEditions } from '@fractalsynapse/treeseed/publishing/reader';
+import { sitePath } from '../../ui/src/site/routes.ts';
 import type { DocumentType } from '../../knowledge/src/books.ts';
 
 export type PublicTarget = { kind: 'document' | 'decision'; id: string; versionId?: string };
@@ -60,16 +61,13 @@ export function publicEditionPaths(slug: string, versionId: string | null) {
 
 // Entries arrive newest first, including withdrawals. A withdrawal leaves no substitute at the current address.
 export function publicationSnapshot(entries: PublishedEntry[]) {
-  const current = new Map<string, PublishedEntry>();
-  const eligible = entries.filter((entry) => !entry.withdrawn);
+  const { current, eligible } = indexPublicEditions(entries);
   const bySource = (target: PublicTarget) => JSON.stringify([target.kind, target.id]);
   const byEdition = (target: PublicTarget) => JSON.stringify([target.kind, target.id, target.versionId ?? null]);
   const currentBySource = new Map<string, PublishedEntry>();
   const exactBySource = new Map(eligible.map((entry) => [byEdition(sourceTarget(entry.source)), entry]));
   const exactChildren = new Map<string, Map<string, PublishedEntry>>();
-  for (const entry of entries) {
-    if (current.has(entry.edition.slug)) continue;
-    current.set(entry.edition.slug, entry);
+  for (const entry of current.values()) {
     if (!entry.withdrawn) currentBySource.set(bySource(sourceTarget(entry.source)), entry);
   }
   const currentChildren = new Map<string, PublishedEntry[]>();

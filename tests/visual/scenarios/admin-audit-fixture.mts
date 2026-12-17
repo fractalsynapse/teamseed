@@ -20,7 +20,7 @@ export async function stageAudit(operator) {
     UPDATE work_events SET workspace_id='visual_audit_other_workspace';
     UPDATE proposal_argument_moderation SET recorded_at='2026-10-01T12:00:00Z';
     UPDATE proposal_argument_thread_moderation SET recorded_at='2026-10-01T12:00:00Z';
-    UPDATE governance_editions SET created_at='2026-12-03T18:40:00Z' WHERE id='${version4}';
+    UPDATE document_editions SET created_at='2026-12-03T18:40:00Z' WHERE id='${version4}';
     UPDATE governance_decisions SET decided_at='2026-12-15T22:10:00Z' WHERE id='${decisionId}';
     UPDATE proposals SET created_at='2026-12-03T18:40:00Z' WHERE id='${proposalId}';
     UPDATE proposal_candidates SET saved_at='2026-12-03T18:40:00Z',discussion_opened_at='2026-12-03T19:10:00Z' WHERE proposal_id='${proposalId}';
@@ -34,31 +34,31 @@ export async function stageAudit(operator) {
       ('${restrictedEvent}','${argumentId}','${revisionId}','governance-operator','restricted',
         'Supporting evidence links to a private application record.','2026-12-03T19:35:00Z','visible');
 
-    INSERT INTO governance_books(id,workspace_id,document_type,title,visibility)
-    SELECT 'doc_audit_release',workspace_id,'guide','Release recovery requirements','organization' FROM governance_books WHERE id='${documentId}';
-    INSERT INTO governance_editions(id,document_id,number,author_id,created_at,content,participant_visible)
+    INSERT INTO documents(id,workspace_id,document_type,title,visibility)
+    SELECT 'doc_audit_release',workspace_id,'guide','Release recovery requirements','organization' FROM documents WHERE id='${documentId}';
+    INSERT INTO document_editions(id,document_id,number,author_id,created_at,content,participant_visible)
     SELECT fixture.version,'doc_audit_release',fixture.number,fixture.actor,'2026-12-03T18:00:00Z',
-      jsonb_set(content,'{title}','"Release recovery requirements"'),true FROM governance_editions CROSS JOIN (VALUES
+      jsonb_set(content,'{title}','"Release recovery requirements"'),true FROM document_editions CROSS JOIN (VALUES
         ('ver_audit_release_1',1,'employee-author'),('ver_audit_release_2',2,'sponsored-drafter')) fixture(version,number,actor)
     WHERE id='ver_supplier_onboarding_3';
     INSERT INTO proposals(id,workspace_id,document_id,base_version_id,candidate_version_id,title,rationale,state,created_by)
     SELECT 'proposal_audit_release',workspace_id,id,'ver_audit_release_1','ver_audit_release_2','Release recovery requirements',
-      'Prepare a recoverable software release.','in_review','employee-author' FROM governance_books WHERE id='doc_audit_release';
+      'Prepare a recoverable software release.','in_review','employee-author' FROM documents WHERE id='doc_audit_release';
     INSERT INTO proposal_candidates(proposal_id,document_id,version_id,rationale,revision,actor_id,sponsor_id)
     VALUES ('proposal_audit_release','doc_audit_release','ver_audit_release_2','Prepare a recoverable software release.',1,'sponsored-drafter','employee-author');
 
     INSERT INTO authority_grants(id,workspace_id,participant_id,team_id,capabilities,issued_by,reason,revoked_at,revoked_by,revoke_reason)
     SELECT 'grant_audit_taylor',workspace_id,'platfolio-observer','team_operations',ARRAY['proposals:read_review','proposals:review'],
       'governance-operator','Review proposals for Operations.','2026-12-08T16:00:00Z','governance-operator','The review rotation ended.'
-    FROM governance_books WHERE id='${documentId}';
+    FROM documents WHERE id='${documentId}';
     INSERT INTO identity_connections(id,workspace_id,provider,issuer,client_id,credential_ref,state)
     SELECT 'connection_platfolio',workspace_id,'platfolio','http://127.0.0.1:18087/realms/platfolio','teamseed','local-fixture','verified'
-    FROM governance_books WHERE id='${documentId}' ON CONFLICT (workspace_id,provider) DO NOTHING;
+    FROM documents WHERE id='${documentId}' ON CONFLICT (workspace_id,provider) DO NOTHING;
 
     INSERT INTO work_events(id,workspace_id,event,target_kind,target_id,version_id,document_id,actor_id,sponsor_id,result,occurred_at)
     SELECT fixture.id,book.workspace_id,fixture.event,fixture.kind,fixture.target,fixture.version,fixture.document,
       fixture.actor,fixture.sponsor,fixture.result,fixture.recorded::timestamptz
-    FROM governance_books book CROSS JOIN (VALUES
+    FROM documents book CROSS JOIN (VALUES
       ('evt_decision_v4','ballot.finalized','decision','${decisionId}','${version4}','${documentId}','governance-operator',NULL,'adopted','2026-12-15T22:10:00Z'),
       ('evt_authority_taylor','authority_grant.revoked','authority_grant','grant_audit_taylor',NULL,NULL,'governance-operator',NULL,'revoked','2026-12-08T16:00:00Z'),
       ('evt_platfolio_validated','identity_connection.checked','identity_connection','connection_platfolio',NULL,NULL,'governance-operator',NULL,'verified','2026-12-04T13:50:00Z'),

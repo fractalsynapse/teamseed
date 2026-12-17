@@ -35,15 +35,15 @@ async function openStaged(operator, key, closesAt, opensAt) {
 function isolateCatalog() {
   const hidden = sql(`WITH hidden AS (
     SELECT DISTINCT book.id, book.visibility, book.team_id
-    FROM governance_books book JOIN ballots ballot ON ballot.document_id=book.id
+    FROM documents book JOIN ballots ballot ON ballot.document_id=book.id
     WHERE NOT starts_with(book.id, 'doc_overview_')
   ), moved AS (
-    UPDATE governance_books book SET visibility='team', team_id='team_visual_ballot_catalog_hidden'
+    UPDATE documents book SET visibility='team', team_id='team_visual_ballot_catalog_hidden'
     FROM hidden WHERE book.id=hidden.id
     RETURNING hidden.*
   )
   SELECT coalesce(jsonb_agg(to_jsonb(moved)), '[]'::jsonb) FROM moved;`);
-  return () => sql(`UPDATE governance_books book SET visibility=original.visibility, team_id=original.team_id
+  return () => sql(`UPDATE documents book SET visibility=original.visibility, team_id=original.team_id
     FROM jsonb_to_recordset($catalog$${hidden}$catalog$::jsonb) original(id text, visibility text, team_id text)
     WHERE book.id=original.id;`);
 }

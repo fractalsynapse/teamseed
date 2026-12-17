@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { BylawAmendmentRule, ChamberRule } from '../../../contracts/src/voting-rules.ts';
+import type { BylawAmendmentRule, ChamberRule } from '../../../governance/src/voting-rules.ts';
 import { chamberLabel } from './membership-labels.ts';
 import { thresholdLabel } from './voting-labels.ts';
 import { approvalCountOptions, multipleChamberOptions } from '../founding/voting-copy.ts';

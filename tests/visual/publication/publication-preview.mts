@@ -67,14 +67,14 @@ try {
 
   fixture(`
     BEGIN;
-    INSERT INTO governance_editions (id,document_id,number,parent_version_id,author_id,created_at,content,review_visible,participant_visible)
+    INSERT INTO document_editions (id,document_id,number,parent_version_id,author_id,created_at,content,review_visible,participant_visible)
     SELECT 'ver_supplier_onboarding_4',document_id,4,id,'employee-author',now()-interval '4 days',
       jsonb_set(content,'{bodyMarkdown}',to_jsonb(replace(content->>'bodyMarkdown','15 business days','10 business days'))),true,true
-    FROM governance_editions WHERE id='ver_supplier_onboarding_3';
+    FROM document_editions WHERE id='ver_supplier_onboarding_3';
     INSERT INTO proposals (id,workspace_id,document_id,base_version_id,candidate_version_id,title,rationale,state,created_by,ballot_id,decision_id)
     SELECT 'proposal_publication_fixture',workspace_id,id,'ver_supplier_onboarding_3','ver_supplier_onboarding_4',
       'Supplier onboarding revision','Audit fixture for the exact publication state.','decided','employee-author','ballot_publication_fixture','decision_publication_fixture'
-    FROM governance_books WHERE id='doc_supplier_onboarding';
+    FROM documents WHERE id='doc_supplier_onboarding';
     INSERT INTO proposal_candidates (proposal_id,document_id,version_id,rationale,revision,actor_id)
     VALUES ('proposal_publication_fixture','doc_supplier_onboarding','ver_supplier_onboarding_4','Use the revised onboarding commitments.',1,'employee-author');
     INSERT INTO ballots (id,document_id,proposal_id,candidate_version_id,policy_version_id,opens_at,closes_at,terminal_state,mode,created_at,created_by,decision_id)
@@ -84,8 +84,8 @@ try {
     INSERT INTO governance_decisions (id,ballot_id,outcome,class_tallies,decided_at,decided_by,effective_at,adopted_version_id)
     VALUES ('decision_publication_fixture','ballot_publication_fixture','adopted','[]',now()-interval '2 days',
       'governance-operator',now()+interval '1 day','ver_supplier_onboarding_4');
-    INSERT INTO governance_adoptions VALUES ('doc_supplier_onboarding','ver_supplier_onboarding_4','decision_publication_fixture',now()+interval '1 day');
-    UPDATE governance_editions e SET content = jsonb_set(
+    WITH fixture(document_id,version_id,decision_id,effective_at) AS (VALUES ('doc_supplier_onboarding','ver_supplier_onboarding_4','decision_publication_fixture',now()+interval '1 day')), pinned AS (INSERT INTO effective_editions (document_id, version_id, effective_at) SELECT document_id::text, version_id::text, effective_at::timestamptz FROM fixture ON CONFLICT(version_id) DO NOTHING RETURNING version_id) INSERT INTO edition_effective_evidence (version_id, decision_id) SELECT pinned.version_id, fixture.decision_id::text FROM pinned JOIN fixture ON fixture.version_id=pinned.version_id WHERE fixture.decision_id IS NOT NULL ON CONFLICT(version_id) DO NOTHING;
+    UPDATE document_editions e SET content = jsonb_set(
       jsonb_set(content, '{summary}', '"How we review supplier applications, keep applicants informed, and measure review time."'),
       '{bodyMarkdown}', to_jsonb($body$## Scope
 
@@ -115,7 +115,7 @@ Report application review time and the share of reviews that meet the target eac
 
 Keep application materials with the review record and restrict access to authorized participants.$body$::text))
     WHERE e.id = 'ver_supplier_onboarding_4';
-    UPDATE governance_editions SET content = jsonb_set(content, '{links}', COALESCE(content->'links', '[]') ||
+    UPDATE document_editions SET content = jsonb_set(content, '{links}', COALESCE(content->'links', '[]') ||
       '[{"relation":"governed_by","target":{"type":"document","id":"doc_fractal_synapse_bylaws","versionId":"ver_fractal_synapse_bylaws_1"}}]'::jsonb)
     WHERE id='ver_supplier_onboarding_4';
     COMMIT;
@@ -133,7 +133,7 @@ Keep application materials with the review record and restrict access to authori
     await expect(page.getByRole('region',{name:'What visitors will read'})).toContainText('Application follow-up');
   }
   await capture('waiting',views);
-  fixture(`UPDATE governance_adoptions SET effective_at=now()-interval '1 day' WHERE version_id='ver_supplier_onboarding_4';
+  fixture(`UPDATE effective_editions SET effective_at=now()-interval '1 day' WHERE version_id='ver_supplier_onboarding_4';
     UPDATE governance_decisions SET effective_at=now()-interval '1 day' WHERE id='decision_publication_fixture';`);
   await navigate(path(waiting));
   await expect(operator.getByRole('link',{name:'Create fresh preview'})).toBeVisible();
@@ -218,7 +218,7 @@ Keep application materials with the review record and restrict access to authori
   expect((await employee.goto(path(decision))).status()).toBe(404);
   fixture(`INSERT INTO authority_grants (id,workspace_id,participant_id,capabilities,issued_by,reason)
     SELECT 'fixture_preview_only',workspace_id,'employee-author',ARRAY['publication:manage'],'governance-operator','Isolated preview-owner check'
-    FROM governance_books WHERE id='doc_supplier_onboarding';`);
+    FROM documents WHERE id='doc_supplier_onboarding';`);
   expect((await employee.goto(path(decision))).status()).toBe(404);
   expect((await employee.request.get('/api/v1/publication-previews/'+decision.id)).status()).toBe(404);
   facts.push({role:'different publisher',state:'cannot read another reviewer’s preview'});

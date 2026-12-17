@@ -1,0 +1,12 @@
+{
+  "id": "teamseed-work-home",
+  "sdk": 2,
+  "entry": "./../packages/workspace/src/work-home-plugin.ts",
+  "requires": [
+    "teamseedPool",
+    "publishingDataAccess"
+  ],
+  "operations": [
+    "getWorkHome"
+  ]
+}

@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
-import { apiEndpoint } from '../../../apps/web/src/api-client.ts';
-import { expandPath } from '../../../packages/contracts/src/path.ts';
+import { apiEndpoint } from '../../../packages/ui/src/site/api-client.ts';
+import { expandPath } from '@fractalsynapse/treeseed/web/paths';
 
 export async function submitReplacementWithRecovery(page: Page, proposalId: string) {
   const endpoint = expandPath(apiEndpoint('sendProposalForReview'), { proposalId });

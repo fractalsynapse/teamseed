@@ -1,0 +1,12 @@
+{
+  "id": "teamseed-organization-affiliations",
+  "sdk": 2,
+  "entry": "./../packages/access/src/membership/organization-affiliations-plugin.ts",
+  "requires": [
+    "teamseedPool",
+    "publishingDataAccess"
+  ],
+  "operations": [
+    "recordOrganizationAffiliation"
+  ]
+}

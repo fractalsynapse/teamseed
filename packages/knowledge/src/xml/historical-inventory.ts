@@ -1,5 +1,20 @@
 // The export boundary is an allowlist. A migration never makes additional columns exportable implicitly.
-export type ArchiveTable = { name: string; keys: string[]; columns: string[] };
+import type { ArchiveRelation } from '@fractalsynapse/treeseed/artifact-archive';
+
+export type ArchiveTable = ArchiveRelation;
+const shared = {
+  workspaces: 'workspace', governance_books: 'document', governance_editions: 'edition',
+  governance_adoptions: 'effectiveEdition', publication_series: 'series', publications: 'release',
+  imported_public_editions: 'importedEdition', publication_audit: 'releaseAudit', knowledge_exports: 'markdownExport',
+  knowledge_xml_series: 'xmlSeries', knowledge_xml_snapshots: 'xmlSnapshot',
+} satisfies Record<string, NonNullable<ArchiveRelation['resource']>>;
+const evidence: Record<string, NonNullable<ArchiveRelation['supplement']>> = {
+  governance_books: { fields: ['grant_id', 'sponsor_id'], join: 'LEFT JOIN document_authority extension ON extension.document_id = core.id' },
+  governance_editions: { fields: ['grant_id', 'sponsor_id', 'chamber_labels'], join: 'LEFT JOIN edition_evidence extension ON extension.version_id = core.id' },
+  governance_adoptions: { fields: ['decision_id', 'founding_source_id'], join: 'LEFT JOIN (SELECT version_id, decision_id, ratification_id AS founding_source_id FROM edition_effective_evidence) extension ON extension.version_id = core.version_id' },
+};
+
+
 export const inventory: ArchiveTable[] = [
   ['workspaces', 'id', 'id name public_reader_mode revision'],
   ['installation_founding', 'workspace_id', 'workspace_id state revision saved_at draft founder_identity_id receipt document_drafts ratifications configuration_id configuration_approval redesigned legacy_redesign'],
@@ -82,14 +97,19 @@ export const inventory: ArchiveTable[] = [
   ['knowledge_xml_backup_jobs', 'id', 'id workspace_id series_id requested_at state started_at snapshot_id problem'],
   ['knowledge_xml_imports', 'id', 'id workspace_id file_sha256 receipt'],
   ['knowledge_xml_backup_recipes', 'snapshot_id', 'snapshot_id prefix_digest blobs'],
-].map(([name, keys, columns]) => ({ name, keys: keys.split(' '), columns: columns.split(' ') }));
+
+].map(([name, keys, columns]) => ({
+  name, keys: keys.split(' '), columns: columns.split(' '),
+  resource: shared[name as keyof typeof shared], supplement: evidence[name],
+}));
 
 export const excludedTables = new Set([
-  'account_reauthentication_intents', 'browser_return_intents', 'browser_sessions', 'founding_browser_sessions',
+  'account_reauthentication_intents', 'browser_return_intents', 'founding_browser_sessions',
   'installation_workspace', 'invitation_account_deliveries', 'idempotent_writes', 'identity_link_intents',
   'library_cursor_keys', 'local_fixture_manifests', 'local_sign_in_continuations', 'public_inquiries',
   'public_inquiry_deliveries', 'publication_previews', 'schema_migrations', 'knowledge_xml_template_reviews',
   'knowledge_xml_restoration',
+  'document_authority', 'edition_evidence', 'edition_effective_evidence',
 ]);
 
 export const archiveTables = new Map(inventory.map(table => [table.name, table]));

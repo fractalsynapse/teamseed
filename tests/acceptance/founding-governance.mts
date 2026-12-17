@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { expect } from '@playwright/test';
-import { apiEndpoint } from '../../apps/web/src/api-client.ts';
+import { apiEndpoint } from '../../packages/ui/src/site/api-client.ts';
 import { csrfForRequest } from '../../packages/access/src/browser-sessions.ts';
-import { expandPath } from '../../packages/contracts/src/path.ts';
-import { sitePath } from '../../packages/contracts/src/site.ts';
+import { expandPath } from '@fractalsynapse/treeseed/web/paths';
+import { sitePath } from '../../packages/ui/src/site/routes.ts';
 import { sandboxMcpClient } from './live-clients.ts';
 import { provisionNeutralMcpToken } from './neutral-fixture.ts';
 import { sql } from '../visual/db.mts';
@@ -176,13 +176,12 @@ async function captureBindingPreview(owner, receipt) {
   const versionId = 'ver_workshop_booking_1';
   let passed = false;
   try {
-    sql(`INSERT INTO governance_books (id, workspace_id, document_type, title, visibility)
+    sql(`INSERT INTO documents (id, workspace_id, document_type, title, visibility)
       SELECT '${documentId}', workspace_id, 'guide', 'Workshop booking rules', 'organization' FROM installation_workspace;
-      INSERT INTO governance_editions (id, document_id, number, author_id, created_at, content)
+      INSERT INTO document_editions (id, document_id, number, author_id, created_at, content)
       SELECT '${versionId}', '${documentId}', 1, '${receipt.recordedById}', clock_timestamp(),
         '{"title":"Workshop booking rules","summary":"Rules for shared workshop reservations.","bodyMarkdown":"## Reservations\\nReserve workshop times in advance.","links":[],"measureTargets":[]}'::jsonb;
-      INSERT INTO governance_adoptions (document_id, version_id, decision_id, effective_at)
-      VALUES ('${documentId}', '${versionId}', 'audit_binding_preview_guide', clock_timestamp());`);
+      WITH fixture(document_id,version_id,decision_id,effective_at) AS (VALUES ('${documentId}', '${versionId}', 'audit_binding_preview_guide', clock_timestamp())), pinned AS (INSERT INTO effective_editions (document_id, version_id, effective_at) SELECT document_id::text, version_id::text, effective_at::timestamptz FROM fixture ON CONFLICT(version_id) DO NOTHING RETURNING version_id) INSERT INTO edition_effective_evidence (version_id, decision_id) SELECT pinned.version_id, fixture.decision_id::text FROM pinned JOIN fixture ON fixture.version_id=pinned.version_id WHERE fixture.decision_id IS NOT NULL ON CONFLICT(version_id) DO NOTHING;`);
     const { path, preview, candidate } = await prepare(owner, { documentId, versionId, title: 'Workshop booking rules' }, {
       summary: 'Support courtesy releases of unused reservations.',
       bodyMarkdown: '## Reservations\nReserve workshop times in advance. Release a reservation when it is no longer needed.',

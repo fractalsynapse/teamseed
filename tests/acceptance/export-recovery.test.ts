@@ -4,7 +4,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { promisify } from 'node:util';
 import { chromium, type Page } from '@playwright/test';
-import { apiEndpoint } from '../../apps/web/src/api-client.ts';
+import { apiEndpoint } from '../../packages/ui/src/site/api-client.ts';
 import { signIn } from './browser/sign-in.ts';
 import { origin, sandboxMcpClient, sandboxToken } from './live-clients.ts';
 import { captureInstallationSnapshot, restoreInstallationSnapshot } from './installation-snapshot.ts';
@@ -47,17 +47,17 @@ test('a saved pack survives a new governing edition, restart, and restoration', 
 
   // The isolated fixture advances the edition clock without emulating a governed ballot.
   db(`
-    INSERT INTO governance_editions (id, document_id, number, parent_version_id, created_at, content)
+    INSERT INTO document_editions (id, document_id, number, parent_version_id, created_at, content)
     SELECT 'ver_supplier_onboarding_4', document_id, 4, id, now(),
       jsonb_set(jsonb_set(content, '{bodyMarkdown}', to_jsonb(replace(content->>'bodyMarkdown', '15 business days', '10 business days'))), '{measureTargets,0,target}', '"10"')
-    FROM governance_editions WHERE id = 'ver_supplier_onboarding_3';
-    INSERT INTO governance_adoptions VALUES ('doc_supplier_onboarding', 'ver_supplier_onboarding_4', 'fixture_export_transition', now());
+    FROM document_editions WHERE id = 'ver_supplier_onboarding_3';
+    WITH fixture(document_id,version_id,decision_id,effective_at) AS (VALUES ('doc_supplier_onboarding', 'ver_supplier_onboarding_4', 'fixture_export_transition', now())), pinned AS (INSERT INTO effective_editions (document_id, version_id, effective_at) SELECT document_id::text, version_id::text, effective_at::timestamptz FROM fixture ON CONFLICT(version_id) DO NOTHING RETURNING version_id) INSERT INTO edition_effective_evidence (version_id, decision_id) SELECT pinned.version_id, fixture.decision_id::text FROM pinned JOIN fixture ON fixture.version_id=pinned.version_id WHERE fixture.decision_id IS NOT NULL ON CONFLICT(version_id) DO NOTHING;
   `);
   const second = await create();
   assert.match((await (await read(second.exportId)).json()).markdown, /10 business days/);
   assert.deepEqual(await (await read(first.exportId)).json(), before);
 
-  db("UPDATE governance_books SET visibility='team',team_id='team_export_hidden' WHERE id='doc_supplier_onboarding'");
+  db("UPDATE documents SET visibility='team',team_id='team_export_hidden' WHERE id='doc_supplier_onboarding'");
   try {
     assert.equal((await read(first.exportId)).status, 404);
     assert.equal((await submit(firstKey)).status, 404);
@@ -68,11 +68,11 @@ test('a saved pack survives a new governing edition, restart, and restoration', 
       await assert.rejects(client.readResource({ uri: first.resourceUri }), /unavailable/);
     } finally { await client.close(); }
   } finally {
-    db("UPDATE governance_books SET visibility='organization',team_id=NULL WHERE id='doc_supplier_onboarding'");
+    db("UPDATE documents SET visibility='organization',team_id=NULL WHERE id='doc_supplier_onboarding'");
   }
 
   assert.match(first.exportId, /^pack_[A-Za-z0-9_-]+$/);
-  const artifact = `/var/lib/teamseed/exports/${first.exportId}.md`;
+  const artifact = `/var/lib/treeseed/exports/${first.exportId}.md`;
   const backup = compose(['exec', '-T', 'app', 'cat', artifact]);
   assert.equal(createHash('sha256').update(backup).digest('hex'), first.sha256);
   // Keep the event loop running while the old HTTP listener closes its connections.

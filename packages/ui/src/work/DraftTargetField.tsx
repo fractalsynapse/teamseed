@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { comparisonLabels, type MeasureTarget, type TargetComparison } from '../../../contracts/src/measure-target.ts';
+import { comparisonLabels, type MeasureTarget, type TargetComparison } from '../../../progress/src/measure-target.ts';
 
 export function DraftTargetField({ target, unit, apply, cancel }: {
   target: MeasureTarget; unit?: string; apply: (target: MeasureTarget) => void; cancel?: () => void;

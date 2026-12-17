@@ -1,9 +1,10 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import { namedChoice, namedChoices } from '../../access/src/named-choices.ts';
 import { checkRevision, conflict, invalid, type Executor } from '../../access/src/membership/records.ts';
 import type { Principal } from '../../access/src/principal.ts';
-import { sitePath } from '../../contracts/src/site.ts';
+import { sitePath } from '../../ui/src/site/routes.ts';
 import { commitIntent } from '../../runtime/src/idempotency.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 import { availableTeams, getTeam } from '../../workspace/src/teams.ts';
@@ -12,34 +13,34 @@ import { canManageProjects, findProjectLink, lockProject, projectLink, projectLi
   requireReadableProject, type LinkRow, type LinkState, type ProjectFilter, type ProjectOrder, type ProjectPage, type ProjectRow,
   type ProjectState, type StrategyProjectLink } from './project-records.ts';
 
-export async function listProjects(db: Executor, actor: Principal, filter: ProjectFilter, at: Date): Promise<ProjectPage> {
+export async function listProjects(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, filter: ProjectFilter, at: Date): Promise<ProjectPage> {
   if (filter.includeHistorical && !filter.strategyId) throw new OperationProblem(400, 'invalid_request', 'Choose a strategy for historical projects.');
   const chronological = filter.order === 'link_added';
   if (chronological && (!filter.strategyId || filter.includeHistorical)) {
     throw new OperationProblem(400, 'invalid_request', 'Link order requires a strategy and current links.');
   }
-  const scope = await projectReadScope(db, actor, at);
+  const scope = await projectReadScope(publishing, db, actor, at);
   const book = filter.strategyId ? progressStrategy(scope.books, actor, filter.strategyId, 'progress:read') : undefined;
   const page = await namedChoices(db, actor, { ...filter, q: filter.query },
     ['projects', filter.state ?? 'active', filter.strategyId ?? null, filter.includeHistorical ?? false, actor.grants ?? [], scope.readIds,
       ...(chronological ? ['link_added'] : [])], undefined,
-    async () => (await readableProjectRows(db, actor, scope, at, filter)).map(row =>
+    async () => (await readableProjectRows(publishing, db, actor, scope, at, filter)).map(row =>
       namedChoice(row.id, row.title, { project: projectView(actor, row), ...(row.link && { link: projectLink(row.link) }) },
         chronological ? row.link_added_at ?? '' : undefined)));
   return { ...page, canCreate: canManageProjects(actor), ...(book && { canManageStrategyLinks: actor.kind === 'human' &&
     Boolean(scope.books.effective(book.id)) && hasProgressAccess(actor, book, 'progress:manage') }) };
 }
 
-export async function getProject(db: Executor, actor: Principal, id: string, at: Date) {
-  return projectView(actor, await requireReadableProject(db, actor, id, at, undefined, true));
+export async function getProject(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, id: string, at: Date) {
+  return projectView(actor, await requireReadableProject(publishing, db, actor, id, at, undefined, true));
 }
 
 export type ProjectStrategyPage = { items: { title: string; path: string; link: StrategyProjectLink; versionId: string;
   editionNumber: number; teamName?: string }[]; nextCursor: string | null };
 
-export async function listProjectStrategies(db: Executor, actor: Principal, id: string, page: ProjectOrder, at: Date): Promise<ProjectStrategyPage> {
-  const scope = await projectReadScope(db, actor, at);
-  await requireReadableProject(db, actor, id, at, scope);
+export async function listProjectStrategies(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, id: string, page: ProjectOrder, at: Date): Promise<ProjectStrategyPage> {
+  const scope = await projectReadScope(publishing, db, actor, at);
+  await requireReadableProject(publishing, db, actor, id, at, scope);
   const { rows } = await db.query<LinkRow & { link_added_at: string | null }>(`
     SELECT link.*, ${projectLinkOrderKey} FROM strategy_project_links link
     WHERE project_id = $1 AND strategy_id = ANY($2::text[]) AND state = 'linked'`, [id, scope.readIds]);
@@ -85,9 +86,9 @@ function requireManager(actor: Principal) {
   if (!canManageProjects(actor)) throw new OperationProblem(403, 'not_authorized', 'Only a workspace progress manager can maintain project profiles.');
 }
 
-export function createProject(pool: Pool, actor: Principal, input: ProjectFields, key: string) {
+export function createProject(publishing: Pick<PublishingDataAccess, 'commitIntent'>, pool: Pool, actor: Principal, input: ProjectFields, key: string) {
   const fields = normalizeFields(input);
-  return commitIntent(pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'createProject',
+  return commitIntent(publishing, pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'createProject',
     targetId: actor.workspaceId, idempotencyKey: key, normalizedInput: fields }, {
     async authorize() {
       requireManager(actor);
@@ -110,11 +111,11 @@ function visibleProjectTeam(actor: Principal, record: ReturnType<typeof projectV
   return visible;
 }
 
-export function updateProject(pool: Pool, actor: Principal, id: string, input: ProjectPatch, key: string, at: Date) {
+export function updateProject(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions'>, pool: Pool, actor: Principal, id: string, input: ProjectPatch, key: string, at: Date) {
   const { expectedRevision, state, ...values } = input;
   const fields = normalizeFields(values);
   let current: ProjectRow;
-  return commitIntent(pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'updateProject',
+  return commitIntent(publishing, pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'updateProject',
     targetId: id, idempotencyKey: key, normalizedInput: { ...fields, expectedRevision, ...(state && { state }) } }, {
     async authorize(db) {
       requireManager(actor);
@@ -129,8 +130,8 @@ export function updateProject(pool: Pool, actor: Principal, id: string, input: P
       [id, fields.title ?? current.title, fields.summary ?? current.summary, fields.trackerUrl ?? current.tracker_url,
         fields.teamId === undefined ? current.team_id : fields.teamId,
         fields.overviewMarkdown === undefined ? current.overview_markdown : fields.overviewMarkdown, state ?? current.state]);
-      const scope = await projectReadScope(db, actor, at);
-      const [read] = await readableProjectRows(db, actor, { ...scope, workspaceRead: true }, at, { projectId: id, state: 'all', detail: true });
+      const scope = await projectReadScope(publishing, db, actor, at);
+      const [read] = await readableProjectRows(publishing, db, actor, { ...scope, workspaceRead: true }, at, { projectId: id, state: 'all', detail: true });
       return projectView(actor, read ?? saved);
     },
     replay: async (_db, result) => visibleProjectTeam(actor, result),
@@ -140,23 +141,23 @@ export function updateProject(pool: Pool, actor: Principal, id: string, input: P
 }
 
 type LinkInput = { state: LinkState; expectedRevision: number | null; contribution?: string };
-export function saveStrategyProjectLink(pool: Pool, actor: Principal, strategyId: string, id: string, input: LinkInput, key: string, at: Date) {
+export function saveStrategyProjectLink(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions'>, pool: Pool, actor: Principal, strategyId: string, id: string, input: LinkInput, key: string, at: Date) {
   const contribution = input.contribution?.trim();
   if (input.state === 'linked' && !contribution) throw invalid('Describe how the project supports this strategy.');
   let versionId: string;
   let project: ProjectRow;
-  return commitIntent(pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'saveStrategyProjectLink',
+  return commitIntent(publishing, pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'saveStrategyProjectLink',
     targetId: `${strategyId}:${id}`, idempotencyKey: key,
     normalizedInput: { state: input.state, expectedRevision: input.expectedRevision, ...(contribution && { contribution }) } }, {
     async authorize(db) {
       if (actor.kind !== 'human') throw unavailableRecord();
-      const books = await progressBooks(db, actor, 'progress:manage', at);
+      const books = await progressBooks(publishing, db, actor, 'progress:manage', at);
       progressStrategy(books, actor, strategyId, 'progress:manage');
       const edition = books.effective(strategyId);
       if (!edition) throw invalid('This strategy must have an edition in force.');
       versionId = edition.id;
       project = await lockProject(db, actor, id);
-      await requireReadableProject(db, actor, id, at);
+      await requireReadableProject(publishing, db, actor, id, at);
     },
     async execute(db) {
       const link = await findProjectLink(db, id, strategyId);

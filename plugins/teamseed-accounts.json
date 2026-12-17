@@ -1,0 +1,26 @@
+{
+  "id": "teamseed-accounts",
+  "sdk": 2,
+  "entry": "./../packages/access/src/account-plugin.ts",
+  "requires": [
+    "teamseedConfig",
+    "teamseedPool",
+    "identityAccounts",
+    "browserSessionStorage",
+    "publishingDataAccess"
+  ],
+  "operations": [
+    "getAccountSignInDetails",
+    "saveAccountSignInDetails",
+    "reauthenticateAccountSignInDetails",
+    "beginAccountSignInChange",
+    "confirmAccountSignInChange",
+    "createContinuation",
+    "beginIdentityLink",
+    "beginIdentityRecoveryProof",
+    "listIdentityRecoveryCases",
+    "getIdentityRecoveryCase",
+    "recordIdentityRecoveryDisposition",
+    "unlinkIdentity"
+  ]
+}

@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import type { FoundingReceipt } from '../../packages/founding/src/model.ts';
 import { csrfForRequest } from '../../packages/access/src/browser-sessions.ts';
-import { sitePath } from '../../packages/contracts/src/site.ts';
+import { sitePath } from '../../packages/ui/src/site/routes.ts';
 import { captureAmendment } from '../visual/amendment-review-captures.mts';
 import { sql } from '../visual/db.mts';
 import { read, write, prepare } from './founding-governance.mts';

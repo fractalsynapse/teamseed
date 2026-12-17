@@ -1,20 +1,22 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Context } from 'cordis';
-import { loadContracts } from '../../contracts/src/approved.ts';
-import { createOperations } from '../../runtime/src/operations.ts';
-import { progressPlugin } from '../src/plugin.ts';
+import { resolveLockedProfile } from '@fractalsynapse/treeseed/profile';
+import { fileURLToPath } from 'node:url';
+import projects from '../src/projects-plugin.ts';
+import projectLinks from '../src/project-links-plugin.ts';
 
-test('the progress plugin mounts each locked project operation', async () => {
+test('projects and project links contribute their own locked operations', async () => {
+  const profile = resolveLockedProfile(fileURLToPath(new URL('../../../treeseed.json', import.meta.url)));
   const ctx = new Context();
-  const operations = createOperations(loadContracts());
-  ctx.provide('teamseedOperations', operations);
   ctx.provide('teamseedPool', { query() { throw new Error('Registration must not query the database.'); } });
-  const runtime = ctx.use(progressPlugin);
   try {
-    await runtime;
-    for (const id of ['listProjects', 'createProject', 'getProject', 'updateProject', 'listProjectStrategies', 'saveStrategyProjectLink']) {
-      assert(operations.has(id), id);
+    for (const [owner, plugin, expected] of [
+      ['teamseed-projects', projects, ['listProjects', 'getProject', 'createProject', 'updateProject']],
+      ['teamseed-project-links', projectLinks, ['listProjectStrategies', 'saveStrategyProjectLink']],
+    ] as const) {
+      assert.deepEqual(profile.operations.filter(operation => operation.owner === owner).map(operation => operation.id), expected);
+      assert.deepEqual(Object.keys(plugin.operations!(ctx, {})), expected);
     }
   } finally {
     await ctx.fiber.dispose();

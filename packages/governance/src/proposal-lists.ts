@@ -1,16 +1,17 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import type { Principal } from '../../access/src/principal.ts';
 import { canReadProposalReview, scopedCapability } from '../../access/src/authority.ts';
 import { selectRecordAuthority } from '../../access/src/agent-grants.ts';
 import { membershipPage, type PageInput } from '../../access/src/membership/records.ts';
-import { proposalDiscussionPath } from '../../contracts/src/site.ts';
+import { proposalDiscussionPath } from '../../ui/src/site/routes.ts';
 import { documentChoice, namedChoices, type ChoiceQuery } from '../../access/src/named-choices.ts';
 import { bookTitle, readBooks, type BookSnapshot } from '../../knowledge/src/books.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
 import { canReadProposal, canWriteProposal, isProposalAuthor, projectProposal, projectReadableProposal, readProposalContext, proposalReviewPath, selectProposals, selectReadableProposals,
   type Executor, type ProposalRow, type ProposalState } from './proposal-records.ts';
 
-export async function listProposals(db: Executor, actor: Principal, input: PageInput & { state?: ProposalState; documentId?: string }, now = new Date()) {
-  const snapshot = await readBooks(db, actor, now);
+export async function listProposals(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, input: PageInput & { state?: ProposalState; documentId?: string }, now = new Date()) {
+  const snapshot = await readBooks(publishing, db, actor, now);
   if (input.documentId) snapshot.book(input.documentId);
   return membershipPage(db, actor, input, ['proposals', input.state ?? null, input.documentId ?? null], async (after, limit) => {
     const visible: ReturnType<typeof projectReadableProposal>[] = [];
@@ -35,9 +36,9 @@ export async function listProposals(db: Executor, actor: Principal, input: PageI
   });
 }
 
-export function listProposalDocumentOptions(db: Executor, actor: Principal, input: ChoiceQuery & { documentId?: string }, now = new Date()) {
+export function listProposalDocumentOptions(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, input: ChoiceQuery & { documentId?: string }, now = new Date()) {
   return namedChoices(db, actor, input, ['proposal-documents'], input.documentId, async () => {
-    const snapshot = await readBooks(db, actor, now);
+    const snapshot = await readBooks(publishing, db, actor, now);
     if (input.documentId) {
       const book = snapshot.book(input.documentId);
       return [documentChoice(book.id, bookTitle(snapshot, book))];
@@ -57,10 +58,10 @@ export async function listSponsoredDrafts(db: Executor, actor: Principal, snapsh
   return rows.filter((row) => snapshot.exact(row.document_id, row.candidate_version_id)).map(projectProposal);
 }
 
-export async function retainedGrantReviews(db: Executor, sponsor: Principal, grantIds: string[], now: Date) {
+export async function retainedGrantReviews(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, sponsor: Principal, grantIds: string[], now: Date) {
   const links = new Map<string, { proposalId: string; candidateVersionId: string; candidateNumber: number; title: string; path: string }[]>();
   if (!grantIds.length) return links;
-  const snapshot = await readBooks(db, sponsor, now);
+  const snapshot = await readBooks(publishing, db, sponsor, now);
   const { rows } = await db.query<ProposalRow & { candidate_id: string; candidate_grant_id: string }>(`
     SELECT proposal.*, candidate.version_id AS candidate_id, candidate.grant_id AS candidate_grant_id
     FROM (${selectProposals} WHERE p.workspace_id = $1) proposal
@@ -84,8 +85,8 @@ type NoteRow = { id: string; candidate_version_id: string; author_id: string; no
 
 type CandidateRow = { version_id: string; actor_id: string; sponsor_id: string | null; saved_at: Date; discussion_opened_at: Date | null };
 
-export async function listProposalCandidates(db: Executor, actor: Principal, id: string, input: PageInput, now = new Date()) {
-  const { snapshot, book } = await readProposalContext(db, actor, id, now);
+export async function listProposalCandidates(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, id: string, input: PageInput, now = new Date()) {
+  const { snapshot, book } = await readProposalContext(publishing, db, actor, id, now);
   const authorized = new Map(snapshot.history(book.id).map((edition) => [edition.id, edition]));
   const discussionAuthorized = canWriteProposal(actor, book, 'arguments:read') && (!actor.grants
     || Boolean(selectRecordAuthority(actor, 'arguments:read', book.id, book.team_id, book.visibility)));
@@ -106,8 +107,8 @@ export async function listProposalCandidates(db: Executor, actor: Principal, id:
   return { items: page.items.map(({ id: _cursorId, ...item }) => item), nextCursor: page.nextCursor };
 }
 
-export async function listReviewNotes(db: Executor, actor: Principal, id: string, input: PageInput, now = new Date()) {
-  const { row, book } = await readProposalContext(db, actor, id, now);
+export async function listReviewNotes(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, id: string, input: PageInput, now = new Date()) {
+  const { row, book } = await readProposalContext(publishing, db, actor, id, now);
   if (!(isProposalAuthor(actor, row, book) || canReadProposalReview(actor, book.team_id))) throw unavailableRecord();
   return membershipPage(db, actor, input, ['proposal-review-notes', id], async (after, limit) => {
     const { rows } = await db.query<NoteRow>(`SELECT * FROM proposal_review_notes WHERE proposal_id = $1

@@ -59,8 +59,8 @@ async function pinHead(context: BrowserContext, fromSeries: string, toSeries: st
   // The replacement changes the archive header and its validator together in the disposable stack.
   const sha = execFileSync('docker', ['compose', '-p', project, 'exec', '-T', 'app', 'node', '--input-type=module', '-e', [
     "import { readFileSync } from 'node:fs';",
-    "import { localArtifacts } from './packages/knowledge/src/artifacts.ts';",
-    "console.log(await localArtifacts(process.env.TEAMSEED_EXPORT_DIRECTORY, 'xml').write(process.argv[1], [readFileSync(0)]));",
+    "import { localArtifacts } from '@fractalsynapse/treeseed/artifacts';",
+    "console.log(await localArtifacts(process.env.TREESEED_EXPORT_DIRECTORY, 'xml').write(process.argv[1], [readFileSync(0)]));",
   ].join(' '), snapshotId], { input: pinned, encoding: 'utf8', timeout: 15000 }).trim();
   assert.equal(sha, createHash('sha256').update(pinned).digest('hex'));
   const originId = literal(fromSeries), approvedId = literal(toSeries), previous = literal(head.snapshotId), approvedSnapshot = literal(snapshotId);
@@ -79,7 +79,7 @@ const previewFor = (seriesId: string) => '/work/knowledge/exports?series=' + ser
 
 function stageDocuments() {
   sql(`BEGIN;
-    UPDATE governance_books SET visibility='team',team_id='xml_unrelated_visual_records'
+    UPDATE documents SET visibility='team',team_id='xml_unrelated_visual_records'
       WHERE workspace_id=(SELECT workspace_id FROM installation_workspace);
     ${books.map(({ id, title, type, edition, references }) => {
       const version = id + '_' + edition;
@@ -88,18 +88,16 @@ function stageDocuments() {
         summary: 'Riverbend Cooperative governing knowledge.', measureTargets: [],
         links: references.map(target => ({ relation: 'supports', target: { type: 'document', id: target } })),
       });
-      return `INSERT INTO governance_books(id,workspace_id,document_type,title,visibility)
+      return `INSERT INTO documents(id,workspace_id,document_type,title,visibility)
           SELECT ${literal(id)},workspace_id,${literal(type)},${literal(title)},'organization' FROM installation_workspace;
-        INSERT INTO governance_editions(id,document_id,number,created_at,content)
+        INSERT INTO document_editions(id,document_id,number,created_at,content)
           VALUES(${literal(version)},${literal(id)},${edition},${literal(effective)},${literal(content)});
-        INSERT INTO governance_adoptions(document_id,version_id,decision_id,effective_at)
-          VALUES(${literal(id)},${literal(version)},${literal(version + '_decision')},${literal(effective)});`;
+        WITH fixture(document_id,version_id,decision_id,effective_at) AS (VALUES(${literal(id)},${literal(version)},${literal(version + '_decision')},${literal(effective)})), pinned AS (INSERT INTO effective_editions (document_id, version_id, effective_at) SELECT document_id::text, version_id::text, effective_at::timestamptz FROM fixture ON CONFLICT(version_id) DO NOTHING RETURNING version_id) INSERT INTO edition_effective_evidence (version_id, decision_id) SELECT pinned.version_id, fixture.decision_id::text FROM pinned JOIN fixture ON fixture.version_id=pinned.version_id WHERE fixture.decision_id IS NOT NULL ON CONFLICT(version_id) DO NOTHING;`;
     }).join('\n')}
-    INSERT INTO governance_editions(id,document_id,number,parent_version_id,created_at,content)
+    INSERT INTO document_editions(id,document_id,number,parent_version_id,created_at,content)
       SELECT '${strategy}_2', document_id, 2, id, '${newer}', jsonb_set(content,'{summary}','"Revised service priorities"')
-      FROM governance_editions WHERE id='${strategy}_1';
-    INSERT INTO governance_adoptions(document_id,version_id,decision_id,effective_at)
-      VALUES('${strategy}','${strategy}_2','${strategy}_2_decision','${newer}');
+      FROM document_editions WHERE id='${strategy}_1';
+    WITH fixture(document_id,version_id,decision_id,effective_at) AS (VALUES('${strategy}','${strategy}_2','${strategy}_2_decision','${newer}')), pinned AS (INSERT INTO effective_editions (document_id, version_id, effective_at) SELECT document_id::text, version_id::text, effective_at::timestamptz FROM fixture ON CONFLICT(version_id) DO NOTHING RETURNING version_id) INSERT INTO edition_effective_evidence (version_id, decision_id) SELECT pinned.version_id, fixture.decision_id::text FROM pinned JOIN fixture ON fixture.version_id=pinned.version_id WHERE fixture.decision_id IS NOT NULL ON CONFLICT(version_id) DO NOTHING;
     COMMIT;`);
 }
 
@@ -312,7 +310,7 @@ test(process.env.TEAMSEED_XML_SELECTOR_ONLY === '1' ? 'the workspace Export sele
       assert.equal(createHash('sha256').update(await readFile(filePath)).digest('hex'), checksum);
       await tab.close();
 
-      sql(`UPDATE governance_books SET visibility='team',team_id='xml_restricted_strategy'
+      sql(`UPDATE documents SET visibility='team',team_id='xml_restricted_strategy'
         WHERE id=${literal(strategy)}`);
       assert.equal((await page.goto(earlierPath))?.status(), 404);
       await expect(page.getByRole('heading', { name: 'Snapshot unavailable' })).toBeVisible();

@@ -1,7 +1,8 @@
+import type { BrowserSessionStorage } from '@fractalsynapse/treeseed/identity/browser-sessions';
 import { createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { OperationProblem, unavailableRecord } from '../../../runtime/src/problem.ts';
-import { inTransaction } from '../../../runtime/src/postgres.ts';
+import { inTransaction } from '@fractalsynapse/treeseed/postgres';
 import type { Principal } from '../principal.ts';
 import { saveBundledVerifiedAddress } from '../membership/invited-identity.ts';
 import { hasRecentAuthentication, ownAccountIdentity, type AccountIdentity } from './identity.ts';
@@ -19,7 +20,7 @@ type Change = {
   confirm_key: string | null; created_at: Date; expires_at: Date; saved_at: Date | null;
 };
 type Dependencies = {
-  pool: Pool; issuer: string; provider: ReturnType<typeof accountSignInProvider>;
+  pool: Pool; storage: BrowserSessionStorage; issuer: string; provider: ReturnType<typeof accountSignInProvider>;
   send: (address: string, code?: string) => Promise<boolean>; secret?: string; now?: () => Date;
 };
 
@@ -40,7 +41,7 @@ const challenge = (row: Pick<Change, 'id' | 'expires_at' | 'created_at'>) => ({
 const receipt = (row: Pick<Change, 'kind'>, saved: Date) => ({ kind: row.kind, savedAt: saved.toISOString() });
 const equal = (left: string, right: string) => left.length === right.length && timingSafeEqual(Buffer.from(left), Buffer.from(right));
 
-export function accountSignInChanges({ pool, issuer, provider, send, secret, now = () => new Date() }: Dependencies) {
+export function accountSignInChanges({ pool, storage, issuer, provider, send, secret, now = () => new Date() }: Dependencies) {
   const key = secret || randomBytes(32);
   const keyId = createHmac('sha256', key).update('key-id').digest('hex').slice(0, 16);
   const codeDigest = (id: string, code: string) => `${keyId}:${createHmac('sha256', key).update(JSON.stringify([id, 'new', code])).digest('hex')}`;
@@ -49,7 +50,7 @@ export function accountSignInChanges({ pool, issuer, provider, send, secret, now
     const result = await inTransaction(pool, async db => {
       if (!actor.sessionIdentityId) throw unavailableRecord();
       await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`account-sign-in:${actor.sessionIdentityId}`]);
-      return work(db, await ownAccountIdentity(db, actor, issuer, true));
+      return work(db, await ownAccountIdentity(storage, db, actor, issuer, true));
     });
     // Failures can still record an attempt or an unconfirmed provider write.
     if (result instanceof OperationProblem) throw result;
@@ -57,7 +58,7 @@ export function accountSignInChanges({ pool, issuer, provider, send, secret, now
   }
 
   async function read(actor: Principal) {
-    const identity = await ownAccountIdentity(pool, actor, issuer);
+    const identity = await ownAccountIdentity(storage, pool, actor, issuer);
     const { details } = await (await provider()).read(identity.subject);
     return { ...details, reauthenticationRequired: !hasRecentAuthentication(identity.authenticatedAt, now()) };
   }

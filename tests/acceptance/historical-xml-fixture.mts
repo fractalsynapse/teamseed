@@ -43,7 +43,7 @@ export async function pinBackupSnapshot(context: BrowserContext, snapshot: Retur
     import { historicalFiles } from './packages/knowledge/src/xml/historical-files.ts';
     const [recipeJson, oldId, oldCutoff, nextId, nextCutoff] = process.argv.slice(1);
     const recipe = JSON.parse(recipeJson);
-    const folder = process.env.TEAMSEED_EXPORT_DIRECTORY;
+    const folder = process.env.TREESEED_EXPORT_DIRECTORY;
     const files = await historicalFiles(folder);
     const prefix = await readFile(join(folder, recipe.prefixDigest + '.blob'), 'utf8');
     const oldHeader = 'snapshotId="' + oldId + '" asOf="' + oldCutoff + '"';

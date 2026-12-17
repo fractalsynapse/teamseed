@@ -14,6 +14,8 @@ The locked contracts cover 53 routes, 158 HTTP operations, 32 MCP tools, and [si
 
 ## Repository split review
 
+The Knowledge, document revision, publication preview, and Riverbend policy-editor references refreshed on December 15, 2026 use verified captures from pre-split revision `889526b`. [Cutover rehearsal](tree-seed-split.md#cutover-rehearsal)
+
 The [Phase 1 image review](split-review.md#phase-1-image-review) maps the approved organization profile, reader settings, and sign-in references to their visual gate page, fixture, viewport, and required interaction. The [exact contract revision](split-review.md#phase-1-candidate-revision) governs the split acceptance work.
 
 The [Phase 2 workflow and operation map](split-phase-2-review.md#workflow-page-and-contract-map) covers approved custom chambers, invitations, admission, and pinned voting evidence. Its [visual references](split-phase-2-review.md#visual-references) identify each affected route, role, fixture, viewport, and interaction. [Locked Phase 2 revision](split-phase-2-review.md#candidate-revision)

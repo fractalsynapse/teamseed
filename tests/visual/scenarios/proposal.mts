@@ -8,7 +8,7 @@ import { proposalArgumentModerationStates } from './proposal-argument-moderation
 import { openDiscussionReplies, proposalDiscussionStates } from './proposal-discussion-states.mts';
 import { proposalThreadModerationStates } from './proposal-thread-moderation-states.mts';
 import { approvedStrategyWording } from './saved-revision-fixture.mts';
-import { proposalDiscussionPath } from '../../../packages/contracts/src/site.ts';
+import { proposalDiscussionPath } from '../../../packages/ui/src/site/routes.ts';
 import { sandboxMcpClient, sponsoredToken } from '../../acceptance/live-clients.ts';
 import { renderBookMarkdown } from '../../../packages/knowledge/src/reader-markdown.ts';
 import { withProfileNames } from '../profile-names.ts';

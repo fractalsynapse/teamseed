@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { apiEndpoint } from '../../../apps/web/src/api-client.ts';
-import { expandPath } from '../../../packages/contracts/src/path.ts';
+import { apiEndpoint } from '../../../packages/ui/src/site/api-client.ts';
+import { expandPath } from '@fractalsynapse/treeseed/web/paths';
 import { signIn } from './sign-in.ts';
 import { capturePolicyReader } from '../../visual/policy-reader-captures.mts';
 import { sql } from '../../visual/db.mts';

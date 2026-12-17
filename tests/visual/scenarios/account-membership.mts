@@ -60,7 +60,7 @@ if(mode==='fixtures'){
     try{
       await variants('first-sync',state('first-activity-sync','observer',async(page)=>{
         await has(page,'Your Platfolio account is connected');await text(page,'Waiting for first sync');
-        await expect(page.getByRole('link',{name:'Export',exact:true})).toHaveCount(0);
+        await expect(page.getByRole('banner').locator('summary[aria-label="Export"]')).toHaveCount(0);
       }));
     }finally{
       sql(`UPDATE platfolio_account_checks SET verified_at=convert_from(decode('${original}','base64'),'UTF8')::timestamptz,sync_state='current' WHERE participant_id='platfolio-observer';`);
@@ -73,7 +73,7 @@ if(mode==='fixtures'){
     try{
       await variants('active-employee-sync',state('platfolio-syncing','employee',async(page)=>{
         await has(page,'Platfolio activity');await text(page,'Syncing');
-        await expect(page.getByRole('link',{name:'Export',exact:true})).toBeVisible();
+        await expect(page.getByRole('banner').locator('summary[aria-label="Export"]')).toBeVisible();
         await expect(page.getByRole('link',{name:'Open employee chamber'})).toBeVisible();
       },false));
       stageNorthlineCustomer();

@@ -1,0 +1,22 @@
+{
+  "id": "teamseed-publication-pages",
+  "sdk": 2,
+  "entry": "./../packages/publication/src/site/route-plugin.ts",
+  "routes": [
+    {
+      "id": "public-edition",
+      "pattern": "/record/[slug]",
+      "entrypoint": "./../packages/publication/src/site/pages/record/[slug]/index.astro"
+    },
+    {
+      "id": "public-version",
+      "pattern": "/record/[slug]/versions/[versionId]",
+      "entrypoint": "./../packages/publication/src/site/routes/public-version.astro"
+    },
+    {
+      "id": "public-record",
+      "pattern": "/record",
+      "entrypoint": "./../packages/publication/src/site/pages/record/index.astro"
+    }
+  ]
+}

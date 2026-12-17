@@ -1,8 +1,8 @@
 ---
 import type { Observation } from '../../../progress/src/observations.ts';
-import { measureValue } from '../../../contracts/src/measure-target.ts';
+import { measureValue } from '../../../progress/src/measure-target.ts';
 import { membershipDate, membershipShortDate } from './membership-labels.ts';
-import { sitePath } from '../../../contracts/src/site.ts';
+import { sitePath } from '../site/routes.ts';
 interface Props {
   observations: Observation[]; editions: Record<string, { effectiveAt: string | null; number: number } | null>;
   strategyId: string; title?: string;

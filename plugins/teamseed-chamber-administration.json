@@ -1,0 +1,16 @@
+{
+  "id": "teamseed-chamber-administration",
+  "sdk": 2,
+  "entry": "./../packages/access/src/membership/chamber-administration-plugin.ts",
+  "requires": [
+    "teamseedPool",
+    "teamseedConfig",
+    "publishingDataAccess"
+  ],
+  "operations": [
+    "listManagedChambers",
+    "createChamber",
+    "getManagedChamber",
+    "updateChamber"
+  ]
+}

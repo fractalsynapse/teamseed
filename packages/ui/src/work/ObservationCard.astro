@@ -1,9 +1,9 @@
 ---
 import MeasureStatus from './MeasureStatus.astro';
-import { measureValue, targetText } from '../../../contracts/src/measure-target.ts';
+import { measureValue, targetText } from '../../../progress/src/measure-target.ts';
 import type { Observation } from '../../../progress/src/observations.ts';
-import { observationCitation, observationPath } from '../../../contracts/src/observation-links.ts';
-import { sitePath } from '../../../contracts/src/site.ts';
+import { observationCitation, observationPath } from '../../../progress/src/observation-links.ts';
+import { sitePath } from '../site/routes.ts';
 import { membershipDate, membershipDeadline, membershipShortDate } from './membership-labels.ts';
 import { CopyCitation } from './CopyCitation.tsx';
 import EvidenceLinks from './EvidenceLinks.astro';

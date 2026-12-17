@@ -1,3 +1,4 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type { Principal } from '../../access/src/principal.ts';
@@ -21,8 +22,8 @@ function normalizeWording(input: Wording) {
   return { title, bodyMarkdown, evidence: input.evidence };
 }
 
-async function validateEvidence(transaction: PoolClient, actor: Principal, evidence: Evidence[]) {
-  if ((await filterEvidence(transaction, actor, evidence)).length !== evidence.length) throw unavailableRecord();
+async function validateEvidence(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, transaction: PoolClient, actor: Principal, evidence: Evidence[]) {
+  if ((await filterEvidence(publishing, transaction, actor, evidence)).length !== evidence.length) throw unavailableRecord();
 }
 
 async function recordRevision(transaction: PoolClient, argumentId: string, number: number, wording: Wording) {
@@ -30,33 +31,33 @@ async function recordRevision(transaction: PoolClient, argumentId: string, numbe
     VALUES ($1,$2,$3,$4,$5,$6)`, [`argrev_${randomUUID()}`, argumentId, number, wording.title, wording.bodyMarkdown, JSON.stringify(wording.evidence)]);
 }
 
-export async function postArgument(pool: Pool, actor: Principal, proposalId: string, input: ArgumentInput, key: string) {
+export async function postArgument(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions'>, pool: Pool, actor: Principal, proposalId: string, input: ArgumentInput, key: string) {
   const wording = normalizeWording(input);
   let authorClass: ChamberClass | null = null;
   let authorChamberName: string | null = null;
-  return commitIntent<ReturnType<typeof projectArgument>>(pool, {
+  return commitIntent<ReturnType<typeof projectArgument>>(publishing, pool, {
     workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'postArgument', targetId: proposalId, idempotencyKey: key,
     normalizedInput: { ...input, ...wording },
   }, {
     async authorize(transaction, replay) {
       if (actor.kind !== 'human') throw unavailableRecord();
-      const { moderator, book } = await proposalDiscussion(transaction, actor, proposalId, 'arguments:post', true);
+      const { moderator, book } = await proposalDiscussion(publishing, transaction, actor, proposalId, 'arguments:post', true);
       if (replay && !moderator && (await argumentById(transaction, proposalId, replay.id)).visibility === 'restricted') throw unavailableRecord();
-      if (replay?.anchor && !(await discussionSources(transaction, actor, book.id, input.candidateVersionId))
+      if (replay?.anchor && !(await discussionSources(publishing, transaction, actor, book.id, input.candidateVersionId))
         .some(({ id }) => id === replay.anchor?.versionId)) throw unavailableRecord();
-      await validateEvidence(transaction, actor, wording.evidence);
+      await validateEvidence(publishing, transaction, actor, wording.evidence);
       const member = await activeArgumentMember(transaction, actor);
       if (!member) throw unavailableRecord();
       authorClass = member.authorClass;
       authorChamberName = member.authorChamberName;
     },
     async execute(transaction) {
-      const { proposal } = await proposalDiscussion(transaction, actor, proposalId, 'arguments:post', true);
+      const { proposal } = await proposalDiscussion(publishing, transaction, actor, proposalId, 'arguments:post', true);
       if (proposal.state !== 'deliberation' || proposal.candidate_version_id !== input.candidateVersionId)
         throw new OperationProblem(409, 'transition_conflict', 'Open the active candidate before posting an argument.');
       const { anchor } = input;
       if (anchor) {
-        const sources = await discussionSources(transaction, actor, proposal.document_id, input.candidateVersionId);
+        const sources = await discussionSources(publishing, transaction, actor, proposal.document_id, input.candidateVersionId);
         const edition = anchor.sourceType === 'document' && anchor.sourceId === proposal.document_id
           ? sources.find(({ id }) => id === anchor.versionId) : undefined;
         if (!edition || !matchesReaderPassage(edition.content.bodyMarkdown, anchor))
@@ -72,10 +73,10 @@ export async function postArgument(pool: Pool, actor: Principal, proposalId: str
   });
 }
 
-export async function lockArgumentForWriter(transaction: PoolClient, actor: Principal, proposalId: string, argumentId: string) {
+export async function lockArgumentForWriter(publishing: Pick<PublishingDataAccess, 'versions'>, transaction: PoolClient, actor: Principal, proposalId: string, argumentId: string) {
   const member = await activeArgumentMember(transaction, actor);
   if (!member) throw unavailableRecord();
-  const { proposal } = await proposalDiscussion(transaction, actor, proposalId, 'arguments:post', true);
+  const { proposal } = await proposalDiscussion(publishing, transaction, actor, proposalId, 'arguments:post', true);
   const row = await argumentById(transaction, proposalId, argumentId, true);
   if (row.visibility !== 'visible') throw unavailableRecord();
   return { proposal, row, member };
@@ -87,12 +88,12 @@ export function checkWritableRevision({ proposal, row }: Awaited<ReturnType<type
   }
 }
 
-export async function setArgumentUpvote(pool: Pool, actor: Principal, proposalId: string, argumentId: string, input: UpvoteInput, key: string) {
-  return commitIntent(pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'setArgumentUpvote',
+export async function setArgumentUpvote(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'versions'>, pool: Pool, actor: Principal, proposalId: string, argumentId: string, input: UpvoteInput, key: string) {
+  return commitIntent(publishing, pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'setArgumentUpvote',
     targetId: argumentId, idempotencyKey: key, normalizedInput: { ...input, proposalId } }, {
-    async authorize(transaction) { await lockArgumentForWriter(transaction, actor, proposalId, argumentId); },
+    async authorize(transaction) { await lockArgumentForWriter(publishing, transaction, actor, proposalId, argumentId); },
     async execute(transaction) {
-      checkWritableRevision(await lockArgumentForWriter(transaction, actor, proposalId, argumentId), input.argumentRevisionId);
+      checkWritableRevision(await lockArgumentForWriter(publishing, transaction, actor, proposalId, argumentId), input.argumentRevisionId);
       const params = [input.argumentRevisionId, actor.id];
       if (input.upvoted) await transaction.query('INSERT INTO proposal_argument_upvotes VALUES ($1,$2) ON CONFLICT DO NOTHING', params);
       else await transaction.query('DELETE FROM proposal_argument_upvotes WHERE argument_revision_id = $1 AND participant_id = $2', params);
@@ -102,35 +103,35 @@ export async function setArgumentUpvote(pool: Pool, actor: Principal, proposalId
   });
 }
 
-export async function reviseArgument(pool: Pool, actor: Principal, proposalId: string, argumentId: string, input: RevisionInput, key: string) {
+export async function reviseArgument(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions'>, pool: Pool, actor: Principal, proposalId: string, argumentId: string, input: RevisionInput, key: string) {
   const wording = normalizeWording(input);
-  return commitIntent<ReturnType<typeof projectArgument>>(pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'reviseArgument',
+  return commitIntent<ReturnType<typeof projectArgument>>(publishing, pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'reviseArgument',
     targetId: argumentId, idempotencyKey: key, normalizedInput: { ...input, ...wording, proposalId } }, {
     async authorize(transaction, replay) {
-      const { row, proposal } = await lockArgumentForWriter(transaction, actor, proposalId, argumentId);
+      const { row, proposal } = await lockArgumentForWriter(publishing, transaction, actor, proposalId, argumentId);
       if (row.author_id !== actor.id) throw unavailableRecord();
-      if (replay?.anchor && !(await discussionSources(transaction, actor, proposal.document_id, row.candidate_version_id))
+      if (replay?.anchor && !(await discussionSources(publishing, transaction, actor, proposal.document_id, row.candidate_version_id))
         .some(({ id }) => id === replay.anchor?.versionId)) throw unavailableRecord();
-      await validateEvidence(transaction, actor, wording.evidence);
+      await validateEvidence(publishing, transaction, actor, wording.evidence);
     },
     async execute(transaction) {
-      const context = await lockArgumentForWriter(transaction, actor, proposalId, argumentId);
+      const context = await lockArgumentForWriter(publishing, transaction, actor, proposalId, argumentId);
       checkWritableRevision(context, input.expectedArgumentRevisionId);
       await recordRevision(transaction, argumentId, context.row.revision + 1, wording);
-      return visibleArgument(transaction, actor, await argumentById(transaction, proposalId, argumentId), context.proposal.document_id);
+      return visibleArgument(publishing, transaction, actor, await argumentById(transaction, proposalId, argumentId), context.proposal.document_id);
     },
   });
 }
 
-export async function moderateArgument(pool: Pool, actor: Principal, proposalId: string, argumentId: string, input: { reason: string; visibility: Visibility }, key: string, at?: Date) {
+export async function moderateArgument(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'versions'>, pool: Pool, actor: Principal, proposalId: string, argumentId: string, input: { reason: string; visibility: Visibility }, key: string, at?: Date) {
   const reason = requireReason(input.reason);
-  return commitIntent(pool, {
+  return commitIntent(publishing, pool, {
     workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'moderateArgument', targetId: argumentId, idempotencyKey: key,
     normalizedInput: { ...input, proposalId, reason },
   }, {
     async authorize(transaction) {
       if (actor.kind !== 'human') throw unavailableRecord();
-      await proposalDiscussion(transaction, actor, proposalId, 'arguments:moderate', true);
+      await proposalDiscussion(publishing, transaction, actor, proposalId, 'arguments:moderate', true);
       await argumentById(transaction, proposalId, argumentId, true);
     },
     async execute(transaction) {

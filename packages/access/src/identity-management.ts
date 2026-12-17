@@ -1,8 +1,10 @@
+import type { BrowserSessionStorage } from '@fractalsynapse/treeseed/identity/browser-sessions';
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
-import { sitePath } from '../../contracts/src/site.ts';
+import { sitePath } from '../../ui/src/site/routes.ts';
 import { commitIntent } from '../../runtime/src/idempotency.ts';
-import { inTransaction } from '../../runtime/src/postgres.ts';
+import { inTransaction } from '@fractalsynapse/treeseed/postgres';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 import { localAccounts, participantName, verifiedSubject, type IdentityProof, type IdentityProvider } from './local-accounts.ts';
 import type { Principal } from './principal.ts';
@@ -11,14 +13,14 @@ import { readAccountActivity } from './membership/activity.ts';
 import { accountRecoveries, mayProveRecovery } from './identity-recovery.ts';
 import { requireInstallationWorkspace } from '../../runtime/src/installation.ts';
 
-export async function readAccount(pool: Pick<Pool, 'query'>, principal: Principal) {
+export async function readAccount(publishing: Pick<PublishingDataAccess, 'workspaces'>, pool: Pick<Pool, 'query'>, principal: Principal) {
   const displayName = principal.displayName ?? participantName(principal.id);
   if (!displayName) throw unavailableRecord();
   const query = await pool.query<{ id: string; provider: IdentityProvider; linked_at: Date }>(`
     SELECT id, provider, linked_at FROM participant_identities WHERE participant_id = $1 AND revoked_at IS NULL AND NOT restore_detached ORDER BY provider, id
   `, [principal.id]);
   const memberships = await accountMemberships(pool, principal);
-  const organizationName = (await requireInstallationWorkspace(pool)).name;
+  const organizationName = (await requireInstallationWorkspace(publishing, pool)).name;
   return {
     participantId: principal.id, displayName, capabilities: principal.capabilities,
     identities: query.rows.map((item) => ({ id: item.id, provider: item.provider,
@@ -51,17 +53,17 @@ async function lockIdentities(transaction: PoolClient, participantId: string) {
   await transaction.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`identity-links:${participantId}`]);
 }
 
-export async function beginIdentityLink(pool: Pool, principal: Principal, provider: IdentityProvider, idempotencyKey: string, recoveryId?: string) {
+export async function beginIdentityLink(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'workspaces'>, pool: Pool, principal: Principal, provider: IdentityProvider, idempotencyKey: string, recoveryId?: string) {
   if (!principal.csrfToken) throw unavailableRecord();
   const browserProof = principal.csrfToken;
-  return commitIntent(pool, {
+  return commitIntent(publishing, pool, {
     workspaceId: principal.workspaceId, actorId: principal.id, operationId: recoveryId ? 'beginIdentityRecoveryProof' : 'beginIdentityLink',
     targetId: recoveryId ?? provider, idempotencyKey,
     normalizedInput: { provider, browserProof },
   }, {
     async authorize(transaction) {
       if (recoveryId) return mayProveRecovery(transaction, principal, recoveryId, provider);
-      const account = await readAccount(transaction, principal);
+      const account = await readAccount(publishing, transaction, principal);
       if (account.identities.some((identity) => identity.provider === provider)) throw identityConflict('This provider is already connected.');
     },
     async execute(transaction) {
@@ -101,8 +103,8 @@ export async function completeIdentityLink(pool: Pool, principalId: string, prov
   });
 }
 
-export async function unlinkIdentity(pool: Pool, principal: Principal, identityId: string, idempotencyKey: string) {
-  return commitIntent(pool, {
+export async function unlinkIdentity(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'workspaces'>, storage: BrowserSessionStorage, pool: Pool, principal: Principal, identityId: string, idempotencyKey: string) {
+  return commitIntent(publishing, pool, {
     workspaceId: principal.workspaceId, actorId: principal.id, operationId: 'unlinkIdentity', targetId: identityId,
     idempotencyKey, normalizedInput: {},
   }, {
@@ -112,15 +114,15 @@ export async function unlinkIdentity(pool: Pool, principal: Principal, identityI
       if (!rowCount) throw unavailableRecord();
     },
     async execute(transaction) {
-      const account = await readAccount(transaction, principal);
+      const account = await readAccount(publishing, transaction, principal);
       if (!account.identities.some((identity) => identity.id === identityId)) return account;
       const remaining = account.identities.filter((identity) => identity.id !== identityId);
       const { rows } = await transaction.query<{ provider: string }>(`SELECT provider FROM identity_connections
         WHERE workspace_id = $1 AND enabled AND state = 'verified' FOR SHARE`, [principal.workspaceId]);
       if (!remaining.some(({ provider }) => provider === 'teamseed' || rows.some(row => row.provider === provider))) throw identityConflict('Keep at least one usable sign-in method.');
       await transaction.query('UPDATE participant_identities SET revoked_at = now() WHERE id = $1', [identityId]);
-      await transaction.query('DELETE FROM browser_sessions WHERE identity_id = $1', [identityId]);
-      return { ...await readAccount(transaction, principal), nextPath: accountPath };
+      await storage.revokeIdentity(transaction, identityId);
+      return { ...await readAccount(publishing, transaction, principal), nextPath: accountPath };
     },
   });
 }

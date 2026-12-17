@@ -43,7 +43,7 @@ async function verifyReviewPagination(api) {
   sql(`INSERT INTO strategy_measures (id,document_id,title,unit) VALUES
       ('${within}','${strategy}','Current successful measure','business days'),
       ('${needsReview}','${strategy}','Awaiting a target','business days');
-    UPDATE governance_editions SET content=jsonb_set(content,'{measureTargets}',
+    UPDATE document_editions SET content=jsonb_set(content,'{measureTargets}',
       content->'measureTargets' || jsonb_build_array(jsonb_build_object('measureId','${within}','target','15','comparison','at_most')))
     WHERE id='ver_supplier_onboarding_3';`);
   await withReferenceTime('2026-12-04T15:15:00Z', () => api.post('/api/v1/measures/' + within + '/observations',
@@ -65,7 +65,7 @@ async function verifyReviewPagination(api) {
   expect((await next.json()).items[0].id).not.toBe(page.items[0].id);
   sql(`BEGIN;
     DELETE FROM strategy_observations WHERE measure_id='${within}';
-    UPDATE governance_editions SET content=jsonb_set(content,'{measureTargets}',(SELECT jsonb_agg(value)
+    UPDATE document_editions SET content=jsonb_set(content,'{measureTargets}',(SELECT jsonb_agg(value)
       FROM jsonb_array_elements(content->'measureTargets') WHERE value->>'measureId' <> '${within}')) WHERE id='ver_supplier_onboarding_3';
     DELETE FROM strategy_measures WHERE id IN ('${within}','${needsReview}');
     COMMIT;`);
@@ -124,7 +124,7 @@ export async function stageMeasuresList() {
   const { observation, acknowledgement } = await decemberOnboardingObservations(api, copy);
   const deployment = await withReferenceTime(observationRecordedAt, () => api.post(
     '/api/v1/measures/measure_verified_self_hosted_deployments/observations', { observedAt: observationTime, value: '82', evidence: [] }));
-  sql(`UPDATE governance_books SET visibility='team',team_id='team_supplier_operations' WHERE id='${strategy}';`);
+  sql(`UPDATE documents SET visibility='team',team_id='team_supplier_operations' WHERE id='${strategy}';`);
   for (const person of ['employee-author', 'supplier-delegate']) {
     showThreeUnread(person, 'doc_cooperative_voting_policy', 'ver_cooperative_voting_policy_1');
   }
@@ -160,7 +160,7 @@ export async function stageProgressOverview() {
   const goalReport = await recordGoalReport(measureId);
   // The isolated visual runner restores earlier records when it finishes.
   sql(`BEGIN;
-    UPDATE governance_books SET visibility='team',team_id='team_supplier_operations'
+    UPDATE documents SET visibility='team',team_id='team_supplier_operations'
       WHERE id IN (SELECT DISTINCT document_id FROM strategy_measures) AND id <> '${copy.documentId}';
     DELETE FROM progress_updates WHERE id NOT IN ('${update.id}', '${goalReport.id}');
     COMMIT;`);

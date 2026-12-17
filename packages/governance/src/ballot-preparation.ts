@@ -1,3 +1,4 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import type { Principal } from '../../access/src/principal.ts';
 import { chamberLabelsAt, withChamberLabels } from '../../access/src/membership/chamber-labels.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
@@ -8,8 +9,8 @@ import { assessAmendment } from './bylaw-caretaker.ts';
 import { amendmentSeats } from './amendment-electorate.ts';
 import { effectiveVotingPolicy } from './voting-policy.ts';
 
-export async function ballotPreparationContext(db: Executor, actor: Principal, proposalId: string, candidateVersionId: string, now: Date) {
-  const { row, snapshot, book } = await readProposalContext(db, actor, proposalId, now);
+export async function ballotPreparationContext(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, proposalId: string, candidateVersionId: string, now: Date) {
+  const { row, snapshot, book } = await readProposalContext(publishing, db, actor, proposalId, now);
   if (actor.kind !== 'human' || !canWriteProposal(actor, book, 'ballots:manage')) throw unavailableRecord();
   if (row.candidate_version_id !== candidateVersionId) {
     throw new OperationProblem(409, 'version_conflict', 'The proposal candidate has changed.', { currentVersionId: row.candidate_version_id });
@@ -19,17 +20,17 @@ export async function ballotPreparationContext(db: Executor, actor: Principal, p
   if ((base?.id ?? null) !== row.base_version_id) {
     throw new OperationProblem(409, 'version_conflict', 'The governing base has changed.', base ? { currentVersionId: base.id } : undefined);
   }
-  const policy = await effectiveVotingPolicy(db, actor, now);
+  const policy = await effectiveVotingPolicy(publishing, db, actor, now);
   if (!policy) throw new OperationProblem(409, 'transition_conflict', 'The cooperative needs a voting policy in force before preparing a ballot.');
   const amendmentRule = book.document_type === 'bylaw' && base ? policy.rules.bylawAmendment : undefined;
   return { row, policy, amendmentRule };
 }
 
-export async function previewBallot(db: Executor, actor: Principal, proposalId: string, candidateVersionId: string, now = new Date()) {
-  const { row, policy, amendmentRule } = await ballotPreparationContext(db, actor, proposalId, candidateVersionId, now);
+export async function previewBallot(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, proposalId: string, candidateVersionId: string, now = new Date()) {
+  const { row, policy, amendmentRule } = await ballotPreparationContext(publishing, db, actor, proposalId, candidateVersionId, now);
   const [electorate, amendmentConsent] = await Promise.all([
     projectedElectorate(db, actor.workspaceId, policy.rules, now, amendmentRule),
-    amendmentRule ? assessAmendment(db, actor.workspaceId, amendmentRule, now, 'projected') : undefined,
+    amendmentRule ? assessAmendment(publishing, db, actor.workspaceId, amendmentRule, now, 'projected') : undefined,
   ]);
   return { proposalId, candidateVersionId, baseVersionId: row.base_version_id, policy, mode: await installationBallotMode(db, actor.workspaceId),
     electorate, ...(amendmentConsent && { amendmentConsent }) };

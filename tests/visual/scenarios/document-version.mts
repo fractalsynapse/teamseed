@@ -6,7 +6,7 @@ import { clearUnreadFixture, showThreeUnread } from '../notice-count-fixture.mts
 import { finalizeDocumentAdoption } from './document-adoption-fixture.mts';
 import { session, submitCandidate } from './governance-fixture.mts';
 import { sandboxMcpClient, sandboxToken } from '../../acceptance/live-clients.ts';
-import { sitePath } from '../../../packages/contracts/src/site.ts';
+import { sitePath } from '../../../packages/ui/src/site/routes.ts';
 const policy='doc_cooperative_voting_policy';
 const root='docs/mockups/work/knowledge/';
 const path='/work/knowledge/';

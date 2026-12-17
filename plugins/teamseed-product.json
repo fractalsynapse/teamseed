@@ -1,0 +1,30 @@
+{
+  "id": "teamseed-product",
+  "sdk": 2,
+  "entry": "./../packages/runtime/src/product-policy.ts",
+  "requires": [
+    "teamseedConfig",
+    "teamseedInstallation",
+    "teamseedPool",
+    "teamseedPrincipals",
+    "publishingDataAccess"
+  ],
+  "transport": true,
+  "requestContext": true,
+  "inputs": [
+    "./../packages/access/src",
+    "./../packages/founding/src",
+    "./../packages/governance/src",
+    "./../packages/knowledge/src",
+    "./../packages/progress/src",
+    "./../packages/publication/src",
+    "./../packages/runtime/src",
+    "./../packages/ui/src",
+    "./../packages/workspace/src"
+  ],
+  "catalogs": {
+    "sitemap": "./../packages/ui/specs/sitemap.yaml",
+    "openapi": "./../packages/runtime/specs/openapi.yaml",
+    "mcp": "./../packages/runtime/specs/mcp.yaml"
+  }
+}

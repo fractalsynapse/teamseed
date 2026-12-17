@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { loadContracts } from '../../packages/contracts/src/approved.ts';
-import { expandPath } from '../../packages/contracts/src/path.ts';
+import { loadContracts } from '../../packages/runtime/src/product-catalog.ts';
+import { expandPath } from '@fractalsynapse/treeseed/web/paths';
 import { clientCredentialsToken, endpoint, issuer, origin, sandboxMcpClient, sandboxToken } from './live-clients.ts';
 
 test('Compose reports ready after migrations, fixtures and OIDC discovery', async () => {

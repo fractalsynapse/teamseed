@@ -1,3 +1,4 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import { commitIntent } from '../../runtime/src/idempotency.ts';
@@ -21,11 +22,11 @@ export function requireBrowserProof(cookie: string | undefined, csrf: string | n
   return digest(cookie);
 }
 
-export async function issueBrowserIntent(pool: Pool, input: {
+export async function issueBrowserIntent(publishing: Pick<PublishingDataAccess, 'commitIntent'>, pool: Pool, input: {
   cookie: string | undefined; csrf: string | null; destination: string; workspaceId: string; idempotencyKey: string;
 }) {
   const browser = requireBrowserProof(input.cookie, input.csrf);
-  return commitIntent(pool, {
+  return commitIntent(publishing, pool, {
     workspaceId: input.workspaceId, actorId: browser, operationId: 'createContinuation', targetId: input.destination,
     idempotencyKey: input.idempotencyKey, normalizedInput: { destination: input.destination },
   }, {

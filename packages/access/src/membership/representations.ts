@@ -1,3 +1,4 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import { commitIntent } from '../../../runtime/src/idempotency.ts';
@@ -61,9 +62,9 @@ export function listRepresentativeOptions(db: Executor, actor: Principal, member
 
 type RepresentationInput = { membershipId: string; participantId: string; reason: string };
 
-export async function createRepresentation(pool: Pool, actor: Principal, input: RepresentationInput, key: string) {
+export async function createRepresentation(publishing: Pick<PublishingDataAccess, 'commitIntent'>, pool: Pool, actor: Principal, input: RepresentationInput, key: string) {
   const reason = requireReason(input.reason);
-  return commitIntent(pool, {
+  return commitIntent(publishing, pool, {
     workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'createRepresentation', targetId: input.membershipId, idempotencyKey: key,
     normalizedInput: { ...input, reason },
   }, {
@@ -103,9 +104,9 @@ async function representationById(db: Executor, workspace: string, id: string) {
   return row;
 }
 
-export async function revokeRepresentation(pool: Pool, actor: Principal, id: string, input: ReasonedRevision, key: string) {
+export async function revokeRepresentation(publishing: Pick<PublishingDataAccess, 'commitIntent'>, pool: Pool, actor: Principal, id: string, input: ReasonedRevision, key: string) {
   const reason = requireReason(input.reason);
-  return commitIntent(pool, {
+  return commitIntent(publishing, pool, {
     workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'revokeRepresentation', targetId: id,
     idempotencyKey: key, normalizedInput: { ...input, reason },
   }, {

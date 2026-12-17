@@ -1,7 +1,7 @@
 ---
 import type { projectReadableProposal } from '../../../governance/src/proposal-records.ts';
 import { proposalStates } from './proposal-labels.ts';
-import { sitePath } from '../../../contracts/src/site.ts';
+import { sitePath } from '../site/routes.ts';
 import { membershipDate, membershipDeadline } from './membership-labels.ts';
 
 interface Props { records: ReturnType<typeof projectReadableProposal>[]; title: string; empty?: string; action?: { label: string; href: string; arrow?: boolean }; participantId?: string; editorial?: boolean }

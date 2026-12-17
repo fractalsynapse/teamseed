@@ -18,12 +18,13 @@ export function stageRiverbendHistoricDecision({ id, title, chamber, name, effec
     aggregation: { ...rules.aggregation, classWeights: [{ class: chamber, weight: '1' }] } };
   const labels = literal(JSON.stringify([{ class: chamber, name }]));
   sql(`BEGIN;
-    INSERT INTO governance_books (id,workspace_id,document_type,title,visibility)
+    INSERT INTO documents (id,workspace_id,document_type,title,visibility)
       SELECT seed.id,workspace_id,seed.kind,seed.title,'organization' FROM installation_workspace
       CROSS JOIN (VALUES ('${document}','guide',${literal(title)}), ('${policy}','policy','Previous voting policy')) seed(id,kind,title);
-    INSERT INTO governance_editions (id,document_id,number,created_at,content,participant_visible,chamber_labels) VALUES
-      ('${version}','${document}',2,'${effectiveAt}'::timestamptz - interval '3 days',${content(title)},true,NULL),
-      ('${policyVersion}','${policy}',1,'${effectiveAt}'::timestamptz - interval '5 days',${content('Previous voting policy', { votingRules })},true,${labels});
+    INSERT INTO document_editions (id,document_id,number,created_at,content,participant_visible) VALUES
+      ('${version}','${document}',2,'${effectiveAt}'::timestamptz - interval '3 days',${content(title)},true),
+      ('${policyVersion}','${policy}',1,'${effectiveAt}'::timestamptz - interval '5 days',${content('Previous voting policy', { votingRules })},true);
+    INSERT INTO edition_evidence (version_id, chamber_labels) VALUES ('${policyVersion}', ${labels});
     INSERT INTO proposals (id,workspace_id,document_id,candidate_version_id,title,rationale,state,created_by,ballot_id,decision_id)
       SELECT '${proposal}',workspace_id,'${document}','${version}',${literal(title)},${literal(title)},'decided',${actor},'${ballot}','${id}' FROM installation_workspace;
     INSERT INTO proposal_candidates (proposal_id,document_id,version_id,rationale,revision,actor_id)
@@ -36,7 +37,7 @@ export function stageRiverbendHistoricDecision({ id, title, chamber, name, effec
         '${effectiveAt}'::timestamptz - interval '3 days',${actor},'${id}',${labels});
     INSERT INTO governance_decisions (id,ballot_id,outcome,class_tallies,decided_at,decided_by,effective_at,adopted_version_id)
       VALUES ('${id}','${ballot}','adopted','[]','${effectiveAt}',${actor},'${effectiveAt}','${version}');
-    INSERT INTO governance_adoptions VALUES ('${document}','${version}','${id}','${effectiveAt}');
+    WITH fixture(document_id,version_id,decision_id,effective_at) AS (VALUES ('${document}','${version}','${id}','${effectiveAt}')), pinned AS (INSERT INTO effective_editions (document_id, version_id, effective_at) SELECT document_id::text, version_id::text, effective_at::timestamptz FROM fixture ON CONFLICT(version_id) DO NOTHING RETURNING version_id) INSERT INTO edition_effective_evidence (version_id, decision_id) SELECT pinned.version_id, fixture.decision_id::text FROM pinned JOIN fixture ON fixture.version_id=pinned.version_id WHERE fixture.decision_id IS NOT NULL ON CONFLICT(version_id) DO NOTHING;
   COMMIT;`);
   return { id, title, path: `/work/governance/decisions/${id}` };
 }

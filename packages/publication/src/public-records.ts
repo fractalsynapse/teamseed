@@ -1,3 +1,5 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
+import { livePublicEditions, resolvePublicEdition } from '@fractalsynapse/treeseed/publishing/reader';
 import type { Pool } from 'pg';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
 import { listCursor } from '../../knowledge/src/cursors.ts';
@@ -6,52 +8,34 @@ import { publicShelves } from './shelves.ts';
 
 type Executor = Pick<Pool, 'query'>;
 
-export async function readPublicSnapshot(db: Executor, workspace: string, includeBodyForSlug?: string) {
-  const { rows } = await db.query<{ id: string; payload: PublishedEntry; created_at: Date; withdrawn_at: Date | null }>(
-    `SELECT id, CASE WHEN slug = $2 AND withdrawn_at IS NULL THEN payload ELSE payload #- '{edition,bodyMarkdown}' END AS payload,
-      created_at, withdrawn_at FROM (
-        SELECT id, slug, payload, created_at, withdrawn_at, publication_sequence AS sequence
-          FROM publications WHERE workspace_id = $1
-        UNION ALL
-        SELECT id, slug, payload, published_at, NULL::timestamptz, NULL::bigint
-          FROM imported_public_editions WHERE workspace_id = $1
-      ) records ORDER BY sequence DESC NULLS LAST, id`, [workspace, includeBodyForSlug ?? null]);
-  return publicationSnapshot(rows.map((row) => ({ ...row.payload, id: row.id, publishedAt: row.created_at.toISOString(), withdrawn: row.withdrawn_at !== null })));
+export async function readPublicSnapshot(publishing: Pick<PublishingDataAccess, 'reader'>, db: Executor, workspace: string, includeBodyForSlug?: string) {
+  return publishing.reader.loadPublicationSnapshot<PublishedEntry, ReturnType<typeof publicationSnapshot>>(
+    db, workspace, publicationSnapshot, includeBodyForSlug,
+  );
 }
 
-export async function readPublishedBody(db: Executor, workspace: string, id: string) {
-  const { rows: [row] } = await db.query<{ body: string | null }>(
-    `SELECT payload #>> '{edition,bodyMarkdown}' AS body FROM publications WHERE workspace_id = $1 AND id = $2 AND withdrawn_at IS NULL
-     UNION ALL SELECT payload #>> '{edition,bodyMarkdown}' FROM imported_public_editions WHERE workspace_id = $1 AND id = $2`,
-    [workspace, id]);
-  if (typeof row?.body !== 'string') throw new Error('Published edition text is missing.');
-  return row.body;
+export function readPublishedBody(publishing: Pick<PublishingDataAccess, 'reader'>, db: Executor, workspace: string, id: string) {
+  return publishing.reader.readPublishedMarkdown(db, workspace, id);
 }
 
-export async function openPublicRecord(db: Executor, workspace: string, slug: string, versionId?: string): Promise<PublicBook> {
-  const snapshot = await readPublicSnapshot(db, workspace, slug);
-  const entry = versionId ? snapshot.eligible.find((item) => item.edition.slug === slug && item.edition.versionId === versionId)
-    : snapshot.current.get(slug);
-  if (!entry || entry.withdrawn) throw unavailableRecord();
-  const { bodyMarkdown } = entry.edition;
-  if (bodyMarkdown === undefined) throw new Error('Published edition text is missing.');
+export async function openPublicRecord(publishing: Pick<PublishingDataAccess, 'reader'>, db: Executor, workspace: string, slug: string, versionId?: string): Promise<PublicBook> {
+  const snapshot = await readPublicSnapshot(publishing, db, workspace, slug);
+  const resolved = resolvePublicEdition(snapshot, slug, versionId);
+  if (!resolved) throw unavailableRecord();
+  const { entry, bodyMarkdown, earlier } = resolved;
   const projection = snapshot.project(entry, Boolean(versionId));
-  if (!versionId && entry.edition.kind === 'document') {
-    const earlier = snapshot.eligible.find((candidate) =>
-      candidate.id !== entry.id && candidate.edition.slug === slug && candidate.edition.versionId);
-    if (earlier && !projection.links.some(({ path }) => path === earlier.edition.editionPath)) {
-      const { editionNumber, editionPath } = earlier.edition;
-      projection.links.push({ path: editionPath,
-        title: editionNumber === null ? 'Read an earlier edition' : `Read earlier edition ${editionNumber}` });
-    }
+  if (entry.edition.kind === 'document' && earlier && !projection.links.some(({ path }) => path === earlier.edition.editionPath)) {
+    const { editionNumber, editionPath } = earlier.edition;
+    projection.links.push({ path: editionPath,
+      title: editionNumber === null ? 'Read an earlier edition' : `Read earlier edition ${editionNumber}` });
   }
   return { ...projection, bodyMarkdown, publishedAt: entry.publishedAt };
 }
 
-export async function listPublicRecords(db: Executor, workspace: string, query: Record<string, unknown>, key: string) {
+export async function listPublicRecords(publishing: Pick<PublishingDataAccess, 'reader'>, db: Executor, workspace: string, query: Record<string, unknown>, key: string) {
   const { objectiveSlug, goalSlug, q, type, kind } = query;
-  const snapshot = await readPublicSnapshot(db, workspace);
-  const books = [...snapshot.current.values()].filter((entry) => !entry.withdrawn)
+  const snapshot = await readPublicSnapshot(publishing, db, workspace);
+  const books = livePublicEditions(snapshot)
     .map((entry) => ({ ...snapshot.project(entry, false), publishedAt: entry.publishedAt }));
   const bySlug = new Map(books.map((book) => [book.slug, book]));
   if ((objectiveSlug && bySlug.get(String(objectiveSlug))?.documentType !== 'objective')

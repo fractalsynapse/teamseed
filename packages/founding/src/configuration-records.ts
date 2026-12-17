@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { sitePath } from '../../contracts/src/site.ts';
-import { validateBylawAmendment, validateVotingRules } from '../../contracts/src/voting-rules.ts';
+import { sitePath } from '../../ui/src/site/routes.ts';
+import { validateBylawAmendment, validateVotingRules } from '../../governance/src/voting-rules.ts';
 import { digestJson } from '../../runtime/src/idempotency.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 import { evaluateSamples } from '../../governance/src/amendment-evaluation.ts';

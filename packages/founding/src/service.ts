@@ -1,17 +1,18 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import type { Pool, PoolClient } from 'pg';
-import { createBrowserSessions } from '../../access/src/browser-sessions.ts';
-import { sitePath } from '../../contracts/src/site.ts';
+import type { BrowserSessions } from '../../access/src/browser-sessions.ts';
+import { sitePath } from '../../ui/src/site/routes.ts';
 import { normalizeOrganizationName } from '../../runtime/src/installation.ts';
 import { commitIntent, digestJson } from '../../runtime/src/idempotency.ts';
 import { OperationProblem } from '../../runtime/src/problem.ts';
-import { inTransaction } from '../../runtime/src/postgres.ts';
+import { inTransaction } from '@fractalsynapse/treeseed/postgres';
 import { exactDraft, ratifiedSource, saveDocumentDrafts } from './draft-history.ts';
 import type { CompletionInput } from './draft-model.ts';
 import { checkFoundingRevision, forbiddenClaim as forbidden, founderActor, readFoundingRecord as readRecord, sameOwner } from './records.ts';
 import { completeBook, validateBook } from './book-records.ts';
 import { checkedChambers } from './chapter-links.ts';
 import { saveConfiguration } from './configuration-records.ts';
-import { editingValues, prepareRedesign } from './setup-state.ts';
+import { editingValues } from './setup-state.ts';
 import { activateFoundingDraft } from './activate.ts';
 import type { FoundingDraft, FoundingRecord, SaveSetupInput, SetupEditing, SetupState } from './model.ts';
 import { setupDigest, type FoundingProof } from './proof.ts';
@@ -30,10 +31,7 @@ function editor(draft: Omit<SetupEditing, 'accountLabel' | 'csrfToken'>, proof: 
 }
 
 export async function installationSetupState(db: Pool, workspaceId: string, proof: FoundingProof | null, participantId?: string): Promise<SetupState> {
-  let record = await readRecord(db, workspaceId);
-  if (record.state === 'claimed' && proof && sameOwner(record, proof) && !record.redesigned) {
-    record = await inTransaction(db, async tx => prepareRedesign(tx, workspaceId, await readRecord(tx, workspaceId, true), proof));
-  }
+  const record = await readRecord(db, workspaceId);
   if (record.state === 'completed' && record.receipt && (sameOwner(record, proof) || participantId === record.receipt.recordedById)) {
     return { state: 'completed', receipt: record.receipt };
   }
@@ -47,9 +45,9 @@ function intent(workspaceId: string, proof: FoundingProof, operationId: string, 
   return { workspaceId, actorId: founderActor(proof), targetId: workspaceId, operationId, idempotencyKey };
 }
 
-export async function claimInstallation(db: Pool, workspaceId: string, proof: FoundingProof, credential: string, key: string) {
+export async function claimInstallation(publishing: Pick<PublishingDataAccess, 'commitIntent'>, db: Pool, workspaceId: string, proof: FoundingProof, credential: string, key: string) {
   const credentialDigest = setupDigest(credential);
-  const result = await commitIntent(db, { ...intent(workspaceId, proof, 'claimInstallationSetup', key),
+  const result = await commitIntent(publishing, db, { ...intent(workspaceId, proof, 'claimInstallationSetup', key),
     normalizedInput: { credentialDigest } }, {
     async authorize(tx) {
       const row = await readRecord(tx, workspaceId, true);
@@ -84,18 +82,18 @@ function normalizeDraft(draft: FoundingDraft): FoundingDraft {
   return { ...draft, chambers, ...(organizationName && { organizationName }) };
 }
 
-export async function saveInstallationDraft(db: Pool, workspaceId: string, proof: FoundingProof, input: SaveSetupInput, key: string) {
+export async function saveInstallationDraft(publishing: Pick<PublishingDataAccess, 'commitIntent'>, db: Pool, workspaceId: string, proof: FoundingProof, input: SaveSetupInput, key: string) {
   const normalized = normalizeDraft(input.draft);
-  const result = await commitIntent(db, { ...intent(workspaceId, proof, 'saveInstallationSetup', key),
+  const result = await commitIntent(publishing, db, { ...intent(workspaceId, proof, 'saveInstallationSetup', key),
     normalizedInput: { ...input, draft: normalized } }, {
     async authorize(tx) {
       const record = await readRecord(tx, workspaceId, true);
       if (!sameOwner(record, proof) || record.state !== 'claimed') throw forbidden();
     },
     async execute(tx) {
-      const record = await prepareRedesign(tx, workspaceId, await readRecord(tx, workspaceId), proof);
+      const record = await readRecord(tx, workspaceId);
       checkFoundingRevision(record, input.expectedRevision);
-      const previous = record.draft.bylaws && 'sections' in record.draft.bylaws ? record.draft.bylaws : undefined;
+      const previous = record.draft.bylaws;
       if (normalized.bylaws && digestJson(normalized.bylaws) !== digestJson(previous ?? null)) {
         if (!normalized.purposeAndObjectives) throw validation('Save the purpose before editing the bylaws.');
         validateBook(normalized.bylaws, previous);
@@ -130,9 +128,9 @@ export async function saveInstallationDraft(db: Pool, workspaceId: string, proof
   return editor(result, proof);
 }
 
-export async function completeInstallation(db: Pool, workspaceId: string, proof: FoundingProof, input: CompletionInput, key: string,
+export async function completeInstallation(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'versions' | 'workspaces'>, sessions: BrowserSessions, db: Pool, workspaceId: string, proof: FoundingProof, input: CompletionInput, key: string,
   sessionParticipantId?: string) {
-  const receipt = await commitIntent(db, { ...intent(workspaceId, proof, 'completeInstallationSetup', key), normalizedInput: input }, {
+  const receipt = await commitIntent(publishing, db, { ...intent(workspaceId, proof, 'completeInstallationSetup', key), normalizedInput: input }, {
     async authorize(tx) {
       const record = await readRecord(tx, workspaceId, true);
       if (!sameOwner(record, proof)) throw forbidden();
@@ -167,7 +165,7 @@ export async function completeInstallation(db: Pool, workspaceId: string, proof:
         ratifiedOn: configurationApproval.approvedOn, ratificationReference: configurationApproval.approvalReference,
         sourceConfigurationId: votingConfiguration.id };
       await tx.query('UPDATE founding_draft_grants SET revoked_at=clock_timestamp() WHERE workspace_id=$1 AND revoked_at IS NULL', [workspaceId]);
-      return activateFoundingDraft(tx, workspaceId, { organizationName: draft.organizationName, chambers: draft.chambers,
+      return activateFoundingDraft(publishing, tx, workspaceId, { organizationName: draft.organizationName, chambers: draft.chambers,
         bylaws: ratifiedSource(bylaws, record.ratifications), book: draft.bylaws, purpose: draft.purposeAndObjectives,
         purposeDigest: input.purposeAndObjectivesSha256, configuration: votingConfiguration, policy: { document: policy, rules } }, proof);
 
@@ -176,6 +174,6 @@ export async function completeInstallation(db: Pool, workspaceId: string, proof:
   if (sessionParticipantId === receipt.recordedById) return { receipt };
   const { founder_identity_id: id } = await readRecord(db, workspaceId);
   if (!id) throw conflict();
-  return { receipt, session: await createBrowserSessions(db).issue(receipt.recordedById,
+  return { receipt, session: await sessions.issue(receipt.recordedById,
     new Date(Date.now() + 8 * 60 * 60 * 1000), { id, logoutHint: proof.logout_hint }) };
 }

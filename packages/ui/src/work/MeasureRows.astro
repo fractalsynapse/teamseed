@@ -1,8 +1,8 @@
 ---
 import MeasureStatus from './MeasureStatus.astro';
-import { measureValue, targetText } from '../../../contracts/src/measure-target.ts';
+import { measureValue, targetText } from '../../../progress/src/measure-target.ts';
 import type { Measure } from '../../../progress/src/measures.ts';
-import { observationPath } from '../../../contracts/src/observation-links.ts';
+import { observationPath } from '../../../progress/src/observation-links.ts';
 import { membershipDate, membershipShortDate } from './membership-labels.ts';
 interface Props { items: Measure[]; showStrategy?: boolean }
 const { items, showStrategy = true } = Astro.props;

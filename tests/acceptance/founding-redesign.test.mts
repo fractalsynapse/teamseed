@@ -81,7 +81,7 @@ test('founder works through the redesigned setup with the preserved bylaws', {
     await provider.signIntoProvider(page, account);
     await expect(heading('Claim this installation')).toBeVisible();
     await captureEntry('claim','verified bundled account','Find help before entering the local setup credential');
-    const credential = stack('exec','-T','app','node','scripts/setup-credential.ts');
+    const credential = stack('exec','-T','app','npm','run','--silent','setup:credential');
     await page.getByLabel('Setup credential').fill('0'.repeat(43));
     await checkHelp('Claim this installation','one-use code','button');
     await expect(page.getByLabel('Setup credential')).toHaveValue('0'.repeat(43));

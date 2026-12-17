@@ -22,7 +22,7 @@ import { foundingAuditStack as stack, provisionFoundingService } from './foundin
 import { browserOperation, read } from './founding-governance.mts';
 import { historicalReference, pinBackupRequest, pinBackupSnapshot, stageHistoricalSeries } from './historical-xml-fixture.mts';
 import { founder, foundingDrafts } from './founding-setup-fixture.mts';
-import type { VotingRules } from '../../packages/contracts/src/voting-rules.ts';
+import type { VotingRules } from '../../packages/governance/src/voting-rules.ts';
 import type { Json } from '../../packages/runtime/src/idempotency.ts';
 
 async function holdBackupLock<T>(name: 'historical-worker' | 'historical-artifacts', action: () => Promise<T>) {
@@ -86,7 +86,7 @@ test('a verified founder imports portable chamber and clause identities and resu
     await page.goto('/setup');
     await page.getByRole('link', { name: 'Verify founding account' }).click();
     await provider.signIntoProvider(page, account);
-    await page.getByLabel('Setup credential').fill(stack('exec', '-T', 'app', 'node', 'scripts/setup-credential.ts'));
+    await page.getByLabel('Setup credential').fill(stack('exec', '-T', 'app', 'npm', 'run', '--silent', 'setup:credential'));
     await page.getByRole('button', { name: 'Claim and continue' }).click();
     await page.getByRole('radio', { name: /Start from template/ }).check();
     if (!templateAudit) await captureXml(page, 'setup-template', 'Verified founder', 'Fresh claimed installation');
@@ -400,7 +400,7 @@ test('a verified founder imports portable chamber and clause identities and resu
       assert.match(firstXml, /## Article I\. Membership/);
       assert.doesNotMatch(firstXml, /field name="(?:credential_digest|session_digest|provider_snapshot|code_digest|enrollment_subject)"/);
       const shiftPack = (restore: boolean) => stack('exec', '-T', 'app', 'node', '--input-type=module', '-e',
-        'import {rename} from "node:fs/promises"; const p = process.env.TEAMSEED_EXPORT_DIRECTORY + "/" + process.argv[1] + ".md"; await rename(process.argv[2] === "restore" ? p + ".held" : p, process.argv[2] === "restore" ? p : p + ".held");',
+        'import {rename} from "node:fs/promises"; const p = process.env.TREESEED_EXPORT_DIRECTORY + "/" + process.argv[1] + ".md"; await rename(process.argv[2] === "restore" ? p + ".held" : p, process.argv[2] === "restore" ? p : p + ".held");',
         pack.exportId, restore ? 'restore' : 'hold');
       const beforeFailure = await page.request.get(link.xmlUrl);
       shiftPack(false);

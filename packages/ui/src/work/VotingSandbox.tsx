@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { evaluateVotingPolicy } from '../../../governance/src/policy-evaluation.ts';
-import { amendmentVotingRules, type AmendmentScenario, type VotingRules } from '../../../contracts/src/voting-rules.ts';
+import { amendmentVotingRules, type AmendmentScenario, type VotingRules } from '../../../governance/src/voting-rules.ts';
 import type { ChamberLabel } from '../../../access/src/membership/chamber-labels.ts';
 import { displayApproval } from '../../../governance/src/voting-tally.ts';
 import { chamberLabel } from './membership-labels.ts';

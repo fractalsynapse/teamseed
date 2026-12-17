@@ -7,7 +7,7 @@ components:
     input: Navigation label, current pathname, and ordered items with label and href
     output: Named navigation landmark with current-page semantics
   UnavailablePage:
-    entry: ../../../apps/web/src/pages/404.astro
+    entry: ../src/site/pages/404.astro
     output: Generic unavailable state with canonical public paths and HTTP 404
   WorkspaceLayout:
     input: Page title and main content slot
@@ -15,3 +15,9 @@ components:
   BookView:
     input: Exact or in-force edition projection, known document type, and optional current edition
     output: Stable section links, complete text, edition status, citation, and permitted related books
+
+routeBindings:
+  sitePath:
+    input: Sitemap route ID and named path segment values
+    result: Route path with encoded segments
+    errors: Reject unknown routes and missing or unsafe segments.

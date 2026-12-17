@@ -1,4 +1,4 @@
-import type { VotingRules } from '../../contracts/src/voting-rules.ts';
+import type { VotingRules } from '../../governance/src/voting-rules.ts';
 import type { ConfigurationBase, ExactCompletion, EntryKind } from './redesign-model.ts';
 
 export const draftKinds = ['bylaws', 'voting_policy'] as const;

@@ -39,14 +39,13 @@ export function seedOverviewDraft() {
   expect(platfolio.linkedAt).toMatch(/^\d{4}-/);
   sql(`BEGIN;
     UPDATE participant_identities SET linked_at='2026-12-04T12:00:00Z' WHERE id='${platfolio.id}';
-    INSERT INTO governance_books (id, workspace_id, document_type, title, visibility)
+    INSERT INTO documents (id, workspace_id, document_type, title, visibility)
       SELECT '${strategy}', workspace_id, document_type, title, 'organization'
-      FROM governance_books WHERE id='doc_supplier_onboarding';
-    INSERT INTO governance_editions (id, document_id, number, author_id, created_at, content)
+      FROM documents WHERE id='doc_supplier_onboarding';
+    INSERT INTO document_editions (id, document_id, number, author_id, created_at, content)
       SELECT '${version}', '${strategy}', number, author_id, created_at, jsonb_set(content,'{measureTargets}','[]')
-      FROM governance_editions WHERE id='ver_supplier_onboarding_3';
-    INSERT INTO governance_adoptions (document_id, version_id, decision_id, effective_at)
-      SELECT document_id, id, 'decision_visual_account_supplier_3', created_at FROM governance_editions WHERE id='${version}';
+      FROM document_editions WHERE id='ver_supplier_onboarding_3';
+    WITH fixture(document_id,version_id,decision_id,effective_at) AS (SELECT document_id, id, 'decision_visual_account_supplier_3', created_at FROM document_editions WHERE id='${version}'), pinned AS (INSERT INTO effective_editions (document_id, version_id, effective_at) SELECT document_id::text, version_id::text, effective_at::timestamptz FROM fixture ON CONFLICT(version_id) DO NOTHING RETURNING version_id) INSERT INTO edition_effective_evidence (version_id, decision_id) SELECT pinned.version_id, fixture.decision_id::text FROM pinned JOIN fixture ON fixture.version_id=pinned.version_id WHERE fixture.decision_id IS NOT NULL ON CONFLICT(version_id) DO NOTHING;
     INSERT INTO verified_organization_roles (organization_id, participant_id, evidence_ref, verified_at, verified_source)
       VALUES ('${orgId}', '${participant}', '${evidence}', '2026-12-04T13:00:00Z', 'platfolio');
     INSERT INTO membership_representations (id, membership_id, organization_id, participant_id, created_by, reason, created_at)
@@ -117,9 +116,9 @@ export function clearOverviewRows({ supplierActivity, platfolio }) {
     DELETE FROM ballots WHERE document_id='${strategy}';
     DELETE FROM proposal_candidates WHERE document_id='${strategy}';
     DELETE FROM proposals WHERE document_id='${strategy}';
-    DELETE FROM governance_adoptions WHERE document_id='${strategy}';
-    DELETE FROM governance_editions WHERE document_id='${strategy}';
-    DELETE FROM governance_books WHERE id='${strategy}';
+    DELETE FROM effective_editions WHERE document_id='${strategy}';
+    DELETE FROM document_editions WHERE document_id='${strategy}';
+    DELETE FROM documents WHERE id='${strategy}';
     DELETE FROM membership_representations WHERE id IN ('repr_visual_account_supplier','repr_visual_account_customer');
     DELETE FROM platfolio_membership_activity WHERE membership_id='${customerMembership}';
     DELETE FROM memberships WHERE id IN ('${customerMembership}','${investorMembership}');

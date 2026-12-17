@@ -2,13 +2,13 @@
 import type { getBallot } from '../../../governance/src/ballot-detail.ts';
 import type { getVoteReceipt } from '../../../governance/src/ballot-participation.ts';
 import type { compareSections } from './book-sections.ts';
-import { proposalDiscussionPath } from '../../../contracts/src/site.ts';
+import { proposalDiscussionPath } from '../site/routes.ts';
 import { membershipDeadline } from './membership-labels.ts';
 import BallotCancellation from './BallotCancellation.astro';
 import { BallotVote } from './BallotVote.tsx';
 import ElectorateSummary from './ElectorateSummary.astro';
 import SectionChangeSummary from './SectionChangeSummary.astro';
-import { amendmentVotingRules } from '../../../contracts/src/voting-rules.ts';
+import { amendmentVotingRules } from '../../../governance/src/voting-rules.ts';
 import VotingPolicySummary from './VotingPolicySummary.astro';
 import './focused-ballot.css';
 

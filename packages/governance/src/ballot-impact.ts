@@ -1,10 +1,11 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import type { Principal } from '../../access/src/principal.ts';
-import { sitePath } from '../../contracts/src/site.ts';
+import { sitePath } from '../../ui/src/site/routes.ts';
 import { readBooks } from '../../knowledge/src/books.ts';
 import { canWriteProposal, type Executor } from './proposal-records.ts';
 
-export async function openBallotsForHolding(db: Executor, actor: Principal, membershipId: string, at: Date) {
-  const snapshot = await readBooks(db, actor, at);
+export async function openBallotsForHolding(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, membershipId: string, at: Date) {
+  const snapshot = await readBooks(publishing, db, actor, at);
   const readable = [...snapshot.books.values()].filter((book) => canWriteProposal(actor, book, 'ballots:read'));
   if (!readable.length) return [];
   const { rows } = await db.query<{ id: string; document_id: string; candidate_version_id: string }>(`

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { chromium, expect, type Browser } from '@playwright/test';
-import { apiEndpoint } from '../../apps/web/src/api-client.ts';
-import { expandPath } from '../../packages/contracts/src/path.ts';
+import { apiEndpoint } from '../../packages/ui/src/site/api-client.ts';
+import { expandPath } from '@fractalsynapse/treeseed/web/paths';
 import { sessionCommands } from './browser/session-commands.ts';
 import { signIn } from './browser/sign-in.ts';
 import { origin } from './live-clients.ts';

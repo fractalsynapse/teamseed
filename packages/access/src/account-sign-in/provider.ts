@@ -2,54 +2,34 @@ import { createHash } from 'node:crypto';
 import { createTransport } from 'nodemailer';
 import { OperationProblem, unavailableRecord } from '../../../runtime/src/problem.ts';
 import type { LocalConfig } from '../../../runtime/src/local-config.ts';
-import { bundledKeycloakAdmin, type BundledRealm } from '../bundled-keycloak-admin.ts';
+import type { AccountDetails, AccountField, keycloakAccounts } from '@fractalsynapse/treeseed/identity/accounts';
+import { bundledKeycloakAdmin } from '../bundled-keycloak-admin.ts';
 
 export type SignInChange = { kind: 'email'; email: string };
 export type DirectChange = { kind: 'username'; username: string } | { kind: 'password'; newPassword: string };
 export type Confirmation = { kind: 'email'; code: string };
-export type CredentialKind = SignInChange['kind'] | DirectChange['kind'];
-export type SignInDetails = { username: string; email?: string; emailVerified: boolean; reauthenticationRequired: boolean };
-type ProviderDetails = Omit<SignInDetails, 'reauthenticationRequired'>;
+export type CredentialKind = AccountField;
+export type SignInDetails = AccountDetails & { reauthenticationRequired: boolean };
 
 const providerUnavailable = () => new OperationProblem(503, 'unavailable', 'Teamseed couldn’t reach your sign-in provider. Try again in a moment.');
 export const digest = (parts: unknown[]) => createHash('sha256').update(JSON.stringify(parts)).digest('hex');
 
-export function accountSignInProvider(config: LocalConfig) {
+export function accountSignInProvider(config: LocalConfig, accounts: typeof keycloakAccounts) {
   const admin = bundledKeycloakAdmin(config);
   return async function session() {
     if (!admin) throw providerUnavailable();
-    const realm = await admin().catch(() => { throw providerUnavailable(); });
+    const provider = accounts(await admin().catch(() => { throw providerUnavailable(); }));
     return {
       async read(subject: string) {
-        const path = `/users/${encodeURIComponent(subject)}`;
-        const user = await getProviderRecord(realm, path) as Partial<ProviderDetails> & { id?: string; enabled?: boolean };
-        if (user.id !== subject || user.enabled === false) throw unavailableRecord();
-        if (typeof user.username !== 'string') throw providerUnavailable();
-        const details: ProviderDetails = { username: user.username, emailVerified: user.emailVerified === true,
-          ...(user.email && { email: user.email }) };
+        const details = await provider.read(subject).catch(() => { throw providerUnavailable(); });
+        if (!details) throw unavailableRecord();
         return { details, snapshot: digest([details.username, details.email, details.emailVerified]) };
       },
-      async write(subject: string, kind: CredentialKind, proposed: string | null, password: string | undefined) {
-        const user = `/users/${encodeURIComponent(subject)}`;
-        const response = await realm(kind === 'password' ? `${user}/reset-password` : user, {
-          method: 'PUT', body: kind === 'password' ? { type: 'password', value: password, temporary: false }
-            : kind === 'email' ? { email: proposed, emailVerified: true } : { username: proposed },
-        }).catch(() => undefined);
-        if (response?.ok) return 'saved';
-        if (response?.status === 409) return 'conflict';
-        if (response && [400, 422].includes(response.status)) return 'rejected';
-        if (response && [401, 403, 404].includes(response.status)) return 'unavailable';
-        return 'unconfirmed';
+      write(subject: string, kind: CredentialKind, proposed: string | null, password: string | undefined) {
+        return provider.write(subject, kind, kind === 'password' ? password : proposed);
       },
     };
   };
-}
-
-async function getProviderRecord(realm: BundledRealm, path: string): Promise<unknown> {
-  const response = await realm(path).catch(() => { throw providerUnavailable(); });
-  if (response.status === 404) throw unavailableRecord();
-  if (!response.ok) throw providerUnavailable();
-  return response.json().catch(() => { throw providerUnavailable(); });
 }
 
 export function accountSignInMail(origin: string | undefined) {

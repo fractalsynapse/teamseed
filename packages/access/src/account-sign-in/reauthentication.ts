@@ -1,16 +1,17 @@
+import type { BrowserSessionStorage } from '@fractalsynapse/treeseed/identity/browser-sessions';
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
-import { sitePath } from '../../../contracts/src/site.ts';
-import { inTransaction } from '../../../runtime/src/postgres.ts';
+import { sitePath } from '../../../ui/src/site/routes.ts';
+import { inTransaction } from '@fractalsynapse/treeseed/postgres';
 import { OperationProblem } from '../../../runtime/src/problem.ts';
 import type { Principal } from '../principal.ts';
 import { ownAccountIdentity, type ProtectedEditor } from './identity.ts';
 
 type Intent = { id: string; editor: ProtectedEditor; expires_at: Date; used_at: Date | null };
 
-export async function beginAccountReauthentication(pool: Pool, issuer: string, actor: Principal, editor: ProtectedEditor, requestKey: string) {
+export async function beginAccountReauthentication(storage: BrowserSessionStorage, pool: Pool, issuer: string, actor: Principal, editor: ProtectedEditor, requestKey: string) {
   return inTransaction(pool, async db => {
-    const identity = await ownAccountIdentity(db, actor, issuer, true);
+    const identity = await ownAccountIdentity(storage, db, actor, issuer, true);
     await db.query(`DELETE FROM account_reauthentication_intents WHERE session_digest = $1 AND expires_at <= clock_timestamp()`, [identity.session]);
     const { rows: [intent] } = await db.query<Intent>(`INSERT INTO account_reauthentication_intents
       (id, identity_id, session_digest, request_key, editor, expires_at)

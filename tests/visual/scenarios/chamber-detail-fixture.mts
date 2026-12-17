@@ -32,7 +32,7 @@ export function selectChamberActivity(chamber) {
   const shown = [open ? 'doc_overview_' + open : overviewBallotDocument, 'doc_overview_' + decision]
     .map(book => `'${book}'`).join(',');
   // Each artwork state has one current item and one recorded decision. Earlier test records stay team-only.
-  sql(`UPDATE governance_books
+  sql(`UPDATE documents
     SET visibility=CASE WHEN id IN (${shown}) THEN 'organization' ELSE 'team' END,
       team_id=CASE WHEN id IN (${shown}) THEN NULL ELSE 'team_supplier_operations' END
     WHERE id IN (SELECT document_id FROM proposals WHERE state='deliberation' UNION SELECT document_id FROM ballots)
@@ -57,7 +57,7 @@ export async function stageChamberDetail() {
   stageOverviewRecords({ chambers: true });
   const supplierBallot = await openSupplierBallot();
   const policyId = 'ver_cooperative_voting_policy_1';
-  const rules = JSON.parse(sql(`SELECT content->'votingRules' FROM governance_editions WHERE id='${policyId}';`));
+  const rules = JSON.parse(sql(`SELECT content->'votingRules' FROM document_editions WHERE id='${policyId}';`));
   const { outcome, classTallies } = tallyElectorate(rules, rules.chambers.map(chamber => ({
     class: chamber.class, eligibleSlots: 1, eligibleWeight: '1', castSlots: 1, approve: '1', reject: '0', abstain: '0',
   })));

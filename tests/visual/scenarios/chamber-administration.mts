@@ -43,18 +43,17 @@ sql(`INSERT INTO workspace_chambers (workspace_id,id,class,name,source,admission
   ON CONFLICT (workspace_id,class) DO NOTHING;
   INSERT INTO chamber_revisions (workspace_id,class,revision,name,state,admission_mode,recorded_at)
     SELECT workspace_id,class,revision,name,state,admission_mode,updated_at FROM workspace_chambers ON CONFLICT DO NOTHING;
-  INSERT INTO governance_books (id,workspace_id,document_type,title,visibility)
+  INSERT INTO documents (id,workspace_id,document_type,title,visibility)
     SELECT 'doc_riverbend_voting_policy',workspace_id,'policy','Cooperative voting policy','organization'
     FROM installation_workspace ON CONFLICT DO NOTHING;
-  INSERT INTO governance_editions (id,document_id,number,created_at,content) VALUES
+  INSERT INTO document_editions (id,document_id,number,created_at,content) VALUES
     ('ver_riverbend_policy_2','doc_riverbend_voting_policy',2,'${active}',
       '${policyContent(keys.slice(0,5))}'),
     ('ver_riverbend_policy_3','doc_riverbend_voting_policy',3,'${active}',
       '${policyContent(['delivery-partners'])}')
     ON CONFLICT DO NOTHING;
   INSERT INTO cooperative_voting_policies SELECT workspace_id,'doc_riverbend_voting_policy' FROM installation_workspace ON CONFLICT DO NOTHING;
-  INSERT INTO governance_adoptions VALUES ('doc_riverbend_voting_policy','ver_riverbend_policy_2','fixture_riverbend_adoption_2','${active}')
-    ON CONFLICT DO NOTHING;
+  WITH fixture(document_id,version_id,decision_id,effective_at) AS (VALUES ('doc_riverbend_voting_policy','ver_riverbend_policy_2','fixture_riverbend_adoption_2','${active}')), pinned AS (INSERT INTO effective_editions (document_id, version_id, effective_at) SELECT document_id::text, version_id::text, effective_at::timestamptz FROM fixture ON CONFLICT(version_id) DO NOTHING RETURNING version_id) INSERT INTO edition_effective_evidence (version_id, decision_id) SELECT pinned.version_id, fixture.decision_id::text FROM pinned JOIN fixture ON fixture.version_id=pinned.version_id WHERE fixture.decision_id IS NOT NULL ON CONFLICT(version_id) DO NOTHING;
   INSERT INTO memberships (id,workspace_id,participant_id,class,state,source,effective_at)
     SELECT 'holder_' || n, workspace_id,'person_' || n, 'delivery-partners','active','teamseed_invitation','${active}'
     FROM installation_workspace CROSS JOIN generate_series(1,3) AS n ON CONFLICT DO NOTHING;
@@ -91,9 +90,9 @@ function resetDelivery() {
     DELETE FROM chamber_revisions WHERE class = 'delivery-partners' AND revision > 1;`);
 }
 function futurePolicy(present) {
-  sql(present ? `INSERT INTO governance_adoptions VALUES
-    ('doc_riverbend_voting_policy','ver_riverbend_policy_3','fixture_riverbend_adoption_3','${futureEffective}') ON CONFLICT DO NOTHING;`
-    : "DELETE FROM governance_adoptions WHERE version_id = 'ver_riverbend_policy_3';");
+  sql(present ? `WITH fixture(document_id,version_id,decision_id,effective_at) AS (VALUES
+    ('doc_riverbend_voting_policy','ver_riverbend_policy_3','fixture_riverbend_adoption_3','${futureEffective}')), pinned AS (INSERT INTO effective_editions (document_id, version_id, effective_at) SELECT document_id::text, version_id::text, effective_at::timestamptz FROM fixture ON CONFLICT(version_id) DO NOTHING RETURNING version_id) INSERT INTO edition_effective_evidence (version_id, decision_id) SELECT pinned.version_id, fixture.decision_id::text FROM pinned JOIN fixture ON fixture.version_id=pinned.version_id WHERE fixture.decision_id IS NOT NULL ON CONFLICT(version_id) DO NOTHING;`
+    : "DELETE FROM effective_editions WHERE version_id = 'ver_riverbend_policy_3';");
 }
 
 const chamberEndpoint = '/api/v1/admin/chambers';
@@ -149,12 +148,12 @@ const groups = {
       await expect(page.getByRole('heading',{name:'Chamber created'})).toBeVisible();
       await expect(page.getByText('Awaiting policy adoption',{exact:true})).toBeVisible();
       await expect(page.getByRole('link',{name:'Cooperative voting policy · v2'})).toHaveAttribute('href', policyPath(2));
-    }, () => { resetDelivery(); sql(`UPDATE governance_editions SET content = '${policyContent(keys.slice(0,5).filter(key => key !== 'delivery-partners'))}'
+    }, () => { resetDelivery(); sql(`UPDATE document_editions SET content = '${policyContent(keys.slice(0,5).filter(key => key !== 'delivery-partners'))}'
       WHERE id = 'ver_riverbend_policy_2';`); }),
     scenario('settings', delivery, delivery, async page => {
       await expect(page.getByLabel('Chamber name')).toHaveValue('Delivery partners');
       await expect(page.getByText('Included in this edition',{exact:true})).toBeVisible();
-    }, () => sql(`UPDATE governance_editions SET content = '${policyContent(keys.slice(0,5))}' WHERE id = 'ver_riverbend_policy_2';`)),
+    }, () => sql(`UPDATE document_editions SET content = '${policyContent(keys.slice(0,5))}' WHERE id = 'ver_riverbend_policy_2';`)),
     scenario('stale', delivery, delivery, async page => {
       const csrf = await settingsCsrf(page);
       const changed = await page.request.patch('/api/v1/admin/chambers/chamber_delivery-partners', {

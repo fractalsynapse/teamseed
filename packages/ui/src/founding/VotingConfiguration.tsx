@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import type { VotingRules } from '../../../contracts/src/voting-rules.ts';
+import type { VotingRules } from '../../../governance/src/voting-rules.ts';
 import type { SetupEditing } from '../../../founding/src/model.ts';
 import type { Configuration } from '../../../founding/src/redesign-model.ts';
 import type { Snapshot } from '../../../founding/src/draft-model.ts';

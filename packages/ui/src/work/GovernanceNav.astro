@@ -1,6 +1,6 @@
 ---
 import './workspace-tabs.css';
-import { sitePath } from '../../../contracts/src/site.ts';
+import { sitePath } from '../site/routes.ts';
 
 interface Props { capabilities: string[]; section: 'overview' | 'proposals' | 'chambers' | 'ballots' | 'decisions' }
 const { capabilities, section } = Astro.props;

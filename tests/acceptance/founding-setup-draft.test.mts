@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { parse } from 'yaml';
-import { compileSchema, schemaBundler } from '../../packages/contracts/src/schema.ts';
+import { compileSchema, schemaBundler } from '@fractalsynapse/treeseed/contracts';
 import { tallyElectorate } from '../../packages/governance/src/voting-tally.ts';
 import { render } from '../../docs/split-mockups/phase-3-screens.ts';
 import { ballotCases, draftSteps, electorate, founder, foundingDrafts } from './founding-setup-fixture.mts';

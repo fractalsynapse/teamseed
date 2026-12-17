@@ -3,9 +3,9 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { historicalFiles } from '../src/xml/historical-files.ts';
+import { historicalFiles } from '@fractalsynapse/treeseed/xml/archive-files';
 import { xmlHeader } from '../src/xml/format.ts';
-import { localArtifacts } from '../src/artifacts.ts';
+import { localArtifacts } from '@fractalsynapse/treeseed/artifacts';
 import { readKnowledgeFile } from '../src/xml/read-template.ts';
 
 test('a Historical knowledge recipe restores exact XML across binary stream boundaries', async () => {

@@ -102,18 +102,18 @@ try {
     const goalSource = 'doc_reader_self_hosted_deployments';
     const goalVersion = 'ver_reader_self_hosted_deployments_1';
     fixture(`BEGIN;
-      INSERT INTO governance_books (id,workspace_id,document_type,title,visibility)
+      INSERT INTO documents (id,workspace_id,document_type,title,visibility)
       SELECT '${goalSource}',workspace_id,document_type,'${goalTitle}',visibility
-      FROM governance_books WHERE id='doc_improve_supplier_participation';
-      INSERT INTO governance_editions (id,document_id,number,parent_version_id,author_id,created_at,content)
+      FROM documents WHERE id='doc_improve_supplier_participation';
+      INSERT INTO document_editions (id,document_id,number,parent_version_id,author_id,created_at,content)
       SELECT '${goalVersion}','${goalSource}',1,NULL,author_id,created_at,
         jsonb_build_object('title','${goalTitle}',
           'summary','Help pilot teams demonstrate that they can deploy software on infrastructure they control.',
           'bodyMarkdown',E'## Track progress\n\nCount verified deployments against the 15 teams in the pilot. Keep each team in the denominator for the full pilot.',
           'successCriterion','By June 30, 2027, 12 of 15 pilot teams complete and verify a deployment in their own infrastructure account.',
           'links','[]'::jsonb,'measureTargets','[]'::jsonb)
-      FROM governance_editions WHERE id='ver_improve_supplier_participation_1';
-      INSERT INTO governance_adoptions VALUES ('${goalSource}','${goalVersion}','decision_reader_self_hosted',now()-interval '1 day');
+      FROM document_editions WHERE id='ver_improve_supplier_participation_1';
+      WITH fixture(document_id,version_id,decision_id,effective_at) AS (VALUES ('${goalSource}','${goalVersion}','decision_reader_self_hosted',now()-interval '1 day')), pinned AS (INSERT INTO effective_editions (document_id, version_id, effective_at) SELECT document_id::text, version_id::text, effective_at::timestamptz FROM fixture ON CONFLICT(version_id) DO NOTHING RETURNING version_id) INSERT INTO edition_effective_evidence (version_id, decision_id) SELECT pinned.version_id, fixture.decision_id::text FROM pinned JOIN fixture ON fixture.version_id=pinned.version_id WHERE fixture.decision_id IS NOT NULL ON CONFLICT(version_id) DO NOTHING;
       COMMIT;`);
     await document(goalSource, goalVersion, goalSlug);
     pinReaderFixture('goal');

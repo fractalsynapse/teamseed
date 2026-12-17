@@ -24,14 +24,12 @@ const content = JSON.stringify({ title, summary: 'Membership and decision rules 
 sql(`
   DELETE FROM imported_public_editions WHERE id IN ('pub_visual_bylaw', 'pub_visual_purpose');
   UPDATE workspaces SET public_reader_mode = 'external' WHERE id IN (SELECT workspace_id FROM installation_workspace);
-  INSERT INTO governance_books (id, workspace_id, document_type, title, visibility)
+  INSERT INTO documents (id, workspace_id, document_type, title, visibility)
   SELECT '${documentId}', workspace_id, 'bylaw', '${title}', 'organization' FROM installation_workspace ON CONFLICT DO NOTHING;
-  INSERT INTO governance_editions (id, document_id, number, created_at, author_id, content)
+  INSERT INTO document_editions (id, document_id, number, created_at, author_id, content)
   VALUES ('${versionId}', '${documentId}', 1, '${occurred}', 'visual-operator', $content$${content}$content$)
   ON CONFLICT DO NOTHING;
-  INSERT INTO governance_adoptions (document_id, version_id, decision_id, effective_at)
-  VALUES ('${documentId}', '${versionId}', 'decision_riverbend_founding', '${occurred}')
-  ON CONFLICT DO NOTHING;
+  WITH fixture(document_id,version_id,decision_id,effective_at) AS (VALUES ('${documentId}', '${versionId}', 'decision_riverbend_founding', '${occurred}')), pinned AS (INSERT INTO effective_editions (document_id, version_id, effective_at) SELECT document_id::text, version_id::text, effective_at::timestamptz FROM fixture ON CONFLICT(version_id) DO NOTHING RETURNING version_id) INSERT INTO edition_effective_evidence (version_id, decision_id) SELECT pinned.version_id, fixture.decision_id::text FROM pinned JOIN fixture ON fixture.version_id=pinned.version_id WHERE fixture.decision_id IS NOT NULL ON CONFLICT(version_id) DO NOTHING;
 `);
 
 async function authenticate(page, destination) {

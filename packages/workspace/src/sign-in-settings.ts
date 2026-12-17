@@ -1,3 +1,4 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import type { Pool } from 'pg';
 import { scopedCapability } from '../../access/src/authority.ts';
 import type { Principal } from '../../access/src/principal.ts';
@@ -9,8 +10,8 @@ import { OperationProblem } from '../../runtime/src/problem.ts';
 
 type Input = { heading?: string; choices: SignInChoice[]; expectedRevision: number };
 
-export async function getSignInSettings(pool: Pool, actor: Principal) {
-  requireIdentityAdministration(actor, (await requireInstallationWorkspace(pool)).id);
+export async function getSignInSettings(publishing: Pick<PublishingDataAccess, 'workspaces'>, pool: Pool, actor: Principal) {
+  requireIdentityAdministration(actor, (await requireInstallationWorkspace(publishing, pool)).id);
   return readSignInSettings(pool, actor.workspaceId);
 }
 
@@ -28,13 +29,13 @@ function cleanText(value: string) {
   return cleaned;
 }
 
-export function saveSignInSettings(pool: Pool, config: LocalConfig, actor: Principal, input: Input, key: string) {
-  return commitIntent(pool, {
+export function saveSignInSettings(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'workspaces'>, pool: Pool, config: LocalConfig, actor: Principal, input: Input, key: string) {
+  return commitIntent(publishing, pool, {
     workspaceId: actor.workspaceId, actorId: actor.id, targetId: actor.workspaceId,
     operationId: 'saveSignInSettings', idempotencyKey: key, normalizedInput: input,
   }, {
     async authorize(transaction) {
-      requireIdentityAdministration(actor, (await requireInstallationWorkspace(transaction)).id);
+      requireIdentityAdministration(actor, (await requireInstallationWorkspace(publishing, transaction)).id);
     },
     async execute(transaction) {
       const keys = new Set(input.choices.map(({ provider }) => provider));
@@ -45,7 +46,7 @@ export function saveSignInSettings(pool: Pool, config: LocalConfig, actor: Princ
       const choices = input.choices.map(({ provider, label, helpText }) => ({
         provider, label: cleanText(label), ...(helpText === undefined ? {} : { helpText: cleanText(helpText) }),
       }));
-      await transaction.query('SELECT id FROM workspaces WHERE id = $1 FOR UPDATE', [actor.workspaceId]);
+      await publishing.workspaces.readWorkspace(transaction, actor.workspaceId, true);
       const current = await readSignInSettings(transaction, actor.workspaceId);
       if (current.revision !== input.expectedRevision) {
         throw new OperationProblem(409, 'version_conflict', 'Sign-in options changed. Review the current settings.', { currentRevision: current.revision });

@@ -93,7 +93,7 @@ services:
     <<: *teamseed-image
     mem_limit: 384m
     memswap_limit: 384m
-    command: [node, scripts/prepare-local.ts]
+    command: [./node_modules/.bin/trsd, migrate]
     environment: *teamseed-environment
     depends_on:
       postgres:
@@ -106,7 +106,7 @@ services:
     environment:
       <<: *teamseed-environment
       HOST: 0.0.0.0
-      TEAMSEED_EXPORT_DIRECTORY: /var/lib/teamseed/exports
+      TREESEED_EXPORT_DIRECTORY: /var/lib/treeseed/exports
       TEAMSEED_FOUNDING_DRAFT_AGENTS: ${TEAMSEED_FOUNDING_DRAFT_AGENTS:-}
       TEAMSEED_KNOWLEDGE_BACKUP_CLIENTS: ${TEAMSEED_KNOWLEDGE_BACKUP_CLIENTS:-}
       TEAMSEED_RESTORE_RESUME_INTEGRATIONS: ${TEAMSEED_RESTORE_RESUME_INTEGRATIONS:-0}
@@ -116,7 +116,7 @@ services:
       TEAMSEED_ACCOUNT_CODE_SECRET: ${TEAMSEED_ACCOUNT_CODE_SECRET:-}
       TEAMSEED_KEYCLOAK_ADMIN_PASSWORD: ${TEAMSEED_KEYCLOAK_ADMIN_PASSWORD:-local-keycloak-admin}
     volumes:
-      - exports:/var/lib/teamseed/exports
+      - exports:/var/lib/treeseed/exports
     ports:
       - '127.0.0.1:${TEAMSEED_PORT:-4321}:4321'
     depends_on:

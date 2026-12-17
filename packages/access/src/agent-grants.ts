@@ -1,3 +1,4 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import { commitIntent } from '../../runtime/src/idempotency.ts';
@@ -49,12 +50,12 @@ export async function listAgentGrants(db: Executor, sponsor: Principal, page: Pa
 
 type GrantInput = { agentId: string; teamId?: string; targetIds?: string[]; scopes: string[]; expiresAt: string };
 
-export async function createAgentGrant(pool: Pool, sponsor: Principal, input: GrantInput, key: string, now: Date) {
+export async function createAgentGrant(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection'>, pool: Pool, sponsor: Principal, input: GrantInput, key: string, now: Date) {
   const teamId = input.teamId ?? null;
   const targetIds = [...(input.targetIds ?? [])].sort();
   const scopes = [...input.scopes].sort();
   const expiresAt = new Date(input.expiresAt);
-  return commitIntent(pool, {
+  return commitIntent(publishing, pool, {
     workspaceId: sponsor.workspaceId, actorId: sponsor.id, operationId: 'createAgentGrant', targetId: input.agentId, idempotencyKey: key,
     normalizedInput: { ...input, teamId, targetIds, scopes },
   }, {
@@ -64,7 +65,7 @@ export async function createAgentGrant(pool: Pool, sponsor: Principal, input: Gr
         throw new OperationProblem(403, 'not_authorized', 'The sponsor cannot delegate these capabilities in the selected scope.');
       }
       if (!targetIds.length) return;
-      const { rowCount } = await transaction.query(`SELECT b.id FROM governance_books b WHERE b.workspace_id = $1
+      const { rowCount } = await transaction.query(`SELECT b.id FROM ${publishing.readProjection('document')} b WHERE b.workspace_id = $1
         AND b.id = ANY($2::text[]) AND ($3::text IS NULL OR b.team_id = $3) AND (b.visibility = 'organization' OR b.team_id = ANY($4::text[]))`,
       [sponsor.workspaceId, targetIds, teamId, sponsor.teamIds]);
       if (rowCount !== targetIds.length) throw unavailableRecord();
@@ -87,9 +88,9 @@ async function sponsorGrant(db: Executor, sponsor: Principal, grantId: string) {
   return row;
 }
 
-export async function revokeAgentGrant(pool: Pool, sponsor: Principal, id: string, input: ReasonedRevision, key: string, now: Date) {
+export async function revokeAgentGrant(publishing: Pick<PublishingDataAccess, 'commitIntent'>, pool: Pool, sponsor: Principal, id: string, input: ReasonedRevision, key: string, now: Date) {
   const reason = requireReason(input.reason);
-  return commitIntent(pool, {
+  return commitIntent(publishing, pool, {
     workspaceId: sponsor.workspaceId, actorId: sponsor.id, operationId: 'revokeAgentGrant', targetId: id, idempotencyKey: key, normalizedInput: { ...input, reason },
   }, {
     async authorize(transaction) { await sponsorGrant(transaction, sponsor, id); },

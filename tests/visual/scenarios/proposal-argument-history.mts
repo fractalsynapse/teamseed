@@ -1,6 +1,6 @@
 import { chromium, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { proposalDiscussionPath } from '../../../packages/contracts/src/site.ts';
+import { proposalDiscussionPath } from '../../../packages/ui/src/site/routes.ts';
 import { sql } from '../db.mts';
 import { clearUnreadFixture, showThreeUnread } from '../notice-count-fixture.mts';
 import { withProfileNames } from '../profile-names.ts';

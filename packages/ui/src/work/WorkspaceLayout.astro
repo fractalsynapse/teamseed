@@ -4,7 +4,7 @@ import './page-styles/editorial-workspace.css';
 import CooperativeBrand from '../public/CooperativeBrand.astro';
 import ExportSelector from './ExportSelector.astro';
 import PageFrame from '../PageFrame.astro';
-import { sitePath } from '../../../contracts/src/site.ts';
+import { sitePath } from '../site/routes.ts';
 import type { PublicWorkspaceProfile } from '../../../runtime/src/installation.ts';
 
 interface Props { title: string; displayName?: string; capabilities?: string[]; limited?: boolean; admission?: boolean; profileLayout?: boolean; mainClass?: string;

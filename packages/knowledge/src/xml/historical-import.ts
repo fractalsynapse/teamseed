@@ -1,3 +1,4 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import { createHash } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { digestJson } from '../../../runtime/src/idempotency.ts';
@@ -7,7 +8,7 @@ import type { HistoricalFile } from './read-template.ts';
 import { archiveDocumentLinks, archiveKey, archiveLayout, idPattern, recordId, relation, shaPattern, validateArchiveGraph,
   type ArchiveLayout, type ArchiveRows, type ArchiveRow } from './historical-graph.ts';
 import { archiveTables } from './historical-inventory.ts';
-import { validBlobRef, type BackupRecipe, type BlobRef, type HistoricalFiles } from './historical-files.ts';
+import { validBlobRef, type BackupRecipe, type BlobRef, type HistoricalFiles } from '@fractalsynapse/treeseed/xml/archive-files';
 
 export type HistoricalPayload = {
   backupId: string; seriesId: string; snapshotId: string; workspaceId: string;
@@ -115,8 +116,8 @@ export function administratorChoices(tables: Record<string, ArchiveRow[]>) {
     ? [{ participantId: row.id, name: row.display_name }] : []).sort((a, b) => a.name.localeCompare(b.name, 'en') || a.participantId.localeCompare(b.participantId, 'en'));
 }
 
-export async function prepareHistoricalImport(db: PoolClient, file: HistoricalFile, files: HistoricalFiles): Promise<HistoricalPayload> {
-  const layout = await archiveLayout(db);
+export async function prepareHistoricalImport(publishing: Pick<PublishingDataAccess, 'archive'>, db: PoolClient, file: HistoricalFile, files: HistoricalFiles): Promise<HistoricalPayload> {
+  const layout = await archiveLayout(publishing, db);
   const { tables, xml, counts, backupId, requestedAt, seriesId, workspaceId } = xmlParts(file, layout);
   const rows = Object.fromEntries(tables);
   if (!administratorChoices(rows).length) throw invalidArchive('The backup has no recorded workspace administrator to bind.');

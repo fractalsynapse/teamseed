@@ -1,4 +1,4 @@
-import { comparisonLabels, measureValue, targetText, type MeasureTarget } from '../../../contracts/src/measure-target.ts';
+import { comparisonLabels, measureValue, targetText, type MeasureTarget } from '../../../progress/src/measure-target.ts';
 import { compareMeasureTargets } from '../../../knowledge/src/targets.ts';
 
 type Measure = { id: string; title: string; unit: string; path: string };

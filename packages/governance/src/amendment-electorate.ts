@@ -1,4 +1,4 @@
-import { amendmentVotingRules, weightText, weightUnits, type BylawAmendmentRule, type VotingRules } from '../../contracts/src/voting-rules.ts';
+import { amendmentVotingRules, weightText, weightUnits, type BylawAmendmentRule, type VotingRules } from './voting-rules.ts';
 import type { BallotRow } from './ballot-records.ts';
 import type { EligibleSeat } from './electorate.ts';
 import type { Executor } from './proposal-records.ts';

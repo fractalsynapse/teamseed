@@ -1,6 +1,6 @@
 # Teamseed architecture
 
-**Approved architecture.** Build Teamseed as three gateway apps over shared TypeScript packages composed with Cordis. Astro renders the site and hosts interactive React islands. Hono serves the versioned HTTP API. The MCP server gives authorized agents tools and citable resources. A change to a document, vote, observation, or export goes through the same package operation whichever gateway receives it.
+**Approved architecture.** TreeSeed integrates TeamSeed’s governance plugins with the services inherited from TreeSeed’s `publication` profile in one Cordis runtime. The packaged `trsd` launcher builds the Astro web app, applies migrations, and starts the browser, HTTP and MCP gateways. TeamSeed contributes its approved catalogs, governance policies and pages, and specialized services. TreeSeed’s Runtime plugin composes its separate Web, API, and MCP Cordis gateways over one operation registry. TeamSeed supplies its product policy and operation bindings through the cooperative profile.
 
 The [contract lock](contract-lock.json) records the current approved interface revision. The [design index](design-index.md) connects workflows, pages, operations, and mockups. Use it to scope each increment. The [implementation decisions](#implementation-decisions) record PostgreSQL 18 as the first record store and identify work to verify in each slice. [Contract review policy](sitemap.yaml#L17)
 
@@ -8,19 +8,22 @@ The product is the cooperative’s shared governance record. Purpose and objecti
 
 ## Gateways and composition
 
-| App | Owns | Contract |
+| Surface | TreeSeed host | TeamSeed contribution |
 | --- | --- | --- |
-| `apps/web` | Astro page entry points, shared layouts, session-aware navigation, the native identity return, and React island composition. Pages load the authorized data they need and send user actions through the API client. | [Sitemap](sitemap.yaml) · [Product design](design.md) · [Color palette](color-palette.png) |
-| `apps/api` | Hono request handling under `/api/v1`, including parameter decoding, session or API-grant authentication, request-bound CSRF checks, status codes, and file responses. Each route dispatches by OpenAPI `operationId`. | [OpenAPI](openapi.yaml) |
-| `apps/mcp` | Streamable HTTP at `POST /mcp`, OAuth resource discovery, request authentication, and catalog-driven tool calls and resource reads. Each binding dispatches to its OpenAPI `operationId` after checking eligibility for MCP. | [MCP catalog](mcp.yaml) · [Protocol transport](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http) |
+| Browser | Shared Astro build, assets, routes and render context | Governance pages, identity return, navigation and presentation. [Sitemap](sitemap.yaml) |
+| HTTP | Hono request decoding and operation dispatch under `/api/v1` | Operation catalog, governance and publishing bindings, request proof and response policy. [OpenAPI](openapi.yaml) |
+| MCP | Streamable HTTP, tool and resource registration, and OAuth resource discovery | Approved tool and resource bindings, capability checks and principal resolution. [MCP catalog](mcp.yaml) |
+| CLI | Profile and lifecycle commands plus contributed command dispatch | `trsd setup credential` from the founding extension. [Plugin manifest](../plugins/teamseed-founding.json) |
 
-Start with one Node.js deployment on one Teamseed origin. A small production entry point mounts the app adapters and the packages they need in one Cordis root. Route `/api/v1` to Hono and `/mcp` and its protocol discovery endpoints to the MCP adapter before the Astro page fallback. Serve built web assets alongside Astro’s Node middleware and preserve the custom 404. Keycloak runs alongside Teamseed as its own service. Keep the three apps separate in source and compose them in one process until measured deployment needs justify a split. [Astro Node middleware and static assets](https://docs.astro.build/en/guides/integrations-guide/node/#middleware) · [Hono request and response model](https://hono.dev/docs/concepts/web-standard)
+TeamSeed’s `cooperative` profile extends TreeSeed’s `publication` profile. It adds the JSON manifests under `plugins/` and selects TeamSeed’s product contribution. Each manifest points to a domain package or a UI package and declares its service dependencies. TreeSeed resolves and mounts them through Cordis. The lock records the selected manifests, catalogs, routes, migrations and installed package version. The TreeSeed host verifies completion of migration and the matching web build before accepting traffic. Keycloak runs as a separate service. [Profile](../treeseed.json) · [Split handoff](tree-seed-split.md)
 
 ```mermaid
 flowchart LR
     Browser[Browser] --> Web[Astro pages and React islands]
     Web -->|Typed API client| API[Hono API]
     Client[Direct API client] --> API
+    CLI[trsd] --> Runtime[TreeSeed Cordis runtime]
+    Runtime --> Features
     Agent[MCP client] --> MCP[MCP server]
     Browser <-->|Sign-in and return| IdP[Teamseed Keycloak]
     IdP <-->|OIDC broker| Platfolio[Platfolio Keycloak]
@@ -36,10 +39,10 @@ Use the same typed client in Astro server loaders and browser islands. The serve
 
 ### Everything is a plugin
 
-- **Apps compose packages.** The startup entry point selects the enabled gateway, feature, and adapter plugins from explicit, validated configuration. A plugin declares required services with Cordis `inject` and supplies its own `apply` entry or `Service` implementation. Keep one TypeScript service interface per capability. Depend on its public package export and injected service key. Import implementations at composition time.
+- **TreeSeed composes packages.** The launcher selects gateways, feature plugins and adapters from the reviewed profile. A plugin declares required services with Cordis `inject` and supplies its own `apply` entry or `Service` implementation. Keep one TypeScript service interface per capability. Depend on its public package export and injected service key. Import implementations at composition time.
 - **Lifecycle follows ownership.** A plugin owns the routes, operations, subscriptions, and storage resources it contributes. Register these as reversible effects. Await readiness before accepting traffic, reject duplicate registrations and missing required dependencies, and dispose resources on shutdown. Keep the root context for services. Pass actor, workspace, transaction, and request information explicitly per operation.
 - **Use direct calls for authoritative changes.** Saving a version, accepting a vote, and recording a publication call a service with a typed result. Use typed, post-commit events for dependent work such as notices and projections. Any event that must survive a restart is recorded durably with the originating change. Policy, validation, and transaction ordering stay visible at the call site.
-- **Use one mounting convention.** The local Cordis example uses `ctx.use()` and marks `ctx.plugin()` deprecated. Verify the pinned runtime and dependency lifecycle before choosing production package versions. DSH demonstrates configurable app composition and thin app entries. Teamseed starts with explicit trusted plugin configuration and follows the upstream runtime API. A missing extension mechanism can be addressed when a real feature needs it.
+- **Use one mounting convention.** The runtime mounts the selected plugins with Cordis `ctx.use()`. Extensions contribute features through stable service, operation, route and command IDs.
 
 Reference implementations are `examples/cordis` at `54cbf0f` and `examples/dsh` at `9c2670d3bc`. Use the matching upstream Cordis `4.0.0-rc.14` release as the starting pin to verify with Node 24 and the mounted gateways. Pin the tested dependency set after verifying default app boot, injection, readiness, and teardown. [Cordis release](https://github.com/cordiverse/cordis/releases/tag/v4.0.0-rc.14) · [Cordis mounting tests](https://github.com/cordiverse/cordis/blob/54cbf0f930507a4fef8b2ad4fe4d4d573fa08292/packages/core/tests/component.spec.ts) · [Cordis service tests](https://github.com/cordiverse/cordis/blob/54cbf0f930507a4fef8b2ad4fe4d4d573fa08292/packages/core/tests/service.spec.ts) · [DSH architecture](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/docs/architecture.md) · [DSH Web entry](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/apps/web/src/main.ts)
 
@@ -49,22 +52,23 @@ Create packages as their first feature lands. A package contains the public inte
 
 | Package | Owns | First specification files |
 | --- | --- | --- |
-| `packages/contracts` | Load and check the locked contracts. Produce the route and operation lookup, wire types, shared validators, client bindings, and standalone MCP schemas. Provide a browser-safe client entry. | `specs/bindings.yaml` |
-| `packages/runtime` | Cordis startup, configuration, operation registration and dispatch, transaction and clock interfaces, idempotency receipts, and audit recording. | `specs/operations.yaml`, `specs/storage.yaml` |
+| `packages/runtime` | TeamSeed configuration, request policy, approved HTTP and MCP product catalogs, installation state, reference clock and governance events. Uses TreeSeed for dispatch, validation, transactions and idempotency. | `specs/openapi.yaml`, `specs/mcp.yaml`, `specs/product-catalog.yaml` |
 | `packages/founding` | Verified first-run claim, resumable draft, atomic founding ratification, and browser-only receipt. Uses the existing account, registry, and knowledge records for ordinary governance. | [`specs/setup.yaml`](../packages/founding/specs/setup.yaml) |
-| `packages/access` | Identity and session resolution, continuations, cooperative membership, chambers and representation, sponsor grants, and capability evaluation. Owns the Keycloak and Platfolio adapter boundaries. | `specs/identity.yaml`, `specs/authority.yaml` |
-| `packages/knowledge` | Document identities, immutable editions, OGSM parent pins and shared relationship resolution, version comparison, effective-edition lookup, citations, and knowledge export snapshots. | `specs/documents.yaml`, `specs/exports.yaml` |
+| `packages/access` | Identity and session resolution, continuations, cooperative membership, chambers and representation, sponsor grants, and capability evaluation. Uses the TreeSeed Keycloak accounts service with cooperative proof and account linking policy. | `specs/identity.yaml`, `specs/authority.yaml` |
+| `packages/knowledge` | Governance document kinds, visibility and draft policy, OGSM parent pins, adoption evidence and governance XML contributions. Uses TreeSeed’s shared books, editions, and export tools. | `specs/documents.yaml`, `specs/exports.yaml` |
 | `packages/governance` | Proposal lifecycle, deliberation and review, voting policy, eligibility and ballots, vote receipts, decisions, and adoption. Calls Knowledge to validate the pinned parent at the child’s effective instant. | `specs/proposals.yaml`, `specs/voting.yaml` |
-| `packages/publication` | Exact public editions, publication preview and withdrawal, and public library and corporate-site reads. Supplies publication visibility to shared OGSM traversal and returns the public link projection. | `specs/publications.yaml` |
+| `packages/publication` | Bindings for TeamSeed’s publication operations. Contributes eligibility, source records, OGSM projections, citations and library labels to the TreeSeed release service. | `specs/publications.yaml` |
 | `packages/progress` | Strategy measures, historical observations, and narrative progress updates pinned to goal and strategy editions. | `specs/measures.yaml`, `specs/observations.yaml`, `specs/updates.yaml` |
 | `packages/workspace` | Work Home, team views, search, notices, and administrative read models composed from the feature services. | `specs/workspace.yaml` |
-| `packages/ui` | Shared Astro layouts, React primitives and feature components, browser page context, and semantic design tokens. | `specs/page-context.yaml`, `specs/components.yaml` |
+| `packages/ui` | Governance routes, layouts and React features, browser context, and TeamSeed presentation over TreeSeed’s shared page frame, book reader and heading. | `specs/sitemap.yaml`, `specs/components.yaml` |
 
 Use `packages/{package}/specs/{spec}.yaml` for each package’s exposed objects. Describe shapes with JSON Schema and specify the service’s inputs, results, relevant errors, and side effects alongside them. Reference existing definitions for shared objects. Add schemas for distinct domain objects where they have a different lifecycle or meaning. Keep component state and public props in the UI spec. Repository internals can change behind the published package interfaces. [OpenAPI 3.1.1 schema model](https://spec.openapis.org/oas/v3.1.1.html#schema-object)
 
 Each package exports a small entry point. Group source by capability and keep the relevant tests nearby. Gateway code knows its framework and contract. Features know their own data and the service interfaces they call. Storage and protocol adapters implement the ports their callers define. Register feature handlers through the shared operation interface so feature packages and the dispatcher never import one another’s implementations. Keep providers interchangeable at the points where database, identity, storage, or clock behavior varies.
 
-For example, keep Astro route entries in `apps/web/src/pages/` and shared layouts and React components in `packages/ui`. In `packages/knowledge`, group edition and export behavior under `src/editions/` and `src/exports/`, with `src/index.ts` as the public entry. Keep schemas in `specs/` and package tests in `tests/`. Add a directory when it gives related files a clear home.
+Keep TeamSeed route contributions under their owning package’s `src/site/` directory. Keep shared TeamSeed layouts and React components in `packages/ui`. TreeSeed owns the Astro app and injects the selected TeamSeed routes by catalog ID. Keep schemas in `specs/` and package tests in `tests/`. Add a directory when it gives related files a clear home.
+
+TreeSeed Access provides OIDC, token primitives, the Keycloak account adapter, and browser session storage. TeamSeed Access supplies the cooperative account and recovery experience and authorizes session issuance, renewal, and revocation against its participant identities. Each consuming TeamSeed manifest declares its TreeSeed publishing dependency. Feature functions receive the selected contract and PostgreSQL transaction as separate arguments.
 
 ### Shared contracts and execution
 
@@ -172,7 +176,7 @@ The first slice can seed an approved edition and test realm to exercise the read
 
 | Decision | Approved direction |
 | --- | --- |
-| **Deployment and package boundaries** | Start with the three gateway apps on one Teamseed origin and one Node process. Use a trusted Cordis composition with explicit plugin configuration, a separate Keycloak service, and the package ownership above. Start with the linked, versioned documents slice. |
+| **Deployment and package boundaries** | Run the TreeSeed host over one TeamSeed origin and one Node process. Apply the shared publishing baseline followed by the TeamSeed governance baseline. Keep Keycloak separate and use the profile’s catalog and plugin contributions. |
 | **First record-store adapter** | Use PostgreSQL 18 for Teamseed’s first durable records and integration tests. Keep the database driver and migrations behind package interfaces. If the bundled Keycloak deployment shares the PostgreSQL server, use a separate database and credentials. Verify atomic writes and an idempotent retry on the same adapter used in deployment. [PostgreSQL transactions](https://www.postgresql.org/docs/18/tutorial-transactions.html) · [Keycloak supported databases](https://www.keycloak.org/server/db#_supported_databases) |
 
 ### Verify in the foundation slice
