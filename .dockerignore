@@ -2,6 +2,7 @@
 .agents
 .astro
 .teamseed
+.treeseed
 .env*
 context
 dist
@@ -16,4 +17,4 @@ config/keycloak/themes/teamseed/login/resources/js/
 !docs/mcp.yaml
 !docs/openapi.yaml
 !docs/sitemap.yaml
-*.lock.json.writer.sqlite*
+*.lock.yml.writer.sqlite*

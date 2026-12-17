@@ -11,9 +11,9 @@ TeamSeed’s `cooperative` profile extends the packaged `publication` profile an
 
 ## Plugin layout
 
-The cooperative profile inherits 17 TreeSeed plugins and selects 53 TeamSeed plugins under `plugins/`. All TeamSeed entries live in `packages/`. The 56 contributed Astro entries live beside their domain packages and shared UI. TeamSeed’s profile selects zero provider replacements. The build checks the manifest location, shared service and schema ownership, and exact agreement between the 185 declared operations and the approved HTTP and MCP catalog. TreeSeed matches the manifest IDs to each feature’s exported handlers before opening the listener. [Deployment profile](../treeseed.json) · [Ownership check](../scripts/check-platform-extension.ts)
+The cooperative profile inherits 17 TreeSeed plugins and registers 53 TeamSeed plugins in one YAML file. All TeamSeed components live in `packages/`. The 56 contributed Astro entries live beside their domain packages and shared UI. TeamSeed’s profile selects zero provider replacements. The build checks component ownership, shared service and schema ownership, and exact agreement between the 185 declared operations and the approved HTTP and MCP catalog. The generated lock drives both Astro and startup. [Cooperative profile](../profiles/cooperative/cordis.yml) · [Ownership check](../scripts/check-platform-extension.ts)
 
-| Plugin manifests | Contribution |
+| Cordis plugins | Contribution |
 | --- | --- |
 | Installation, product | Installation settings, approved catalogs, principal and request policy, and governance migrations. The product binds TeamSeed to TreeSeed’s HTTP, MCP and Astro host. |
 | Draft policy, documents, document versions | TeamSeed scopes, review handoff and relationship rules. The version adapter requires `publishingDocumentVersions` for edition writes, effective and exact reads, history, and comparison. |
@@ -24,11 +24,25 @@ The cooperative profile inherits 17 TreeSeed plugins and selects 53 TeamSeed plu
 | Proposals, deliberation, chambers, voting policy, ballots, decisions, caretaker | Governance operations and the caretaker's background task. |
 | Public records, publication, Markdown export, Knowledge XML, Historical XML | Exact public edition route, release and export bindings, XML series and templates, and the Historical knowledge backup service and worker. |
 
-The project and link manifests show how two entity plugins expose different operation sets from one package. The ballot and version manifests show how TeamSeed adapters require a bundled publishing service. `trsd plugin inspect` shows the selected operation owners without starting a database or starting the app. [Projects](../plugins/teamseed-projects.json) · [Project links](../plugins/teamseed-project-links.json) · [Ballots](../plugins/teamseed-ballots.json) · [Document versions](../plugins/teamseed-document-versions.json)
+The project and link plugins show how two entity plugins expose different operation sets from one package. The ballot and version plugins show how TeamSeed adapters require a bundled publishing service. `trsd plugin inspect` shows the selected operation owners without starting a database or starting the app. [Projects](../packages/progress/src/projects-plugin.ts) · [Project links](../packages/progress/src/project-links-plugin.ts) · [Ballots](../packages/governance/src/ballots-plugin.ts) · [Document versions](../packages/knowledge/src/version-policy-plugin.ts)
 
-TeamSeed plugin manifests declare `publishingDataAccess` where they use it. Plugins pass narrow parts of the selected service contract to their feature functions alongside the unmodified PostgreSQL pool or transaction. Cross-domain queries join through TreeSeed’s named read projections. Idempotent writes, edition adoption, and XML restore use the operation’s current transaction. TeamSeed’s build guard checks shared table ownership and rejects publishing dependencies attached to an executor. [Installation manifest](../plugins/teamseed-installation.json) · [Ownership check](../scripts/check-platform-extension.ts)
+TeamSeed Cordis components declare `publishingDataAccess` where they use it. Plugins pass narrow parts of the selected service contract to their feature functions alongside the unmodified PostgreSQL pool or transaction. Cross-domain queries join through TreeSeed’s named read projections. Idempotent writes, edition adoption, and XML restore use the operation’s current transaction. TeamSeed’s build guard checks shared table ownership and rejects publishing dependencies attached to an executor. [Installation plugin](../packages/runtime/src/installation-plugin.ts) · [Ownership check](../scripts/check-platform-extension.ts)
 
 TreeSeed owns ordinary browser session storage. TeamSeed binds session issuance, reauthentication, account updates, and revocation to verified cooperative identities. Founding proof records stay with TeamSeed’s setup workflow. Historical knowledge excludes live browser sessions. [Cooperative sign-in adapter](../packages/access/src/browser-sessions.ts)
+
+## Registry-backed YAML profile
+
+TeamSeed pins `@fractalsynapse/treeseed@0.1.0-beta.18` from the public npm registry. The downloaded package matches the artifact tested by tagged TreeSeed CI. The standard TeamSeed Dockerfile installs the exact pin with `npm ci`. The shared launcher applies the same migration files and ordered ledger as the previous release. [TreeSeed release CI](https://github.com/fractalsynapse/treeseed/actions/runs/49975885331)
+
+The npm integrity is `sha512-lR1K+gShVOrrK5H/MuGNO/Mh6BCGE1iK34HBIooPJHiCrGFLX8P381GDdnVq9wLzgvqXhsHPFyeyWxyfvfVjqw==`. The registry-backed local TeamSeed image is `teamseed-local:beta18-registry` at `sha256:4cbc57c392b6962cbb40866125a95a249f61895ba4e033d7701f3660f1144975`. Its cooperative profile digest is `9110b68e84a41069822714934e0f9951bca32ecde3531568a24004d298ec6bfe`. All 99 browser assets match TeamSeed `0.1.1` byte for byte, and the ordered plugin, route, operation, command, and migration rosters match the previous profile.
+
+The registry-backed image passed the approved contract check, 39 unit tests, 12 visual-gate tests, and the production build. Its disposable stack passed 30 HTTP/MCP checks, 106 browser cases, and 43 integrations. It also passed HTTPS sign-in behind local ingress. The default suite skipped eight HTTP/MCP cases and 26 browser cases scoped to other fixtures or viewports.
+
+### Earlier local archive rehearsal
+
+The local image `teamseed-local:yaml-profiles` resolves to `sha256:087498044d9ae3fc5b4580cf20b813439ccb804f6eab6a9d8617e23dd951f42b`. Its cooperative profile digest is `6cd4ef3d18ba22cdd113d125a49eff12c44938d80685a9e37280152cc8bf108a`. All 99 browser assets match the published `0.1.1` image byte for byte. The selected routes, operations, CLI command, and migrations have the same IDs and order as the preceding profile.
+
+The candidate passed 30 HTTP/MCP checks, 106 browser cases, and 43 integration tests. The default suite skipped eight HTTP/MCP cases and 26 browser cases scoped to other fixtures or viewports. The lifecycle audit proved readiness after a database restart, rejected a reversed ledger, and verified rollback and retry. The setup credential command ran before the Astro build. A disposable hosted stack passed HTTPS sign-in through local ingress. Ten desktop and mobile captures matched the archived `889526b` control at zero pixel tolerance across the public library, exact edition, and signed-in Supplier onboarding reader, comparison, and revision editor. The adoption audit kept Supplier onboarding’s exact records connected through publication and withdrawal. The companion website audit passed bookmark and sign-in redirects, exact reads, XML byte parity, and the current XML outage and retry flow.
 
 ## Fresh installation rehearsal
 
@@ -42,7 +56,7 @@ docker compose -p teamseed-candidate up --build --wait
 docker compose -p teamseed-candidate exec app ./node_modules/.bin/trsd setup credential
 ```
 
-TeamSeed pins the published registry version `0.1.0-beta.17` and its verified integrity. npm installs the exact registry archive for the reviewed profile. Regenerate the profile lock with `trsd plugin build` when a declared input or npm lock changes.
+For a release, install the approved exact npm version and regenerate `profiles/cooperative/cordis.lock.yml` after updating the npm lock.
 
 ```sh
 npm ci
@@ -57,10 +71,11 @@ Use [the single-stack runner](local-development.md#run-a-single-stack-audit) for
 
 ## Release and launch handoff
 
-**Live Platfolio deployment is on hold.** The published TreeSeed `0.1.0-beta.17` SDK is pinned in the TeamSeed startup-migration candidate. Its `trsd serve` applies the locked profile’s migrations and preparation hooks before opening the listener. TeamSeed `0.1.1` is the preceding image. The candidate needs its own tagged TeamSeed image before using the updated hosting definition on a fresh database.
+**Live Platfolio deployment is on hold.** TreeSeed published SDK 3 through tagged CI, and TeamSeed pins the verified registry release. A TeamSeed image release requires its own reviewed tag. The shared `trsd serve` launcher applies migrations and preparation hooks before opening the listener.
 
 | Release | Tagged source | GHCR image |
 | --- | --- | --- |
+| [TreeSeed `0.1.0-beta.18`](https://github.com/fractalsynapse/treeseed/releases/tag/0.1.0-beta.18) | `69a0be396018c1ec654abd96dfcb6654904e42b3` | `ghcr.io/fractalsynapse/treeseed@sha256:395ed689a01f15f2e1e32a87afc85c00ee1d7e3dc6b643aeab62b2c027c52b99` |
 | [TreeSeed `0.1.0-beta.17`](https://github.com/fractalsynapse/treeseed/releases/tag/0.1.0-beta.17) | `123ec49a64563e1dc81492083f6b67ea7c7e4aeb` | `ghcr.io/fractalsynapse/treeseed@sha256:7f7e0b20a336a31c2f1a15f4d241059c5d671480d07940b9388549f70c440645` |
 | [TreeSeed `0.1.0-beta.16`](https://github.com/fractalsynapse/treeseed/releases/tag/0.1.0-beta.16) | `7b71bb5bc2fa950d717163bed93ce77d2ee9fe34` | `ghcr.io/fractalsynapse/treeseed@sha256:3355757bd96372068097ab4409e0e41adc5bba8a49b44d4c543a0ab9cd153481` |
 | [TeamSeed `0.1.1`](https://github.com/fractalsynapse/teamseed/releases/tag/0.1.1) | `947d6c8b79f9623291f91aad973f13003f485b86` | `ghcr.io/fractalsynapse/teamseed@sha256:51d1a7b444d7a383b0473fe901de4db1ff01854d26a3b79903e7535e4e7ec5ae` |

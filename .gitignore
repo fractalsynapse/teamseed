@@ -18,7 +18,8 @@ node_modules/
 .astro/
 dist/
 .teamseed/
+.treeseed/
 /config/keycloak/themes/teamseed/login/resources/js/
 test-results/
 playwright-report/
-*.lock.json.writer.sqlite*
+*.lock.yml.writer.sqlite*

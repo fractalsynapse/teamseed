@@ -1,5 +1,4 @@
-import type { OperationHandler } from '@fractalsynapse/treeseed/operations';
-import { definePlugin } from '@fractalsynapse/treeseed/sdk';
+import { definePlugin, defineOperations } from '@fractalsynapse/treeseed/sdk';
 import type { Principal } from '../../../access/src/principal.ts';
 import { participantOperation, type OperationInput, type OperationChannel } from '../../../runtime/src/operations.ts';
 import { unavailableRecord } from '../../../runtime/src/problem.ts';
@@ -11,8 +10,8 @@ import { publicCurrentXml } from './public.ts';
 import { downloadSnapshot, fetchSeries, fetchSnapshot, seriesMetadata, snapshotMetadata, type XmlSnapshot } from './snapshots.ts';
 
 export default definePlugin({
-  mount() {},
-  operations(ctx): Record<string, OperationHandler<Principal>> {
+  inject: ['teamseedConfig','teamseedPool','teamseedPrincipals','teamseedInstallation','teamseedKnowledgeBackups','publishingExportStorage','publishingDataAccess'],
+  operations: defineOperations<Principal>()(ctx => {
     const { teamseedPool: pool, teamseedPrincipals, teamseedInstallation, teamseedKnowledgeBackups: backup } = ctx;
     const config = ctx.teamseedConfig;
     const artifacts = ctx.publishingExportStorage.xml;
@@ -37,10 +36,11 @@ export default definePlugin({
       await (series.profile === 'historical_knowledge' ? backup.head(actor, series) : templates.privateSeries(actor, series));
       return { series, row };
     }
-    return {
-      createCurrentKnowledgeXml: participantOperation(({ body, header }, actor) =>
+    return { ctx, pool, teamseedPrincipals, teamseedInstallation, backup, config, artifacts, origin, current, publicXml, templates, download, seriesScope, privateHead, privateExact };
+  }, {
+      createCurrentKnowledgeXml: ({ current }) => participantOperation(({ body, header }, actor) =>
           current.create(actor, (body as { documentIds?: string[] }).documentIds, String(header['Idempotency-Key']))),
-      listKnowledgeXmlSeries: participantOperation(async ({ query }, actor, _key, channel) => {
+      listKnowledgeXmlSeries: ({ backup, current, templates }) => participantOperation(async ({ query }, actor, _key, channel) => {
           const cursor = query.cursor as string | undefined;
           const mayBackUp = channel === 'api' && (actor.workspaceCapabilities ?? actor.capabilities).includes('knowledge:backup_read');
           if (query.profile === 'template') return templates.listPrivate(actor, cursor);
@@ -57,16 +57,16 @@ export default definePlugin({
           const next = pages.flatMap(page => page.nextCursor ? [page.nextCursor] : []).sort()[0] ?? null;
           return { items: items.slice(0, 25), nextCursor: items.length > 25 ? items[24].seriesId : next };
       }),
-      getKnowledgeXmlSeries: participantOperation(async (input, actor, _key, channel) => {
+      getKnowledgeXmlSeries: ({ origin, privateHead }) => participantOperation(async (input, actor, _key, channel) => {
           const { series, row } = await privateHead(actor, input, channel);
           return seriesMetadata(series, row, origin);
       }),
-      downloadKnowledgeXmlSeries: participantOperation(async (input, actor, _key, channel) => {
+      downloadKnowledgeXmlSeries: ({ download, privateHead }) => participantOperation(async (input, actor, _key, channel) => {
           const { row } = await privateHead(actor, input, channel);
           if (!row) throw unavailableRecord();
           return download(row, input);
       }),
-      listKnowledgeXmlSnapshots: participantOperation(async (input, actor, _key, channel) => {
+      listKnowledgeXmlSnapshots: ({ backup, current, templates, seriesScope }) => participantOperation(async (input, actor, _key, channel) => {
           const series = await seriesScope(actor, input);
           const cursor = input.query.cursor as string | undefined;
           if (series.profile === 'historical_knowledge') {
@@ -75,34 +75,33 @@ export default definePlugin({
           }
           return series.profile === 'current_edition' ? current.history(actor, series.id, cursor) : templates.history(actor, series, cursor);
       }),
-      getKnowledgeXmlSnapshot: participantOperation(async (input, actor, _key, channel) => {
+      getKnowledgeXmlSnapshot: ({ origin, privateExact }) => participantOperation(async (input, actor, _key, channel) => {
           const { series, row } = await privateExact(actor, input, channel);
           return snapshotMetadata(series, row, origin);
       }),
-      downloadKnowledgeXmlSnapshot: participantOperation(async (input, actor, _key, channel) => download((await privateExact(actor, input, channel)).row, input)),
-      createKnowledgeXmlTemplate: participantOperation(({ body, header }, actor) =>
+      downloadKnowledgeXmlSnapshot: ({ download, privateExact }) => participantOperation(async (input, actor, _key, channel) => download((await privateExact(actor, input, channel)).row, input)),
+      createKnowledgeXmlTemplate: ({ templates }) => participantOperation(({ body, header }, actor) =>
           templates.create(actor, body as Parameters<typeof templates.create>[1], String(header['Idempotency-Key']))),
-      getKnowledgeXmlTemplate: participantOperation(({ path }, actor) => templates.get(actor, String(path.templateId))),
-      reviseKnowledgeXmlTemplate: participantOperation(({ path, body, header }, actor) =>
+      getKnowledgeXmlTemplate: ({ templates }) => participantOperation(({ path }, actor) => templates.get(actor, String(path.templateId))),
+      reviseKnowledgeXmlTemplate: ({ templates }) => participantOperation(({ path, body, header }, actor) =>
           templates.revise(actor, String(path.templateId), body as Parameters<typeof templates.revise>[2], String(header['Idempotency-Key']))),
-      previewKnowledgeXmlTemplatePublication: participantOperation(({ path, body, header }, actor) =>
+      previewKnowledgeXmlTemplatePublication: ({ templates }) => participantOperation(({ path, body, header }, actor) =>
           templates.preview(actor, String(path.templateId), body as Parameters<typeof templates.preview>[2], String(header['Idempotency-Key']))),
-      setKnowledgeXmlTemplatePublication: participantOperation(({ path, body, header }, actor) =>
+      setKnowledgeXmlTemplatePublication: ({ templates }) => participantOperation(({ path, body, header }, actor) =>
           templates.publication(actor, String(path.templateId), body as Parameters<typeof templates.publication>[2], String(header['Idempotency-Key']))),
-      previewPublicKnowledgeXml: async ({ query }) =>
+      previewPublicKnowledgeXml: ({ publicXml }) => async ({ query }) =>
           (await publicXml.refresh(query.shelves as PublicShelf[] | undefined)).metadata,
-      downloadPublicKnowledgeXml: async input =>
+      downloadPublicKnowledgeXml: ({ publicXml, download }) => async input =>
           download((await publicXml.refresh(input.query.shelves as PublicShelf[] | undefined)).row, input),
-      listPublicKnowledgeXmlTemplates: ({ query }) =>
+      listPublicKnowledgeXmlTemplates: ({ teamseedInstallation, templates }) => ({ query }) =>
           templates.listPublic(teamseedInstallation.workspaceId, query.cursor as string | undefined),
-      downloadPublicKnowledgeXmlTemplate: async input =>
+      downloadPublicKnowledgeXmlTemplate: ({ teamseedInstallation, templates, download }) => async input =>
           download(await templates.publicDownload(teamseedInstallation.workspaceId, String(input.path.templateId)), input),
-      downloadPublicKnowledgeXmlSnapshot: async input => {
+      downloadPublicKnowledgeXmlSnapshot: ({ ctx, pool, teamseedInstallation, publicXml, templates, download }) => async input => {
           const id = String(input.path.snapshotId);
           const row = await fetchSnapshot(ctx.publishingDataAccess, pool, teamseedInstallation.workspaceId, id);
           const series = await fetchSeries(ctx.publishingDataAccess, pool, row.workspace_id, row.series_id);
           return download(series.profile === 'template' ? await templates.publicExact(row.workspace_id, id) : await publicXml.exact(id), input);
       },
-    };
-  },
+    }),
 });

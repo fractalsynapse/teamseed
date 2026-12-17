@@ -254,10 +254,16 @@ async function signInActions(ctx: Context, config: LocalConfig) {
 const actions = new WeakMap<object, Awaited<ReturnType<typeof signInActions>>>();
 
 export default definePlugin({
-  async mount(ctx) {
+  native: [
+    {id: 'teamseed-sign-in', method: 'GET', path: '/sign-in', fallthrough: true},
+    {id: 'teamseed-sign-out', method: 'POST', path: '/sign-in'},
+    {id: 'identity-return', method: 'GET', path: '/auth/oidc/callback'},
+  ],
+  inject: ['teamseedConfig','teamseedPool','teamseedPrincipals','teamseedInstallation','browserIdentity','teamseedBrowserSessions','publishingDataAccess'],
+  async apply(ctx) {
     actions.set(ctx, await signInActions(ctx, ctx.teamseedConfig));
   },
-  native(ctx) {
+  nativeHandlers(ctx) {
     return actions.get(ctx)!;
   },
 });

@@ -1,12 +1,15 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import { resolveLockedProfile } from '@fractalsynapse/treeseed/profile';
+import { readProfile, resolveLockedProfile } from '@fractalsynapse/treeseed/profile';
 import { loadContracts } from '../packages/runtime/src/product-catalog.ts';
 
 const root = new URL('../', import.meta.url);
-const plan = resolveLockedProfile(fileURLToPath(new URL('treeseed.json', root)));
-if (plan.profile.name !== 'cooperative' || plan.profile.extends !== 'publication' || Object.keys(plan.profile.replace ?? {}).length) {
+const filename = fileURLToPath(new URL('profiles/cooperative/cordis.yml', root));
+const profile = readProfile(filename);
+const plan = await resolveLockedProfile(filename);
+if (profile.bundles?.length !== 1 || profile.bundles[0] !== '@fractalsynapse/treeseed/profiles/publication' ||
+    Object.keys(profile.replace ?? {}).length) {
   throw new Error('TeamSeed must extend the TreeSeed publication profile.');
 }
 for (const [service, id] of Object.entries({
@@ -22,11 +25,11 @@ for (const [service, id] of Object.entries({
 }
 
 for (const plugin of plan.plugins.filter(({ boundary }) => boundary === plan.root)) {
-  if (plugin.location !== join(plan.root, 'plugins')) {
-    throw new Error(`TeamSeed plugin ${plugin.manifest.id} must declare its manifest under plugins/.`);
+  if (!plugin.entry.startsWith(join(plan.root, 'packages') + '/')) {
+    throw new Error(`TeamSeed plugin ${plugin.manifest.id} must belong to a feature package.`);
   }
   if (plugin.manifest.requires?.includes('teamseedOperations')) {
-    throw new Error(`TeamSeed plugin ${plugin.manifest.id} must contribute operations through its manifest.`);
+    throw new Error(`TeamSeed plugin ${plugin.manifest.id} must contribute operations through its Cordis definition.`);
   }
 }
 const approved = loadContracts().operations;
@@ -34,7 +37,7 @@ const declared = new Set(plan.operations.map(({ id }) => id));
 const missing = [...approved.keys()].filter(id => !declared.has(id));
 const unknown = [...declared].filter(id => !approved.has(id));
 if (missing.length || unknown.length) {
-  throw new Error(`TeamSeed operation manifests differ from the approved catalog. Missing: ${missing.join(', ') || 'none'}. Unknown: ${unknown.join(', ') || 'none'}.`);
+  throw new Error(`TeamSeed operation contributions differ from the approved catalog. Missing: ${missing.join(', ') || 'none'}. Unknown: ${unknown.join(', ') || 'none'}.`);
 }
 if (plan.plugins.find(({ manifest }) => manifest.provides?.includes('publishingDocumentVersions'))?.manifest.id !== 'publishing-document-versions') {
   throw new Error('TreeSeed must provide shared document versions.');
@@ -49,7 +52,7 @@ for (const service of ['identityAccounts', 'publishingWorkingGroups', 'publishin
   if (!plugin || plugin.boundary === plan.root) throw new Error(`TreeSeed must provide ${service}.`);
 }
 
-const retired = ['apps', 'packages/contracts', 'astro.config.ts', 'scripts/start.ts', 'scripts/prepare-local.ts', 'scripts/setup-credential.ts',
+const retired = ['apps', 'plugins', 'treeseed.json', 'treeseed.lock.json', 'packages/contracts', 'astro.config.ts', 'scripts/start.ts', 'scripts/prepare-local.ts', 'scripts/setup-credential.ts',
   'scripts/teamseed-extension.ts', 'packages/runtime/src/postgres.ts', 'apps/api/src/gateway.ts', 'apps/mcp/src/gateway.ts'];
 for (const path of retired) {
   if (existsSync(new URL(path, root))) throw new Error(`The TeamSeed extension owns retired application infrastructure at ${path}.`);

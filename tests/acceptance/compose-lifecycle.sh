@@ -77,18 +77,15 @@ set -eu
 cp /acceptance/999_intentional_failure.sql config/postgres/migrations/
 node --input-type=module-typescript <<'NODE'
 import { readFileSync, writeFileSync } from 'node:fs';
-const read = (file: string) => JSON.parse(readFileSync(file, 'utf8'));
-const manifest = read('plugins/teamseed-installation.json');
-manifest.migrations.push('./../config/postgres/migrations/999_intentional_failure.sql');
-writeFileSync('plugins/migration-test-extension.json', JSON.stringify(manifest));
-const profile = read('treeseed.json');
-profile.plugins = profile.plugins.map(plugin => plugin.manifest === './plugins/teamseed-installation.json'
-  ? { manifest: './plugins/migration-test-extension.json' } : plugin);
-writeFileSync('migration-test.json', JSON.stringify(profile));
+const file = 'packages/runtime/src/installation-plugin.ts';
+const source = readFileSync(file, 'utf8');
+const marker = 'migrations: [';
+if (!source.includes(marker)) throw new Error('Installation plugin did not declare migrations.');
+writeFileSync(file, source.replace(/(migrations: \[[^\]]*)(\])/, "$1, './../../../config/postgres/migrations/999_intentional_failure.sql'$2"));
 NODE
-./node_modules/.bin/trsd --profile migration-test.json plugin build
-./node_modules/.bin/trsd --profile migration-test.json build
-exec ./node_modules/.bin/trsd --profile migration-test.json serve
+./node_modules/.bin/trsd plugin build
+./node_modules/.bin/trsd build
+exec ./node_modules/.bin/trsd serve
 SH
 cat > "$scratch/failure.yaml" <<EOF
 services:
