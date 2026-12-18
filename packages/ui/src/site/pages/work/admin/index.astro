@@ -1,6 +1,7 @@
 ---
+import AdministrationLinks from '@fractalsynapse/treeseed/ui/workspace/AdministrationLinks.astro';
 import WorkspaceLayout from '../../../../work/WorkspaceLayout.astro';
-import ParticipationPriority from '../../../../work/ParticipationPriority.astro';
+import ParticipationPriority from '@fractalsynapse/treeseed/ui/workspace/ActionCallout.astro';
 import { sitePath } from '../../../routes.ts';
 import type { listMemberships } from '../../../../../../access/src/membership/memberships.ts';
 import type { WebLocals } from '../../../../../../runtime/src/request-context.ts';
@@ -44,11 +45,8 @@ if (account.capabilities.includes('membership:admin')) {
       <p>{pending.holderDisplayName}{!legacy && pending.chamberName && ` · ${pending.chamberName}`} · Pending admission</p>
     </ParticipationPriority>
   </div>}
-  <nav aria-label="Cooperative administration">
-    <ul>{visible.map(({ title, id, caption }) => <li>
-      <h2><a href={sitePath(id)} aria-label={title}>{title + ' →'}</a></h2>
-      <p>{caption}</p>
-      {id === 'admin-publications' && <a class="publication-management" href={`${sitePath(id)}?manage=1`}>Manage publication records</a>}
-    </li>)}</ul>
-  </nav>
+  <AdministrationLinks label="Cooperative administration" entries={visible.map(({ id, title, caption }) => ({
+    title, caption, href: sitePath(id),
+    ...(id === 'admin-publications' && { action: { href: `${sitePath(id)}?manage=1`, label: 'Manage publication records' } }),
+  }))} />
 </WorkspaceLayout>

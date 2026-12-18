@@ -1,10 +1,10 @@
 ---
 import ProgressLayout from '../../../../../../../ui/src/work/ProgressLayout.astro';
 import ProgressReports from '../../../../../../../ui/src/work/ProgressReports.astro';
-import CollectionPager from '../../../../../../../ui/src/work/CollectionPager.astro';
+import CollectionPager from '@fractalsynapse/treeseed/ui/workspace/CollectionPager.astro';
 import { ProjectForm } from '../../../../../../../ui/src/work/ProjectForm.tsx';
 import { ProjectStateForm } from '../../../../../../../ui/src/work/ProjectStateForm.tsx';
-import { CopyText } from '../../../../../../../ui/src/work/CopyCitation.tsx';
+import { CopyText } from '@fractalsynapse/treeseed/ui/reader/CopyCitation';
 import { membershipDate } from '../../../../../../../ui/src/work/membership-labels.ts';
 import { sitePath } from '../../../../../../../ui/src/site/routes.ts';
 import { expandPath } from '@fractalsynapse/treeseed/web/paths';
@@ -80,7 +80,7 @@ const overview = project?.overviewMarkdown ? renderBookMarkdown(project.overview
               <div><h3><a href={path}>{title}</a></h3><p>{link.contribution}</p>
                 <p class="subtle">{teamName && `${teamName} · `}Version {editionNumber} in force</p></div>
             </li>)}</ul>}
-          {strategies && <CollectionPager path={project.path} filter={new URLSearchParams()} cursorParam="strategiesCursor" {cursor}
+          {strategies && <CollectionPager storageKey="teamseed.page" path={project.path} filter={new URLSearchParams()} cursorParam="strategiesCursor" {cursor}
             nextCursor={strategies.nextCursor} label="Linked strategy pages" />}
         </section>
         {reports && <ProgressReports title="Recent updates" {reports} {evidenceTitles} strategy project empty="No project updates have been reported.">

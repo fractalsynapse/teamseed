@@ -3,7 +3,7 @@ import type { KnowledgeImportPreview } from '../../../founding/src/template-impo
 import type { SetupEditing } from '../../../founding/src/model.ts';
 import { useBrowserOperation } from '../work/useBrowserOperation.ts';
 import { setupSignInPath } from './setup-controls.tsx';
-import { formatArchiveTime } from '../knowledge-xml/archive-time.ts';
+import { formatArchiveTime } from '@fractalsynapse/treeseed/ui/exports/archive-time';
 import './xml-setup.css';
 
 export type KnowledgeImportEndpoints = { stage: string; preview: string; commit: string; receipt: string };

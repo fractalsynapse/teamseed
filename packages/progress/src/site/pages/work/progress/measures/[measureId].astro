@@ -4,8 +4,8 @@ import { measureValue, targetText } from '../../../../../measure-target.ts';
 import ProgressLayout from '../../../../../../../ui/src/work/ProgressLayout.astro';
 import ObservationCard from '../../../../../../../ui/src/work/ObservationCard.astro';
 import MeasureChart from '../../../../../../../ui/src/work/MeasureChart.astro';
-import CollectionPager from '../../../../../../../ui/src/work/CollectionPager.astro';
-import '../../../../../../../ui/src/work/record-facts.css';
+import CollectionPager from '@fractalsynapse/treeseed/ui/workspace/CollectionPager.astro';
+import '@fractalsynapse/treeseed/ui/workspace/record-facts.css';
 import { sitePath } from '../../../../../../../ui/src/site/routes.ts';
 import { membershipDate, membershipDeadline, membershipShortDate } from '../../../../../../../ui/src/work/membership-labels.ts';
 import type { Measure } from '../../../../../measures.ts';
@@ -90,7 +90,7 @@ const evidenceTitles = Object.fromEntries(await Promise.all([...new Map(evidence
     </header>
     {page.items.length ? <ul class="progress-rows observation-history">{page.items.map((observation) =>
       <li><ObservationCard {observation} {strategyId} {canDraft} {evidenceTitles} editionNumber={strategies[observation.strategyVersionId]?.number} /></li>)}</ul> : <p>No observations have been reported.</p>}
-    <CollectionPager path={measure.path} filter={new URLSearchParams(observationId ? { observationId } : {})} {cursor} nextCursor={page.nextCursor} label="Observation pages" />
+    <CollectionPager storageKey="teamseed.page" path={measure.path} filter={new URLSearchParams(observationId ? { observationId } : {})} {cursor} nextCursor={page.nextCursor} label="Observation pages" />
   </section>
   </>}
   {(!pending || measure.measurementInstructions) && <section class="progress-panel" aria-labelledby="measurement-method">

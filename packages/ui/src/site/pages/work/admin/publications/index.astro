@@ -1,11 +1,11 @@
 ---
 import WorkspaceLayout from '../../../../../work/WorkspaceLayout.astro';
-import { PublicationSourceForm, WithdrawPublication } from '../../../../../work/PublicationControls.tsx';
-import PublicationRecords from '../../../../../work/PublicationRecords.astro';
+import { PublicationSourceForm, WithdrawPublication } from '@fractalsynapse/treeseed/ui/publication/PublicationControls';
+import PublicationRecords from '@fractalsynapse/treeseed/ui/publication/PublicationRecords.astro';
 import { membershipDeadline } from '../../../../../work/membership-labels.ts';
-import { publicationAddress, publicationWithdrawalTime } from '../../../../../work/publication-labels.ts';
-import { publicEditionLabel } from '../../../../../public/public-record-labels.ts';
-import ParticipationPriority from '../../../../../work/ParticipationPriority.astro';
+import { publicationAddress, publicationWithdrawalTime } from '@fractalsynapse/treeseed/ui/publication/labels';
+import { publicEditionLabel, publicTypes } from '../../../../../public/public-record-labels.ts';
+import ParticipationPriority from '@fractalsynapse/treeseed/ui/workspace/ActionCallout.astro';
 import '../../../../../work/book-actions.css';
 import '../../../../../work/publication-controls.css';
 import '../../../../../work/publication-admin.css';
@@ -90,13 +90,15 @@ const summary = withdrawing && selected ? [selected.edition.title, publicEdition
       <p>In force since <time datetime={priority.edition.effectiveAt}>{membershipDeadline(priority.edition.effectiveAt)}</time>.
         {priority.previousNumber !== null && ` The current public edition is v${priority.previousNumber}.`}</p>
     </ParticipationPriority>}
-  {choosing ? <PublicationSourceForm client:load {csrf} {choices} {pinned} {sourceKind} {root} {publicPaths}
+  {choosing ? <PublicationSourceForm client:load sourceTypes={[{ id: 'document', label: 'Document edition' }, { id: 'decision', label: 'Recorded decision' }]}
+    sourcePrompt="Select a document or decision" addressHelp="This follows /record/ on the public site."
+    publicViewHelp="Teamseed builds the visitor view from the approved source and public relationships." {csrf} {choices} {pinned} {sourceKind} {root} {publicPaths}
     nextPath={nextCursor ? `${root}?${new URLSearchParams({ source: sourceKind, sourceCursor: nextCursor })}` : undefined}
     endpoint={apiEndpoint('createPublicationPreview')} {previewLink} />
   : withdrawing && selected ? <WithdrawPublication client:load record={selected} {csrf} {root}
     endpoint={expandPath(apiEndpoint('withdrawEdition'), { publicationId: selected.id })}
     keepPath={`${root}?${new URLSearchParams({ record: selected.id })}`} {earlier} {official} {externalOrigin} />
-  : <PublicationRecords {records} {selected} {root} {manage} {canWithdraw} {cursor} {externalOrigin} nextCursor={publications.nextCursor}
+  : <PublicationRecords documentLabels={publicTypes} unnumberedLabel="Decision" {records} {selected} {root} {manage} {canWithdraw} {cursor} {externalOrigin} nextCursor={publications.nextCursor}
     showPreview={Boolean(selected || priority || manage)} />}
   </div>
   </div>

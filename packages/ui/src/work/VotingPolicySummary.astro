@@ -4,7 +4,7 @@ import type { ChamberLabel } from '../../../access/src/membership/chamber-labels
 import { chamberLabel } from './membership-labels.ts';
 import { approvalLabel, thresholdLabel } from './voting-labels.ts';
 import { AmendmentRuleSummary } from './AmendmentRuleFields.tsx';
-import './record-facts.css';
+import '@fractalsynapse/treeseed/ui/workspace/record-facts.css';
 
 interface Props { title: string; stateLabel: string; rules: VotingRules; exactPath?: string; amendmentPath?: string; sandboxPath?: string;
   inForce?: boolean; compact?: boolean; sandbox?: boolean; editorial?: boolean; chamberLabels?: ChamberLabel[]; reader?: boolean }

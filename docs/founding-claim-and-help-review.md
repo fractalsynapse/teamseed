@@ -1,6 +1,6 @@
 # Founding setup guidance and verified founder claim
 
-Proposed for review. [Exact contract patch](founding-claim-and-help-contract.patch) · [Current workflow](workflows.md#establish-the-cooperative-and-invite-members) · [Founding setup catalog](design-index.md#founding-setup)
+Proposed for review. [Exact contract patch](https://github.com/fractalsynapse/teamseed/blob/d4851136262158493afbd28531ffed755308b414/docs/founding-claim-and-help-contract.patch) · [Current workflow](workflows.md#establish-the-cooperative-and-invite-members) · [Founding setup catalog](design-index.md#founding-setup)
 
 ## Chamber admission at the end of setup
 

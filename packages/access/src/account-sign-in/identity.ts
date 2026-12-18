@@ -14,14 +14,7 @@ export function signInDetailsPath(editor?: ProtectedEditor, verificationFailed =
   return `${sitePath('account')}?${query}`;
 }
 
-export function authenticatedAt(authTime: unknown, now: Date) {
-  if (typeof authTime !== 'number' || !Number.isSafeInteger(authTime) || authTime <= 0 || authTime > Math.floor(now.getTime() / 1000)) return undefined;
-  return new Date(authTime * 1000);
-}
-
-export function hasRecentAuthentication(authTime: Date | null, now: Date) {
-  return authTime !== null && authTime <= now && now.getTime() - authTime.getTime() <= 15 * 60_000;
-}
+export { authenticatedAt, hasRecentAuthentication } from '@fractalsynapse/treeseed/identity/sign-in-changes';
 
 export async function ownAccountIdentity(storage: BrowserSessionStorage, db: Pick<Pool, 'query'>, actor: Principal, issuer: string, lock = false): Promise<AccountIdentity> {
   if (actor.kind !== 'human' || !actor.sessionIdentityId || !actor.sessionDigest) throw unavailableRecord();

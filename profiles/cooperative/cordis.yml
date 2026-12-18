@@ -3,6 +3,16 @@ bundles:
 patches:
   - id: publication-site
     disabled: true
+  - id: publishing-transfers
+    disabled: true
+  - id: publishing-accounts
+    disabled: true
+  - id: publishing-branding
+    disabled: true
+  - id: publishing-search
+    disabled: true
+  - id: publishing-notices
+    disabled: true
   - insert:
       - id: teamseed-draft-policy
         name: ../../packages/governance/src/draft-policy-plugin.ts

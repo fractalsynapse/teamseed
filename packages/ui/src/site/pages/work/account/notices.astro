@@ -1,18 +1,16 @@
 ---
 import WorkspaceLayout from '../../../../work/WorkspaceLayout.astro';
 import AccountNav from '../../../../work/AccountNav.astro';
-import CollectionPager from '../../../../work/CollectionPager.astro';
-import { RecordCommand } from '../../../../work/RecordCommand.tsx';
+import NoticeList from '@fractalsynapse/treeseed/ui/account/NoticeList.astro';
 import { membershipDeadline } from '../../../../work/membership-labels.ts';
 import { noticeLabels } from '../../../../work/notice-labels.ts';
-import '../../../../work/record-command.css';
+import '@fractalsynapse/treeseed/ui/workspace/record-command.css';
 import { csrfForRequest } from '../../../../../../access/src/browser-sessions.ts';
 import { sitePath } from '../../../routes.ts';
 import { expandPath } from '@fractalsynapse/treeseed/web/paths';
 import type { listNotices } from '../../../../../../workspace/src/notices.ts';
 import { apiEndpoint, fetchOperation } from '../../../api-client.ts';
 import { workspaceEntry } from '../../../workspace-entry.ts';
-import '../../../../work/page-styles/account-notices-page.css';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const entry = await workspaceEntry(Astro.request, Astro.url);
@@ -48,25 +46,12 @@ for (;;) {
 <WorkspaceLayout mainClass="account-notices-page" title="Notices" displayName={account.displayName} capabilities={account.capabilities}>
   <header class="notices-heading"><h1>Notices</h1><a class="secondary-action editorial-button" href={`${sitePath('account')}#notice-preferences`}>Notice preferences</a></header>
   <AccountNav agents={account.capabilities.includes('agents:manage')} />
-  <section class="notice-panel" aria-label="Notice list">
-    <nav class="notice-views" aria-label="Notices filters">
-      <a href={path} aria-current={!unread ? 'page' : undefined}>All notices</a>
-      <a href={`${path}?view=unread`} aria-current={unread ? 'page' : undefined}>Unread</a>
-    </nav>
-    {!page ? <p role="status">Notices are temporarily unavailable.</p> : items.length ? <ul>{items.map((item) => <li class:list={{ unread: !item.readAt }}>
-      <div class="notice-copy"><p>{noticeLabels[item.topic]} · <time datetime={item.createdAt}>{noticeTime(item.createdAt, Boolean(item.agentDraft))}</time></p>
-        <a class="notice-title" href={item.path}>{item.title}{item.candidateNumber && ` · Candidate v${item.candidateNumber}`}</a>
-        {item.agentDraft && <p class="notice-attribution">{`Drafted by ${item.agentDraft.agentLabel ?? item.agentDraft.agentId} · Sponsored by ${item.agentDraft.sponsorId === account.participantId ? 'you' : item.agentDraft.sponsorLabel ?? item.agentDraft.sponsorId}`}</p>}
-      </div>
-      {!item.readAt && <div class="notice-actions"><span>Unread</span>
-        <RecordCommand client:load endpoint={expandPath(apiEndpoint('markNoticeRead'), { noticeId: item.id })} {csrf}
-          actions={[{ label: 'Mark read', accessibleLabel: `Mark read: ${item.title}` }]} />
-      </div>}
-    </li>)}</ul> : <div class="notice-empty">
-      <h2>{unread ? 'No unread notices' : 'No notices yet'}</h2>
-      <p>New updates will appear here.</p>
-      {unread && <a href={path}>View all notices <span aria-hidden="true">→</span></a>}
-    </div>}
-    {page && <CollectionPager {path} {filter} {cursor} nextCursor={page.nextCursor} label="Notice pages" />}
-  </section>
+  <NoticeList {unread} {path} {filter} {cursor} {csrf} available={Boolean(page)} nextCursor={page?.nextCursor ?? null} storageKey="teamseed.page"
+    items={items.map(item => ({
+      id: item.id, path: item.path, title: item.title + (item.candidateNumber ? ` · Candidate v${item.candidateNumber}` : ''),
+      createdAt: item.createdAt, readAt: item.readAt, topicLabel: noticeLabels[item.topic],
+      timeLabel: noticeTime(item.createdAt, Boolean(item.agentDraft)),
+      action: expandPath(apiEndpoint('markNoticeRead'), { noticeId: item.id }), actionLabel: item.title,
+      attribution: item.agentDraft && `Drafted by ${item.agentDraft.agentLabel ?? item.agentDraft.agentId} · Sponsored by ${item.agentDraft.sponsorId === account.participantId ? 'you' : item.agentDraft.sponsorLabel ?? item.agentDraft.sponsorId}`,
+    }))} />
 </WorkspaceLayout>

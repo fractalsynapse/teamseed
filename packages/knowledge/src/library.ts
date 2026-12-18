@@ -1,3 +1,4 @@
+import { keysetPage, matchesQuery, titlePositionOrder } from '@fractalsynapse/treeseed/knowledge/query';
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import type { Pool } from 'pg';
 import type { Principal } from '../../access/src/principal.ts';
@@ -11,12 +12,9 @@ import { authoredParent, projectBook, projectEditionSummary } from './projection
 export type BookQuery = { q?: string; types?: DocumentType[]; edition?: 'effective' | 'draft' | 'historical' | 'any';
   teamId?: string; objectiveId?: string; goalId?: string; cursor?: string; limit?: number };
 
-const ordered = (left: PagePosition, right: PagePosition) => left.title.localeCompare(right.title, 'en') || left.id.localeCompare(right.id, 'en');
-
 function editionMatches(snapshot: BookSnapshot, book: Book, edition: Edition, query: BookQuery, current: boolean) {
-  const search = query.q?.toLocaleLowerCase('en');
   const { title, summary, bodyMarkdown } = edition.content;
-  if (search && !`${title}\n${summary}\n${bodyMarkdown}`.toLocaleLowerCase('en').includes(search)) return false;
+  if (!matchesQuery(query.q, `${title}\n${summary}\n${bodyMarkdown}`, 'en')) return false;
 
   const pin = authoredParent(edition);
   const parent = pin ? snapshot.books.get(pin.id) : undefined;
@@ -68,10 +66,7 @@ export async function pageResults<T extends PagePosition>(pool: Pool, principal:
   ]);
   const cursor = listCursor(workspace.signing_key, scope);
   const after = query.cursor ? cursor.decode(query.cursor) : undefined;
-  const orderedBooks = books.sort(ordered).filter((item) => !after || ordered(item, after) > 0);
-  const items = orderedBooks.slice(0, limit);
-  const last = items.at(-1);
-  return { items, nextCursor: last && orderedBooks.length > limit ? cursor.encode({ id: last.id, title: last.title }) : null };
+  return keysetPage(books, { position: ({ id, title }) => ({ id, title }), compare: titlePositionOrder, limit, after, encode: cursor.encode });
 }
 
 export async function pageBooks(publishing: Pick<PublishingDataAccess, 'versions'>, pool: Pool, principal: Principal, query: BookQuery, now: Date) {

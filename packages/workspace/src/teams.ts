@@ -1,3 +1,4 @@
+import { visibleGroups } from '@fractalsynapse/treeseed/workspace/directory';
 import { sitePath } from '../../ui/src/site/routes.ts';
 import type { Principal } from '../../access/src/principal.ts';
 import type { Pool } from 'pg';
@@ -10,7 +11,7 @@ const teams = [
 ];
 
 export function availableTeams(principal: Principal) {
-  return teams.filter(({ id }) => principal.teamIds.includes(id)).map((team) => ({ ...team, path: sitePath('team', { teamId: team.id }) }));
+  return visibleGroups(teams, principal.teamIds).map((team) => ({ ...team, path: sitePath('team', { teamId: team.id }) }));
 }
 
 export function getTeam(principal: Principal, teamId: string) {

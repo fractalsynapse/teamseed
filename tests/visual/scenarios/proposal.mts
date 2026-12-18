@@ -3,7 +3,7 @@ import { chromium, expect } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
 import { paintWorkspaceAtReferenceWidths, verify } from './screen.mts';
 import { session, ballotFixture, openBallotFor, proposalFixture, submitCandidate } from './governance-fixture.mts';
-import { referenceClose } from './governance-overview-fixture.mts';
+import { referenceBallotOpen, referenceClose } from './governance-overview-fixture.mts';
 import { proposalArgumentModerationStates } from './proposal-argument-moderation-states.mts';
 import { openDiscussionReplies, proposalDiscussionStates } from './proposal-discussion-states.mts';
 import { proposalThreadModerationStates } from './proposal-thread-moderation-states.mts';
@@ -12,6 +12,7 @@ import { proposalDiscussionPath } from '../../../packages/ui/src/site/routes.ts'
 import { sandboxMcpClient, sponsoredToken } from '../../acceptance/live-clients.ts';
 import { renderBookMarkdown } from '../../../packages/knowledge/src/reader-markdown.ts';
 import { withProfileNames } from '../profile-names.ts';
+import { withReferenceTime } from '../reference-time.mts';
 import { clearUnreadFixture, showThreeUnread } from '../notice-count-fixture.mts';
 import { sql } from '../db.mts';
 import { withSupplierObserver } from './supplier-observer-fixture.mts';
@@ -53,7 +54,7 @@ try {
     const record=await proposalFixture(author,operator,{title,rationale,summary,bodyMarkdown:approvedStrategyWording,
       measureTargetChanges:[{measureId:'measure_supplier_review_duration',target:'10',comparison:'at_most'}]});
     expect(record.version.number).toBe(4);
-    let ballot=await openBallotFor(operator,documentId);
+    let ballot=await withReferenceTime(referenceBallotOpen, () => openBallotFor(operator,documentId));
     const params={proposalId:record.proposal.id};
     const post=(person,position,title,bodyMarkdown,anchor)=>person.write('postArgument',{
       candidateVersionId:record.version.id,position,title,bodyMarkdown,evidence:[],anchor,
@@ -110,9 +111,10 @@ try {
         SELECT u.argument_revision_id||'_voting',u.participant_id FROM proposal_argument_upvotes u
         JOIN proposal_argument_revisions r ON r.id=u.argument_revision_id JOIN proposal_arguments a ON a.id=r.argument_id WHERE a.proposal_id='${record.proposal.id}';
         COMMIT;`);
-      ballot=await ballotFixture(operator,{proposal,version:record.version},Date.parse(referenceClose)>Date.now()+60_000 ? referenceClose : 3600);
+      ballot=await withReferenceTime(referenceBallotOpen,
+        () => ballotFixture(operator,{proposal,version:record.version},referenceClose,referenceBallotOpen));
     }
-    const pinned=await operator.read('getProposal',{proposalId:ballot.proposalId});
+    const pinned=await withReferenceTime(referenceBallotOpen, () => operator.read('getProposal',{proposalId:ballot.proposalId}));
     const voting={ballot,proposal:pinned.proposal,version:pinned.comparison.candidateVersion};
     const staged=await supplier.read('listArguments',params,new URLSearchParams({candidateVersionId:record.version.id, position:'oppose', limit:'1'}));
     expect(staged.positionCounts).toEqual({support:4,oppose:3});
@@ -482,9 +484,9 @@ try{
   }
   const cases=stage[phase]().map((item)=>item.path.includes('argumentId=')
     ? {...item,viewportCapture:true} : item);
-  await withProfileNames(profiles,()=>verify({
+  await withReferenceTime(referenceBallotOpen, () => withProfileNames(profiles,()=>verify({
     slug:'proposal',variant:variant+'-'+phase,cases,desktopChromium:true,partialRaster:false,desktop:[1440,5000],mobileHeight:5000,
-  }));
+  })));
 }finally{
   if (phase==='moderation') sql("DELETE FROM memberships WHERE id='mem_proposal_visual_moderator'");
   clearUnreadFixture();

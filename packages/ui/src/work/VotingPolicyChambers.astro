@@ -5,9 +5,9 @@ import { chamberLabel } from './membership-labels.ts';
 import { thresholdLabel } from './voting-labels.ts';
 import { approvalCountOptions } from '../founding/voting-copy.ts';
 import DisclosureRow from '../DisclosureRow.astro';
-import './record-facts.css';
+import '@fractalsynapse/treeseed/ui/workspace/record-facts.css';
 import './chamber-settings.css';
-import './organization-settings.css';
+import '@fractalsynapse/treeseed/ui/workspace/organization-settings.css';
 
 interface Props { rules: VotingRules; chamberLabels?: ChamberLabel[]; heading?: string; reader?: boolean }
 const { rules, chamberLabels, heading = 'Chambers in this edition', reader } = Astro.props;

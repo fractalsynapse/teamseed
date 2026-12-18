@@ -1,4 +1,4 @@
-@import './organization-settings.css';
+@import '@fractalsynapse/treeseed/ui/workspace/organization-settings.css';
 @import './chamber-settings.css';
 
 .focused-policy-form { display: block; }

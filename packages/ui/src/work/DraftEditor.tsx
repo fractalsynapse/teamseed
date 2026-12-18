@@ -8,14 +8,14 @@ import { bookSections, compareSections, joinBookSections, type BookSection } fro
 import { DraftVotingSandbox, PolicyAmendmentHeading, useVotingRuleMethod, VotingRuleFields } from './VotingRuleFields.tsx';
 import { DraftRelatedRecords } from './DraftRelatedRecords.tsx';
 import { compareDraftMeasures, DraftChangeOutline, DraftTargetChanges } from './DraftChangeOutline.tsx';
-import { CopyText } from './CopyCitation.tsx';
+import { CopyText } from '@fractalsynapse/treeseed/ui/reader/CopyCitation';
 import { SectionChangeCount, SectionDiff } from './SectionDiff.tsx';
 import { DraftReplacementComparison } from './DraftReplacementComparison.tsx';
 import { membershipDate } from './membership-labels.ts';
-import { LinkedSectionEditor } from './LinkedSectionEditor.tsx';
+import { LinkedSectionEditor } from '@fractalsynapse/treeseed/ui/authoring/LinkedSectionEditor';
 import { draftOgsmParent, DraftOgsmChanges, type ParentOption } from './OgsmChanges.tsx';
 import { DraftTargetField } from './DraftTargetField.tsx';
-import { StaleRevision } from './StaleRevision.tsx';
+import { StaleRevision } from '@fractalsynapse/treeseed/ui/authoring/StaleRevision';
 type MeasureOption = { id: string; title: string; unit: string; path: string };
 type Props = {
   current?: BookEdition;

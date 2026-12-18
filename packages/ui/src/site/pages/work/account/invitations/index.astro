@@ -1,9 +1,9 @@
 ---
 import WorkspaceLayout from '../../../../../work/WorkspaceLayout.astro';
 import AccountNav from '../../../../../work/AccountNav.astro';
-import CollectionPager from '../../../../../work/CollectionPager.astro';
-import RecordRows from '../../../../../work/RecordRows.astro';
-import '../../../../../work/workspace-heading.css';
+import CollectionPager from '@fractalsynapse/treeseed/ui/workspace/CollectionPager.astro';
+import RecordRows from '@fractalsynapse/treeseed/ui/workspace/RecordRows.astro';
+import '@fractalsynapse/treeseed/ui/workspace/workspace-heading.css';
 import { chamberLabel, membershipDate } from '../../../../../work/membership-labels.ts';
 import { sitePath } from '../../../../routes.ts';
 import type { listInvitations } from '../../../../../../../access/src/membership/invitations.ts';
@@ -52,5 +52,5 @@ const items = page.items.map(({ class: chamber, chamberName, expiresAt, organiza
       <AccountNav agents={account.capabilities.includes('agents:manage')} {limited} admission={limited} membershipSelected /></>}
   <div class:list={{ 'invitation-directory': generic }}><RecordRows heading="Your invitations"
     empty="You have no invitations. An invitation sent to this account will appear here." {items} layout={generic ? 'directory' : undefined} /></div>
-  <CollectionPager path={sitePath('invitations')} filter={new URLSearchParams()} {cursor} nextCursor={page.nextCursor} label="Invitation pages" />
+  <CollectionPager storageKey="teamseed.page" path={sitePath('invitations')} filter={new URLSearchParams()} {cursor} nextCursor={page.nextCursor} label="Invitation pages" />
 </WorkspaceLayout>

@@ -1,7 +1,7 @@
 ---
 import WorkspaceLayout from '../../../work/WorkspaceLayout.astro';
-import RecordRows from '../../../work/RecordRows.astro';
-import CollectionPager from '../../../work/CollectionPager.astro';
+import RecordRows from '@fractalsynapse/treeseed/ui/workspace/RecordRows.astro';
+import CollectionPager from '@fractalsynapse/treeseed/ui/workspace/CollectionPager.astro';
 import { sitePath } from '../../routes.ts';
 import { membershipDate } from '../../../work/membership-labels.ts';
 import type { SearchHit, searchWorkspace } from '../../../../../workspace/src/search.ts';
@@ -81,6 +81,6 @@ const groups = Object.entries(recordKinds).map(([kind, heading]) => ({
       : <section class="message" role="status"><h2>No {selectedKind?.toLowerCase() ?? 'results'} match this search</h2>
         {selectedKind && <a href={broaden}>Search all record types <span aria-hidden="true">→</span></a>}</section>)
       : <section class="message" role="status"><h2>Search unavailable</h2><p>Check the search filters or start a new search.</p><a href={path}>Clear search filters</a></section>)}
-    {started && results && <CollectionPager {path} filter={first} cursor={filters.get('cursor')} nextCursor={results.nextCursor} label="Search pages" />}
+    {started && results && <CollectionPager storageKey="teamseed.page" {path} filter={first} cursor={filters.get('cursor')} nextCursor={results.nextCursor} label="Search pages" />}
   </div>
 </WorkspaceLayout>

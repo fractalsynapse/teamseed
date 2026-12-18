@@ -1,6 +1,6 @@
 # Remaining mockup parity review
 
-The table maps the [original patch](mockup-parity-contract.patch) to the remaining gaps by page. Apply the [supplemental patch](mockup-parity-supplement.patch) after the original to review the proposed additions. Both are based on locked revision `3211b92ba9f627a504d55e4cc161207950ffa426`. The drafts record the scope reviewed before implementation. See the [current contract lock](contract-lock.json) and the [page catalog](design-index.md#page-catalog) for the current baseline.
+The table maps the [original patch](https://github.com/fractalsynapse/teamseed/blob/d4851136262158493afbd28531ffed755308b414/docs/mockup-parity-contract.patch) to the remaining gaps by page. Apply the [supplemental patch](https://github.com/fractalsynapse/teamseed/blob/d4851136262158493afbd28531ffed755308b414/docs/mockup-parity-supplement.patch) after the original to review the proposed additions. Both are based on locked revision `3211b92ba9f627a504d55e4cc161207950ffa426`. The drafts record the scope reviewed before implementation. See the [current contract lock](contract-lock.json) and the [page catalog](design-index.md#page-catalog) for the current baseline.
 
 ## What the patches cover
 

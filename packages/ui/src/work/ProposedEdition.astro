@@ -1,6 +1,6 @@
 ---
 import type { BookEdition } from '../../../knowledge/src/projection.ts';
-import ParticipationPriority from './ParticipationPriority.astro';
+import ParticipationPriority from '@fractalsynapse/treeseed/ui/workspace/ActionCallout.astro';
 
 interface Props { candidate: Pick<BookEdition, 'number' | 'path'>; effectiveNumber: number; openProposal?: string; history?: boolean }
 const { candidate, effectiveNumber, openProposal, history = false } = Astro.props;

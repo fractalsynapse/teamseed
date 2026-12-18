@@ -1,9 +1,9 @@
 ---
-import { NamedPicker } from '../work/NamedPicker.tsx';
+import { NamedPicker } from '@fractalsynapse/treeseed/ui/workspace/NamedPicker';
 import { apiEndpoint } from './api-client.ts';
 import ProgressLayout from '../work/ProgressLayout.astro';
 import MeasureRows from '../work/MeasureRows.astro';
-import CollectionPager from '../work/CollectionPager.astro';
+import CollectionPager from '@fractalsynapse/treeseed/ui/workspace/CollectionPager.astro';
 import '../work/governance-directory.css';
 import { measureDisplayPriority } from '../work/measure-labels.ts';
 import { sitePath } from './routes.ts';
@@ -45,6 +45,6 @@ const items = section === 'progress' ? prioritized
       {section === 'progress' && <a class="browse-measures" href={sitePath('measures')}>Browse measures <span aria-hidden="true">→</span></a>}
     </header>
     <MeasureRows {items} />
-    <CollectionPager {path} {filter} {cursor} nextCursor={page.nextCursor} label="Measures pages" />
+    <CollectionPager storageKey="teamseed.page" {path} {filter} {cursor} nextCursor={page.nextCursor} label="Measures pages" />
   </section>
 </ProgressLayout>}

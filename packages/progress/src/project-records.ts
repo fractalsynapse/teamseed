@@ -1,3 +1,5 @@
+import { projectRecords, type ProjectRow, type ProjectState } from '@fractalsynapse/treeseed/workspace/projects';
+export type { ProjectRow, ProjectState } from '@fractalsynapse/treeseed/workspace/projects';
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import { scopedCapability } from '../../access/src/authority.ts';
 import { selectRecordAuthority } from '../../access/src/agent-grants.ts';
@@ -8,12 +10,7 @@ import { unavailableRecord } from '../../runtime/src/problem.ts';
 import { availableTeams } from '../../workspace/src/teams.ts';
 import { hasProgressAccess, progressBooks } from './records.ts';
 
-export type ProjectState = 'active' | 'archived';
 export type LinkState = 'linked' | 'unlinked';
-export type ProjectRow = {
-  id: string; title: string; summary: string; overview_markdown: string | null; tracker_url: string;
-  team_id: string | null; state: ProjectState; revision: number;
-};
 export type LinkRow = { strategy_id: string; project_id: string; contribution: string; state: LinkState; revision: number };
 type ReadRow = ProjectRow & { link: LinkRow | null; link_added_at: string | null; last_report_at: Date | null; can_report: boolean };
 export type ProjectOrder = PageInput & { order?: 'title' | 'link_added' };
@@ -92,8 +89,7 @@ export async function requireReadableProject(publishing: Pick<PublishingDataAcce
 }
 
 export async function lockProject(db: Executor, actor: Principal, id: string) {
-  const { rows: [row] } = await db.query<ProjectRow>(
-    'SELECT * FROM progress_projects WHERE workspace_id = $1 AND id = $2 FOR UPDATE', [actor.workspaceId, id]);
+  const row = await projectRecords.lock(db, actor.workspaceId, id);
   if (!row) throw unavailableRecord();
   return row;
 }

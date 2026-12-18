@@ -1,6 +1,6 @@
 # Final chamber admissions step
 
-Approved in contract revision `e2d242272d37d494905169c33b2ab0f9bdc866b4`. [Exact contract patch](founding-chamber-admissions-contract.patch) · [Founding setup catalog](design-index.md#founding-setup) · [Chamber settings catalog](design-index.md#admin-chamber)
+Approved in contract revision `e2d242272d37d494905169c33b2ab0f9bdc866b4`. [Exact contract patch](https://github.com/fractalsynapse/teamseed/blob/d4851136262158493afbd28531ffed755308b414/docs/founding-chamber-admissions-contract.patch) · [Founding setup catalog](design-index.md#founding-setup) · [Chamber settings catalog](design-index.md#admin-chamber)
 
 ## Founding workflow
 

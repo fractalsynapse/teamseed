@@ -133,7 +133,7 @@ The **public site** explains Fractal Synapse and serves authorized public editio
 | Membership or identity administrator | Authorized administration queue | Resolve admission, role, identity, representative, or integration changes |
 | Human sponsor and AI agent | Agent grant or scoped request | Export authoritative context, draft a proposal, or record an authorized observation |
 
-The guides and screenshots cover proposed flows. Early increments start with a sandbox and linked documents. Later increments add binding ballots, production publication, progress, and identity integration as their rules are approved. [Delivery order](teamseed/README.md#delivery-after-design-approval)
+The guides and screenshots cover proposed flows. Early increments start with a sandbox and linked documents. Later increments add binding ballots, production publication, progress, and identity integration as their rules are approved. [Delivery and verification](architecture.md#development-and-review-sequence)
 
 ### Shared rules for every journey
 
@@ -142,7 +142,7 @@ The guides and screenshots cover proposed flows. Early increments start with a s
 - **Keep the decision and its evidence together.** A member can read a diff, arguments, or the voting rule without losing the selected candidate or leaving the task. An authorized editor or publisher can review the exact output and commit from that review.
 - **Preserve interrupted work.** Recover safe text and the intended target when a session expires or a request fails. If a write may already have succeeded, read its receipt or operation status before retrying. Retry the same intent with the same request key.
 - **Make completion visible.** A draft reference, confirmed receipt, recorded decision, effective date, public permalink, or observation proves the corresponding outcome. Show waiting states and next steps in the same place.
-- **Keep access scoped.** Filter search, previews, links, notices, and agent reads by the same authorization rules. For a hidden record, keep the return path safe and the message generic. [Interface contract](teamseed/interface-contract.md)
+- **Keep access scoped.** Filter search, previews, links, notices, and agent reads by the same authorization rules. For a hidden record, keep the return path safe and the message generic. [OpenAPI authorization rules](openapi.yaml)
 
 ## 1. Discover Teamseed and get access
 
@@ -350,7 +350,7 @@ After the investor conversation, an authorized operator issues an investor invit
 
 ### Configure an identity connection or amend the voting policy
 
-An identity administrator starts from the named provider, reviews verified inputs, and checks a test sign-in before offering the provider broadly. The connection shows its scope and current state. To change the voting rules for the organization, a policy maintainer opens **Administration → Voting policy** and chooses **Draft an amendment**. They can test the draft with sample votes and send it for deliberation and a member vote. The amendment ballot uses the version already in force when it is scheduled or opened. Once the amended edition takes effect, it governs new ballots. Existing ballots and their decisions keep citing their pinned version. **Done when** the owner can verify the identity provider or cooperative voting policy in force. [Policy mockups](mockups/README.md#voting-policy) · [Identity and policy decisions](teamseed/README.md#decisions-for-review)
+An identity administrator starts from the named provider, reviews verified inputs, and checks a test sign-in before offering the provider broadly. The connection shows its scope and current state. To change the voting rules for the organization, a policy maintainer opens **Administration → Voting policy** and chooses **Draft an amendment**. They can test the draft with sample votes and send it for deliberation and a member vote. The amendment ballot uses the version already in force when it is scheduled or opened. Once the amended edition takes effect, it governs new ballots. Existing ballots and their decisions keep citing their pinned version. **Done when** the owner can verify the identity provider or cooperative voting policy in force. [Policy mockups](mockups/README.md#voting-policy) · [Identity administration](design-index.md#admin-identity) · [Policies](design-index.md#admin-policies)
 
 On the Riverbend editor, select an included chamber under **Chamber to edit**, or choose a new eligible chamber under **Add active chamber**. Check the resulting shares or required chambers alongside the edit. Use **Voting settings** for cooperative-wide rules, **Selected chamber settings** for rules within a chamber, and **Review handoff** to explain and send the saved candidate. The exact governing edition is linked above the editor. [Riverbend editor states](design-index.md#document-revision)
 
@@ -368,7 +368,7 @@ Put open tasks, saved context, and appropriate direct links in Work home and any
 
 A sponsor creates a grant for the named agent, the required operations and records, and an expiry. Copy the brief into the connected client. The agent returns the relevant exact citation, candidate review link, or observation reference. The sponsor opens the saved candidate, checks the diff and provenance, and explicitly sends it for review. The reviewer opens that same candidate from a proposal notice or the review queue, then requests changes or opens deliberation. [Agent handoff mockups](mockups/README.md#round-17--agent-handoff)
 
-If the link names an earlier candidate, identify it and offer a separate link to the one currently under review. Apply record access after sign-in and on each open. If a write’s reply was interrupted, check the saved result before retrying the same intent with the original idempotency key. A grant that expires or is revoked ends future access under that grant. People with record access can still review saved work and verify its attribution. **Done when** the sponsor can verify who prepared the exact result, which records and versions it used, and who took the next governance action. [MCP command language](teamseed/interface-contract.md#mcp-command-language)
+If the link names an earlier candidate, identify it and offer a separate link to the one currently under review. Apply record access after sign-in and on each open. If a write’s reply was interrupted, check the saved result before retrying the same intent with the original idempotency key. A grant that expires or is revoked ends future access under that grant. People with record access can still review saved work and verify its attribution. **Done when** the sponsor can verify who prepared the exact result, which records and versions it used, and who took the next governance action. [MCP catalog](mcp.yaml)
 
 ## Interaction targets
 

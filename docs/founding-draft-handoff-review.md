@@ -2,7 +2,7 @@
 
 For repeated revisions of a full-size book, see [the Fractal Synapse bylaws walkthrough and mockups](founding-long-bylaws-review.md). The exact patch below includes private draft history, section-level review, and ratification pinned to both current drafts.
 
-The verified founder can ask a named agent for draft bylaws, an initial voting policy, or both. The handoff starts inside **Founding documents** once the organization and chambers are saved. Suggestions stay separate from the saved draft through review. [Approved patch](founding-draft-handoff-contract.patch) · [Founding workflow](workflows.md#establish-the-cooperative-and-invite-members) · [Design catalog](design-index.md#founding-setup)
+The verified founder can ask a named agent for draft bylaws, an initial voting policy, or both. The handoff starts inside **Founding documents** once the organization and chambers are saved. Suggestions stay separate from the saved draft through review. [Approved patch](https://github.com/fractalsynapse/teamseed/blob/d4851136262158493afbd28531ffed755308b414/docs/founding-draft-handoff-contract.patch) · [Founding workflow](workflows.md#establish-the-cooperative-and-invite-members) · [Design catalog](design-index.md#founding-setup)
 
 ## Founder and agent workflow
 

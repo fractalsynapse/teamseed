@@ -1,3 +1,4 @@
+import { keysetPage, matchesQuery } from '@fractalsynapse/treeseed/knowledge/query';
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import { livePublicEditions, resolvePublicEdition } from '@fractalsynapse/treeseed/publishing/reader';
 import type { Pool } from 'pg';
@@ -48,7 +49,7 @@ export async function listPublicRecords(publishing: Pick<PublishingDataAccess, '
   }
   const publicBooks = books.filter((book) => (!type || type === book.documentType) && (!kind || kind === book.kind)
     && matchesObjective(book) && (!goalSlug || book.slug === goalSlug || book.ogsm?.parent?.slug === goalSlug)
-    && (!q || `${book.title} ${book.summary}`.toLowerCase().includes(String(q).toLowerCase())));
+    && matchesQuery(q ? String(q) : undefined, `${book.title} ${book.summary}`));
 
   const limit = Number(query.limit ?? 30);
   const cursor = listCursor<{ slug: string; shelf?: number }>(key, JSON.stringify(['public', workspace, objectiveSlug, goalSlug, q, type, kind, limit]));
@@ -61,15 +62,10 @@ export async function listPublicRecords(publishing: Pick<PublishingDataAccess, '
   };
   const compare = (left: ReturnType<typeof position>, right: ReturnType<typeof position>) =>
     (left.shelf ?? 0) - (right.shelf ?? 0) || left.slug.localeCompare(right.slug);
-  const page = publicBooks.map((book) => ({ book, position: position(book) }))
-    .sort((left, right) => compare(left.position, right.position)).filter((row) => !after || compare(row.position, after) > 0)
-    .slice(0, limit + 1);
-  const entries = page.slice(0, limit);
-  const items = entries.map(({ book: { links: _links, bodyMarkdown: _text, successCriterion: _criterion, ogsm, ...card } }) =>
+  const page = keysetPage(publicBooks, { position, compare, limit, after, encode: cursor.encode });
+  const items = page.items.map(({ links: _links, bodyMarkdown: _text, successCriterion: _criterion, ogsm, ...card }) =>
     ({ ...card, ...(ogsm?.parent ? { ogsmParent: ogsm.parent } : {}) }));
-  const last = entries.at(-1);
-  const nextCursor = last && page.length > limit ? cursor.encode(last.position) : null;
-  return { items, nextCursor };
+  return { items, nextCursor: page.nextCursor };
 }
 
 export type PublicBooks = Awaited<ReturnType<typeof listPublicRecords>>;

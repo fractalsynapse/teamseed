@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { formatArchiveTime } from '../knowledge-xml/archive-time.ts';
+import { formatArchiveTime } from '@fractalsynapse/treeseed/ui/exports/archive-time';
 import { useBrowserOperation } from './useBrowserOperation.ts';
 import type { TemplateInput } from '../../../knowledge/src/xml/template-graph.ts';
 

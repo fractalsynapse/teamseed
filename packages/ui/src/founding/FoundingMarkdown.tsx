@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { diffWordsWithSpace, type Change } from 'diff';
-import { MarkdownEditor } from '../MarkdownEditor.tsx';
+import { MarkdownEditor } from '@fractalsynapse/treeseed/ui/authoring/MarkdownEditor';
 import { WordingPair } from './DraftReader.tsx';
 
 const openIcon = 'M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5';

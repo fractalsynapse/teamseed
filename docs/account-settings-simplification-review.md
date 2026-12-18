@@ -24,7 +24,7 @@ Place an advisory meter below **New password**, ahead of **Confirm new password*
 
 ## Exact contract patch
 
-The proposed revision is `0.26.0-draft`, based on `ec3f2ae32d8a24db01007908bd0fc8ad1fb1f0a3`. It keeps the Account route, uses the existing bundled sign-in and identity return paths for verification, and adds two browser-only operations. [Exact three-file patch](account-settings-simplification.patch) · [Current lock](contract-lock.json)
+The proposed revision is `0.26.0-draft`, based on `ec3f2ae32d8a24db01007908bd0fc8ad1fb1f0a3`. It keeps the Account route, uses the existing bundled sign-in and identity return paths for verification, and adds two browser-only operations. [Exact three-file patch](https://github.com/fractalsynapse/teamseed/blob/d4851136262158493afbd28531ffed755308b414/docs/account-settings-simplification.patch) · [Current lock](contract-lock.json)
 
 | HTTP operation | Proposed behavior |
 | --- | --- |

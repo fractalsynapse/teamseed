@@ -1,5 +1,5 @@
 version: 1
-digest: 8e78f35a158aedae734250f0920ff0a8895c942f4a38dc548035c1b0ce14f497
+digest: 051a5fb12a06bf494a2c45125f8c38843bec287ddfce34d93fd9fd9398d15fd3
 name: cooperative
 plugins:
   - publishing-database
@@ -13,6 +13,8 @@ plugins:
   - api-gateway
   - mcp-gateway
   - identity-accounts
+  - workspace-schema
+  - identity-schema
   - teamseed-governance-pages
   - teamseed-ui-pages
   - teamseed-publication-pages
@@ -22,9 +24,10 @@ plugins:
   - teamseed-founding-pages
   - publishing-data-access
   - working-groups
-  - publishing-identity
   - application-runtime
+  - oidc-handoffs
   - publishing-books
+  - publishing-identity
   - teamseed-draft-policy
   - publishing-collections
   - teamseed-installation
@@ -751,5 +754,11 @@ commands:
 migrations:
   - id: publishing-database/001_publishing_core.sql
     checksum: bfcca392537d1b5c209dc23806ef0234db4739f4a97089c871304b2cdaa4a43b
+  - id: workspace-schema/007_shared_workspace.sql
+    checksum: 3902f51a1fb2d807cb0ae9b22536e43e56816b0bfb8de66917d41c8c8efd8ae3
+  - id: identity-schema/008_shared_identity.sql
+    checksum: 28164c326ef37d553d5ef08f40f0306d980650244ab3c15087aa431085ab55f3
+  - id: oidc-handoffs/009_oidc_handoffs.sql
+    checksum: 2aa07b01b39923b7b7e4fdef34dc1718b4e34f66d54f582e47f00042f5566189
   - id: teamseed-installation/001_teamseed_governance.sql
-    checksum: c2566d8374f7e42b8b4f3a883c0417c6aa8858191d4a95126ff5e894455a957d
+    checksum: 24f3f8cd4e1021e26897b9e9ce88b6a47af09ddd68dcd0eae0c00aed81f34595

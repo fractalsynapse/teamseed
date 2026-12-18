@@ -1,6 +1,6 @@
 ---
 import { ProjectLinkForm } from '../work/ProjectLinkForm.tsx';
-import CollectionPager from '../work/CollectionPager.astro';
+import CollectionPager from '@fractalsynapse/treeseed/ui/workspace/CollectionPager.astro';
 import ProgressReports from '../work/ProgressReports.astro';
 import { membershipShortDate } from '../work/membership-labels.ts';
 import { csrfForRequest } from '../../../access/src/browser-sessions.ts';
@@ -78,7 +78,7 @@ const evidenceTitles = reports && { ...measureTitles, ...await loadReportEvidenc
         href={strategyProjectPath(documentId, { action: 'manage', projectId: project.id })} aria-label={`Manage link for ${project.title}`}>Manage link</a>}
     </li>)}
   </ul> : <p class="project-empty">No projects are linked to this strategy.</p>}
-  {page && <CollectionPager path={sitePath('strategy-progress', { documentId })} filter={filters} {cursor}
+  {page && <CollectionPager storageKey="teamseed.page" path={sitePath('strategy-progress', { documentId })} filter={filters} {cursor}
     cursorParam="projectsCursor" nextCursor={page.nextCursor} label="Linked project pages" />}
 </section>}
 {reports && <ProgressReports title="Latest project update" {reports} {evidenceTitles} strategy project paging={false}>

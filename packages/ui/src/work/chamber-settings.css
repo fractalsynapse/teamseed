@@ -1,4 +1,4 @@
-@import './workspace-heading.css';
+@import '@fractalsynapse/treeseed/ui/workspace/workspace-heading.css';
 .chamber-config-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .chamber-settings:has(.organization-banner) { margin-top: 20px; }
 .chamber-settings .organization-panels { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }

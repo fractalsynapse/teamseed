@@ -1,6 +1,6 @@
 # Branding visual parity follow-up
 
-**Approved and applied.** The [exact patch](branding-visual-parity-follow-up.patch) records the approved text and PNG bytes. It replaced 12 references and added two for the local broker summary. The Teamseed sitemap, OpenAPI, MCP catalog, and contract lock remain at the approved revision.
+**Approved and applied.** The [exact patch](https://github.com/fractalsynapse/teamseed/blob/d4851136262158493afbd28531ffed755308b414/docs/branding-visual-parity-follow-up.patch) records the approved text and PNG bytes. It replaced 12 references and added two for the local broker summary. The Teamseed sitemap, OpenAPI, MCP catalog, and contract lock remain at the approved revision.
 
 Both approved Riverbend sign-in captures match at 1440 × 900 and 390 × 844. The two approved Fractal Synapse sign-in captures also match. Keep those four images.
 

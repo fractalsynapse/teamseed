@@ -1,7 +1,7 @@
 ---
 import WorkspaceLayout from '../../../../work/WorkspaceLayout.astro';
 import AuditEvents from '../../../../work/AuditEvents.astro';
-import CollectionPager from '../../../../work/CollectionPager.astro';
+import CollectionPager from '@fractalsynapse/treeseed/ui/workspace/CollectionPager.astro';
 import '../../../../work/book-actions.css';
 import { sitePath } from '../../../routes.ts';
 import type { listAuditEvents } from '../../../../../../governance/src/argument-audit.ts';
@@ -41,6 +41,6 @@ const path = sitePath('admin-audit');
   <p class="book-context">{caption}</p>
   <div class="audit-content">
     <AuditEvents events={page.items} {mode} />
-    <CollectionPager {path} {cursor} {filter} {nextCursor} label="Audit pages" appearance="governance" />
+    <CollectionPager storageKey="teamseed.page" {path} {cursor} {filter} {nextCursor} label="Audit pages" appearance="editorial" />
   </div>
 </WorkspaceLayout>

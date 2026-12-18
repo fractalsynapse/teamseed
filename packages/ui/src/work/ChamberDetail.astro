@@ -3,7 +3,7 @@ import type { getChamber } from '../../../governance/src/chambers.ts';
 import { sitePath } from '../site/routes.ts';
 import ChamberMemberships from './ChamberMemberships.astro';
 import { membershipDate, membershipDeadline } from './membership-labels.ts';
-import './organization-settings.css';
+import '@fractalsynapse/treeseed/ui/workspace/organization-settings.css';
 import './chamber-settings.css';
 
 interface Props { record: Awaited<ReturnType<typeof getChamber>>; compact?: boolean }
