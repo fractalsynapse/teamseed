@@ -3,8 +3,8 @@ import type { Principal } from './principal.ts';
 import { scopedCapability } from './authority.ts';
 import { IdempotencyConflict } from '../../runtime/src/idempotency.ts';
 import { requireInstallationWorkspace } from '../../runtime/src/installation.ts';
-import { defineOperations } from '@fractalsynapse/treeseed/sdk';
-import { accountOperations } from '@fractalsynapse/treeseed/identity/account-workflow';
+import { defineOperations, definePlugin } from '@fractalsynapse/treeseed/sdk';
+import type { AccountOperationScope } from '@fractalsynapse/treeseed/identity/account-workflow';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 import type { IdentityProvider } from './local-accounts.ts';
 import { issueBrowserIntent } from './browser-intents.ts';
@@ -15,9 +15,8 @@ import { accountSignInChanges } from './account-sign-in/changes.ts';
 import { accountSignInMail, accountSignInProvider, hostedAccountSignInMail } from './account-sign-in/provider.ts';
 import { beginAccountReauthentication } from './account-sign-in/reauthentication.ts';
 import { participantOperation } from '../../runtime/src/operations.ts';
-import type { ProtectedEditor } from './account-sign-in/identity.ts';
 
-function bindAccount(ctx: Context) {
+function credentialScope(ctx: Context): AccountOperationScope<Principal> {
     const config = ctx.teamseedConfig;
     const signInChanges = accountSignInChanges({ pool: ctx.teamseedPool, storage: ctx.browserSessionStorage, issuer: config.issuer.href,
       provider: accountSignInProvider(config, ctx.identityAccounts),
@@ -25,6 +24,14 @@ function bindAccount(ctx: Context) {
         ? hostedAccountSignInMail(process.env.TEAMSEED_ACCOUNT_SMTP_URL, process.env.TEAMSEED_ACCOUNT_MAIL_FROM)
         : accountSignInMail(process.env.TEAMSEED_ACCOUNT_MAIL_ORIGIN),
       secret: process.env.TEAMSEED_ACCOUNT_CODE_SECRET }, ctx.accountWorkflows.accountSignInChanges);
+    return { signInChanges, unavailable: unavailableRecord,
+      reauthenticate: (actor, editor, key) =>
+        beginAccountReauthentication(ctx.browserSessionStorage, ctx.teamseedPool, config.issuer.href, actor, editor, key),
+    };
+}
+
+function bindAccountSettings(ctx: Context) {
+    const config = ctx.teamseedConfig;
     const settings = ctx.accountWorkflows.workspaceSignInSettings<Principal>(ctx.publishingDataAccess, ctx.teamseedPool, {
       async authorize(db, actor) {
         const workspace = await requireInstallationWorkspace(ctx.publishingDataAccess, db);
@@ -37,14 +44,10 @@ function bindAccount(ctx: Context) {
       conflict: revision => new OperationProblem(409, 'version_conflict', 'Sign-in options changed. Review the current settings.', { currentRevision: revision }),
       idempotencyConflict: message => new IdempotencyConflict(message),
     });
-    return { ctx, settings, signInChanges, unavailable: unavailableRecord,
-      reauthenticate: (actor: Principal, editor: ProtectedEditor, key: string) =>
-        beginAccountReauthentication(ctx.browserSessionStorage, ctx.teamseedPool, config.issuer.href, actor, editor, key),
-    };
+    return { ctx, settings };
 }
 
-export const cooperativeAccountOperations = defineOperations<Principal>()<ReturnType<typeof bindAccount>>(bindAccount, {
-      ...accountOperations<Principal>(),
+export const cooperativeAccountOperations = defineOperations<Principal>()(bindAccountSettings, {
       getSignInSettings: ({ settings }) => participantOperation((_input, actor) => settings.read(actor)),
       saveSignInSettings: ({ settings }) => participantOperation(({ body }, actor, key) =>
         settings.save(actor, body as Parameters<typeof settings.save>[1], key)),
@@ -84,3 +87,9 @@ export const cooperativeAccountOperations = defineOperations<Principal>()<Return
           return unlinkIdentity(ctx.publishingDataAccess, ctx.browserSessionStorage, ctx.teamseedPool, principal, String(path.identityId), String(header['Idempotency-Key']));
       },
     });
+
+export default definePlugin({
+  provides: ['accountOperationScope'],
+  inject: ['teamseedConfig','teamseedPool','browserSessionStorage','identityAccounts','accountWorkflows'],
+  apply(ctx) { ctx.provide('accountOperationScope', credentialScope(ctx)); },
+});

@@ -4,7 +4,6 @@ import { teamSeedTransport } from './transport-policy.ts';
 
 import { cooperativeSignIn, cooperativeSignInRoutes } from '../../access/src/cooperative-sign-in.ts';
 import { cooperativeXmlOperations } from '../../knowledge/src/xml/cooperative-xml-catalog.ts';
-import { cooperativeMarkdownOperations } from '../../knowledge/src/cooperative-markdown.ts';
 import { cooperativePublicationOperations } from '../../publication/src/cooperative-operations.ts';
 import { bundledKeycloakAdmin } from '../../access/src/bundled-keycloak-admin.ts';
 import { requireInstallationWorkspace } from './installation.ts';
@@ -14,7 +13,7 @@ import { cooperativeDocumentOperations } from '../../knowledge/src/cooperative-d
 import { cooperativeVersionOperations } from '../../knowledge/src/cooperative-versions.ts';
 import { cooperativePublicOperations, prepareCooperativePublicCatalog } from '../../publication/src/cooperative-public-catalog.ts';
 
-const operationBindings = [cooperativeAccountOperations, cooperativePublicationOperations, cooperativeMarkdownOperations,
+const operationBindings = [cooperativeAccountOperations, cooperativePublicationOperations,
   cooperativeDocumentOperations, cooperativeVersionOperations, cooperativePublicOperations, cooperativeXmlOperations];
 const operationIds = operationBindings.flatMap(binding => binding.ids);
 if (new Set(operationIds).size !== operationIds.length) throw new Error('Cooperative operation bindings must be unique.');

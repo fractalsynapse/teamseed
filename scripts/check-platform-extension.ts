@@ -13,9 +13,17 @@ for (const kind of ['sitemap', 'openapi', 'mcp'] as const) {
     throw new Error(`TeamSeed must select its own approved ${kind} catalog.`);
   }
 }
-if (profile.bundles?.length !== 1 || profile.bundles[0] !== '@fractalsynapse/treeseed/profiles/publication' ||
-    Object.keys(profile.replace ?? {}).length) {
+if (profile.bundles?.length !== 1 || profile.bundles[0] !== '@fractalsynapse/treeseed/profiles/publication') {
   throw new Error('TeamSeed must extend the TreeSeed publication profile.');
+}
+if (plan.transportOwner !== 'teamseed-product' || profile.patches?.some(patch => 'id' in patch && patch.id === 'publication-site')) {
+  throw new Error('TeamSeed must select its transport policy and inherit TreeSeed feature routes.');
+}
+for (const id of ['getAccountSignInDetails', 'getKnowledgeExport', 'downloadKnowledgeExport']) {
+  const operation = plan.operations.find(operation => operation.id === id);
+  if (!operation || plan.plugins.find(plugin => plugin.manifest.id === operation.owner)?.boundary === plan.root) {
+    throw new Error(`TreeSeed must supply the binding for ${id}.`);
+  }
 }
 for (const [service, id] of Object.entries({
   treeseedApplication: 'application-runtime',
