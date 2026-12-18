@@ -14,7 +14,10 @@
     <#elseif section == "form">
       <div class="teamseed-provider"<#if !managed> data-broker<#elseif cooperative> data-cooperative</#if>>
         <div class="teamseed-masthead">
-          <a class="teamseed-provider-name" href="${signIn}"<#if managed> data-cooperative-brand</#if>>${organization}</a>
+          <a class="teamseed-provider-name" href="${signIn}"<#if managed> data-cooperative-brand</#if>>
+            <#if managed><img class="cooperative-image logo" src="${url.resourcesPath}/img/logo.png" width="26" height="26" alt=""></#if>
+            ${organization}
+          </a>
           <#if managed><script defer src="${url.resourcesPath}/js/cooperative-brand.js"></script></#if>
           <a href="${signIn}"><#if backLabel?has_content>${backLabel}<#elseif managed>Back to sign-in options<#else>Back to Teamseed</#if></a>
         </div>
