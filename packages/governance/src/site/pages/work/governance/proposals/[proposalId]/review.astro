@@ -10,14 +10,14 @@ import ProposalLayout from '../../../../../../../../ui/src/work/ProposalLayout.a
 import ProposalHeader from '../../../../../../../../ui/src/work/ProposalHeader.astro';
 import { proposalStates, reviewNoteAuthor } from '../../../../../../../../ui/src/work/proposal-labels.ts';
 import { ballotLabels } from '../../../../../../../../ui/src/work/voting-labels.ts';
-import '../../../../../../../../ui/src/work/record-facts.css';
+import '@fractalsynapse/treeseed/ui/workspace/record-facts.css';
 import type { previewBallot } from '../../../../../../ballot-preparation.ts';
 import type { Detail } from '../../../../../../../../ui/src/site/knowledge-client.ts';
 import { loadDraftPage } from '../../../../../../../../ui/src/site/draft-page.ts';
 import { apiEndpoint, fetchOperation } from '../../../../../../../../ui/src/site/api-client.ts';
 import { expandPath } from '@fractalsynapse/treeseed/web/paths';
 import { sitePath } from '../../../../../../../../ui/src/site/routes.ts';
-import ParticipationPriority from '../../../../../../../../ui/src/work/ParticipationPriority.astro';
+import ParticipationPriority from '@fractalsynapse/treeseed/ui/workspace/ActionCallout.astro';
 import { csrfForRequest } from '../../../../../../../../access/src/browser-sessions.ts';
 import type { getBallot } from '../../../../../../ballot-detail.ts';
 import type { BookEdition } from '../../../../../../../../knowledge/src/projection.ts';

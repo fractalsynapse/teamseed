@@ -1,11 +1,10 @@
+import { isArchiveDataError, reviewArchiveWrites } from '@fractalsynapse/treeseed/xml/review';
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import { recordDocumentAuthority, recordEditionEvidence, recordEffectiveEvidence } from '../../knowledge/src/edition-evidence.ts';
-import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { OperationProblem } from '../../runtime/src/problem.ts';
 import type { LocalConfig } from '../../runtime/src/local-config.ts';
 import { archiveTables, inventory } from '../../knowledge/src/xml/historical-inventory.ts';
-import type { ArchiveRow } from '../../knowledge/src/xml/historical-graph.ts';
 import type { HistoricalFiles } from '@fractalsynapse/treeseed/xml/archive-files';
 import { administratorChoices, invalidArchive, retainedRecipe, type HistoricalPayload } from '../../knowledge/src/xml/historical-import.ts';
 import type { FoundingProof } from './proof.ts';
@@ -14,6 +13,8 @@ export type RestoreAction = {
   action: 'restore_workspace'; fileSha256: string; expectedSetupRevision: number;
   mode: 'recovery' | 'test_copy'; administratorId: string;
 };
+
+type RestoreServices = Pick<PublishingDataAccess, 'archive' | 'workspaces' | 'xml' | 'identityRestore'>;
 
 export async function assertEmptyDestination(publishing: Pick<PublishingDataAccess, 'archive' | 'workspaces' | 'xml'>, db: PoolClient, workspace: string) {
   if (await publishing.workspaces.countWorkspaces(db) !== '1') {
@@ -31,7 +32,7 @@ async function restoreRecords(name: string, write: () => Promise<void>) {
   try {
     await write();
   } catch (error) {
-    if (error instanceof Error && 'code' in error && typeof error.code === 'string' && /^(22|23)/.test(error.code)) {
+    if (isArchiveDataError(error)) {
       const constraint = 'constraint' in error && typeof error.constraint === 'string' ? ` (${error.constraint})` : '';
       throw invalidArchive(`The archived ${name.replaceAll('_', ' ')} cannot be restored${constraint}.`);
     }
@@ -39,12 +40,12 @@ async function restoreRecords(name: string, write: () => Promise<void>) {
   }
 }
 
-export async function applyArchiveRows(publishing: Pick<PublishingDataAccess, 'archive' | 'workspaces' | 'xml'>, db: PoolClient, workspace: string, archive: HistoricalPayload, proof: FoundingProof, config: LocalConfig) {
+export async function applyArchiveRows(publishing: RestoreServices, db: PoolClient, workspace: string, archive: HistoricalPayload, proof: FoundingProof, config: LocalConfig) {
   const jsonColumns = await publishing.archive.readArchiveJsonColumns(db, inventory);
   const structured = (name: string) => new Set(jsonColumns.filter(column => column.table_name === name).map(column => column.column_name));
   const source = archive.tables.workspaces[0];
   const founding = archive.tables.installation_founding[0];
-  await db.query('DELETE FROM identity_connections WHERE workspace_id=$1 AND state=\'unconfigured\'', [workspace]);
+  await publishing.identityRestore.clearUnconfiguredConnections(db, workspace);
   const reader = source.public_reader_mode === 'external' && !config.externalReaderOrigin ? 'built_in' : source.public_reader_mode;
   await publishing.workspaces.restoreWorkspace(db, workspace, source.name, reader, source.revision);
   for (const table of inventory) {
@@ -103,34 +104,29 @@ export async function applyArchiveRows(publishing: Pick<PublishingDataAccess, 'a
   }
 }
 
-export async function validateDestination(publishing: Pick<PublishingDataAccess, 'archive' | 'workspaces' | 'xml'>, db: PoolClient, workspace: string, archive: HistoricalPayload, proof: FoundingProof, config: LocalConfig) {
+export async function validateDestination(publishing: RestoreServices, db: PoolClient, workspace: string, archive: HistoricalPayload, proof: FoundingProof, config: LocalConfig) {
   await assertEmptyDestination(publishing, db, workspace);
-  await db.query('SAVEPOINT historical_review');
-  try { await applyArchiveRows(publishing, db, workspace, archive, proof, config); }
+  try { await reviewArchiveWrites(db, () => applyArchiveRows(publishing, db, workspace, archive, proof, config)); }
   catch (error) {
     if (error instanceof OperationProblem) throw error;
-    if (error instanceof Error && 'code' in error && typeof error.code === 'string' && /^(22|23)/.test(error.code)) {
+    if (isArchiveDataError(error)) {
       throw invalidArchive('The archive contains records that cannot be restored under the current database schema.');
     }
     throw error;
-  } finally {
-    await db.query('ROLLBACK TO SAVEPOINT historical_review');
-    await db.query('RELEASE SAVEPOINT historical_review');
   }
 }
 
-export async function restoreArchive(publishing: Pick<PublishingDataAccess, 'archive' | 'workspaces' | 'xml'>, db: PoolClient, workspace: string, archive: HistoricalPayload, files: HistoricalFiles,
+export async function restoreArchive(publishing: RestoreServices, db: PoolClient, workspace: string, archive: HistoricalPayload, files: HistoricalFiles,
   config: LocalConfig, proof: FoundingProof, importId: string, input: RestoreAction) {
   if (!administratorChoices(archive.tables).some(actor => actor.participantId === input.administratorId)) {
     throw invalidArchive('Choose a recorded workspace administrator to bind.');
   }
   await assertEmptyDestination(publishing, db, workspace);
   await applyArchiveRows(publishing, db, workspace, archive, proof, config);
-  const identity = 'identity_' + randomUUID();
-  await db.query(`INSERT INTO participant_identities(id,participant_id,provider,issuer,subject)
-    VALUES($1,$2,'teamseed',$3,$4)`, [identity, input.administratorId, proof.issuer, proof.subject]);
-  await db.query(`INSERT INTO bundled_verified_addresses(identity_id,workspace_id,email,verified_at)
-    VALUES($1,$2,$3,clock_timestamp())`, [identity, workspace, proof.email]);
+  const identity = await publishing.identityRestore.bindRestoredIdentity(db, {
+    workspaceId: workspace, participantId: input.administratorId, provider: 'teamseed',
+    issuer: proof.issuer, subject: proof.subject, email: proof.email,
+  });
   await db.query(`INSERT INTO knowledge_xml_restoration(workspace_id,source_workspace_id,import_id,administrator_id,mode,identity_id)
     VALUES($1,$2,$3,$4,$5,$6)`, [workspace, archive.workspaceId, importId, input.administratorId, input.mode, identity]);
 

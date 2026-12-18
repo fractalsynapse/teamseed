@@ -1,7 +1,7 @@
 ---
 import WorkspaceLayout from '../../../../../../ui/src/work/WorkspaceLayout.astro';
 import BookCard from '../../../../../../ui/src/work/BookCard.astro';
-import CollectionPager from '../../../../../../ui/src/work/CollectionPager.astro';
+import CollectionPager from '@fractalsynapse/treeseed/ui/workspace/CollectionPager.astro';
 import ExportPage from '../../../../../../ui/src/work/ExportPage.astro';
 import { sitePath } from '../../../../../../ui/src/site/routes.ts';
 import { loadGuideGovernance, loadLibraryPage, loadTeamScopes } from '../../../../../../ui/src/site/library-page.ts';
@@ -95,8 +95,8 @@ const resultRange = strategyResults && strategyTotal !== undefined && (cursor ||
       </section>)}
     </div>
     {!error && !groups.some((group) => group.page.items.length) && <p role="status">No documents match these filters. <a href={sitePath('knowledge')}>Reset filters</a></p>}
-    {!error && <CollectionPager path={sitePath('knowledge')} filter={pagerFilters} {cursor} nextCursor={nextCursor ?? null}
-      label="Document pages" appearance="governance" {resultRange} />}
+    {!error && <CollectionPager storageKey="teamseed.page" path={sitePath('knowledge')} filter={pagerFilters} {cursor} nextCursor={nextCursor ?? null}
+      label="Document pages" appearance="editorial" {resultRange} />}
   </div>
 </WorkspaceLayout>}
 

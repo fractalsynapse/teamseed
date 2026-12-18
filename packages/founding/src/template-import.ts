@@ -120,7 +120,7 @@ async function seedTemplate(db: PoolClient, workspace: string, record: FoundingR
   [workspace, { bylaws: book, chambers }, documentDrafts, configuration.id]);
 }
 
-export function knowledgeImports(publishing: Pick<PublishingDataAccess, 'archive' | 'commitIntent' | 'workspaces' | 'xml'>, pool: Pool, workspace: string, config: LocalConfig, files: HistoricalFiles) {
+export function knowledgeImports(publishing: Pick<PublishingDataAccess, 'archive' | 'commitIntent' | 'workspaces' | 'xml' | 'identityRestore'>, pool: Pool, workspace: string, config: LocalConfig, files: HistoricalFiles) {
   async function stageRecord(db: Pick<Pool, 'query'>, proof: FoundingProof, id: string) {
     const { rows: [stage] } = await db.query<Stage>(`SELECT * FROM knowledge_xml_imports
       WHERE id=$1 AND workspace_id=$2 AND owner_digest=$3`, [id, workspace, founderActor(proof)]);

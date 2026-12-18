@@ -1,3 +1,4 @@
+import { runBackupJob } from '@fractalsynapse/treeseed/xml/backup-worker';
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import type { Pool, PoolClient } from 'pg';
 import type { Principal } from '../../../access/src/principal.ts';
@@ -7,7 +8,7 @@ import { commitIntent } from '../../../runtime/src/idempotency.ts';
 import { OperationProblem, unavailableRecord } from '../../../runtime/src/problem.ts';
 import { archiveLayout, readArchiveRecords } from './historical-graph.ts';
 import { xmlHeader, xmlKey, xmlRecords, type XmlRecord } from './format.ts';
-import { type BackupRecipe, type BlobRef, type HistoricalFiles } from '@fractalsynapse/treeseed/xml/archive-files';
+import { storeArchiveBackup, type BackupRecipe, type BlobRef, type HistoricalFiles } from '@fractalsynapse/treeseed/xml/archive-files';
 import { fetchSeries, fetchSnapshot, insertSeries, seriesMetadata, snapshotMetadata, xmlId, xmlTransaction, type XmlSeries, type XmlSnapshot } from './snapshots.ts';
 
 type Job = { id: string; workspace_id: string; series_id: string; state: 'queued' | 'creating' | 'ready' | 'failed';
@@ -95,8 +96,7 @@ export function historicalBackups(publishing: Pick<PublishingDataAccess, 'archiv
           yield* xmlRecords([row]);
         }
       }
-      const recipe: BackupRecipe = { prefixDigest: await files.storeContent(prefix()), blobs: await attachments(db) };
-      const { sha256, bytes } = await files.writeBackup(id, recipe);
+      const { recipe, sha256, bytes } = await storeArchiveBackup(files, id, prefix(), () => attachments(db));
       await publishing.xml.insertSnapshot(db, { id, workspace_id: workspace, series_id: series.id, snapshot_at: installation.cutoff,
         content_digest: recipe.prefixDigest, sha256, bytes, pins: [],
         counts: [...counts].sort(([a], [b]) => a.localeCompare(b, 'en')).map(([kind, count]) => ({ kind, count })) });
@@ -139,29 +139,21 @@ export function historicalBackups(publishing: Pick<PublishingDataAccess, 'archiv
       const rows = await publishing.xml.listSnapshots(pool, workspace, series.id, cursor, 26);
       return { items: rows.slice(0, 25).map(row => snapshotMetadata(series, row, origin)), nextCursor: rows.length > 25 ? rows[24].id : null };
     },
-    async tick() {
-      const worker = await pool.connect();
-      let locked = false;
-      let dispose: Error | undefined;
-      try {
-        const { rows: [lock] } = await worker.query<{ held: boolean }>("SELECT pg_try_advisory_lock(hashtext('historical-worker:' || $1)) AS held", [workspace]);
-        if (!lock.held) return;
-        locked = true;
-        const { rows: [job] } = await worker.query<Job>(`UPDATE knowledge_xml_backup_jobs SET state='creating',started_at=clock_timestamp()
-          WHERE id=(SELECT id FROM knowledge_xml_backup_jobs WHERE workspace_id=$1 AND state IN ('creating','queued')
-          ORDER BY (state='creating') DESC,requested_at,id LIMIT 1) RETURNING *`, [workspace]);
-        if (!job) return collectExpiredImports();
-        try { await generate(job); }
-        catch (error) {
+    tick() {
+      return runBackupJob(pool, `historical-worker:${workspace}`, {
+        async claim(worker) {
+          const { rows: [job] } = await worker.query<Job>(`UPDATE knowledge_xml_backup_jobs SET state='creating',started_at=clock_timestamp()
+            WHERE id=(SELECT id FROM knowledge_xml_backup_jobs WHERE workspace_id=$1 AND state IN ('creating','queued')
+            ORDER BY (state='creating') DESC,requested_at,id LIMIT 1) RETURNING *`, [workspace]);
+          return job;
+        },
+        execute: generate,
+        idle: collectExpiredImports,
+        async fail(worker, job, error) {
           console.error('Historical knowledge backup failed.', error instanceof Error ? error.message : 'Unknown cause.');
           await worker.query("UPDATE knowledge_xml_backup_jobs SET state='failed',problem=$2 WHERE id=$1", [job.id, failure]);
-        }
-      } finally {
-        if (locked) try {
-          await worker.query("SELECT pg_advisory_unlock(hashtext('historical-worker:' || $1))", [workspace]);
-        } catch { dispose = new Error('The historical backup lock could not be released.'); }
-        worker.release(dispose);
-      }
+        },
+      });
     },
   };
 }

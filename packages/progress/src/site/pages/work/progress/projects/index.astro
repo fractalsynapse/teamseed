@@ -1,6 +1,6 @@
 ---
 import ProgressLayout from '../../../../../../../ui/src/work/ProgressLayout.astro';
-import CollectionPager from '../../../../../../../ui/src/work/CollectionPager.astro';
+import CollectionPager from '@fractalsynapse/treeseed/ui/workspace/CollectionPager.astro';
 import { membershipShortDate } from '../../../../../../../ui/src/work/membership-labels.ts';
 import { sitePath } from '../../../../../../../ui/src/site/routes.ts';
 import { visualReferenceTime } from '../../../../../../../runtime/src/visual-reference-time.ts';
@@ -47,7 +47,7 @@ const referenceTime = visualReferenceTime() ?? new Date();
         {query || state !== 'active' ? <><p>Change the search or status filter.</p><a href={path}>Clear filters</a></>
           : page.canCreate && <p>Create a project profile to link work to a strategy.</p>}
       </div>}
-    {page && <CollectionPager {path} filter={filters} {cursor} nextCursor={page.nextCursor} label="Project pages" />}
+    {page && <CollectionPager storageKey="teamseed.page" {path} filter={filters} {cursor} nextCursor={page.nextCursor} label="Project pages" />}
   </section>
 </ProgressLayout>
 

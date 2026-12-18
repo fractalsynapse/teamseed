@@ -2,7 +2,7 @@
 import type { Activity } from '../../../access/src/membership/activity.ts';
 import ActivityTotals from './ActivityTotals.astro';
 import { membershipDate } from './membership-labels.ts';
-import './record-facts.css';
+import '@fractalsynapse/treeseed/ui/workspace/record-facts.css';
 
 interface Props { holder: string; capacity?: string; activity?: Activity | null; date?: string | null; dateLabel: string }
 const { holder, capacity, activity, date, dateLabel } = Astro.props;

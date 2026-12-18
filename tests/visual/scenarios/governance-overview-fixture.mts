@@ -41,6 +41,7 @@ const overviewDocuments = `${ids('doc')},'${overviewBallotDocument}'`;
 const overviewBallots = `SELECT id FROM ballots WHERE document_id IN (${overviewDocuments})`;
 export const overviewProposalPath = (key) => `/work/governance/proposals/proposal_overview_${key}`;
 export const overviewDecisionPath = (key) => `/work/governance/decisions/decision_overview_${key}`;
+export const referenceBallotOpen = '2026-12-15T20:00:00.000Z';
 export const referenceClose = '2026-12-15T22:00:00.000Z';
 
 export function stageOverviewRecords({ proposals = false, ballotArchive = false, decisionArchive = false, chambers = false } = {}) {

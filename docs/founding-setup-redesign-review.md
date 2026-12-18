@@ -27,7 +27,7 @@ Start with the existing sign-in screen and use the existing bundled verification
 
 ## Contract and compatibility review
 
-The [exact three-file patch](founding-setup-redesign-contract.patch) proposes `0.30.0-draft` against approved revision `3cd45678deff0374555f334119ea7524f2897c9e`. The maintainer approved the resulting revision `5a2057260bed337accc28b1a6561246b3291c9e0`. [Current contract lock](contract-lock.json)
+The [exact three-file patch](https://github.com/fractalsynapse/teamseed/blob/d4851136262158493afbd28531ffed755308b414/docs/founding-setup-redesign-contract.patch) proposes `0.30.0-draft` against approved revision `3cd45678deff0374555f334119ea7524f2897c9e`. The maintainer approved the resulting revision `5a2057260bed337accc28b1a6561246b3291c9e0`. [Current contract lock](contract-lock.json)
 
 | Contract | Proposed change |
 | --- | --- |

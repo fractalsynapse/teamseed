@@ -26,7 +26,7 @@
 .knowledge-directory .book-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 163px), 1fr)); align-items: stretch; gap: 10px; }
 .knowledge-directory .shelf-catalog .group-heading { margin-bottom: 8px; }
 .knowledge-directory .shelf-catalog .book-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.knowledge-directory .library-content > .collection-pager.governance { padding-top: 10px; }
+.knowledge-directory .library-content > .collection-pager.editorial { padding-top: 10px; }
 @media (max-width: 1020px) { .knowledge-directory .shelf-catalog .book-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 1010px) { .knowledge-directory .shelves { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) {

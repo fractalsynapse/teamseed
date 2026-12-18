@@ -106,7 +106,7 @@ export const inventory: ArchiveTable[] = [
 export const excludedTables = new Set([
   'account_reauthentication_intents', 'browser_return_intents', 'founding_browser_sessions',
   'installation_workspace', 'invitation_account_deliveries', 'idempotent_writes', 'identity_link_intents',
-  'library_cursor_keys', 'local_fixture_manifests', 'local_sign_in_continuations', 'public_inquiries',
+  'library_cursor_keys', 'local_fixture_manifests', 'public_inquiries',
   'public_inquiry_deliveries', 'publication_previews', 'schema_migrations', 'knowledge_xml_template_reviews',
   'knowledge_xml_restoration',
   'document_authority', 'edition_evidence', 'edition_effective_evidence',

@@ -1,5 +1,6 @@
+import { capabilityGrantStore, scopedCapability, withCapabilityGrants, type CapabilityGrant } from '@fractalsynapse/treeseed/workspace/capability-grants';
+export { scopedCapability } from '@fractalsynapse/treeseed/workspace/capability-grants';
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
-import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import { commitIntent } from '../../runtime/src/idempotency.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
@@ -10,14 +11,9 @@ import type { Principal } from './principal.ts';
 import { teamGrantCapabilities, workspaceGrantCapabilities } from './authority-capabilities.ts';
 import { getTeam } from '../../workspace/src/teams.ts';
 
-type AuthorityRow = { id: string; participant_id: string; team_id: string | null; capabilities: string[]; revision: number; revoked_at: Date | null };
-const project = (row: AuthorityRow) => ({ id: row.id, participantId: row.participant_id, teamId: row.team_id, capabilities: row.capabilities,
+const store = capabilityGrantStore();
+const project = (row: CapabilityGrant) => ({ id: row.id, participantId: row.participant_id, teamId: row.team_id, capabilities: row.capabilities,
   revision: row.revision, state: row.revoked_at ? 'revoked' : 'active' });
-
-export function scopedCapability(actor: Principal, capability: string, teamId: string | null) {
-  const global = actor.workspaceCapabilities ?? actor.capabilities;
-  return global.includes(capability) || (teamId !== null && actor.teamCapabilities?.[teamId]?.includes(capability) === true);
-}
 
 export function canReadProposalReview(actor: Principal, teamId: string | null) {
   return actor.kind === 'human' && (scopedCapability(actor, 'proposals:review', teamId)
@@ -32,27 +28,12 @@ export function authorityDelegationOptions(actor: Principal, teamId: string | nu
 }
 
 export async function effectiveAuthority(db: Executor, principal: Principal) {
-  const { rows } = await db.query<Pick<AuthorityRow, 'capabilities' | 'team_id'>>(`SELECT capabilities, team_id FROM authority_grants
-    WHERE workspace_id = $1 AND participant_id = $2 AND revoked_at IS NULL`, [principal.workspaceId, principal.id]);
-  if (!rows.length) return principal;
-  const byTeam: Record<string, string[]> = {};
-  const global = new Set(principal.capabilities);
-  for (const row of rows) {
-    if (row.team_id) byTeam[row.team_id] = [...new Set([...(byTeam[row.team_id] ?? []), ...row.capabilities])];
-    else for (const capability of row.capabilities) global.add(capability);
-  }
-  return {
-    ...principal, workspaceCapabilities: [...global], teamCapabilities: byTeam,
-    capabilities: [...new Set([...global, ...Object.values(byTeam).flat()])],
-    teamIds: [...new Set([...principal.teamIds, ...Object.keys(byTeam)])],
-  };
+  return withCapabilityGrants(principal, await store.active(db, principal.workspaceId, principal.id));
 }
 
 export async function listAuthorityGrants(db: Executor, actor: Principal, input: PageInput & { participantId?: string }) {
   return membershipPage(db, actor, input, ['authority', input.participantId ?? null], async (after, limit) => {
-    const { rows } = await db.query<AuthorityRow>(`SELECT * FROM authority_grants WHERE workspace_id = $1 AND id COLLATE "C" > $2
-      AND ($3::text IS NULL OR participant_id = $3) ORDER BY id COLLATE "C" LIMIT $4`, [actor.workspaceId, after, input.participantId ?? null, limit]);
-    return rows.map(project);
+    return (await store.list(db, actor.workspaceId, after, limit, input.participantId)).map(project);
   });
 }
 
@@ -95,9 +76,8 @@ export async function createAuthorityGrant(publishing: Pick<PublishingDataAccess
       }
     },
     async execute(transaction) {
-      const { rows: [row] } = await transaction.query<AuthorityRow>(`INSERT INTO authority_grants
-        (id, workspace_id, participant_id, team_id, capabilities, issued_by, reason) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
-      [`authority_${randomUUID()}`, actor.workspaceId, input.participantId, teamId, capabilities, actor.id, reason]);
+      const row = await store.create(transaction, { workspace: actor.workspaceId, participant: input.participantId,
+        team: teamId, capabilities, actor: actor.id, reason });
       return project(row);
     },
     workEvent: (grant) => ({ event: 'authority_grant.created', target: { kind: 'authority_grant', id: grant.id }, result: grant.state }),
@@ -105,7 +85,7 @@ export async function createAuthorityGrant(publishing: Pick<PublishingDataAccess
 }
 
 async function authorityById(db: Executor, workspace: string, id: string) {
-  const { rows: [row] } = await db.query<AuthorityRow>('SELECT * FROM authority_grants WHERE workspace_id = $1 AND id = $2 FOR UPDATE', [workspace, id]);
+  const row = await store.lock(db, workspace, id);
   if (!row) throw unavailableRecord();
   return row;
 }
@@ -120,8 +100,7 @@ export async function revokeAuthorityGrant(publishing: Pick<PublishingDataAccess
       const active = await authorityById(transaction, actor.workspaceId, id);
       checkRevision(active.revision, input.expectedRevision);
       if (active.revoked_at) throw conflict('This authority grant was already revoked.');
-      const { rows: [row] } = await transaction.query<AuthorityRow>(`UPDATE authority_grants SET revoked_at = now(), revoked_by = $2,
-        revoke_reason = $3, revision = revision + 1 WHERE id = $1 RETURNING *`, [id, actor.id, reason]);
+      const row = await store.revoke(transaction, id, actor.id, reason);
       return project(row);
     },
     workEvent: (grant) => ({ event: 'authority_grant.revoked', target: { kind: 'authority_grant', id: grant.id }, result: grant.state }),

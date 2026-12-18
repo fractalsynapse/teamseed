@@ -8,6 +8,4 @@ export function publicTypeLabel(type: DocumentType | null) {
   return type ? publicTypes[type] : 'Decision';
 }
 
-export function publicEditionLabel(editionNumber: number | null) {
-  return editionNumber === null ? null : `Edition ${editionNumber}`;
-}
+export { publicEditionLabel } from '@fractalsynapse/treeseed/ui/publication/labels';

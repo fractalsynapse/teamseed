@@ -2,7 +2,7 @@
 
 A new cooperative can establish its first administrator, record the bylaws and initial voting policy it already ratified, and then use the regular invitation and voting workflows. This packet proposes implementation under contract version `0.20.0-draft`.
 
-[Service workflow](workflows.md#establish-the-cooperative-and-invite-members) · [Product design](design.md#founding-setup) · [Exact contract patch](founding-setup-contract.patch) · [Mockup review](#mockup-review)
+[Service workflow](workflows.md#establish-the-cooperative-and-invite-members) · [Product design](design.md#founding-setup) · [Exact contract patch](https://github.com/fractalsynapse/teamseed/blob/d4851136262158493afbd28531ffed755308b414/docs/founding-setup-contract.patch) · [Mockup review](#mockup-review)
 
 ## Decisions for review
 
@@ -101,7 +101,7 @@ Close the Phase 3 visual references with the [recorded roles, viewports, fixture
 
 ## Review status
 
-The exact three-file patch is proposed against the verified `0.19.0-draft` lock at `03832ba31cbe849170e9903639b32a53a67717ae`. The draft applies cleanly. The production contract loader and schema compiler validated the isolated candidate with 57 routes, 131 HTTP operations, 27 existing MCP tools, and five existing resources. The schema checks covered both draft voting models, every setup status, private receipt boundaries, and rejection of a client-selected ballot mode. Chromium rendered all 17 reference states at both widths from the artwork source. Live implementation acceptance follows exact revision approval. SHA-256 of the proposed patch is `b89c9f68774082798c262cf18e86413d388d47a1d2ec61393338e6e46bdae727`. [Current lock](contract-lock.json) · [Proposed patch](founding-setup-contract.patch)
+The exact three-file patch is proposed against the verified `0.19.0-draft` lock at `03832ba31cbe849170e9903639b32a53a67717ae`. The draft applies cleanly. The production contract loader and schema compiler validated the isolated candidate with 57 routes, 131 HTTP operations, 27 existing MCP tools, and five existing resources. The schema checks covered both draft voting models, every setup status, private receipt boundaries, and rejection of a client-selected ballot mode. Chromium rendered all 17 reference states at both widths from the artwork source. Live implementation acceptance follows exact revision approval. SHA-256 of the proposed patch is `b89c9f68774082798c262cf18e86413d388d47a1d2ec61393338e6e46bdae727`. [Current lock](contract-lock.json) · [Proposed patch](https://github.com/fractalsynapse/teamseed/blob/d4851136262158493afbd28531ffed755308b414/docs/founding-setup-contract.patch)
 
 ### Candidate revision
 

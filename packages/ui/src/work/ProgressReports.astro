@@ -1,8 +1,8 @@
 ---
 import type { ProgressUpdate } from '../../../progress/src/updates.ts';
 import { sitePath } from '../site/routes.ts';
-import CollectionPager from './CollectionPager.astro';
-import { CopyCitation } from './CopyCitation.tsx';
+import CollectionPager from '@fractalsynapse/treeseed/ui/workspace/CollectionPager.astro';
+import { CopyCitation } from '@fractalsynapse/treeseed/ui/reader/CopyCitation';
 import EvidenceLinks from './EvidenceLinks.astro';
 import { membershipDate, membershipDeadline, membershipShortDate, membershipTime } from './membership-labels.ts';
 import { visualReferenceTime } from '../../../runtime/src/visual-reference-time.ts';
@@ -68,7 +68,7 @@ const referenceTime = visualReferenceTime() ?? new Date();
       </article></li>;
     })}
   </ul>}
-  {page && paging && <CollectionPager path={pathname} {filter} {cursor} nextCursor={page.nextCursor} label={`${title} pages`} cursorParam="updatesCursor" />}
+  {page && paging && <CollectionPager storageKey="teamseed.page" path={pathname} {filter} {cursor} nextCursor={page.nextCursor} label={`${title} pages`} cursorParam="updatesCursor" />}
 </section>
 
 <script>

@@ -4,13 +4,13 @@ import WorkspaceLayout from '../../../../../work/WorkspaceLayout.astro';
 import MemberRecordRows from '../../../../../work/MemberRecordRows.astro';
 import ManagedInvitationReceipt from '../../../../../work/ManagedInvitationReceipt.astro';
 import ManagedMembershipDirectory from '../../../../../work/ManagedMembershipDirectory.astro';
-import { RecordCommand } from '../../../../../work/RecordCommand.tsx';
+import { RecordCommand } from '@fractalsynapse/treeseed/ui/workspace/RecordCommand';
 import { ManagedInvitationForm, setupLabels } from '../../../../../work/ManagedInvitationForm.tsx';
-import { CopyText } from '../../../../../work/CopyCitation.tsx';
-import '../../../../../work/record-command.css';
+import { CopyText } from '@fractalsynapse/treeseed/ui/reader/CopyCitation';
+import '@fractalsynapse/treeseed/ui/workspace/record-command.css';
 import '../../../../../work/book-actions.css';
 import '../../../../../work/governance-directory.css';
-import '../../../../../work/organization-settings.css';
+import '@fractalsynapse/treeseed/ui/workspace/organization-settings.css';
 import '../../../../../work/chamber-settings.css';
 import '../../../../../work/managed-invitations.css';
 import { classNames, membershipDeadline, membershipStates } from '../../../../../work/membership-labels.ts';
@@ -140,7 +140,7 @@ if (next) nextFilters.set('cursor', next);
       <h2>New investor invitation</h2>
       <p>Admission requires a separate authorized decision.</p>
       <RecordCommand client:load editorial endpoint={apiEndpoint('createInvitation')} csrf={csrf} input={{ class: 'investor' }}
-        next={invitationsPath} linkReceipt={{ title: 'Investor invitation created', linkLabel: 'Invitation link',
+        next={invitationsPath} linkReceipt={{ defaultRecipient: 'Individual investor', classification: { label: 'Class', names: classNames }, title: 'Investor invitation created', linkLabel: 'Invitation link',
           copyLabel: 'Copy invitation link', copied: 'Invitation link copied.', doneLabel: 'View managed invitations',
           message: 'The recipient verifies their account before opening it.', recipientField: 'email' }}
         cancel={{ path, label: 'Back to memberships' }}

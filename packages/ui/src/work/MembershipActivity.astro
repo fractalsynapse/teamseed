@@ -1,7 +1,7 @@
 ---
 import type { Activity } from '../../../access/src/membership/activity.ts';
 import ActivityTotals from './ActivityTotals.astro';
-import './record-facts.css';
+import '@fractalsynapse/treeseed/ui/workspace/record-facts.css';
 import { membershipDate, membershipDeadline, membershipTime } from './membership-labels.ts';
 
 interface Props { activity: Activity; compact?: boolean; review?: { effectiveAt: string | null };

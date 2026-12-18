@@ -1,11 +1,13 @@
 import { artifacts } from '../session.mts';
 import { chromium, expect } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
+import { withReferenceTime } from '../reference-time.mts';
 import { session, ballotFixture, openBallotFor, proposalFixture } from './governance-fixture.mts';
+import { referenceBallotOpen, referenceClose } from './governance-overview-fixture.mts';
 
 const write = (file, data) => writeFile(new URL(file, artifacts('./')), JSON.stringify(data, null, 2));
 const browser = await chromium.launch();
-try {
+await withReferenceTime(referenceBallotOpen, async () => {
   const operator = await session(browser, 'operator');
   const supplier = await session(browser, 'supplier');
   const employee = await session(browser, 'employee');
@@ -20,7 +22,8 @@ try {
   for (const item of active.items.filter(item=>item.state==='closed')) {
     await operator.write('finalizeBallot',{candidateVersionId:item.candidateVersionId,policyVersionId:item.policyVersionId},{ballotId:item.id});
   }
-  if (!ballot) ballot = await ballotFixture(operator, await proposalFixture(employee, operator, { title: 'Supplier onboarding review' }));
+  if (!ballot) ballot = await ballotFixture(operator, await proposalFixture(employee, operator, { title: 'Supplier onboarding review' }),
+    referenceClose, referenceBallotOpen);
   const detail = await supplier.read('getBallot', {ballotId:ballot.id});
   const existing = detail.slots.find((slot) => slot.receiptId);
   const capacity = detail.slots.find((slot) => slot.state === 'eligible' && slot.class === 'supplier');
@@ -31,6 +34,4 @@ try {
   await write('governance-state.json', {current:{ballot,version:detail.candidate},receiptPath:receipt.path});
 
   await write('proposal-review-fixtures.json', { pinned });
-} finally {
-  await browser.close();
-}
+}).finally(() => browser.close());

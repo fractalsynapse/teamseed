@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import type { listInvitationChambers } from '../../../access/src/membership/chamber-registry.ts';
 import type { createInvitation } from '../../../access/src/membership/invitations.ts';
 import { admissionModes } from './ChamberSettings.tsx';
-import { NamedPicker, type NamedOption } from './NamedPicker.tsx';
+import { NamedPicker, type NamedOption } from '@fractalsynapse/treeseed/ui/workspace/NamedPicker';
 import { useBrowserOperation } from './useBrowserOperation.ts';
 
 type Choice = Awaited<ReturnType<typeof listInvitationChambers>>['items'][number];

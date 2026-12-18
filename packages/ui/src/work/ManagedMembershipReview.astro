@@ -1,12 +1,12 @@
 ---
 import { sitePath } from '../site/routes.ts';
-import { RecordCommand } from './RecordCommand.tsx';
+import { RecordCommand } from '@fractalsynapse/treeseed/ui/workspace/RecordCommand';
 import { membershipDate, membershipDeadline, membershipStates } from './membership-labels.ts';
 import type { getMembershipReview } from '../../../access/src/membership/review.ts';
 import './chamber-settings.css';
-import './organization-settings.css';
-import './record-command.css';
-import './workspace-heading.css';
+import '@fractalsynapse/treeseed/ui/workspace/organization-settings.css';
+import '@fractalsynapse/treeseed/ui/workspace/record-command.css';
+import '@fractalsynapse/treeseed/ui/workspace/workspace-heading.css';
 
 interface Props {
   view: 'admission' | 'governing-admission' | 'verify' | 'grant' | 'granted';

@@ -1,6 +1,6 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { join } from 'node:path';
+import { dirname, join, sep } from 'node:path';
 import { readProfile, resolveLockedProfile } from '@fractalsynapse/treeseed/profile';
 import { loadContracts } from '../packages/runtime/src/product-catalog.ts';
 
@@ -8,6 +8,11 @@ const root = new URL('../', import.meta.url);
 const filename = fileURLToPath(new URL('profiles/cooperative/cordis.yml', root));
 const profile = readProfile(filename);
 const plan = await resolveLockedProfile(filename);
+for (const kind of ['sitemap', 'openapi', 'mcp'] as const) {
+  if (plan.catalogs?.[kind] !== realpathSync(new URL(`docs/${kind}.yaml`, root))) {
+    throw new Error(`TeamSeed must select its own approved ${kind} catalog.`);
+  }
+}
 if (profile.bundles?.length !== 1 || profile.bundles[0] !== '@fractalsynapse/treeseed/profiles/publication' ||
     Object.keys(profile.replace ?? {}).length) {
   throw new Error('TeamSeed must extend the TreeSeed publication profile.');
@@ -63,11 +68,24 @@ function tables(file: string) {
   return [...readFileSync(file, 'utf8').matchAll(/\bCREATE TABLE\s+(?:IF NOT EXISTS\s+)?(?:public\.)?([a-z0-9_]+)/gi)]
     .map(([, table]) => table.toLowerCase());
 }
-for (const migration of plan.migrations.filter(({ id }) => id.startsWith('publishing-'))) {
+const sdkPath = dirname(fileURLToPath(import.meta.resolve('@fractalsynapse/treeseed/package.json'))) + sep;
+const coreMigrations = plan.migrations.filter(({ filename }) => filename.startsWith(sdkPath));
+const extensionMigrations = plan.migrations.filter(({ filename }) => !filename.startsWith(sdkPath));
+const coreTables = new Set(coreMigrations.flatMap(({ filename }) => tables(filename)));
+for (const migration of coreMigrations.filter(({ id }) => id.startsWith('publishing-') || id.startsWith('oidc-handoffs/'))) {
   for (const table of tables(migration.filename)) sharedTables.add(table);
 }
 if (!sharedTables.has('publications') || !sharedTables.has('document_editions')) throw new Error('The shared publishing schema is missing.');
-const directAccess = new RegExp(`\\b(?:FROM|JOIN|UPDATE|INTO|TRUNCATE(?:\\s+TABLE)?|LOCK\\s+TABLE)\\s+(?:ONLY\\s+)?(?:["']?public["']?\\s*\\.\\s*)?["']?(${[...sharedTables].join('|')})\\b`, 'i');
+function directAccess(tables: Set<string>) {
+  return new RegExp(`\\b(?:FROM|JOIN|UPDATE|INTO|TRUNCATE(?:\\s+TABLE)?|LOCK\\s+TABLE)\\s+(?:ONLY\\s+)?(?:["']?public["']?\\s*\\.\\s*)?["']?(${[...tables].join('|')})\\b`, 'i');
+}
+const sharedAccess = directAccess(sharedTables);
+const coreAccess = directAccess(coreTables);
+const scopedConsumers = new Set([
+  join(plan.root, 'packages/governance/src/argument-audit.ts'),
+  join(plan.root, 'packages/founding/src/historical-restore.ts'),
+  join(plan.root, 'packages/access/src/membership/records.ts'),
+]);
 for (const directory of ['packages']) {
   const location = join(plan.root, directory);
   for (const entry of readdirSync(location, { recursive: true, withFileTypes: true })) {
@@ -81,14 +99,17 @@ for (const directory of ['packages']) {
     if (/\b(?:db|pool|client|transaction|executor)\.publishing\b/.test(source)) {
       throw new Error(`${filename} attaches publishing services to a database executor.`);
     }
-    const match = source.match(directAccess);
+    const match = source.match(scopedConsumers.has(filename) ? coreAccess : sharedAccess);
     if (match) throw new Error(`${filename} queries the TreeSeed table ${match[1]} directly. Use an installed TreeSeed data contract.`);
   }
 }
-for (const { id, filename } of plan.migrations.filter(({ id }) => !id.startsWith('publishing-'))) {
-  const duplicate = tables(filename).find(table => sharedTables.has(table));
-  const altered = [...readFileSync(filename, 'utf8').matchAll(/\b(?:ALTER|DROP)\s+TABLE\s+(?:IF EXISTS\s+)?(?:ONLY\s+)?(?:public\.)?["']?([a-z0-9_]+)/gi)]
-    .map(([, table]) => table.toLowerCase()).find(table => sharedTables.has(table));
+for (const { id, filename } of extensionMigrations) {
+  const duplicate = tables(filename).find(table => coreTables.has(table));
+  const source = readFileSync(filename, 'utf8');
+  // The event source is owned by the cooperative extension. Only its foreign key may bind the shared read state.
+  const extensionRules = source.replace(/^ALTER TABLE ONLY public\.notice_reads\s+ADD CONSTRAINT notice_reads_event_id_fkey FOREIGN KEY \(event_id\) REFERENCES public\.work_events\(id\);/gm, '');
+  const altered = [...extensionRules.matchAll(/\b(?:ALTER|DROP)\s+TABLE\s+(?:IF EXISTS\s+)?(?:ONLY\s+)?(?:public\.)?["']?([a-z0-9_]+)/gi)]
+    .map(([, table]) => table.toLowerCase()).find(table => coreTables.has(table));
   if (altered) throw new Error(`TeamSeed migration ${id} changes the TreeSeed table ${altered}.`);
   if (duplicate) throw new Error(`TeamSeed migration ${id} redefines the TreeSeed table ${duplicate}.`);
 }

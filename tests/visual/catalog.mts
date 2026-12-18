@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { resolve, relative } from 'node:path';
+import { designReferenceFile } from '../../packages/runtime/src/catalog-files.ts';
 import { loadContracts } from '../../packages/runtime/src/product-catalog.ts';
 
 export const isChamberAdmissionReference = ({ file }: { file: string }) => file.startsWith('docs/split-mockups/founding-chamber-admissions/');
@@ -25,7 +26,7 @@ function isHistoricalFoundingEditor(file: string) {
 }
 
 export async function readCatalog() {
-  const text = await readFile('docs/design-index.md', 'utf8');
+  const text = await readFile(designReferenceFile('design-index.md'), 'utf8');
   const { routes } = loadContracts();
   const catalog = text.split(/^## Page catalog$/m)[1]?.split(/^## /m)[0];
   if (!catalog) throw new Error('The design index has no Page catalog.');

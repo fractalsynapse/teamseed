@@ -5,7 +5,7 @@ import AmendmentConsent from './AmendmentConsent.astro';
 import ElectorateSummary from './ElectorateSummary.astro';
 import { ScheduleBallot } from './ScheduleBallot.tsx';
 import { approvalLabel, thresholdLabel } from './voting-labels.ts';
-import './record-facts.css';
+import '@fractalsynapse/treeseed/ui/workspace/record-facts.css';
 
 interface Props { preview?: Awaited<ReturnType<typeof previewBallot>>; detail: Awaited<ReturnType<typeof getProposal>>;
   endpoint: string; csrf: string; failure?: string; policyNumber?: number }

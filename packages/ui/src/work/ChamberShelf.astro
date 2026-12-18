@@ -2,7 +2,7 @@
 import type { listChambers } from '../../../governance/src/chambers.ts';
 import ChamberMemberships from './ChamberMemberships.astro';
 import { chamberDescriptions } from './chamber-copy.ts';
-import './organization-settings.css';
+import '@fractalsynapse/treeseed/ui/workspace/organization-settings.css';
 import './chamber-settings.css';
 
 interface Props { chambers: Awaited<ReturnType<typeof listChambers>>['items']; compact?: boolean }

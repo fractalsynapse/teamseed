@@ -1,8 +1,9 @@
 import { chromium, expect } from '@playwright/test';
 import { paintWorkspaceAtReferenceWidths, verify } from './screen.mts';
 import { session, proposalFixture, ballotFixture } from './governance-fixture.mts';
-import { clearOverviewRecords, overviewBallotDocument, overviewDecisionPath, overviewProposalPath, referenceClose, stageOverviewChambers, stageOverviewRecords } from './governance-overview-fixture.mts';
+import { clearOverviewRecords, overviewBallotDocument, overviewDecisionPath, overviewProposalPath, referenceBallotOpen, referenceClose, stageOverviewChambers, stageOverviewRecords } from './governance-overview-fixture.mts';
 import { withProfileNames } from '../profile-names.ts';
+import { withReferenceTime } from '../reference-time.mts';
 import { clearUnreadFixture, showThreeUnread } from '../notice-count-fixture.mts';
 const folder='docs/mockups/work/governance';
 const url='/work/governance';
@@ -10,16 +11,14 @@ const mock=(desk,mobile)=>({1440:`${folder}/${desk}.png`,390:`${folder}/${mobile
 const participant='supplier-delegate';
 const viewport={desktopChromium:true,desktop:[1440,1200],mobileHeight:1450};
 const browser=await chromium.launch();
-try{
+await withReferenceTime(referenceBallotOpen, async () => {
   const operator=await session(browser,'operator');
   const employee=await session(browser,'employee');
   const supplier=await session(browser,'supplier');
   stageOverviewRecords();
-  const closesAt=Date.parse(referenceClose)>Date.now()+60_000
-    ? referenceClose : new Date(Date.now()+7*86_400_000).toISOString();
   const ballot=await ballotFixture(operator,await proposalFixture(employee,operator,{
     documentId:overviewBallotDocument,title:'Supplier onboarding process revision',
-  }),closesAt);
+  }),referenceClose,referenceBallotOpen);
   const voting=await supplier.read('getBallot',{ballotId:ballot.id});
   expect(voting.candidate).toMatchObject({title:'Supplier onboarding',number:4});
   expect(voting.slots.filter(({state})=>state==='eligible').map(({class:capacity})=>capacity)).toEqual(['supplier']);
@@ -52,7 +51,7 @@ try{
       const card=page.getByRole('region',{name:'Voting open'});
       await expect(card.getByRole('link',{name:'Review ballot'})).toHaveAttribute('href',ballot.path);
       await expect(card).toContainText('Candidate v4');
-      await expect(card.locator('time')).toHaveAttribute('datetime',closesAt);
+      await expect(card.locator('time')).toHaveAttribute('datetime',referenceClose);
       await expect(card).toContainText('You can vote in the Supplier chamber.');
     }},
     {state:'limited',role:'applicant',path:url,status:404,async check(page){await expect(page.getByRole('heading',{name:'Page not found'})).toBeVisible();}},
@@ -71,6 +70,6 @@ try{
       await expect(card).toContainText('Recorded in the Supplier chamber');
     }},
   ]}));
-}finally{
+}).finally(async () => {
   try{clearOverviewRecords();}finally{clearUnreadFixture();await browser.close();}
-}
+});

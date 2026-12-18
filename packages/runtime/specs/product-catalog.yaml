@@ -1,9 +1,9 @@
 title: Teamseed approved contract bindings
 sources:
   - ../../../docs/contract-lock.json
-  - ../../ui/specs/sitemap.yaml
-  - openapi.yaml
-  - mcp.yaml
+  - ../../../docs/sitemap.yaml
+  - ../../../docs/openapi.yaml
+  - ../../../docs/mcp.yaml
 interfaces:
   loadContracts:
     result: Sitemap routes, indexed HTTP operations, MCP tools and resources, and standalone schema bundling

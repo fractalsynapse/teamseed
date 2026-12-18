@@ -1,3 +1,4 @@
+import { currentSnapshotSeries } from '@fractalsynapse/treeseed/xml/current-series';
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import type { Pool, PoolClient } from 'pg';
 import type { Principal } from '../../../access/src/principal.ts';
@@ -8,8 +9,8 @@ import type { ArtifactStore } from '@fractalsynapse/treeseed/artifacts';
 import { readBooks, type Edition } from '../books.ts';
 import { projectEditionSummary } from '../projection.ts';
 import { xmlKey, type XmlField, type XmlRecord } from './format.ts';
-import { fetchSeries, fetchSnapshot, insertSeries, seriesMetadata, snapshotMetadata, storeHead, xmlId, xmlTransaction,
-  type XmlGraph, type XmlPin, type XmlSeries, type XmlSnapshot } from './snapshots.ts';
+import { insertSeries, seriesMetadata, snapshotMetadata, storeHead, xmlId,
+  type XmlGraph, type XmlPin, type XmlSeries } from './snapshots.ts';
 
 export type ExportOwner = (kind: 'human' | 'agent', id: string) => Promise<Principal | null>;
 type XmlContext = { pool: Pool; artifacts: ArtifactStore; origin: URL; owner: ExportOwner };
@@ -78,37 +79,22 @@ export async function readCurrentKnowledgeGraph(publishing: Pick<PublishingDataA
 
 export function currentXml(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'versions' | 'workspaces' | 'xml'>, context: XmlContext) {
   const { pool, artifacts, origin, owner } = context;
-  async function authorize(db: PoolClient, actor: Principal, series: XmlSeries, pins: XmlPin[], at: Date) {
-    if (series.audience !== 'authenticated' || series.profile !== 'current_edition' || !series.owner_kind || !series.owner_id) {
-      throw unavailableRecord();
-    }
-    const producer = actor.id === series.owner_id && actor.kind === series.owner_kind ? actor : await owner(series.owner_kind, series.owner_id);
-    if (!producer) throw unavailableRecord();
-    await assertPins(publishing, db, producer, pins, at);
-    if (producer !== actor) await assertPins(publishing, db, actor, pins, at);
-    return producer;
-  }
-  async function refresh(actor: Principal, id: string) {
-    return xmlTransaction(publishing, pool, async db => {
-      const at = visualReferenceTime() ?? new Date();
-      const series = await fetchSeries(publishing, db, actor.workspaceId, id, true);
-      const producer = await authorize(db, actor, series, [], at);
+  const lifecycle = currentSnapshotSeries<Principal>(pool, publishing.xml, {
+    address: actor => actor,
+    now: () => visualReferenceTime() ?? new Date(),
+    unavailable: unavailableRecord,
+    isUnavailable: error => error instanceof OperationProblem && error.status === 404,
+    owner,
+    authorizePins: (db, actor, pins, at) => assertPins(publishing, db, actor, pins, at),
+    async refresh(db, producer, series, at, authorize) {
       const graph = await readCurrentKnowledgeGraph(publishing, db, producer, series, at);
-      if (producer !== actor) await assertPins(publishing, db, actor, graph.pins, at);
-      return { series, row: await storeHead(publishing, db, artifacts, series, graph, at) };
-    });
-  }
-  async function exact(actor: Principal, id: string) {
-    return xmlTransaction(publishing, pool, async db => {
-      const row = await fetchSnapshot(publishing, db, actor.workspaceId, id);
-      const series = await fetchSeries(publishing, db, actor.workspaceId, row.series_id);
-      await authorize(db, actor, series, row.pins, visualReferenceTime() ?? new Date());
-      return { series, row };
-    });
-  }
+      await authorize(graph.pins);
+      return storeHead(publishing, db, artifacts, series, graph, at);
+    },
+  });
   return {
-    refresh,
-    exact,
+    refresh: lifecycle.refresh,
+    exact: lifecycle.exact,
     async create(actor: Principal, documentIds: string[] | undefined, key: string) {
       const selection = documentIds ? [...documentIds].sort() : undefined;
       if (actor.kind === 'integration') throw unavailableRecord();
@@ -132,36 +118,16 @@ export function currentXml(publishing: Pick<PublishingDataAccess, 'commitIntent'
           return id;
         },
       });
-      const { series, row } = await refresh(actor, id);
+      const { series, row } = await lifecycle.refresh(actor, id);
       return seriesMetadata(series, row, origin);
     },
     async list(actor: Principal, cursor: string | undefined) {
-      return xmlTransaction(publishing, pool, async db => {
-        const rows = await publishing.xml.listSeries(db, actor.workspaceId, 'current_edition', 'authenticated', cursor ?? '', 26);
-        const items = await Promise.all(rows.slice(0, 25).map(async series => {
-          if (!series.head_id) return null;
-          const row = await fetchSnapshot(publishing, db, actor.workspaceId, series.head_id);
-          try { await authorize(db, actor, series, row.pins, visualReferenceTime() ?? new Date()); }
-          catch (error) { if (error instanceof OperationProblem && error.status === 404) return null; throw error; }
-          return seriesMetadata(series, row, origin);
-        }));
-        return { items: items.filter(item => item !== null), nextCursor: rows.length > 25 ? rows[24].id : null };
-      });
+      const page = await lifecycle.list(actor, cursor);
+      return { items: page.items.map(({ series, row }) => seriesMetadata(series, row, origin)), nextCursor: page.nextCursor };
     },
     async history(actor: Principal, id: string, cursor: string | undefined) {
-      return xmlTransaction(publishing, pool, async db => {
-        const series = await fetchSeries(publishing, db, actor.workspaceId, id);
-        await authorize(db, actor, series, [], visualReferenceTime() ?? new Date());
-        const after = cursor ? await fetchSnapshot(publishing, db, actor.workspaceId, cursor) : null;
-        if (after && after.series_id !== id) throw unavailableRecord();
-        const rows = await publishing.xml.listSnapshots(db, actor.workspaceId, id, cursor, 26);
-        const items = await Promise.all(rows.slice(0, 25).map(async row => {
-          try { await authorize(db, actor, series, row.pins, visualReferenceTime() ?? new Date()); }
-          catch (error) { if (error instanceof OperationProblem && error.status === 404) return null; throw error; }
-          return snapshotMetadata(series, row, origin);
-        }));
-        return { items: items.filter(item => item !== null), nextCursor: rows.length > 25 ? rows[24].id : null };
-      });
+      const page = await lifecycle.history(actor, id, cursor);
+      return { items: page.items.map(({ series, row }) => snapshotMetadata(series, row, origin)), nextCursor: page.nextCursor };
     },
   };
 }

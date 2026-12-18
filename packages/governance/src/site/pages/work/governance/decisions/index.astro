@@ -1,14 +1,14 @@
 ---
-import { NamedPicker } from '../../../../../../../ui/src/work/NamedPicker.tsx';
+import { NamedPicker } from '@fractalsynapse/treeseed/ui/workspace/NamedPicker';
 import { selectedOption } from '../../../../../../../ui/src/site/named-picker.ts';
 import ProposalLayout from '../../../../../../../ui/src/work/ProposalLayout.astro';
 import GovernanceRows from '../../../../../../../ui/src/work/GovernanceRows.astro';
-import CollectionPager from '../../../../../../../ui/src/work/CollectionPager.astro';
+import CollectionPager from '@fractalsynapse/treeseed/ui/workspace/CollectionPager.astro';
 import { outcomeLabels } from '../../../../../../../ui/src/work/voting-labels.ts';
 import { membershipDate } from '../../../../../../../ui/src/work/membership-labels.ts';
 import '../../../../../../../ui/src/work/governance-directory.css';
 import '../../../../../../../ui/src/work/proposals.css';
-import '../../../../../../../ui/src/work/record-command.css';
+import '@fractalsynapse/treeseed/ui/workspace/record-command.css';
 import { sitePath } from '../../../../../../../ui/src/site/routes.ts';
 import type { listDecisions } from '../../../../../decision-records.ts';
 import type { BookEdition } from '../../../../../../../knowledge/src/projection.ts';
@@ -49,6 +49,6 @@ const selected = await selectedOption(Astro.request, 'listDecisionDocumentOption
     </form>
     <GovernanceRows title={documentId && !cursor && !page.nextCursor && items.length ? `${items.length} matching ${items.length === 1 ? 'decision' : 'decisions'}` : 'Recorded decisions'}
       {items} empty="No decisions match this page." editorial />
-    <CollectionPager {path} {filter} {cursor} nextCursor={page.nextCursor} label="Decision pages" appearance="governance" />
+    <CollectionPager storageKey="teamseed.page" {path} {filter} {cursor} nextCursor={page.nextCursor} label="Decision pages" appearance="editorial" />
   </div>
 </ProposalLayout>

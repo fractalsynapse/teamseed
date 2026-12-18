@@ -1,18 +1,18 @@
 ---
 import WorkspaceLayout from '../../../../work/WorkspaceLayout.astro';
-import { AccountLinks } from '../../../../work/AccountLinks.tsx';
-import { AccountSignInDetails } from '../../../../work/AccountSignInDetails.tsx';
-import type { SignInDetails } from '../../../../../../access/src/account-sign-in/provider.ts';
+import { AccountLinks } from '@fractalsynapse/treeseed/ui/account/AccountLinks';
+import { AccountSignInDetails } from '@fractalsynapse/treeseed/ui/account/AccountSignInDetails';
+import type { SignInDetails } from '@fractalsynapse/treeseed/identity/account-provider';
 import { NoticePreferences } from '../../../../work/NoticePreferences.tsx';
 import AccountNav from '../../../../work/AccountNav.astro';
-import ParticipationPriority from '../../../../work/ParticipationPriority.astro';
+import ParticipationPriority from '@fractalsynapse/treeseed/ui/workspace/ActionCallout.astro';
 import { membershipDeadline } from '../../../../work/membership-labels.ts';
 import type { workHome } from '../../../../../../workspace/src/work-home.ts';
 import MemberRecordRows from '../../../../work/MemberRecordRows.astro';
-import { RecordCommand } from '../../../../work/RecordCommand.tsx';
+import { RecordCommand } from '@fractalsynapse/treeseed/ui/workspace/RecordCommand';
 import { providerLabels, recoveryStates } from '../../../../work/recovery-labels.ts';
 import '../../../../work/account-links.css';
-import '../../../../work/record-command.css';
+import '@fractalsynapse/treeseed/ui/workspace/record-command.css';
 import '../../../../work/recovery-panel.css';
 import { csrfForRequest } from '../../../../../../access/src/browser-sessions.ts';
 import { sitePath } from '../../../routes.ts';
@@ -77,7 +77,7 @@ const memberships = [...account.memberships].sort((left, right) => membershipOrd
   </header>
   <AccountNav agents={account.capabilities.includes('agents:manage')} />
   <div class="account-content">
-    {profileView ? <AccountSignInDetails client:load initial={profile} {csrf} {overviewPath} recoveryPath={accountRecovery}
+    {profileView ? <AccountSignInDetails client:load product="Teamseed" accountName="cooperative account" initial={profile} {csrf} {overviewPath} recoveryPath={accountRecovery}
       passwordRecoveryPath={sitePath('account-recovery')} viewEndpoint={apiEndpoint('getAccountSignInDetails')}
       {initialEditor} verificationFailed={query.get('verification') === 'failed'} verifyEndpoint={apiEndpoint('reauthenticateAccountSignInDetails')}
       beginEndpoint={apiEndpoint('beginAccountSignInChange')} confirmEndpoint={apiEndpoint('confirmAccountSignInChange')} /> : <>
@@ -103,7 +103,11 @@ const memberships = [...account.memberships].sort((left, right) => membershipOrd
         chambers={account.capabilities.includes('chambers:read')} capacities={Object.fromEntries(account.membershipParticipation.map(({ membershipId, capacity }) => [membershipId, capacity]))} summary>
         <a class="member-details" href={sitePath('membership-request')}>View membership <span aria-hidden="true">→</span></a>
       </MemberRecordRows>
-      <AccountLinks client:load methods={account.identities} sessionIdentityId={account.sessionIdentityId} displayName={account.displayName} linkEndpoint={apiEndpoint('beginIdentityLink')} unlinkEndpoints={unlinkEndpoints}
+      <AccountLinks client:load presentation={{
+          labels: { teamseed: 'Teamseed', platfolio: 'Platfolio' }, primaryProvider: 'teamseed', inlineUnlinkProvider: 'platfolio',
+          focusedConflict: { platfolio: 'Try again with the Platfolio account you use for your organization. If you already have two accounts, ask for account recovery.' },
+          afterUnlink: 'Check Membership for the status of your {provider} roles after unlinking.',
+        }} methods={account.identities} sessionIdentityId={account.sessionIdentityId} displayName={account.displayName} linkEndpoint={apiEndpoint('beginIdentityLink')} unlinkEndpoints={unlinkEndpoints}
         csrf={csrf} result={result} conflict={conflict} recoveryPath={accountRecovery} protectedView={protectedView} {profilePath}
         availableProviders={Astro.locals.publicProfile.signInOptions?.map(({ provider }) => provider)}
         protectionPath={solePlatfolio ? `${sitePath('account')}?sign-in=protected` : undefined} editable={account.capabilities.includes('account:write')} />

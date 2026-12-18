@@ -1,13 +1,13 @@
 ---
-import { NamedPicker } from '../../../../../../../ui/src/work/NamedPicker.tsx';
+import { NamedPicker } from '@fractalsynapse/treeseed/ui/workspace/NamedPicker';
 import { selectedOption } from '../../../../../../../ui/src/site/named-picker.ts';
 import ProposalLayout from '../../../../../../../ui/src/work/ProposalLayout.astro';
 import ProposalRows from '../../../../../../../ui/src/work/ProposalRows.astro';
-import CollectionPager from '../../../../../../../ui/src/work/CollectionPager.astro';
+import CollectionPager from '@fractalsynapse/treeseed/ui/workspace/CollectionPager.astro';
 import { proposalStates } from '../../../../../../../ui/src/work/proposal-labels.ts';
 import '../../../../../../../ui/src/work/governance-directory.css';
 import '../../../../../../../ui/src/work/proposals.css';
-import '../../../../../../../ui/src/work/record-command.css';
+import '@fractalsynapse/treeseed/ui/workspace/record-command.css';
 import { sitePath } from '../../../../../../../ui/src/site/routes.ts';
 import type { listProposals } from '../../../../../proposal-lists.ts';
 import { workspaceEntry } from '../../../../../../../ui/src/site/workspace-entry.ts';
@@ -52,7 +52,7 @@ const participantId = entry.account.participantId;
       {past.length > 0 && <ProposalRows records={past} title="Past proposals" {participantId} editorial />}
     </>}
     {!page.items.length && <ProposalRows records={[]} title="Proposals" empty="No proposals match these filters." editorial />}
-    <CollectionPager {path} filter={reset} cursor={query.get('cursor')} nextCursor={page.nextCursor} label="Proposal pages" appearance="governance" />
+    <CollectionPager storageKey="teamseed.page" {path} filter={reset} cursor={query.get('cursor')} nextCursor={page.nextCursor} label="Proposal pages" appearance="editorial" />
   </div>
 </ProposalLayout>
 

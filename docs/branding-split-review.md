@@ -37,7 +37,7 @@ Local sign-in stays available and uses a neutral default label until customized.
 
 ## Contract changes for approval
 
-The [revised exact Teamseed patch](branding-split-contract.patch) proposes version `0.23.0-draft` across the three locked contracts. The [current lock](contract-lock.json) stays in force. The website keeps its current page routes, API operations, MCP boundary, and browser handoffs. We will prepare the exact website pin update after the new Teamseed contract revision exists.
+The [revised exact Teamseed patch](https://github.com/fractalsynapse/teamseed/blob/d4851136262158493afbd28531ffed755308b414/docs/branding-split-contract.patch) proposes version `0.23.0-draft` across the three locked contracts. The [current lock](contract-lock.json) stays in force. The website keeps its current page routes, API operations, MCP boundary, and browser handoffs. We will prepare the exact website pin update after the new Teamseed contract revision exists.
 
 | Contract | Proposed change |
 | --- | --- |

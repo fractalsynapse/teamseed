@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useBrowserOperation } from './useBrowserOperation.ts';
 import { agentPermissions } from './agent-permissions.ts';
-import { NamedPicker, type NamedOption } from './NamedPicker.tsx';
+import { NamedPicker, type NamedOption } from '@fractalsynapse/treeseed/ui/workspace/NamedPicker';
 import { localTimeZone, membershipDeadline } from './membership-labels.ts';
 
 export function AgentGrantForm({ endpoint, documentsEndpoint, path, csrf, capabilities, teams, target, unavailableTarget, sponsor }: {

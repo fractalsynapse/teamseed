@@ -1,5 +1,5 @@
+import { normalizeProjectFields, projectRecords, type ProjectFields, type ProjectPatch } from '@fractalsynapse/treeseed/workspace/projects';
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
-import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import { namedChoice, namedChoices } from '../../access/src/named-choices.ts';
 import { checkRevision, conflict, invalid, type Executor } from '../../access/src/membership/records.ts';
@@ -11,7 +11,7 @@ import { availableTeams, getTeam } from '../../workspace/src/teams.ts';
 import { hasProgressAccess, progressBooks, progressStrategy } from './records.ts';
 import { canManageProjects, findProjectLink, lockProject, projectLink, projectLinkOrderKey, projectReadScope, projectView, readableProjectRows,
   requireReadableProject, type LinkRow, type LinkState, type ProjectFilter, type ProjectOrder, type ProjectPage, type ProjectRow,
-  type ProjectState, type StrategyProjectLink } from './project-records.ts';
+  type StrategyProjectLink } from './project-records.ts';
 
 export async function listProjects(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, filter: ProjectFilter, at: Date): Promise<ProjectPage> {
   if (filter.includeHistorical && !filter.strategyId) throw new OperationProblem(400, 'invalid_request', 'Choose a strategy for historical projects.');
@@ -59,35 +59,12 @@ export async function listProjectStrategies(publishing: Pick<PublishingDataAcces
   }));
 }
 
-type ProjectFields = { title: string; summary: string; trackerUrl: string; teamId?: string | null; overviewMarkdown?: string | null };
-type ProjectPatch = Partial<ProjectFields> & { expectedRevision: number; state?: ProjectState };
-
-function normalizeFields(input: Partial<ProjectFields>) {
-  const fields = { ...input };
-  if (fields.title !== undefined) {
-    fields.title = fields.title.trim();
-    if (!fields.title) throw invalid('Enter a project name.');
-  }
-  if (fields.summary !== undefined) {
-    fields.summary = fields.summary.trim();
-    if (!fields.summary) throw invalid('Describe what the project delivers.');
-  }
-  if (fields.trackerUrl !== undefined) {
-    const address = URL.parse(fields.trackerUrl);
-    if (!address || address.protocol !== 'https:' || !address.hostname || address.username || address.password) {
-      throw invalid('Enter an HTTPS project tracker address without credentials.');
-    }
-  }
-  if (fields.overviewMarkdown !== undefined && !fields.overviewMarkdown?.trim()) fields.overviewMarkdown = null;
-  return fields;
-}
-
 function requireManager(actor: Principal) {
   if (!canManageProjects(actor)) throw new OperationProblem(403, 'not_authorized', 'Only a workspace progress manager can maintain project profiles.');
 }
 
 export function createProject(publishing: Pick<PublishingDataAccess, 'commitIntent'>, pool: Pool, actor: Principal, input: ProjectFields, key: string) {
-  const fields = normalizeFields(input);
+  const fields = normalizeProjectFields(input, invalid);
   return commitIntent(publishing, pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'createProject',
     targetId: actor.workspaceId, idempotencyKey: key, normalizedInput: fields }, {
     async authorize() {
@@ -95,9 +72,7 @@ export function createProject(publishing: Pick<PublishingDataAccess, 'commitInte
       if (fields.teamId) getTeam(actor, fields.teamId);
     },
     async execute(db) {
-      const { rows: [row] } = await db.query<ProjectRow>(`INSERT INTO progress_projects
-        (id, workspace_id, title, summary, tracker_url, team_id, overview_markdown) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
-      [`project_${randomUUID()}`, actor.workspaceId, fields.title, fields.summary, fields.trackerUrl, fields.teamId ?? null, fields.overviewMarkdown ?? null]);
+      const row = await projectRecords.create(db, actor.workspaceId, fields);
       return projectView(actor, row);
     },
     replay: async (_db, result) => visibleProjectTeam(actor, result),
@@ -113,7 +88,7 @@ function visibleProjectTeam(actor: Principal, record: ReturnType<typeof projectV
 
 export function updateProject(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions'>, pool: Pool, actor: Principal, id: string, input: ProjectPatch, key: string, at: Date) {
   const { expectedRevision, state, ...values } = input;
-  const fields = normalizeFields(values);
+  const fields = normalizeProjectFields(values, invalid);
   let current: ProjectRow;
   return commitIntent(publishing, pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'updateProject',
     targetId: id, idempotencyKey: key, normalizedInput: { ...fields, expectedRevision, ...(state && { state }) } }, {
@@ -124,12 +99,7 @@ export function updateProject(publishing: Pick<PublishingDataAccess, 'commitInte
     },
     async execute(db) {
       checkRevision(current.revision, expectedRevision);
-      const { rows: [saved] } = await db.query<ProjectRow>(`UPDATE progress_projects
-        SET title = $2, summary = $3, tracker_url = $4, team_id = $5, overview_markdown = $6, state = $7,
-          revision = revision + 1 WHERE id = $1 RETURNING *`,
-      [id, fields.title ?? current.title, fields.summary ?? current.summary, fields.trackerUrl ?? current.tracker_url,
-        fields.teamId === undefined ? current.team_id : fields.teamId,
-        fields.overviewMarkdown === undefined ? current.overview_markdown : fields.overviewMarkdown, state ?? current.state]);
+      const saved = await projectRecords.update(db, actor.workspaceId, current, fields, state);
       const scope = await projectReadScope(publishing, db, actor, at);
       const [read] = await readableProjectRows(publishing, db, actor, { ...scope, workspaceRead: true }, at, { projectId: id, state: 'all', detail: true });
       return projectView(actor, read ?? saved);

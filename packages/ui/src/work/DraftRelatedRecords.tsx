@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { expandPath } from '@fractalsynapse/treeseed/web/paths';
 import type { BookEdition } from '../../../knowledge/src/projection.ts';
-import { NamedPicker } from './NamedPicker.tsx';
+import { NamedPicker } from '@fractalsynapse/treeseed/ui/workspace/NamedPicker';
 
 type Related = BookEdition['links'][number];
 

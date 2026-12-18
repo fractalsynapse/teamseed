@@ -2,7 +2,7 @@
 import WorkspaceLayout from '../../../../../../work/WorkspaceLayout.astro';
 import PublicationPreviewBody from '../../../../../../work/PublicationPreviewBody.astro';
 import { publicEditionLabel } from '../../../../../../public/public-record-labels.ts';
-import { PreviewRecovery, PublishConfirmation, PublishedConfirmation } from '../../../../../../work/PublicationControls.tsx';
+import { PreviewRecovery, PublishConfirmation, PublishedConfirmation } from '@fractalsynapse/treeseed/ui/publication/PublicationControls';
 import { visualReferenceTime } from '../../../../../../../../runtime/src/visual-reference-time.ts';
 import { membershipDate } from '../../../../../../work/membership-labels.ts';
 import '../../../../../../work/book-actions.css';
@@ -15,7 +15,7 @@ import type { ExpiredPublicationPreview, PublicationPreview } from '../../../../
 import { workspaceEntry } from '../../../../../workspace-entry.ts';
 import { apiEndpoint, fetchOperation } from '../../../../../api-client.ts';
 import { publicationStart } from '../../../../../publication-client.ts';
-import { publicationAddress } from '../../../../../../work/publication-labels.ts';
+import { publicationAddress } from '@fractalsynapse/treeseed/ui/publication/labels';
 import type { WebLocals } from '../../../../../../../../runtime/src/request-context.ts';
 import '../../../../../../work/page-styles/publication-preview-page.css';
 
@@ -65,12 +65,12 @@ const state = expired ? 'Review again' : preview?.publication ? preview.publicSe
     blocker="Preview deadline passed" />
   : preview && book ? <>
     {preview.publication ? <>
-      <PublishedConfirmation client:load record={preview.publication} {externalOrigin} />
+      <PublishedConfirmation client:load unnumberedLabel="Decision" record={preview.publication} {externalOrigin} />
       <PublicationPreviewBody {preview} {externalOrigin} {compactReader} />
     </> : preview.canPublish ? <PublishConfirmation client:load csrf={csrfForRequest(Astro.request) ?? ''}
       endpoint={expandPath(apiEndpoint('publishEdition'), { previewId })} digest={preview.digest} {fresh}
-      {renewed} decision={source?.kind === 'decision'}
-      editionNumber={book.editionNumber} reviewedSource={{ label: sourceTitle, path: preview.sourceDetails.path, address: publicationAddress(book.editionPath, externalOrigin) }}>
+      {renewed} readyTitle={source?.kind === 'decision' ? 'Ready to publish decision' : 'Ready to publish'} publishLabel={source?.kind === 'decision' ? 'Publish decision' : 'Publish edition'}
+      reviewMessage={renewed || source?.kind === 'decision' ? 'Review the exact text and links that visitors will see.' : `Version ${book.editionNumber} is in force. Review the exact text and links below before publishing.`} reviewedSource={{ label: sourceTitle, path: preview.sourceDetails.path, address: publicationAddress(book.editionPath, externalOrigin) }}>
       <PublicationPreviewBody {preview} {renewed} {externalOrigin} />
     </PublishConfirmation> : <>
     <section class="preview-status waiting" aria-label="Publication is waiting">

@@ -1,6 +1,6 @@
 ---
 import WorkspaceLayout from '../../../../work/WorkspaceLayout.astro';
-import RecordRows from '../../../../work/RecordRows.astro';
+import GroupDocuments from '@fractalsynapse/treeseed/ui/workspace/GroupDocuments.astro';
 import { sitePath } from '../../../routes.ts';
 import type { getTeam } from '../../../../../../workspace/src/teams.ts';
 import type { LibraryPage } from '../../../../../../knowledge/src/library.ts';
@@ -34,13 +34,6 @@ const items = await Promise.all(books.items.map(async (book) => {
 items.sort((left, right) => right.effectiveAt.localeCompare(left.effectiveAt));
 ---
 <WorkspaceLayout mainClass="workspace-team" title={team.name} displayName={entry.account.displayName}>
-  <header class="team-head">
-    <a class="team-back" href={sitePath('workspace')}>← Home</a>
-    <div class="team-heading">
-      <div><h1>{team.name}</h1><p>{team.description}</p></div>
-      <a class="secondary-action editorial-button" href={`${sitePath('search')}?${scope}`}>Search {team.name}</a>
-    </div>
-  </header>
-  <RecordRows heading={`${team.name} documents`} empty="This working group has no documents in force." {items} layout="documents"
-    action={{ label: 'Browse in Knowledge', href: `${sitePath('knowledge')}?${scope}`, arrow: true }} />
+  <GroupDocuments {team} {items} homePath={sitePath('workspace')} searchPath={`${sitePath('search')}?${scope}`}
+    libraryPath={`${sitePath('knowledge')}?${scope}`} />
 </WorkspaceLayout>

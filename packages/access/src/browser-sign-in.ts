@@ -2,7 +2,7 @@ import { definePlugin } from '@fractalsynapse/treeseed/sdk';
 import type { Context } from 'cordis';
 import { browserAction } from '@fractalsynapse/treeseed/identity/browser';
 import type {} from '@fractalsynapse/treeseed/publishing/identity';
-import { createContinuations } from './continuations.ts';
+import type {} from '@fractalsynapse/treeseed/identity/oidc-handoffs';
 import { sessionCookie } from './browser-sessions.ts';
 import { linkLocalSubject, verifiedSubject, type IdentityProvider } from './local-accounts.ts';
 import { beginConnectionCheck, brokerAvailable, reportConnectionCheck } from './identity-connections.ts';
@@ -27,7 +27,10 @@ const adminIdentityPath = sitePath('admin-identity');
 type BrowserAction = ReturnType<typeof browserAction>;
 
 async function signInActions(ctx: Context, config: LocalConfig) {
-    const continuations = createContinuations(ctx.teamseedPool);
+    const continuations = ctx.oidcHandoffs<{
+      destination: string; provider: string; linkParticipantId?: string; linkSessionProof?: string; afterProviderLogout: boolean;
+      connectionCheckId?: string; connectionCheckRevision?: number; recoveryId?: string; reauthenticationIdentityId?: string;
+    }>('cooperative');
     const sessions = ctx.teamseedBrowserSessions;
     const useFixtureAccounts = ctx.teamseedInstallation.workspaceId === config.demoWorkspaceId;
     const browser = await ctx.browserIdentity({ issuer: config.issuer, backchannel: config.identityOrigin,
@@ -54,7 +57,7 @@ async function signInActions(ctx: Context, config: LocalConfig) {
       const { provider, recover, logoutHint, verifyFounding, ...handoff } = input;
       if (provider !== 'teamseed' && !Object.hasOwn(config.brokers, provider)) return c.redirect(providerRecovery(handoff.destination), 303);
       const challenge = browser.proof();
-      const proof = await continuations.issue({ ...handoff, ...challenge, provider, afterProviderLogout: Boolean(logoutHint) });
+      const proof = await continuations.issue(challenge, { ...handoff, provider, afterProviderLogout: Boolean(logoutHint) });
       c.setCookie(proofCookie, proof, { ...cookies, maxAge: 600 });
       c.header('Cache-Control', 'private, no-store');
       c.header('Referrer-Policy', 'no-referrer');
@@ -141,7 +144,8 @@ async function signInActions(ctx: Context, config: LocalConfig) {
       const proof = c.cookie(proofCookie);
       const state = c.query('state');
       c.setCookie(proofCookie, '', { ...cookies, maxAge: 0 });
-      const intent = proof && state ? await continuations.consume(state, proof) : undefined;
+      const handoff = proof && state ? await continuations.consume(state, proof) : undefined;
+      const intent = handoff && { ...handoff, ...handoff.payload };
       if (!intent || !state) return c.text('This sign-in request is unavailable. Return to sign in and try again.', 400);
       const failedReauthentication = `${intent.destination}&verification=failed`;
 
@@ -259,7 +263,7 @@ export default definePlugin({
     {id: 'teamseed-sign-out', method: 'POST', path: '/sign-in'},
     {id: 'identity-return', method: 'GET', path: '/auth/oidc/callback'},
   ],
-  inject: ['teamseedConfig','teamseedPool','teamseedPrincipals','teamseedInstallation','browserIdentity','teamseedBrowserSessions','publishingDataAccess'],
+  inject: ['oidcHandoffs', 'teamseedConfig','teamseedPool','teamseedPrincipals','teamseedInstallation','browserIdentity','teamseedBrowserSessions','publishingDataAccess'],
   async apply(ctx) {
     actions.set(ctx, await signInActions(ctx, ctx.teamseedConfig));
   },

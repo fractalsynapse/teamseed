@@ -5,9 +5,9 @@ import type { Observation } from '../../../progress/src/observations.ts';
 import { observationCitation, observationPath } from '../../../progress/src/observation-links.ts';
 import { sitePath } from '../site/routes.ts';
 import { membershipDate, membershipDeadline, membershipShortDate } from './membership-labels.ts';
-import { CopyCitation } from './CopyCitation.tsx';
+import { CopyCitation } from '@fractalsynapse/treeseed/ui/reader/CopyCitation';
 import EvidenceLinks from './EvidenceLinks.astro';
-import './record-facts.css';
+import '@fractalsynapse/treeseed/ui/workspace/record-facts.css';
 
 interface Props {
   observation: Observation; strategyId: string; cited?: boolean; canDraft?: boolean; editionNumber?: number;

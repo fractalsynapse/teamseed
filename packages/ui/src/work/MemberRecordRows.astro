@@ -5,7 +5,7 @@ import { chamberPath } from '../../../governance/src/chambers.ts';
 import { chamberLabel, membershipDate, membershipSources, membershipStates, sourceNames } from './membership-labels.ts';
 import MembershipActivity from './MembershipActivity.astro';
 import MembershipCard from './MembershipCard.astro';
-import './record-facts.css';
+import '@fractalsynapse/treeseed/ui/workspace/record-facts.css';
 
 type Holding = ReturnType<typeof projectMembership> & { holderDisplayName?: string };
 const capacityLabels = { individual: 'Individual membership', authorized_representative: 'Authorized representative', affiliation_only: 'Affiliation only' };

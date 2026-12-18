@@ -101,7 +101,7 @@ export async function writeReport(pages: PageReport[]) {
     const passed = page.results.filter((item) => item.status === 'passed').length;
     const exceptions = page.results.filter((item) => item.status === 'approved exception').length;
     cells.push(`| [${page.id}](#${page.id}) | ${page.external ? 'External boundary' : page.closes ? 'Closed' : 'Open'} | ${passed} | ${exceptions} | ${page.results.length - passed - exceptions} |`);
-    details.push(`## ${page.id}`, '', `[Design index](${href('docs/design-index.md')}#${page.id})`, '');
+    details.push(`## ${page.id}`, '', `[Design index](../../../docs/design-index.md#${page.id})`, '');
     if (page.fixture) details.push(page.fixture === 'baseline' ? 'Starts from the seeded database.' : `Starts from the saved fixture for [${page.fixture}](#${page.fixture}).`, '');
     if (page.checks?.length) {
       details.push('**Acceptance checks**', '');
