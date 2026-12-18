@@ -1,13 +1,12 @@
 import type { Principal } from '../../access/src/principal.ts';
-import { definePlugin, defineOperations } from '@fractalsynapse/treeseed/sdk';
+import { defineOperations } from '@fractalsynapse/treeseed/sdk';
 import type {} from '@fractalsynapse/treeseed/publishing/export-storage';
+import type {} from '@fractalsynapse/treeseed/publishing/workflows';
 import { expandPath } from '@fractalsynapse/treeseed/web/paths';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
 import { createExports } from './exports.ts';
 
-export default definePlugin({
-  inject: ['teamseedPool','teamseedContracts','teamseedConfig','publishingExportStorage','publishingDataAccess'],
-  operations: defineOperations<Principal>()(ctx => {
+export const cooperativeMarkdownOperations = defineOperations<Principal>()(ctx => {
     const contracts = ctx.teamseedContracts;
     const pool = ctx.teamseedPool;
     const config = ctx.teamseedConfig;
@@ -17,7 +16,7 @@ export default definePlugin({
     const exports = createExports(ctx.publishingDataAccess, pool, ctx.publishingExportStorage.markdown, (exportId) => ({
       downloadPath: `/api/v1${expandPath(download.path, { exportId })}`,
       resourceUri: expandPath(template, { exportId }),
-    }), config.knowledgeExportFilenamePrefix);
+    }), config.knowledgeExportFilenamePrefix, ctx.publishingWorkflows.workspaceMarkdownExports);
     return { ctx, contracts, pool, config, download, template, exports };
   }, {
       createKnowledgeExport: ({ exports }) => async ({ body, header }, principal, channel) => {
@@ -32,5 +31,4 @@ export default definePlugin({
         if (!principal) throw unavailableRecord();
         return exports.download(principal, String(path.exportId));
       },
-    }),
-});
+    });

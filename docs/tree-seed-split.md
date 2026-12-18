@@ -11,24 +11,23 @@ TeamSeed’s `cooperative` profile extends the packaged `publication` profile an
 
 ## Plugin layout
 
-The cooperative profile inherits 17 TreeSeed plugins and registers 53 TeamSeed plugins in one YAML file. All TeamSeed components live in `packages/`. The 56 contributed Astro entries live beside their domain packages and shared UI. TeamSeed’s profile selects zero provider replacements. The build checks component ownership, shared service and schema ownership, and exact agreement between the 185 declared operations and the approved HTTP and MCP catalog. The generated lock drives both Astro and startup. [Cooperative profile](../profiles/cooperative/cordis.yml) · [Ownership check](../scripts/check-platform-extension.ts)
+The cooperative profile inherits TreeSeed’s runtime and feature services. TeamSeed contributes 25 cooperative Astro pages and binds another 31 routes to TreeSeed pages. The profile selects zero core provider replacements. The build checks page and schema ownership and exact agreement between the 185 declared operations and the approved HTTP and MCP catalogs. The generated lock drives both Astro and startup. [Cooperative profile](../profiles/cooperative/cordis.yml) · [Ownership check](../scripts/check-platform-extension.ts)
 
-| Cordis plugins | Contribution |
+| Cordis contribution | TeamSeed responsibility |
 | --- | --- |
-| Installation, product | Installation settings, approved catalogs, principal and request policy, and governance migrations. The product binds TeamSeed to TreeSeed’s HTTP, MCP and Astro host. |
-| Draft policy, documents, document versions | TeamSeed scopes, review handoff and relationship rules. The version adapter requires `publishingDocumentVersions` for edition writes, effective and exact reads, history, and comparison. |
-| Workspace | Session, work home, public and administrative workspace profile, branding, sign-in settings, teams, search, and notices. The notice plugin runs delivery polling. |
-| Membership and access | Chamber administration, connected chamber admissions, invitations, membership records, membership subjects, membership organizations, organization affiliations, representations, authority grants, identity connections, and agent grants. |
-| Progress | Measures, observations, progress updates, projects, and project-to-strategy links. |
-| Founding, accounts, identity brand, invitation delivery, sign-in | Cooperative onboarding and identity flows, including the contributed `trsd setup credential` command. The gateway reads the founding operation IDs from the resolved profile for its browser proof and cookie policy. |
-| Proposals, deliberation, chambers, voting policy, ballots, decisions, caretaker | Governance operations and the caretaker's background task. |
-| Public records, publication, Markdown export, Knowledge XML, Historical XML | Exact public edition route, release and export bindings, XML series and templates, and the Historical knowledge backup service and worker. |
+| Installation and product | Cooperative installation, approved catalogs, route bindings, request and principal policy, and governance migrations. The product adapts the shared workflows to the TeamSeed catalogs. |
+| Draft review, proposals, deliberation, voting, ballots and decisions | Scope, evidence and decision rules, including delegation to TreeSeed for document versions. |
+| Membership and access | Chamber admission, invitations, membership, affiliation, representation, grants and cooperative identity recovery. |
+| Progress | Measures, observations, updates, projects and project-to-strategy links. |
+| Founding | Cooperative onboarding and its submitted proof, including the `trsd setup credential` command. |
+| Publishing and account bindings | TeamSeed supplies approved operation IDs, paths, response fields, authority, identity and adoption evidence. TreeSeed supplies the workflow implementations. |
+| XML projections | Cooperative templates, the governed document graph and Historical knowledge record selection. TreeSeed owns current-series and public-snapshot lifecycle, pin checks, backup scheduling, archive assembly and artifact handling. |
 
-The project and link plugins show how two entity plugins expose different operation sets from one package. The ballot and version plugins show how TeamSeed adapters require a bundled publishing service. `trsd plugin inspect` shows the selected operation owners without starting a database or starting the app. [Projects](../packages/progress/src/projects-plugin.ts) · [Project links](../packages/progress/src/project-links-plugin.ts) · [Ballots](../packages/governance/src/ballots-plugin.ts) · [Document versions](../packages/knowledge/src/version-policy-plugin.ts)
+The `teamseed-product` contribution binds the approved sign-in paths and existing account, document, release and export operations. Its bindings use TreeSeed's `browserSignIn`, `accountWorkflows`, `publishingDocumentVersions`, `publishingReleaseService` and `publishingWorkflows` through Cordis. The standalone TreeSeed site and its local-account, transfer, branding, search and notice handlers are deselected so the cooperative profile can bind its own approved routes and policies. [Product contribution](../packages/runtime/src/product-policy.ts) · [Cooperative profile](../profiles/cooperative/cordis.yml)
 
 TeamSeed Cordis components declare `publishingDataAccess` where they use it. Plugins pass narrow parts of the selected service contract to their feature functions alongside the unmodified PostgreSQL pool or transaction. Cross-domain queries join through TreeSeed’s named read projections. Idempotent writes, edition adoption, and XML restore use the operation’s current transaction. TeamSeed’s build guard checks shared table ownership and rejects publishing dependencies attached to an executor. [Installation plugin](../packages/runtime/src/installation-plugin.ts) · [Ownership check](../scripts/check-platform-extension.ts)
 
-TreeSeed owns ordinary browser session storage. TeamSeed binds session issuance, reauthentication, account updates, and revocation to verified cooperative identities. Founding proof records stay with TeamSeed’s setup workflow. Historical knowledge excludes live browser sessions. [Cooperative sign-in adapter](../packages/access/src/browser-sessions.ts)
+TreeSeed owns browser handoff storage, OIDC exchange, session lifecycle, reauthentication, credential changes, and Keycloak realm presentation updates. TeamSeed binds those services to its verified participants, invitations, founding proof and identity-recovery dispositions. Historical knowledge excludes live browser sessions. [Cooperative sign-in policy](../packages/access/src/cooperative-sign-in.ts) · [Cooperative account bindings](../packages/access/src/cooperative-account.ts)
 
 ## Registry-backed YAML profile
 

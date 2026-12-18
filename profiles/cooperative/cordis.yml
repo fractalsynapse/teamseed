@@ -18,22 +18,10 @@ patches:
         name: ../../packages/governance/src/draft-policy-plugin.ts
       - id: teamseed-installation
         name: ../../packages/runtime/src/installation-plugin.ts
-      - id: teamseed-identity-brand
-        name: ../../packages/access/src/bundled-identity-brand.ts
       - id: teamseed-invitation-delivery
         name: ../../packages/access/src/membership/invitation-delivery.ts
-      - id: teamseed-documents
-        name: ../../packages/knowledge/src/document-plugin.ts
-      - id: teamseed-document-versions
-        name: ../../packages/knowledge/src/version-policy-plugin.ts
-      - id: teamseed-markdown-export
-        name: ../../packages/knowledge/src/markdown-export-plugin.ts
       - id: teamseed-historical-xml
         name: ../../packages/knowledge/src/xml/plugin.ts
-      - id: teamseed-knowledge-xml
-        name: ../../packages/knowledge/src/xml/operations-plugin.ts
-      - id: teamseed-accounts
-        name: ../../packages/access/src/account-plugin.ts
       - id: teamseed-workspace-session
         name: ../../packages/workspace/src/workspace-session-plugin.ts
       - id: teamseed-work-home
@@ -42,8 +30,6 @@ patches:
         name: ../../packages/workspace/src/workspace-profile-plugin.ts
       - id: teamseed-workspace-brand
         name: ../../packages/workspace/src/workspace-brand-plugin.ts
-      - id: teamseed-sign-in-settings
-        name: ../../packages/workspace/src/sign-in-settings-plugin.ts
       - id: teamseed-teams
         name: ../../packages/workspace/src/teams-plugin.ts
       - id: teamseed-workspace-search
@@ -84,12 +70,6 @@ patches:
         name: ../../packages/progress/src/project-links-plugin.ts
       - id: teamseed-founding
         name: ../../packages/founding/src/plugin.ts
-      - id: teamseed-public-records
-        name: ../../packages/publication/src/public-records-plugin.ts
-      - id: teamseed-publication
-        name: ../../packages/publication/src/plugin.ts
-      - id: teamseed-sign-in
-        name: ../../packages/access/src/browser-sign-in.ts
       - id: teamseed-proposals
         name: ../../packages/governance/src/proposals-plugin.ts
       - id: teamseed-deliberation
