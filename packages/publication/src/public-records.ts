@@ -1,6 +1,6 @@
 import { keysetPage, matchesQuery } from '@fractalsynapse/treeseed/knowledge/query';
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
-import { livePublicEditions, resolvePublicEdition } from '@fractalsynapse/treeseed/publishing/reader';
+import { livePublicEditions, projectPublicEdition } from '@fractalsynapse/treeseed/publishing/reader';
 import type { Pool } from 'pg';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
 
@@ -21,16 +21,15 @@ export function readPublishedBody(publishing: Pick<PublishingDataAccess, 'reader
 
 export async function openPublicRecord(publishing: Pick<PublishingDataAccess, 'reader'>, db: Executor, workspace: string, slug: string, versionId?: string): Promise<PublicBook> {
   const snapshot = await readPublicSnapshot(publishing, db, workspace, slug);
-  const resolved = resolvePublicEdition(snapshot, slug, versionId);
-  if (!resolved) throw unavailableRecord();
-  const { entry, bodyMarkdown, earlier } = resolved;
-  const projection = snapshot.project(entry, Boolean(versionId));
-  if (entry.edition.kind === 'document' && earlier && !projection.links.some(({ path }) => path === earlier.edition.editionPath)) {
-    const { editionNumber, editionPath } = earlier.edition;
-    projection.links.push({ path: editionPath,
-      title: editionNumber === null ? 'Read an earlier edition' : `Read earlier edition ${editionNumber}` });
-  }
-  return { ...projection, bodyMarkdown, publishedAt: entry.publishedAt };
+  return projectPublicEdition(snapshot, slug, versionId, (entry, exact, earlier) => {
+    const projection = snapshot.project(entry, exact);
+    if (entry.edition.kind === 'document' && earlier && !projection.links.some(({ path }) => path === earlier.edition.editionPath)) {
+      const { editionNumber, editionPath } = earlier.edition;
+      projection.links.push({ path: editionPath,
+        title: editionNumber === null ? 'Read an earlier edition' : `Read earlier edition ${editionNumber}` });
+    }
+    return projection;
+  }, unavailableRecord);
 }
 
 export type PublicLibraryCursor = Awaited<ReturnType<PublishingDataAccess['workspaces']['workspaceCursorSigner']>>;

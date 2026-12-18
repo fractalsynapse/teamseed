@@ -6,7 +6,7 @@ import { readBooks, type DocumentType, type EditionContent } from '../../knowled
 import { createBook, createEdition } from '../../knowledge/src/drafting.ts';
 import { supplierFixture } from '../../../tests/fixtures/supplier-onboarding.ts';
 import { createTestPool, publishing } from '../../runtime/tests/selected-test-database.ts';
-import { createPublicationPreview, publishEdition } from '../../publication/src/publication-writes.ts';
+import { createPublicationPreview, publishEdition } from '../../publication/src/cooperative-publication.ts';
 import { openPublicRecord } from '../../publication/src/public-records.ts';
 import { getBallot } from '../src/ballot-detail.ts';
 import { formerRepresentativeReceipts } from '../src/former-representative-receipts.ts';

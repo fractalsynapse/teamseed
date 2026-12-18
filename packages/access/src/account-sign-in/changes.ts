@@ -9,8 +9,8 @@ import type { accountSignInProvider } from './provider.ts';
 export function accountSignInChanges({ pool, storage, issuer, provider, send, secret, now }: {
   pool: Pool; storage: BrowserSessionStorage; issuer: string; provider: ReturnType<typeof accountSignInProvider>;
   send(address: string, code?: string): Promise<boolean>; secret?: string; now?: () => Date;
-}) {
-  return createSignInChanges<Principal>({
+}, create = createSignInChanges) {
+  return create<Principal>({
     pool, provider, send, secret, now, product: 'Teamseed', table: 'account_sign_in_changes', unavailableRecord,
     problem: (...args) => new OperationProblem(...args),
     resolveAccount: (db, actor, lock) => ownAccountIdentity(storage, db, actor, issuer, lock),

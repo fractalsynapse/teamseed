@@ -1,4 +1,4 @@
-import { definePlugin } from '@fractalsynapse/treeseed/sdk';
+import type { NativeRoute } from '@fractalsynapse/treeseed/sdk';
 import type { Context } from 'cordis';
 import { browserAction } from '@fractalsynapse/treeseed/identity/browser';
 import type {} from '@fractalsynapse/treeseed/publishing/identity';
@@ -26,20 +26,22 @@ const adminIdentityPath = sitePath('admin-identity');
 
 type BrowserAction = ReturnType<typeof browserAction>;
 
-async function signInActions(ctx: Context, config: LocalConfig) {
-    const continuations = ctx.oidcHandoffs<{
+type CooperativeHandoff = {
       destination: string; provider: string; linkParticipantId?: string; linkSessionProof?: string; afterProviderLogout: boolean;
       connectionCheckId?: string; connectionCheckRevision?: number; recoveryId?: string; reauthenticationIdentityId?: string;
-    }>('cooperative');
+};
+
+export async function cooperativeSignIn(ctx: Context, config: LocalConfig) {
     const sessions = ctx.teamseedBrowserSessions;
     const useFixtureAccounts = ctx.teamseedInstallation.workspaceId === config.demoWorkspaceId;
     const browser = await ctx.browserIdentity({ issuer: config.issuer, backchannel: config.identityOrigin,
       clientId: 'teamseed-web', callback: new URL(returnPath, config.origin), nonRepudiation: true });
-    const cookies = { path: '/', secure: config.origin.protocol === 'https:', httpOnly: true, sameSite: 'Lax' as const };
+    const browserFlow = ctx.browserSignIn.flow<CooperativeHandoff>(browser, ctx.oidcHandoffs, 'cooperative');
+    const cookies = ctx.browserSignIn.cookies(config.origin, { proof: proofCookie, session: sessionCookie });
     async function clearFoundingProof(c: BrowserAction) {
       if (!c.cookie(setupCookie)) return;
       await revokeFoundingProof(ctx.teamseedPool, ctx.teamseedInstallation.workspaceId, c.request);
-      c.setCookie(setupCookie, '', { ...cookies, maxAge: 0 });
+      cookies.clearCookie(c, setupCookie);
     }
     function providerRecovery(destination?: string, provider?: IdentityProvider) {
       const query = new URLSearchParams({ issue: 'provider' });
@@ -56,27 +58,25 @@ async function signInActions(ctx: Context, config: LocalConfig) {
     }) {
       const { provider, recover, logoutHint, verifyFounding, ...handoff } = input;
       if (provider !== 'teamseed' && !Object.hasOwn(config.brokers, provider)) return c.redirect(providerRecovery(handoff.destination), 303);
-      const challenge = browser.proof();
-      const proof = await continuations.issue(challenge, { ...handoff, provider, afterProviderLogout: Boolean(logoutHint) });
-      c.setCookie(proofCookie, proof, { ...cookies, maxAge: 600 });
-      c.header('Cache-Control', 'private, no-store');
-      c.header('Referrer-Policy', 'no-referrer');
-      if (logoutHint) return c.redirect(browser.signOut(logoutHint, challenge.state).href);
-      return c.redirect((await browser.authorize(challenge, { scope: 'openid profile email', prompt: 'login',
+      const { key, url } = await browserFlow.begin({ ...handoff, provider, afterProviderLogout: Boolean(logoutHint) }, {
+        scope: 'openid profile email', prompt: 'login',
         ...(provider === 'teamseed' || handoff.recoveryId ? { max_age: '0' } : {}),
         ...(provider !== 'teamseed' ? { kc_idp_hint: config.brokers[provider].alias } : {}),
         ...(recover && provider === 'teamseed' ? { kc_action: 'UPDATE_PASSWORD' } : {}),
         ...(verifyFounding ? { kc_action: 'VERIFY_EMAIL' } : {}),
-      })).href);
+      }, logoutHint);
+      cookies.setProof(c, key);
+      c.header('Cache-Control', 'private, no-store');
+      c.header('Referrer-Policy', 'no-referrer');
+      return c.redirect(url.href);
     }
 
     async function signOut(c: BrowserAction) {
-      if (c.query('sign-out') !== '1' || c.request.headers.get('origin') !== config.origin.origin) return c.body(null, 403);
       const csrf = (await c.request.formData()).get('csrf');
       const logoutHint = await sessions.providerLogoutHint(c.request);
       if (!await sessions.end(c.request, typeof csrf === 'string' ? csrf : null)) return c.body(null, 403);
       await clearFoundingProof(c);
-      c.setCookie(sessionCookie, '', { ...cookies, maxAge: 0 });
+      cookies.clearSession(c);
       const resume = safeResume(c.query('continue'), config.origin);
       const destination = identifyResume(resume)?.routeId === 'invitation'
         ? `${signInPath}?${new URLSearchParams({ provider: 'teamseed', continue: resume })}`
@@ -141,12 +141,11 @@ async function signInActions(ctx: Context, config: LocalConfig) {
     }
 
     async function complete(c: BrowserAction) {
-      const proof = c.cookie(proofCookie);
-      const state = c.query('state');
-      c.setCookie(proofCookie, '', { ...cookies, maxAge: 0 });
-      const handoff = proof && state ? await continuations.consume(state, proof) : undefined;
+      const proof = cookies.proof(c);
+      cookies.clearProof(c);
+      const handoff = await browserFlow.consume(c.request.url, proof);
       const intent = handoff && { ...handoff, ...handoff.payload };
-      if (!intent || !state) return c.text('This sign-in request is unavailable. Return to sign in and try again.', 400);
+      if (!intent) return c.text('This sign-in request is unavailable. Return to sign in and try again.', 400);
       const failedReauthentication = `${intent.destination}&verification=failed`;
 
       try {
@@ -160,7 +159,7 @@ async function signInActions(ctx: Context, config: LocalConfig) {
           recoveryId: intent.recoveryId ?? undefined,
         });
         if (intent.afterProviderLogout) return c.redirect(intent.destination, 303);
-        const tokens = await browser.complete(c.request.url, { state, verifier: intent.verifier, nonce: intent.nonce },
+        const tokens = await browserFlow.complete(c.request.url, intent,
           intent.recoveryId || intent.reauthenticationIdentityId ? 600 : undefined);
         const claims = tokens.claims();
         const now = new Date();
@@ -173,7 +172,7 @@ async function signInActions(ctx: Context, config: LocalConfig) {
           const refreshed = await sessions.reauthenticate(current.sessionDigest, current.identityId, config.issuer.href,
             claims.sub, authentication, tokens.id_token);
           if (!refreshed) return c.redirect(failedReauthentication, 303);
-          c.setCookie(sessionCookie, refreshed.identifier, { ...cookies, expires: refreshed.expiresAt });
+          cookies.setSession(c, refreshed.identifier, { expires: refreshed.expiresAt });
           return c.redirect(intent.destination, 303);
         }
         if (await ctx.teamseedInstallation.setupRequired()) {
@@ -191,7 +190,7 @@ async function signInActions(ctx: Context, config: LocalConfig) {
           const cookie = await issueFoundingProof(ctx.teamseedPool, ctx.teamseedInstallation.workspaceId, {
             issuer: config.issuer.href, subject, email, display_name: displayName || email, logout_hint: tokens.id_token,
           });
-          c.setCookie(setupCookie, cookie, { ...cookies, maxAge: setupSessionSeconds });
+          cookies.setCookie(c, setupCookie, cookie, setupSessionSeconds);
           return c.redirect(destination.pathname + destination.search + destination.hash, 303);
         }
         if (intent.connectionCheckId && intent.connectionCheckRevision && current) {
@@ -236,7 +235,7 @@ async function signInActions(ctx: Context, config: LocalConfig) {
         if (!identity || !tokens.id_token) return c.redirect(`${signInPath}?issue=account`, 303);
         const session = await sessions.issue(identity.participantId, new Date(Date.now() + 8 * 60 * 60 * 1000),
           { id: identity.id, logoutHint: tokens.id_token, authenticatedAt: authentication });
-        c.setCookie(sessionCookie, session.identifier, { ...cookies, expires: session.expiresAt });
+        cookies.setSession(c, session.identifier, { expires: session.expiresAt });
         return c.redirect(intent.destination, 303);
       } catch {
         if (intent.reauthenticationIdentityId) return c.redirect(failedReauthentication, 303);
@@ -244,30 +243,16 @@ async function signInActions(ctx: Context, config: LocalConfig) {
       }
     }
 
-    return {
-      'teamseed-sign-in': (request: Request) => {
-        const action = browserAction(request);
-        if (action.query('provider') === undefined && action.query('sign-out') === undefined) return;
-        return begin(action);
-      },
-      'teamseed-sign-out': (request: Request) => signOut(browserAction(request)),
-      'identity-return': (request: Request) => complete(browserAction(request)),
-    };
+    return ctx.browserSignIn.handlers({ signIn: 'teamseed-sign-in', signOut: 'teamseed-sign-out', callback: 'identity-return' }, {
+      origin: config.origin,
+      acceptsSignIn: action => action.query('provider') !== undefined || action.query('sign-out') !== undefined,
+      acceptsSignOut: action => action.query('sign-out') === '1',
+      begin, complete, signOut,
+    });
 }
 
-const actions = new WeakMap<object, Awaited<ReturnType<typeof signInActions>>>();
-
-export default definePlugin({
-  native: [
-    {id: 'teamseed-sign-in', method: 'GET', path: '/sign-in', fallthrough: true},
-    {id: 'teamseed-sign-out', method: 'POST', path: '/sign-in'},
-    {id: 'identity-return', method: 'GET', path: '/auth/oidc/callback'},
-  ],
-  inject: ['browserSessionStorage','oidcHandoffs', 'teamseedConfig','teamseedPool','teamseedPrincipals','teamseedInstallation','browserIdentity','teamseedBrowserSessions','publishingDataAccess'],
-  async apply(ctx) {
-    actions.set(ctx, await signInActions(ctx, ctx.teamseedConfig));
-  },
-  nativeHandlers(ctx) {
-    return actions.get(ctx)!;
-  },
-});
+export const cooperativeSignInRoutes: NativeRoute[] = [
+  { id: 'teamseed-sign-in', method: 'GET', path: signInPath, fallthrough: true },
+  { id: 'teamseed-sign-out', method: 'POST', path: signInPath },
+  { id: 'identity-return', method: 'GET', path: returnPath },
+];

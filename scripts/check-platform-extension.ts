@@ -22,6 +22,10 @@ for (const [service, id] of Object.entries({
   treeseedWebGateway: 'web-gateway',
   treeseedApiGateway: 'api-gateway',
   treeseedMcpGateway: 'mcp-gateway',
+  publishingWorkflows: 'publishing-workflows',
+  browserSignIn: 'publishing-identity',
+  accountWorkflows: 'publishing-identity',
+  identityRealmPresentation: 'identity-accounts',
 })) {
   const provider = plan.plugins.find(({ manifest }) => manifest.provides?.includes(service));
   if (provider?.manifest.id !== id || provider.boundary === plan.root) {

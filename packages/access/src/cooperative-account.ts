@@ -1,49 +1,53 @@
+import type { Context } from 'cordis';
 import type { Principal } from './principal.ts';
-import { definePlugin, defineOperations } from '@fractalsynapse/treeseed/sdk';
-import { unavailableRecord } from '../../runtime/src/problem.ts';
+import { scopedCapability } from './authority.ts';
+import { IdempotencyConflict } from '../../runtime/src/idempotency.ts';
+import { requireInstallationWorkspace } from '../../runtime/src/installation.ts';
+import { defineOperations } from '@fractalsynapse/treeseed/sdk';
+import { accountOperations } from '@fractalsynapse/treeseed/identity/account-workflow';
+import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 import type { IdentityProvider } from './local-accounts.ts';
 import { issueBrowserIntent } from './browser-intents.ts';
 import { beginIdentityLink, unlinkIdentity } from './identity-management.ts';
 import { getIdentityRecovery, listIdentityRecoveries, resolveIdentityRecovery } from './identity-recovery.ts';
 import { resolveResume } from './return-paths.ts';
 import { accountSignInChanges } from './account-sign-in/changes.ts';
-import { accountSignInMail, accountSignInProvider, hostedAccountSignInMail, type Confirmation, type DirectChange, type SignInChange } from './account-sign-in/provider.ts';
+import { accountSignInMail, accountSignInProvider, hostedAccountSignInMail } from './account-sign-in/provider.ts';
 import { beginAccountReauthentication } from './account-sign-in/reauthentication.ts';
+import { participantOperation } from '../../runtime/src/operations.ts';
 import type { ProtectedEditor } from './account-sign-in/identity.ts';
 
-export default definePlugin({
-  inject: ['teamseedConfig','teamseedPool','identityAccounts','browserSessionStorage','publishingDataAccess'],
-  operations: defineOperations<Principal>()(ctx => {
+function bindAccount(ctx: Context) {
     const config = ctx.teamseedConfig;
     const signInChanges = accountSignInChanges({ pool: ctx.teamseedPool, storage: ctx.browserSessionStorage, issuer: config.issuer.href,
       provider: accountSignInProvider(config, ctx.identityAccounts),
       send: config.hosted
         ? hostedAccountSignInMail(process.env.TEAMSEED_ACCOUNT_SMTP_URL, process.env.TEAMSEED_ACCOUNT_MAIL_FROM)
         : accountSignInMail(process.env.TEAMSEED_ACCOUNT_MAIL_ORIGIN),
-      secret: process.env.TEAMSEED_ACCOUNT_CODE_SECRET });
-    return { ctx, config, signInChanges };
-  }, {
-      getAccountSignInDetails: ({ signInChanges }) => (_, principal) => {
-          if (!principal) throw unavailableRecord();
-          return signInChanges.read(principal);
+      secret: process.env.TEAMSEED_ACCOUNT_CODE_SECRET }, ctx.accountWorkflows.accountSignInChanges);
+    const settings = ctx.accountWorkflows.workspaceSignInSettings<Principal>(ctx.publishingDataAccess, ctx.teamseedPool, {
+      async authorize(db, actor) {
+        const workspace = await requireInstallationWorkspace(ctx.publishingDataAccess, db);
+        if (actor.kind !== 'human' || actor.workspaceId !== workspace.id || !scopedCapability(actor, 'identity:admin', null)) {
+          throw new OperationProblem(403, 'not_authorized', 'Sign-in settings require identity administration.');
+        }
       },
-      saveAccountSignInDetails: ({ signInChanges }) => ({ body, header }, principal) => {
-          if (!principal) throw unavailableRecord();
-          return signInChanges.save(principal, body as DirectChange, String(header['Idempotency-Key']));
-      },
-      reauthenticateAccountSignInDetails: ({ ctx, config }) => ({ body, header }, principal) => {
-          if (!principal) throw unavailableRecord();
-          return beginAccountReauthentication(ctx.browserSessionStorage, ctx.teamseedPool, config.issuer.href, principal, (body as { kind: ProtectedEditor }).kind,
-            String(header['Idempotency-Key']));
-      },
-      beginAccountSignInChange: ({ signInChanges }) => ({ body, header }, principal) => {
-          if (!principal) throw unavailableRecord();
-          return signInChanges.begin(principal, body as SignInChange, String(header['Idempotency-Key']));
-      },
-      confirmAccountSignInChange: ({ signInChanges }) => ({ body, header, path }, principal) => {
-          if (!principal) throw unavailableRecord();
-          return signInChanges.confirm(principal, String(path.changeId), body as Confirmation, String(header['Idempotency-Key']));
-      },
+      providers: new Set(['teamseed', ...Object.keys(config.brokers)]),
+      invalid: message => new OperationProblem(422, 'invalid_input', message),
+      conflict: revision => new OperationProblem(409, 'version_conflict', 'Sign-in options changed. Review the current settings.', { currentRevision: revision }),
+      idempotencyConflict: message => new IdempotencyConflict(message),
+    });
+    return { ctx, settings, signInChanges, unavailable: unavailableRecord,
+      reauthenticate: (actor: Principal, editor: ProtectedEditor, key: string) =>
+        beginAccountReauthentication(ctx.browserSessionStorage, ctx.teamseedPool, config.issuer.href, actor, editor, key),
+    };
+}
+
+export const cooperativeAccountOperations = defineOperations<Principal>()<ReturnType<typeof bindAccount>>(bindAccount, {
+      ...accountOperations<Principal>(),
+      getSignInSettings: ({ settings }) => participantOperation((_input, actor) => settings.read(actor)),
+      saveSignInSettings: ({ settings }) => participantOperation(({ body }, actor, key) =>
+        settings.save(actor, body as Parameters<typeof settings.save>[1], key)),
       createContinuation: ({ ctx }) => async ({ body, header, browserCookie }) => {
           const requested = body as { routeId: string; params?: Record<string, string> };
           const destination = resolveResume(requested.routeId, requested.params ?? {});
@@ -79,5 +83,4 @@ export default definePlugin({
           if (!principal) throw unavailableRecord();
           return unlinkIdentity(ctx.publishingDataAccess, ctx.browserSessionStorage, ctx.teamseedPool, principal, String(path.identityId), String(header['Idempotency-Key']));
       },
-    }),
-});
+    });

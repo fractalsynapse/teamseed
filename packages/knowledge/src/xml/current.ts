@@ -1,15 +1,15 @@
-import { currentSnapshotSeries } from '@fractalsynapse/treeseed/xml/current-series';
+import type { workspaceCurrentXml } from '@fractalsynapse/treeseed/xml/export-workflow';
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import type { Pool, PoolClient } from 'pg';
 import type { Principal } from '../../../access/src/principal.ts';
-import { commitIntent, type Json } from '../../../runtime/src/idempotency.ts';
+import { IdempotencyConflict, type Json } from '../../../runtime/src/idempotency.ts';
 import { OperationProblem, unavailableRecord } from '../../../runtime/src/problem.ts';
 import { visualReferenceTime } from '../../../runtime/src/visual-reference-time.ts';
 import type { ArtifactStore } from '@fractalsynapse/treeseed/artifacts';
 import { readBooks, type Edition } from '../books.ts';
 import { projectEditionSummary } from '../projection.ts';
 import { xmlKey, type XmlField, type XmlRecord } from './format.ts';
-import { insertSeries, seriesMetadata, snapshotMetadata, storeHead, xmlId,
+import { seriesMetadata, snapshotMetadata, storeHead,
   type XmlGraph, type XmlPin, type XmlSeries } from './snapshots.ts';
 
 export type ExportOwner = (kind: 'human' | 'agent', id: string) => Promise<Principal | null>;
@@ -77,15 +77,25 @@ export async function readCurrentKnowledgeGraph(publishing: Pick<PublishingDataA
   return { source: workspace.name, records, pins };
 }
 
-export function currentXml(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'versions' | 'workspaces' | 'xml'>, context: XmlContext) {
+export function currentXml(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'versions' | 'workspaces' | 'xml'>, context: XmlContext, create: typeof workspaceCurrentXml) {
   const { pool, artifacts, origin, owner } = context;
-  const lifecycle = currentSnapshotSeries<Principal>(pool, publishing.xml, {
+  const lifecycle = create<Principal>(publishing, pool, {
     address: actor => actor,
     now: () => visualReferenceTime() ?? new Date(),
     unavailable: unavailableRecord,
     isUnavailable: error => error instanceof OperationProblem && error.status === 404,
     owner,
     authorizePins: (db, actor, pins, at) => assertPins(publishing, db, actor, pins, at),
+    idempotencyConflict: message => new IdempotencyConflict(message),
+    async validateSelection(db, actor, selection) {
+      requireExport(actor);
+      if (!selection) return;
+      const at = visualReferenceTime() ?? new Date();
+      const snapshot = await readBooks(publishing, db, exportPrincipal(actor), at);
+      if (selection.some(documentId => !snapshot.effective(documentId))) {
+        throw new OperationProblem(422, 'invalid_input', 'Choose readable documents with editions in force.');
+      }
+    },
     async refresh(db, producer, series, at, authorize) {
       const graph = await readCurrentKnowledgeGraph(publishing, db, producer, series, at);
       await authorize(graph.pins);
@@ -96,29 +106,7 @@ export function currentXml(publishing: Pick<PublishingDataAccess, 'commitIntent'
     refresh: lifecycle.refresh,
     exact: lifecycle.exact,
     async create(actor: Principal, documentIds: string[] | undefined, key: string) {
-      const selection = documentIds ? [...documentIds].sort() : undefined;
-      if (actor.kind === 'integration') throw unavailableRecord();
-      const ownerKind = actor.kind;
-      const id = await commitIntent(publishing, pool, { workspaceId: actor.workspaceId, actorId: actor.id,
-        operationId: 'createCurrentKnowledgeXml', targetId: actor.workspaceId, idempotencyKey: key, normalizedInput: selection ?? null }, {
-        async authorize(db) {
-          requireExport(actor);
-          if (!selection) return;
-          const at = visualReferenceTime() ?? new Date();
-          const snapshot = await readBooks(publishing, db, exportPrincipal(actor), at);
-          if (selection.some(documentId => !snapshot.effective(documentId))) {
-            throw new OperationProblem(422, 'invalid_input', 'Choose readable documents with editions in force.');
-          }
-        },
-        async execute(db) {
-          const id = xmlId('series');
-          await insertSeries(publishing, db, { id, workspace_id: actor.workspaceId, profile: 'current_edition', audience: 'authenticated',
-            scope: selection ? { mode: 'selected_documents', documentIds: selection } : { mode: 'all_authorized' },
-            owner_id: actor.id, owner_kind: ownerKind });
-          return id;
-        },
-      });
-      const { series, row } = await lifecycle.refresh(actor, id);
+      const { series, row } = await lifecycle.create(actor, documentIds, key);
       return seriesMetadata(series, row, origin);
     },
     async list(actor: Principal, cursor: string | undefined) {
