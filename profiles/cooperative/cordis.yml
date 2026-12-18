@@ -1,8 +1,13 @@
 bundles:
   - "@fractalsynapse/treeseed/profiles/publication"
+replace:
+  catalog:product: teamseed-product
+  transport:application: teamseed-product
+  route:account: teamseed-ui-pages
+  route:notices: teamseed-ui-pages
+  route:search: teamseed-ui-pages
+  route:workspace: teamseed-ui-pages
 patches:
-  - id: publication-site
-    disabled: true
   - id: publishing-transfers
     disabled: true
   - id: publishing-accounts
@@ -98,5 +103,9 @@ patches:
         name: ../../packages/access/src/site/route-plugin.ts
       - id: teamseed-founding-pages
         name: ../../packages/founding/src/site/route-plugin.ts
+      - id: teamseed-account-policy
+        name: ../../packages/access/src/cooperative-account.ts
+      - id: teamseed-markdown-policy
+        name: ../../packages/knowledge/src/cooperative-markdown.ts
       - id: teamseed-product
         name: ../../packages/runtime/src/product-policy.ts
