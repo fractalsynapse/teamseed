@@ -19,6 +19,15 @@
 - Submit a first edition for review from the editor, link exact related books, and show named measure targets in readers and comparisons. Show ballot record presence during identity recovery and add the workspace Search shortcut.
 - Name document scopes in agent grants, show exact Team editions and eligible ballot capacity, and add permission-filtered Audit labels. Allow authors to link exact related books when replacing a candidate.
 
+## [0.1.3]
+
+### Changed
+
+- Pin the published TreeSeed SDK `0.1.0-beta.19` and reuse its publishing, account, workspace, and UI services.
+- Use TreeSeed’s shared workspace and identity migrations, single-use OIDC handoff store, audit projections, and restore services. The cooperative migration targets fresh databases.
+- Keep TeamSeed’s cooperative workflows, approved gateway catalogs, and mockup references with the TeamSeed extension.
+- Preserve the approved cooperative routes, API and MCP contracts, and the reviewed TeamSeed appearance while reusing TreeSeed components.
+
 ## [0.1.2]
 
 ### Changed

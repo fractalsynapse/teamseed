@@ -1,13 +1,6 @@
 import type { PublicBook } from '../../../publication/src/public-records.ts';
 import { fetchOperation } from './api-client.ts';
-import type { PublicWorkspaceProfile } from '../../../runtime/src/installation.ts';
-
-export function publicReaderDestination(profile: PublicWorkspaceProfile | undefined, path: string, query?: URLSearchParams) {
-  if (profile?.publicReaderMode !== 'external') return;
-  const destination = new URL(path, profile.publicRecordOrigin);
-  if (query) destination.search = query.toString();
-  return destination.href;
-}
+export { publicReaderDestination } from '@fractalsynapse/treeseed/publishing/reader';
 
 export async function loadPublicBook(request: Request, slug: string, versionId?: string) {
   const query = versionId ? new URLSearchParams({ versionId }) : undefined;

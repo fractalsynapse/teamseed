@@ -21,7 +21,7 @@ This packet records the Phase 0 ownership review and the approved Phase 1 profil
 
 ## Phase 1 contract review
 
-[Exact patch against the three locked contracts](organization-profile-contract.patch)
+[Exact patch against the three locked contracts](https://github.com/fractalsynapse/teamseed/blob/d4851136262158493afbd28531ffed755308b414/docs/organization-profile-contract.patch)
 
 The patch proposes version `0.17.0-draft` and three additive HTTP operations.
 
@@ -104,7 +104,7 @@ The Fractal Synapse website owns the public corporate pages, contact form, and p
 
 Use the built-in Fractal profile as a control for the previous link destinations and the approved Riverbend profile as a control for the generic library and provider links. Verify cross-origin destinations through browser assertions and the existing art through the visual gate. The planned link changes require no new Teamseed screenshots. The website has separate proposed failure artwork.
 
-The [exact Teamseed patch](website-handoffs-contract.patch) targets the verified Phase 3 lock at `0.20.0-draft`. Its SHA-256 is `23f776794e563411f935cc241754880c1b65bb889d76528006a15173a871b771`. Three sitemap records gain handoff notes. The public workspace API describes how those fixed browser links use the existing origin. MCP documents the website boundary and retains all bindings.
+The [exact Teamseed patch](https://github.com/fractalsynapse/teamseed/blob/d4851136262158493afbd28531ffed755308b414/docs/website-handoffs-contract.patch) targets the verified Phase 3 lock at `0.20.0-draft`. Its SHA-256 is `23f776794e563411f935cc241754880c1b65bb889d76528006a15173a871b771`. Three sitemap records gain handoff notes. The public workspace API describes how those fixed browser links use the existing origin. MCP documents the website boundary and retains all bindings.
 
 The maintainer approved both Phase 4 review packets, the six website recovery references, both exact patches, and both exact candidate revisions on December 8, 2026. Teamseed candidate `d9cc0b26cb2f40420200379d44f46fc5e6035da7` changes only the three contracts. The contract loader validated 57 routes, 131 HTTP operations, 27 MCP tools, and five resource templates. Replaying the approved patch reproduced all three committed files byte for byte. Lock commit `620ca81b9065e732bcc16ea6bd9bce43dd220763` passed verification. [Current contract lock](contract-lock.json) · [Website candidate](../../fractalsynapse-website/docs/website-split-review.md#exact-replacement-and-approval)
 

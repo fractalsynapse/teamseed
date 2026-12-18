@@ -12,15 +12,15 @@ import VotingTallies from '../../../../../../../../ui/src/work/VotingTallies.ast
 import ElectorateSummary from '../../../../../../../../ui/src/work/ElectorateSummary.astro';
 import BallotCancellation from '../../../../../../../../ui/src/work/BallotCancellation.astro';
 import FocusedBallot from '../../../../../../../../ui/src/work/FocusedBallot.astro';
-import { RecordCommand } from '../../../../../../../../ui/src/work/RecordCommand.tsx';
+import { RecordCommand } from '@fractalsynapse/treeseed/ui/workspace/RecordCommand';
 import { BallotVote } from '../../../../../../../../ui/src/work/BallotVote.tsx';
 import CandidateSummary from '../../../../../../../../ui/src/work/CandidateSummary.astro';
 import { compareSections } from '../../../../../../../../ui/src/work/book-sections.ts';
 import { ballotLabels } from '../../../../../../../../ui/src/work/voting-labels.ts';
 import { chamberLabel, membershipDate, membershipDeadline, membershipShortDate } from '../../../../../../../../ui/src/work/membership-labels.ts';
 import '../../../../../../../../ui/src/work/proposals.css';
-import '../../../../../../../../ui/src/work/record-command.css';
-import '../../../../../../../../ui/src/work/record-facts.css';
+import '@fractalsynapse/treeseed/ui/workspace/record-command.css';
+import '@fractalsynapse/treeseed/ui/workspace/record-facts.css';
 import { proposalDiscussionPath, sitePath } from '../../../../../../../../ui/src/site/routes.ts';
 import { expandPath } from '@fractalsynapse/treeseed/web/paths';
 import { csrfForRequest } from '../../../../../../../../access/src/browser-sessions.ts';

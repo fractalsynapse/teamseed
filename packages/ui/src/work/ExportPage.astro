@@ -8,7 +8,7 @@ import { ExportForm } from './ExportForm';
 import { renderBookMarkdown } from '../../../knowledge/src/reader-markdown.ts';
 import { knowledgeShelves } from '../../../knowledge/src/shelves.ts';
 import { membershipDate, membershipDeadline } from './membership-labels.ts';
-import './record-facts.css';
+import '@fractalsynapse/treeseed/ui/workspace/record-facts.css';
 
 interface Props { form?: ComponentProps<typeof ExportForm>; snapshot?: KnowledgeExport; excerpt?: { type: string; edition: BookEdition };
   manifestMetadata?: Record<string, { type: string; number?: number }>; unavailableSnapshot?: boolean; superseded?: boolean }

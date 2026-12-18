@@ -1,5 +1,4 @@
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
-import { createHash } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { digestJson } from '../../../runtime/src/idempotency.ts';
 import { OperationProblem } from '../../../runtime/src/problem.ts';
@@ -8,7 +7,7 @@ import type { HistoricalFile } from './read-template.ts';
 import { archiveDocumentLinks, archiveKey, archiveLayout, idPattern, recordId, relation, shaPattern, validateArchiveGraph,
   type ArchiveLayout, type ArchiveRows, type ArchiveRow } from './historical-graph.ts';
 import { archiveTables } from './historical-inventory.ts';
-import { validBlobRef, type BackupRecipe, type BlobRef, type HistoricalFiles } from '@fractalsynapse/treeseed/xml/archive-files';
+import { decodeArchiveBlob, verifyArchiveBlob, validBlobRef, type BackupRecipe, type BlobRef, type HistoricalFiles } from '@fractalsynapse/treeseed/xml/archive-files';
 
 export type HistoricalPayload = {
   backupId: string; seriesId: string; snapshotId: string; workspaceId: string;
@@ -22,16 +21,10 @@ function fieldValue(field: HistoricalFile['records'][number]) {
   if (field.props.encoding === 'text') return field.text;
   if (field.props.encoding === 'json' && field.text === 'null') return null;
   if (field.props.encoding === 'utf8-base64') {
-    const bytes = blobBytes(field.text);
+    const bytes = decodeArchiveBlob(field.text, invalidArchive);
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   }
   throw invalidArchive();
-}
-
-function blobBytes(encoded: string) {
-  const bytes = Buffer.from(encoded, 'base64');
-  if (bytes.toString('base64') !== encoded) throw invalidArchive('An artifact uses invalid base64 encoding.');
-  return bytes;
 }
 
 function xmlParts(file: HistoricalFile, layout: ArchiveLayout) {
@@ -144,8 +137,7 @@ export async function prepareHistoricalImport(publishing: Pick<PublishingDataAcc
   }
   if (known.size !== blobs.length) throw invalidArchive('The archive contains an unreferenced artifact.');
   for (const [index, ref] of blobs.entries()) {
-    const bytes = blobBytes(file.blobs[index].text);
-    if (createHash('sha256').update(bytes).digest('hex') !== ref.sha256) throw invalidArchive('A retained artifact has an invalid checksum.');
+    const bytes = verifyArchiveBlob(file.blobs[index].text, ref.sha256, invalidArchive);
     await files.storeContent([bytes]);
   }
   function* prefix() {

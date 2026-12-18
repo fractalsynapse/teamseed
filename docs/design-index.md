@@ -8,7 +8,7 @@ Design reference for architecture, implementation, and acceptance testing. The [
 
 The workflow map links to page entries. Each contracted page entry identifies its sitemap route, HTTP operations, MCP bindings, and tracked mockups. HTTP addresses include the `/api/v1` prefix. An arrow in the MCP column points to the tool or resource’s declared `uiRoute` when that differs from the current page. **Browser only** comes from the MCP catalog. A dash indicates an absent binding or image for that column. Concrete IDs and slugs in mockup paths are fixtures. Proposed, native, and external surfaces have their own labels.
 
-The locked contracts cover 53 routes, 158 HTTP operations, 32 MCP tools, and [six MCP resource templates](#mcp-resource-templates). The approved references include the combined release and the split review states. See [Shared design assets](#shared-design-assets) for wordmarks and investor material.
+The locked contracts define 56 routes, 185 HTTP operations, 33 MCP tools, and [eight MCP resource templates](#mcp-resource-templates). TeamSeed keeps the artwork for its own workflow states, including shared components rendered in the cooperative product. See [Shared design assets](#shared-design-assets) for wordmarks and investor material.
 
 [HTTP authorization and compatibility](openapi.yaml#L25) · [MCP authority and human handoffs](mcp.yaml#L38) · [Route continuations](sitemap.yaml#L50)
 
@@ -22,7 +22,7 @@ The [Phase 2 workflow and operation map](split-phase-2-review.md#workflow-page-a
 
 The [proposed Phase 4 website handoffs](split-review.md#phase-4-website-handoffs) map Sign in, Recover sign-in, and Account Membership to their corporate destinations, shared public profile operation, and approved visual references.
 
-The [Phase 6 review](split-phase-6-review.md#route-by-route-release-acceptance) identifies the released corporate routes owned by the [Fractal Synapse website](../../fractalsynapse-website/docs/design-index.md#public-site-and-sign-in). Their original artwork remains here as migration evidence. Use the website catalog for live corporate page acceptance.
+The [Phase 6 review](split-phase-6-review.md#route-by-route-release-acceptance) identifies the released corporate routes owned by the [Fractal Synapse website](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/design-index.md#public-site-and-sign-in). Their original artwork remains here as migration evidence. Use the website catalog for live corporate page acceptance.
 
 [Branding and sign-in acceptance states](branding-split-review.md#visual-review-and-design-index) cover the uploads, default artwork, cooperative header, provider settings, and both the configured and single-provider sign-in screens.
 
@@ -202,7 +202,7 @@ The desktop and mobile references include Goals between Bylaws and Strategies. T
 
 #### what-we-do
 
-External service boundary. The [Fractal Synapse website](../../fractalsynapse-website/docs/design-index.md#what-we-do) owns this page and live acceptance. The references below record the former combined release.
+External service boundary. The [Fractal Synapse website](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/design-index.md#what-we-do) owns this page and live acceptance. The references below record the former combined release.
 
 **What we do** · `/what-we-do` · `visitor` / `public` · [Sitemap](sitemap.yaml#L98)
 
@@ -218,7 +218,7 @@ External service boundary. The [Fractal Synapse website](../../fractalsynapse-we
 
 #### purpose
 
-External service boundary. The [Fractal Synapse website](../../fractalsynapse-website/docs/design-index.md#purpose) owns this page and live acceptance. The references below record the former combined release.
+External service boundary. The [Fractal Synapse website](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/design-index.md#purpose) owns this page and live acceptance. The references below record the former combined release.
 
 **Purpose** · `/purpose` · `visitor` / `public` · [Sitemap](sitemap.yaml#L105)
 
@@ -236,7 +236,7 @@ Objective detail pages use the [current public reader](#public-edition). Their s
 
 #### cooperative
 
-External service boundary. The [Fractal Synapse website](../../fractalsynapse-website/docs/design-index.md#cooperative) owns this page and live acceptance. The references below record the former combined release.
+External service boundary. The [Fractal Synapse website](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/design-index.md#cooperative) owns this page and live acceptance. The references below record the former combined release.
 
 **Cooperative** · `/cooperative` · `visitor` / `public` · [Sitemap](sitemap.yaml#L114)
 
@@ -253,7 +253,7 @@ External service boundary. The [Fractal Synapse website](../../fractalsynapse-we
 
 #### membership
 
-External service boundary. The [Fractal Synapse website](../../fractalsynapse-website/docs/design-index.md#membership) owns this page and live acceptance. The references below record the former combined release.
+External service boundary. The [Fractal Synapse website](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/design-index.md#membership) owns this page and live acceptance. The references below record the former combined release.
 
 **Membership** · `/cooperative/membership` · `visitor` / `public` · [Sitemap](sitemap.yaml#L122)
 
@@ -423,7 +423,7 @@ Fixture `/record/supplier-onboarding/versions/ver_supplier_onboarding_4`
 
 #### get-involved
 
-External service boundary. The [Fractal Synapse website](../../fractalsynapse-website/docs/design-index.md#get-involved) owns this page and live acceptance. The references below record the former combined release.
+External service boundary. The [Fractal Synapse website](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/design-index.md#get-involved) owns this page and live acceptance. The references below record the former combined release.
 
 **Get involved** · `/get-involved` · `visitor` / `public` · [Sitemap](sitemap.yaml#L193)
 
@@ -509,7 +509,7 @@ Riverbend’s bundled-only recovery starts native Keycloak reset and retains a p
 
 #### investor-inquiries
 
-External service boundary. The [Fractal Synapse website](../../fractalsynapse-website/docs/design-index.md#investor-inquiries) owns this page and live acceptance. The references below record the former combined release.
+External service boundary. The [Fractal Synapse website](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/design-index.md#investor-inquiries) owns this page and live acceptance. The references below record the former combined release.
 
 **Investing in Fractal Synapse** · `/cooperative/membership/investors` · `visitor` / `public` · [Sitemap](sitemap.yaml#L130)
 
@@ -538,7 +538,7 @@ Offer the [mini prospectus](#investor-prospectus) before asking for contact info
 
 #### investor-prospectus
 
-External service boundary. The [Fractal Synapse website](../../fractalsynapse-website/docs/design-index.md#investor-prospectus) owns this page and live acceptance. The references below record the former combined release.
+External service boundary. The [Fractal Synapse website](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/design-index.md#investor-prospectus) owns this page and live acceptance. The references below record the former combined release.
 
 **Download mini prospectus** · `/cooperative/membership/investors/mini-prospectus.pdf` · `visitor` / `public` · [Sitemap](sitemap.yaml#L141)
 
@@ -561,7 +561,7 @@ Use the cooperative masthead for retired corporate paths, unknown addresses, and
 | Riverbend Cooperative · Built-in reader | [Desktop](split-mockups/phase-6/404/riverbend-desktop.png) | [Mobile](split-mockups/phase-6/404/riverbend-mobile.png) |
 | Fractal Synapse · External reader | [Desktop](split-mockups/phase-6/404/fractal-synapse-desktop.png) | [Mobile](split-mockups/phase-6/404/fractal-synapse-mobile.png) |
 
-The website keeps the [corporate fallback](../../fractalsynapse-website/docs/design-index.md#public-fallback), which remains indexed here for the historical combined-release reader fixture. Use the [Phase 6 fallback check](../tests/visual/phase-6-fallback.mts) at the Teamseed origin.
+The website keeps the [corporate fallback](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/design-index.md#public-fallback), which remains indexed here for the historical combined-release reader fixture. Use the [Phase 6 fallback check](https://github.com/fractalsynapse/teamseed/blob/main/tests/visual/phase-6-fallback.mts) at the Teamseed origin.
 
 #### founding-setup
 
@@ -1447,7 +1447,7 @@ The Riverbend moderation fixture posts the argument before the chamber rename an
 
 **Restrict thread** opens the confirmation beside its root comment. The form explains the scope and requires an audit reason. **Keep thread visible** returns focus to the thread control. The gate checks restriction, restoration, continued access to the argument, and the member view when the response contains zero readable comments. [Thread moderation](openapi.yaml#L1800)
 
-Nine Proposal detail references have approved rendering exceptions. Each requires the exact reference and decoded capture, the recorded browser scenario, and passing interactions. An exact match also passes when a reference has an approved alternate. [Approved exceptions](../tests/visual/exceptions.json)
+Nine Proposal detail references have approved rendering exceptions. Each requires the exact reference and decoded capture, the recorded browser scenario, and passing interactions. An exact match also passes when a reference has an approved alternate. [Approved exceptions](https://github.com/fractalsynapse/teamseed/blob/main/tests/visual/exceptions.json)
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -1533,7 +1533,7 @@ Ballot preparation checks the displayed dates, both opening modes, the pinned po
 
 The reviewer can see their own name on a review note. The author sees **Reviewer** above the note in review and in the replacement editor. **Candidate history** sits with the edition controls, or with **Proposal versions** when a link opens an earlier candidate. Review comparisons show computed wording differences and structured target values. Agent draft provenance shows the recorded IDs and save time, the sponsor's display name to the sponsor, and the handoff audit link to authorized reviewers.
 
-The two **Request changes** references have approved exceptions for exact captures with differences at rounded panel corners. The gate still verifies the scoped reviewer, viewport, interaction, and exact screenshot. [Visual exceptions](../tests/visual/exceptions.json)
+The two **Request changes** references have approved exceptions for exact captures with differences at rounded panel corners. The gate still verifies the scoped reviewer, viewport, interaction, and exact screenshot. [Visual exceptions](https://github.com/fractalsynapse/teamseed/blob/main/tests/visual/exceptions.json)
 
 | OpenAPI operation | MCP binding |
 | --- | --- |
@@ -1977,7 +1977,7 @@ The Project detail reader has scoped progress read access in Operations and memb
 
 ### People & memberships
 
-The [review packet](people-memberships-review.md) pins the synthetic Riverbend founder and later membership states, the required interactions, and the route and operation mapping. The [approved contract patch](people-memberships-contract.patch) is pinned by the contract lock. Run the [Riverbend gate](local-development.md#verify-mockup-parity) for these 22 references.
+The [review packet](people-memberships-review.md) pins the synthetic Riverbend founder and later membership states, the required interactions, and the route and operation mapping. The [approved contract patch](https://github.com/fractalsynapse/teamseed/blob/d4851136262158493afbd28531ffed755308b414/docs/people-memberships-contract.patch) is pinned by the contract lock. Run the [Riverbend gate](local-development.md#verify-mockup-parity) for these 22 references.
 
 | Page | Approved states | Browser operations |
 | --- | --- | --- |
@@ -2440,21 +2440,24 @@ The visual fixture pins the recent event order, the expanded decision, two hando
 
 `POST /mcp` is the protocol transport. The mockups show an external client and example HTTP or MCP responses. Follow [grants](#agent-grants), [exact editions](#document-version), [proposal review](#proposal-review), and [measure reporting](#measure) for operation-level bindings. [Export result](#knowledge-export).
 
-The maintainer approved a visual exception for the eight external client images. The gate still requires live discovery, access denial, exact draft handoff, safe retry, and export checks. [Approved exceptions](../tests/visual/exceptions.json)
+The maintainer approved a visual exception for the eight external client images. The gate still requires live discovery, access denial, exact draft handoff, safe retry, and export checks. [Approved exceptions](https://github.com/fractalsynapse/teamseed/blob/main/tests/visual/exceptions.json)
 
-**Protocol** · [MCP transport and authorization](mcp.yaml#L10) · [MCP tool catalog](mcp.yaml#L172).
+**Protocol** · [MCP transport and authorization](mcp.yaml#L10) · [MCP tool catalog](mcp.yaml#L259).
 
 ##### MCP resource templates
 
-Each template addresses individual records by ID. Teamseed checks access on every resource read. [Resource access policy](mcp.yaml#L166).
+Each template addresses individual records by ID. Teamseed checks access on every resource read. [Resource access policy](mcp.yaml#L252).
 
 | Resource URI template | Resolves to | Page |
 | --- | --- | --- |
-| `teamseed://documents/{documentId}/versions/{versionId}` | The exact edition of a document. [Resource binding](mcp.yaml#L123) | [Document edition](#document-version) |
-| `teamseed://decisions/{decisionId}` | A recorded governance decision. [Resource binding](mcp.yaml#L132) | [Decision detail](#decision) |
-| `teamseed://knowledge-exports/{exportId}` | The complete saved knowledge pack and its edition manifest. [Resource binding](mcp.yaml#L141) | [Knowledge](#knowledge) |
-| `teamseed://measures/{measureId}/observations/{observationId}` | The exact observation with its recorded strategy edition and target. [Resource binding](mcp.yaml#L150) | [Measure detail](#measure) |
-| `teamseed://documents/{documentId}/progress-updates/{updateId}` | An attributed report pinned to one goal or strategy edition. [Resource binding](mcp.yaml#L159) | [Goal Updates](#document) · [Strategy progress](#strategy-progress) |
+| `teamseed://knowledge-xml/series/{seriesId}` | The authorized current XML link and preview. [Resource binding](mcp.yaml#L178) | [Knowledge XML](#knowledge-xml) |
+| `teamseed://knowledge-xml/snapshots/{snapshotId}` | Metadata for an exact XML snapshot. [Resource binding](mcp.yaml#L188) | [Knowledge XML](#knowledge-xml) |
+| `teamseed://documents/{documentId}/versions/{versionId}` | The exact edition of a document. [Resource binding](mcp.yaml#L198) | [Document edition](#document-version) |
+| `teamseed://decisions/{decisionId}` | A recorded governance decision. [Resource binding](mcp.yaml#L207) | [Decision detail](#decision) |
+| `teamseed://knowledge-exports/{exportId}` | The complete saved knowledge pack and its edition manifest. [Resource binding](mcp.yaml#L216) | [Knowledge](#knowledge) |
+| `teamseed://measures/{measureId}/observations/{observationId}` | The exact observation with its recorded strategy edition and target. [Resource binding](mcp.yaml#L225) | [Measure detail](#measure) |
+| `teamseed://documents/{documentId}/progress-updates/{updateId}` | An attributed report pinned to one goal or strategy edition. [Resource binding](mcp.yaml#L234) | [Goal Updates](#document) · [Strategy progress](#strategy-progress) |
+| `teamseed://projects/{projectId}` | The authorized project profile and its optional overview Markdown. [Resource binding](mcp.yaml#L244) | [Project detail](#project) |
 
 The tool catalog also gives authorized agents access to [proposals and arguments](#proposal) and [measure reporting](#measure). Follow the [export and observation bindings](#export-and-observation-bindings) for the corresponding HTTP operations.
 
@@ -2517,7 +2520,7 @@ The [project workflow](workflows.md#link-projects-and-report-their-progress--pro
 
 These entries identify the implemented contract scope and the remaining external dependencies or review items.
 
-The [remaining mockup parity review](remaining-mockup-parity-contract-draft.md) records the approved behavior and links its patch and lock.
+The [remaining mockup parity review](https://github.com/fractalsynapse/teamseed/blob/d4851136262158493afbd28531ffed755308b414/docs/remaining-mockup-parity-contract-draft.md) records the approved behavior and links its patch and lock.
 
 The [remaining parity gap review](mockup-parity-gap-review.md) maps the two approved patches to page and mockup evidence. The [contract lock](contract-lock.json) records the exact approved revision.
 
@@ -2547,9 +2550,9 @@ The [Account](#account) navigation has four primary tabs. People with limited ac
 
 ### Measures strategy picker and status
 
-The [Measures picker](#measures) lists all strategies the participant may use as a filter, including ones without measures. The selected strategy resolves by exact ID. Selecting or clearing it starts at the first measure page. [Approved UI parity scope](ui-parity-contract-draft.md) · [Contract lock](contract-lock.json)
+The [Measures picker](#measures) lists all strategies the participant may use as a filter, including ones without measures. The selected strategy resolves by exact ID. Selecting or clearing it starts at the first measure page. [Approved UI parity scope](https://github.com/fractalsynapse/teamseed/blob/d4851136262158493afbd28531ffed755308b414/docs/ui-parity-contract-draft.md) · [Contract lock](contract-lock.json)
 
-The strategy edition owns the target and comparison. The measure shows the latest observation against the target in force. The exact observation keeps its original target, comparison, result, and saved reporting-source label. The current contract provides the measure’s unit and source label and the observation’s authenticated actor and evidence. The approved [measurement instructions and observation channel contract](measure-instructions-and-observation-channel-draft.md) supplies the method text and first-write channel for the measure reader. [Measure detail](#measure) · [Strategy target workflow](workflows.md#use-results-to-change-direction)
+The strategy edition owns the target and comparison. The measure shows the latest observation against the target in force. The exact observation keeps its original target, comparison, result, and saved reporting-source label. The current contract provides the measure’s unit and source label and the observation’s authenticated actor and evidence. The approved [measurement instructions and observation channel contract](https://github.com/fractalsynapse/teamseed/blob/d4851136262158493afbd28531ffed755308b414/docs/measure-instructions-and-observation-channel-draft.md) supplies the method text and first-write channel for the measure reader. [Measure detail](#measure) · [Strategy target workflow](workflows.md#use-results-to-change-direction)
 
 ### Workspace notice count
 
@@ -2597,8 +2600,8 @@ Run the [visual acceptance gate](local-development.md#verify-mockup-parity) thro
 
 | Asset | Used by |
 | --- | --- |
-| [Fractal Synapse wordmark](../../fractalsynapse-website/docs/mockups/assets/fractalsynapse-wordmark.png) | [Public site and sign-in](#public-site-and-sign-in) |
-| [Platfolio wordmark](../../fractalsynapse-website/docs/mockups/assets/platfolio-wordmark.png) | [What we do](#what-we-do) |
+| [Fractal Synapse wordmark](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/mockups/assets/fractalsynapse-wordmark.png) | [Public site and sign-in](#public-site-and-sign-in) |
+| [Platfolio wordmark](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/mockups/assets/platfolio-wordmark.png) | [What we do](#what-we-do) |
 | [Teamseed logo](../packages/ui/src/assets/teamseed-logo.png) | Teamseed browser favicon on Workspace, sign-in, and the built-in reader. Page placement is in visual review. |
 | [Teamseed color palette](color-palette.png) | [Visual language](design.md#visual-language) |
 | [Investor copy](mockups/cooperative/membership/investors/copy.md) · [Mini prospectus PDF](mockups/cooperative/membership/investors/mini-prospectus.pdf) | [Investor page](#investor-inquiries) |
@@ -2606,7 +2609,7 @@ Run the [visual acceptance gate](local-development.md#verify-mockup-parity) thro
 
 ## Knowledge XML acceptance
 
-**Approved XML references.** The old Markdown export files and bookmarked snapshots remain available. The XML flow uses the [workflow](workflows.md#xml-knowledge-export-and-import) and [exact contract patch](knowledge-xml-contract.patch).
+**Approved XML references.** The old Markdown export files and bookmarked snapshots remain available. The XML flow uses the [workflow](workflows.md#xml-knowledge-export-and-import) and [exact contract patch](https://github.com/fractalsynapse/teamseed/blob/d4851136262158493afbd28531ffed755308b414/docs/knowledge-xml-contract.patch).
 
 Use Chromium with partial raster disabled, light mode, device scale 1, English (US), and America/New_York. Desktop uses 1440 × 900. Mobile uses 390 × 844. Capture the full page after the specified interaction. Pin the fixture clock to December 13, 2026 at 10:30 a.m. ET, then advance to the shown December 14 cutoff for changed-head states. Export previews show aggregate totals and snapshot metadata. Verify the record graph against the downloaded XML. Use decoded clipboard text and exact wire bytes as interaction evidence.
 

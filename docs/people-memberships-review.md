@@ -1,6 +1,6 @@
 # People & memberships review
 
-Approved at contract revision `0baca61631015a254e5d9804c9f872ecc743f364`. The [exact patch](people-memberships-contract.patch) covers the sitemap, OpenAPI, and MCP catalog together. [Proposed workflow](workflows.md#go-from-founding-setup-to-active-membership) · [Visual acceptance index](design-index.md#people--memberships)
+Approved at contract revision `0baca61631015a254e5d9804c9f872ecc743f364`. The [exact patch](https://github.com/fractalsynapse/teamseed/blob/d4851136262158493afbd28531ffed755308b414/docs/people-memberships-contract.patch) covers the sitemap, OpenAPI, and MCP catalog together. [Proposed workflow](workflows.md#go-from-founding-setup-to-active-membership) · [Visual acceptance index](design-index.md#people--memberships)
 
 ## After founding setup
 
@@ -67,7 +67,7 @@ Before implementing, review the first-admission rule, ordinary independent revie
 
 The disposable Riverbend run `teamseed-audit-3934949` checked all 22 desktop and mobile references. The functional checks passed, including the founder’s first admission, replay, simultaneous admission attempts, closure after a first holder’s membership ends, independent personal and organization holdings, revocation evidence, and continued access to the exact private vote receipt. It also checked that the live MCP catalog omits the browser-only admission operations. The strict comparison reported zero exact image matches. Each capture and pixel diff is available in the local [run report](../.teamseed/visual/teamseed-audit-3934949/people-memberships/report.json).
 
-The open differences included the shared workspace masthead and navigation, panel spacing, date and fixture labels, and the controls for choosing between binding and founding approval. The admission receipt artwork also showed the recorded reviewer and committee label. At the time of this run, the HTTP projection supplied the recorded time, authority mode, and readable bylaw. The [follow-up patch](people-memberships-follow-up.patch) was proposed to supply the two labels and reconcile the representation response schema with the required recorded end time.
+The open differences included the shared workspace masthead and navigation, panel spacing, date and fixture labels, and the controls for choosing between binding and founding approval. The admission receipt artwork also showed the recorded reviewer and committee label. At the time of this run, the HTTP projection supplied the recorded time, authority mode, and readable bylaw. The [follow-up patch](https://github.com/fractalsynapse/teamseed/blob/d4851136262158493afbd28531ffed755308b414/docs/people-memberships-follow-up.patch) was proposed to supply the two labels and reconcile the representation response schema with the required recorded end time.
 
 ### Page-by-page rerun
 
@@ -95,7 +95,7 @@ The fresh Riverbend run `teamseed-audit-55034` captured all 22 references. Twelv
 | Chamber settings | 2 of 2 | None. The focused editor uses the saved bylaw editions and keeps the rest of the settings on the chamber’s main view. |
 | Membership review | 2 of 6 | End membership matches both widths. The admission receipt now shows the exact fixture timestamp. The pending patch covers the recorded reviewer and saved committee label. The receipt artwork also shows a numeric bylaw edition label absent from the reference projection. Both End representation captures have the reference dimensions and differ in the retained-authority and ballot-impact copy. The app uses the recorded names. |
 
-The comparison used the then-approved PNGs without exceptions. The maintainer subsequently approved the [follow-up patch](people-memberships-follow-up.patch) and the copy below. The follow-up contracts are locked at `0d1f391232866649573edbc2f2d39bf09aac1a0e`.
+The comparison used the then-approved PNGs without exceptions. The maintainer subsequently approved the [follow-up patch](https://github.com/fractalsynapse/teamseed/blob/d4851136262158493afbd28531ffed755308b414/docs/people-memberships-follow-up.patch) and the copy below. The follow-up contracts are locked at `0d1f391232866649573edbc2f2d39bf09aac1a0e`.
 
 ### Approved follow-up contract
 

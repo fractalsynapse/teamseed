@@ -1,14 +1,14 @@
 ---
 import type { listInvitations } from '../../../access/src/membership/invitations.ts';
 import { sitePath } from '../site/routes.ts';
-import { CopyText } from './CopyCitation.tsx';
-import { RecordCommand } from './RecordCommand.tsx';
+import { CopyText } from '@fractalsynapse/treeseed/ui/reader/CopyCitation';
+import { RecordCommand } from '@fractalsynapse/treeseed/ui/workspace/RecordCommand';
 import { setupLabels } from './ManagedInvitationForm.tsx';
 import { membershipDate, membershipDeadline } from './membership-labels.ts';
 import './chamber-settings.css';
-import './organization-settings.css';
-import './record-command.css';
-import './workspace-heading.css';
+import '@fractalsynapse/treeseed/ui/workspace/organization-settings.css';
+import '@fractalsynapse/treeseed/ui/workspace/record-command.css';
+import '@fractalsynapse/treeseed/ui/workspace/workspace-heading.css';
 
 interface Props {
   invitation: Awaited<ReturnType<typeof listInvitations>>['items'][number];

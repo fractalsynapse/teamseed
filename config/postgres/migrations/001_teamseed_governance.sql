@@ -91,72 +91,6 @@ BEGIN
 END;
 $$;
 
-CREATE TABLE public.account_reauthentication_intents (
-    id text NOT NULL,
-    identity_id text NOT NULL,
-    session_digest text NOT NULL,
-    request_key text NOT NULL,
-    editor text NOT NULL,
-    expires_at timestamp with time zone NOT NULL,
-    used_at timestamp with time zone,
-    CONSTRAINT account_reauthentication_intents_editor_check CHECK ((editor = ANY (ARRAY['email'::text, 'password'::text])))
-);
-
-CREATE TABLE public.account_sign_in_changes (
-    id text NOT NULL,
-    identity_id text NOT NULL,
-    session_digest text NOT NULL,
-    start_key text NOT NULL,
-    request_digest text NOT NULL,
-    kind text NOT NULL,
-    proposed_value text,
-    provider_snapshot text NOT NULL,
-    code_digest text,
-    new_email_code_digest text,
-    attempts integer DEFAULT 0 NOT NULL,
-    state text NOT NULL,
-    confirm_key text,
-    created_at timestamp with time zone NOT NULL,
-    expires_at timestamp with time zone NOT NULL,
-    saved_at timestamp with time zone,
-    single_email_proof boolean DEFAULT false NOT NULL,
-    CONSTRAINT account_sign_in_changes_attempts_check CHECK (((attempts >= 0) AND (attempts <= 5))),
-    CONSTRAINT account_sign_in_changes_kind_check CHECK ((kind = ANY (ARRAY['username'::text, 'email'::text, 'password'::text]))),
-    CONSTRAINT account_sign_in_changes_state_check CHECK ((state = ANY (ARRAY['sending'::text, 'pending'::text, 'delivery_failed'::text, 'replaced'::text, 'writing'::text, 'unconfirmed'::text, 'saved'::text])))
-);
-
-CREATE TABLE public.agent_grants (
-    id text NOT NULL,
-    workspace_id text NOT NULL,
-    agent_id text NOT NULL,
-    sponsor_id text NOT NULL,
-    scopes text[] NOT NULL,
-    team_id text,
-    target_ids text[] NOT NULL,
-    expires_at timestamp with time zone NOT NULL,
-    revision integer DEFAULT 1 NOT NULL,
-    revoked_at timestamp with time zone,
-    revoke_reason text,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT agent_grants_scopes_check CHECK ((cardinality(scopes) > 0))
-);
-
-CREATE TABLE public.authority_grants (
-    id text NOT NULL,
-    workspace_id text NOT NULL,
-    participant_id text NOT NULL,
-    team_id text,
-    capabilities text[] NOT NULL,
-    revision integer DEFAULT 1 NOT NULL,
-    issued_by text NOT NULL,
-    issued_at timestamp with time zone DEFAULT now() NOT NULL,
-    reason text NOT NULL,
-    revoked_by text,
-    revoked_at timestamp with time zone,
-    revoke_reason text,
-    CONSTRAINT authority_grants_capabilities_check CHECK ((cardinality(capabilities) > 0))
-);
-
 CREATE TABLE public.ballot_participation (
     id text NOT NULL,
     ballot_id text NOT NULL,
@@ -212,20 +146,6 @@ CREATE TABLE public.ballots (
     CONSTRAINT ballots_check2 CHECK (((NOT (terminal_state IS DISTINCT FROM 'finalized'::text)) = (decision_id IS NOT NULL))),
     CONSTRAINT ballots_mode_check CHECK ((mode = ANY (ARRAY['sandbox'::text, 'binding'::text]))),
     CONSTRAINT ballots_terminal_state_check CHECK ((terminal_state = ANY (ARRAY['finalized'::text, 'cancelled'::text])))
-);
-
-CREATE TABLE public.browser_return_intents (
-    id text NOT NULL,
-    browser_digest text NOT NULL,
-    destination text NOT NULL,
-    expires_at timestamp with time zone NOT NULL
-);
-
-CREATE TABLE public.bundled_verified_addresses (
-    identity_id text NOT NULL,
-    workspace_id text NOT NULL,
-    email text NOT NULL,
-    verified_at timestamp with time zone NOT NULL
 );
 
 CREATE TABLE public.bylaw_caretaker_activations (
@@ -389,55 +309,6 @@ CREATE TABLE public.governance_decisions (
     CONSTRAINT governance_decisions_outcome_check CHECK ((outcome = ANY (ARRAY['adopted'::text, 'rejected'::text, 'no_quorum'::text])))
 );
 
-CREATE TABLE public.identity_connections (
-    id text NOT NULL,
-    workspace_id text NOT NULL,
-    provider text NOT NULL,
-    issuer text NOT NULL,
-    client_id text NOT NULL,
-    credential_ref text NOT NULL,
-    state text NOT NULL,
-    revision integer DEFAULT 1 NOT NULL,
-    checked_at timestamp with time zone,
-    check_revision integer,
-    check_succeeded boolean,
-    enabled boolean DEFAULT false NOT NULL,
-    changed_by text,
-    reason text,
-    CONSTRAINT identity_connections_provider_check CHECK (((provider ~ '^[a-z][a-z0-9_-]{0,63}$'::text) AND (provider <> 'teamseed'::text))),
-    CONSTRAINT identity_connections_state_check CHECK ((state = ANY (ARRAY['unconfigured'::text, 'configured'::text, 'verified'::text, 'failed'::text, 'disabled'::text])))
-);
-
-CREATE TABLE public.identity_link_intents (
-    id text NOT NULL,
-    participant_id text NOT NULL,
-    session_proof text NOT NULL,
-    provider text NOT NULL,
-    expires_at timestamp with time zone NOT NULL,
-    recovery_id text,
-    CONSTRAINT identity_link_intents_provider_check CHECK ((provider ~ '^[a-z][a-z0-9_-]{0,63}$'::text))
-);
-
-CREATE TABLE public.identity_recovery_cases (
-    id text NOT NULL,
-    workspace_id text NOT NULL,
-    participant_a text NOT NULL,
-    participant_b text NOT NULL,
-    revision integer DEFAULT 1 NOT NULL,
-    disposition jsonb,
-    CONSTRAINT identity_recovery_cases_check CHECK ((participant_a <> participant_b))
-);
-
-CREATE TABLE public.identity_recovery_proofs (
-    recovery_id text NOT NULL,
-    participant_id text NOT NULL,
-    identity_id text NOT NULL,
-    verified_at timestamp with time zone,
-    expires_at timestamp with time zone,
-    CONSTRAINT identity_recovery_proofs_check CHECK (((verified_at IS NULL) = (expires_at IS NULL))),
-    CONSTRAINT identity_recovery_proofs_check1 CHECK ((expires_at > verified_at))
-);
-
 CREATE TABLE public.installation_founding (
     workspace_id text NOT NULL,
     state text NOT NULL,
@@ -546,32 +417,9 @@ CREATE TABLE public.knowledge_xml_templates (
     CONSTRAINT knowledge_xml_templates_state_check CHECK ((state = ANY (ARRAY['private'::text, 'published'::text, 'withdrawn'::text])))
 );
 
-CREATE TABLE public.library_cursor_keys (
-    workspace_id text NOT NULL,
-    signing_key text DEFAULT ((gen_random_uuid())::text || (gen_random_uuid())::text) NOT NULL
-);
-
 CREATE TABLE public.local_fixture_manifests (
     workspace_id text NOT NULL,
     manifest jsonb NOT NULL
-);
-
-CREATE TABLE public.local_sign_in_continuations (
-    state text NOT NULL,
-    browser_digest text NOT NULL,
-    verifier text NOT NULL,
-    nonce text NOT NULL,
-    destination text NOT NULL,
-    expires_at timestamp with time zone NOT NULL,
-    provider text DEFAULT 'teamseed'::text NOT NULL,
-    link_participant_id text,
-    link_session_proof text,
-    after_provider_logout boolean DEFAULT false NOT NULL,
-    connection_check_id text,
-    connection_check_revision integer,
-    recovery_id text,
-    reauthentication_identity_id text,
-    CONSTRAINT local_sign_in_continuations_provider_check CHECK ((provider ~ '^[a-z][a-z0-9_-]{0,63}$'::text))
 );
 
 CREATE TABLE public.managed_admission_evidence (
@@ -700,18 +548,6 @@ CREATE TABLE public.memberships (
     CONSTRAINT memberships_state_check CHECK ((state = ANY (ARRAY['pending'::text, 'active'::text, 'declined'::text, 'revoked'::text])))
 );
 
-CREATE TABLE public.notice_preferences (
-    workspace_id text NOT NULL,
-    participant_id text NOT NULL,
-    enabled_topics text[] NOT NULL
-);
-
-CREATE TABLE public.notice_reads (
-    event_id text NOT NULL,
-    participant_id text NOT NULL,
-    read_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL
-);
-
 CREATE TABLE public.verified_organization_roles (
     organization_id text NOT NULL,
     participant_id text NOT NULL,
@@ -747,64 +583,6 @@ UNION ALL
     'connected_system'::text AS verified_source
    FROM public.managed_organization_affiliations;
 
-CREATE TABLE public.organization_brand_assets (
-    workspace_id text NOT NULL,
-    asset text NOT NULL,
-    digest text,
-    image bytea,
-    brightness real,
-    contrast real,
-    CONSTRAINT organization_brand_assets_asset_check CHECK ((asset = ANY (ARRAY['logo'::text, 'wordmark'::text, 'favicon'::text]))),
-    CONSTRAINT organization_brand_assets_brightness_check CHECK (((brightness >= (0.1)::double precision) AND (brightness <= (4)::double precision))),
-    CONSTRAINT organization_brand_assets_check CHECK (((digest IS NULL) = (image IS NULL))),
-    CONSTRAINT organization_brand_assets_contrast_check CHECK (((contrast >= (0.1)::double precision) AND (contrast <= (4)::double precision))),
-    CONSTRAINT organization_brand_assets_digest_check CHECK ((digest ~ '^[0-9a-f]{64}$'::text))
-);
-
-CREATE TABLE public.organization_presentation_events (
-    workspace_id text NOT NULL,
-    actor_id text NOT NULL,
-    section text NOT NULL,
-    revision integer NOT NULL,
-    asset text,
-    digest text,
-    recorded_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
-    CONSTRAINT organization_presentation_events_section_check CHECK ((section = ANY (ARRAY['branding'::text, 'sign_in'::text])))
-);
-
-CREATE TABLE public.organization_settings_events (
-    workspace_id text NOT NULL,
-    revision integer NOT NULL,
-    actor_id text NOT NULL,
-    name text NOT NULL,
-    public_reader_mode text NOT NULL,
-    recorded_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
-    CONSTRAINT organization_settings_events_public_reader_mode_check CHECK ((public_reader_mode = ANY (ARRAY['built_in'::text, 'external'::text]))),
-    CONSTRAINT organization_settings_events_revision_check CHECK ((revision > 1))
-);
-
-CREATE TABLE public.organization_sign_in (
-    workspace_id text NOT NULL,
-    heading text,
-    choices jsonb DEFAULT '[]'::jsonb NOT NULL,
-    revision integer DEFAULT 1 NOT NULL,
-    CONSTRAINT organization_sign_in_choices_check CHECK ((jsonb_typeof(choices) = 'array'::text)),
-    CONSTRAINT organization_sign_in_heading_check CHECK (((char_length(heading) >= 1) AND (char_length(heading) <= 80))),
-    CONSTRAINT organization_sign_in_revision_check CHECK ((revision > 0))
-);
-
-CREATE TABLE public.participant_identities (
-    id text NOT NULL,
-    participant_id text NOT NULL,
-    provider text NOT NULL,
-    issuer text NOT NULL,
-    subject text NOT NULL,
-    linked_at timestamp with time zone DEFAULT now() NOT NULL,
-    revoked_at timestamp with time zone,
-    restore_detached boolean DEFAULT false NOT NULL,
-    CONSTRAINT participant_identities_provider_check CHECK ((provider ~ '^[a-z][a-z0-9_-]{0,63}$'::text))
-);
-
 CREATE TABLE public.platfolio_account_checks (
     workspace_id text NOT NULL,
     participant_id text NOT NULL,
@@ -834,20 +612,6 @@ CREATE TABLE public.platfolio_membership_activity (
     CONSTRAINT platfolio_membership_activity_check1 CHECK (((sync_state <> 'current'::text) OR (as_of IS NOT NULL))),
     CONSTRAINT platfolio_membership_activity_check2 CHECK ((as_of <= checked_at)),
     CONSTRAINT platfolio_membership_activity_sync_state_check CHECK ((sync_state = ANY (ARRAY['syncing'::text, 'current'::text, 'delayed'::text, 'verification_required'::text])))
-);
-
-CREATE TABLE public.progress_projects (
-    id text NOT NULL,
-    workspace_id text NOT NULL,
-    title text NOT NULL,
-    summary text NOT NULL,
-    overview_markdown text,
-    tracker_url text NOT NULL,
-    team_id text,
-    state text DEFAULT 'active'::text NOT NULL,
-    revision integer DEFAULT 1 NOT NULL,
-    CONSTRAINT progress_projects_revision_check CHECK ((revision > 0)),
-    CONSTRAINT progress_projects_state_check CHECK ((state = ANY (ARRAY['active'::text, 'archived'::text])))
 );
 
 CREATE TABLE public.progress_updates (
@@ -1133,31 +897,6 @@ CREATE TABLE public.workspace_chambers (
     CONSTRAINT workspace_chambers_state_check CHECK ((state = ANY (ARRAY['active'::text, 'archived'::text])))
 );
 
-CREATE TABLE public.workspace_participants (
-    id text NOT NULL,
-    workspace_id text NOT NULL,
-    display_name text NOT NULL,
-    CONSTRAINT workspace_participants_display_name_check CHECK (((char_length(display_name) >= 1) AND (char_length(display_name) <= 240)))
-);
-
-ALTER TABLE ONLY public.account_reauthentication_intents
-    ADD CONSTRAINT account_reauthentication_intents_pkey PRIMARY KEY (id);
-
-ALTER TABLE ONLY public.account_reauthentication_intents
-    ADD CONSTRAINT account_reauthentication_intents_session_digest_request_key_key UNIQUE (session_digest, request_key);
-
-ALTER TABLE ONLY public.account_sign_in_changes
-    ADD CONSTRAINT account_sign_in_changes_identity_id_session_digest_start_ke_key UNIQUE (identity_id, session_digest, start_key);
-
-ALTER TABLE ONLY public.account_sign_in_changes
-    ADD CONSTRAINT account_sign_in_changes_pkey PRIMARY KEY (id);
-
-ALTER TABLE ONLY public.agent_grants
-    ADD CONSTRAINT agent_grants_pkey PRIMARY KEY (id);
-
-ALTER TABLE ONLY public.authority_grants
-    ADD CONSTRAINT authority_grants_pkey PRIMARY KEY (id);
-
 ALTER TABLE ONLY public.ballot_participation
     ADD CONSTRAINT ballot_participation_ballot_id_membership_id_participant_i_key1 UNIQUE (ballot_id, membership_id, participant_id, id);
 
@@ -1184,12 +923,6 @@ ALTER TABLE ONLY public.ballots
 
 ALTER TABLE ONLY public.ballots
     ADD CONSTRAINT ballots_pkey PRIMARY KEY (id);
-
-ALTER TABLE ONLY public.browser_return_intents
-    ADD CONSTRAINT browser_return_intents_pkey PRIMARY KEY (id);
-
-ALTER TABLE ONLY public.bundled_verified_addresses
-    ADD CONSTRAINT bundled_verified_addresses_pkey PRIMARY KEY (identity_id);
 
 ALTER TABLE ONLY public.bylaw_caretaker_activations
     ADD CONSTRAINT bylaw_caretaker_activations_pkey PRIMARY KEY (workspace_id, class);
@@ -1251,21 +984,6 @@ ALTER TABLE ONLY public.governance_decisions
 ALTER TABLE ONLY public.governance_decisions
     ADD CONSTRAINT governance_decisions_pkey PRIMARY KEY (id);
 
-ALTER TABLE ONLY public.identity_connections
-    ADD CONSTRAINT identity_connections_pkey PRIMARY KEY (id);
-
-ALTER TABLE ONLY public.identity_connections
-    ADD CONSTRAINT identity_connections_workspace_id_provider_key UNIQUE (workspace_id, provider);
-
-ALTER TABLE ONLY public.identity_link_intents
-    ADD CONSTRAINT identity_link_intents_pkey PRIMARY KEY (id);
-
-ALTER TABLE ONLY public.identity_recovery_cases
-    ADD CONSTRAINT identity_recovery_cases_pkey PRIMARY KEY (id);
-
-ALTER TABLE ONLY public.identity_recovery_proofs
-    ADD CONSTRAINT identity_recovery_proofs_pkey PRIMARY KEY (recovery_id, participant_id);
-
 ALTER TABLE ONLY public.installation_founding
     ADD CONSTRAINT installation_founding_pkey PRIMARY KEY (workspace_id);
 
@@ -1293,14 +1011,8 @@ ALTER TABLE ONLY public.knowledge_xml_template_reviews
 ALTER TABLE ONLY public.knowledge_xml_templates
     ADD CONSTRAINT knowledge_xml_templates_pkey PRIMARY KEY (id);
 
-ALTER TABLE ONLY public.library_cursor_keys
-    ADD CONSTRAINT library_cursor_keys_pkey PRIMARY KEY (workspace_id);
-
 ALTER TABLE ONLY public.local_fixture_manifests
     ADD CONSTRAINT local_fixture_manifests_pkey PRIMARY KEY (workspace_id);
-
-ALTER TABLE ONLY public.local_sign_in_continuations
-    ADD CONSTRAINT local_sign_in_continuations_pkey PRIMARY KEY (state);
 
 ALTER TABLE ONLY public.managed_admission_evidence
     ADD CONSTRAINT managed_admission_evidence_pkey PRIMARY KEY (membership_id, membership_revision);
@@ -1332,27 +1044,6 @@ ALTER TABLE ONLY public.membership_request_evidence
 ALTER TABLE ONLY public.memberships
     ADD CONSTRAINT memberships_pkey PRIMARY KEY (id);
 
-ALTER TABLE ONLY public.notice_preferences
-    ADD CONSTRAINT notice_preferences_pkey PRIMARY KEY (workspace_id, participant_id);
-
-ALTER TABLE ONLY public.notice_reads
-    ADD CONSTRAINT notice_reads_pkey PRIMARY KEY (event_id, participant_id);
-
-ALTER TABLE ONLY public.organization_brand_assets
-    ADD CONSTRAINT organization_brand_assets_pkey PRIMARY KEY (workspace_id, asset);
-
-ALTER TABLE ONLY public.organization_presentation_events
-    ADD CONSTRAINT organization_presentation_events_pkey PRIMARY KEY (workspace_id, section, revision);
-
-ALTER TABLE ONLY public.organization_settings_events
-    ADD CONSTRAINT organization_settings_events_pkey PRIMARY KEY (workspace_id, revision);
-
-ALTER TABLE ONLY public.organization_sign_in
-    ADD CONSTRAINT organization_sign_in_pkey PRIMARY KEY (workspace_id);
-
-ALTER TABLE ONLY public.participant_identities
-    ADD CONSTRAINT participant_identities_pkey PRIMARY KEY (id);
-
 ALTER TABLE ONLY public.platfolio_account_checks
     ADD CONSTRAINT platfolio_account_checks_pkey PRIMARY KEY (workspace_id, participant_id);
 
@@ -1361,12 +1052,6 @@ ALTER TABLE ONLY public.platfolio_activity_authorizations
 
 ALTER TABLE ONLY public.platfolio_membership_activity
     ADD CONSTRAINT platfolio_membership_activity_pkey PRIMARY KEY (membership_id);
-
-ALTER TABLE ONLY public.progress_projects
-    ADD CONSTRAINT progress_projects_pkey PRIMARY KEY (id);
-
-ALTER TABLE ONLY public.progress_projects
-    ADD CONSTRAINT progress_projects_workspace_id_id_key UNIQUE (workspace_id, id);
 
 ALTER TABLE ONLY public.progress_updates
     ADD CONSTRAINT progress_updates_pkey PRIMARY KEY (id);
@@ -1446,30 +1131,13 @@ ALTER TABLE ONLY public.workspace_chambers
 ALTER TABLE ONLY public.workspace_chambers
     ADD CONSTRAINT workspace_chambers_workspace_id_id_key UNIQUE (workspace_id, id);
 
-ALTER TABLE ONLY public.workspace_participants
-    ADD CONSTRAINT workspace_participants_pkey PRIMARY KEY (id);
-
-CREATE INDEX account_sign_in_change_history ON public.account_sign_in_changes USING btree (identity_id, created_at DESC);
-
-CREATE INDEX agent_grants_active ON public.agent_grants USING btree (workspace_id, agent_id, expires_at) WHERE (revoked_at IS NULL);
-
-CREATE INDEX agent_grants_sponsor ON public.agent_grants USING btree (workspace_id, sponsor_id, id);
-
-CREATE INDEX authority_grant_active ON public.authority_grants USING btree (workspace_id, participant_id) WHERE (revoked_at IS NULL);
-
 CREATE INDEX ballot_participant_lookup ON public.ballot_participation USING btree (ballot_id, participant_id);
 
 CREATE INDEX ballot_receipts_by_participant_holding ON public.ballot_votes USING btree (participant_id, membership_id, received_at DESC, id COLLATE "C");
 
 CREATE INDEX ballots_by_document_created ON public.ballots USING btree (document_id, created_at DESC, id COLLATE "C" DESC);
 
-CREATE INDEX bundled_address_lookup ON public.bundled_verified_addresses USING btree (workspace_id, email);
-
 CREATE INDEX founding_draft_grants_agent ON public.founding_draft_grants USING btree (workspace_id, agent_id, expires_at);
-
-CREATE UNIQUE INDEX identity_recovery_open_pair ON public.identity_recovery_cases USING btree (workspace_id, participant_a, participant_b) WHERE (disposition IS NULL);
-
-CREATE INDEX identity_recovery_workspace ON public.identity_recovery_cases USING btree (workspace_id, id);
 
 CREATE UNIQUE INDEX invitation_current_recipient ON public.membership_invitations USING btree (workspace_id, email, class, organization_id) NULLS NOT DISTINCT WHERE ((state = 'pending'::text) AND (NOT restore_detached));
 
@@ -1480,10 +1148,6 @@ CREATE UNIQUE INDEX membership_organization_holder ON public.memberships USING b
 CREATE UNIQUE INDEX membership_personal_holder ON public.memberships USING btree (workspace_id, class, participant_id) WHERE (organization_id IS NULL);
 
 CREATE UNIQUE INDEX one_active_ballot_per_document ON public.ballots USING btree (document_id) WHERE (terminal_state IS NULL);
-
-CREATE UNIQUE INDEX participant_identities_current_provider ON public.participant_identities USING btree (participant_id, provider) WHERE (NOT restore_detached);
-
-CREATE UNIQUE INDEX participant_identities_current_subject ON public.participant_identities USING btree (issuer, subject) WHERE (NOT restore_detached);
 
 CREATE INDEX progress_updates_document ON public.progress_updates USING btree (document_id, recorded_at DESC, id COLLATE "C" DESC);
 
@@ -1523,12 +1187,6 @@ CREATE TRIGGER track_managed_voting_affiliation AFTER UPDATE ON public.managed_o
 
 CREATE TRIGGER track_voting_membership AFTER INSERT OR UPDATE OF state, effective_at ON public.memberships FOR EACH ROW EXECUTE FUNCTION public.retain_voting_membership_period();
 
-ALTER TABLE ONLY public.account_reauthentication_intents
-    ADD CONSTRAINT account_reauthentication_intents_identity_id_fkey FOREIGN KEY (identity_id) REFERENCES public.participant_identities(id);
-
-ALTER TABLE ONLY public.account_sign_in_changes
-    ADD CONSTRAINT account_sign_in_changes_identity_id_fkey FOREIGN KEY (identity_id) REFERENCES public.participant_identities(id);
-
 ALTER TABLE ONLY public.ballot_participation
     ADD CONSTRAINT ballot_participation_ballot_id_membership_id_fkey FOREIGN KEY (ballot_id, membership_id) REFERENCES public.ballot_seats(ballot_id, membership_id);
 
@@ -1549,12 +1207,6 @@ ALTER TABLE ONLY public.ballots
 
 ALTER TABLE ONLY public.ballots
     ADD CONSTRAINT ballots_proposal_id_document_id_fkey FOREIGN KEY (proposal_id, document_id) REFERENCES public.proposals(id, document_id);
-
-ALTER TABLE ONLY public.bundled_verified_addresses
-    ADD CONSTRAINT bundled_verified_addresses_identity_id_fkey FOREIGN KEY (identity_id) REFERENCES public.participant_identities(id);
-
-ALTER TABLE ONLY public.bundled_verified_addresses
-    ADD CONSTRAINT bundled_verified_addresses_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES public.workspaces(id);
 
 ALTER TABLE ONLY public.bylaw_caretaker_activations
     ADD CONSTRAINT bylaw_caretaker_activations_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES public.installation_founding(workspace_id);
@@ -1625,15 +1277,6 @@ ALTER TABLE ONLY public.governance_decisions
 ALTER TABLE ONLY public.governance_decisions
     ADD CONSTRAINT governance_decisions_ballot_id_fkey FOREIGN KEY (ballot_id) REFERENCES public.ballots(id);
 
-ALTER TABLE ONLY public.identity_link_intents
-    ADD CONSTRAINT identity_link_intents_recovery_id_fkey FOREIGN KEY (recovery_id) REFERENCES public.identity_recovery_cases(id);
-
-ALTER TABLE ONLY public.identity_recovery_proofs
-    ADD CONSTRAINT identity_recovery_proofs_identity_id_fkey FOREIGN KEY (identity_id) REFERENCES public.participant_identities(id);
-
-ALTER TABLE ONLY public.identity_recovery_proofs
-    ADD CONSTRAINT identity_recovery_proofs_recovery_id_fkey FOREIGN KEY (recovery_id) REFERENCES public.identity_recovery_cases(id);
-
 ALTER TABLE ONLY public.installation_founding
     ADD CONSTRAINT installation_founding_founder_identity_id_fkey FOREIGN KEY (founder_identity_id) REFERENCES public.participant_identities(id);
 
@@ -1697,12 +1340,6 @@ ALTER TABLE ONLY public.knowledge_xml_templates
 ALTER TABLE ONLY public.knowledge_xml_templates
     ADD CONSTRAINT knowledge_xml_templates_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES public.workspaces(id);
 
-ALTER TABLE ONLY public.library_cursor_keys
-    ADD CONSTRAINT library_cursor_keys_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES public.workspaces(id);
-
-ALTER TABLE ONLY public.local_sign_in_continuations
-    ADD CONSTRAINT local_sign_in_continuations_recovery_id_fkey FOREIGN KEY (recovery_id) REFERENCES public.identity_recovery_cases(id);
-
 ALTER TABLE ONLY public.managed_admission_evidence
     ADD CONSTRAINT managed_admission_evidence_decision_id_fkey FOREIGN KEY (decision_id) REFERENCES public.governance_decisions(id);
 
@@ -1751,26 +1388,11 @@ ALTER TABLE ONLY public.memberships
 ALTER TABLE ONLY public.notice_reads
     ADD CONSTRAINT notice_reads_event_id_fkey FOREIGN KEY (event_id) REFERENCES public.work_events(id);
 
-ALTER TABLE ONLY public.organization_brand_assets
-    ADD CONSTRAINT organization_brand_assets_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES public.workspaces(id);
-
-ALTER TABLE ONLY public.organization_presentation_events
-    ADD CONSTRAINT organization_presentation_events_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES public.workspaces(id);
-
-ALTER TABLE ONLY public.organization_settings_events
-    ADD CONSTRAINT organization_settings_events_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES public.workspaces(id);
-
-ALTER TABLE ONLY public.organization_sign_in
-    ADD CONSTRAINT organization_sign_in_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES public.workspaces(id);
-
 ALTER TABLE ONLY public.platfolio_activity_authorizations
     ADD CONSTRAINT platfolio_activity_authorizations_membership_id_fkey FOREIGN KEY (membership_id) REFERENCES public.memberships(id);
 
 ALTER TABLE ONLY public.platfolio_membership_activity
     ADD CONSTRAINT platfolio_membership_activity_membership_id_fkey FOREIGN KEY (membership_id) REFERENCES public.memberships(id);
-
-ALTER TABLE ONLY public.progress_projects
-    ADD CONSTRAINT progress_projects_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES public.workspaces(id);
 
 ALTER TABLE ONLY public.progress_updates
     ADD CONSTRAINT progress_updates_document_id_version_id_fkey FOREIGN KEY (document_id, version_id) REFERENCES public.document_editions(document_id, id);
@@ -1867,9 +1489,6 @@ ALTER TABLE ONLY public.voting_membership_periods
 
 ALTER TABLE ONLY public.workspace_chambers
     ADD CONSTRAINT workspace_chambers_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES public.workspaces(id);
-
-ALTER TABLE ONLY public.workspace_participants
-    ADD CONSTRAINT workspace_participants_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES public.workspaces(id);
 
 -- Governance evidence belongs to the extension. Core editions remain unmodified.
 CREATE TABLE document_authority (

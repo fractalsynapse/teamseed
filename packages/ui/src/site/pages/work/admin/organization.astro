@@ -4,8 +4,8 @@ import SignInSettingsPanel from '../../../SignInSettingsPanel.astro';
 import { OrganizationBranding } from '../../../../work/OrganizationBranding.tsx';
 import { expandPath } from '@fractalsynapse/treeseed/web/paths';
 import { brandSlots } from '../../../../../../runtime/src/presentation.ts';
-import { OrganizationSettings } from '../../../../work/OrganizationSettings.tsx';
-import '../../../../work/organization-settings.css';
+import { WorkspaceSettings } from '@fractalsynapse/treeseed/ui/workspace/WorkspaceSettings';
+import '@fractalsynapse/treeseed/ui/workspace/organization-settings.css';
 import { sitePath } from '../../../routes.ts';
 import { csrfForRequest } from '../../../../../../access/src/browser-sessions.ts';
 import { apiEndpoint, fetchOperation } from '../../../api-client.ts';
@@ -36,7 +36,7 @@ const tabs = [{ id: 'profile', label: 'Profile' }, { id: 'branding', label: 'Bra
   <p class="organization-description">Manage your cooperative’s identity, sign-in, and public reader.</p>
   <nav class="organization-tabs" aria-label="Organization settings">{tabs.map(({ id, label }) =>
     <a href={id === 'profile' ? route : `${route}?tab=${id}`} aria-current={tab === id ? 'page' : undefined}>{label}</a>)}</nav>
-  {saved && tab === 'profile' && <OrganizationSettings client:load initial={saved} {endpoint} {csrf} libraryPath={sitePath('public-record')} />}
+  {saved && tab === 'profile' && <WorkspaceSettings client:load productName="Teamseed" profileLabel="Cooperative profile" profileId="cooperative-profile" nameLabel="Cooperative name" initial={saved} {endpoint} {csrf} libraryPath={sitePath('public-record')} />}
   {saved && tab === 'branding' && <OrganizationBranding client:load initial={saved} endpoints={brandEndpoints} readEndpoint={endpoint} wordmarkTreatment={Astro.locals.wordmarkTreatment} {csrf} />}
   {saved && tab === 'sign-in' && <SignInSettingsPanel path={`${route}?tab=sign-in`} />}
   {!saved && <p role="status">Organization settings are temporarily unavailable.</p>}

@@ -3,9 +3,9 @@ import { sitePath } from '../site/routes.ts';
 import type { listInvitationChambers } from '../../../access/src/membership/chamber-registry.ts';
 import type { listMemberships } from '../../../access/src/membership/memberships.ts';
 import { chamberLabel, membershipDate, membershipStates } from './membership-labels.ts';
-import RecordRows from './RecordRows.astro';
-import './organization-settings.css';
-import './workspace-heading.css';
+import RecordRows from '@fractalsynapse/treeseed/ui/workspace/RecordRows.astro';
+import '@fractalsynapse/treeseed/ui/workspace/organization-settings.css';
+import '@fractalsynapse/treeseed/ui/workspace/workspace-heading.css';
 
 interface Props {
   invitations: string;

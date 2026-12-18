@@ -16,7 +16,7 @@ The member needs a signed-in session from the bundled identity and `account:writ
 
 ## Exact contract changes
 
-The patch applies to the prior `0.24.1-draft` revision and the maintainer approved `ec3f2ae32d8a24db01007908bd0fc8ad1fb1f0a3`. It adds one focused state under the existing Account route and three browser-only operations. [Exact three-file patch](account-self-service-contract.patch) · [Current lock](contract-lock.json)
+The patch applies to the prior `0.24.1-draft` revision and the maintainer approved `ec3f2ae32d8a24db01007908bd0fc8ad1fb1f0a3`. It adds one focused state under the existing Account route and three browser-only operations. [Exact three-file patch](https://github.com/fractalsynapse/teamseed/blob/d4851136262158493afbd28531ffed755308b414/docs/account-self-service-contract.patch) · [Current lock](contract-lock.json)
 
 | Operation | Contract behavior |
 | --- | --- |

@@ -88,7 +88,7 @@ The same fields open with the project’s saved values, including the overview i
 
 ## Contract review
 
-The maintainer approved the initial project integration contract in commit `7c921cc04f3f70cc54bca409b80bf03dcb53f12d` and the parity update in `0c45df3686ab29e9a52d4e60c4c74f8186ffd322`. The [effective lock](contract-lock.json) records version `0.24.1-draft`. [Initial patch](project-integration-contract.patch) · [Implementation plan](project-integration-plan.md)
+The maintainer approved the initial project integration contract in commit `7c921cc04f3f70cc54bca409b80bf03dcb53f12d` and the parity update in `0c45df3686ab29e9a52d4e60c4c74f8186ffd322`. The [effective lock](contract-lock.json) records version `0.24.1-draft`. [Initial patch](https://github.com/fractalsynapse/teamseed/blob/d4851136262158493afbd28531ffed755308b414/docs/project-integration-contract.patch) · [Implementation plan](project-integration-plan.md)
 
 | Surface | Proposed change |
 | --- | --- |
@@ -115,7 +115,7 @@ The maintainer approved the initial project integration contract in commit `7c92
 
 ## Approved parity contract changes
 
-Strategy progress and project profiles request `order=link_added` on their relationship lists. The directory and report filter retain title order. Project profiles resolve measure evidence through `getMeasure` under the viewer’s authority and use the saved reference when the title is unavailable. Both MCP list tools accept the same optional order as HTTP. Migration 057 recovers the start of each current link from its audit history when available. [Approved patch](project-integration-parity-contract.patch)
+Strategy progress and project profiles request `order=link_added` on their relationship lists. The directory and report filter retain title order. Project profiles resolve measure evidence through `getMeasure` under the viewer’s authority and use the saved reference when the title is unavailable. Both MCP list tools accept the same optional order as HTTP. Migration 057 recovers the start of each current link from its audit history when available. [Approved patch](https://github.com/fractalsynapse/teamseed/blob/d4851136262158493afbd28531ffed755308b414/docs/project-integration-parity-contract.patch)
 
 The contract check verifies the approved revision `0c45df3686ab29e9a52d4e60c4c74f8186ffd322` through lock commit `f276933`. The original page-body PNGs remain the comparison references. The live single-stack integration passed the PostgreSQL project lifecycle test and both browser journeys with live HTTP and MCP reads. The separate migration rehearsal verified unchanged link times after a contribution edit and the new time after an unlink and relink.
 

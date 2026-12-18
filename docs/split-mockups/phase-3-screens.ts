@@ -1,6 +1,6 @@
 import { shell, sharedGovernanceTabs } from './phase-2-screens.ts';
 import { setupWelcome } from '../../packages/ui/src/founding/welcome-copy.ts';
-import teamseedLogo from '../../packages/ui/src/assets/teamseed-logo.png';
+const teamseedLogo = new URL('../../packages/ui/src/assets/teamseed-logo.png', import.meta.url).href;
 
 const setup = '/setup';
 const signIn = '/sign-in?provider=teamseed&continue=%2Fsetup';

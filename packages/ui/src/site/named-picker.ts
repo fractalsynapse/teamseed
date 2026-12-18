@@ -1,4 +1,4 @@
-import type { NamedOption } from '../work/NamedPicker.tsx';
+import type { NamedOption } from '@fractalsynapse/treeseed/ui/workspace/NamedPicker';
 import { fetchOperation } from './api-client.ts';
 
 export async function selectedOption(request: Request, operation: string, key: string, id: string | null,

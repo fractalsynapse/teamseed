@@ -2,7 +2,7 @@
 import ProgressLayout from '../../../../../../../ui/src/work/ProgressLayout.astro';
 import ProgressReports from '../../../../../../../ui/src/work/ProgressReports.astro';
 import MeasureRows from '../../../../../../../ui/src/work/MeasureRows.astro';
-import CollectionPager from '../../../../../../../ui/src/work/CollectionPager.astro';
+import CollectionPager from '@fractalsynapse/treeseed/ui/workspace/CollectionPager.astro';
 import StrategyProjects from '../../../../../../../ui/src/site/StrategyProjects.astro';
 import '../../../../../../../ui/src/work/book-actions.css';
 import '../../../../../../../ui/src/work/projects.css';
@@ -104,7 +104,7 @@ const evidenceTitles = { ...measureTitles, ...documentTitles };
       <a href={measuresPath}>Browse in Measures</a>
     </header>
     <MeasureRows items={measures} showStrategy={false} />
-    <CollectionPager {path} filter={measureFilter} {cursor} nextCursor={page.nextCursor} label="Strategy measure pages" />
+    <CollectionPager storageKey="teamseed.page" {path} filter={measureFilter} {cursor} nextCursor={page.nextCursor} label="Strategy measure pages" />
   </section></>}
   {!projects && reports && (invalidProjectFilter
     ? <p role="status">The selected project is unavailable for this strategy. <a href={updatesPath}>Clear filter</a></p>

@@ -52,8 +52,10 @@ function stageArchive() {
       ('expense_review','rejected',NULL,NULL),
       ('review_calendar','adopted','2026-10-20T17:00:00Z','2026-10-21T17:00:00Z')
     ) AS fixture(id,outcome,decided,effective) WHERE decision.id='decision_overview_'||fixture.id;
-    DELETE FROM effective_editions WHERE version_id IN (SELECT version_id FROM edition_effective_evidence WHERE decision_id IN (SELECT id FROM governance_decisions)
-      WHERE starts_with(id,'decision_overview_') AND outcome<>'adopted');
+    DELETE FROM effective_editions AS edition
+      USING edition_effective_evidence AS evidence, governance_decisions AS decision
+      WHERE edition.version_id=evidence.version_id AND evidence.decision_id=decision.id
+        AND starts_with(decision.id,'decision_overview_') AND decision.outcome<>'adopted';
     UPDATE effective_editions AS adoption SET effective_at=decision.effective_at
       FROM governance_decisions AS decision JOIN edition_effective_evidence evidence ON evidence.decision_id=decision.id WHERE evidence.version_id=adoption.version_id AND starts_with(decision.id,'decision_overview_');
     COMMIT;`);

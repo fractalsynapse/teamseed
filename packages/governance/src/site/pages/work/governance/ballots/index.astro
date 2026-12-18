@@ -1,7 +1,7 @@
 ---
 import ProposalLayout from '../../../../../../../ui/src/work/ProposalLayout.astro';
 import GovernanceRows from '../../../../../../../ui/src/work/GovernanceRows.astro';
-import CollectionPager from '../../../../../../../ui/src/work/CollectionPager.astro';
+import CollectionPager from '@fractalsynapse/treeseed/ui/workspace/CollectionPager.astro';
 import { ballotLabels } from '../../../../../../../ui/src/work/voting-labels.ts';
 import { chamberLabel, membershipDate, membershipDeadline } from '../../../../../../../ui/src/work/membership-labels.ts';
 import '../../../../../../../ui/src/work/governance-directory.css';
@@ -61,7 +61,7 @@ const sets = [{ title: 'Open for voting', selector: (state: string) => state ===
     {sets.map(({ title, rows }) => <GovernanceRows {title} items={rows} editorial />)}
     {!items.length && <GovernanceRows title={state ? `No ${state} ballots` : 'No ballots'} items={[]} editorial
       empty={state ? 'Choose another ballot state to see more results.' : 'Ballots will appear here when available.'} />}
-    <CollectionPager {path} {filter} {cursor} nextCursor={page.nextCursor} label="Ballot pages" appearance="governance" />
+    <CollectionPager storageKey="teamseed.page" {path} {filter} {cursor} nextCursor={page.nextCursor} label="Ballot pages" appearance="editorial" />
   </div>
 </ProposalLayout>
 

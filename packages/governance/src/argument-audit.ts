@@ -1,6 +1,6 @@
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import type { Principal } from '../../access/src/principal.ts';
-import { membershipPage, type PageInput } from '../../access/src/membership/records.ts';
+import { membershipPageErrors, type PageInput } from '../../access/src/membership/records.ts';
 import { readBooks, type BookSnapshot } from '../../knowledge/src/books.ts';
 import { scopedCapability } from '../../access/src/authority.ts';
 import type { WorkEvent } from '../../runtime/src/work-events.ts';
@@ -40,14 +40,15 @@ async function canFilterAudit(publishing: Pick<PublishingDataAccess, 'versions'>
   }
 }
 
-export async function listAuditEvents(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, input: AuditFilter) {
+export async function listAuditEvents(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions' | 'workspaces'>, db: Executor, actor: Principal, input: AuditFilter) {
   const { proposalId, candidateVersionId, argumentId } = input;
   if ((candidateVersionId && !proposalId) || (argumentId && proposalId))
     throw new OperationProblem(400, 'invalid_request', 'Choose a proposal and optional candidate, or one argument.');
   const books = await readBooks(publishing, db, actor, new Date());
   const bookIds = [...books.books.values()].filter((book) => canWriteProposal(actor, book, 'audit:read')).map(({ id }) => id);
   const publicationScope = scopedCapability(actor, 'audit:read', null);
-  return membershipPage(db, actor, input, ['audit', bookIds, publicationScope, proposalId ?? null, candidateVersionId ?? null, argumentId ?? null], async (after, limit) => {
+  const scope = ['audit', bookIds, publicationScope, proposalId ?? null, candidateVersionId ?? null, argumentId ?? null];
+  return publishing.workspaces.pageWorkspaceRecords(db, actor, input, scope, membershipPageErrors, async (after, limit) => {
     if (!await canFilterAudit(publishing, db, actor, input, books, bookIds)) return [];
     const { rows } = await db.query<AuditRow>(`WITH moderation AS (
         SELECT id, 'argument' AS target_kind, argument_id AS target_id, argument_revision_id, actor_id, visibility, reason, recorded_at, previous_visibility
@@ -106,13 +107,13 @@ export async function listAuditEvents(publishing: Pick<PublishingDataAccess, 're
         AND report.document_id = e.document_id AND report.version_id = e.version_id
       LEFT JOIN memberships membership ON e.target_kind = 'membership' AND membership.id = e.target_id AND membership.workspace_id = $1
       LEFT JOIN membership_organizations holder ON holder.id = membership.organization_id AND holder.workspace_id = $1
-      LEFT JOIN authority_grants authority ON e.target_kind = 'authority_grant' AND authority.id = e.target_id AND authority.workspace_id = $1
-      LEFT JOIN agent_grants agent ON e.target_kind = 'agent_grant' AND agent.id = e.target_id AND agent.workspace_id = $1
-      LEFT JOIN identity_connections connection ON e.target_kind = 'identity_connection' AND connection.id = e.target_id AND connection.workspace_id = $1
-      LEFT JOIN workspace_participants author ON author.id = e.actor_id AND author.workspace_id = $1
+      LEFT JOIN ${publishing.readProjection('authorityGrantDirectory')} authority ON e.target_kind = 'authority_grant' AND authority.id = e.target_id AND authority.workspace_id = $1
+      LEFT JOIN ${publishing.readProjection('agentGrantDirectory')} agent ON e.target_kind = 'agent_grant' AND agent.id = e.target_id AND agent.workspace_id = $1
+      LEFT JOIN ${publishing.readProjection('identityConnectionDirectory')} connection ON e.target_kind = 'identity_connection' AND connection.id = e.target_id AND connection.workspace_id = $1
+      LEFT JOIN ${publishing.readProjection('participantDirectory')} author ON author.id = e.actor_id AND author.workspace_id = $1
       LEFT JOIN edition_evidence evidence ON evidence.version_id = e.id
-      LEFT JOIN workspace_participants sponsor ON sponsor.id = evidence.sponsor_id AND sponsor.workspace_id = $1
-      LEFT JOIN workspace_participants target_person ON target_person.id = COALESCE(membership.participant_id, authority.participant_id)
+      LEFT JOIN ${publishing.readProjection('participantDirectory')} sponsor ON sponsor.id = evidence.sponsor_id AND sponsor.workspace_id = $1
+      LEFT JOIN ${publishing.readProjection('participantDirectory')} target_person ON target_person.id = COALESCE(membership.participant_id, authority.participant_id)
         AND target_person.workspace_id = $1
       ORDER BY e.recorded_at DESC, e.id COLLATE "C" DESC`,
     [actor.workspaceId, bookIds, after, limit, publicationScope, proposalId ?? null, candidateVersionId ?? null, argumentId ?? null]);

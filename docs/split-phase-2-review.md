@@ -2,7 +2,7 @@
 
 Phase 2 lets a cooperative configure its chambers, invite verified people or organizations, and adopt a policy that includes those chambers. The Fractal Synapse profile continues to use the existing four chamber identifiers and its established Platfolio, employee, and investor paths.
 
-[Service workflows](workflows.md#custom-chambers-and-admission-for-review) · [Product design changes](design.md#phase-2-chambers-and-admission-design-proposal) · [Exact three-contract patch](chambers-admission-contract.patch) · [Visual references](#visual-references)
+[Service workflows](workflows.md#custom-chambers-and-admission-for-review) · [Product design changes](design.md#phase-2-chambers-and-admission-design-proposal) · [Exact three-contract patch](https://github.com/fractalsynapse/teamseed/blob/d4851136262158493afbd28531ffed755308b414/docs/chambers-admission-contract.patch) · [Visual references](#visual-references)
 
 ## Decisions for review
 
@@ -127,7 +127,7 @@ The examples use Riverbend Cooperative with five active chambers and a previousl
 
 ## Review status
 
-The maintainer approved the Phase 2 review packet, mockups, and exact three-contract patch on December 8, 2026. The approved `0.18.0-draft` patch has SHA-256 `ea86af16f56e455a270401beccb8eee5361e53b9a31eb97dddf1f36e3012b3af` and preserves the released directory order of the four Fractal Synapse chambers. [Approved packet patch](chambers-admission-contract.patch)
+The maintainer approved the Phase 2 review packet, mockups, and exact three-contract patch on December 8, 2026. The approved `0.18.0-draft` patch has SHA-256 `ea86af16f56e455a270401beccb8eee5361e53b9a31eb97dddf1f36e3012b3af` and preserves the released directory order of the four Fractal Synapse chambers. [Approved packet patch](https://github.com/fractalsynapse/teamseed/blob/d4851136262158493afbd28531ffed755308b414/docs/chambers-admission-contract.patch)
 
 ### Candidate revision
 
@@ -187,7 +187,7 @@ The approved artwork shows exact policy references on the registry, settings, an
 | Member chamber detail | Return the recorded archival instant on an archived chamber and the opening label on authorized ballot and decision activity. Keep the current directory name independent of frozen evidence. |
 | Membership review | Return the pinned document title on authorized `Decision` results. The evidence picker uses that title and the exact decision path. Existing MCP decision tools and resources inherit the field through the shared schema. |
 
-The patch has SHA-256 `4b61ffd6ecdff28e270dfdd17ba0eb5a252f9127438113ad03fb902bb2e00530`. The maintainer approved exact revision `03832ba31cbe849170e9903639b32a53a67717ae`. Replaying the patch in a clean index reproduced the candidate tree. Lock commit `b715cfc` records version `0.19.0-draft` and the three verified hashes. [Exact patch](chambers-parity-contract.patch) · [Effective lock](contract-lock.json)
+The patch has SHA-256 `4b61ffd6ecdff28e270dfdd17ba0eb5a252f9127438113ad03fb902bb2e00530`. The maintainer approved exact revision `03832ba31cbe849170e9903639b32a53a67717ae`. Replaying the patch in a clean index reproduced the candidate tree. Lock commit `b715cfc` records version `0.19.0-draft` and the three verified hashes. [Exact patch](https://github.com/fractalsynapse/teamseed/blob/d4851136262158493afbd28531ffed755308b414/docs/chambers-parity-contract.patch) · [Effective lock](contract-lock.json)
 
 The maintainer approved the shared workspace header and 44 px compact Menu for the registry and settings references, and the full recorded date and time for both readable archive policy blockers. [Registry references](design-index.md#admin-chambers) · [Settings and archive references](design-index.md#admin-chamber)
 

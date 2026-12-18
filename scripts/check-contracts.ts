@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { designReferenceFile, type ApprovedFile } from "../packages/runtime/src/catalog-files.ts";
 
 const root = new URL("../", import.meta.url);
 const lock = JSON.parse(readFileSync(new URL("docs/contract-lock.json", root), "utf8"));
@@ -12,7 +13,7 @@ if (lock.state !== "locked" || !/^[0-9a-f]{40}$/.test(lock.approvedRevision) ||
 }
 const git = existsSync(new URL(".git", root));
 for (const path of required) {
-  const actual = createHash("sha256").update(readFileSync(new URL(path, root))).digest("hex");
+  const actual = createHash("sha256").update(readFileSync(designReferenceFile(path.slice("docs/".length) as ApprovedFile))).digest("hex");
   if (actual !== lock.files[path]) {
     throw new Error(path + " differs from the approved contract. Human approval is required for an updated lock.");
   }

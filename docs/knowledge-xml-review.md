@@ -6,7 +6,7 @@ The approved Teamseed contract revision is `08f735435f15983c9e6ec7e1d821f2ee4dd8
 
 This packet defines three profiles of one XML format. **Current edition** follows documents in force and is for reading. **Historical knowledge** is a complete workspace inventory for recovery and isolated test copies. **Template** is a portable set of bylaws, chambers, and voting rules that starts an editable founding draft. Website visitors can fetch public Current edition XML and explicitly released templates.
 
-- [Exact Teamseed contract patch](knowledge-xml-contract.patch)
+- [Exact Teamseed contract patch](https://github.com/fractalsynapse/teamseed/blob/d4851136262158493afbd28531ffed755308b414/docs/knowledge-xml-contract.patch)
 - [Exact website contract patch](../../fractalsynapse-website/docs/knowledge-xml-contract.patch)
 - [Record coverage and archive rules](knowledge-xml-coverage.md)
 - [Teamseed workflow](workflows.md#xml-knowledge-export-and-import)

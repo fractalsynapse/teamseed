@@ -4,6 +4,8 @@
 
 The [contract lock](contract-lock.json) records the current approved interface revision. The [design index](design-index.md) connects workflows, pages, operations, and mockups. Use it to scope each increment. The [implementation decisions](#implementation-decisions) record PostgreSQL 18 as the first record store and identify work to verify in each slice. [Contract review policy](sitemap.yaml#L17)
 
+The [UI package](../packages/ui/specs/sitemap.yaml) owns the cooperative browser catalog. The [Runtime package](../packages/runtime/specs/openapi.yaml) owns the approved HTTP and [MCP](../packages/runtime/specs/mcp.yaml) contributions. The documentation links to those same files. TeamSeed keeps its cooperative mockups and their workflow mappings in this repository.
+
 The product is the cooperative’s shared governance record. Purpose and objectives guide bylaws and the goals and strategies that follow. Measures show how those strategies are working. Members propose, deliberate, decide, and publish exact editions so people and agents can work from the same direction. [Governance library design](design.md#governance-library-and-book-reader) · [Service workflows](workflows.md)
 
 ## Gateways and composition

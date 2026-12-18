@@ -1,20 +1,11 @@
 import { readFileSync } from 'node:fs';
-import { findPackageJSON } from 'node:module';
-import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 
 export type ApprovedFile = 'sitemap.yaml' | 'openapi.yaml' | 'mcp.yaml';
-
-const manifest = findPackageJSON(import.meta.url, import.meta.url);
-if (!manifest) throw new Error('The TeamSeed package manifest is required to load product catalogs.');
-const root = dirname(manifest);
-
-const catalogFiles: Record<ApprovedFile, string> = {
-  'sitemap.yaml': 'packages/ui/specs/sitemap.yaml',
-  'openapi.yaml': 'packages/runtime/specs/openapi.yaml',
-  'mcp.yaml': 'packages/runtime/specs/mcp.yaml',
-};
+type DesignReference = ApprovedFile | 'design-index.md' | 'workflows.md';
+export const designReferenceFile = (name: DesignReference) => fileURLToPath(new URL('../../../docs/' + name, import.meta.url));
 
 export function readApprovedFile<T>(file: ApprovedFile): T {
-  return parse(readFileSync(join(root, catalogFiles[file]), 'utf8')) as T;
+  return parse(readFileSync(designReferenceFile(file), 'utf8')) as T;
 }

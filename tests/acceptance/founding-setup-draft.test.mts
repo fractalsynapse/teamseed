@@ -12,7 +12,7 @@ import { render } from '../../docs/split-mockups/phase-3-screens.ts';
 import { ballotCases, draftSteps, electorate, founder, foundingDrafts } from './founding-setup-fixture.mts';
 
 const baseline = '03832ba31cbe849170e9903639b32a53a67717ae';
-const patch = new URL('../../docs/founding-setup-contract.patch', import.meta.url);
+const patch = new URL('../fixtures/contracts/founding-setup-contract.patch', import.meta.url);
 const digest = 'b89c9f68774082798c262cf18e86413d388d47a1d2ec61393338e6e46bdae727';
 
 function reviewContracts() {

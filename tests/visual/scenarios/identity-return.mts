@@ -1,12 +1,13 @@
 import { artifacts } from '../session.mts';
 import { chromium, devices, expect } from '@playwright/test';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { designReferenceFile } from '../../../packages/runtime/src/catalog-files.ts';
 import { signIn } from '../../acceptance/browser/sign-in.ts';
 const context=process.env.TEAMSEED_AUDIT_PROJECT;
 expect(context).toMatch(/^teamseed-audit-\d+$/);
 expect(context).toBe(process.env.TEAMSEED_ACCEPTANCE_PROJECT);
 const baseURL=process.env.TEAMSEED_ACCEPTANCE_ORIGIN;
-const index=await readFile('docs/design-index.md','utf8');
+const index=await readFile(designReferenceFile('design-index.md'),'utf8');
 expect(index.split('#### identity-return')[1]?.split('#### account-recovery')[0]).toContain('Native redirect and verified handoff');
 const browser=await chromium.launch();
 const outcomes=[];
