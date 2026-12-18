@@ -56,7 +56,7 @@ Use the same review sequence as Platfolio. Start with the service journeys, test
 
 ### Teamseed product logo
 
-Use the supplied transparent PNG as the browser favicon for the Teamseed workspace, application sign-in, and the built-in public reader. The page placement under review replaces the existing Teamseed glyph beside the product name. The workspace mockup fits the circular artwork into the existing logo slot so the brand link and navigation retain their spacing. [Logo source](../packages/ui/src/assets/teamseed-logo.png) · [Workspace header review](split-mockups/teamseed-logo.html)
+Use the supplied transparent PNG as the default logo and favicon for the workspace, application sign-in, the built-in public reader, and bundled Keycloak sign-in. The logo fits the existing masthead slot beside the name. Saved cooperative logos and wordmarks take precedence in the masthead. A saved favicon or logo takes precedence in the browser tab. [Logo source](../packages/ui/src/assets/teamseed-logo.png) · [Workspace header review](split-mockups/teamseed-logo.html)
 
 ### Surfaces, color, and contrast
 

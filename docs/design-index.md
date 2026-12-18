@@ -2602,7 +2602,7 @@ Run the [visual acceptance gate](local-development.md#verify-mockup-parity) thro
 | --- | --- |
 | [Fractal Synapse wordmark](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/mockups/assets/fractalsynapse-wordmark.png) | [Public site and sign-in](#public-site-and-sign-in) |
 | [Platfolio wordmark](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/mockups/assets/platfolio-wordmark.png) | [What we do](#what-we-do) |
-| [Teamseed logo](../packages/ui/src/assets/teamseed-logo.png) | Teamseed browser favicon on Workspace, sign-in, and the built-in reader. Page placement is in visual review. |
+| [Teamseed logo](../packages/ui/src/assets/teamseed-logo.png) | Default logo and browser favicon on Workspace, sign-in, the built-in reader, and the bundled Keycloak theme. |
 | [Teamseed color palette](color-palette.png) | [Visual language](design.md#visual-language) |
 | [Investor copy](mockups/cooperative/membership/investors/copy.md) · [Mini prospectus PDF](mockups/cooperative/membership/investors/mini-prospectus.pdf) | [Investor page](#investor-inquiries) |
 | [Original mockup index](mockups/README.md) | Review rounds, approved baseline, and scenario notes |
