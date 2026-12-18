@@ -14,13 +14,18 @@
 
 ### Changed
 
-- Use the TreeSeed beta.20 shared Astro pages for 31 approved routes. Keep the 25 cooperative Astro entry points and their governance contributions in TeamSeed.
-- Bind the published SDK's page exports, layouts, and cooperative panels through the locked Cordis profile.
-
 - Make agent guidance a generic, technology-neutral starter (#1).
 - Align the public site, workspace, governance review, publication, and Keycloak recovery screens with the reviewed mockups.
 - Submit a first edition for review from the editor, link exact related books, and show named measure targets in readers and comparisons. Show ballot record presence during identity recovery and add the workspace Search shortcut.
 - Name document scopes in agent grants, show exact Team editions and eligible ballot capacity, and add permission-filtered Audit labels. Allow authors to link exact related books when replacing a candidate.
+
+## [0.1.4]
+
+### Changed
+
+- Pin the published TreeSeed SDK `0.1.0-beta.20`. Use its shared Astro pages for 31 approved routes and keep 25 cooperative entry points in TeamSeed.
+- Bind the shared pages, layouts, and cooperative panels through the locked Cordis profile. Reuse TreeSeed services for draft writes, workspace pagination, export, and backup.
+- Preserve the approved sitemap, OpenAPI and MCP catalogs and the existing TeamSeed appearance.
 
 ## [0.1.3]
 
