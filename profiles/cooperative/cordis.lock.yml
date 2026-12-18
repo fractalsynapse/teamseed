@@ -1,10 +1,11 @@
 version: 1
-digest: cc221f8e135297c69717f9b3f05481ea1bacc99acd3014dcf6629522152951c3
+digest: 6b6e1dc568fa608604b37694e447cdbd63b045b2630ba547771c5e27e7ccc16a
 name: cooperative
 plugins:
   - publishing-database
   - publishing-policy
   - publishing-releases
+  - publishing-workflows
   - publishing-document-versions
   - browser-session-storage
   - publishing-presentation
@@ -31,18 +32,12 @@ plugins:
   - teamseed-draft-policy
   - publishing-collections
   - teamseed-installation
-  - teamseed-identity-brand
   - teamseed-invitation-delivery
-  - teamseed-documents
-  - teamseed-document-versions
-  - teamseed-markdown-export
   - teamseed-historical-xml
-  - teamseed-accounts
   - teamseed-workspace-session
   - teamseed-work-home
   - teamseed-workspace-profile
   - teamseed-workspace-brand
-  - teamseed-sign-in-settings
   - teamseed-teams
   - teamseed-workspace-search
   - teamseed-notices
@@ -63,9 +58,6 @@ plugins:
   - teamseed-projects
   - teamseed-project-links
   - teamseed-founding
-  - teamseed-public-records
-  - teamseed-publication
-  - teamseed-sign-in
   - teamseed-proposals
   - teamseed-deliberation
   - teamseed-chambers
@@ -74,7 +66,6 @@ plugins:
   - teamseed-decisions
   - teamseed-caretaker
   - teamseed-product
-  - teamseed-knowledge-xml
 routes:
   - id: proposal
     pattern: /work/governance/proposals/[proposalId]
@@ -189,77 +180,11 @@ routes:
   - id: founding-setup
     pattern: /setup
 operations:
-  - id: listDocuments
-    owner: teamseed-documents
-    replace: false
-  - id: createDocument
-    owner: teamseed-documents
-    replace: false
-  - id: getDocument
-    owner: teamseed-documents
-    replace: false
-  - id: createDocumentVersion
-    owner: teamseed-document-versions
-    replace: false
-  - id: listDocumentVersions
-    owner: teamseed-document-versions
-    replace: false
-  - id: compareDocumentVersions
-    owner: teamseed-document-versions
-    replace: false
-  - id: getDocumentVersion
-    owner: teamseed-document-versions
-    replace: false
-  - id: createKnowledgeExport
-    owner: teamseed-markdown-export
-    replace: false
-  - id: getKnowledgeExport
-    owner: teamseed-markdown-export
-    replace: false
-  - id: downloadKnowledgeExport
-    owner: teamseed-markdown-export
-    replace: false
   - id: startKnowledgeXmlBackup
     owner: teamseed-historical-xml
     replace: false
   - id: getKnowledgeXmlBackup
     owner: teamseed-historical-xml
-    replace: false
-  - id: getAccountSignInDetails
-    owner: teamseed-accounts
-    replace: false
-  - id: saveAccountSignInDetails
-    owner: teamseed-accounts
-    replace: false
-  - id: reauthenticateAccountSignInDetails
-    owner: teamseed-accounts
-    replace: false
-  - id: beginAccountSignInChange
-    owner: teamseed-accounts
-    replace: false
-  - id: confirmAccountSignInChange
-    owner: teamseed-accounts
-    replace: false
-  - id: createContinuation
-    owner: teamseed-accounts
-    replace: false
-  - id: beginIdentityLink
-    owner: teamseed-accounts
-    replace: false
-  - id: beginIdentityRecoveryProof
-    owner: teamseed-accounts
-    replace: false
-  - id: listIdentityRecoveryCases
-    owner: teamseed-accounts
-    replace: false
-  - id: getIdentityRecoveryCase
-    owner: teamseed-accounts
-    replace: false
-  - id: recordIdentityRecoveryDisposition
-    owner: teamseed-accounts
-    replace: false
-  - id: unlinkIdentity
-    owner: teamseed-accounts
     replace: false
   - id: getSession
     owner: teamseed-workspace-session
@@ -284,12 +209,6 @@ operations:
     replace: false
   - id: removeOrganizationBrandAsset
     owner: teamseed-workspace-brand
-    replace: false
-  - id: getSignInSettings
-    owner: teamseed-sign-in-settings
-    replace: false
-  - id: saveSignInSettings
-    owner: teamseed-sign-in-settings
     replace: false
   - id: listTeams
     owner: teamseed-teams
@@ -549,33 +468,6 @@ operations:
   - id: compareFoundingDocumentDrafts
     owner: teamseed-founding
     replace: false
-  - id: listPublicRecords
-    owner: teamseed-public-records
-    replace: false
-  - id: previewPublicKnowledgeExport
-    owner: teamseed-public-records
-    replace: false
-  - id: downloadPublicKnowledgeExport
-    owner: teamseed-public-records
-    replace: false
-  - id: getPublicRecord
-    owner: teamseed-public-records
-    replace: false
-  - id: listPublications
-    owner: teamseed-publication
-    replace: false
-  - id: createPublicationPreview
-    owner: teamseed-publication
-    replace: false
-  - id: getPublicationPreview
-    owner: teamseed-publication
-    replace: false
-  - id: publishEdition
-    owner: teamseed-publication
-    replace: false
-  - id: withdrawEdition
-    owner: teamseed-publication
-    replace: false
   - id: listProposalDocumentOptions
     owner: teamseed-proposals
     replace: false
@@ -693,56 +585,155 @@ operations:
   - id: getDecision
     owner: teamseed-decisions
     replace: false
+  - id: getAccountSignInDetails
+    owner: teamseed-product
+    replace: false
+  - id: saveAccountSignInDetails
+    owner: teamseed-product
+    replace: false
+  - id: reauthenticateAccountSignInDetails
+    owner: teamseed-product
+    replace: false
+  - id: beginAccountSignInChange
+    owner: teamseed-product
+    replace: false
+  - id: confirmAccountSignInChange
+    owner: teamseed-product
+    replace: false
+  - id: getSignInSettings
+    owner: teamseed-product
+    replace: false
+  - id: saveSignInSettings
+    owner: teamseed-product
+    replace: false
+  - id: createContinuation
+    owner: teamseed-product
+    replace: false
+  - id: beginIdentityLink
+    owner: teamseed-product
+    replace: false
+  - id: beginIdentityRecoveryProof
+    owner: teamseed-product
+    replace: false
+  - id: listIdentityRecoveryCases
+    owner: teamseed-product
+    replace: false
+  - id: getIdentityRecoveryCase
+    owner: teamseed-product
+    replace: false
+  - id: recordIdentityRecoveryDisposition
+    owner: teamseed-product
+    replace: false
+  - id: unlinkIdentity
+    owner: teamseed-product
+    replace: false
+  - id: listPublications
+    owner: teamseed-product
+    replace: false
+  - id: createPublicationPreview
+    owner: teamseed-product
+    replace: false
+  - id: getPublicationPreview
+    owner: teamseed-product
+    replace: false
+  - id: publishEdition
+    owner: teamseed-product
+    replace: false
+  - id: withdrawEdition
+    owner: teamseed-product
+    replace: false
+  - id: createKnowledgeExport
+    owner: teamseed-product
+    replace: false
+  - id: getKnowledgeExport
+    owner: teamseed-product
+    replace: false
+  - id: downloadKnowledgeExport
+    owner: teamseed-product
+    replace: false
+  - id: listDocuments
+    owner: teamseed-product
+    replace: false
+  - id: createDocument
+    owner: teamseed-product
+    replace: false
+  - id: getDocument
+    owner: teamseed-product
+    replace: false
+  - id: createDocumentVersion
+    owner: teamseed-product
+    replace: false
+  - id: listDocumentVersions
+    owner: teamseed-product
+    replace: false
+  - id: compareDocumentVersions
+    owner: teamseed-product
+    replace: false
+  - id: getDocumentVersion
+    owner: teamseed-product
+    replace: false
+  - id: listPublicRecords
+    owner: teamseed-product
+    replace: false
+  - id: previewPublicKnowledgeExport
+    owner: teamseed-product
+    replace: false
+  - id: downloadPublicKnowledgeExport
+    owner: teamseed-product
+    replace: false
+  - id: getPublicRecord
+    owner: teamseed-product
+    replace: false
   - id: createCurrentKnowledgeXml
-    owner: teamseed-knowledge-xml
+    owner: teamseed-product
     replace: false
   - id: listKnowledgeXmlSeries
-    owner: teamseed-knowledge-xml
+    owner: teamseed-product
     replace: false
   - id: getKnowledgeXmlSeries
-    owner: teamseed-knowledge-xml
+    owner: teamseed-product
     replace: false
   - id: downloadKnowledgeXmlSeries
-    owner: teamseed-knowledge-xml
+    owner: teamseed-product
     replace: false
   - id: listKnowledgeXmlSnapshots
-    owner: teamseed-knowledge-xml
+    owner: teamseed-product
     replace: false
   - id: getKnowledgeXmlSnapshot
-    owner: teamseed-knowledge-xml
+    owner: teamseed-product
     replace: false
   - id: downloadKnowledgeXmlSnapshot
-    owner: teamseed-knowledge-xml
+    owner: teamseed-product
     replace: false
   - id: createKnowledgeXmlTemplate
-    owner: teamseed-knowledge-xml
+    owner: teamseed-product
     replace: false
   - id: getKnowledgeXmlTemplate
-    owner: teamseed-knowledge-xml
+    owner: teamseed-product
     replace: false
   - id: reviseKnowledgeXmlTemplate
-    owner: teamseed-knowledge-xml
+    owner: teamseed-product
     replace: false
   - id: previewKnowledgeXmlTemplatePublication
-    owner: teamseed-knowledge-xml
+    owner: teamseed-product
     replace: false
   - id: setKnowledgeXmlTemplatePublication
-    owner: teamseed-knowledge-xml
+    owner: teamseed-product
     replace: false
   - id: previewPublicKnowledgeXml
-    owner: teamseed-knowledge-xml
+    owner: teamseed-product
     replace: false
   - id: downloadPublicKnowledgeXml
-    owner: teamseed-knowledge-xml
+    owner: teamseed-product
     replace: false
   - id: listPublicKnowledgeXmlTemplates
-    owner: teamseed-knowledge-xml
+    owner: teamseed-product
     replace: false
   - id: downloadPublicKnowledgeXmlTemplate
-    owner: teamseed-knowledge-xml
+    owner: teamseed-product
     replace: false
   - id: downloadPublicKnowledgeXmlSnapshot
-    owner: teamseed-knowledge-xml
+    owner: teamseed-product
     replace: false
 commands:
   - id: setup credential

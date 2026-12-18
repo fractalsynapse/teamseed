@@ -1,7 +1,7 @@
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import { recordDocumentAuthority, recordEditionEvidence } from './edition-evidence.ts';
 import { type DocumentVersions } from '@fractalsynapse/treeseed/documents';
-import { randomUUID } from 'node:crypto';
+import { createWorkspaceDocument, reviseWorkspaceDocument } from '@fractalsynapse/treeseed/knowledge/document-workflow';
 import type { Pool } from 'pg';
 import type { Principal } from '../../access/src/principal.ts';
 import { scopedCapability } from '../../access/src/authority.ts';
@@ -11,7 +11,7 @@ import { validateVotingRules, votingChamberKeys } from '../../governance/src/vot
 import { preserveInitialCaretaker } from '../../governance/src/bylaw-caretaker.ts';
 import { lockChamberRegistry, requireRegisteredVotingChambers } from '../../access/src/membership/chamber-registry.ts';
 import { chamberLabelsAt } from '../../access/src/membership/chamber-labels.ts';
-import { commitIntent, type Json } from '../../runtime/src/idempotency.ts';
+import { IdempotencyConflict, type Json } from '../../runtime/src/idempotency.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 import { readBooks, type Book, type BookSnapshot, type DocumentType, type Edition, type EditionContent, type MeasureTarget } from './books.ts';
 import { projectEdition } from './projection.ts';
@@ -45,38 +45,29 @@ function verifyLinks(book: Book, input: DraftVersion, snapshot: BookSnapshot) {
 }
 
 export async function createBook(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'versions'>, pool: Pool, principal: Principal, input: NewBook, idempotencyKey: string) {
-  const title = input.title.trim();
-  const teamId = input.teamId ?? null;
-  const visibility = input.visibility ?? 'organization';
-  const grant = selectRecordAuthority(principal, 'knowledge:draft', '', teamId, visibility);
-  return commitIntent(publishing, pool, {
-    workspaceId: principal.workspaceId, actorId: principal.id, operationId: 'createDocument', targetId: teamId ?? principal.workspaceId,
-    idempotencyKey, normalizedInput: { ...input, teamId, visibility, title },
-  }, {
-    async authorize(transaction) {
+  const grant = selectRecordAuthority(principal, 'knowledge:draft', '', input.teamId ?? null, input.visibility ?? 'organization');
+  return createWorkspaceDocument(publishing, pool, { actorId: principal.id, workspaceId: principal.workspaceId }, input, idempotencyKey, {
+    async authorize(transaction, { teamId, visibility, title }) {
       if (teamId && !principal.teamIds.includes(teamId)) throw unavailableRecord();
       if (!scopedCapability(principal, 'knowledge:draft', teamId)) throw unavailableRecord();
       await requireActiveGrant(transaction, principal, grant);
       if (!title || (visibility === 'team' && !teamId)) throw invalidDraft('Enter a title and choose a team for team-only access.');
     },
-    async execute(transaction) {
-      const id = `doc_${randomUUID()}`;
-      await publishing.versions.insertDocument(transaction, { id, workspaceId: principal.workspaceId, kind: input.type, title,
-        teamId, visibility });
-      await recordDocumentAuthority(transaction, id, grant?.id, grant?.sponsorId);
-      return { id, type: input.type, title, teamId, visibility, effectiveVersionId: null, path: sitePath('document', { documentId: id }) };
+    async project(transaction, record) {
+      await recordDocumentAuthority(transaction, record.id, grant?.id, grant?.sponsorId);
+      return { ...record, path: sitePath('document', { documentId: record.id }) };
     },
+    conflict: message => new IdempotencyConflict(message),
   });
 }
 
 export async function createEdition(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions'>, pool: Pool, principal: Principal, documentId: string, input: DraftVersion, idempotencyKey: string,
   authorizeDraftReview?: AuthorizeDraftReview, versions: DocumentVersions = publishing.versions) {
-  const title = input.title.trim();
   const { draftReviewContext } = input;
   if (draftReviewContext && (!authorizeDraftReview || principal.kind !== 'human')) throw unavailableRecord();
-  return commitIntent(publishing, pool, {
-    workspaceId: principal.workspaceId, actorId: principal.id, operationId: 'createDocumentVersion', targetId: documentId,
-    idempotencyKey, async normalizedInput(transaction) {
+  return reviseWorkspaceDocument<Omit<Edition, 'effectiveAt' | 'decisionId'>, Json>(publishing, versions, pool,
+    { workspaceId: principal.workspaceId, actorId: principal.id, teams: principal.teamIds }, documentId, input, idempotencyKey, {
+    async normalize(transaction, title) {
       const changes = input.measureTargetChanges ?? [];
       const base = changes.length && input.baseVersionId
         ? await versions.readStoredEdition<{ content: EditionContent }>(transaction, documentId, input.baseVersionId) : undefined;
@@ -84,10 +75,8 @@ export async function createEdition(publishing: Pick<PublishingDataAccess, 'comm
       return { ...input, title, measureTargetChanges: changes.map((change) => inheritComparison(change, previous.get(change.measureId)))
         .sort((a, b) => a.measureId.localeCompare(b.measureId)) } as Json;
     },
-  }, {
-    async authorize(transaction, replay) {
-      const target = await versions.lockDocument(transaction, { workspaceId: principal.workspaceId, teams: principal.teamIds }, documentId);
-      if (!target || !scopedCapability(principal, 'knowledge:draft', target.team_id)) throw unavailableRecord();
+    async authorize(transaction, target, replay) {
+      if (!scopedCapability(principal, 'knowledge:draft', target.team_id)) throw unavailableRecord();
       await requireActiveGrant(transaction, principal, selectRecordAuthority(principal, 'knowledge:draft', documentId, target.team_id, target.visibility));
       if (draftReviewContext && authorizeDraftReview)
         await authorizeDraftReview(transaction, principal, documentId, draftReviewContext, replay ? 'read' : 'save');
@@ -102,19 +91,20 @@ export async function createEdition(publishing: Pick<PublishingDataAccess, 'comm
         }
       }
     },
-    async execute(transaction) {
-      if (!title) throw invalidDraft('Enter a title for this edition.');
-      const now = new Date();
+    unavailable: unavailableRecord,
+    invalidTitle: () => invalidDraft('Enter a title for this edition.'),
+    invalidBase: currentVersionId => new OperationProblem(409, 'version_conflict',
+      'The governing edition has changed.', currentVersionId ? { currentVersionId } : undefined),
+    conflict: message => new IdempotencyConflict(message),
+    async prepare(transaction, now, title) {
       const snapshot = await readBooks(publishing, transaction, principal, now, undefined, versions);
       const book = snapshot.book(documentId);
       const base = snapshot.effective(documentId);
       let chamberLabels: Edition['chamber_labels'];
       const grant = selectRecordAuthority(principal, 'knowledge:draft', documentId, book.team_id, book.visibility);
-      const entry = await versions.saveDocumentVersion<Omit<Edition, 'effectiveAt' | 'decisionId'>>(transaction, {
-        documentId, baseVersionId: input.baseVersionId, currentVersionId: base?.id ?? null, idPrefix: 'ver_',
-        invalidBase: currentVersionId => new OperationProblem(409, 'version_conflict',
-          'The governing edition has changed.', currentVersionId ? { currentVersionId } : undefined),
-        async prepare() {
+      return {
+        currentVersionId: base?.id ?? null,
+        async content() {
           const links = verifyLinks(book, input, snapshot);
           if (input.votingRules) {
             validateVotingRules(input.votingRules);
@@ -141,14 +131,16 @@ export async function createEdition(publishing: Pick<PublishingDataAccess, 'comm
             ...(input.votingRules ? { votingRules: input.votingRules } : {}),
             ...(draftReviewContext && { draftReviewContext }),
           };
-          return { authorId: principal.id, now, content };
+          return content;
         },
-      });
-      await recordEditionEvidence(transaction, entry.id, { grant: grant?.id, sponsor: grant?.sponsorId, chamberLabels });
-      entry.chamber_labels = chamberLabels;
-      entry.sponsor_id = grant?.sponsorId ?? null;
-      return { ...projectEdition(snapshot, book, { ...entry, effectiveAt: null, decisionId: null }),
-        ...(draftReviewContext && { draftReviewContext }) } as Json;
+        async project(entry) {
+          await recordEditionEvidence(transaction, entry.id, { grant: grant?.id, sponsor: grant?.sponsorId, chamberLabels });
+          entry.chamber_labels = chamberLabels;
+          entry.sponsor_id = grant?.sponsorId ?? null;
+          return { ...projectEdition(snapshot, book, { ...entry, effectiveAt: null, decisionId: null }),
+            ...(draftReviewContext && { draftReviewContext }) } as Json;
+        },
+      };
     },
   });
 }

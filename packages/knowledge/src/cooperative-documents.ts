@@ -1,5 +1,5 @@
 import type { Principal } from '../../access/src/principal.ts';
-import { definePlugin, defineOperations } from '@fractalsynapse/treeseed/sdk';
+import { defineOperations } from '@fractalsynapse/treeseed/sdk';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
 import { visualReferenceTime } from '../../runtime/src/visual-reference-time.ts';
 import { readBooks } from './books.ts';
@@ -8,9 +8,7 @@ import { createBook } from './drafting.ts';
 import { projectBook, projectEdition, projectRelationships } from './projection.ts';
 import type {} from '@fractalsynapse/treeseed/publishing/document-versions';
 
-export default definePlugin({
-  inject: ['teamseedPool','publishingDocumentVersions','publishingDataAccess'],
-  operations: defineOperations<Principal>()(ctx => {
+export const cooperativeDocumentOperations = defineOperations<Principal>()(ctx => {
     const { teamseedPool: pool, publishingDocumentVersions: versions } = ctx;
     return { ctx, pool, versions };
   }, {
@@ -39,5 +37,4 @@ export default definePlugin({
           ...(selected && selectedVersion?.ogsm ? { ogsm: projectRelationships(snapshot, selected, mode) } : {}),
         };
       },
-    }),
-});
+    });

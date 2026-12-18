@@ -14,14 +14,14 @@ export function xmlTransaction<T>(publishing: Pick<PublishingDataAccess, 'xml'>,
   return publishing.xml.xmlTransaction(pool, work);
 }
 
-const base = '/api/v1/knowledge-xml/';
-export const fileAddress = snapshots.fileAddress.bind(null, base);
+export const xmlApiBase = '/api/v1/knowledge-xml/';
+export const fileAddress = snapshots.fileAddress.bind(null, xmlApiBase);
 export const fetchSeries = (publishing: Pick<PublishingDataAccess, 'xml'>, db: Database, workspace: string, id: string, forUpdate?: boolean) =>
   publishing.xml.fetchSeries(unavailableRecord, db, workspace, id, forUpdate);
 export const fetchSnapshot = (publishing: Pick<PublishingDataAccess, 'xml'>, db: Database, workspace: string, id: string) =>
   publishing.xml.fetchSnapshot(unavailableRecord, db, workspace, id);
-export const snapshotMetadata = snapshots.snapshotMetadata.bind(null, format.version, base);
-export const seriesMetadata = snapshots.seriesMetadata.bind(null, format.version, base);
+export const snapshotMetadata = snapshots.snapshotMetadata.bind(null, format.version, xmlApiBase);
+export const seriesMetadata = snapshots.seriesMetadata.bind(null, format.version, xmlApiBase);
 export function storeHead(publishing: Pick<PublishingDataAccess, 'xml'>, db: Database, artifacts: ArtifactStore, series: snapshots.XmlSeries, graph: snapshots.XmlGraph, cutoff: Date, advance?: boolean) {
   return publishing.xml.storeHead(format, unavailableRecord, db, artifacts, series, graph, cutoff, advance);
 }

@@ -1,5 +1,4 @@
 import { definePlugin, defineOperations } from '@fractalsynapse/treeseed/sdk';
-import { pollTask } from '../../../runtime/src/poll-task.ts';
 import { historicalBackups } from './historical-backups.ts';
 import type {} from '@fractalsynapse/treeseed/publishing/export-storage';
 import type { Principal } from '../../../access/src/principal.ts';
@@ -14,12 +13,11 @@ declare module 'cordis' {
 
 export default definePlugin({
   provides: ['teamseedKnowledgeBackups'],
-  inject: ['teamseedPool','teamseedConfig','teamseedInstallation','publishingExportStorage','publishingDataAccess'],
+  inject: ['teamseedPool','teamseedConfig','teamseedInstallation','publishingExportStorage','publishingDataAccess','publishingWorkflows'],
   async apply(ctx) {
-    const files = ctx.publishingExportStorage.archive;
-    const backup = historicalBackups(ctx.publishingDataAccess, ctx.teamseedPool, ctx.teamseedInstallation.workspaceId, ctx.teamseedConfig.origin, files);
+    const backup = historicalBackups(ctx);
     ctx.provide('teamseedKnowledgeBackups', backup);
-    ctx.effect(() => pollTask(backup.tick, () => console.error('The Historical knowledge worker could not run.')));
+    ctx.effect(backup.watch);
   },
   operations: defineOperations<Principal>()(ctx => {
     const backup = ctx.teamseedKnowledgeBackups;

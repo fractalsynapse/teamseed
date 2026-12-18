@@ -4,7 +4,7 @@ import { csrfForRequest } from '../../../access/src/browser-sessions.ts';
 import type { PublicWorkspaceProfile } from '../../../runtime/src/installation.ts';
 import { visualReferenceTime } from '../../../runtime/src/visual-reference-time.ts';
 import type { ExpiredPublicationPreview, PublicationListEntry, PublicationPreview, PublicationSource } from '../../../publication/src/editions.ts';
-import type { listPublications } from '../../../publication/src/publication-writes.ts';
+import type { listPublications } from '../../../publication/src/cooperative-publication.ts';
 import { publicTypes } from '../public/public-record-labels.ts';
 import { membershipDate, membershipDeadline } from '../work/membership-labels.ts';
 import { apiEndpoint, fetchOperation } from './api-client.ts';

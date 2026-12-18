@@ -1,4 +1,4 @@
-import { definePlugin, defineOperations } from '@fractalsynapse/treeseed/sdk';
+import { defineOperations } from '@fractalsynapse/treeseed/sdk';
 import type { Principal } from '../../../access/src/principal.ts';
 import { participantOperation, type OperationInput, type OperationChannel } from '../../../runtime/src/operations.ts';
 import { unavailableRecord } from '../../../runtime/src/problem.ts';
@@ -9,15 +9,13 @@ import { currentXml } from './current.ts';
 import { publicCurrentXml } from './public.ts';
 import { downloadSnapshot, fetchSeries, fetchSnapshot, seriesMetadata, snapshotMetadata, type XmlSnapshot } from './snapshots.ts';
 
-export default definePlugin({
-  inject: ['teamseedConfig','teamseedPool','teamseedPrincipals','teamseedInstallation','teamseedKnowledgeBackups','publishingExportStorage','publishingDataAccess'],
-  operations: defineOperations<Principal>()(ctx => {
+export const cooperativeXmlOperations = defineOperations<Principal>()(ctx => {
     const { teamseedPool: pool, teamseedPrincipals, teamseedInstallation, teamseedKnowledgeBackups: backup } = ctx;
     const config = ctx.teamseedConfig;
     const artifacts = ctx.publishingExportStorage.xml;
     const origin = config.origin;
-    const current = currentXml(ctx.publishingDataAccess, { pool, artifacts, origin, owner: teamseedPrincipals.knowledgeXmlOwner });
-    const publicXml = publicCurrentXml(ctx.publishingDataAccess, pool, teamseedInstallation.workspaceId, config, artifacts);
+    const current = currentXml(ctx.publishingDataAccess, { pool, artifacts, origin, owner: teamseedPrincipals.knowledgeXmlOwner }, ctx.publishingWorkflows.workspaceCurrentXml);
+    const publicXml = publicCurrentXml(ctx.publishingDataAccess, pool, teamseedInstallation.workspaceId, config, artifacts, ctx.publishingWorkflows.publicCurrentXml);
     const templates = templatesXml(ctx.publishingDataAccess, pool, config, artifacts);
     const download = (row: XmlSnapshot, { header, query }: OperationInput) =>
       downloadSnapshot(artifacts, row, query.attachment === true, header['If-None-Match'] as string | undefined);
@@ -103,5 +101,4 @@ export default definePlugin({
           const series = await fetchSeries(ctx.publishingDataAccess, pool, row.workspace_id, row.series_id);
           return download(series.profile === 'template' ? await templates.publicExact(row.workspace_id, id) : await publicXml.exact(id), input);
       },
-    }),
-});
+    });

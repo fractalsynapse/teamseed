@@ -10,7 +10,7 @@ import { localArtifacts } from '@fractalsynapse/treeseed/artifacts';
 import { readBooks, type DocumentType, type EditionContent } from '../../knowledge/src/books.ts';
 import { createExports } from '../../knowledge/src/exports.ts';
 import { createTestPool, publishing } from '../../runtime/tests/selected-test-database.ts';
-import { createPublicationPreview, getPublicationPreview, listPublications, publishEdition, withdrawEdition } from '../src/publication-writes.ts';
+import { createPublicationPreview, getPublicationPreview, listPublications, publishEdition, withdrawEdition } from '../src/cooperative-publication.ts';
 import { listCursor } from '../../knowledge/src/cursors.ts';
 import { listPublicRecords, openPublicRecord } from '../src/public-records.ts';
 import { downloadPublicKnowledgeExport } from '../src/public-export.ts';

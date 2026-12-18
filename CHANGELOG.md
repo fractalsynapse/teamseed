@@ -14,6 +14,7 @@
 
 ### Changed
 
+- Pin TreeSeed SDK `0.1.0-beta.22` and use its shared publishing, sign-in, account, and export workflows through Cordis.
 - Make agent guidance a generic, technology-neutral starter (#1).
 - Align the public site, workspace, governance review, publication, and Keycloak recovery screens with the reviewed mockups.
 - Submit a first edition for review from the editor, link exact related books, and show named measure targets in readers and comparisons. Show ballot record presence during identity recovery and add the workspace Search shortcut.
