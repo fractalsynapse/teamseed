@@ -1,31 +1,33 @@
 import { definePlugin, defineOperations } from '@fractalsynapse/treeseed/sdk';
-import { listPublicRecords, openPublicRecord } from './public-records.ts';
+import { listPublicRecords, openPublicRecord, type PublicLibraryCursor } from './public-records.ts';
 import type { Principal } from '../../access/src/principal.ts';
 import { downloadPublicKnowledgeExport, previewPublicKnowledgeExport } from './public-export.ts';
 import type { PublicShelf } from './shelves.ts';
 import { readPublicProfile } from '../../runtime/src/installation.ts';
 
+import { membershipPageErrors } from '../../access/src/membership/records.ts';
+
 declare module 'cordis' {
   interface Context {
-    teamseedPublicLibraryCursorKey: string;
+    teamseedPublicLibraryCursor: PublicLibraryCursor;
   }
 }
 
 export default definePlugin({
-  provides: ['teamseedPublicLibraryCursorKey'],
+  provides: ['teamseedPublicLibraryCursor'],
   inject: ['teamseedConfig','teamseedPool','teamseedInstallation','publishingDataAccess'],
   async apply(ctx) {
     const { workspaceId } = ctx.teamseedInstallation;
-    const { rows: [workspace] } = await ctx.teamseedPool.query<{ signing_key: string }>(
-      'SELECT signing_key FROM library_cursor_keys WHERE workspace_id=$1', [workspaceId]);
-    if (!workspace) throw new Error('Public library pagination is unavailable.');
-    ctx.provide('teamseedPublicLibraryCursorKey', workspace.signing_key);
+    const sign = await ctx.publishingDataAccess.workspaces.workspaceCursorSigner(ctx.teamseedPool, workspaceId, {
+      ...membershipPageErrors, unavailable: () => new Error('Public library pagination is unavailable.'),
+    });
+    ctx.provide('teamseedPublicLibraryCursor', sign);
   },
   operations: defineOperations<Principal>()(ctx => {
-    const { teamseedConfig: config, teamseedPool: pool, teamseedInstallation: { workspaceId }, teamseedPublicLibraryCursorKey } = ctx;
-    return { ctx, config, pool, workspaceId, teamseedPublicLibraryCursorKey };
+    const { teamseedConfig: config, teamseedPool: pool, teamseedInstallation: { workspaceId }, teamseedPublicLibraryCursor } = ctx;
+    return { ctx, config, pool, workspaceId, teamseedPublicLibraryCursor };
   }, {
-      listPublicRecords: ({ ctx, pool, workspaceId, teamseedPublicLibraryCursorKey }) => ({ query }) => listPublicRecords(ctx.publishingDataAccess, pool, workspaceId, query, teamseedPublicLibraryCursorKey),
+      listPublicRecords: ({ ctx, pool, workspaceId, teamseedPublicLibraryCursor }) => ({ query }) => listPublicRecords(ctx.publishingDataAccess, pool, workspaceId, query, teamseedPublicLibraryCursor),
       previewPublicKnowledgeExport: ({ ctx, pool, workspaceId }) => ({ query }) =>
           previewPublicKnowledgeExport(ctx.publishingDataAccess, pool, workspaceId, query.shelves as PublicShelf[] | undefined),
       downloadPublicKnowledgeExport: ({ ctx, config, pool, workspaceId }) => ({ query }) =>

@@ -58,13 +58,13 @@ test('direct writes and single-address proof preserve account ownership and retr
     const intent = await beginAccountReauthentication(sessionStorage, pool, issuer, actor, 'password', intentKey);
     assert.deepEqual(await beginAccountReauthentication(sessionStorage, pool, issuer, actor, 'password', intentKey), intent);
     const intentId = new URL(intent.nextPath, issuer).searchParams.get('reauthenticate')!;
-    assert.equal(await consumeAccountReauthentication(pool, intentId, identity, 'another-session'), undefined);
-    assert.equal(await consumeAccountReauthentication(pool, intentId, identity, actor.sessionDigest!), 'password');
-    assert.equal(await consumeAccountReauthentication(pool, intentId, identity, actor.sessionDigest!), undefined);
+    assert.equal(await consumeAccountReauthentication(sessionStorage, pool, intentId, identity, 'another-session'), undefined);
+    assert.equal(await consumeAccountReauthentication(sessionStorage, pool, intentId, identity, actor.sessionDigest!), 'password');
+    assert.equal(await consumeAccountReauthentication(sessionStorage, pool, intentId, identity, actor.sessionDigest!), undefined);
     const unused = await beginAccountReauthentication(sessionStorage, pool, issuer, actor, 'email', randomUUID());
     const unusedId = new URL(unused.nextPath, issuer).searchParams.get('reauthenticate')!;
     await pool.query(`UPDATE account_reauthentication_intents SET expires_at = clock_timestamp() - interval '1 second' WHERE id = $1`, [unusedId]);
-    assert.equal(await consumeAccountReauthentication(pool, unusedId, identity, actor.sessionDigest!), undefined);
+    assert.equal(await consumeAccountReauthentication(sessionStorage, pool, unusedId, identity, actor.sessionDigest!), undefined);
 
     advance(870);
     const newAddress = { kind: 'email', email: 'new@example.invalid' } as const;

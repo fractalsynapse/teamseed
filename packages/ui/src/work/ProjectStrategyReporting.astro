@@ -1,0 +1,10 @@
+---
+import { CopyText } from '@fractalsynapse/treeseed/ui/reader/CopyCitation';
+import { apiEndpoint } from '../site/api-client.ts';
+const { project, open } = Astro.props;
+---
+        <details class="project-reporting" {open}><summary>Reporting setup</summary>
+          <p class="subtle">Use this project ID when a scoped reporter posts a strategy update through the API or MCP.</p>
+          <code>{project.id}</code><CopyText client:load text={project.id} label="Copy project ID" confirmation="Project ID copied." buttonClass="project-text-button" />
+          <p class="subtle">API <code>POST {apiEndpoint('recordProgressUpdate')}</code><br />MCP <code>teamseed_record_progress_update</code></p>
+        </details>

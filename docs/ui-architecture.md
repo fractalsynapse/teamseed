@@ -21,7 +21,9 @@ Use the recipes for layout selection and the linked index entry for every illust
 
 ## Reusable layouts
 
-Keep request loading, access checks, and page composition in the Astro route. In `packages/ui`, share repeated record structures through components and visuals through CSS classes and design tokens. `RecordPanel` supplies the section, accessible label, and optional heading for proposal review, ballot, and decision records. The governance record stylesheet supplies the shared spacing and compact panel behavior. Keep a component’s interaction styles in its package stylesheet and use semantic HTML for the content inside it.
+Bind common publishing and workspace screens to their TreeSeed Web exports. TeamSeed's route plugins contribute the cooperative layouts and panels that those pages require. Request adapters use approved operations and project the resulting records into the shared page interfaces. TeamSeed owns the 25 pages specific to founding, admission, governance, and cooperative progress. [Route ownership](page-ownership-audit.md)
+
+In `packages/ui`, share cooperative record structures through components and visuals through CSS classes and design tokens. `RecordPanel` supplies the section, accessible label, and optional heading for proposal review, ballot, and decision records. The governance record stylesheet supplies the shared spacing and compact panel behavior. Keep a component’s interaction styles in its package stylesheet and use semantic HTML for the content inside it.
 
 ### Shells
 

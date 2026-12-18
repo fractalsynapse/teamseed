@@ -1,0 +1,76 @@
+---
+import { AccountLinks } from '@fractalsynapse/treeseed/ui/account/AccountLinks';
+import ParticipationPriority from '@fractalsynapse/treeseed/ui/workspace/ActionCallout.astro';
+import { membershipDeadline } from './membership-labels.ts';
+import type { workHome } from '../../../workspace/src/work-home.ts';
+import MemberRecordRows from './MemberRecordRows.astro';
+import { RecordCommand } from '@fractalsynapse/treeseed/ui/workspace/RecordCommand';
+import { providerLabels, recoveryStates } from './recovery-labels.ts';
+import './account-links.css';
+import '@fractalsynapse/treeseed/ui/workspace/record-command.css';
+import '@fractalsynapse/treeseed/ui/account/recovery-panel.css';
+import { csrfForRequest } from '../../../access/src/browser-sessions.ts';
+import { sitePath } from '../site/routes.ts';
+import { expandPath } from '@fractalsynapse/treeseed/web/paths';
+import { apiEndpoint, fetchOperation } from '../site/api-client.ts';
+import { workspaceEntry } from '../site/workspace-entry.ts';
+import { loadBallotPriority } from '../site/ballot-priority.ts';
+import { accountLinkState } from '../site/account-link-state.ts';
+
+const { account } = await workspaceEntry(Astro.request, Astro.url);
+if (!account) throw new Error('Cooperative account sections require an authorized workspace account.');
+const csrf = csrfForRequest(Astro.request) ?? '';
+const unlinkEndpoints = Object.fromEntries(account.identities.map(({ id }) => [id, expandPath(apiEndpoint('unlinkIdentity'), { identityId: id })]));
+const { solePlatfolio, protectedView, linked, result, resultProvider, conflict, message, accountRecovery, profilePath } =
+  accountLinkState(account, Astro.url.searchParams);
+const homeResponse = account.capabilities.includes('workspace:read') ? await fetchOperation(Astro.request, 'getWorkHome') : null;
+const home: Awaited<ReturnType<typeof workHome>> | null = homeResponse?.ok ? await homeResponse.json() : null;
+const eligibleBallot = home?.tasks.find((task) => task.kind === 'ballot' && task.dueAt);
+const priority = await loadBallotPriority(Astro.request, eligibleBallot);
+const recoveryProviderLabel = (provider: string) => provider === 'teamseed'
+  ? Astro.locals.publicProfile.name
+  : providerLabels[provider] ?? provider;
+const membershipOrder = ['customer', 'supplier', 'employee', 'investor'];
+const memberships = [...account.memberships].sort((left, right) => membershipOrder.indexOf(left.class) - membershipOrder.indexOf(right.class));
+---
+    {!result && !conflict && !protectedView && eligibleBallot?.dueAt && <div class="account-ballot-priority">
+      <ParticipationPriority title={`Vote on the ${eligibleBallot.title} revision`} path={eligibleBallot.path} action="Review ballot" layout="callout" arrow>
+        <p>{priority && `${priority.capacity} · `}<time datetime={eligibleBallot.dueAt}>{`Closes ${membershipDeadline(eligibleBallot.dueAt)}`}</time></p>
+      </ParticipationPriority>
+    </div>}
+    {message && <div class="account-message warning" role="status"><strong>{message}</strong></div>}
+    {result && <section class="account-message account-result" role="status">
+      <div><h2>{linked ? `${resultProvider} is linked` : `${resultProvider} sign-in removed`}</h2>
+        <p>{linked ? `Both sign-in methods now open your ${account.displayName} account.`
+          : `Use your ${account.identities[0].provider === 'teamseed' ? 'Teamseed' : 'Platfolio'} account the next time you sign in.`}</p></div>
+      <a class:list={['editorial-button', linked ? 'primary-action' : 'secondary-action']} href={sitePath('membership-request')}>{linked ? 'View memberships' : 'Check memberships'} <span aria-hidden="true">→</span></a>
+    </section>}
+    {solePlatfolio && <section class="account-message warning sole-sign-in" aria-labelledby="sole-sign-in-title">
+      <div><h2 id="sole-sign-in-title">Platfolio is your only sign-in method</h2>
+        <p>Set up and verify another sign-in method before removing this one.</p></div>
+      <a class="secondary-action editorial-button" href={accountRecovery}>Get help with account access <span aria-hidden="true">→</span></a>
+    </section>}
+    <div class:list={['account-grid', { 'focused-result': result || protectedView || conflict === 'focused' }]}>
+      <MemberRecordRows heading="Memberships" items={memberships} ownName={account.displayName}
+        chambers={account.capabilities.includes('chambers:read')} capacities={Object.fromEntries(account.membershipParticipation.map(({ membershipId, capacity }) => [membershipId, capacity]))} summary>
+        <a class="member-details" href={sitePath('membership-request')}>View membership <span aria-hidden="true">→</span></a>
+      </MemberRecordRows>
+      <AccountLinks client:load presentation={{
+          labels: { teamseed: 'Teamseed', platfolio: 'Platfolio' }, primaryProvider: 'teamseed', inlineUnlinkProvider: 'platfolio',
+          focusedConflict: { platfolio: 'Try again with the Platfolio account you use for your organization. If you already have two accounts, ask for account recovery.' },
+          afterUnlink: 'Check Membership for the status of your {provider} roles after unlinking.',
+        }} methods={account.identities} sessionIdentityId={account.sessionIdentityId} displayName={account.displayName} linkEndpoint={apiEndpoint('beginIdentityLink')} unlinkEndpoints={unlinkEndpoints}
+        csrf={csrf} result={result} conflict={conflict} recoveryPath={accountRecovery} protectedView={protectedView} {profilePath}
+        availableProviders={Astro.locals.publicProfile.signInOptions?.map(({ provider }) => provider)}
+        protectionPath={solePlatfolio ? `${sitePath('account')}?sign-in=protected` : undefined} editable={account.capabilities.includes('account:write')} />
+    </div>
+    {!protectedView && account.identityRecoveries?.length > 0 && <section class="recovery-panel account-recovery-panel" aria-label="Identity recovery">
+      <h2>Identity recovery</h2>
+      <p>Confirm control of your sign-in so an administrator can review the two accounts.</p>
+      <ul>{account.identityRecoveries.map((recovery) => <li>
+        <strong>{recoveryStates[recovery.state]}</strong>
+        {recovery.state === 'proof_required' && !recovery.proofRequired && <p>Your proof is recorded.</p>}
+        {recovery.proofRequired && <RecordCommand client:load endpoint={expandPath(apiEndpoint('beginIdentityRecoveryProof'), { recoveryId: recovery.id })}
+          csrf={csrf} actions={account.identities.map(({ provider }) => ({ label: `Verify ${recoveryProviderLabel(provider)}`, input: { provider } }))} />}
+      </li>)}</ul>
+    </section>}

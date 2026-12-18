@@ -1,11 +1,11 @@
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
-import { agentGrantRecords, projectAgentGrant, type GrantAuthority } from '@fractalsynapse/treeseed/identity/agent-grants';
+import { agentGrantRecords, projectAgentGrant, activeGrantExpiry, normalizeGrantScope, assertGrantRevocable, resolveGrantAuthorities, type GrantAuthority } from '@fractalsynapse/treeseed/identity/agent-grants';
 export { selectRecordAuthority, type GrantAuthority } from '@fractalsynapse/treeseed/identity/agent-grants';
 import type { Pool } from 'pg';
 import { commitIntent } from '../../runtime/src/idempotency.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 import { scopedCapability } from './authority.ts';
-import { checkRevision, conflict, invalid, membershipPage, requireReason, type Executor, type PageInput, type ReasonedRevision } from './membership/records.ts';
+import { conflict, invalid, membershipPage, requireReason, type Executor, type PageInput, type ReasonedRevision } from './membership/records.ts';
 import type { Principal } from './principal.ts';
 
 const registeredAgent = 'sponsored-drafter';
@@ -25,10 +25,7 @@ export async function listAgentGrants(db: Executor, sponsor: Principal, page: Pa
 type GrantInput = { agentId: string; teamId?: string; targetIds?: string[]; scopes: string[]; expiresAt: string };
 
 export async function createAgentGrant(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection'>, pool: Pool, sponsor: Principal, input: GrantInput, key: string, now: Date) {
-  const teamId = input.teamId ?? null;
-  const targetIds = [...(input.targetIds ?? [])].sort();
-  const scopes = [...input.scopes].sort();
-  const expiresAt = new Date(input.expiresAt);
+  const { teamId, targetIds, scopes } = normalizeGrantScope(input);
   return commitIntent(publishing, pool, {
     workspaceId: sponsor.workspaceId, actorId: sponsor.id, operationId: 'createAgentGrant', targetId: input.agentId, idempotencyKey: key,
     normalizedInput: { ...input, teamId, targetIds, scopes },
@@ -45,7 +42,7 @@ export async function createAgentGrant(publishing: Pick<PublishingDataAccess, 'c
       if (rowCount !== targetIds.length) throw unavailableRecord();
     },
     async execute(transaction) {
-      if (expiresAt <= now || !Number.isFinite(expiresAt.getTime())) throw invalid('Choose a future grant expiry.');
+      const expiresAt = activeGrantExpiry(input.expiresAt, now, invalid);
       const row = await agentGrantRecords.issue(transaction, sponsor, { agentId: input.agentId, scopes, teamId, targetIds, expiresAt });
       return projectAgentGrant(row, now);
     },
@@ -67,8 +64,7 @@ export async function revokeAgentGrant(publishing: Pick<PublishingDataAccess, 'c
     async authorize(transaction) { await sponsorGrant(transaction, sponsor, id); },
     async execute(transaction) {
       const current = await sponsorGrant(transaction, sponsor, id);
-      checkRevision(current.revision, input.expectedRevision);
-      if (current.revoked_at || current.expires_at <= now) throw conflict('Only an active grant can be revoked.');
+      assertGrantRevocable(current, input.expectedRevision, now, conflict);
       const row = await agentGrantRecords.revoke(transaction, sponsor, id, now, reason);
       return projectAgentGrant(row, now);
     },
@@ -79,15 +75,10 @@ export async function revokeAgentGrant(publishing: Pick<PublishingDataAccess, 'c
 export async function resolveSponsoredAgent(db: Executor, workspace: string, client: string, now: Date, resolveSponsor: (id: string) => Promise<Principal | null>) {
   if (!['teamseed-sponsored-api', 'teamseed-sponsored-mcp'].includes(client)) return null;
   const rows = await agentGrantRecords.active(db, workspace, registeredAgent, now);
-  const grants: GrantAuthority[] = [];
-  const resolved = new Map(rows.map(({ sponsor_id }) => [sponsor_id, null as Principal | null]));
-  for (const id of resolved.keys()) resolved.set(id, await resolveSponsor(id));
-  for (const row of rows) {
-    const sponsor = resolved.get(row.sponsor_id);
-    if (!sponsor?.capabilities.includes('agents:manage') || (row.team_id && !sponsor.teamIds.includes(row.team_id))) continue;
-    const scopes = row.scopes.filter((scope) => scopedCapability(sponsor, scope, row.team_id));
-    if (scopes.length) grants.push({ id: row.id, sponsorId: row.sponsor_id, scopes, teamId: row.team_id, targetIds: row.target_ids, visibleTeams: sponsor.teamIds });
-  }
+  const grants = await resolveGrantAuthorities(rows, resolveSponsor, (sponsor, row) => {
+    if (!sponsor.capabilities.includes('agents:manage') || (row.team_id && !sponsor.teamIds.includes(row.team_id))) return;
+    return { scopes: row.scopes.filter(scope => scopedCapability(sponsor, scope, row.team_id)), visibleTeams: sponsor.teamIds };
+  });
   if (!grants.length) return null;
   return { id: registeredAgent, kind: 'agent' as const, workspaceId: workspace, grants,
     capabilities: [...new Set(grants.flatMap(({ scopes }) => scopes))], teamIds: [...new Set(grants.flatMap(({ visibleTeams }) => visibleTeams))] };

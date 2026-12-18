@@ -13,12 +13,12 @@ export default definePlugin({
     return { ctx, pool, referenceTime };
   }, {
       listInvitationChambers: ({ pool }) => membershipOperation(({ query }, actor) => listInvitationChambers(pool, actor, query)),
-      listInvitations: ({ pool, referenceTime }) => membershipOperation(({ query }, actor, now) => listInvitations(pool, actor, query, referenceTime(now), false)),
-      getInvitation: ({ pool, referenceTime }) => membershipOperation(({ path }, actor, now) => getInvitation(pool, actor, String(path.invitationId), referenceTime(now))),
+      listInvitations: ({ ctx, pool, referenceTime }) => membershipOperation(({ query }, actor, now) => listInvitations(ctx.publishingDataAccess, pool, actor, query, referenceTime(now), false)),
+      getInvitation: ({ ctx, pool, referenceTime }) => membershipOperation(({ path }, actor, now) => getInvitation(ctx.publishingDataAccess, pool, actor, String(path.invitationId), referenceTime(now))),
       acceptInvitation: ({ ctx, pool, referenceTime }) => membershipOperation(({ path, body }, actor, now, key) =>
           acceptInvitation(ctx.publishingDataAccess, pool, actor, String(path.invitationId), body as Parameters<typeof acceptInvitation>[4], key, referenceTime(now))),
-      listManagedInvitations: ({ pool, referenceTime }) => membershipOperation(({ query }, actor, now) => listInvitations(pool, actor, query, referenceTime(now), true)),
-      listInvitationOrganizationOptions: ({ pool, referenceTime }) => membershipOperation(({ query }, actor, now) => listInvitationOrganizationOptions(pool, actor, query, referenceTime(now))),
+      listManagedInvitations: ({ ctx, pool, referenceTime }) => membershipOperation(({ query }, actor, now) => listInvitations(ctx.publishingDataAccess, pool, actor, query, referenceTime(now), true)),
+      listInvitationOrganizationOptions: ({ ctx, pool, referenceTime }) => membershipOperation(({ query }, actor, now) => listInvitationOrganizationOptions(ctx.publishingDataAccess, pool, actor, query, referenceTime(now))),
       createInvitation: ({ ctx, pool, referenceTime }) => membershipOperation(({ body }, actor, now, key) => createInvitation(ctx.publishingDataAccess, pool, actor, body as Parameters<typeof createInvitation>[3], key, referenceTime(now))),
       revokeInvitation: ({ ctx, pool, referenceTime }) => membershipOperation(({ path, body }, actor, now, key) => revokeInvitation(ctx.publishingDataAccess, pool, actor, String(path.invitationId), body as Parameters<typeof revokeInvitation>[4], key, referenceTime(now))),
       retryInvitationAccountSetup: ({ ctx, pool, referenceTime }) => membershipOperation(({ path, body }, actor, now, key) =>

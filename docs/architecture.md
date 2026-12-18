@@ -48,6 +48,10 @@ Use the same typed client in Astro server loaders and browser islands. The serve
 
 Reference implementations are `examples/cordis` at `54cbf0f` and `examples/dsh` at `9c2670d3bc`. Use the matching upstream Cordis `4.0.0-rc.14` release as the starting pin to verify with Node 24 and the mounted gateways. Pin the tested dependency set after verifying default app boot, injection, readiness, and teardown. [Cordis release](https://github.com/cordiverse/cordis/releases/tag/v4.0.0-rc.14) · [Cordis mounting tests](https://github.com/cordiverse/cordis/blob/54cbf0f930507a4fef8b2ad4fe4d4d573fa08292/packages/core/tests/component.spec.ts) · [Cordis service tests](https://github.com/cordiverse/cordis/blob/54cbf0f930507a4fef8b2ad4fe4d4d573fa08292/packages/core/tests/service.spec.ts) · [DSH architecture](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/docs/architecture.md) · [DSH Web entry](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/apps/web/src/main.ts)
 
+## Browser page ownership
+
+The cooperative profile keeps its approved 56 Astro addresses. Thirty-one use TreeSeed's installed Web page exports. TeamSeed owns 25 cooperative Astro entry points. Route plugins bind an approved route ID to a local file or to a TreeSeed export under `@fractalsynapse/treeseed/web/pages/`. The UI plugin supplies branded layouts and the feature plugins supply panels for admission, voting, OGSM and cooperative templates. The shared pages use request-scoped service projections from the product policy. TreeSeed resolves the file and component bindings and includes them in the checked build. [Route ownership](page-ownership-audit.md) · [Extension check](../scripts/check-platform-extension.ts)
+
 ## Package boundaries
 
 Create packages as their first feature lands. A package contains the public interfaces, implementation, and tests for its responsibility. Keep closely related parts together until they have distinct ownership or a real need for independent substitution. The paths below define the starting ownership boundaries.

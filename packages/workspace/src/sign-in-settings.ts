@@ -1,4 +1,3 @@
-import { normalizeSignInSettings, writeSignInSettings } from '@fractalsynapse/treeseed/identity/sign-in-presentation';
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import type { Pool } from 'pg';
 import { scopedCapability } from '../../access/src/authority.ts';
@@ -31,14 +30,10 @@ export function saveSignInSettings(publishing: Pick<PublishingDataAccess, 'commi
       requireIdentityAdministration(actor, (await requireInstallationWorkspace(publishing, transaction)).id);
     },
     async execute(transaction) {
-      const settings = normalizeSignInSettings(input, new Set(['teamseed', ...Object.keys(config.brokers)]),
-        message => new OperationProblem(422, 'invalid_input', message));
-      await publishing.workspaces.readWorkspace(transaction, actor.workspaceId, true);
-      const current = await readSignInSettings(transaction, actor.workspaceId);
-      if (current.revision !== input.expectedRevision) {
-        throw new OperationProblem(409, 'version_conflict', 'Sign-in options changed. Review the current settings.', { currentRevision: current.revision });
-      }
-      return writeSignInSettings(transaction, actor.workspaceId, actor.id, { ...settings, revision: current.revision + 1 });
+      return publishing.workspaces.saveSignInPresentation(transaction, actor.workspaceId, actor.id, input, new Set(['teamseed', ...Object.keys(config.brokers)]), {
+        invalid: message => new OperationProblem(422, 'invalid_input', message),
+        conflict: revision => new OperationProblem(409, 'version_conflict', 'Sign-in options changed. Review the current settings.', { currentRevision: revision }),
+      });
     },
   });
 }

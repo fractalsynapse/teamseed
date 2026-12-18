@@ -30,7 +30,7 @@ export type SearchHit = {
 const proposalStates = { draft: 'Draft', in_review: 'In review', deliberation: 'In deliberation', voting: 'Voting', decided: 'Decided' };
 const decisionStates = { adopted: 'Adopted', rejected: 'Rejected', no_quorum: 'No quorum' };
 
-export async function searchWorkspace(publishing: Pick<PublishingDataAccess, 'versions'>, pool: Pool, actor: Principal, query: SearchQuery, now = new Date()) {
+export async function searchWorkspace(publishing: Pick<PublishingDataAccess, 'versions' | 'workspaces'>, pool: Pool, actor: Principal, query: SearchQuery, now = new Date()) {
   if (query.teamId) getTeam(actor, query.teamId);
   const books = await readBooks(publishing, pool, actor, now);
   const scope = [...books.books.values()].filter((book) => !query.teamId || book.team_id === query.teamId);
@@ -53,7 +53,7 @@ export async function searchWorkspace(publishing: Pick<PublishingDataAccess, 've
   }), ...proposals, ...decisions, ...measures].map((hit) => ({
     ...hit, id: `${hit.target.type}:${'id' in hit ? hit.id : hit.target.id}`,
   }));
-  const page = await pageResults(pool, actor, query, hits, `workspace-search:${query.kind ?? 'all'}`);
+  const page = await pageResults(publishing, pool, actor, query, hits, `workspace-search:${query.kind ?? 'all'}`);
   return { items: page.items.map(({ id: _cursorId, ...hit }): SearchHit => hit), nextCursor: page.nextCursor };
 }
 

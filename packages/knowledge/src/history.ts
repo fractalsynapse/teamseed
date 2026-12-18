@@ -4,31 +4,21 @@ import type { Pool } from 'pg';
 import type { Principal } from '../../access/src/principal.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 import { readBooks } from './books.ts';
-import { listCursor } from './cursors.ts';
+import { membershipPageErrors } from '../../access/src/membership/records.ts';
 import { projectEdition, projectEditionSummary } from './projection.ts';
 
-type Adoption = Pick<ReturnType<typeof projectEditionSummary>, 'id' | 'status' | 'effectiveAt'>;
+export { effectiveEditionSuccessors } from '@fractalsynapse/treeseed/edition-history';
 
-export function effectiveEditionSuccessors(editions: readonly Adoption[]) {
-  const adopted = editions.filter(({ status, effectiveAt }) => effectiveAt && (status === 'in_force' || status === 'historical'));
-  adopted.sort((left, right) => Date.parse(left.effectiveAt!) - Date.parse(right.effectiveAt!));
-  const replacements = new Map<string, string>();
-  for (const [index, edition] of adopted.entries()) {
-    const replacedAt = adopted[index + 1]?.effectiveAt;
-    if (replacedAt) replacements.set(edition.id, replacedAt);
-  }
-  return replacements;
-}
-
-export async function readHistory(publishing: Pick<PublishingDataAccess, 'versions'>,
+export async function readHistory(publishing: Pick<PublishingDataAccess, 'versions' | 'workspaces'>,
   pool: Pool, principal: Principal, documentId: string, limit: number, cursor?: string,
   versions: DocumentVersions = publishing.versions,
 ) {
   const snapshot = await readBooks(publishing, pool, principal, new Date(), undefined, versions);
   const book = snapshot.book(documentId);
-  const { rows: [workspace] } = await pool.query<{ signing_key: string }>('SELECT signing_key FROM library_cursor_keys WHERE workspace_id=$1', [principal.workspaceId]);
-  if (!workspace) throw new OperationProblem(503, 'unavailable', 'Version history is unavailable.');
-  const codec = listCursor<{ number: number }>(workspace.signing_key, JSON.stringify([principal.id, principal.kind, principal.workspaceId, documentId, limit, 'versions']));
+  const codec = await publishing.workspaces.workspaceCursor<{ number: number }>(pool, principal.workspaceId,
+    JSON.stringify([principal.id, principal.kind, principal.workspaceId, documentId, limit, 'versions']), {
+      ...membershipPageErrors, unavailable: () => new OperationProblem(503, 'unavailable', 'Version history is unavailable.'),
+    });
   const after = cursor ? codec.decode(cursor).number : Infinity;
   const { items, nextNumber } = versions.pageDocumentVersions(snapshot.history(documentId), limit, after);
   return { items: items.map(edition => projectEditionSummary(snapshot, book, edition)),

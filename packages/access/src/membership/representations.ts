@@ -42,9 +42,9 @@ async function requireVerifiedSource(db: Executor, member: MembershipRow, partic
   if (rowCount) throw new OperationProblem(503, 'unavailable', 'The current organization role source is unavailable.');
 }
 
-export function listRepresentativeOptions(db: Executor, actor: Principal, membershipId: string,
+export function listRepresentativeOptions(publishing: Pick<PublishingDataAccess, 'workspaces'>, db: Executor, actor: Principal, membershipId: string,
   input: ChoiceQuery & { participantId?: string }) {
-  return namedChoices(db, actor, input, ['representatives', membershipId], input.participantId, async () => {
+  return namedChoices(publishing.workspaces, db, actor, input, ['representatives', membershipId], input.participantId, async () => {
     const member = await membershipById(db, actor.workspaceId, membershipId);
     if (!member.organization_id || member.state !== 'active') return [];
     await requireVerifiedSource(db, member, input.participantId);

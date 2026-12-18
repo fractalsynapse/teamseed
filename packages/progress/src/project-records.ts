@@ -47,7 +47,7 @@ export async function readableProjectRows(publishing: Pick<PublishingDataAccess,
         SELECT 1 FROM strategy_project_links report_link
         WHERE report_link.project_id = p.id AND report_link.strategy_id = ANY($7::text[]) AND report_link.state = 'linked'
       ) AS can_report
-    FROM progress_projects p
+    FROM ${publishing.readProjection('project')} p
     LEFT JOIN strategy_project_links link ON link.project_id = p.id AND link.strategy_id = $5 AND link.state = 'linked'
     LEFT JOIN LATERAL (
       SELECT max(up.recorded_at) AS last_report_at,

@@ -49,7 +49,7 @@ const pins: Record<string, string> = {
   chamber: '/work/governance/chambers/chamber_investor',
   'admin-chamber': '/work/admin/chambers/chamber_investor',
 };
-const browser = await chromium.launch({ channel: 'chromium', args: focus ? ['--disable-partial-raster'] : [] });
+const browser = await chromium.launch({ channel: 'chromium', args: ['--disable-partial-raster'] });
 try {
   for (const viewport of renderers) {
     const guest = await browser.newContext({ baseURL: origin, viewport, deviceScaleFactor: 1, locale: 'en-US', timezoneId: 'America/New_York' });
@@ -72,6 +72,9 @@ try {
         heading: null as string | null, capture: null as string | null };
       if (!location && id !== 'identity-return') {
         await page.goto(path);
+        if (id === 'project-new' && response.ok()) {
+          await page.getByRole('button', { name: 'Create project', exact: true }).waitFor();
+        }
         await page.evaluate(() => document.fonts.ready);
         const heading = page.locator('h1').first();
         row.heading = await heading.count() ? await heading.textContent() : null;

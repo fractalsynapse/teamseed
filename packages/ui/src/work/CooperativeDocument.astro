@@ -1,0 +1,7 @@
+---
+import BookView from './BookView.astro';
+import SponsoredDraft from './SponsoredDraft.astro';
+
+const { presentation } = Astro.props;
+---
+{presentation.sponsored ? <SponsoredDraft {...presentation.sponsored} /> : <BookView {...presentation.book} />}

@@ -1,3 +1,4 @@
+import { workspaceReaderOrigin } from '@fractalsynapse/treeseed/workspace/settings';
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
@@ -17,10 +18,7 @@ export async function readFoundingState(db: Executor, workspaceId: string) {
   return row?.state;
 }
 
-export function normalizeOrganizationName(value: string) {
-  const name = value.normalize('NFC').trim();
-  return name && [...name].length <= 240 && !/[\r\n]/.test(name) ? name : null;
-}
+export { normalizeOrganizationName } from '@fractalsynapse/treeseed/workspace/settings';
 
 export async function readInstallationWorkspace(publishing: Pick<PublishingDataAccess, 'workspaces'>, db: Executor): Promise<InstallationWorkspace | undefined> {
   return publishing.workspaces.installedWorkspace(db);
@@ -35,7 +33,7 @@ export async function requireInstallationWorkspace(publishing: Pick<PublishingDa
 export function projectOrganization(workspace: InstallationWorkspace, config: LocalConfig, presentation: PublicPresentation = {}) {
   const appOrigin = config.origin.origin;
   const externalReaderOrigin = config.externalReaderOrigin?.origin ?? null;
-  const publicRecordOrigin = workspace.public_reader_mode === 'external' ? externalReaderOrigin : appOrigin;
+  const publicRecordOrigin = workspaceReaderOrigin(workspace.public_reader_mode, config.origin, config.externalReaderOrigin);
   if (!publicRecordOrigin) throw new OperationProblem(503, 'unavailable', 'The saved public reader is unavailable.');
   return {
     profile: { name: workspace.name, appOrigin, publicReaderMode: workspace.public_reader_mode, publicRecordOrigin, ...presentation,
@@ -50,7 +48,7 @@ export type PublicWorkspaceProfile = OrganizationSettings['profile'];
 
 export async function readPublicProfile(publishing: Pick<PublishingDataAccess, 'workspaces'>, db: Executor, config: LocalConfig): Promise<PublicWorkspaceProfile> {
   const workspace = await requireInstallationWorkspace(publishing, db);
-  return projectOrganization(workspace, config, await readPresentation(db, workspace.id, config)).profile;
+  return projectOrganization(workspace, config, await readPresentation(publishing, db, workspace.id, config)).profile;
 }
 
 export async function prepareInstallation(publishing: Pick<PublishingDataAccess, 'workspaces'>, client: PoolClient, config: LocalConfig, initial?: { id: string; name: string; demo?: boolean }) {
@@ -64,7 +62,7 @@ export async function prepareInstallation(publishing: Pick<PublishingDataAccess,
     workspace = created;
   }
   if (initial && workspace.id !== initial.id) throw new Error('The deployment does not match the installation database.');
-  await client.query('INSERT INTO library_cursor_keys (workspace_id) VALUES ($1) ON CONFLICT (workspace_id) DO NOTHING', [workspace.id]);
+  await publishing.workspaces.prepareWorkspaceCursor(client, workspace.id);
   return workspace;
 }
 
