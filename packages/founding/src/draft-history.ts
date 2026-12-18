@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { sitePath } from '../../ui/src/site/routes.ts';
-import { listCursor } from '../../knowledge/src/cursors.ts';
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
+import { membershipPageErrors } from '../../access/src/membership/records.ts';
 import { digestJson } from '../../runtime/src/idempotency.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 import type { VotingRules } from '../../governance/src/voting-rules.ts';
@@ -24,11 +25,12 @@ export async function exactDraft(db: FoundingDb, workspace: string, kind: DraftK
   return row.snapshot;
 }
 
-export async function draftHistory(db: FoundingDb, workspace: string, record: FoundingRecord, kind: DraftKind, limit: number, cursor?: string) {
+export async function draftHistory(publishing: Pick<PublishingDataAccess, 'workspaces'>, db: FoundingDb, workspace: string, record: FoundingRecord, kind: DraftKind, limit: number, cursor?: string) {
   const currentDraftId = record.document_drafts[kind];
-  const { rows: [key] } = await db.query<{ signing_key: string }>('SELECT signing_key FROM library_cursor_keys WHERE workspace_id=$1', [workspace]);
-  if (!key) throw new OperationProblem(503, 'unavailable', 'Draft history is unavailable.');
-  const codec = listCursor<{ upper: number; before: number }>(key.signing_key, JSON.stringify(['founding', workspace, record.issuer, record.subject, kind, limit]));
+  const codec = await publishing.workspaces.workspaceCursor<{ upper: number; before: number }>(db, workspace,
+    JSON.stringify(['founding', workspace, record.issuer, record.subject, kind, limit]), {
+      ...membershipPageErrors, unavailable: () => new OperationProblem(503, 'unavailable', 'Draft history is unavailable.'),
+    });
   const { upper, before } = cursor ? codec.decode(cursor) : { upper: maxDraftNumber, before: maxDraftNumber + 1 };
   const { rows } = await db.query<{ draft: DraftSummary }>(`SELECT snapshot->'draft' AS draft FROM founding_document_drafts
     WHERE workspace_id=$1 AND kind=$2 AND draft_number <= $3::bigint AND draft_number < $4::bigint

@@ -1,0 +1,11 @@
+---
+import { sitePath } from '../site/routes.ts';
+import './page-styles/people-memberships.css';
+
+const { activeMemberships } = Astro.props.presentation;
+---
+<section class="people-panel"><h2>Chamber membership</h2><p>Your capacity in cooperative governance.</p>
+        {activeMemberships.map(item => <div class="people-callout"><strong>{item.chamberName ?? item.class}</strong>
+          <small>{item.organizationName ? `Organization representation · ${item.organizationName}` : 'Individual membership'}</small>
+          <a href={sitePath('membership-request')}>View Membership</a></div>)}
+      </section>

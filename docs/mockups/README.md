@@ -2,9 +2,17 @@
 
 **Approved public design baseline · December 3, 2026.** The [approved snapshot](https://github.com/fractalsynapse/teamseed/tree/e08f623de898a6c4370ea7da562fbc408421050f/docs/mockups) covers the public pages, 404 fallback, and anonymous authentication. The current mockups illustrate updated membership and knowledge export flows. [Product design guide](../design.md) · [Service design guide](../workflows.md) · [Contract lock](../contract-lock.json)
 
+## Which application owns the artwork
+
+| Application | Workflow references |
+| --- | --- |
+| **TeamSeed** | This directory holds the cooperative profile's artwork for founding, membership, chambers, proposals, voting, decisions, progress, and cooperative publication and recovery. It includes full-page renders of shared controls in their cooperative settings, such as account linking, scoped search, citations, and export receipts. [TeamSeed design index](../design-index.md#page-catalog) |
+| **TreeSeed** | The standalone publication profile keeps its own desktop and mobile references for groups, books and editions, collection releases, account, and XML transfer and recovery. [TreeSeed mockup catalog](https://github.com/fractalsynapse/treeseed/blob/main/docs/mockups/README.md) |
+| **Fractal Synapse website** | The website owns the live corporate pages and the external reader when enabled. The original combined-release artwork in this directory is historical and supports the split review and its fixtures. [Website design index](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/design-index.md#public-site-and-sign-in) · [TeamSeed split review](../design-index.md#repository-split-review) |
+
 ## Round 20 · Public inquiries
 
-**Proposed for contract review.** General contact uses the existing [Get involved page](get-involved/index.png). Investor contact uses the [approved investor copy](cooperative/membership/investors/copy.md) and keeps the [mini prospectus](cooperative/membership/investors/mini-prospectus.pdf) available before any form is filled out. Both forms can be used while signed out.
+**Historical corporate design.** General contact uses the [Get involved page](get-involved/index.png). Investor contact uses the [approved investor copy](cooperative/membership/investors/copy.md) and keeps the [mini prospectus](cooperative/membership/investors/mini-prospectus.pdf) available before any form is filled out. Both forms can be used while signed out.
 
 ### General contact
 
@@ -35,7 +43,7 @@ The investor page keeps the prospectus download near the introduction. On mobile
 | Wait before retrying | [Desktop](cooperative/membership/investors/inquiry-rate-limited.png) · [Mobile](cooperative/membership/investors/inquiry-rate-limited-mobile.png) | Keep name, email, and any note in the form while waiting. |
 | Inquiry accepted | [Desktop](cooperative/membership/investors/inquiry-received.png) · [Mobile](cooperative/membership/investors/inquiry-received-mobile.png) | Confirm the inquiry and explain how Fractal Synapse will follow up. |
 
-The submission operations and routing destinations require approval before implementation. [Proposed inquiry handling](../teamseed/interface-contract.md#proposed-public-inquiry-handling)
+The companion website owns the current public inquiry flow. [Get involved design](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/design-index.md#get-involved)
 
 ## Round 19 · Publication and export
 

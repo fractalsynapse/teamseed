@@ -14,7 +14,7 @@ export type RestoreAction = {
   mode: 'recovery' | 'test_copy'; administratorId: string;
 };
 
-type RestoreServices = Pick<PublishingDataAccess, 'archive' | 'workspaces' | 'xml' | 'identityRestore'>;
+type RestoreServices = Pick<PublishingDataAccess, 'archive' | 'workspaces' | 'xml' | 'identityRestore' | 'workspaceBackups'>;
 
 export async function assertEmptyDestination(publishing: Pick<PublishingDataAccess, 'archive' | 'workspaces' | 'xml'>, db: PoolClient, workspace: string) {
   if (await publishing.workspaces.countWorkspaces(db) !== '1') {
@@ -52,19 +52,11 @@ export async function applyArchiveRows(publishing: RestoreServices, db: PoolClie
     if (table.name === 'workspaces' || table.name === 'installation_founding') continue;
     let rows = (archive.tables[table.name] ?? []).map(row => table.columns.includes('workspace_id') ? { ...row, workspace_id: workspace } : row);
     let columns = table.columns;
+    ({ rows, columns } = publishing.identityRestore.detachArchivedIdentityRows(table.name, rows, columns));
     if (table.name === 'knowledge_xml_series') rows = rows.map(row => ({ ...row, head_id: null }));
-    if (table.name === 'participant_identities' || table.name === 'membership_invitations') {
+    if (table.name === 'membership_invitations') {
       columns = [...columns, 'restore_detached'];
       rows = rows.map(row => ({ ...row, restore_detached: 'true' }));
-    }
-    if (table.name === 'identity_connections') {
-      columns = [...columns, 'credential_ref', 'client_id'];
-      rows = rows.map(row => ({ ...row, credential_ref: 'restore-not-configured', client_id: 'restore-not-configured' }));
-    }
-    if (table.name === 'account_sign_in_changes') {
-      columns = [...columns, 'session_digest', 'start_key', 'request_digest', 'provider_snapshot'];
-      rows = rows.map(row => ({ ...row, session_digest: 'restore-detached', start_key: row.id,
-        request_digest: 'restore-detached', provider_snapshot: 'restore-detached' }));
     }
     if (table.name === 'publications') {
       // The publication retains its original preview ID for provenance, with an expired inert FK parent.
@@ -143,13 +135,9 @@ export async function restoreArchive(publishing: RestoreServices, db: PoolClient
     await files.install(row.id!, 'application/xml', row.sha256!, recipes.get(row.id));
   }
   const bytes = await files.install(archive.snapshotId, 'application/xml', archive.sha256, archive.recipe);
-  await publishing.xml.insertSnapshot(db, { id: archive.snapshotId, workspace_id: workspace, series_id: archive.seriesId,
+  await publishing.workspaceBackups.saveBackupSnapshot(db, { id: archive.snapshotId, workspace_id: workspace, series_id: archive.seriesId,
     snapshot_at: new Date(archive.asOf), content_digest: archive.recipe.prefixDigest, sha256: archive.sha256, bytes,
-    counts: archive.counts, pins: [] });
-  await db.query('INSERT INTO knowledge_xml_backup_recipes(snapshot_id,prefix_digest,blobs) VALUES($1,$2,$3)',
-    [archive.snapshotId, archive.recipe.prefixDigest, JSON.stringify(archive.recipe.blobs)]);
-  await publishing.xml.setSnapshotHead(db, archive.seriesId, archive.snapshotId);
-  await db.query(`INSERT INTO knowledge_xml_backup_jobs(id,workspace_id,series_id,requested_at,state,started_at,snapshot_id)
-    VALUES($1,$2,$3,$4,'ready',$5,$6)`, [archive.backupId, workspace, archive.seriesId, archive.requestedAt, archive.asOf, archive.snapshotId]);
+    counts: archive.counts, pins: [] }, archive.recipe, { id: archive.backupId,
+    restored: { requestedAt: archive.requestedAt, startedAt: archive.asOf } });
   return { identity, administratorId: input.administratorId };
 }

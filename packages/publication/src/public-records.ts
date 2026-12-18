@@ -3,7 +3,7 @@ import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/d
 import { livePublicEditions, resolvePublicEdition } from '@fractalsynapse/treeseed/publishing/reader';
 import type { Pool } from 'pg';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
-import { listCursor } from '../../knowledge/src/cursors.ts';
+
 import { publicationSnapshot, type PublishedEntry, type PublicBook, type PublicEditionRef } from './editions.ts';
 import { publicShelves } from './shelves.ts';
 
@@ -33,7 +33,9 @@ export async function openPublicRecord(publishing: Pick<PublishingDataAccess, 'r
   return { ...projection, bodyMarkdown, publishedAt: entry.publishedAt };
 }
 
-export async function listPublicRecords(publishing: Pick<PublishingDataAccess, 'reader'>, db: Executor, workspace: string, query: Record<string, unknown>, key: string) {
+export type PublicLibraryCursor = Awaited<ReturnType<PublishingDataAccess['workspaces']['workspaceCursorSigner']>>;
+
+export async function listPublicRecords(publishing: Pick<PublishingDataAccess, 'reader'>, db: Executor, workspace: string, query: Record<string, unknown>, signCursor: PublicLibraryCursor) {
   const { objectiveSlug, goalSlug, q, type, kind } = query;
   const snapshot = await readPublicSnapshot(publishing, db, workspace);
   const books = livePublicEditions(snapshot)
@@ -52,7 +54,7 @@ export async function listPublicRecords(publishing: Pick<PublishingDataAccess, '
     && matchesQuery(q ? String(q) : undefined, `${book.title} ${book.summary}`));
 
   const limit = Number(query.limit ?? 30);
-  const cursor = listCursor<{ slug: string; shelf?: number }>(key, JSON.stringify(['public', workspace, objectiveSlug, goalSlug, q, type, kind, limit]));
+  const cursor = signCursor<{ slug: string; shelf?: number }>(JSON.stringify(['public', workspace, objectiveSlug, goalSlug, q, type, kind, limit]));
   const after = typeof query.cursor === 'string' ? cursor.decode(query.cursor) : undefined;
   // Finish a traversal that began with a slug-only cursor in its original order.
   const legacyOrder = after !== undefined && after.shelf === undefined;

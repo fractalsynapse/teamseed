@@ -59,8 +59,8 @@ function visibleStrategies(books: BookSnapshot, actor: Principal) {
   return [...books.books.values()].filter((book) => book.document_type === 'strategy' && hasProgressAccess(actor, book, 'progress:read'));
 }
 
-export async function listMeasureStrategyOptions(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, input: ChoiceQuery & { strategyId?: string }, at = new Date()) {
-  return namedChoices(db, actor, input, ['measure-strategies'], input.strategyId, async () => {
+export async function listMeasureStrategyOptions(publishing: Pick<PublishingDataAccess, 'versions' | 'workspaces'>, db: Executor, actor: Principal, input: ChoiceQuery & { strategyId?: string }, at = new Date()) {
+  return namedChoices(publishing.workspaces, db, actor, input, ['measure-strategies'], input.strategyId, async () => {
     const books = await progressBooks(publishing, db, actor, 'progress:read', at);
     const strategies = input.strategyId ? [progressStrategy(books, actor, input.strategyId, 'progress:read')] : visibleStrategies(books, actor);
     return strategies.map((strategy) => documentChoice(strategy.id, bookTitle(books, strategy)));

@@ -1,3 +1,4 @@
+import type { keycloakAccounts } from '@fractalsynapse/treeseed/identity/accounts';
 import { definePlugin } from '@fractalsynapse/treeseed/sdk';
 import { integrationsPaused } from '../../../runtime/src/restoration.ts';
 import type { Context } from 'cordis';
@@ -11,7 +12,6 @@ import { bundledKeycloakAdmin, type BundledRealm } from '../bundled-keycloak-adm
 const clientId = 'teamseed-invitation-return';
 type Delivery = { invitation_id: string; revision: number; email: string; expires_at: Date; enrollment_subject: string | null;
   recipient_display_name: string | null };
-type User = { id: string; email: string; emailVerified?: boolean; enabled?: boolean };
 
 async function reserve(pool: Pool) {
   return inTransaction(pool, async transaction => {
@@ -47,34 +47,8 @@ async function invitationClient(realm: BundledRealm, config: LocalConfig) {
   if (!configured.ok && !(configured.status === 409 && !registered)) throw new Error('The bundled invitation client could not be configured.');
 }
 
-async function findUser(realm: BundledRealm, email: string) {
-  const users = await realm('/users?' + new URLSearchParams({ email, exact: 'true', max: '2' }));
-  if (!users.ok) throw new Error('The intended bundled account could not be found.');
-  const matches = ((await users.json()) as User[]).filter(user => user.email?.toLowerCase() === email);
-  if (matches.length > 1) throw new Error('The intended bundled account is ambiguous.');
-  return matches[0];
-}
-
-async function ensureUser(realm: BundledRealm, item: Delivery) {
-  let user = await findUser(realm, item.email);
-  if (!user) {
-    if (item.enrollment_subject) throw new Error('The previously enrolled bundled account is unavailable.');
-    const [firstName, ...family] = item.recipient_display_name?.trim().split(/\s+/) ?? [];
-    const created = await realm('/users', { method: 'POST', body: {
-      username: item.email, email: item.email, enabled: true, emailVerified: false,
-      ...(firstName && { firstName }), ...(family.length > 0 && { lastName: family.join(' ') }),
-    } });
-    if (!created.ok && created.status !== 409) throw new Error('The bundled account could not be created.');
-    user = await findUser(realm, item.email);
-  }
-  if (!user?.id || user.enabled === false || (item.enrollment_subject && item.enrollment_subject !== user.id)) {
-    throw new Error('The intended bundled account is unavailable.');
-  }
-  return user;
-}
-
-async function deliver(pool: Pool, config: LocalConfig, realm: BundledRealm, item: Delivery) {
-  const user = await ensureUser(realm, item);
+async function deliver(pool: Pool, config: LocalConfig, realm: BundledRealm, accounts: ReturnType<typeof keycloakAccounts>, item: Delivery) {
+  const user = await accounts.enroll({ email: item.email, subject: item.enrollment_subject, displayName: item.recipient_display_name });
   const result = await pool.query(`UPDATE membership_invitations
     SET enrollment_subject = $2 WHERE id = $1 AND state = 'pending' AND NOT restore_detached AND expires_at > clock_timestamp()
       AND (enrollment_subject IS NULL OR enrollment_subject = $2)`, [item.invitation_id, user.id]);
@@ -83,10 +57,7 @@ async function deliver(pool: Pool, config: LocalConfig, realm: BundledRealm, ite
   const redirect = new URL(sitePath('invitation', { invitationId: item.invitation_id }), config.origin);
   const seconds = Math.floor((item.expires_at.getTime() - Date.now()) / 1000);
   if (seconds <= 0) return 'existing_account';
-  const query = new URLSearchParams({ client_id: clientId, redirect_uri: redirect.href, lifespan: String(seconds) });
-  const response = await realm(`/users/${encodeURIComponent(user.id)}/execute-actions-email?${query}`,
-    { method: 'PUT', body: ['VERIFY_EMAIL', 'UPDATE_PASSWORD'] });
-  if (!response.ok) throw new Error('The provider did not confirm sending the invitation email.');
+  await accounts.sendSetup(user.id, { clientId, redirect, seconds });
   return 'sent';
 }
 
@@ -100,7 +71,10 @@ export const invitationDeliveryPlugin = {
       const item = await reserve(pool);
       if (!item) return;
       let delivery: 'sent' | 'existing_account' | 'needs_review';
-      try { delivery = await deliver(pool, config, await admin!(), item); }
+      try {
+        const realm = await admin!();
+        delivery = await deliver(pool, config, realm, ctx.identityAccounts(realm), item);
+      }
       catch { delivery = 'needs_review'; }
       await pool.query(`WITH completed AS (UPDATE invitation_account_deliveries SET status = $3, updated_at = clock_timestamp()
         WHERE invitation_id = $1 AND revision = $2 AND status = 'dispatching' RETURNING invitation_id)
@@ -113,7 +87,7 @@ export const invitationDeliveryPlugin = {
 };
 
 export default definePlugin({
-  inject: ['teamseedConfig','teamseedPool'],
+  inject: ['teamseedConfig','teamseedPool','identityAccounts'],
   apply(ctx) {
     return invitationDeliveryPlugin.apply(ctx, ctx.teamseedConfig);
   },

@@ -1,4 +1,4 @@
-import { identityConnections, matchesBroker, projectIdentityConnection as project } from '@fractalsynapse/treeseed/identity/connections';
+import { identityConnections, matchesBroker, configuredBrokerIssuer, checkedBrokerRevision, projectIdentityConnection as project } from '@fractalsynapse/treeseed/identity/connections';
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import type { Pool } from 'pg';
 import { commitIntent } from '../../runtime/src/idempotency.ts';
@@ -55,11 +55,11 @@ export async function changeIdentityConnection(publishing: Pick<PublishingDataAc
     async authorize(transaction) {
       const row = await connectionById(transaction, actor.workspaceId, id, true);
       if (change.operation !== 'saveIdentityConnection') return;
-      const issuer = new URL(change.settings.issuer);
-      if (issuer.protocol !== 'https:' || issuer.username || issuer.password || issuer.hash || issuer.search) {
+      const issuer = configuredBrokerIssuer(change.settings.issuer);
+      if (!issuer) {
         throw new OperationProblem(422, 'invalid_input', 'Enter a canonical HTTPS issuer URL.');
       }
-      if (!matchesBroker(config.brokers[row.provider], { issuer: issuer.href, client_id: change.settings.clientId,
+      if (!matchesBroker(config.brokers[row.provider], { issuer, client_id: change.settings.clientId,
         credential_ref: change.settings.credentialRef })) {
         throw new OperationProblem(422, 'invalid_input', 'Use the issuer, client ID, and credential reference provisioned for this broker.');
       }
@@ -75,7 +75,7 @@ export async function changeIdentityConnection(publishing: Pick<PublishingDataAc
       if (change.operation === 'disableIdentityConnection') {
         return project(await identityConnections.disable(transaction, actor.workspaceId, id, actor.id, requireReason(change.settings.reason)));
       }
-      if (!matchesBroker(config.brokers[row.provider], row) || row.check_revision !== row.revision || row.check_succeeded !== true) throw conflict('Complete a successful broker test for this exact configuration first.');
+      if (!checkedBrokerRevision(row, config.brokers[row.provider])) throw conflict('Complete a successful broker test for this exact configuration first.');
       return project(await identityConnections.verify(transaction, actor.workspaceId, id, actor.id));
     },
     workEvent: (connection) => ({ event: 'identity_connection.changed', target: { kind: 'identity_connection', id: connection.id },

@@ -6,7 +6,7 @@ import type {} from '@fractalsynapse/treeseed/identity/oidc-handoffs';
 import { sessionCookie } from './browser-sessions.ts';
 import { linkLocalSubject, verifiedSubject, type IdentityProvider } from './local-accounts.ts';
 import { beginConnectionCheck, brokerAvailable, reportConnectionCheck } from './identity-connections.ts';
-import { completeIdentityLink, consumeLinkIntent } from './identity-management.ts';
+import { completeIdentityLink } from './identity-management.ts';
 import { freshAuthentication, openIdentityRecovery, recordRecoveryProof } from './identity-recovery.ts';
 import { consumeBrowserIntent, readBrowserCookie } from './browser-intents.ts';
 import { identifyResume, safeResume } from './return-paths.ts';
@@ -105,7 +105,7 @@ async function signInActions(ctx: Context, config: LocalConfig) {
       if (reauthentication) {
         const session = await sessions.resolve(c.request.headers.get('cookie') ?? null);
         const editor = provider === 'teamseed' && session?.identityId
-          ? await consumeAccountReauthentication(ctx.teamseedPool, reauthentication, session.identityId, session.sessionDigest) : undefined;
+          ? await consumeAccountReauthentication(ctx.browserSessionStorage, ctx.teamseedPool, reauthentication, session.identityId, session.sessionDigest) : undefined;
         if (!editor || !session?.identityId) return c.redirect(signInDetailsPath(undefined, true), 303);
         return startProvider(c, { provider: 'teamseed', destination: signInDetailsPath(editor), linkParticipantId: session.participantId,
           linkSessionProof: session.csrfToken, reauthenticationIdentityId: session.identityId });
@@ -127,7 +127,7 @@ async function signInActions(ctx: Context, config: LocalConfig) {
         } catch { return c.redirect(`${adminIdentityPath}?test=unavailable`); }
       }
       if (provider !== 'teamseed' && !await brokerAvailable(ctx.publishingDataAccess, ctx.teamseedPool, config, provider)) return c.redirect(providerRecovery(c.query('continue'), provider));
-      const link = requestedLink && linkSession ? await consumeLinkIntent(ctx.teamseedPool, {
+      const link = requestedLink && linkSession ? await ctx.publishingDataAccess.accountIntents.consumeLink(ctx.teamseedPool, {
         id: requestedLink, participantId: linkSession.participantId, provider, sessionProof: linkSession.csrfToken,
       }) : undefined;
       if (requestedLink && !link) return c.redirect(`${accountPath}?issue=expired`);
@@ -215,7 +215,7 @@ async function signInActions(ctx: Context, config: LocalConfig) {
           return c.redirect(`${accountPath}?${proved ? 'recovery=verified' : 'issue=recovery'}`, 303);
         }
         if (current) {
-          const bound = claims && await linkLocalSubject(ctx.teamseedPool, intent.provider, config.issuer.href, claims, useFixtureAccounts);
+          const bound = claims && await linkLocalSubject(ctx.publishingDataAccess.identities, ctx.teamseedPool, intent.provider, config.issuer.href, claims, useFixtureAccounts);
           if (bound && bound.participantId !== current.participantId && current.identityId) {
             const actor = await ctx.teamseedPrincipals.api(c.request);
             if (!actor) return c.redirect(`${accountPath}?issue=link`, 303);
@@ -223,13 +223,13 @@ async function signInActions(ctx: Context, config: LocalConfig) {
             if (tokens.id_token) await sessions.updateProviderLogoutHint(c.request, tokens.id_token);
             return c.redirect(`${accountPath}?recovery=opened`, 303);
           }
-          const linked = claims && await completeIdentityLink(ctx.teamseedPool, current.participantId, intent.provider, config.issuer.href, claims);
+          const linked = claims && await completeIdentityLink(ctx.publishingDataAccess.identities, ctx.teamseedPool, current.participantId, intent.provider, config.issuer.href, claims);
           if (linked && tokens.id_token) await sessions.updateProviderLogoutHint(c.request, tokens.id_token);
           return c.redirect(`${accountPath}?${linked ? `connected=${intent.provider}` : 'issue=link'}`, 303);
         }
-        const existing = claims ? await linkLocalSubject(ctx.teamseedPool, intent.provider, config.issuer.href, claims, useFixtureAccounts) : null;
+        const existing = claims ? await linkLocalSubject(ctx.publishingDataAccess.identities, ctx.teamseedPool, intent.provider, config.issuer.href, claims, useFixtureAccounts) : null;
         const resume = identifyResume(new URL(intent.destination, config.origin).pathname);
-        const identity = claims ? await recordVerifiedInvitationIdentity(ctx.teamseedPool, {
+        const identity = claims ? await recordVerifiedInvitationIdentity(ctx.publishingDataAccess.identities, ctx.teamseedPool, {
           workspaceId: ctx.teamseedInstallation.workspaceId, invitationId: resume?.routeId === 'invitation' ? resume.params.invitationId : undefined,
           existing, provider: intent.provider, issuer: config.issuer.href, claims,
         }) : null;
@@ -263,7 +263,7 @@ export default definePlugin({
     {id: 'teamseed-sign-out', method: 'POST', path: '/sign-in'},
     {id: 'identity-return', method: 'GET', path: '/auth/oidc/callback'},
   ],
-  inject: ['oidcHandoffs', 'teamseedConfig','teamseedPool','teamseedPrincipals','teamseedInstallation','browserIdentity','teamseedBrowserSessions','publishingDataAccess'],
+  inject: ['browserSessionStorage','oidcHandoffs', 'teamseedConfig','teamseedPool','teamseedPrincipals','teamseedInstallation','browserIdentity','teamseedBrowserSessions','publishingDataAccess'],
   async apply(ctx) {
     actions.set(ctx, await signInActions(ctx, ctx.teamseedConfig));
   },

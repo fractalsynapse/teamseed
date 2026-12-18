@@ -1,6 +1,6 @@
-# Teamseed service design guide
+# TeamSeed workflow inventory
 
-**Public discovery and anonymous authentication designs approved.** This guide describes what each participant is trying to accomplish, the shortest useful path, and the evidence of completion. It complements the [product design guide](design.md). Use the locked contracts when reviewing signed-in journeys and proposing changes. [Sitemap](sitemap.yaml) · [OpenAPI](openapi.yaml) · [MCP catalog](mcp.yaml)
+This guide describes the cooperative profile in [TeamSeed 0.1.3](https://github.com/fractalsynapse/teamseed/releases/tag/0.1.3), which uses TreeSeed `0.1.0-beta.19`. TeamSeed records who has authority, how members deliberate and vote, which text is in force, what can be made public, and what evidence informs the next decision. The [design index](design-index.md) maps these workflows to pages and mockups. The locked [sitemap](sitemap.yaml), [OpenAPI](openapi.yaml), and [MCP catalog](mcp.yaml) define the approved interfaces.
 
 1. [Discover Teamseed and get access](#1-discover-teamseed-and-get-access)
 2. [Find, read, and cite official knowledge](#2-find-read-and-cite-official-knowledge)
@@ -10,12 +10,31 @@
 6. [Use measures as governance evidence](#6-use-measures-as-governance-evidence)
 7. [Manage membership and authority](#7-manage-membership-and-authority)
 8. [Repeat and automate work safely](#8-repeat-and-automate-work-safely)
+9. [Use HTTP and MCP](#9-use-http-and-mcp)
+10. [Operate a cooperative installation](#10-operate-a-cooperative-installation)
 
-[Interaction targets](#interaction-targets) · [Walkthroughs for review](#walkthroughs-for-review) · [Decisions from the workflow review](#decisions-from-the-workflow-review)
+[Ownership split](#where-the-split-lies) · [Founding and organization settings](#repository-split-workflows-for-review) · [Chamber admission](#custom-chambers-and-admission-for-review) · [Interaction targets](#interaction-targets) · [Walkthroughs for review](#walkthroughs-for-review)
+
+## Where the split lies
+
+TreeSeed’s `trsd` builds and launches TeamSeed and integrates its Cordis plugins. The `cooperative` profile inherits the TreeSeed `publication` bundle, disables the standalone site and standalone transfer, account, branding, search, and notice plugins, and supplies cooperative bindings for those workflows. TreeSeed retains the runtime, gateways, shared edition and release services, and the shared UI and storage used by the bindings. TeamSeed owns its product catalog, page composition, cooperative records, and decision rules. [Cooperative profile](../profiles/cooperative/cordis.yml) · [Route ownership audit](page-ownership-audit.md) · [Remaining extraction audit](https://github.com/fractalsynapse/treeseed/blob/main/docs/extension-ownership-audit.md) · [Standalone TreeSeed workflows](https://github.com/fractalsynapse/treeseed/blob/main/docs/workflows.md) · [Mockup ownership](mockups/README.md#which-application-owns-the-artwork)
+
+| Entry in TeamSeed | Implementation inherited from TreeSeed | Cooperative behavior supplied by TeamSeed |
+| --- | --- | --- |
+| **Sign in**, **Setup**, **Account**, **Notices** | Browser session and single-use OIDC handoff storage, Keycloak account-change controls, recovery proof storage, and reusable notice controls. | Local and configured broker choice, exact authorized continuations, founding claim and approval, participant linking, recovery disposition, and the cooperative choices and events shown in Account and Notices. |
+| **Organization settings**, **People & memberships**, **Authority**, **Agent access** | Branding validation and settings controls, participant and grant storage, signed paging, invitation review components, and scoped access primitives. | Cooperative identity, chamber settings and admission rules, holder and representative eligibility, invitation issuance and acceptance, grants, grant scope, and proof of authority. The member is admitted to a chamber under its rules. |
+| **Work**, **Team**, **Search**, **Knowledge** | Workspace shell, scoped query and cursor primitives, linked document editions, reader, citations, comparison, and editing components. | TeamSeed’s work queues and scopes, purpose, objective, goal, strategy, bylaw and policy kinds, authorized search projections, governing-edition selection, and proposal handoff. A TeamSeed team scopes work. A chamber supplies membership or voting capacity. |
+| **Governance**, **Proposals**, **Ballots**, **Decisions**, **Policies** | Transaction, edition history, comparison, and effective-edition persistence. | Candidate and argument workflows, amendment and caretaker rules, electorate and private receipts, simulated and binding ballots, recorded decisions, and adoption evidence. |
+| **Publications** and **Governance documents** | Release persistence, preview and withdrawal primitives, public reader components, exact citations, and download handling. | Publication eligibility, audience and field selection, the edition or decision being published, TeamSeed addresses, and the built-in or external reader choice. Adoption, effect, and publication each have their own transition. |
+| **Knowledge exports**, **Historical knowledge**, **Setup import** | XML parsing, scoped snapshots, review transactions, signed paging, artifact storage, and identity restore operations. | The approved cooperative export formats, authority and record projections, backup graph, sanitized founding templates, setup import and recovery modes, and the reviewed administrator binding. |
+| **Progress**, **Measures**, **Projects**, **Audit** | Project records and editor, generic record rows and pagers, audit directory projections, and signed pagination. | Strategy links, target interpretation, dated evidence, recorded reporting provenance, and permission-filtered audit events and labels. |
+| **HTTP**, **MCP**, and **CLI** | Both gateways, shared operation dispatch, launch and readiness, and command registration. | TeamSeed’s HTTP contract and authenticated agent tools, the cooperative operation and authority bindings, and the `trsd setup credential` command. |
+
+For the same authoring task, a TreeSeed editor saves a book edition, then a publisher can add that exact edition to a collection release. In TeamSeed, an author prepares a candidate, a reviewer opens deliberation, and eligible members can vote on it. The recorded decision can make that edition effective. An authorized publisher then reviews its public projection. TreeSeed collection releases are read at `/read/{slug}/{release}`. TeamSeed exact publications use `/record/{slug}/versions/{versionId}`. [TeamSeed publication states](design-index.md#publication-preview)
 
 ## Repository split workflows for review
 
-These workflows describe the proposed split. The existing signed-in and public workflow references below remain the acceptance baseline while their owning slices are reviewed. [Split ownership and first review packet](split-review.md)
+These workflows cover organization configuration, public handoffs, and the founding sequence in the released profile. The first review packet preserves their earlier design decisions. [Split ownership and first review packet](split-review.md)
 
 ### Manage the organization profile and public reader
 
@@ -39,7 +58,7 @@ A member follows a portal link into Teamseed. Teamseed verifies the session or r
 
 ### Open the Fractal Synapse website from Teamseed
 
-From sign-in, use **Public site** or the wordmark to visit the corporate homepage. In linked-account recovery, **Contact Fractal Synapse** opens the website’s contact form with the account access topic selected. From Account Membership, **Learn about investor membership** opens the website’s prospectus and inquiry page when the link is available for that member. These handoffs apply to Fractal Synapse with external reader mode selected. Provider verification and membership authority remain in Teamseed. If the site is temporarily unreachable, returning to the previous Teamseed page leaves the current verification or membership task available. **Done when** each link opens its expected page and the recipient can return to the original Teamseed task. [Proposed contract and reference map](split-review.md#phase-4-website-handoffs)
+From sign-in, use **Public site** or the wordmark to visit the corporate homepage. In linked-account recovery, **Contact Fractal Synapse** opens the website’s contact form with the account access topic selected. From Account Membership, **Learn about investor membership** opens the website’s prospectus and inquiry page when the link is available for that member. These handoffs apply to Fractal Synapse with external reader mode selected and the corresponding site paths configured. With the built-in reader, the masthead points to the public library. Provider verification and membership authority remain in TeamSeed. **Done when** each configured link opens its expected page and the recipient can return to the original TeamSeed task. [Contract and reference map](split-review.md#phase-4-website-handoffs)
 
 ### Establish the cooperative and invite members
 
@@ -47,7 +66,7 @@ Start with a short statement of why the cooperative exists. Use Teamseed to deve
 
 Use the question-mark button beside the heading for help at each step, from sign-in and verification through the founding receipt. The help opens over the current step. Closing it leaves your unsaved entries in place.
 
-The local operator obtains the setup credential from the Teamseed installation and provisions a bundled Keycloak account if the founder needs one. Open **Set up Teamseed**, sign in, and send the native verification email if the account is unverified. Open the provider’s link and return to setup. Check the displayed account and paste the one-use credential. An expired sign-in returns to bundled verification. An unused expired credential can be replaced by the local operator. A claim in another account directs the visitor to sign in with the account that started setup. [Provider verification states](split-phase-3-review.md#native-keycloak-verification-supplement)
+The operator runs `trsd setup credential` in the installation and provisions a bundled Keycloak account if the founder needs one. Open **Set up Teamseed**, sign in, and send the native verification email if the account is unverified. Open the provider’s link and return to setup. Check the displayed account and claim the installation with the one-use credential. An expired sign-in returns to bundled verification. An unused expired credential can be replaced by the operator. A claim in another account directs the visitor to sign in with the account that started setup. [First-run instructions](local-development.md) · [Provider verification states](split-phase-3-review.md#native-keycloak-verification-supplement)
 
 Active editing, setup requests, and saves renew the one-hour inactivity window. A signed-in setup session lasts at most eight hours from verification. Sign in again to return to the same permitted step or exact private reader. Saved drafts remain available after sign-in.
 
@@ -65,7 +84,7 @@ Under **Abstentions, ties, and members in multiple chambers**, set how many vote
 
 Open **Bylaw amendments** in the voting participation settings to configure consent separately for revisions of the governing bylaws. Choose the required chambers, their voting weights and quorum, and an approval threshold strictly greater than half of counted voting power. Run the ordinary and amendment samples independently. Only the initial founding policy can enable caretaker activation.
 
-The founder can request scoped bylaw suggestions after saving the purpose, or structured rule suggestions after saving the bylaws and chambers. Compare suggestions with the pinned base and current values. Carry selected wording or rules into the working copy and save as the founder. A stale save preserves the edits for review. Sign-in resumes the permitted step or the exact private record.
+The founder can request scoped bylaw suggestions after saving the purpose, or structured rule suggestions after saving the bylaws and chambers. Issue a grant for the saved draft and revoke it when the task ends. Compare suggestions with the pinned base and current values. Carry selected wording or rules into the working copy and save as the founder. A stale save preserves the edits for review. Sign-in resumes the permitted step or the exact private record.
 
 If Review reports drafting notes, open the flagged section directly in the bylaws editor. Resolve any wording that belongs in the bylaws and remove the notes from the working copy before saving. The earlier draft, with its notes, remains available in Draft history. Confirm any separate approval citations against the current draft and record evidence against the exact reviewed versions. When all prerequisites are met, confirm the exact founding setup before recording.
 
@@ -133,7 +152,7 @@ The **public site** explains Fractal Synapse and serves authorized public editio
 | Membership or identity administrator | Authorized administration queue | Resolve admission, role, identity, representative, or integration changes |
 | Human sponsor and AI agent | Agent grant or scoped request | Export authoritative context, draft a proposal, or record an authorized observation |
 
-The guides and screenshots cover proposed flows. Early increments start with a sandbox and linked documents. Later increments add binding ballots, production publication, progress, and identity integration as their rules are approved. [Delivery and verification](architecture.md#development-and-review-sequence)
+An unclaimed installation starts at setup. A founded workspace can run binding ballots under its recorded rules. The local sandbox runs simulated ballots. Fractal Synapse and Riverbend references represent different installation and identity settings, so the same workflow can have different entry links or admission requirements. [Delivery and verification](architecture.md#development-and-review-sequence)
 
 ### Shared rules for every journey
 
@@ -146,6 +165,8 @@ The guides and screenshots cover proposed flows. Early increments start with a s
 
 ## 1. Discover Teamseed and get access
 
+The TeamSeed application serves the login, recovery, account, member portal, and governance record workflows in this section. The Fractal Synapse website serves the corporate pages, contact forms, investor prospectus, and inquiries when configured. The separate employee system owns recruiting and provisioning. These external journeys are included to show how a person reaches TeamSeed and who receives the work at each handoff. [External surfaces and visual references](design-index.md#connected-and-external-surfaces)
+
 ### Understand Fractal Synapse and choose a path
 
 From Home or a shared public record, explain what Fractal Synapse builds, its purpose, and how the cooperative directs the company. **Get involved** leads with Platfolio and offers paths to check membership or contact Fractal Synapse about a project or supplier relationship. **Done when** the visitor can understand the organization, open a record, or continue to the relevant contact or participation path in a single action from the selected content.
@@ -154,6 +175,8 @@ From Home or a shared public record, explain what Fractal Synapse builds, its pu
 
 Open **Governance documents** to find published objectives, bylaws, strategies, decisions, or reports. Show the publication date and the edition being read. A shared edition link opens that edition directly, and **Copy citation** uses its version-specific address where available. Expose related records from the same public audience. **Done when** the reader can explain what edition they saw and share a link that opens it without authentication.
 
+If a public address is missing, hidden, or withdrawn, use the unavailable page to return to the public library and search for an available edition. In external reader mode the website handles the public fallback. A temporary upstream outage offers retry on the website while TeamSeed remains the source of the published record. [Public fallback states](design-index.md#public-fallback)
+
 ### Contact Fractal Synapse
 
 Open **Contact Fractal Synapse** on Get involved. A visitor arriving from the supplier card or linked-account recovery lands on the form with the appropriate topic selected. Enter a name, reply email, and message, then choose **Send message**. Fix validation errors beside the affected field. If the response is interrupted, retry the same submission with the entries preserved. Show confirmation when intake has recorded the inquiry. **Done when** the visitor can verify receipt and staff receive the inquiry through the appropriate channel. [General contact mockups](mockups/README.md#general-contact)
@@ -161,6 +184,8 @@ Open **Contact Fractal Synapse** on Get involved. A visitor arriving from the su
 ### Reuse a signed-in session or continue with Platfolio
 
 An existing member opens a saved record, ballot, or public participation link. With a valid session, open the permitted destination. If sign-in is needed, a customer or supplier chooses **Continue with Platfolio**. Carry the original destination through the provider and use the account linked to the Platfolio identity. When a person becomes a Platfolio user, provision the linked account through the identity integration. If they already have a separate Fractal Synapse account, verify control before linking the two identities. **Done when** an eligible member reaches the target without registering a second account or repeating navigation.
+
+To end the session, choose **Sign out** from the workspace. To resume a saved private link later, use the configured bundled or broker sign-in. An expired continuation offers a fresh sign-in, and a protected link is available after return only if the current account has access. [Sign-in and return states](design-index.md#sign-in)
 
 ### Start an investor conversation
 
@@ -177,6 +202,10 @@ A candidate uses a separate employee recruiting page to make contact and upload 
 ### Check your account or chamber
 
 Use **Account** for sign-in methods and your own membership states. Each active customer, supplier, employee, or investor membership shows your capacity and links directly to its chamber when authorized. **Governance → Chambers** is the alternate entry. The chamber shows activity open for participation and recent decisions within your access. Open the exact proposal to contribute or the exact ballot to see your eligibility and voting rule. Show a roster when authorized. Where notices are enabled, keep each notice linked to the exact record that prompted it. **Done when** the participant can identify their role, open the relevant record, and see whether they can act.
+
+### Manage notices and resume work
+
+Open **Notices** from the signed-in header. Filter to unread notices, open the linked proposal, ballot, decision, or other available record, or mark the notice read from the list. Use **Account** to select the topics to receive. Work Home summarizes the actions that apply to the signed-in participant, including pending admission, a candidate to review, a ballot, or a readable receipt. The application checks access again when opening a notice target. [Notice states](design-index.md#notices) · [Work Home states](design-index.md#workspace)
 
 ## 2. Find, read, and cite official knowledge
 
@@ -256,7 +285,7 @@ On the Riverbend ballot, read the pinned candidate and its changes in the first 
 
 After close, the governance operator reviews frozen inputs and any permitted tally, then confirms finalization. Teamseed records one decision under the pinned policy. An adopted edition takes effect at the time in the decision. A rejected candidate or a ballot that missed quorum leaves the prior edition in force. A member reaches the decision from the ballot, decision notice, or linked document. If an authorized operator cancels a scheduled or open ballot, record the reason and return the proposal to deliberation. Voters keep access to their private receipts. **Done when** an authorized reader can explain the outcome and identify the governing edition as of the time they are reading it. [Member states and decision mockups](mockups/README.md#member-experience-and-decisions)
 
-On a demo installation, finalizing a sandbox ballot records a simulated outcome and preserves the edition in force. Binding adoption requires a completed founding installation. The governance operator prepares and finalizes the ballot. Casting a vote requires an eligible membership or authorized representation at opening. [Sandbox and binding walkthrough](governance-workflow-review.md#current-behavior)
+On a demo installation, finalizing a sandbox ballot records a simulated outcome and preserves the edition in force. Binding adoption requires a completed founding installation. The governance operator prepares and finalizes the ballot. Casting a vote requires an eligible membership or authorized representation at opening. [Sandbox and binding walkthrough](governance-workflow-review.md#run-a-proposal-through-voting)
 
 In the reusable cooperative reader, open **Decisions** to return to the list or copy the saved decision citation. The outcome panel links to the exact edition, ballot, pinned policy, and proposal comparison. The chamber panel names the chambers as recorded at opening. A reader entitled to the results can expand **See vote totals** and close it without losing their place. [Decision reference](design-index.md#decision)
 
@@ -272,6 +301,10 @@ In the supplier onboarding example, the decision adopts v4 on December 15. **Pre
 
 A publisher copies the public link from the receipt or published record. A visitor can use an exact edition permalink while that edition is public. Correct official text through a document revision and the applicable decision. To withdraw a public edition, select its publication record, review the exact edition and affected public addresses, then record a reason. Update public reads, search, related links, and new public exports together. If the current edition is withdrawn, its exact link and the book’s current address are unavailable. Earlier editions with independent public authorization remain reachable by exact permalink. The official decision and version in force remain available to authorized readers. **Done when** the public links and signed-in records reflect their respective states. [Withdrawal mockups](mockups/README.md#withdraw-a-public-edition)
 
+### Export current approved knowledge
+
+Start in **Knowledge** or from an authorized document. Choose the whole available scope or a selection of documents. Review the exact edition manifest and cutoff before downloading or copying a link. Use the workspace Markdown snapshot to keep a fixed record of what was exported. Use **Current edition** XML to give an authorized consumer a stable link for that selection, with access to exact retained snapshots. A public reader uses the public XML shelf selection and its own publication eligibility. TeamSeed’s public Markdown preview and download are also available through their locked HTTP endpoints. [Export scope and states](design-index.md#knowledge-export) · [Public export surface](design-index.md#public-record)
+
 ### Open a retained Markdown export
 
 Open the saved export link from its receipt. All approved editions in force that the caller can export are selected by default. Review the snapshot time and included editions, then choose **Download Markdown**. An effective strategy can start the same flow with that strategy selected. A download retry uses the same reviewed snapshot. If the reader’s access changes, create a fresh snapshot under their current permissions. Authorized API clients and MCP agents use the same snapshot rules. The public library uses current public editions at its cutoff. **Done when** the reader can download the complete authorized snapshot and identify the edition behind each commitment. [Export mockups](mockups/README.md#export-approved-knowledge) · [Workspace export contract](mcp.yaml#L61)
@@ -283,6 +316,8 @@ A participant with export authority opens **Export → Current edition**, review
 A backup operator opens **Historical knowledge** or queues a backup through the privileged API. Review its state, cutoff, and checksum. Copy the same stable link to retrieve the latest completed backup later. A failed attempt leaves the last completed backup available. A template operator reviews the exact reusable bylaws, linked chambers, and voting rules, checks the substitutions, and explicitly publishes a sanitized revision if it should be anonymously readable.
 
 A verified founder on a fresh installation chooses **Start from template** or **Restore Historical knowledge** after claim. Load an XML file and review the identified graph and checksum. Template import opens editable founding inputs and follows the regular human approval workflow. Historical restore binds the verified destination account to an approved administrative identity, records the recovery or test copy mode, and returns a receipt with the source snapshot and destination status. Invalid or stale input leaves setup intact. Return to an open staged review after re-authentication or reopen the recorded receipt after an interrupted confirmation.
+
+Historical restore carries forward the cooperative record graph and retained export files. Existing identity links and pending invitations are retained as detached history. The selected administrator signs in with the verified destination account. **Recovery** reopens the cooperative on the destination. **Test copy** records an independent rehearsal. Both pause outbound delivery and integrations upon restore. Review destination settings before resuming them in a recovery installation. The receipt and exact export checksums provide evidence of what was restored. [Historical restore rehearsal](local-development.md#recover-a-workspace-from-historical-knowledge-xml)
 
 Visitors of either public reader select shelves or open an explicitly released template. **Copy XML link** gives them a stable unauthenticated address on that reader's origin. A withdrawn source drops out of the current XML, and an earlier snapshot that exposes it becomes unavailable. On a temporary upstream failure, the website keeps shelf selection and offers retry.
 
@@ -302,7 +337,9 @@ Open **Progress** for recent reports, **Measures** for strategy targets and obse
 
 A strategy owner opens **Measures** from the strategy and sees the current targets and recent observations. Use an observation with its original target as evidence in a strategy revision. Put any proposed target changes in the candidate so reviewers see them before deliberation. The new target appears when the adopted strategy takes effect. **Done when** the next proposal cites the evidence and the measure can show its current target alongside the targets that applied to earlier observations.
 
-### Link projects and report their progress · Proposed
+<a id="link-projects-and-report-their-progress--proposed"></a>
+
+### Link projects and report their progress
 
 A member opens **Projects** from Progress Overview or Measures. Search by name or filter by state, with Active as the default. Clear the filters if a search returns no results. The project profile displays the formatted overview when available, links to the external tracker, and shows the authorized strategies and recent project reports. From a strategy, **Progress → Projects** shows the current links and what each project contributes. **Done when** the member can read the saved overview, reach the tracker, or follow a report to the exact strategy edition it cites.
 
@@ -338,7 +375,15 @@ Use **Authority** when granting Teamseed work permissions. Select the participan
 
 ### Link, recover, or revoke access
 
-A participant opens **Account** to see sign-in methods and memberships. Linking a second account proves control as required and returns to the same participant. Before unlinking, verify that an independent sign-in method will remain usable. If people lose their only sign-in or have separate participant records, guide them to recovery. The proposed administrative recovery review checks control of both identities and traces memberships, representations, grants, ballots, and document ownership before a resolution. **Done when** the appropriate identity is usable and permitted history is still traceable. [Identity linking and recovery mockups](mockups/README.md#identity-linking-and-recovery)
+A participant opens **Account** to see sign-in methods and memberships. Linking a second account proves control as required and returns to the same participant. Before unlinking, verify that an independent sign-in method will remain usable. A forgotten local credential goes through Keycloak recovery. When linking encounters two separate participant records, TeamSeed opens a recovery case and lets each account prove control of its recorded provider.
+
+An identity administrator opens **Administration → Identity connections → Recovery cases**. Collect fresh proof for both accounts and review membership and representation, ballot eligibility and receipts, authority and agent grants, and document ownership. Record a reason and choose **Keep accounts separate** or **Refer to source**. The outcome preserves the two participant records and their attributable history. [Recovery mockups](mockups/README.md#identity-linking-and-recovery) · [Recovery review](design-index.md#admin-identity-recovery)
+
+### Record admission and eligibility evidence
+
+A membership administrator can create or find the organization record, record verified affiliation, and open the person or organization’s admission review. Apply the rule recorded for the pending holding. If it requires a decision, open the exact decision and record the admission evidence against the holding. A separate representation grant gives a person capacity to act for an organization. Review or end that grant independently of membership.
+
+For a connected admission system, configure the external holder mapping on the managed chamber and grant the reporter authority for that chamber. The authorized integration uses `recordChamberEligibility` through HTTP or the approved MCP command to record source evidence. The reported evidence remains distinct from the administrator’s admission or representation decision. [Chamber administration](design-index.md#admin-chamber) · [Membership review](design-index.md#admin-member) · [Reporting contract](../packages/access/specs/chamber-registry.yaml)
 
 ### Manage your cooperative sign-in details
 
@@ -369,6 +414,30 @@ Put open tasks, saved context, and appropriate direct links in Work home and any
 A sponsor creates a grant for the named agent, the required operations and records, and an expiry. Copy the brief into the connected client. The agent returns the relevant exact citation, candidate review link, or observation reference. The sponsor opens the saved candidate, checks the diff and provenance, and explicitly sends it for review. The reviewer opens that same candidate from a proposal notice or the review queue, then requests changes or opens deliberation. [Agent handoff mockups](mockups/README.md#round-17--agent-handoff)
 
 If the link names an earlier candidate, identify it and offer a separate link to the one currently under review. Apply record access after sign-in and on each open. If a write’s reply was interrupted, check the saved result before retrying the same intent with the original idempotency key. A grant that expires or is revoked ends future access under that grant. People with record access can still review saved work and verify its attribution. **Done when** the sponsor can verify who prepared the exact result, which records and versions it used, and who took the next governance action. [MCP catalog](mcp.yaml)
+
+## 9. Use HTTP and MCP
+
+TeamSeed’s HTTP gateway mounts the cooperative operations under `/api/v1`. The MCP gateway at `/mcp` uses the same operation registry and TeamSeed’s scopes and record rules. Public endpoints serve the authorized profile, artwork, published documents, and public exports. Workspace reads, writes, and MCP discovery require the appropriate participant or agent authority. [OpenAPI catalog](openapi.yaml) · [MCP catalog](mcp.yaml)
+
+| Workflow | Entry and result |
+| --- | --- |
+| Read published material from another site or client | Read `/api/v1/public/workspace` and `/api/v1/public/records`, then resolve a record by slug and, when needed, by exact edition. Use the public XML or Markdown endpoints to request the authorized publication set. The companion website uses the same visibility rules for hidden, withdrawn, and unavailable records. |
+| Read and cite private knowledge as an authorized client | Use document search, exact edition reads, and comparison. Follow the recorded edition, decision, observation, update, project, or export resource when the MCP catalog provides one. The browser link on the result leads to the same authorized record. |
+| Submit scoped drafts for human review | An authorized agent can draft a document or edition, prepare or revise a proposal candidate, or submit a scoped founding suggestion. It can read permitted proposals, arguments, and decisions. The responsible person reviews the pinned result and performs the next approval action. |
+| Export authorized files from a client | Request a retained Markdown snapshot or a current-edition XML link. Use the returned scope and cutoff to select the right file. MCP resources expose authorized metadata or exact records, and downloadable files are retrieved through their HTTP routes. |
+| Report observations, updates, or eligibility | A scoped integration can register a measure, post dated observations or report progress, or report evidence for its assigned admission source. Review the saved provenance, target or eligibility context, and returned record before retrying an uncertain write. |
+| Complete a human handoff | Open the approved UI route to cast a vote, handle an approval or moderation action, publish, or restore a workspace. The HTTP catalog marks restricted bindings, and the MCP catalog defines the tools and resources agents can actually use. |
+
+## 10. Operate a cooperative installation
+
+| Workflow | Entry and result |
+| --- | --- |
+| Build and start TeamSeed | Install the reviewed dependencies and build the `cooperative` profile. Start the Compose services. `trsd serve` applies the selected TreeSeed core migrations and TeamSeed governance migrations, provisions the installation baseline, and opens readiness after the assembled app is ready. Fresh installations use the current reviewed migration history. |
+| Claim or restore a fresh workspace | Obtain the one-use setup credential from the TeamSeed CLI, complete bundled identity verification, then follow founding, template import, or historical restore. The first usable workspace is confirmed by the saved receipt and authorized sign-in. |
+| Configure hosting and integrations | Map the origin, database, artifact volume, Keycloak realm, and approved broker and reader settings. Use the built-in reader until the optional external reader is configured. Rehearse HTTPS sign-in and a return to an authorized task before operating the instance. |
+| Rehearse a release | Use the single-stack audits for fresh founding, the local broker or hosted ingress, binding adoption, publication and withdrawal, XML recovery and test-copy, and retained citations. The TeamSeed tag publishes an image that CI pulls and verifies by digest. Hosting uses that separate image and configuration handoff. |
+
+[Local development and audit commands](local-development.md) · [Hosting inputs](platfolio.md) · [Release and verification record](page-ownership-audit.md#cooperative-catalog-and-storage-verification)
 
 ## Interaction targets
 
@@ -418,6 +487,8 @@ Use the same sample strategy and review rubric for each walkthrough. Reset the r
 | Agent reads and drafts using MCP | Ask for the effective strategy, prepare v4, then open the human review link. Try the same read outside its scope. | The citation matches the UI version, the draft is attributable, and access checks match the interface. |
 
 ## Decisions from the workflow review
+
+These notes record the original review questions. Use the locked catalogs and current workflow sections above to determine the released behavior.
 
 - Confirm Platfolio provisioning and relationship matching, activity totals and level thresholds, revocation, and authorization for organizational representatives. Define how the internal employee system supplies account and membership status. Review the proposed investor route, download, and inquiry handling.
 - Confirm which documents and strategies need member ratification, who can open and finalize ballots, how classes and capital interests count, how dual memberships affect eligibility, how quorum works, and which results may be disclosed.

@@ -6,10 +6,9 @@ import type { Pool, PoolClient } from 'pg';
 import { scopedCapability } from '../../access/src/authority.ts';
 import type { Principal } from '../../access/src/principal.ts';
 import { sitePath } from '../../ui/src/site/routes.ts';
-import { conflict, membershipPage, requireReason, type Executor, type PageInput } from '../../access/src/membership/records.ts';
+import { conflict, membershipPageErrors, requireReason, type Executor, type PageInput } from '../../access/src/membership/records.ts';
 import { commitIntent, type Json } from '../../runtime/src/idempotency.ts';
 import { ExpiredRecord, OperationProblem, unavailableRecord, type PublicationReviewReason } from '../../runtime/src/problem.ts';
-import { inTransaction } from '@fractalsynapse/treeseed/postgres';
 import { appendWorkEvent } from '../../runtime/src/work-events.ts';
 import { visualReferenceTime } from '../../runtime/src/visual-reference-time.ts';
 import { type ExpiredPublicationPreview, type PreviewSourceDetails, type ProjectionInput, type PublicationCandidate, type PublicationListEntry,
@@ -66,19 +65,21 @@ async function savedPreview(releases: ReleaseService, db: Executor, actor: Princ
 }
 
 async function resolvePreview(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions' | 'workspaces'>, releases: ReleaseService, db: Executor, actor: Principal, id: string, at?: Date) {
-  const row = await savedPreview(releases, db, actor, id);
-  const now = await transactionTime(releases, db, at);
+  allowPublisher(actor, 'publication:manage');
+  const row = await releases.readReviewState<SavedPublicationPreview>(db, scope(actor), id, at ?? visualReferenceTime());
+  if (!row) throw unavailableRecord();
+  const { now } = row;
   const { sourceDetails, projection } = await renderPublicationSource(publishing, db, actor, { slug: row.preview.edition.slug, source: row.preview.source }, now, true);
-  return { ...row, sourceDetails, adopted: projection.source.kind === 'decision' ? projection.targets[0] : undefined, expired: row.expires_at <= now };
+  return { ...row, sourceDetails, adopted: projection.source.kind === 'decision' ? projection.targets[0] : undefined };
 }
 
 async function publishedFromPreview(publishing: Pick<PublishingDataAccess, 'reader'>, releases: ReleaseService, db: Executor, workspace: string, previewId: string) {
-  const row = await releases.findReleaseFromReview<ProjectionInput>(db, workspace, previewId);
-  return row && !row.withdrawn_at ? projectRecord(await readPublicSnapshot(publishing, db, workspace), row) : null;
+  const release = await releases.reviewRelease<ProjectionInput>(db, workspace, previewId);
+  return release.state === 'published' ? projectRecord(await readPublicSnapshot(publishing, db, workspace), release.row) : null;
 }
 
 async function projectPreview(publishing: Pick<PublishingDataAccess, 'reader'>, releases: ReleaseService, db: Executor, workspace: string, { preview, sourceDetails, adopted }: Awaited<ReturnType<typeof resolvePreview>>): Promise<PublicationPreview> {
-  const row = await releases.findReleaseFromReview<ProjectionInput>(db, workspace, preview.id);
+  const { row } = await releases.reviewRelease<ProjectionInput>(db, workspace, preview.id);
   const snapshot = await readPublicSnapshot(publishing, db, workspace);
   const publication = row && !row.withdrawn_at && snapshot.eligible.some(({ id }) => id === row.id) ? projectRecord(snapshot, row) : null;
   const publicSeriesState = publication ? (snapshot.current.get(publication.edition.slug)?.id === publication.id ? 'current' as const : 'earlier' as const) : undefined;
@@ -170,17 +171,13 @@ export function publishEdition(publishing: Pick<PublishingDataAccess, 'commitInt
 
 export function listPublications(publishing: Pick<PublishingDataAccess, 'reader' | 'releases'>, pool: Pool, actor: Principal, input: PageInput, releases = publishing.releases) {
   allowPublisher(actor, 'publication:manage');
-  return inTransaction(pool, async (db) => {
-    await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
-    return membershipPage<PublicationListEntry>(db, actor, input, ['publications'], async (after, limit) => {
-      const rows = await releases.listReleases<ProjectionInput>(db, actor.workspaceId, { after: after ?? undefined, limit });
-      const snapshot = await readPublicSnapshot(publishing, db, actor.workspaceId);
-      return rows.map((row) => ({
-        ...projectRecord(snapshot, row),
-        publicSeriesState: row.withdrawn_at ? 'withdrawn' : snapshot.current.get(row.payload.edition.slug)?.id === row.id ? 'current' : 'earlier',
-        withdrawnAt: row.withdrawn_at?.toISOString() ?? null,
-      }));
-    });
+  return releases.pageReleaseHistory<ProjectionInput, PublicationListEntry>(pool, scope(actor), input, membershipPageErrors, async (db, rows) => {
+    const snapshot = await readPublicSnapshot(publishing, db, actor.workspaceId);
+    return rows.map(row => ({
+      ...projectRecord(snapshot, row),
+      publicSeriesState: row.withdrawn_at ? 'withdrawn' : snapshot.current.get(row.payload.edition.slug)?.id === row.id ? 'current' : 'earlier',
+      withdrawnAt: row.withdrawn_at?.toISOString() ?? null,
+    }));
   });
 }
 

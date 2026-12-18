@@ -1,0 +1,8 @@
+---
+import EditionChanges from './EditionChanges.astro';
+
+const { data } = Astro.props;
+---
+<EditionChanges {...data}>
+  <slot name="controls" slot="controls" />
+</EditionChanges>

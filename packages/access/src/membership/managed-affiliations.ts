@@ -24,7 +24,7 @@ export async function recordManagedAffiliation(transaction: PoolClient, organiza
   [organization, participantId, evidence, verifier, at]);
 }
 
-export function recordOrganizationAffiliation(publishing: Pick<PublishingDataAccess, 'commitIntent'>, pool: Pool, actor: Principal, organizationId: string,
+export function recordOrganizationAffiliation(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection'>, pool: Pool, actor: Principal, organizationId: string,
   input: { email: string; evidenceReference: string }, key: string, at = new Date()) {
   const email = input.email.trim().toLowerCase();
   const evidenceReference = requireReason(input.evidenceReference);
@@ -39,8 +39,8 @@ export function recordOrganizationAffiliation(publishing: Pick<PublishingDataAcc
     async execute(transaction) {
       await lockChamberRegistry(transaction, actor.workspaceId);
       const { rows } = await transaction.query<{ participant_id: string; display_name: string | null }>(`SELECT i.participant_id, p.display_name
-        FROM bundled_verified_addresses address JOIN participant_identities i ON i.id = address.identity_id
-        LEFT JOIN workspace_participants p ON p.id = i.participant_id AND p.workspace_id = address.workspace_id
+        FROM ${publishing.readProjection('verifiedIdentityAddress')} address JOIN ${publishing.readProjection('linkedIdentity')} i ON i.id = address.identity_id
+        LEFT JOIN ${publishing.readProjection('participantDirectory')} p ON p.id = i.participant_id AND p.workspace_id = address.workspace_id
         WHERE address.workspace_id = $1 AND address.email = $2 AND address.verified_at <= $3 AND i.revoked_at IS NULL
           AND i.provider = 'teamseed' LIMIT 2`, [actor.workspaceId, email, at]);
       if (rows.length !== 1) throw unavailableRecord();

@@ -1,4 +1,5 @@
 import type { Context } from 'cordis';
+import { sharedCooperativePages } from '../../ui/src/site/shared-pages.ts';
 import { workspaceEntry } from '../../ui/src/site/workspace-entry.ts';
 import { apiEndpoint } from '../../ui/src/site/api-client.ts';
 import { mcpPath } from './product-catalog.ts';
@@ -26,10 +27,10 @@ export function teamSeedPageContext(ctx: Context, config: LocalConfig) {
     const showProvider = path === sitePath('sign-in') || path === sitePath('account-recovery');
     const publicProfile = await readPublicProfile(ctx.publishingDataAccess, ctx.teamseedPool, config);
     const wordmark = publicProfile.branding?.wordmarkPath;
-    const treatment = wordmark ? await ctx.teamseedPool.query<{ brightness: number; contrast: number }>(
-      "SELECT brightness, contrast FROM organization_brand_assets WHERE workspace_id = $1 AND asset = 'wordmark' AND digest = $2 AND brightness IS NOT NULL AND contrast IS NOT NULL",
-      [ctx.teamseedInstallation.workspaceId, wordmark.split('/').at(-1)]) : undefined;
-    const locals: WebLocals = { mcpEndpoint, publicProfile, retainedWorkspaceLayout, wordmarkTreatment: treatment?.rows[0] };
+    const digest = wordmark?.split('/').at(-1);
+    const treatment = digest ? await ctx.publishingDataAccess.workspaces.brandAssets.treatment(
+      ctx.teamseedPool, ctx.teamseedInstallation.workspaceId, 'wordmark', digest) : undefined;
+    const locals: WebLocals = { mcpEndpoint, publicProfile, retainedWorkspaceLayout, wordmarkTreatment: treatment };
     if (showProvider || (!retainedWorkspaceLayout && path === sitePath('membership-request'))) {
       locals.platfolioSignIn = await brokerAvailable(ctx.publishingDataAccess, ctx.teamseedPool, config, 'platfolio').catch(() => false);
     }
@@ -37,10 +38,11 @@ export function teamSeedPageContext(ctx: Context, config: LocalConfig) {
       locals.teamseedPasswordReset = passwordReset.href;
       locals.signInBrokerLabels = signInBrokerLabels;
     }
+    const sharedPages = sharedCooperativePages(locals);
     if (path === sitePath('workspace') || path.startsWith(sitePath('workspace') + '/')) {
       const entry = await workspaceEntry(request, url);
-      return { ...locals, workspaceAccount: entry.account, sessionPath: apiEndpoint('getSession') };
+      return { ...locals, sharedPages, workspaceAccount: entry.account, sessionPath: apiEndpoint('getSession') };
     }
-    return locals;
+    return { ...locals, sharedPages };
   };
 }

@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import { readFileSync } from 'node:fs';
 import type { Pool } from 'pg';
 import { inTransaction } from '@fractalsynapse/treeseed/postgres';
@@ -26,17 +26,14 @@ export function verifiedSubject(provider: IdentityProvider, claims: IdentityProo
   return matches && claims.email_verified === true && typeof claims.sub === 'string' && claims.sub ? claims.sub : null;
 }
 
-export async function linkLocalSubject(pool: Pool, provider: IdentityProvider, issuer: string, claims: IdentityProof, useLegacyAccounts: boolean) {
+export async function linkLocalSubject(service: PublishingDataAccess['identities'], pool: Pool, provider: IdentityProvider, issuer: string, claims: IdentityProof, useLegacyAccounts: boolean) {
   const subject = verifiedSubject(provider, claims);
   if (!subject) return null;
   const account = useLegacyAccounts ? Object.values(localAccounts).find((item) => item.provider === provider && item.email === claims.email) : undefined;
   return inTransaction(pool, async (transaction) => {
-    if (account) await transaction.query(`INSERT INTO participant_identities (id, participant_id, provider, issuer, subject)
-      VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING`, [`identity_${randomUUID()}`, account.username, provider, issuer, subject]);
-    const { rows: [link] } = await transaction.query<{ id: string; participantId: string }>(`
-      SELECT id, participant_id AS "participantId" FROM participant_identities
-      WHERE issuer = $1 AND subject = $2 AND provider = $3 AND revoked_at IS NULL AND NOT restore_detached`, [issuer, subject, provider]);
-    return link ?? null;
+    const proof = { provider, issuer, subject };
+    if (account) await service.insert(transaction, { ...proof, participantId: account.username }, 'fixture');
+    return await service.find(transaction, proof) ?? null;
   });
 }
 

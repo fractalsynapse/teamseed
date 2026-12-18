@@ -20,7 +20,7 @@ export function requireOrganizationAuthority(actor: Principal, workspaceId: stri
 export async function readOrganizationSettings(publishing: Pick<PublishingDataAccess, 'workspaces'>, db: Executor, config: LocalConfig, actor: Principal) {
   const workspace = await requireInstallationWorkspace(publishing, db);
   requireOrganizationAuthority(actor, workspace.id);
-  return projectOrganization(workspace, config, await readPresentation(db, workspace.id, config));
+  return projectOrganization(workspace, config, await readPresentation(publishing, db, workspace.id, config));
 }
 
 export function saveOrganizationSettings(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'workspaces'>, pool: Pool, config: LocalConfig, actor: Principal, input: OrganizationSettingsInput, key: string) {
@@ -34,17 +34,13 @@ export function saveOrganizationSettings(publishing: Pick<PublishingDataAccess, 
       requireOrganizationAuthority(actor, (await requireInstallationWorkspace(publishing, transaction)).id);
     },
     async execute(transaction) {
-      if (!name) {
-        throw new OperationProblem(422, 'invalid_input', 'Enter one line for the organization name.');
-      }
-      if (publicReaderMode === 'external' && !config.externalReaderOrigin) {
-        throw new OperationProblem(422, 'invalid_input', 'Configure a distinct external reader origin before selecting it.');
-      }
-      const saved = await publishing.workspaces.updateWorkspace(transaction, actor.workspaceId, name, publicReaderMode, expectedRevision);
-      if (!saved) throw new OperationProblem(409, 'version_conflict', 'Organization settings changed. Review the current settings and try again.');
+      const saved = await publishing.workspaces.saveWorkspaceSettings(transaction, actor.workspaceId, input, config.externalReaderOrigin, {
+        invalid: message => new OperationProblem(422, 'invalid_input', message),
+        conflict: () => new OperationProblem(409, 'version_conflict', 'Organization settings changed. Review the current settings and try again.'),
+      });
       await transaction.query(`INSERT INTO organization_settings_events (workspace_id, revision, actor_id, name, public_reader_mode)
         VALUES ($1, $2, $3, $4, $5)`, [saved.id, saved.revision, actor.id, saved.name, saved.public_reader_mode]);
-      return projectOrganization(saved, config, await readPresentation(transaction, saved.id, config));
+      return projectOrganization(saved, config, await readPresentation(publishing, transaction, saved.id, config));
     },
   });
 }

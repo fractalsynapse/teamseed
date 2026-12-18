@@ -40,12 +40,12 @@ test('search only returns visible editions and cannot replay a cursor under diff
 test('team visibility applies before pagination and denied detail does not expose a team', { skip }, async () => {
   const pool = await createTestPool();
   try {
-    assert.deepEqual((await pageTeams(pool, supplier, { limit: 1 })).items.map(({ id }) => id), ['team_supplier_operations']);
+    assert.deepEqual((await pageTeams(publishing, pool, supplier, { limit: 1 })).items.map(({ id }) => id), ['team_supplier_operations']);
     assert.throws(() => getTeam(supplier, 'team_operations'), { status: 404 });
-    const page = await pageTeams(pool, employee, { limit: 1 });
+    const page = await pageTeams(publishing, pool, employee, { limit: 1 });
     assert.ok(page.nextCursor);
-    await assert.rejects(pageTeams(pool, supplier, { limit: 1, cursor: page.nextCursor }), { status: 400 });
-    assert.deepEqual((await pageTeams(pool, employee, { limit: 1, cursor: page.nextCursor })).items.map(({ id }) => id), ['team_supplier_operations']);
+    await assert.rejects(pageTeams(publishing, pool, supplier, { limit: 1, cursor: page.nextCursor }), { status: 400 });
+    assert.deepEqual((await pageTeams(publishing, pool, employee, { limit: 1, cursor: page.nextCursor })).items.map(({ id }) => id), ['team_supplier_operations']);
   } finally {
     await pool.end();
   }

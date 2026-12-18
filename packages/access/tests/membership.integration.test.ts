@@ -54,8 +54,8 @@ test('investor invitations are hidden from other participants and reject expiry 
     const now = new Date();
     const email = 'customer-delegate@example.invalid';
     const old = await createInvitation(publishing, pool, operator, { email, class: 'investor' }, randomUUID(), new Date(now.getTime() - 9 * 86400_000));
-    await assert.rejects(getInvitation(pool, operator, old.id, now), { status: 404 });
-    assert.equal((await getInvitation(pool, customer, old.id, now)).state, 'expired');
+    await assert.rejects(getInvitation(publishing, pool, operator, old.id, now), { status: 404 });
+    assert.equal((await getInvitation(publishing, pool, customer, old.id, now)).state, 'expired');
     await assert.rejects(acceptInvitation(publishing, pool, customer, old.id, { expectedRevision: old.revision }, randomUUID(), now), { status: 409 });
     const issue = await createInvitation(publishing, pool, operator, { email, class: 'investor' }, randomUUID(), now);
     const duplicate = await createInvitation(publishing, pool, operator, { email, class: 'investor' }, randomUUID(), now);
@@ -80,8 +80,8 @@ test('organization membership is reported separately from verified representatio
     assert.equal(holder.holderDisplayName, 'Northline Systems');
     const { items: [person] } = await listRepresentations(pool, operator, { membershipId: holder.id });
     assert.equal(person.participantId, 'supplier-delegate');
-    assert.deepEqual((await listRepresentativeOptions(pool, operator, holder.id, {})).items, []);
-    await assert.rejects(listRepresentativeOptions(pool, operator, holder.id, { participantId: person.participantId }), { status: 404 });
+    assert.deepEqual((await listRepresentativeOptions(publishing, pool, operator, holder.id, {})).items, []);
+    await assert.rejects(listRepresentativeOptions(publishing, pool, operator, holder.id, { participantId: person.participantId }), { status: 404 });
     assert.equal((await accountMemberships(pool, customer)).some((item) => item.id === holder.id), false);
     await assert.rejects(createRepresentation(publishing, pool, operator, {
       membershipId: holder.id, participantId: customer.id, reason: 'An unrelated person cannot represent this organization.',
@@ -163,15 +163,15 @@ test('representative options require a visible person and verification from the 
     const organization = 'org_fixture_supplier';
     await transaction.query(`INSERT INTO verified_organization_roles (organization_id, participant_id, evidence_ref, verified_at, verified_source)
       VALUES ($1,$2,'proof_fixture',now(),'investor_admission')`, [organization, id]);
-    await assert.rejects(listRepresentativeOptions(transaction, operator, membership, { participantId: id }), { status: 404 });
+    await assert.rejects(listRepresentativeOptions(publishing, transaction, operator, membership, { participantId: id }), { status: 404 });
     await transaction.query(`UPDATE verified_organization_roles SET verified_source = 'platfolio'
       WHERE organization_id = $1 AND participant_id = $2`, [organization, id]);
-    assert.deepEqual(await listRepresentativeOptions(transaction, operator, membership, { q: ' morgan ' }),
+    assert.deepEqual(await listRepresentativeOptions(publishing, transaction, operator, membership, { q: ' morgan ' }),
       { items: [{ id, displayName: 'Morgan Author' }], nextCursor: null });
     await transaction.query(`UPDATE verified_organization_roles SET verified_source = NULL
       WHERE organization_id = $1 AND participant_id = $2`, [organization, id]);
-    await assert.rejects(listRepresentativeOptions(transaction, operator, membership, { participantId: id }), { status: 503 });
-    await assert.rejects(listRepresentativeOptions(transaction, operator, membership, { participantId: 'unknown-person' }), { status: 404 });
+    await assert.rejects(listRepresentativeOptions(publishing, transaction, operator, membership, { participantId: id }), { status: 503 });
+    await assert.rejects(listRepresentativeOptions(publishing, transaction, operator, membership, { participantId: 'unknown-person' }), { status: 404 });
   } finally {
     await transaction.query('ROLLBACK');
     transaction.release();

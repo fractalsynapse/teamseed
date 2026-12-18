@@ -6,7 +6,8 @@ import { scopedCapability } from '../../access/src/authority.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 import { sitePath } from '../../ui/src/site/routes.ts';
 import { readBooks, type Book, type BookSnapshot, type DocumentType, type Edition } from './books.ts';
-import { listCursor, type PagePosition } from './cursors.ts';
+import type { PagePosition } from './cursors.ts';
+import { membershipPageErrors } from '../../access/src/membership/records.ts';
 import { authoredParent, projectBook, projectEditionSummary } from './projection.ts';
 
 export type BookQuery = { q?: string; types?: DocumentType[]; edition?: 'effective' | 'draft' | 'historical' | 'any';
@@ -56,20 +57,19 @@ function* selectBooks(snapshot: BookSnapshot, principal: Principal, query: BookQ
   }
 }
 
-export async function pageResults<T extends PagePosition>(pool: Pool, principal: Principal, query: BookQuery, books: T[], scopeName: string) {
-  const { rows: [workspace] } = await pool.query<{ signing_key: string }>('SELECT signing_key FROM library_cursor_keys WHERE workspace_id = $1', [principal.workspaceId]);
-  if (!workspace) throw new OperationProblem(503, 'unavailable', 'The library is unavailable.');
+export async function pageResults<T extends PagePosition>(publishing: Pick<PublishingDataAccess, 'workspaces'>, pool: Pool, principal: Principal, query: BookQuery, books: T[], scopeName: string) {
   const limit = query.limit ?? 30;
   const scope = JSON.stringify([
     principal.id, principal.kind, principal.workspaceId, [...principal.teamIds].sort(), query.q ?? null, [...(query.types ?? [])].sort(),
     query.edition ?? 'effective', query.teamId ?? null, query.objectiveId ?? null, query.goalId ?? null, limit, scopeName, principal.grants ?? null,
   ]);
-  const cursor = listCursor(workspace.signing_key, scope);
+  const cursor = await publishing.workspaces.workspaceCursor<PagePosition>(pool, principal.workspaceId, scope,
+    { ...membershipPageErrors, unavailable: () => new OperationProblem(503, 'unavailable', 'The library is unavailable.') });
   const after = query.cursor ? cursor.decode(query.cursor) : undefined;
   return keysetPage(books, { position: ({ id, title }) => ({ id, title }), compare: titlePositionOrder, limit, after, encode: cursor.encode });
 }
 
-export async function pageBooks(publishing: Pick<PublishingDataAccess, 'versions'>, pool: Pool, principal: Principal, query: BookQuery, now: Date) {
+export async function pageBooks(publishing: Pick<PublishingDataAccess, 'versions' | 'workspaces'>, pool: Pool, principal: Principal, query: BookQuery, now: Date) {
   const snapshot = await readBooks(publishing, pool, principal, now);
   const current = !query.edition || query.edition === 'effective';
   const books = Array.from(selectBooks(snapshot, principal, query), ({ book, selected }) => {
@@ -78,7 +78,7 @@ export async function pageBooks(publishing: Pick<PublishingDataAccess, 'versions
     return { ...projection, listedEdition: { versionId: selected.id, number, status },
       path: current ? projection.path : sitePath('document-version', { documentId: book.id, versionId: selected.id }) };
   });
-  return { ...await pageResults(pool, principal, query, books, 'title-id'), total: books.length };
+  return { ...await pageResults(publishing, pool, principal, query, books, 'title-id'), total: books.length };
 }
 
 export function matchingBookHits(snapshot: BookSnapshot, principal: Principal, query: BookQuery) {

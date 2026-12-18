@@ -31,7 +31,11 @@ export async function loadEditionReplacement(request: Request, edition: Pick<Boo
   }
 }
 
-export async function loadEdition(request: Request, documentId: string, versionId?: string) {
+export async function loadEdition(request: Request, documentId: string, versionId?: string): Promise<{
+  signIn?: string; unavailable?: boolean; type?: string; visibility?: Detail['document']['visibility'];
+  edition?: BookEdition & { draftProposalHandoff?: import('../../../knowledge/src/draft-handoff.ts').DraftProposalHandoff };
+  current?: BookEdition | null;
+}> {
   const exact = Boolean(versionId);
   const response = await fetchOperation(request, exact ? 'getDocumentVersion' : 'getDocument', {
     documentId, ...(versionId ? { versionId } : {}),

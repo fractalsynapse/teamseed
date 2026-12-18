@@ -3,8 +3,8 @@ interfaces:
   appendWorkEvent:
     input: Owning workspace, stable target and optional version, actor, sponsor, operation result, optional notice and explicit audience.
     effect: Append the event in the same PostgreSQL transaction as the source record and idempotent receipt.
-  projectPendingNotices:
-    effect: Publish one bounded batch of notice events atomically. Concurrent workers skip rows already being projected.
+  workEventNoticeSource:
+    effect: Bind the cooperative event source to TreeSeed’s notice delivery service. It publishes a bounded batch atomically and skips rows locked by a concurrent worker.
     failure: A failed transaction rolls back visibility and leaves events available for a retry.
 privacy:
   - Events store exact references and outcome labels. Individual ballots and credential values are excluded.
