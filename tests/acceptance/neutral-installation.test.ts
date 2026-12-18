@@ -35,6 +35,17 @@ test('a provisioned neutral operator resumes settings after bundled SSO', { skip
     const page = await browser.newPage({ baseURL: origin.href });
     await page.goto('/work/admin/organization');
     await enterNeutralProvider(page);
+    const providerLogoPath = await page.locator('.teamseed-provider-name img.logo').getAttribute('src');
+    const providerIconPath = await page.locator('head link[rel="icon"]').getAttribute('href');
+    assert.ok(providerLogoPath);
+    assert.ok(providerIconPath);
+    const [providerLogo, providerIcon] = await Promise.all([providerLogoPath, providerIconPath].map(path =>
+      page.request.get(new URL(path, page.url()).href)));
+    assert.equal(providerLogo.status(), 200);
+    assert.equal(providerIcon.status(), 200);
+    const suppliedLogo = await readFile(new URL('../../packages/ui/src/assets/teamseed-logo.png', import.meta.url));
+    assert.deepEqual(await providerLogo.body(), suppliedLogo);
+    assert.deepEqual(await providerIcon.body(), await readFile(new URL('../../config/keycloak/themes/teamseed/login/resources/img/favicon.ico', import.meta.url)));
     await completeNeutralSignIn(page, operator);
     await expect(page).toHaveURL(new URL('/work/admin/organization', origin).href);
     const favicon = page.locator('head link[rel="icon"][type="image/png"]');
@@ -43,8 +54,8 @@ test('a provisioned neutral operator resumes settings after bundled SSO', { skip
     const icon = await page.request.get(iconPath);
     assert.equal(icon.status(), 200);
     assert.match(icon.headers()['content-type'], /^image\/png(?:;|$)/);
-    const suppliedIcon = await readFile(new URL('../../packages/ui/src/assets/teamseed-logo.png', import.meta.url));
-    assert.deepEqual(await icon.body(), suppliedIcon);
+    assert.deepEqual(await icon.body(), suppliedLogo);
+    await expect(page.locator('header .cooperative-brand img.logo')).toHaveAttribute('src', iconPath);
     await expect(page.getByLabel('Cooperative name')).toHaveValue('Riverbend Cooperative');
     await expect(page.getByRole('radio', { name: /Use your website/ })).toBeDisabled();
     await page.getByLabel('Cooperative name').fill('Riverbend Food Cooperative');
@@ -57,6 +68,7 @@ test('a provisioned neutral operator resumes settings after bundled SSO', { skip
     await fresh.goto('/sign-in');
     await expect(fresh.getByRole('banner').getByText('Riverbend Food Cooperative')).toBeVisible();
     await expect(fresh.locator('head link[rel="icon"]')).toHaveAttribute('href', iconPath);
+    await expect(fresh.locator('header .cooperative-brand img.logo')).toHaveAttribute('src', iconPath);
     await fresh.goto('/record');
     await expect(fresh.locator('head link[rel="icon"]')).toHaveAttribute('href', iconPath);
     await expect.poll(async () => {

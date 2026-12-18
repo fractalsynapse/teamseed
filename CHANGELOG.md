@@ -19,6 +19,13 @@
 - Submit a first edition for review from the editor, link exact related books, and show named measure targets in readers and comparisons. Show ballot record presence during identity recovery and add the workspace Search shortcut.
 - Name document scopes in agent grants, show exact Team editions and eligible ballot capacity, and add permission-filtered Audit labels. Allow authors to link exact related books when replacing a candidate.
 
+## [0.1.5]
+
+### Changed
+
+- Use the supplied TeamSeed logo and default favicon in the application and bundled Keycloak theme. Keep saved cooperative branding in place.
+- Pin the published TreeSeed SDK `0.1.0-beta.21`.
+
 ## [0.1.4]
 
 ### Changed

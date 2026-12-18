@@ -1,6 +1,7 @@
 (async () => {
   const brand = document.querySelector<HTMLAnchorElement>('[data-cooperative-brand]');
   if (!brand) return;
+  const defaultLogo = brand.querySelector<HTMLImageElement>('img.logo');
   const origin = new URL(brand.href).origin;
   try {
     const response = await fetch(new URL('/api/v1/public/workspace', origin), { credentials: 'omit' });
@@ -24,8 +25,9 @@
       catch { return undefined; }
     };
     const [logo, mark] = await Promise.all([image(logoPath, 'logo'), image(wordmarkPath, 'wordmark')]);
+    const displayLogo = logo ?? (mark ? undefined : defaultLogo);
     brand.setAttribute('aria-label', name);
-    brand.replaceChildren(...(logo ? [logo] : []), mark ?? document.createTextNode(name));
+    brand.replaceChildren(...(displayLogo ? [displayLogo] : []), mark ?? document.createTextNode(name));
     if (icon) {
       const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]') ?? document.createElement('link');
       link.rel = 'icon';
@@ -34,6 +36,6 @@
       if (!link.isConnected) document.head.append(link);
     }
   } catch {
-    // Bundled sign-in remains usable with its realm name when Teamseed is unavailable.
+    // Keep the bundled brand when the application is unavailable.
   }
 })();

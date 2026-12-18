@@ -1,5 +1,6 @@
 ---
 import type { PublicWorkspaceProfile } from '../../../runtime/src/installation.ts';
+import teamseedLogo from '../assets/teamseed-logo.png';
 
 interface Props { href: string; size?: 'workspace' | 'masthead' }
 const { href, size = 'masthead' } = Astro.props;
@@ -7,9 +8,9 @@ const { publicProfile, wordmarkTreatment } = Astro.locals as {
   publicProfile?: PublicWorkspaceProfile; wordmarkTreatment?: { brightness: number; contrast: number };
 };
 const { branding, name = 'Teamseed', appOrigin } = publicProfile ?? {};
-const logo = branding?.logoPath && new URL(branding.logoPath, appOrigin).href;
 const filter = wordmarkTreatment && `brightness(${wordmarkTreatment.brightness}) contrast(${wordmarkTreatment.contrast})`;
 const wordmark = branding?.wordmarkPath && new URL(branding.wordmarkPath, appOrigin).href;
+const logo = branding?.logoPath ? new URL(branding.logoPath, appOrigin).href : wordmark ? undefined : teamseedLogo.src;
 ---
 <a class:list={['cooperative-brand', size]} href={href} aria-label={name}>
   {logo && <img class="logo" src={logo} alt="" />}
