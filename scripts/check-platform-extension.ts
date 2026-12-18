@@ -69,6 +69,26 @@ function tables(file: string) {
     .map(([, table]) => table.toLowerCase());
 }
 const sdkPath = dirname(fileURLToPath(import.meta.resolve('@fractalsynapse/treeseed/package.json'))) + sep;
+const cooperativePages = new Set([
+  'founding-setup', 'invitation', 'membership-request', 'governance', 'proposals', 'proposal', 'proposal-review',
+  'ballots', 'ballot', 'vote-receipt', 'decisions', 'decision', 'chambers', 'chamber', 'progress', 'measures', 'measure',
+  'strategy-progress', 'admin-chambers', 'admin-chamber', 'admin-memberships', 'admin-member', 'admin-membership-subject',
+  'admin-identity-recovery', 'admin-policies',
+]);
+const localPages = plan.routes.filter(({ entrypoint }) => !entrypoint.startsWith(sdkPath));
+const unexpectedPages = localPages.filter(({ id }) => !cooperativePages.has(id)).map(({ id }) => id);
+const missingPages = [...cooperativePages].filter(id => !localPages.some(route => route.id === id));
+if (unexpectedPages.length || missingPages.length || new Set(localPages.map(({ entrypoint }) => entrypoint)).size !== 25) {
+  throw new Error(`TeamSeed must contribute exactly its 25 cooperative Astro pages. Unexpected: ${unexpectedPages.join(', ') || 'none'}. Missing: ${missingPages.join(', ') || 'none'}.`);
+}
+const registeredPages = new Set(localPages.map(({ entrypoint }) => entrypoint));
+for (const entry of readdirSync(join(plan.root, 'packages'), { recursive: true, withFileTypes: true })) {
+  if (!entry.isFile() || !entry.name.endsWith('.astro')) continue;
+  const file = join(entry.parentPath, entry.name);
+  if (file.includes('/src/site/pages/') && !registeredPages.has(file)) {
+    throw new Error(`Unused or duplicate TeamSeed Astro page: ${file}.`);
+  }
+}
 const coreMigrations = plan.migrations.filter(({ filename }) => filename.startsWith(sdkPath));
 const extensionMigrations = plan.migrations.filter(({ filename }) => !filename.startsWith(sdkPath));
 const coreTables = new Set(coreMigrations.flatMap(({ filename }) => tables(filename)));

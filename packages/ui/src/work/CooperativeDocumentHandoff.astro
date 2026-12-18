@@ -1,0 +1,7 @@
+---
+import DraftHandoff from './DraftHandoff.astro';
+import { apiEndpoint } from '../site/api-client.ts';
+
+const { data } = Astro.props;
+---
+<DraftHandoff {...data} createEndpoint={apiEndpoint('createProposal')} sendEndpoint={apiEndpoint('sendProposalForReview')} />

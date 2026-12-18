@@ -11,6 +11,7 @@ import { readBooks, type DocumentType, type EditionContent } from '../../knowled
 import { createExports } from '../../knowledge/src/exports.ts';
 import { createTestPool, publishing } from '../../runtime/tests/selected-test-database.ts';
 import { createPublicationPreview, getPublicationPreview, listPublications, publishEdition, withdrawEdition } from '../src/publication-writes.ts';
+import { listCursor } from '../../knowledge/src/cursors.ts';
 import { listPublicRecords, openPublicRecord } from '../src/public-records.ts';
 import { downloadPublicKnowledgeExport } from '../src/public-export.ts';
 import { publicEditionPaths } from '../src/editions.ts';
@@ -114,7 +115,7 @@ test('publication pins exact text and requires fresh review after effectiveness,
     assert.ok(current.links.some(({ path, title }) => path === `/record/${slug}/versions/${v3.versionId}` && title === 'Read earlier edition 3'));
     assert.equal((await openPublicRecord(publishing, pool, workspaceId, slug, v3.versionId)).editionNumber, 3);
     assert.equal((await openPublicRecord(publishing, pool, workspaceId, 'supplier-goal')).successCriterion, 'Complete reviews on time');
-    const page = await listPublicRecords(publishing, pool, workspaceId, { type: 'strategy', objectiveSlug: 'supplier-participation', goalSlug: 'supplier-goal' }, 'fixtures');
+    const page = await listPublicRecords(publishing, pool, workspaceId, { type: 'strategy', objectiveSlug: 'supplier-participation', goalSlug: 'supplier-goal' }, scope => listCursor('fixtures', scope));
     assert.equal(page.items[0].ogsmParent?.slug, 'supplier-goal');
     assert.equal(page.items[0].editionNumber, 4);
     assert.equal('successCriterion' in page.items[0], false);
@@ -142,7 +143,7 @@ test('publication pins exact text and requires fresh review after effectiveness,
     assert.equal((await openPublicRecord(publishing, pool, workspaceId, slug, v3.versionId)).bodyMarkdown, initial.edition.bodyMarkdown);
     assert.equal((await openPublicRecord(publishing, pool, workspaceId, slug, v3.versionId)).editionNumber, 3);
     assert.equal((await openPublicRecord(publishing, pool, workspaceId, 'supplier-goal')).ogsm?.children.length, 0);
-    assert.equal((await listPublicRecords(publishing, pool, workspaceId, { type: 'strategy' }, 'fixtures')).items.length, 0);
+    assert.equal((await listPublicRecords(publishing, pool, workspaceId, { type: 'strategy' }, scope => listCursor('fixtures', scope))).items.length, 0);
     assert.equal((await readBooks(publishing, pool, actor, at(15))).effective(documentId)?.id, v4.versionId);
     const first = await listPublications(publishing, pool, actor, { limit: 1 });
     assert.equal(first.items[0].state, 'withdrawn');

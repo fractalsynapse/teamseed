@@ -6,7 +6,10 @@ import { listAuditEvents } from '../../governance/src/argument-audit.ts';
 import { recordProgressUpdate } from '../../progress/src/updates.ts';
 import { inTransaction } from '@fractalsynapse/treeseed/postgres';
 import { createTestPool, publishing } from '../../runtime/tests/selected-test-database.ts';
-import { projectPendingNotices } from '../../runtime/src/work-events.ts';
+import { queuedNoticeDelivery } from '@fractalsynapse/treeseed/workspace/notice-feed';
+import { workEventNoticeSource } from '../../runtime/src/work-events.ts';
+
+const projectPendingNotices = queuedNoticeDelivery(workEventNoticeSource);
 import { getNoticePreferences, listNotices, markNoticeRead, saveNoticePreferences, unreadNoticeCount } from '../src/notices.ts';
 
 test('queued notices survive failure, project once, and remain scoped on reads and retries', async () => {

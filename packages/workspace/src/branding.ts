@@ -1,4 +1,4 @@
-import { brandDigest as digest, workspaceBrandAssets } from '@fractalsynapse/treeseed/workspace/branding';
+import { brandDigest as digest } from '@fractalsynapse/treeseed/workspace/branding';
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import type { Pool } from 'pg';
 import type { Principal } from '../../access/src/principal.ts';
@@ -9,11 +9,9 @@ import { readPresentation, type BrandSlot } from '../../runtime/src/presentation
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 import { requireOrganizationAuthority } from './organization.ts';
 
-const assets = workspaceBrandAssets('organization_brand_assets');
-
 export async function readBrandImage(publishing: Pick<PublishingDataAccess, 'workspaces'>, pool: Pool, asset: BrandSlot, hash: string) {
   const workspace = await requireInstallationWorkspace(publishing, pool);
-  const assetResponse = await assets.read(pool, workspace.id, asset, hash);
+  const assetResponse = await publishing.workspaces.brandAssets.read(pool, workspace.id, asset, hash);
   if (!assetResponse) throw unavailableRecord();
   return assetResponse;
 }
@@ -30,14 +28,14 @@ export function changeBrandImage(publishing: Pick<PublishingDataAccess, 'commitI
     async execute(transaction) {
       const workspace = await publishing.workspaces.readWorkspace(transaction, actor.workspaceId, true);
       if (workspace.revision !== revision) throw new OperationProblem(409, 'version_conflict', 'Organization settings changed. Review the current settings.', { currentRevision: workspace.revision });
-      const change = await assets.write(transaction, workspace.id, asset, bytes,
+      const change = await publishing.workspaces.brandAssets.write(transaction, workspace.id, asset, bytes,
         () => new OperationProblem(422, 'invalid_input', 'Choose a readable PNG up to 2048 pixels per side.'));
-      if (!change) return projectOrganization(workspace, config, await readPresentation(transaction, workspace.id, config));
+      if (!change) return projectOrganization(workspace, config, await readPresentation(publishing, transaction, workspace.id, config));
       const { digest: hash } = change;
       const saved = await publishing.workspaces.advanceWorkspaceRevision(transaction, workspace.id);
       await transaction.query(`INSERT INTO organization_presentation_events (workspace_id, actor_id, section, revision, asset, digest)
         VALUES ($1,$2,'branding',$3,$4,$5)`, [workspace.id, actor.id, saved.revision, asset, hash]);
-      return projectOrganization(saved, config, await readPresentation(transaction, workspace.id, config));
+      return projectOrganization(saved, config, await readPresentation(publishing, transaction, workspace.id, config));
     },
   });
 }

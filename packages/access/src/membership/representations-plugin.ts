@@ -9,7 +9,7 @@ export default definePlugin({
     const pool = ctx.teamseedPool;
     return { ctx, pool };
   }, {
-      listRepresentativeOptions: ({ pool }) => membershipOperation(({ query, path }, actor) => listRepresentativeOptions(pool, actor, String(path.membershipId), query)),
+      listRepresentativeOptions: ({ ctx, pool }) => membershipOperation(({ query, path }, actor) => listRepresentativeOptions(ctx.publishingDataAccess, pool, actor, String(path.membershipId), query)),
       listRepresentations: ({ pool }) => membershipOperation(({ query }, actor) => listRepresentations(pool, actor, query)),
       createRepresentation: ({ ctx, pool }) => membershipOperation(({ body }, actor, _now, key) => createRepresentation(ctx.publishingDataAccess, pool, actor, body as Parameters<typeof createRepresentation>[3], key)),
       revokeRepresentation: ({ ctx, pool }) => membershipOperation(({ path, body }, actor, _now, key) => revokeRepresentation(ctx.publishingDataAccess, pool, actor, String(path.representationId), body as Parameters<typeof revokeRepresentation>[4], key)),

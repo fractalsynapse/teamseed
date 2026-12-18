@@ -17,10 +17,8 @@ export function createBrowserSessions(pool: Pool, storage: BrowserSessionStorage
       if (!participantId || expiresAt <= now() || !Number.isFinite(expiresAt.valueOf())) throw new Error('Invalid browser session expiry or participant.');
       const identifier = issueBrowserToken();
       await inTransaction(pool, async db => {
-        if (identity) {
-          const { rowCount } = await db.query(`SELECT 1 FROM participant_identities WHERE id = $1 AND participant_id = $2
-            AND revoked_at IS NULL AND NOT restore_detached FOR UPDATE`, [identity.id, participantId]);
-          if (!rowCount) throw new Error('The sign-in identity is unavailable.');
+        if (identity && !await storage.identities.lockForSession(db, identity.id, participantId)) {
+          throw new Error('The sign-in identity is unavailable.');
         }
         await storage.insert(db, digest(identifier), { principalId: participantId, expiresAt,
           identityId: identity?.id, logoutHint: identity?.logoutHint, authenticatedAt: identity?.authenticatedAt });
@@ -29,12 +27,10 @@ export function createBrowserSessions(pool: Pool, storage: BrowserSessionStorage
     },
     async reauthenticate(sessionDigest: string, identityId: string, issuer: string, subject: string, authenticatedAt: Date, logoutHint: string) {
       return inTransaction(pool, async db => {
-        const { rows: [identity] } = await db.query<{ participant_id: string }>(`SELECT participant_id FROM participant_identities
-          WHERE id = $1 AND issuer = $2 AND subject = $3 AND provider = 'teamseed'
-            AND revoked_at IS NULL AND NOT restore_detached FOR SHARE`, [identityId, issuer, subject]);
-        if (!identity) return undefined;
+        const participant = await storage.identities.lockReauthentication(db, identityId, { issuer, subject, provider: 'teamseed' });
+        if (!participant) return undefined;
         const session = await storage.read(db, sessionDigest, now());
-        if (session?.principalId !== identity.participant_id) return undefined;
+        if (session?.principalId !== participant) return undefined;
         const identifier = issueBrowserToken();
         const rotated = await storage.rotate(db, sessionDigest, identityId, digest(identifier), authenticatedAt, logoutHint, now());
         return rotated ? { identifier, expiresAt: rotated.expiresAt } : undefined;

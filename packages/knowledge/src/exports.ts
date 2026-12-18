@@ -1,6 +1,4 @@
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
-import { downloadMarkdownArtifact } from '@fractalsynapse/treeseed/publishing/export';
-import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type { Principal } from '../../access/src/principal.ts';
 import { targetText } from '../../progress/src/measure-target.ts';
@@ -27,11 +25,10 @@ function allowExport(principal: Principal) {
 
 async function getSavedExport(publishing: Pick<PublishingDataAccess, 'exports' | 'versions'>, pool: Pool | PoolClient, principal: Principal, id: string) {
   allowExport(principal);
-  const record = await publishing.exports.findMarkdownArtifact<ExportReceipt, EditionEntry>(pool, principal.workspaceId, id);
-  if (!record) throw unavailableRecord();
-  const current = await readBooks(publishing, pool, principal, new Date());
-  if (record.editions.some(({ documentId, versionId }) => !current.exact(documentId, versionId))) throw unavailableRecord();
-  return record;
+  return publishing.exports.readAuthorizedMarkdownArtifact<ExportReceipt, EditionEntry>(pool, principal.workspaceId, id, async editions => {
+    const current = await readBooks(publishing, pool, principal, new Date());
+    return editions.every(({ documentId, versionId }) => Boolean(current.exact(documentId, versionId)));
+  }, unavailableRecord);
 }
 
 function selectEditions(snapshot: BookSnapshot, requested: string[] | undefined) {
@@ -47,7 +44,6 @@ function selectEditions(snapshot: BookSnapshot, requested: string[] | undefined)
     return [{ edition, entry: { documentId: id, versionId: edition.id, title: rendered.title, effectiveAt: edition.effectiveAt!.toISOString(), citationUri: rendered.citationUri } }];
   });
   if (!editions.length) throw new OperationProblem(422, 'invalid_input', 'There are no approved editions to export.');
-  editions.sort((left, right) => left.entry.title.localeCompare(right.entry.title, 'en') || left.entry.documentId.localeCompare(right.entry.documentId, 'en'));
   return editions;
 }
 
@@ -107,19 +103,17 @@ export function createExports(publishing: Pick<PublishingDataAccess, 'commitInte
           const workspace = await publishing.workspaces.readWorkspace(transaction, principal.workspaceId);
           if (!workspace) throw unavailableRecord();
           const snapshot = await readBooks(publishing, transaction, principal, cutoff);
-          const eligible = selectEditions(snapshot, selection);
+          const eligible = publishing.exports.orderExportEditions(selectEditions(snapshot, selection));
           const editions = eligible.map(({ entry }) => entry);
-          const exportId = `pack_${randomUUID()}`;
-          const asOf = cutoff.toISOString();
           const ids = eligible.flatMap(({ edition }) => edition.content.measureTargets.map(({ measureId }) => measureId));
           const { rows: definitions } = await transaction.query<MeasureDefinition>(
             'SELECT id, title, unit FROM strategy_measures WHERE id = ANY($1::text[]) AND document_id = ANY($2::text[])',
             [ids, editions.map(({ documentId }) => documentId)]);
           const body = markdown(snapshot, eligible, new Map(definitions.map((measure) => [measure.id, measure])), workspace.name);
-          return publishing.exports.saveMarkdownArtifact(transaction, artifacts, principal.workspaceId, exportId, editions, body, sha256 => ({
-            exportId, asOf, documentCount: editions.length, filename: `${filenamePrefix}-knowledge-${asOf.slice(0, 10)}.md`, sha256,
+          return publishing.exports.saveWorkspaceMarkdown(transaction, artifacts, principal.workspaceId, cutoff, filenamePrefix, editions, body, receipt => ({
+            ...receipt,
             selection: selection ? 'selected_documents' : 'all_authorized', ...(origin ? { origin } : {}),
-            previewPath: `${sitePath('knowledge')}?${new URLSearchParams({ export: exportId })}`, ...locations(exportId),
+            previewPath: `${sitePath('knowledge')}?${new URLSearchParams({ export: receipt.exportId })}`, ...locations(receipt.exportId),
           }));
         },
       });
@@ -130,7 +124,7 @@ export function createExports(publishing: Pick<PublishingDataAccess, 'commitInte
     },
     async download(principal: Principal, id: string) {
       const { receipt } = await getSavedExport(publishing, pool, principal, id);
-      return downloadMarkdownArtifact(artifacts, id, receipt.filename);
+      return publishing.exports.downloadMarkdownArtifact(artifacts, id, receipt.filename);
     },
   };
 }

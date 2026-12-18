@@ -37,13 +37,10 @@ export async function listAuthorityGrants(db: Executor, actor: Principal, input:
   });
 }
 
-export function listAuthorityParticipantOptions(db: Executor, actor: Principal,
+export function listAuthorityParticipantOptions(publishing: Pick<PublishingDataAccess, 'workspaces'>, db: Executor, actor: Principal,
   input: ChoiceQuery & { participantId?: string; purpose: 'filter' | 'grant' }) {
-  return namedChoices(db, actor, input, ['authority-participants', input.purpose], input.participantId, async () => {
-    const { rows } = await db.query<{ participant_id: string; display_name: string | null }>(input.purpose === 'grant'
-      ? 'SELECT id AS participant_id, display_name FROM workspace_participants WHERE workspace_id=$1'
-      : `SELECT DISTINCT g.participant_id, p.display_name FROM authority_grants g
-         LEFT JOIN workspace_participants p ON (p.id,p.workspace_id)=(g.participant_id,g.workspace_id) WHERE g.workspace_id=$1`, [actor.workspaceId]);
+  return namedChoices(publishing.workspaces, db, actor, input, ['authority-participants', input.purpose], input.participantId, async () => {
+    const rows = await publishing.workspaces.participantChoices(db, actor.workspaceId, input.purpose === 'filter');
     const people = new Map(rows.map(row => [row.participant_id, row.display_name]));
     if (input.purpose === 'grant' && actor.workspaceId === process.env.TEAMSEED_DEMO_WORKSPACE_ID) {
       for (const id of Object.keys(localAccounts)) if (!people.has(id)) people.set(id, null);
@@ -57,7 +54,7 @@ export function listAuthorityParticipantOptions(db: Executor, actor: Principal,
 
 type GrantInput = { participantId: string; teamId?: string; capabilities: string[]; reason: string };
 
-export async function createAuthorityGrant(publishing: Pick<PublishingDataAccess, 'commitIntent'>, pool: Pool, actor: Principal, input: GrantInput, key: string) {
+export async function createAuthorityGrant(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'workspaces'>, pool: Pool, actor: Principal, input: GrantInput, key: string) {
   const teamId = input.teamId ?? null;
   const reason = requireReason(input.reason);
   const capabilities = [...input.capabilities].sort();
@@ -67,9 +64,7 @@ export async function createAuthorityGrant(publishing: Pick<PublishingDataAccess
   }, {
     async authorize(transaction) {
       const fixture = actor.workspaceId === process.env.TEAMSEED_DEMO_WORKSPACE_ID && participantName(input.participantId);
-      const { rowCount } = await transaction.query('SELECT 1 FROM workspace_participants WHERE workspace_id=$1 AND id=$2',
-        [actor.workspaceId, input.participantId]);
-      if (!fixture && !rowCount) throw unavailableRecord();
+      if (!fixture && !await publishing.workspaces.participantExists(transaction, actor.workspaceId, input.participantId)) throw unavailableRecord();
       const allowed = authorityDelegationOptions(actor, teamId).capabilities;
       if (capabilities.some((capability) => !allowed.includes(capability))) {
         throw new OperationProblem(403, 'not_authorized', 'This operator cannot delegate the selected capabilities in this scope.');

@@ -1,0 +1,13 @@
+---
+import GovernanceNav from './GovernanceNav.astro';
+import { DraftEditor } from './DraftEditor';
+import './draft-editor.css';
+import './section-diff.css';
+import '@fractalsynapse/treeseed/ui/workspace/record-facts.css';
+import './focused-policy-editor.css';
+
+const { editor, account, frame } = Astro.props.data;
+const replacement = editor.proposal?.replacement;
+---
+{replacement && account && <GovernanceNav capabilities={account.capabilities} section="proposals" />}
+<DraftEditor {...editor} formId={frame.formId} focusedPolicy={frame.focused} workspaceName={Astro.locals.publicProfile?.name} client:load />

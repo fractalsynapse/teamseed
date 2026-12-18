@@ -1,0 +1,6 @@
+---
+import AccountNav from './AccountNav.astro';
+
+const { account } = Astro.props;
+---
+<AccountNav agents={account.capabilities.includes('agents:manage')} />

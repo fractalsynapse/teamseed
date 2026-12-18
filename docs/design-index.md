@@ -8,7 +8,7 @@ Design reference for architecture, implementation, and acceptance testing. The [
 
 The workflow map links to page entries. Each contracted page entry identifies its sitemap route, HTTP operations, MCP bindings, and tracked mockups. HTTP addresses include the `/api/v1` prefix. An arrow in the MCP column points to the tool or resource’s declared `uiRoute` when that differs from the current page. **Browser only** comes from the MCP catalog. A dash indicates an absent binding or image for that column. Concrete IDs and slugs in mockup paths are fixtures. Proposed, native, and external surfaces have their own labels.
 
-The locked contracts define 56 routes, 185 HTTP operations, 33 MCP tools, and [eight MCP resource templates](#mcp-resource-templates). TeamSeed keeps the artwork for its own workflow states, including shared components rendered in the cooperative product. See [Shared design assets](#shared-design-assets) for wordmarks and investor material.
+The locked contracts define 56 routes, 185 HTTP operations, 33 MCP tools, and [eight MCP resource templates](#mcp-resource-templates). This index links the cooperative profile's full-page captures, including shared components rendered with TeamSeed routes and fixtures. The publication profile has an independent catalog. [Mockup ownership](mockups/README.md#which-application-owns-the-artwork) · [TreeSeed standalone artwork](https://github.com/fractalsynapse/treeseed/blob/main/docs/mockups/README.md) · [Shared design assets](#shared-design-assets)
 
 [HTTP authorization and compatibility](openapi.yaml#L25) · [MCP authority and human handoffs](mcp.yaml#L38) · [Route continuations](sitemap.yaml#L50)
 

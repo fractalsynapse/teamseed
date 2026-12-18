@@ -13,7 +13,7 @@ import { canManageProjects, findProjectLink, lockProject, projectLink, projectLi
   requireReadableProject, type LinkRow, type LinkState, type ProjectFilter, type ProjectOrder, type ProjectPage, type ProjectRow,
   type StrategyProjectLink } from './project-records.ts';
 
-export async function listProjects(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, filter: ProjectFilter, at: Date): Promise<ProjectPage> {
+export async function listProjects(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions' | 'workspaces'>, db: Executor, actor: Principal, filter: ProjectFilter, at: Date): Promise<ProjectPage> {
   if (filter.includeHistorical && !filter.strategyId) throw new OperationProblem(400, 'invalid_request', 'Choose a strategy for historical projects.');
   const chronological = filter.order === 'link_added';
   if (chronological && (!filter.strategyId || filter.includeHistorical)) {
@@ -21,7 +21,7 @@ export async function listProjects(publishing: Pick<PublishingDataAccess, 'readP
   }
   const scope = await projectReadScope(publishing, db, actor, at);
   const book = filter.strategyId ? progressStrategy(scope.books, actor, filter.strategyId, 'progress:read') : undefined;
-  const page = await namedChoices(db, actor, { ...filter, q: filter.query },
+  const page = await namedChoices(publishing.workspaces, db, actor, { ...filter, q: filter.query },
     ['projects', filter.state ?? 'active', filter.strategyId ?? null, filter.includeHistorical ?? false, actor.grants ?? [], scope.readIds,
       ...(chronological ? ['link_added'] : [])], undefined,
     async () => (await readableProjectRows(publishing, db, actor, scope, at, filter)).map(row =>
@@ -38,7 +38,7 @@ export async function getProject(publishing: Pick<PublishingDataAccess, 'readPro
 export type ProjectStrategyPage = { items: { title: string; path: string; link: StrategyProjectLink; versionId: string;
   editionNumber: number; teamName?: string }[]; nextCursor: string | null };
 
-export async function listProjectStrategies(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, id: string, page: ProjectOrder, at: Date): Promise<ProjectStrategyPage> {
+export async function listProjectStrategies(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions' | 'workspaces'>, db: Executor, actor: Principal, id: string, page: ProjectOrder, at: Date): Promise<ProjectStrategyPage> {
   const scope = await projectReadScope(publishing, db, actor, at);
   await requireReadableProject(publishing, db, actor, id, at, scope);
   const { rows } = await db.query<LinkRow & { link_added_at: string | null }>(`
@@ -46,7 +46,7 @@ export async function listProjectStrategies(publishing: Pick<PublishingDataAcces
     WHERE project_id = $1 AND strategy_id = ANY($2::text[]) AND state = 'linked'`, [id, scope.readIds]);
   const teams = new Map(availableTeams(actor).map(team => [team.id, team.name]));
   const chronological = page.order === 'link_added';
-  return namedChoices(db, actor, page, ['project-strategies', id, actor.grants ?? [], scope.readIds,
+  return namedChoices(publishing.workspaces, db, actor, page, ['project-strategies', id, actor.grants ?? [], scope.readIds,
     ...(chronological ? ['link_added'] : [])], undefined, async () => rows.flatMap(row => {
     const edition = scope.books.effective(row.strategy_id);
     if (!edition) return [];

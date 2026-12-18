@@ -1,4 +1,3 @@
-import { noticeFeed, recordNoticeRead } from '@fractalsynapse/treeseed/workspace/notice-feed';
 import { noticePreferences } from '@fractalsynapse/treeseed/workspace/notice-preferences';
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import type { Pool } from 'pg';
@@ -48,7 +47,7 @@ export function saveNoticePreferences(publishing: Pick<PublishingDataAccess, 'co
   });
 }
 
-async function permittedNotice(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, row: NoticeRow, books: BookSnapshot) {
+async function permittedNotice(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions' | 'notices'>, db: Executor, actor: Principal, row: NoticeRow, books: BookSnapshot) {
   const book = row.document_id ? books.books.get(row.document_id) : undefined;
   if (row.document_id && !book) return false;
   if (row.recipient_capability && !scopedCapability(actor, row.recipient_capability, book?.team_id ?? null)) return false;
@@ -69,15 +68,15 @@ async function permittedNotice(publishing: Pick<PublishingDataAccess, 'readProje
   }
 }
 
-const noticeSelect = `SELECT e.*, r.read_at FROM work_events e LEFT JOIN notice_reads r ON r.event_id = e.id AND r.participant_id = $2`;
 const noticeScope = `e.workspace_id = $1 AND e.delivered_at IS NOT NULL AND e.notice_topic = ANY($3::text[])
   AND (e.recipient_id IS NULL OR e.recipient_id = $2)`;
 
-async function noticeReader(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal) {
+async function noticeReader(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions' | 'notices'>, db: Executor, actor: Principal) {
   const { enabledTopics } = await getNoticePreferences(db, actor);
   const books = await readBooks(publishing, db, actor, new Date());
-  const feed = noticeFeed(async ({ after, limit, unreadOnly, id }) => {
-    const { rows } = await db.query<NoticeRow>(`${noticeSelect}
+  const feed = publishing.notices.noticeFeed(async ({ after, limit, unreadOnly, id }) => {
+    const { rows } = await db.query<NoticeRow>(`SELECT e.*, r.read_at FROM work_events e
+      LEFT JOIN ${publishing.readProjection('noticeRead')} r ON r.event_id = e.id AND r.participant_id = $2
       LEFT JOIN work_events previous ON previous.id = $4 AND previous.workspace_id = $1
       WHERE ${noticeScope} AND (NOT $6::boolean OR r.read_at IS NULL)
         AND (previous.id IS NULL OR (e.occurred_at, e.id COLLATE "C") < (previous.occurred_at, previous.id COLLATE "C"))
@@ -89,12 +88,12 @@ async function noticeReader(publishing: Pick<PublishingDataAccess, 'readProjecti
   return { enabledTopics, books, feed };
 }
 
-export async function listNotices(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, input: PageInput) {
+export async function listNotices(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions' | 'notices'>, db: Executor, actor: Principal, input: PageInput) {
   const { enabledTopics, feed } = await noticeReader(publishing, db, actor);
   return membershipPage(db, actor, input, ['notices', enabledTopics], feed.page);
 }
 
-export async function unreadNoticeCount(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal) {
+export async function unreadNoticeCount(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions' | 'notices'>, db: Executor, actor: Principal) {
   try {
     const { feed } = await noticeReader(publishing, db, actor);
     return await feed.unreadCount();
@@ -104,7 +103,7 @@ export async function unreadNoticeCount(publishing: Pick<PublishingDataAccess, '
   }
 }
 
-export function markNoticeRead(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions'>, pool: Pool, actor: Principal, id: string, key: string) {
+export function markNoticeRead(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions' | 'notices'>, pool: Pool, actor: Principal, id: string, key: string) {
   let notice: NoticeRow;
   let books: BookSnapshot;
   return commitIntent(publishing, pool, {
@@ -118,7 +117,7 @@ export function markNoticeRead(publishing: Pick<PublishingDataAccess, 'commitInt
       notice = row;
     },
     async execute(transaction) {
-      const read_at = await recordNoticeRead(transaction, 'notice_reads', id, actor.id);
+      const read_at = await publishing.notices.recordNoticeRead(transaction, 'notice_reads', id, actor.id);
       return project({ ...notice, read_at }, books);
     },
   });

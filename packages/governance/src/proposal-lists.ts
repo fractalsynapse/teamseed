@@ -36,8 +36,8 @@ export async function listProposals(publishing: Pick<PublishingDataAccess, 'vers
   });
 }
 
-export function listProposalDocumentOptions(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, input: ChoiceQuery & { documentId?: string }, now = new Date()) {
-  return namedChoices(db, actor, input, ['proposal-documents'], input.documentId, async () => {
+export function listProposalDocumentOptions(publishing: Pick<PublishingDataAccess, 'versions' | 'workspaces'>, db: Executor, actor: Principal, input: ChoiceQuery & { documentId?: string }, now = new Date()) {
+  return namedChoices(publishing.workspaces, db, actor, input, ['proposal-documents'], input.documentId, async () => {
     const snapshot = await readBooks(publishing, db, actor, now);
     if (input.documentId) {
       const book = snapshot.book(input.documentId);

@@ -1,0 +1,32 @@
+---
+import ProgressReports from './ProgressReports.astro';
+import CollectionPager from '@fractalsynapse/treeseed/ui/workspace/CollectionPager.astro';
+import type { Project } from '../../../progress/src/project-records.ts';
+import { readProjectStrategies, strategyProjectPath } from '../site/project-client.ts';
+import { loadProgressReports, loadReportEvidenceTitles } from '../site/progress-client.ts';
+
+const { project }: { project: Project } = Astro.props;
+const id = project.id;
+const cursor = Astro.url.searchParams.get('strategiesCursor');
+const [strategies, reports] = await Promise.all([
+  readProjectStrategies(Astro.request, id, cursor),
+  loadProgressReports(Astro.request, Astro.url, { projectId: id, limit: '10' }),
+]);
+const evidenceTitles = await loadReportEvidenceTitles(Astro.request, reports, { readMeasures: true });
+const firstStrategy = reports.page?.items[0]?.documentId ?? strategies?.items[0]?.link.strategyId;
+const updatesPath = firstStrategy && strategyProjectPath(firstStrategy, { tab: 'updates', projectId: id });
+---
+        <section class="progress-panel" aria-labelledby="project-strategies-heading"><h2 id="project-strategies-heading">Linked strategies</h2>
+          {!strategies ? <p role="status">Linked strategies are temporarily unavailable.</p>
+            : !strategies.items.length ? <div class="project-empty"><p>No strategies are linked to this project.</p>
+              {project.canManage && <p>Open a strategy’s Projects view to link this profile.</p>}</div>
+            : <ul class="progress-rows">{strategies.items.map(({ title, path, link, editionNumber, teamName }) => <li class="project-row">
+              <div><h3><a href={path}>{title}</a></h3><p>{link.contribution}</p>
+                <p class="subtle">{teamName && `${teamName} · `}Version {editionNumber} in force</p></div>
+            </li>)}</ul>}
+          {strategies && <CollectionPager storageKey="teamseed.page" path={project.path} filter={new URLSearchParams()} cursorParam="strategiesCursor" {cursor}
+            nextCursor={strategies.nextCursor} label="Linked strategy pages" />}
+        </section>
+        {reports && <ProgressReports title="Recent updates" {reports} {evidenceTitles} strategy project empty="No project updates have been reported.">
+          {updatesPath && reports.page?.items.length > 0 && <a slot="action" class="secondary-action editorial-button" href={updatesPath}>See strategy updates</a>}
+        </ProgressReports>}

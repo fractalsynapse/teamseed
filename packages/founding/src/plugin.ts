@@ -102,9 +102,9 @@ export default definePlugin({
           if (!principal) throw unavailableRecord();
           return handoff.submit(principal, String(input.path.grantId), input.body as Suggestions, key(input));
       },
-      listFoundingDocumentDrafts: ({ workspaceId, pool, documentDraft }) => async (input, principal) => {
+      listFoundingDocumentDrafts: ({ ctx, workspaceId, pool, documentDraft }) => async (input, principal) => {
         const { record, kind } = await documentDraft(input, principal);
-        return draftHistory(pool, workspaceId, record, kind, Number(input.query.limit ?? 25), input.query.cursor as string | undefined);
+        return draftHistory(ctx.publishingDataAccess, pool, workspaceId, record, kind, Number(input.query.limit ?? 25), input.query.cursor as string | undefined);
       },
       getFoundingDocumentDraft: ({ workspaceId, pool, documentDraft }) => async (input, principal) => {
         const { kind } = await documentDraft(input, principal);
