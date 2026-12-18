@@ -1,5 +1,5 @@
 version: 1
-digest: 8ee3c5b229bae255990e82181eceb5e982994a75701e96a54324c473fd8e0092
+digest: 426d4f7d0590904a726e8bdb688c5ec0e7b922b2a87ad302c6e5d460d9938b69
 name: cooperative
 plugins:
   - publishing-database
@@ -16,6 +16,13 @@ plugins:
   - identity-accounts
   - workspace-schema
   - identity-schema
+  - default-catalog
+  - default-transport
+  - shared-workspace-pages
+  - shared-public-reader-pages
+  - shared-documents-pages
+  - shared-projects-pages
+  - shared-identity-pages
   - teamseed-governance-pages
   - teamseed-ui-pages
   - teamseed-publication-pages
@@ -32,6 +39,7 @@ plugins:
   - teamseed-draft-policy
   - publishing-collections
   - teamseed-installation
+  - publishing-browser
   - teamseed-invitation-delivery
   - teamseed-historical-xml
   - teamseed-workspace-session
@@ -65,8 +73,64 @@ plugins:
   - teamseed-ballots
   - teamseed-decisions
   - teamseed-caretaker
+  - teamseed-account-policy
+  - teamseed-markdown-policy
+  - account-operations
+  - workspace-markdown-operations
   - teamseed-product
 routes:
+  - id: home
+    pattern: /
+  - id: team
+    pattern: /work/teams/[teamId]
+  - id: admin-authority
+    pattern: /work/admin/authority
+  - id: admin-publications
+    pattern: /work/admin/publications
+  - id: publication-preview
+    pattern: /work/admin/publications/previews/[previewId]
+  - id: agent-grants
+    pattern: /work/account/agents
+  - id: admin-identity
+    pattern: /work/admin/identity
+  - id: admin-organization
+    pattern: /work/admin/organization
+  - id: knowledge-xml-admin
+    pattern: /work/admin/knowledge-exports
+  - id: admin-audit
+    pattern: /work/admin/audit
+  - id: administration
+    pattern: /work/admin
+  - id: invitations
+    pattern: /work/account/invitations
+  - id: public-edition
+    pattern: /record/[slug]
+  - id: public-version
+    pattern: /record/[slug]/versions/[versionId]
+  - id: public-record
+    pattern: /record
+  - id: document-revision
+    pattern: /work/knowledge/[documentId]/revise
+  - id: knowledge
+    pattern: /work/knowledge
+  - id: knowledge-xml
+    pattern: /work/knowledge/exports
+  - id: document-version
+    pattern: /work/knowledge/[documentId]/versions/[versionId]
+  - id: document
+    pattern: /work/knowledge/[documentId]
+  - id: document-new
+    pattern: /work/knowledge/new
+  - id: projects
+    pattern: /work/progress/projects
+  - id: project
+    pattern: /work/progress/projects/[projectId]
+  - id: project-new
+    pattern: /work/progress/projects/new
+  - id: account-recovery
+    pattern: /sign-in/recovery
+  - id: sign-in
+    pattern: /sign-in
   - id: proposal
     pattern: /work/governance/proposals/[proposalId]
   - id: chamber
@@ -89,18 +153,12 @@ routes:
     pattern: /work/governance/ballots/[ballotId]
   - id: proposals
     pattern: /work/governance/proposals
-  - id: home
-    pattern: /
   - id: not-found
     pattern: /404
   - id: admin-identity-recovery
     pattern: /work/admin/identity/recoveries/[recoveryId]
   - id: invitation
     pattern: /work/account/invitations/[invitationId]
-  - id: team
-    pattern: /work/teams/[teamId]
-  - id: admin-authority
-    pattern: /work/admin/authority
   - id: admin-member
     pattern: /work/admin/memberships/[membershipId]
   - id: notices
@@ -109,77 +167,55 @@ routes:
     pattern: /work/admin/chambers/[chamberId]
   - id: search
     pattern: /work/search
-  - id: admin-publications
-    pattern: /work/admin/publications
   - id: admin-policies
     pattern: /work/admin/policies
-  - id: publication-preview
-    pattern: /work/admin/publications/previews/[previewId]
   - id: membership-request
     pattern: /work/account/membership
   - id: admin-membership-subject
     pattern: /work/admin/membership-subjects/[holderKind]/[holderId]
-  - id: agent-grants
-    pattern: /work/account/agents
-  - id: admin-identity
-    pattern: /work/admin/identity
   - id: admin-memberships
     pattern: /work/admin/memberships
-  - id: admin-organization
-    pattern: /work/admin/organization
-  - id: knowledge-xml-admin
-    pattern: /work/admin/knowledge-exports
-  - id: admin-audit
-    pattern: /work/admin/audit
   - id: workspace
     pattern: /work
-  - id: administration
-    pattern: /work/admin
   - id: admin-chambers
     pattern: /work/admin/chambers
   - id: account
     pattern: /work/account
-  - id: invitations
-    pattern: /work/account/invitations
-  - id: public-edition
-    pattern: /record/[slug]
-  - id: public-version
-    pattern: /record/[slug]/versions/[versionId]
-  - id: public-record
-    pattern: /record
   - id: strategy-progress
     pattern: /work/knowledge/[documentId]/progress
-  - id: document-revision
-    pattern: /work/knowledge/[documentId]/revise
-  - id: knowledge
-    pattern: /work/knowledge
-  - id: knowledge-xml
-    pattern: /work/knowledge/exports
-  - id: document-version
-    pattern: /work/knowledge/[documentId]/versions/[versionId]
-  - id: document
-    pattern: /work/knowledge/[documentId]
-  - id: document-new
-    pattern: /work/knowledge/new
   - id: progress
     pattern: /work/progress
-  - id: projects
-    pattern: /work/progress/projects
   - id: measures
     pattern: /work/progress/measures
-  - id: project
-    pattern: /work/progress/projects/[projectId]
-  - id: project-new
-    pattern: /work/progress/projects/new
   - id: measure
     pattern: /work/progress/measures/[measureId]
-  - id: account-recovery
-    pattern: /sign-in/recovery
-  - id: sign-in
-    pattern: /sign-in
   - id: founding-setup
     pattern: /setup
 operations:
+  - id: getAccountSignInDetails
+    owner: account-operations
+    replace: false
+  - id: saveAccountSignInDetails
+    owner: account-operations
+    replace: false
+  - id: reauthenticateAccountSignInDetails
+    owner: account-operations
+    replace: false
+  - id: beginAccountSignInChange
+    owner: account-operations
+    replace: false
+  - id: confirmAccountSignInChange
+    owner: account-operations
+    replace: false
+  - id: createKnowledgeExport
+    owner: workspace-markdown-operations
+    replace: false
+  - id: getKnowledgeExport
+    owner: workspace-markdown-operations
+    replace: false
+  - id: downloadKnowledgeExport
+    owner: workspace-markdown-operations
+    replace: false
   - id: startKnowledgeXmlBackup
     owner: teamseed-historical-xml
     replace: false
@@ -585,21 +621,6 @@ operations:
   - id: getDecision
     owner: teamseed-decisions
     replace: false
-  - id: getAccountSignInDetails
-    owner: teamseed-product
-    replace: false
-  - id: saveAccountSignInDetails
-    owner: teamseed-product
-    replace: false
-  - id: reauthenticateAccountSignInDetails
-    owner: teamseed-product
-    replace: false
-  - id: beginAccountSignInChange
-    owner: teamseed-product
-    replace: false
-  - id: confirmAccountSignInChange
-    owner: teamseed-product
-    replace: false
   - id: getSignInSettings
     owner: teamseed-product
     replace: false
@@ -640,15 +661,6 @@ operations:
     owner: teamseed-product
     replace: false
   - id: withdrawEdition
-    owner: teamseed-product
-    replace: false
-  - id: createKnowledgeExport
-    owner: teamseed-product
-    replace: false
-  - id: getKnowledgeExport
-    owner: teamseed-product
-    replace: false
-  - id: downloadKnowledgeExport
     owner: teamseed-product
     replace: false
   - id: listDocuments
