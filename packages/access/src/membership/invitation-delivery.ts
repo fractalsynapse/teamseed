@@ -1,11 +1,10 @@
-import type { keycloakAccounts } from '@fractalsynapse/treeseed/identity/accounts';
+import { watchInvitationDelivery } from '@fractalsynapse/treeseed/identity/invitation-delivery';
 import { definePlugin } from '@fractalsynapse/treeseed/sdk';
 import { integrationsPaused } from '../../../runtime/src/restoration.ts';
 import type { Context } from 'cordis';
 import type { Pool } from 'pg';
 import { sitePath } from '../../../ui/src/site/routes.ts';
 import type { LocalConfig } from '../../../runtime/src/local-config.ts';
-import { pollTask } from '../../../runtime/src/poll-task.ts';
 import { inTransaction } from '@fractalsynapse/treeseed/postgres';
 import { bundledKeycloakAdmin, type BundledRealm } from '../bundled-keycloak-admin.ts';
 
@@ -47,42 +46,38 @@ async function invitationClient(realm: BundledRealm, config: LocalConfig) {
   if (!configured.ok && !(configured.status === 409 && !registered)) throw new Error('The bundled invitation client could not be configured.');
 }
 
-async function deliver(pool: Pool, config: LocalConfig, realm: BundledRealm, accounts: ReturnType<typeof keycloakAccounts>, item: Delivery) {
-  const user = await accounts.enroll({ email: item.email, subject: item.enrollment_subject, displayName: item.recipient_display_name });
-  const result = await pool.query(`UPDATE membership_invitations
-    SET enrollment_subject = $2 WHERE id = $1 AND state = 'pending' AND NOT restore_detached AND expires_at > clock_timestamp()
-      AND (enrollment_subject IS NULL OR enrollment_subject = $2)`, [item.invitation_id, user.id]);
-  if (!result.rowCount || user.emailVerified) return 'existing_account';
-  await invitationClient(realm, config);
-  const redirect = new URL(sitePath('invitation', { invitationId: item.invitation_id }), config.origin);
-  const seconds = Math.floor((item.expires_at.getTime() - Date.now()) / 1000);
-  if (seconds <= 0) return 'existing_account';
-  await accounts.sendSetup(user.id, { clientId, redirect, seconds });
-  return 'sent';
-}
-
 export const invitationDeliveryPlugin = {
   apply(ctx: Context, config: LocalConfig) {
     const admin = bundledKeycloakAdmin(config);
     if (!admin) return;
-    const pool = ctx.teamseedPool;
-    async function dispatch() {
-      if (await integrationsPaused(pool)) return;
-      const item = await reserve(pool);
-      if (!item) return;
-      let delivery: 'sent' | 'existing_account' | 'needs_review';
-      try {
-        const realm = await admin!();
-        delivery = await deliver(pool, config, realm, ctx.identityAccounts(realm), item);
-      }
-      catch { delivery = 'needs_review'; }
-      await pool.query(`WITH completed AS (UPDATE invitation_account_deliveries SET status = $3, updated_at = clock_timestamp()
-        WHERE invitation_id = $1 AND revision = $2 AND status = 'dispatching' RETURNING invitation_id)
-        UPDATE membership_invitations i SET account_setup = $4, revision = i.revision + 1
-        FROM completed WHERE i.id = completed.invitation_id AND i.state = 'pending'`,
-      [item.invitation_id, item.revision, delivery === 'needs_review' ? 'needs_review' : 'complete', delivery]);
-    }
-    ctx.effect(() => pollTask(dispatch, () => console.error('An invitation delivery could not be recorded.'), 2_000));
+    const { teamseedPool: pool, identityAccounts } = ctx;
+    ctx.effect(() => watchInvitationDelivery<Delivery>({
+      paused: () => integrationsPaused(pool),
+      reserve: () => reserve(pool),
+      async open(item) {
+        const realm = await admin();
+        return {
+          accounts: identityAccounts(realm),
+          async prepareReturn() {
+            await invitationClient(realm, config);
+            return { clientId, redirect: new URL(sitePath('invitation', { invitationId: item.invitation_id }), config.origin) };
+          },
+        };
+      },
+      async recordSubject(item, subject) {
+        const result = await pool.query(`UPDATE membership_invitations
+          SET enrollment_subject = $2 WHERE id = $1 AND state = 'pending' AND NOT restore_detached AND expires_at > clock_timestamp()
+            AND (enrollment_subject IS NULL OR enrollment_subject = $2)`, [item.invitation_id, subject]);
+        return Boolean(result.rowCount);
+      },
+      async complete(item, delivery) {
+        await pool.query(`WITH completed AS (UPDATE invitation_account_deliveries SET status = $3, updated_at = clock_timestamp()
+          WHERE invitation_id = $1 AND revision = $2 AND status = 'dispatching' RETURNING invitation_id)
+          UPDATE membership_invitations i SET account_setup = $4, revision = i.revision + 1
+          FROM completed WHERE i.id = completed.invitation_id AND i.state = 'pending'`,
+        [item.invitation_id, item.revision, delivery === 'needs_review' ? 'needs_review' : 'complete', delivery]);
+      },
+    }));
   },
 };
 

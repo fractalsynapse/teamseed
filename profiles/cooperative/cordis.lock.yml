@@ -1,5 +1,5 @@
 version: 1
-digest: 426d4f7d0590904a726e8bdb688c5ec0e7b922b2a87ad302c6e5d460d9938b69
+digest: 96116336bdaacb959ca3ee7aa23df6686ada223ff084d91b293171077fadfce2
 name: cooperative
 plugins:
   - publishing-database
@@ -23,6 +23,7 @@ plugins:
   - shared-documents-pages
   - shared-projects-pages
   - shared-identity-pages
+  - teamseed-directory-policy
   - teamseed-governance-pages
   - teamseed-ui-pages
   - teamseed-publication-pages
@@ -34,6 +35,7 @@ plugins:
   - working-groups
   - application-runtime
   - oidc-handoffs
+  - workspace-directory
   - publishing-books
   - publishing-identity
   - teamseed-draft-policy
@@ -41,14 +43,12 @@ plugins:
   - teamseed-installation
   - publishing-browser
   - teamseed-invitation-delivery
-  - teamseed-historical-xml
-  - teamseed-workspace-session
+  - teamseed-historical-records
+  - teamseed-account-projection
   - teamseed-work-home
-  - teamseed-workspace-profile
-  - teamseed-workspace-brand
-  - teamseed-teams
-  - teamseed-workspace-search
-  - teamseed-notices
+  - teamseed-workspace-administration-policy
+  - teamseed-workspace-search-policy
+  - teamseed-notice-policy
   - teamseed-chamber-administration
   - teamseed-chamber-admissions
   - teamseed-invitations
@@ -57,13 +57,13 @@ plugins:
   - teamseed-membership-organizations
   - teamseed-organization-affiliations
   - teamseed-representations
-  - teamseed-authority-grants
-  - teamseed-identity-connections
-  - teamseed-agent-grants
+  - teamseed-authority-policy
+  - teamseed-identity-connection-policy
+  - teamseed-sponsored-agent-policy
   - teamseed-measures
   - teamseed-observations
   - teamseed-progress-updates
-  - teamseed-projects
+  - teamseed-project-policy
   - teamseed-project-links
   - teamseed-founding
   - teamseed-proposals
@@ -75,10 +75,37 @@ plugins:
   - teamseed-caretaker
   - teamseed-account-policy
   - teamseed-markdown-policy
+  - teamseed-document-policy
+  - teamseed-publication-policy
+  - teamseed-public-record-policy
+  - teamseed-knowledge-xml-policy
+  - teamseed-product
   - account-operations
   - workspace-markdown-operations
-  - teamseed-product
+  - historical-knowledge
+  - workspace-administration
+  - workspace-search-operations
+  - workspace-notice-operations
+  - document-operations
+  - record-publication-operations
+  - public-record-operations
+  - workspace-session-operations
+  - identity-connection-operations
+  - sign-in-settings-operations
+  - identity-link-operations
+  - workspace-project-operations
+  - capability-grant-operations
+  - sponsored-grant-operations
+  - knowledge-xml-operations
 routes:
+  - id: workspace
+    pattern: /work
+  - id: search
+    pattern: /work/search
+  - id: notices
+    pattern: /work/account/notices
+  - id: account
+    pattern: /work/account
   - id: home
     pattern: /
   - id: team
@@ -161,12 +188,8 @@ routes:
     pattern: /work/account/invitations/[invitationId]
   - id: admin-member
     pattern: /work/admin/memberships/[membershipId]
-  - id: notices
-    pattern: /work/account/notices
   - id: admin-chamber
     pattern: /work/admin/chambers/[chamberId]
-  - id: search
-    pattern: /work/search
   - id: admin-policies
     pattern: /work/admin/policies
   - id: membership-request
@@ -175,12 +198,8 @@ routes:
     pattern: /work/admin/membership-subjects/[holderKind]/[holderId]
   - id: admin-memberships
     pattern: /work/admin/memberships
-  - id: workspace
-    pattern: /work
   - id: admin-chambers
     pattern: /work/admin/chambers
-  - id: account
-    pattern: /work/account
   - id: strategy-progress
     pattern: /work/knowledge/[documentId]/progress
   - id: progress
@@ -217,55 +236,232 @@ operations:
     owner: workspace-markdown-operations
     replace: false
   - id: startKnowledgeXmlBackup
-    owner: teamseed-historical-xml
+    owner: historical-knowledge
     replace: false
   - id: getKnowledgeXmlBackup
-    owner: teamseed-historical-xml
+    owner: historical-knowledge
+    replace: false
+  - id: getPublicWorkspaceProfile
+    owner: workspace-administration
+    replace: false
+  - id: getOrganizationSettings
+    owner: workspace-administration
+    replace: false
+  - id: saveOrganizationSettings
+    owner: workspace-administration
+    replace: false
+  - id: getPublicBrandAsset
+    owner: workspace-administration
+    replace: false
+  - id: saveOrganizationBrandAsset
+    owner: workspace-administration
+    replace: false
+  - id: removeOrganizationBrandAsset
+    owner: workspace-administration
+    replace: false
+  - id: listTeams
+    owner: workspace-directory
+    replace: false
+  - id: getTeam
+    owner: workspace-directory
+    replace: false
+  - id: search
+    owner: workspace-search-operations
+    replace: false
+  - id: getNoticePreferences
+    owner: workspace-notice-operations
+    replace: false
+  - id: saveNoticePreferences
+    owner: workspace-notice-operations
+    replace: false
+  - id: listNotices
+    owner: workspace-notice-operations
+    replace: false
+  - id: markNoticeRead
+    owner: workspace-notice-operations
+    replace: false
+  - id: listDocuments
+    owner: document-operations
+    replace: false
+  - id: createDocument
+    owner: document-operations
+    replace: false
+  - id: getDocument
+    owner: document-operations
+    replace: false
+  - id: createDocumentVersion
+    owner: document-operations
+    replace: false
+  - id: listDocumentVersions
+    owner: document-operations
+    replace: false
+  - id: compareDocumentVersions
+    owner: document-operations
+    replace: false
+  - id: getDocumentVersion
+    owner: document-operations
+    replace: false
+  - id: listPublications
+    owner: record-publication-operations
+    replace: false
+  - id: createPublicationPreview
+    owner: record-publication-operations
+    replace: false
+  - id: getPublicationPreview
+    owner: record-publication-operations
+    replace: false
+  - id: publishEdition
+    owner: record-publication-operations
+    replace: false
+  - id: withdrawEdition
+    owner: record-publication-operations
+    replace: false
+  - id: listPublicRecords
+    owner: public-record-operations
+    replace: false
+  - id: previewPublicKnowledgeExport
+    owner: public-record-operations
+    replace: false
+  - id: downloadPublicKnowledgeExport
+    owner: public-record-operations
+    replace: false
+  - id: getPublicRecord
+    owner: public-record-operations
     replace: false
   - id: getSession
-    owner: teamseed-workspace-session
+    owner: workspace-session-operations
+    replace: false
+  - id: createCurrentKnowledgeXml
+    owner: knowledge-xml-operations
+    replace: false
+  - id: listKnowledgeXmlSeries
+    owner: knowledge-xml-operations
+    replace: false
+  - id: getKnowledgeXmlSeries
+    owner: knowledge-xml-operations
+    replace: false
+  - id: downloadKnowledgeXmlSeries
+    owner: knowledge-xml-operations
+    replace: false
+  - id: listKnowledgeXmlSnapshots
+    owner: knowledge-xml-operations
+    replace: false
+  - id: getKnowledgeXmlSnapshot
+    owner: knowledge-xml-operations
+    replace: false
+  - id: downloadKnowledgeXmlSnapshot
+    owner: knowledge-xml-operations
+    replace: false
+  - id: createKnowledgeXmlTemplate
+    owner: knowledge-xml-operations
+    replace: false
+  - id: getKnowledgeXmlTemplate
+    owner: knowledge-xml-operations
+    replace: false
+  - id: reviseKnowledgeXmlTemplate
+    owner: knowledge-xml-operations
+    replace: false
+  - id: previewKnowledgeXmlTemplatePublication
+    owner: knowledge-xml-operations
+    replace: false
+  - id: setKnowledgeXmlTemplatePublication
+    owner: knowledge-xml-operations
+    replace: false
+  - id: previewPublicKnowledgeXml
+    owner: knowledge-xml-operations
+    replace: false
+  - id: downloadPublicKnowledgeXml
+    owner: knowledge-xml-operations
+    replace: false
+  - id: listPublicKnowledgeXmlTemplates
+    owner: knowledge-xml-operations
+    replace: false
+  - id: downloadPublicKnowledgeXmlTemplate
+    owner: knowledge-xml-operations
+    replace: false
+  - id: downloadPublicKnowledgeXmlSnapshot
+    owner: knowledge-xml-operations
+    replace: false
+  - id: listIdentityConnections
+    owner: identity-connection-operations
+    replace: false
+  - id: listIdentityConnectionOptions
+    owner: identity-connection-operations
+    replace: false
+  - id: saveIdentityConnection
+    owner: identity-connection-operations
+    replace: false
+  - id: verifyIdentityConnection
+    owner: identity-connection-operations
+    replace: false
+  - id: disableIdentityConnection
+    owner: identity-connection-operations
+    replace: false
+  - id: getSignInSettings
+    owner: sign-in-settings-operations
+    replace: false
+  - id: saveSignInSettings
+    owner: sign-in-settings-operations
+    replace: false
+  - id: createContinuation
+    owner: sign-in-settings-operations
+    replace: false
+  - id: beginIdentityLink
+    owner: identity-link-operations
+    replace: false
+  - id: beginIdentityRecoveryProof
+    owner: identity-link-operations
+    replace: false
+  - id: listIdentityRecoveryCases
+    owner: identity-link-operations
+    replace: false
+  - id: getIdentityRecoveryCase
+    owner: identity-link-operations
+    replace: false
+  - id: recordIdentityRecoveryDisposition
+    owner: identity-link-operations
+    replace: false
+  - id: unlinkIdentity
+    owner: identity-link-operations
+    replace: false
+  - id: listProjects
+    owner: workspace-project-operations
+    replace: false
+  - id: getProject
+    owner: workspace-project-operations
+    replace: false
+  - id: createProject
+    owner: workspace-project-operations
+    replace: false
+  - id: updateProject
+    owner: workspace-project-operations
+    replace: false
+  - id: listAuthorityParticipantOptions
+    owner: capability-grant-operations
+    replace: false
+  - id: listAuthorityGrants
+    owner: capability-grant-operations
+    replace: false
+  - id: getAuthorityDelegationOptions
+    owner: capability-grant-operations
+    replace: false
+  - id: createAuthorityGrant
+    owner: capability-grant-operations
+    replace: false
+  - id: revokeAuthorityGrant
+    owner: capability-grant-operations
+    replace: false
+  - id: listAgentGrants
+    owner: sponsored-grant-operations
+    replace: false
+  - id: createAgentGrant
+    owner: sponsored-grant-operations
+    replace: false
+  - id: revokeAgentGrant
+    owner: sponsored-grant-operations
     replace: false
   - id: getWorkHome
     owner: teamseed-work-home
-    replace: false
-  - id: getPublicWorkspaceProfile
-    owner: teamseed-workspace-profile
-    replace: false
-  - id: getOrganizationSettings
-    owner: teamseed-workspace-profile
-    replace: false
-  - id: saveOrganizationSettings
-    owner: teamseed-workspace-profile
-    replace: false
-  - id: getPublicBrandAsset
-    owner: teamseed-workspace-brand
-    replace: false
-  - id: saveOrganizationBrandAsset
-    owner: teamseed-workspace-brand
-    replace: false
-  - id: removeOrganizationBrandAsset
-    owner: teamseed-workspace-brand
-    replace: false
-  - id: listTeams
-    owner: teamseed-teams
-    replace: false
-  - id: getTeam
-    owner: teamseed-teams
-    replace: false
-  - id: search
-    owner: teamseed-workspace-search
-    replace: false
-  - id: getNoticePreferences
-    owner: teamseed-notices
-    replace: false
-  - id: saveNoticePreferences
-    owner: teamseed-notices
-    replace: false
-  - id: listNotices
-    owner: teamseed-notices
-    replace: false
-  - id: markNoticeRead
-    owner: teamseed-notices
     replace: false
   - id: listManagedChambers
     owner: teamseed-chamber-administration
@@ -360,45 +556,6 @@ operations:
   - id: revokeRepresentation
     owner: teamseed-representations
     replace: false
-  - id: listAuthorityParticipantOptions
-    owner: teamseed-authority-grants
-    replace: false
-  - id: listAuthorityGrants
-    owner: teamseed-authority-grants
-    replace: false
-  - id: getAuthorityDelegationOptions
-    owner: teamseed-authority-grants
-    replace: false
-  - id: createAuthorityGrant
-    owner: teamseed-authority-grants
-    replace: false
-  - id: revokeAuthorityGrant
-    owner: teamseed-authority-grants
-    replace: false
-  - id: listIdentityConnections
-    owner: teamseed-identity-connections
-    replace: false
-  - id: listIdentityConnectionOptions
-    owner: teamseed-identity-connections
-    replace: false
-  - id: saveIdentityConnection
-    owner: teamseed-identity-connections
-    replace: false
-  - id: verifyIdentityConnection
-    owner: teamseed-identity-connections
-    replace: false
-  - id: disableIdentityConnection
-    owner: teamseed-identity-connections
-    replace: false
-  - id: listAgentGrants
-    owner: teamseed-agent-grants
-    replace: false
-  - id: createAgentGrant
-    owner: teamseed-agent-grants
-    replace: false
-  - id: revokeAgentGrant
-    owner: teamseed-agent-grants
-    replace: false
   - id: listMeasureStrategyOptions
     owner: teamseed-measures
     replace: false
@@ -431,18 +588,6 @@ operations:
     replace: false
   - id: recordProgressUpdate
     owner: teamseed-progress-updates
-    replace: false
-  - id: listProjects
-    owner: teamseed-projects
-    replace: false
-  - id: getProject
-    owner: teamseed-projects
-    replace: false
-  - id: createProject
-    owner: teamseed-projects
-    replace: false
-  - id: updateProject
-    owner: teamseed-projects
     replace: false
   - id: listProjectStrategies
     owner: teamseed-project-links
@@ -620,132 +765,6 @@ operations:
     replace: false
   - id: getDecision
     owner: teamseed-decisions
-    replace: false
-  - id: getSignInSettings
-    owner: teamseed-product
-    replace: false
-  - id: saveSignInSettings
-    owner: teamseed-product
-    replace: false
-  - id: createContinuation
-    owner: teamseed-product
-    replace: false
-  - id: beginIdentityLink
-    owner: teamseed-product
-    replace: false
-  - id: beginIdentityRecoveryProof
-    owner: teamseed-product
-    replace: false
-  - id: listIdentityRecoveryCases
-    owner: teamseed-product
-    replace: false
-  - id: getIdentityRecoveryCase
-    owner: teamseed-product
-    replace: false
-  - id: recordIdentityRecoveryDisposition
-    owner: teamseed-product
-    replace: false
-  - id: unlinkIdentity
-    owner: teamseed-product
-    replace: false
-  - id: listPublications
-    owner: teamseed-product
-    replace: false
-  - id: createPublicationPreview
-    owner: teamseed-product
-    replace: false
-  - id: getPublicationPreview
-    owner: teamseed-product
-    replace: false
-  - id: publishEdition
-    owner: teamseed-product
-    replace: false
-  - id: withdrawEdition
-    owner: teamseed-product
-    replace: false
-  - id: listDocuments
-    owner: teamseed-product
-    replace: false
-  - id: createDocument
-    owner: teamseed-product
-    replace: false
-  - id: getDocument
-    owner: teamseed-product
-    replace: false
-  - id: createDocumentVersion
-    owner: teamseed-product
-    replace: false
-  - id: listDocumentVersions
-    owner: teamseed-product
-    replace: false
-  - id: compareDocumentVersions
-    owner: teamseed-product
-    replace: false
-  - id: getDocumentVersion
-    owner: teamseed-product
-    replace: false
-  - id: listPublicRecords
-    owner: teamseed-product
-    replace: false
-  - id: previewPublicKnowledgeExport
-    owner: teamseed-product
-    replace: false
-  - id: downloadPublicKnowledgeExport
-    owner: teamseed-product
-    replace: false
-  - id: getPublicRecord
-    owner: teamseed-product
-    replace: false
-  - id: createCurrentKnowledgeXml
-    owner: teamseed-product
-    replace: false
-  - id: listKnowledgeXmlSeries
-    owner: teamseed-product
-    replace: false
-  - id: getKnowledgeXmlSeries
-    owner: teamseed-product
-    replace: false
-  - id: downloadKnowledgeXmlSeries
-    owner: teamseed-product
-    replace: false
-  - id: listKnowledgeXmlSnapshots
-    owner: teamseed-product
-    replace: false
-  - id: getKnowledgeXmlSnapshot
-    owner: teamseed-product
-    replace: false
-  - id: downloadKnowledgeXmlSnapshot
-    owner: teamseed-product
-    replace: false
-  - id: createKnowledgeXmlTemplate
-    owner: teamseed-product
-    replace: false
-  - id: getKnowledgeXmlTemplate
-    owner: teamseed-product
-    replace: false
-  - id: reviseKnowledgeXmlTemplate
-    owner: teamseed-product
-    replace: false
-  - id: previewKnowledgeXmlTemplatePublication
-    owner: teamseed-product
-    replace: false
-  - id: setKnowledgeXmlTemplatePublication
-    owner: teamseed-product
-    replace: false
-  - id: previewPublicKnowledgeXml
-    owner: teamseed-product
-    replace: false
-  - id: downloadPublicKnowledgeXml
-    owner: teamseed-product
-    replace: false
-  - id: listPublicKnowledgeXmlTemplates
-    owner: teamseed-product
-    replace: false
-  - id: downloadPublicKnowledgeXmlTemplate
-    owner: teamseed-product
-    replace: false
-  - id: downloadPublicKnowledgeXmlSnapshot
-    owner: teamseed-product
     replace: false
 commands:
   - id: setup credential

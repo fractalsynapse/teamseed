@@ -4,9 +4,8 @@ import { browserAction } from '@fractalsynapse/treeseed/identity/browser';
 import type {} from '@fractalsynapse/treeseed/publishing/identity';
 import type {} from '@fractalsynapse/treeseed/identity/oidc-handoffs';
 import { sessionCookie } from './browser-sessions.ts';
-import { linkLocalSubject, verifiedSubject, type IdentityProvider } from './local-accounts.ts';
+import { localAccounts, linkLocalSubject, verifiedSubject, type IdentityProvider } from './local-accounts.ts';
 import { beginConnectionCheck, brokerAvailable, reportConnectionCheck } from './identity-connections.ts';
-import { completeIdentityLink } from './identity-management.ts';
 import { freshAuthentication, openIdentityRecovery, recordRecoveryProof } from './identity-recovery.ts';
 import { consumeBrowserIntent, readBrowserCookie } from './browser-intents.ts';
 import { identifyResume, safeResume } from './return-paths.ts';
@@ -222,7 +221,12 @@ export async function cooperativeSignIn(ctx: Context, config: LocalConfig) {
             if (tokens.id_token) await sessions.updateProviderLogoutHint(c.request, tokens.id_token);
             return c.redirect(`${accountPath}?recovery=opened`, 303);
           }
-          const linked = claims && await completeIdentityLink(ctx.publishingDataAccess.identities, ctx.teamseedPool, current.participantId, intent.provider, config.issuer.href, claims);
+          const subject = claims && verifiedSubject(intent.provider, claims);
+          const existing = claims && Object.values(localAccounts).find(account => account.provider === intent.provider && account.email === claims.email);
+          const linked = subject && (!existing || existing.username === current.participantId)
+            && await ctx.browserSignIn.completeIdentityLink(ctx.publishingDataAccess.identities, ctx.teamseedPool, {
+              participantId: current.participantId, issuer: config.issuer.href, provider: intent.provider, subject,
+            });
           if (linked && tokens.id_token) await sessions.updateProviderLogoutHint(c.request, tokens.id_token);
           return c.redirect(`${accountPath}?${linked ? `connected=${intent.provider}` : 'issue=link'}`, 303);
         }

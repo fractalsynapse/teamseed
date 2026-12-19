@@ -1,4 +1,5 @@
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
+import { mergeWorkspaceSearch, workspaceSearchMatcher } from '@fractalsynapse/treeseed/knowledge/workspace-search';
 import type { Pool } from 'pg';
 import { scopedCapability } from '../../access/src/authority.ts';
 import type { Principal } from '../../access/src/principal.ts';
@@ -36,25 +37,19 @@ export async function searchWorkspace(publishing: Pick<PublishingDataAccess, 've
   const scope = [...books.books.values()].filter((book) => !query.teamId || book.team_id === query.teamId);
   const allowedDocuments = (capability: string) => scope.filter((book) => scopedCapability(actor, capability, book.team_id)).map(({ id }) => id);
   const wants = (kind: SearchKind) => !query.kind || query.kind === kind;
-  const queryText = query.q?.toLocaleLowerCase('en') ?? '';
-  const matches = (...text: string[]) => text.join('\n').toLocaleLowerCase('en').includes(queryText);
-
+  const matches = workspaceSearchMatcher(query.q);
   const teams = new Map(availableTeams(actor).map(({ id, name }) => [id, name]));
-  const [proposals, decisions, measures] = await Promise.all([
-    wants('proposal') ? matchingProposals(pool, actor, books, allowedDocuments('proposals:read'), matches, teams, now) : [],
-    wants('decision') ? matchingDecisions(pool, books, allowedDocuments('decisions:read'), matches) : [],
-    wants('measure') ? matchingMeasures(pool, books, allowedDocuments('progress:read'), matches) : [],
-  ]);
-  const documents = wants('document') ? matchingBookHits(books, actor, query) : [];
-  const hits = [...documents.map(({ target, ...hit }) => {
+  const documents = wants('document') ? matchingBookHits(books, actor, query).map(({ target, ...hit }) => {
     const teamId = books.books.get(target.id)?.team_id;
     const teamLabel = teamId ? teams.get(teamId) : undefined;
     return { ...hit, target, ...(teamLabel ? { teamLabel } : {}) };
-  }), ...proposals, ...decisions, ...measures].map((hit) => ({
-    ...hit, id: `${hit.target.type}:${'id' in hit ? hit.id : hit.target.id}`,
-  }));
-  const page = await pageResults(publishing, pool, actor, query, hits, `workspace-search:${query.kind ?? 'all'}`);
-  return { items: page.items.map(({ id: _cursorId, ...hit }): SearchHit => hit), nextCursor: page.nextCursor };
+  }) : [];
+  return mergeWorkspaceSearch<SearchHit>([
+    documents,
+    wants('proposal') ? matchingProposals(pool, actor, books, allowedDocuments('proposals:read'), matches, teams, now) : [],
+    wants('decision') ? matchingDecisions(pool, books, allowedDocuments('decisions:read'), matches) : [],
+    wants('measure') ? matchingMeasures(pool, books, allowedDocuments('progress:read'), matches) : [],
+  ], hits => pageResults(publishing, pool, actor, query, hits, `workspace-search:${query.kind ?? 'all'}`));
 }
 
 type Match = (...text: string[]) => boolean;

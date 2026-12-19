@@ -1,12 +1,14 @@
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
-import { agentGrantRecords, projectAgentGrant, activeGrantExpiry, normalizeGrantScope, assertGrantRevocable, resolveGrantAuthorities, type GrantAuthority } from '@fractalsynapse/treeseed/identity/agent-grants';
+import { agentGrantRecords, resolveGrantAuthorities, type GrantAuthority } from '@fractalsynapse/treeseed/identity/agent-grants';
 export { selectRecordAuthority, type GrantAuthority } from '@fractalsynapse/treeseed/identity/agent-grants';
 import type { Pool } from 'pg';
-import { commitIntent } from '../../runtime/src/idempotency.ts';
+import { IdempotencyConflict } from '../../runtime/src/idempotency.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 import { scopedCapability } from './authority.ts';
-import { conflict, invalid, membershipPage, requireReason, type Executor, type PageInput, type ReasonedRevision } from './membership/records.ts';
+import { conflict, invalid, membershipPageErrors, type Executor, type PageInput, type ReasonedRevision } from './membership/records.ts';
 import type { Principal } from './principal.ts';
+import { sponsoredGrantWorkflow, type SponsoredGrantInput } from '@fractalsynapse/treeseed/identity/sponsored-grant-workflow';
+import { appendWorkEvent } from '../../runtime/src/work-events.ts';
 
 const registeredAgent = 'sponsored-drafter';
 export async function requireActiveGrant(db: Executor, actor: Principal, grant: GrantAuthority | undefined) {
@@ -15,61 +17,39 @@ export async function requireActiveGrant(db: Executor, actor: Principal, grant: 
   if (!await agentGrantRecords.lockActive(db, actor, grant.id)) throw unavailableRecord();
 }
 
-export async function listAgentGrants(db: Executor, sponsor: Principal, page: PageInput, now: Date) {
-  return membershipPage(db, sponsor, page, ['agent-grants'], async (after, limit) => {
-    const rows = await agentGrantRecords.list(db, sponsor, after, limit);
-    return rows.map(row => projectAgentGrant(row, now));
-  });
-}
-
-type GrantInput = { agentId: string; teamId?: string; targetIds?: string[]; scopes: string[]; expiresAt: string };
-
-export async function createAgentGrant(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection'>, pool: Pool, sponsor: Principal, input: GrantInput, key: string, now: Date) {
-  const { teamId, targetIds, scopes } = normalizeGrantScope(input);
-  return commitIntent(publishing, pool, {
-    workspaceId: sponsor.workspaceId, actorId: sponsor.id, operationId: 'createAgentGrant', targetId: input.agentId, idempotencyKey: key,
-    normalizedInput: { ...input, teamId, targetIds, scopes },
-  }, {
-    async authorize(transaction) {
-      if (input.agentId !== registeredAgent || (teamId && !sponsor.teamIds.includes(teamId))) throw unavailableRecord();
-      if (scopes.some((scope) => !scopedCapability(sponsor, scope, teamId))) {
+function cooperativeGrantWorkflow(publishing: Pick<PublishingDataAccess, 'readProjection'>) {
+  return sponsoredGrantWorkflow<Principal>({
+    async authorize(db, sponsor, agent, { teamId, targetIds, scopes }) {
+      if (agent !== registeredAgent || (teamId && !sponsor.teamIds.includes(teamId))) throw unavailableRecord();
+      if (scopes.some(scope => !scopedCapability(sponsor, scope, teamId))) {
         throw new OperationProblem(403, 'not_authorized', 'The sponsor cannot delegate these capabilities in the selected scope.');
       }
       if (!targetIds.length) return;
-      const { rowCount } = await transaction.query(`SELECT b.id FROM ${publishing.readProjection('document')} b WHERE b.workspace_id = $1
+      const { rowCount } = await db.query(`SELECT b.id FROM ${publishing.readProjection('document')} b WHERE b.workspace_id = $1
         AND b.id = ANY($2::text[]) AND ($3::text IS NULL OR b.team_id = $3) AND (b.visibility = 'organization' OR b.team_id = ANY($4::text[]))`,
       [sponsor.workspaceId, targetIds, teamId, sponsor.teamIds]);
       if (rowCount !== targetIds.length) throw unavailableRecord();
     },
-    async execute(transaction) {
-      const expiresAt = activeGrantExpiry(input.expiresAt, now, invalid);
-      const row = await agentGrantRecords.issue(transaction, sponsor, { agentId: input.agentId, scopes, teamId, targetIds, expiresAt });
-      return projectAgentGrant(row, now);
-    },
-    workEvent: (grant) => ({ event: 'agent_grant.created', target: { kind: 'agent_grant', id: grant.id }, result: grant.state }),
+    changed: (db, actor, grant, action) => appendWorkEvent(db, actor.workspaceId, actor.id, {
+      event: `agent_grant.${action}`, target: { kind: 'agent_grant', id: grant.id }, result: grant.state,
+    }),
+    unavailable: unavailableRecord, invalid, conflict, pageErrors: membershipPageErrors,
+    idempotencyConflict: message => new IdempotencyConflict(message),
   });
 }
 
-async function sponsorGrant(db: Executor, sponsor: Principal, grantId: string) {
-  const row = await agentGrantRecords.lock(db, sponsor, grantId);
-  if (!row) throw unavailableRecord();
-  return row;
+export function listAgentGrants(publishing: Pick<PublishingDataAccess, 'readProjection'>, db: Executor, sponsor: Principal, page: PageInput, now: Date) {
+  return cooperativeGrantWorkflow(publishing).list(db, sponsor, page, now);
 }
 
-export async function revokeAgentGrant(publishing: Pick<PublishingDataAccess, 'commitIntent'>, pool: Pool, sponsor: Principal, id: string, input: ReasonedRevision, key: string, now: Date) {
-  const reason = requireReason(input.reason);
-  return commitIntent(publishing, pool, {
-    workspaceId: sponsor.workspaceId, actorId: sponsor.id, operationId: 'revokeAgentGrant', targetId: id, idempotencyKey: key, normalizedInput: { ...input, reason },
-  }, {
-    async authorize(transaction) { await sponsorGrant(transaction, sponsor, id); },
-    async execute(transaction) {
-      const current = await sponsorGrant(transaction, sponsor, id);
-      assertGrantRevocable(current, input.expectedRevision, now, conflict);
-      const row = await agentGrantRecords.revoke(transaction, sponsor, id, now, reason);
-      return projectAgentGrant(row, now);
-    },
-    workEvent: (grant) => ({ event: 'agent_grant.revoked', target: { kind: 'agent_grant', id: grant.id }, result: grant.state }),
-  });
+export function createAgentGrant(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection'>, pool: Pool,
+  sponsor: Principal, input: SponsoredGrantInput, key: string, now: Date) {
+  return cooperativeGrantWorkflow(publishing).create(publishing, pool, sponsor, input, key, now);
+}
+
+export function revokeAgentGrant(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection'>, pool: Pool,
+  sponsor: Principal, id: string, input: ReasonedRevision, key: string, now: Date) {
+  return cooperativeGrantWorkflow(publishing).revoke(publishing, pool, sponsor, id, input, key, now);
 }
 
 export async function resolveSponsoredAgent(db: Executor, workspace: string, client: string, now: Date, resolveSponsor: (id: string) => Promise<Principal | null>) {

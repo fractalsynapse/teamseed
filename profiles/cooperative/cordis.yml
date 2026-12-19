@@ -3,21 +3,7 @@ bundles:
 replace:
   catalog:product: teamseed-product
   transport:application: teamseed-product
-  route:account: teamseed-ui-pages
-  route:notices: teamseed-ui-pages
-  route:search: teamseed-ui-pages
-  route:workspace: teamseed-ui-pages
 patches:
-  - id: publishing-transfers
-    disabled: true
-  - id: publishing-accounts
-    disabled: true
-  - id: publishing-branding
-    disabled: true
-  - id: publishing-search
-    disabled: true
-  - id: publishing-notices
-    disabled: true
   - insert:
       - id: teamseed-draft-policy
         name: ../../packages/governance/src/draft-policy-plugin.ts
@@ -25,21 +11,19 @@ patches:
         name: ../../packages/runtime/src/installation-plugin.ts
       - id: teamseed-invitation-delivery
         name: ../../packages/access/src/membership/invitation-delivery.ts
-      - id: teamseed-historical-xml
-        name: ../../packages/knowledge/src/xml/plugin.ts
-      - id: teamseed-workspace-session
+      - id: teamseed-historical-records
+        name: ../../packages/knowledge/src/xml/historical-backups.ts
+      - id: teamseed-account-projection
         name: ../../packages/workspace/src/workspace-session-plugin.ts
       - id: teamseed-work-home
         name: ../../packages/workspace/src/work-home-plugin.ts
-      - id: teamseed-workspace-profile
-        name: ../../packages/workspace/src/workspace-profile-plugin.ts
-      - id: teamseed-workspace-brand
-        name: ../../packages/workspace/src/workspace-brand-plugin.ts
-      - id: teamseed-teams
-        name: ../../packages/workspace/src/teams-plugin.ts
-      - id: teamseed-workspace-search
+      - id: teamseed-workspace-administration-policy
+        name: ../../packages/workspace/src/organization.ts
+      - id: teamseed-directory-policy
+        name: ../../packages/workspace/src/teams.ts
+      - id: teamseed-workspace-search-policy
         name: ../../packages/workspace/src/workspace-search-plugin.ts
-      - id: teamseed-notices
+      - id: teamseed-notice-policy
         name: ../../packages/workspace/src/notices-plugin.ts
       - id: teamseed-chamber-administration
         name: ../../packages/access/src/membership/chamber-administration-plugin.ts
@@ -57,11 +41,11 @@ patches:
         name: ../../packages/access/src/membership/organization-affiliations-plugin.ts
       - id: teamseed-representations
         name: ../../packages/access/src/membership/representations-plugin.ts
-      - id: teamseed-authority-grants
+      - id: teamseed-authority-policy
         name: ../../packages/access/src/membership/authority-grants-plugin.ts
-      - id: teamseed-identity-connections
+      - id: teamseed-identity-connection-policy
         name: ../../packages/access/src/membership/identity-connections-plugin.ts
-      - id: teamseed-agent-grants
+      - id: teamseed-sponsored-agent-policy
         name: ../../packages/access/src/membership/agent-grants-plugin.ts
       - id: teamseed-measures
         name: ../../packages/progress/src/measures-plugin.ts
@@ -69,7 +53,7 @@ patches:
         name: ../../packages/progress/src/observations-plugin.ts
       - id: teamseed-progress-updates
         name: ../../packages/progress/src/progress-updates-plugin.ts
-      - id: teamseed-projects
+      - id: teamseed-project-policy
         name: ../../packages/progress/src/projects-plugin.ts
       - id: teamseed-project-links
         name: ../../packages/progress/src/project-links-plugin.ts
@@ -107,5 +91,13 @@ patches:
         name: ../../packages/access/src/cooperative-account.ts
       - id: teamseed-markdown-policy
         name: ../../packages/knowledge/src/cooperative-markdown.ts
+      - id: teamseed-document-policy
+        name: ../../packages/knowledge/src/cooperative-documents.ts
+      - id: teamseed-publication-policy
+        name: ../../packages/publication/src/cooperative-operations.ts
+      - id: teamseed-public-record-policy
+        name: ../../packages/publication/src/cooperative-public-catalog.ts
+      - id: teamseed-knowledge-xml-policy
+        name: ../../packages/knowledge/src/xml/cooperative-xml-catalog.ts
       - id: teamseed-product
         name: ../../packages/runtime/src/product-policy.ts
