@@ -6,9 +6,9 @@ import { changeIdentityConnection, listIdentityConnections, listIdentityConnecti
 
 export default definePlugin({
   provides: ['identityConnectionPolicy'],
-  inject: ['teamseedPool', 'teamseedConfig', 'publishingDataAccess'],
+  inject: ['publishingDatabase', 'teamseedConfig', 'publishingDataAccess'],
   apply(ctx) {
-    const { teamseedPool: pool, teamseedConfig: config, publishingDataAccess } = ctx;
+    const { publishingDatabase: pool, teamseedConfig: config, publishingDataAccess } = ctx;
     const policy: IdentityConnectionOperations<Principal> = {
       unavailable: unavailableRecord,
       list: (actor, query) => listIdentityConnections(pool, actor, query),

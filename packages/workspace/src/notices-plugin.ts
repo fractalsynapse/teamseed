@@ -8,9 +8,9 @@ import { cooperativeNoticeWorkflow, type NoticePreferences } from './notices.ts'
 
 export default definePlugin({
   provides: ['workspaceNoticePolicy'],
-  inject: ['teamseedPool', 'teamseedInstallation', 'publishingDataAccess'],
+  inject: ['publishingDatabase', 'teamseedInstallation', 'publishingDataAccess'],
   apply(ctx) {
-    const pool = ctx.teamseedPool;
+    const pool = ctx.publishingDatabase;
     const { workspaceId } = ctx.teamseedInstallation;
     const notices = cooperativeNoticeWorkflow(ctx.publishingDataAccess);
     const policy: WorkspaceNoticeOperations<Principal> = {

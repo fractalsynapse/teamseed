@@ -1,5 +1,7 @@
 bundles:
   - "@fractalsynapse/treeseed/profiles/publication"
+required:
+  - invitationAccountDelivery
 replace:
   catalog:product: teamseed-product
   transport:application: teamseed-product
@@ -9,7 +11,7 @@ patches:
         name: ../../packages/governance/src/draft-policy-plugin.ts
       - id: teamseed-installation
         name: ../../packages/runtime/src/installation-plugin.ts
-      - id: teamseed-invitation-delivery
+      - id: teamseed-invitation-delivery-policy
         name: ../../packages/access/src/membership/invitation-delivery.ts
       - id: teamseed-historical-records
         name: ../../packages/knowledge/src/xml/historical-backups.ts

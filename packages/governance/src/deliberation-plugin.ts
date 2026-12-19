@@ -7,9 +7,9 @@ import { listArgumentComments, moderateArgumentThread, postArgumentComment } fro
 import { participantOperation } from '../../runtime/src/operations.ts';
 
 export default definePlugin({
-  inject: ['teamseedPool','publishingDataAccess'],
+  inject: ['publishingDatabase','publishingDataAccess'],
   operations: defineOperations<never>()(ctx => {
-    const pool = ctx.teamseedPool;
+    const pool = ctx.publishingDatabase;
     return { ctx, pool };
   }, {
       listArguments: ({ ctx, pool }) => participantOperation(({ path, query }, actor) => listArguments(ctx.publishingDataAccess, pool, actor, String(path.proposalId), query)),

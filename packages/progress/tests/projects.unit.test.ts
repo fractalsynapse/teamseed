@@ -9,7 +9,7 @@ import projectLinks from '../src/project-links-plugin.ts';
 test('TreeSeed binds projects while TeamSeed contributes project strategy links', async () => {
   const profile = await resolveLockedProfile(fileURLToPath(new URL('../../../profiles/cooperative/cordis.yml', import.meta.url)));
   const ctx = new Context();
-  ctx.provide('teamseedPool', { query() { throw new Error('Registration must not query the database.'); } });
+  ctx.provide('publishingDatabase', { query() { throw new Error('Registration must not query the database.'); } });
   ctx.provide('workspaceProjectPolicy', { unavailable: () => new Error('unavailable') });
   try {
     for (const [owner, plugin, expected] of [

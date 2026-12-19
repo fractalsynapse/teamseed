@@ -7,9 +7,9 @@ import { createProject, getProject, listProjects, updateProject } from './projec
 
 export default definePlugin({
   provides: ['workspaceProjectPolicy'],
-  inject: ['teamseedPool', 'publishingDataAccess'],
+  inject: ['publishingDatabase', 'publishingDataAccess'],
   apply(ctx) {
-    const { teamseedPool: pool, publishingDataAccess: data } = ctx;
+    const { publishingDatabase: pool, publishingDataAccess: data } = ctx;
     const now = () => visualReferenceTime() ?? new Date();
     const policy: ProjectOperations<Principal> = {
       unavailable: unavailableRecord,

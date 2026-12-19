@@ -1,3 +1,4 @@
+import type {} from '../../governance/src/draft-policy-plugin.ts';
 import type { Context } from 'cordis';
 import type { Principal } from '../../access/src/principal.ts';
 import { definePlugin } from '@fractalsynapse/treeseed/sdk';
@@ -13,8 +14,8 @@ import { readableDraftReview } from './draft-review.ts';
 import type {} from '@fractalsynapse/treeseed/publishing/document-versions';
 
 function documentPolicy(ctx: Context): DocumentOperationPolicy<Principal> {
-  const { teamseedPool: pool, publishingDataAccess: data, publishingDocumentVersions: versions,
-    teamseedAuthorizeDraftReview, teamseedReadDraftProposalHandoff } = ctx;
+  const { publishingDatabase: pool, publishingDataAccess: data, publishingDocumentVersions: versions,
+    teamseedDraftPolicy: { authorizeDraftReview, readDraftProposalHandoff } } = ctx;
   const now = () => visualReferenceTime() ?? new Date();
   const read = (actor: Principal) => readBooks(data, pool, actor, now(), undefined, versions);
   return {
@@ -37,7 +38,7 @@ function documentPolicy(ctx: Context): DocumentOperationPolicy<Principal> {
         ...(selected && selectedVersion?.ogsm ? { ogsm: projectRelationships(snapshot, selected, mode) } : {}),
       };
     },
-    revise: (actor, id, input, key) => createEdition(data, pool, actor, id, input as Parameters<typeof createEdition>[4], key, teamseedAuthorizeDraftReview, versions),
+    revise: (actor, id, input, key) => createEdition(data, pool, actor, id, input as Parameters<typeof createEdition>[4], key, authorizeDraftReview, versions),
     editions: (actor, id, limit, cursor) => readHistory(data, pool, actor, id, limit, cursor, versions),
     compare: (actor, id, version, base) => compareEditions(data, pool, actor, id, version, base, versions),
     async exact(actor, id, version, channel) {
@@ -45,8 +46,8 @@ function documentPolicy(ctx: Context): DocumentOperationPolicy<Principal> {
       const book = snapshot.book(id);
       const edition = snapshot.exact(book.id, version);
       if (!edition) throw unavailableRecord();
-      const draftReviewContext = await readableDraftReview(pool, actor, edition, teamseedAuthorizeDraftReview);
-      const draftProposalHandoff = channel === 'api' ? await teamseedReadDraftProposalHandoff(pool, actor, snapshot, book, edition) : undefined;
+      const draftReviewContext = await readableDraftReview(pool, actor, edition, authorizeDraftReview);
+      const draftProposalHandoff = channel === 'api' ? await readDraftProposalHandoff(pool, actor, snapshot, book, edition) : undefined;
       return { ...projectEdition(snapshot, book, edition), ...(draftReviewContext && { draftReviewContext }),
         ...(draftProposalHandoff && { draftProposalHandoff }) };
     },
@@ -55,6 +56,6 @@ function documentPolicy(ctx: Context): DocumentOperationPolicy<Principal> {
 
 export default definePlugin({
   provides: ['documentOperationPolicy'],
-  inject: ['teamseedPool', 'publishingDataAccess', 'publishingDocumentVersions', 'teamseedAuthorizeDraftReview', 'teamseedReadDraftProposalHandoff'],
+  inject: ['publishingDatabase', 'publishingDataAccess', 'publishingDocumentVersions', 'teamseedDraftPolicy'],
   apply(ctx) { ctx.provide('documentOperationPolicy', documentPolicy(ctx)); },
 });

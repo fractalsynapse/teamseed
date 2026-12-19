@@ -1,5 +1,5 @@
 version: 1
-digest: 96116336bdaacb959ca3ee7aa23df6686ada223ff084d91b293171077fadfce2
+digest: 247b13d8d15248c808c83ec48ca05545d1c68e439c28af8a457d1f5f91515ad2
 name: cooperative
 plugins:
   - publishing-database
@@ -35,67 +35,68 @@ plugins:
   - working-groups
   - application-runtime
   - oidc-handoffs
-  - workspace-directory
   - publishing-books
   - publishing-identity
+  - workspace-directory
   - teamseed-draft-policy
-  - publishing-collections
   - teamseed-installation
-  - publishing-browser
-  - teamseed-invitation-delivery
-  - teamseed-historical-records
-  - teamseed-account-projection
   - teamseed-work-home
-  - teamseed-workspace-administration-policy
   - teamseed-workspace-search-policy
-  - teamseed-notice-policy
-  - teamseed-chamber-administration
-  - teamseed-chamber-admissions
   - teamseed-invitations
   - teamseed-membership
-  - teamseed-membership-subjects
   - teamseed-membership-organizations
   - teamseed-organization-affiliations
   - teamseed-representations
   - teamseed-authority-policy
-  - teamseed-identity-connection-policy
   - teamseed-sponsored-agent-policy
   - teamseed-measures
   - teamseed-observations
   - teamseed-progress-updates
   - teamseed-project-policy
   - teamseed-project-links
-  - teamseed-founding
   - teamseed-proposals
   - teamseed-deliberation
   - teamseed-chambers
   - teamseed-voting-policy
   - teamseed-ballots
   - teamseed-decisions
+  - teamseed-publication-policy
+  - publishing-collections
+  - workspace-search-operations
+  - record-publication-operations
+  - workspace-project-operations
+  - capability-grant-operations
+  - sponsored-grant-operations
+  - teamseed-invitation-delivery-policy
+  - teamseed-historical-records
+  - teamseed-account-projection
+  - teamseed-workspace-administration-policy
+  - teamseed-notice-policy
+  - teamseed-chamber-administration
+  - teamseed-chamber-admissions
+  - teamseed-membership-subjects
+  - teamseed-identity-connection-policy
+  - teamseed-founding
   - teamseed-caretaker
   - teamseed-account-policy
   - teamseed-markdown-policy
   - teamseed-document-policy
-  - teamseed-publication-policy
   - teamseed-public-record-policy
   - teamseed-knowledge-xml-policy
   - teamseed-product
+  - invitation-account-delivery
+  - publishing-browser
   - account-operations
   - workspace-markdown-operations
   - historical-knowledge
   - workspace-administration
-  - workspace-search-operations
   - workspace-notice-operations
   - document-operations
-  - record-publication-operations
   - public-record-operations
   - workspace-session-operations
   - identity-connection-operations
   - sign-in-settings-operations
   - identity-link-operations
-  - workspace-project-operations
-  - capability-grant-operations
-  - sponsored-grant-operations
   - knowledge-xml-operations
 routes:
   - id: workspace
@@ -130,6 +131,8 @@ routes:
     pattern: /work/admin
   - id: invitations
     pattern: /work/account/invitations
+  - id: not-found
+    pattern: /404
   - id: public-edition
     pattern: /record/[slug]
   - id: public-version
@@ -180,8 +183,6 @@ routes:
     pattern: /work/governance/ballots/[ballotId]
   - id: proposals
     pattern: /work/governance/proposals
-  - id: not-found
-    pattern: /404
   - id: admin-identity-recovery
     pattern: /work/admin/identity/recoveries/[recoveryId]
   - id: invitation
@@ -771,7 +772,7 @@ commands:
     owner: teamseed-founding
     requires:
       - teamseedConfig
-      - teamseedPool
+      - publishingDatabase
       - teamseedInstallation
 migrations:
   - id: publishing-database/001_publishing_core.sql

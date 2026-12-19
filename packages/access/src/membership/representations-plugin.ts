@@ -4,9 +4,9 @@ import type { Principal } from '../principal.ts';
 import { createRepresentation, listRepresentations, listRepresentativeOptions, revokeRepresentation } from './representations.ts';
 
 export default definePlugin({
-  inject: ['teamseedPool','publishingDataAccess'],
+  inject: ['publishingDatabase','publishingDataAccess'],
   operations: defineOperations<Principal>()(ctx => {
-    const pool = ctx.teamseedPool;
+    const pool = ctx.publishingDatabase;
     return { ctx, pool };
   }, {
       listRepresentativeOptions: ({ ctx, pool }) => membershipOperation(({ query, path }, actor) => listRepresentativeOptions(ctx.publishingDataAccess, pool, actor, String(path.membershipId), query)),

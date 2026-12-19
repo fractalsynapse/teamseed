@@ -4,9 +4,9 @@ import type { Principal } from '../../access/src/principal.ts';
 import { workHome } from './work-home.ts';
 
 export default definePlugin({
-  inject: ['teamseedPool','publishingDataAccess'],
+  inject: ['publishingDatabase','publishingDataAccess'],
   operations: defineOperations<Principal>()(ctx => {
-    const pool = ctx.teamseedPool;
+    const pool = ctx.publishingDatabase;
     return { ctx, pool };
   }, {
       getWorkHome: ({ ctx, pool }) => participantOperation((_input, principal) => workHome(ctx.publishingDataAccess, pool, principal)),

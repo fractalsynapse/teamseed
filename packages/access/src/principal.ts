@@ -38,7 +38,7 @@ function knowledgeXmlReader(principal: Principal | null): Principal | null {
 
 export const employeeFixtureId = 'employee-author';
 
-export function createSandboxPrincipals(publishing: Pick<PublishingDataAccess, 'readProjection'>, config: LocalConfig, identity: LocalIdentity, sessions: BrowserSessions, workspaceId: string, pool: Pool) {
+export function createSandboxPrincipals(publishing: Pick<PublishingDataAccess, 'readProjection' | 'workspaces'>, config: LocalConfig, identity: LocalIdentity, sessions: BrowserSessions, workspaceId: string, pool: Pool) {
   const accountCapabilities = ['account:read', 'account:write'];
   const legacyAccounts = workspaceId === config.demoWorkspaceId;
   function human(id: string): Principal | null {
@@ -50,8 +50,7 @@ export function createSandboxPrincipals(publishing: Pick<PublishingDataAccess, '
   async function resolveHuman(id: string) {
     const principal = human(id);
     if (!principal) {
-      const { rows: [participant] } = await pool.query<{ display_name: string }>(
-        'SELECT display_name FROM workspace_participants WHERE id = $1 AND workspace_id = $2', [id, workspaceId]);
+      const participant = await publishing.workspaces.findWorkspaceParticipant(pool, workspaceId, id);
       if (!participant) return null;
       const actor: Principal = { id, workspaceId, kind: 'human', displayName: participant.display_name, teamIds: [], capabilities: [...accountCapabilities] };
       const memberships = await accountMemberships(pool, actor);

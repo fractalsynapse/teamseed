@@ -1,7 +1,7 @@
-import type { workspaceSession } from '../../../workspace/src/workspace-session.ts';
+import type { CooperativeSession } from '../../../workspace/src/workspace-session.ts';
 import { sitePath } from './routes.ts';
 
-export function accountLinkState(account: Awaited<ReturnType<typeof workspaceSession>>, query: URLSearchParams) {
+export function accountLinkState(account: CooperativeSession, query: URLSearchParams) {
   const issue = query.get('issue');
   const solePlatfolio = account.identities.length === 1 && account.identities[0].provider === 'platfolio';
   const protectedView = solePlatfolio && query.get('sign-in') === 'protected';

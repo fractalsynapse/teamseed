@@ -45,9 +45,10 @@ function* selectBooks(snapshot: BookSnapshot, principal: Principal, query: BookQ
     (book, edition, current) => editionMatches(snapshot, book, edition, query, current), everyEdition);
 }
 
-export async function pageResults<T extends PagePosition>(_publishing: Pick<PublishingDataAccess, 'workspaces'>, pool: Pool, principal: Principal, query: BookQuery, books: T[], scopeName: string) {
+export async function pageResults<T extends PagePosition>(pool: Pool, principal: Principal, query: BookQuery, books: T[], scopeName: string) {
   return pageWorkspaceSearch(pool, principal, query, books, scopeName,
-    { ...membershipPageErrors, unavailable: () => new OperationProblem(503, 'unavailable', 'The library is unavailable.') });
+    { ...membershipPageErrors, unavailable: () => new OperationProblem(503, 'unavailable', 'The library is unavailable.') },
+    [query.objectiveId ?? null, query.goalId ?? null]);
 }
 
 export async function pageBooks(publishing: Pick<PublishingDataAccess, 'versions' | 'workspaces'>, pool: Pool, principal: Principal, query: BookQuery, now: Date) {
@@ -59,7 +60,7 @@ export async function pageBooks(publishing: Pick<PublishingDataAccess, 'versions
     return { ...projection, listedEdition: { versionId: selected.id, number, status },
       path: current ? projection.path : sitePath('document-version', { documentId: book.id, versionId: selected.id }) };
   });
-  return { ...await pageResults(publishing, pool, principal, query, books, 'title-id'), total: books.length };
+  return { ...await pageResults(pool, principal, query, books, 'title-id'), total: books.length };
 }
 
 export function matchingBookHits(snapshot: BookSnapshot, principal: Principal, query: BookQuery) {

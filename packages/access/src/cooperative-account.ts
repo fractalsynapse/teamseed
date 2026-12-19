@@ -9,7 +9,7 @@ import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.t
 import { sitePath } from '../../ui/src/site/routes.ts';
 import type { IdentityProvider } from './local-accounts.ts';
 import { issueBrowserIntent } from './browser-intents.ts';
-import { readAccount } from './identity-management.ts';
+import { readCooperativeAccount } from './identity-management.ts';
 import { getIdentityRecovery, listIdentityRecoveries, mayProveRecovery, resolveIdentityRecovery } from './identity-recovery.ts';
 import { resolveResume } from './return-paths.ts';
 import { accountSignInChanges } from './account-sign-in/changes.ts';
@@ -20,7 +20,7 @@ import type { IdentityLinkPolicy } from '@fractalsynapse/treeseed/identity/link-
 
 function credentialScope(ctx: Context): AccountOperationScope<Principal> {
     const config = ctx.teamseedConfig;
-    const signInChanges = accountSignInChanges({ pool: ctx.teamseedPool, storage: ctx.browserSessionStorage, issuer: config.issuer.href,
+    const signInChanges = accountSignInChanges({ pool: ctx.publishingDatabase, storage: ctx.browserSessionStorage, issuer: config.issuer.href,
       provider: accountSignInProvider(config, ctx.identityAccounts),
       send: config.hosted
         ? hostedAccountSignInMail(process.env.TEAMSEED_ACCOUNT_SMTP_URL, process.env.TEAMSEED_ACCOUNT_MAIL_FROM)
@@ -28,13 +28,13 @@ function credentialScope(ctx: Context): AccountOperationScope<Principal> {
       secret: process.env.TEAMSEED_ACCOUNT_CODE_SECRET }, ctx.accountWorkflows.accountSignInChanges);
     return { signInChanges, unavailable: unavailableRecord,
       reauthenticate: (actor, editor, key) =>
-        beginAccountReauthentication(ctx.browserSessionStorage, ctx.teamseedPool, config.issuer.href, actor, editor, key),
+        beginAccountReauthentication(ctx.browserSessionStorage, ctx.publishingDatabase, config.issuer.href, actor, editor, key),
     };
 }
 
 function signInSettingsPolicy(ctx: Context): SignInSettingsOperations<Principal> {
     const config = ctx.teamseedConfig;
-    const settings = ctx.accountWorkflows.workspaceSignInSettings<Principal>(ctx.publishingDataAccess, ctx.teamseedPool, {
+    const settings = ctx.accountWorkflows.workspaceSignInSettings<Principal>(ctx.publishingDataAccess, ctx.publishingDatabase, {
       async authorize(db, actor) {
         const workspace = await requireInstallationWorkspace(ctx.publishingDataAccess, db);
         if (actor.kind !== 'human' || actor.workspaceId !== workspace.id || !scopedCapability(actor, 'identity:admin', null)) {
@@ -53,7 +53,7 @@ function signInSettingsPolicy(ctx: Context): SignInSettingsOperations<Principal>
       continuation(routeId, params, cookie, csrf, key) {
         const destination = resolveResume(routeId, params);
         if (!destination) throw unavailableRecord();
-        return issueBrowserIntent(ctx.publishingDataAccess, ctx.teamseedPool, {
+        return issueBrowserIntent(ctx.publishingDataAccess, ctx.publishingDatabase, {
           cookie, csrf, destination, workspaceId: 'local_browser_return', idempotencyKey: key,
         });
       },
@@ -61,10 +61,10 @@ function signInSettingsPolicy(ctx: Context): SignInSettingsOperations<Principal>
 }
 
 function identityLinkPolicy(ctx: Context): IdentityLinkPolicy<Principal> {
-  const { publishingDataAccess: data, teamseedPool: pool, browserSessionStorage: storage } = ctx;
-  const links = ctx.accountWorkflows.identityLinkWorkflow<Principal, IdentityProvider, Awaited<ReturnType<typeof readAccount>>>(
+  const { publishingDataAccess: data, publishingDatabase: pool, browserSessionStorage: storage } = ctx;
+  const links = ctx.accountWorkflows.identityLinkWorkflow<Principal, IdentityProvider, Awaited<ReturnType<typeof readCooperativeAccount>>>(
     data, storage, pool, {
-      account: (db, actor) => readAccount(data, db, actor),
+      account: (db, actor) => readCooperativeAccount(data, ctx.accountWorkflows.readParticipantAccount, db, actor),
       authorizeRecovery: mayProveRecovery,
       usable: (provider, verified) => provider === 'teamseed' || verified.includes(provider),
       signInPath: sitePath('sign-in'),
@@ -86,7 +86,7 @@ function identityLinkPolicy(ctx: Context): IdentityLinkPolicy<Principal> {
 
 export default definePlugin({
   provides: ['accountOperationScope', 'signInSettingsPolicy', 'identityLinkPolicy'],
-  inject: ['teamseedConfig', 'teamseedPool', 'browserSessionStorage', 'identityAccounts', 'accountWorkflows', 'publishingDataAccess'],
+  inject: ['teamseedConfig', 'publishingDatabase', 'browserSessionStorage', 'identityAccounts', 'accountWorkflows', 'publishingDataAccess'],
   apply(ctx) {
     ctx.provide('accountOperationScope', credentialScope(ctx));
     ctx.provide('signInSettingsPolicy', signInSettingsPolicy(ctx));
