@@ -1,4 +1,5 @@
-import { keysetPage, matchesQuery, titlePositionOrder } from '@fractalsynapse/treeseed/knowledge/query';
+import { matchesQuery } from '@fractalsynapse/treeseed/knowledge/query';
+import { pageWorkspaceSearch, selectWorkspaceEditions } from '@fractalsynapse/treeseed/knowledge/workspace-search';
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import type { Pool } from 'pg';
 import type { Principal } from '../../access/src/principal.ts';
@@ -38,35 +39,15 @@ function* selectBooks(snapshot: BookSnapshot, principal: Principal, query: BookQ
   }
   if (query.teamId && !principal.teamIds.includes(query.teamId)) throw unavailableRecord();
 
-  const filter = query.edition ?? 'effective';
-  const current = filter === 'effective';
-  for (const book of snapshot.books.values()) {
-    if (query.types && !query.types.includes(book.document_type)) continue;
-    if (query.teamId && query.teamId !== book.team_id) continue;
-    const effective = snapshot.effective(book.id);
-    const matches = current ? (effective ? [effective] : []) : snapshot.history(book.id).filter((version) => {
-      if (filter === 'draft') return !version.effectiveAt;
-      if (filter === 'historical') return version.effectiveAt && version.effectiveAt <= snapshot.at && version.id !== effective?.id;
-      return true;
-    });
-    for (const selected of matches) {
-      if (!editionMatches(snapshot, book, selected, query, current)) continue;
-      yield { book, selected };
-      if (!everyEdition) break;
-    }
-  }
+  const books = [...snapshot.books.values()].filter(book =>
+    (!query.types || query.types.includes(book.document_type)) && (!query.teamId || query.teamId === book.team_id));
+  yield* selectWorkspaceEditions(snapshot, books, query.edition ?? 'effective',
+    (book, edition, current) => editionMatches(snapshot, book, edition, query, current), everyEdition);
 }
 
-export async function pageResults<T extends PagePosition>(publishing: Pick<PublishingDataAccess, 'workspaces'>, pool: Pool, principal: Principal, query: BookQuery, books: T[], scopeName: string) {
-  const limit = query.limit ?? 30;
-  const scope = JSON.stringify([
-    principal.id, principal.kind, principal.workspaceId, [...principal.teamIds].sort(), query.q ?? null, [...(query.types ?? [])].sort(),
-    query.edition ?? 'effective', query.teamId ?? null, query.objectiveId ?? null, query.goalId ?? null, limit, scopeName, principal.grants ?? null,
-  ]);
-  const cursor = await publishing.workspaces.workspaceCursor<PagePosition>(pool, principal.workspaceId, scope,
+export async function pageResults<T extends PagePosition>(_publishing: Pick<PublishingDataAccess, 'workspaces'>, pool: Pool, principal: Principal, query: BookQuery, books: T[], scopeName: string) {
+  return pageWorkspaceSearch(pool, principal, query, books, scopeName,
     { ...membershipPageErrors, unavailable: () => new OperationProblem(503, 'unavailable', 'The library is unavailable.') });
-  const after = query.cursor ? cursor.decode(query.cursor) : undefined;
-  return keysetPage(books, { position: ({ id, title }) => ({ id, title }), compare: titlePositionOrder, limit, after, encode: cursor.encode });
 }
 
 export async function pageBooks(publishing: Pick<PublishingDataAccess, 'versions' | 'workspaces'>, pool: Pool, principal: Principal, query: BookQuery, now: Date) {

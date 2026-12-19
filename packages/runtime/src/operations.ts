@@ -1,3 +1,4 @@
+import { participantOperation as bindParticipant } from '@fractalsynapse/treeseed/operations/participant';
 import type { Principal } from '../../access/src/principal.ts';
 import { validCsrf } from '../../access/src/browser-sessions.ts';
 import { OperationProblem, unavailableRecord } from './problem.ts';
@@ -8,10 +9,7 @@ export type { OperationChannel, OperationInput } from '@fractalsynapse/treeseed/
 export function participantOperation(
   handle: (input: OperationInput, principal: Principal, key: string, channel: OperationChannel) => unknown,
 ): OperationHandler<Principal> {
-  return (input, principal, channel) => {
-    if (!principal) throw unavailableRecord();
-    return handle(input, principal, String(input.header['Idempotency-Key'] ?? ''), channel);
-  };
+  return bindParticipant(unavailableRecord, handle);
 }
 
 export function teamSeedOperationPolicy(): OperationPolicy<Principal> {

@@ -16,10 +16,15 @@ for (const kind of ['sitemap', 'openapi', 'mcp'] as const) {
 if (profile.bundles?.length !== 1 || profile.bundles[0] !== '@fractalsynapse/treeseed/profiles/publication') {
   throw new Error('TeamSeed must extend the TreeSeed publication profile.');
 }
-if (plan.transportOwner !== 'teamseed-product' || profile.patches?.some(patch => 'id' in patch && patch.id === 'publication-site')) {
+if (plan.transportOwner !== 'teamseed-product' || profile.patches?.some(patch => 'id' in patch && patch.disabled)) {
   throw new Error('TeamSeed must select its transport policy and inherit TreeSeed feature routes.');
 }
-for (const id of ['getAccountSignInDetails', 'getKnowledgeExport', 'downloadKnowledgeExport']) {
+for (const id of [
+  'getSession', 'listTeams', 'search', 'listNotices', 'listDocuments', 'compareDocumentVersions', 'getPublicRecord',
+  'publishEdition', 'withdrawEdition', 'listProjects', 'getOrganizationSettings', 'listAuthorityGrants', 'listAgentGrants',
+  'getAccountSignInDetails', 'getKnowledgeExport', 'downloadKnowledgeExport', 'listIdentityConnections',
+  'startKnowledgeXmlBackup', 'getKnowledgeXmlBackup', 'listKnowledgeXmlSeries', 'getKnowledgeXmlSnapshot',
+]) {
   const operation = plan.operations.find(operation => operation.id === id);
   if (!operation || plan.plugins.find(plugin => plugin.manifest.id === operation.owner)?.boundary === plan.root) {
     throw new Error(`TreeSeed must supply the binding for ${id}.`);
@@ -31,6 +36,7 @@ for (const [service, id] of Object.entries({
   treeseedApiGateway: 'api-gateway',
   treeseedMcpGateway: 'mcp-gateway',
   publishingWorkflows: 'publishing-workflows',
+  historicalKnowledgeBackups: 'historical-knowledge',
   browserSignIn: 'publishing-identity',
   accountWorkflows: 'publishing-identity',
   identityRealmPresentation: 'identity-accounts',

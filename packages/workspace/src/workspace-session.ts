@@ -9,7 +9,7 @@ import { inTransaction } from '@fractalsynapse/treeseed/postgres';
 import { formerRepresentativeReceipts } from '../../governance/src/former-representative-receipts.ts';
 import { unreadNoticeCount } from './notices.ts';
 
-export async function workspaceSession(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions' | 'workspaces' | 'identities' | 'notices'>, pool: Pool, principal: Principal) {
+export async function workspaceSession(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions' | 'workspaces' | 'identities' | 'notices' | 'commitIntent'>, pool: Pool, principal: Principal) {
   return inTransaction(pool, async (transaction) => {
     await transaction.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
     const account = await readAccount(publishing, transaction, principal);
