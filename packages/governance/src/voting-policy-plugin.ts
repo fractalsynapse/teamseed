@@ -6,9 +6,9 @@ import { getVotingPolicy, listVotingPolicies } from './voting-policy.ts';
 import { participantOperation } from '../../runtime/src/operations.ts';
 
 export default definePlugin({
-  inject: ['teamseedPool','publishingDataAccess'],
+  inject: ['publishingDatabase','publishingDataAccess'],
   operations: defineOperations<never>()(ctx => {
-    const pool = ctx.teamseedPool;
+    const pool = ctx.publishingDatabase;
     return { ctx, pool };
   }, {
       evaluateVotingPolicy: ({ ctx, pool }) => participantOperation(({ body }, actor, key) => evaluateVotingPolicy(ctx.publishingDataAccess, pool, actor, body as Parameters<typeof evaluateVotingPolicy>[3], key)),

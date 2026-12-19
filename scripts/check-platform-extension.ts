@@ -16,10 +16,15 @@ for (const kind of ['sitemap', 'openapi', 'mcp'] as const) {
 if (profile.bundles?.length !== 1 || profile.bundles[0] !== '@fractalsynapse/treeseed/profiles/publication') {
   throw new Error('TeamSeed must extend the TreeSeed publication profile.');
 }
-if (plan.transportOwner !== 'teamseed-product' || profile.patches?.some(patch => 'id' in patch && patch.id === 'publication-site')) {
+if (plan.transportOwner !== 'teamseed-product' || profile.patches?.some(patch => 'id' in patch && patch.disabled)) {
   throw new Error('TeamSeed must select its transport policy and inherit TreeSeed feature routes.');
 }
-for (const id of ['getAccountSignInDetails', 'getKnowledgeExport', 'downloadKnowledgeExport']) {
+for (const id of [
+  'getSession', 'listTeams', 'search', 'listNotices', 'listDocuments', 'compareDocumentVersions', 'getPublicRecord',
+  'publishEdition', 'withdrawEdition', 'listProjects', 'getOrganizationSettings', 'listAuthorityGrants', 'listAgentGrants',
+  'getAccountSignInDetails', 'getKnowledgeExport', 'downloadKnowledgeExport', 'listIdentityConnections',
+  'startKnowledgeXmlBackup', 'getKnowledgeXmlBackup', 'listKnowledgeXmlSeries', 'getKnowledgeXmlSnapshot',
+]) {
   const operation = plan.operations.find(operation => operation.id === id);
   if (!operation || plan.plugins.find(plugin => plugin.manifest.id === operation.owner)?.boundary === plan.root) {
     throw new Error(`TreeSeed must supply the binding for ${id}.`);
@@ -31,6 +36,9 @@ for (const [service, id] of Object.entries({
   treeseedApiGateway: 'api-gateway',
   treeseedMcpGateway: 'mcp-gateway',
   publishingWorkflows: 'publishing-workflows',
+  historicalKnowledgeBackups: 'historical-knowledge',
+  publishingDatabase: 'publishing-database',
+  invitationAccountDelivery: 'invitation-account-delivery',
   browserSignIn: 'publishing-identity',
   accountWorkflows: 'publishing-identity',
   identityRealmPresentation: 'identity-accounts',
@@ -44,6 +52,12 @@ for (const [service, id] of Object.entries({
 for (const plugin of plan.plugins.filter(({ boundary }) => boundary === plan.root)) {
   if (!plugin.entry.startsWith(join(plan.root, 'packages') + '/')) {
     throw new Error(`TeamSeed plugin ${plugin.manifest.id} must belong to a feature package.`);
+  }
+  if (plugin.manifest.routes?.some(({ id }) => id === 'not-found')) {
+    throw new Error('TeamSeed must inherit the fallback page from TreeSeed.');
+  }
+  if (plugin.manifest.provides?.includes('teamseedPool') || plugin.manifest.requires?.includes('teamseedPool')) {
+    throw new Error('TeamSeed plugins must inject the TreeSeed database directly.');
   }
   if (plugin.manifest.requires?.includes('teamseedOperations')) {
     throw new Error(`TeamSeed plugin ${plugin.manifest.id} must contribute operations through its Cordis definition.`);

@@ -25,14 +25,14 @@ export function teamSeedPageContext(ctx: Context, config: LocalConfig) {
       return new Response(null, { status: 303, headers: { Location: sitePath('founding-setup'), 'Cache-Control': 'no-store' } });
     }
     const showProvider = path === sitePath('sign-in') || path === sitePath('account-recovery');
-    const publicProfile = await readPublicProfile(ctx.publishingDataAccess, ctx.teamseedPool, config);
+    const publicProfile = await readPublicProfile(ctx.publishingDataAccess, ctx.publishingDatabase, config);
     const wordmark = publicProfile.branding?.wordmarkPath;
     const digest = wordmark?.split('/').at(-1);
     const treatment = digest ? await ctx.publishingDataAccess.workspaces.brandAssets.treatment(
-      ctx.teamseedPool, ctx.teamseedInstallation.workspaceId, 'wordmark', digest) : undefined;
+      ctx.publishingDatabase, ctx.teamseedInstallation.workspaceId, 'wordmark', digest) : undefined;
     const locals: WebLocals = { mcpEndpoint, publicProfile, retainedWorkspaceLayout, wordmarkTreatment: treatment };
     if (showProvider || (!retainedWorkspaceLayout && path === sitePath('membership-request'))) {
-      locals.platfolioSignIn = await brokerAvailable(ctx.publishingDataAccess, ctx.teamseedPool, config, 'platfolio').catch(() => false);
+      locals.platfolioSignIn = await brokerAvailable(ctx.publishingDataAccess, ctx.publishingDatabase, config, 'platfolio').catch(() => false);
     }
     if (showProvider) {
       locals.teamseedPasswordReset = passwordReset.href;

@@ -1,16 +1,17 @@
+import { workspaceNotices } from '@fractalsynapse/treeseed/workspace/notice-workflow';
 import { noticePreferences } from '@fractalsynapse/treeseed/workspace/notice-preferences';
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import type { Pool } from 'pg';
 import { scopedCapability } from '../../access/src/authority.ts';
 import { accountMemberships } from '../../access/src/membership/memberships.ts';
-import { membershipPage, type Executor, type PageInput } from '../../access/src/membership/records.ts';
+import { membershipPageErrors, type Executor, type PageInput } from '../../access/src/membership/records.ts';
 import type { Principal } from '../../access/src/principal.ts';
 import { ballotById } from '../../governance/src/ballot-records.ts';
 import { readAuthorizedDecision } from '../../governance/src/decision-records.ts';
 import { getProposal } from '../../governance/src/proposal-records.ts';
 import { readBooks, type BookSnapshot } from '../../knowledge/src/books.ts';
 import { getProgressUpdate } from '../../progress/src/updates.ts';
-import { commitIntent } from '../../runtime/src/idempotency.ts';
+import { IdempotencyConflict } from '../../runtime/src/idempotency.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 import { noticeTopics, type NoticeTopic } from '../../runtime/src/work-events.ts';
 
@@ -32,19 +33,6 @@ const preferenceStore = noticePreferences('notice_preferences', noticeTopics);
 
 export function getNoticePreferences(db: Executor, actor: Principal): Promise<NoticePreferences> {
   return preferenceStore.read(db, actor.workspaceId, actor.id);
-}
-
-export function saveNoticePreferences(publishing: Pick<PublishingDataAccess, 'commitIntent'>, pool: Pool, actor: Principal, input: NoticePreferences, key: string) {
-  const enabledTopics = preferenceStore.select(input);
-  return commitIntent(publishing, pool, {
-    workspaceId: actor.workspaceId, actorId: actor.id, targetId: actor.id, operationId: 'saveNoticePreferences',
-    normalizedInput: { enabledTopics }, idempotencyKey: key,
-  }, {
-    async authorize() { if (!actor.capabilities.includes('account:write')) throw unavailableRecord(); },
-    async execute(transaction) {
-      return preferenceStore.write(transaction, actor.workspaceId, actor.id, enabledTopics);
-    },
-  });
 }
 
 async function permittedNotice(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions' | 'notices'>, db: Executor, actor: Principal, row: NoticeRow, books: BookSnapshot) {
@@ -71,54 +59,50 @@ async function permittedNotice(publishing: Pick<PublishingDataAccess, 'readProje
 const noticeScope = `e.workspace_id = $1 AND e.delivered_at IS NOT NULL AND e.notice_topic = ANY($3::text[])
   AND (e.recipient_id IS NULL OR e.recipient_id = $2)`;
 
-async function noticeReader(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions' | 'notices'>, db: Executor, actor: Principal) {
-  const { enabledTopics } = await getNoticePreferences(db, actor);
-  const books = await readBooks(publishing, db, actor, new Date());
-  const feed = publishing.notices.noticeFeed(async ({ after, limit, unreadOnly, id }) => {
-    const { rows } = await db.query<NoticeRow>(`SELECT e.*, r.read_at FROM work_events e
-      LEFT JOIN ${publishing.readProjection('noticeRead')} r ON r.event_id = e.id AND r.participant_id = $2
-      LEFT JOIN work_events previous ON previous.id = $4 AND previous.workspace_id = $1
-      WHERE ${noticeScope} AND (NOT $6::boolean OR r.read_at IS NULL)
-        AND (previous.id IS NULL OR (e.occurred_at, e.id COLLATE "C") < (previous.occurred_at, previous.id COLLATE "C"))
-        AND ($7::text IS NULL OR e.id = $7)
-      ORDER BY e.occurred_at DESC, e.id COLLATE "C" DESC LIMIT $5`,
-    [actor.workspaceId, actor.id, enabledTopics, after, limit, unreadOnly, id ?? null]);
-    return rows;
-  }, row => permittedNotice(publishing, db, actor, row, books), row => project(row, books));
-  return { enabledTopics, books, feed };
-}
-
-export async function listNotices(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions' | 'notices'>, db: Executor, actor: Principal, input: PageInput) {
-  const { enabledTopics, feed } = await noticeReader(publishing, db, actor);
-  return membershipPage(db, actor, input, ['notices', enabledTopics], feed.page);
-}
-
-export async function unreadNoticeCount(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions' | 'notices'>, db: Executor, actor: Principal) {
-  try {
-    const { feed } = await noticeReader(publishing, db, actor);
-    return await feed.unreadCount();
-  } catch (error) {
-    console.error('Could not read the unread notice count.', error);
-    throw new OperationProblem(503, 'unavailable', 'The unread notice count is unavailable.');
-  }
-}
-
-export function markNoticeRead(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions' | 'notices'>, pool: Pool, actor: Principal, id: string, key: string) {
-  let notice: NoticeRow;
-  let books: BookSnapshot;
-  return commitIntent(publishing, pool, {
-    workspaceId: actor.workspaceId, actorId: actor.id, targetId: id, operationId: 'markNoticeRead', normalizedInput: {}, idempotencyKey: key,
-  }, {
-    async authorize(transaction) {
-      const reader = await noticeReader(publishing, transaction, actor);
-      const row = await reader.feed.find(id);
-      if (!row) throw unavailableRecord();
-      books = reader.books;
-      notice = row;
+export function cooperativeNoticeWorkflow(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions' | 'notices'>) {
+  return workspaceNotices(publishing, {
+    topics: noticeTopics,
+    preferences: 'notice_preferences',
+    readMarks: 'notice_reads',
+    authorizePreferences(actor: Principal) {
+      if (!actor.capabilities.includes('account:write')) throw unavailableRecord();
     },
-    async execute(transaction) {
-      const read_at = await publishing.notices.recordNoticeRead(transaction, 'notice_reads', id, actor.id);
-      return project({ ...notice, read_at }, books);
+    async resolve(db, actor, enabledTopics) {
+      const books = await readBooks(publishing, db, actor, new Date());
+      return {
+        async query({ after, limit, unreadOnly, id }) {
+          const { rows } = await db.query<NoticeRow>(`SELECT e.*, r.read_at FROM work_events e
+            LEFT JOIN ${publishing.readProjection('noticeRead')} r ON r.event_id = e.id AND r.participant_id = $2
+            LEFT JOIN work_events previous ON previous.id = $4 AND previous.workspace_id = $1
+            WHERE ${noticeScope} AND (NOT $6::boolean OR r.read_at IS NULL)
+              AND (previous.id IS NULL OR (e.occurred_at, e.id COLLATE "C") < (previous.occurred_at, previous.id COLLATE "C"))
+              AND ($7::text IS NULL OR e.id = $7)
+            ORDER BY e.occurred_at DESC, e.id COLLATE "C" DESC LIMIT $5`,
+          [actor.workspaceId, actor.id, enabledTopics, after, limit, unreadOnly, id ?? null]);
+          return rows;
+        },
+        visible: row => permittedNotice(publishing, db, actor, row, books),
+        project: row => project(row, books),
+      };
     },
+    pageErrors: membershipPageErrors,
+    unavailable: unavailableRecord,
+    unreadUnavailable: () => new OperationProblem(503, 'unavailable', 'The unread notice count is unavailable.'),
+    conflict: message => new IdempotencyConflict(message),
   });
+}
+
+type NoticeData = Parameters<typeof cooperativeNoticeWorkflow>[0];
+
+export function saveNoticePreferences(publishing: NoticeData, pool: Pool, actor: Principal, input: NoticePreferences, key: string) {
+  return cooperativeNoticeWorkflow(publishing).save(pool, actor, input, key);
+}
+export function listNotices(publishing: NoticeData, db: Executor, actor: Principal, input: PageInput) {
+  return cooperativeNoticeWorkflow(publishing).list(db, actor, input);
+}
+export function unreadNoticeCount(publishing: NoticeData, db: Executor, actor: Principal) {
+  return cooperativeNoticeWorkflow(publishing).unread(db, actor);
+}
+export function markNoticeRead(publishing: NoticeData, pool: Pool, actor: Principal, id: string, key: string) {
+  return cooperativeNoticeWorkflow(publishing).markRead(pool, actor, id, key);
 }

@@ -1,6 +1,6 @@
 import type { SharedPageContext } from '@fractalsynapse/treeseed/web/shared-pages';
 import { csrfForRequest } from '../../../access/src/browser-sessions.ts';
-import type { historicalBackups } from '../../../knowledge/src/xml/historical-backups.ts';
+import type { HistoricalKnowledgeBackups } from '@fractalsynapse/treeseed/xml/historical-workflow';
 import type { seriesMetadata } from '../../../knowledge/src/xml/snapshots.ts';
 import { apiEndpoint, fetchOperation } from './api-client.ts';
 import { sitePath } from './routes.ts';
@@ -21,6 +21,6 @@ export const cooperativeBackups: SharedPageContext['backups'] = {
   },
   async job(request, backupId) {
     const response = await fetchOperation(request, 'getKnowledgeXmlBackup', { backupId });
-    return response.ok ? response.json() as ReturnType<ReturnType<typeof historicalBackups>['status']> : undefined;
+    return response.ok ? response.json() as Awaited<ReturnType<HistoricalKnowledgeBackups<never>['status']>> : undefined;
   },
 };

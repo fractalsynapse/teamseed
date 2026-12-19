@@ -1,28 +1,30 @@
-import { participantOperation } from '../../runtime/src/operations.ts';
-import { definePlugin, defineOperations } from '@fractalsynapse/treeseed/sdk';
-import { integrationsPaused } from '../../runtime/src/restoration.ts';
+import type { WorkspaceNoticeOperations } from '@fractalsynapse/treeseed/workspace/notice-workflow';
 import type { Principal } from '../../access/src/principal.ts';
-import { pollTask } from '../../runtime/src/poll-task.ts';
+import { definePlugin } from '@fractalsynapse/treeseed/sdk';
+import { integrationsPaused } from '../../runtime/src/restoration.ts';
 import { workEventNoticeSource } from '../../runtime/src/work-events.ts';
-import { getNoticePreferences, listNotices, markNoticeRead, saveNoticePreferences, type NoticePreferences } from './notices.ts';
+import { unavailableRecord } from '../../runtime/src/problem.ts';
+import { cooperativeNoticeWorkflow, type NoticePreferences } from './notices.ts';
 
 export default definePlugin({
-  inject: ['teamseedPool','teamseedInstallation','publishingDataAccess'],
+  provides: ['workspaceNoticePolicy'],
+  inject: ['publishingDatabase', 'teamseedInstallation', 'publishingDataAccess'],
   apply(ctx) {
-    const pool = ctx.teamseedPool;
+    const pool = ctx.publishingDatabase;
     const { workspaceId } = ctx.teamseedInstallation;
-    const projectPendingNotices = ctx.publishingDataAccess.notices.queuedNoticeDelivery(workEventNoticeSource);
-    if (process.env.TEAMSEED_NOTICE_DELIVERY !== '0') ctx.effect(() => pollTask(async () => {
-      if (!await integrationsPaused(pool, workspaceId)) await projectPendingNotices(pool, workspaceId);
-    }, () => console.error('The local notice queue could not be read.')));
+    const notices = cooperativeNoticeWorkflow(ctx.publishingDataAccess);
+    const policy: WorkspaceNoticeOperations<Principal> = {
+      unavailable: unavailableRecord,
+      preferences: actor => notices.preferences(pool, actor),
+      save: (actor, input, key) => notices.save(pool, actor, input as NoticePreferences, key),
+      list: (actor, query) => notices.list(pool, actor, query),
+      markRead: (actor, id, key) => notices.markRead(pool, actor, id, key),
+      delivery: process.env.TEAMSEED_NOTICE_DELIVERY === '0' ? undefined : {
+        source: workEventNoticeSource,
+        paused: () => integrationsPaused(pool, workspaceId),
+        workspace: workspaceId,
+      },
+    };
+    ctx.provide('workspaceNoticePolicy', policy);
   },
-  operations: defineOperations<Principal>()(ctx => {
-    const pool = ctx.teamseedPool;
-    return { ctx, pool };
-  }, {
-      getNoticePreferences: ({ pool }) => participantOperation((_input, principal) => getNoticePreferences(pool, principal)),
-      saveNoticePreferences: ({ ctx, pool }) => participantOperation(({ body }, principal, key) => saveNoticePreferences(ctx.publishingDataAccess, pool, principal, body as NoticePreferences, key)),
-      listNotices: ({ ctx, pool }) => participantOperation(({ query }, principal) => listNotices(ctx.publishingDataAccess, pool, principal, query)),
-      markNoticeRead: ({ ctx, pool }) => participantOperation(({ path }, principal, key) => markNoticeRead(ctx.publishingDataAccess, pool, principal, String(path.noticeId), key)),
-    }),
 });

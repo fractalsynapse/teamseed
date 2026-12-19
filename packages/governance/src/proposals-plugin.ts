@@ -5,9 +5,9 @@ import { createProposal, replaceCandidate, reviewProposal } from './proposal-wri
 import { participantOperation } from '../../runtime/src/operations.ts';
 
 export default definePlugin({
-  inject: ['teamseedPool','publishingDataAccess'],
+  inject: ['publishingDatabase','publishingDataAccess'],
   operations: defineOperations<never>()(ctx => {
-    const pool = ctx.teamseedPool;
+    const pool = ctx.publishingDatabase;
     function review(operation: 'sendProposalForReview' | 'openDeliberation' | 'requestProposalChanges') {
       return participantOperation(({ path, body }, actor, key) => reviewProposal(ctx.publishingDataAccess, pool, actor, String(path.proposalId),
         { operation, input: body } as Parameters<typeof reviewProposal>[4], key));

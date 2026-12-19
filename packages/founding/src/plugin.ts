@@ -17,12 +17,12 @@ import { checkFoundingRevision } from './records.ts';
 import type { ImportInput, SandboxInput } from './redesign-model.ts';
 
 export default definePlugin({
-  commandRequires: {'setup credential': ['teamseedConfig', 'teamseedPool', 'teamseedInstallation']},
-  inject: ['teamseedConfig','teamseedPool','teamseedInstallation','publishingExportStorage','teamseedBrowserSessions','publishingDataAccess'],
+  commandRequires: {'setup credential': ['teamseedConfig', 'publishingDatabase', 'teamseedInstallation']},
+  inject: ['teamseedConfig','publishingDatabase','teamseedInstallation','publishingExportStorage','teamseedBrowserSessions','publishingDataAccess'],
   operations: defineOperations<Principal>()(ctx => {
     const config = ctx.teamseedConfig;
     const { workspaceId } = ctx.teamseedInstallation;
-    const pool = ctx.teamseedPool;
+    const pool = ctx.publishingDatabase;
     const handoff = createDraftHandoff(ctx.publishingDataAccess, pool, workspaceId, config);
     const imports = knowledgeImports(ctx.publishingDataAccess, pool, workspaceId, config, ctx.publishingExportStorage.archive);
     async function browser(input: OperationInput) {
@@ -120,7 +120,7 @@ export default definePlugin({
   commands: defineCommands(ctx => ({ ctx }), {
       'setup credential': ({ ctx }) => async (args) => {
         if (args.length) throw new Error('The setup credential command takes no arguments.');
-        process.stdout.write(`${await issueSetupCredential(ctx.get('teamseedPool')!)}\n`);
+        process.stdout.write(`${await issueSetupCredential(ctx.get('publishingDatabase')!)}\n`);
       },
     }),
 });

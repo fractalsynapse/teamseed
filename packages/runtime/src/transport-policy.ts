@@ -104,7 +104,7 @@ export function teamSeedTransport(ctx: Context, config: LocalConfig): TransportP
       async actor(request) {
         const setupRequired = await ctx.teamseedInstallation.setupRequired();
         const principal = await ctx.teamseedPrincipals.mcp(request);
-        if (setupRequired && (!principal?.foundingCredential || !await canDiscoverFoundingDraft(ctx.teamseedPool, principal))) {
+        if (setupRequired && (!principal?.foundingCredential || !await canDiscoverFoundingDraft(ctx.publishingDatabase, principal))) {
           return new Response(null, { status: 503 });
         }
         if (!setupRequired && principal?.foundingCredential) return new Response(null, { status: 404 });

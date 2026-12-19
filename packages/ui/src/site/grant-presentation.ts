@@ -1,7 +1,7 @@
 import type { SharedPageContext } from '@fractalsynapse/treeseed/web/shared-pages';
 import { expandPath } from '@fractalsynapse/treeseed/web/paths';
 import type { listAgentGrants } from '../../../access/src/agent-grants.ts';
-import type { authorityDelegationOptions, listAuthorityGrants } from '../../../access/src/authority.ts';
+import type { authorityDelegationOptions, authorityGrants } from '../../../access/src/authority.ts';
 import { csrfForRequest } from '../../../access/src/browser-sessions.ts';
 import type { LibraryPage } from '../../../knowledge/src/library.ts';
 import type { pageTeams } from '../../../workspace/src/teams.ts';
@@ -44,7 +44,7 @@ export const cooperativeAuthority: SharedPageContext['authority'] = {
   },
   async list(request, query) {
     const response = await fetchOperation(request, 'listAuthorityGrants', {}, query);
-    return response.ok ? response.json() as ReturnType<typeof listAuthorityGrants> : undefined;
+    return response.ok ? response.json() as ReturnType<ReturnType<typeof authorityGrants>["list"]> : undefined;
   },
   async choices(request, teamId) {
     const response = await fetchOperation(request, 'getAuthorityDelegationOptions', {}, teamId ? new URLSearchParams({ teamId }) : undefined);

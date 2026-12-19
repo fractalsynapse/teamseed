@@ -1,11 +1,13 @@
-import { normalizeProjectFields, projectRecords, type ProjectFields, type ProjectPatch } from '@fractalsynapse/treeseed/workspace/projects';
+import { workspaceProjects } from '@fractalsynapse/treeseed/workspace/project-workflow';
+import { type ProjectFields, type ProjectPatch } from '@fractalsynapse/treeseed/workspace/projects';
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import type { Pool } from 'pg';
 import { namedChoice, namedChoices } from '../../access/src/named-choices.ts';
-import { checkRevision, conflict, invalid, type Executor } from '../../access/src/membership/records.ts';
+import { conflict, invalid, type Executor } from '../../access/src/membership/records.ts';
 import type { Principal } from '../../access/src/principal.ts';
 import { sitePath } from '../../ui/src/site/routes.ts';
-import { commitIntent } from '../../runtime/src/idempotency.ts';
+import { commitIntent, IdempotencyConflict } from '../../runtime/src/idempotency.ts';
+import { appendWorkEvent } from '../../runtime/src/work-events.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 import { availableTeams, getTeam } from '../../workspace/src/teams.ts';
 import { hasProgressAccess, progressBooks, progressStrategy } from './records.ts';
@@ -63,51 +65,39 @@ function requireManager(actor: Principal) {
   if (!canManageProjects(actor)) throw new OperationProblem(403, 'not_authorized', 'Only a workspace progress manager can maintain project profiles.');
 }
 
-export function createProject(publishing: Pick<PublishingDataAccess, 'commitIntent'>, pool: Pool, actor: Principal, input: ProjectFields, key: string) {
-  const fields = normalizeProjectFields(input, invalid);
-  return commitIntent(publishing, pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'createProject',
-    targetId: actor.workspaceId, idempotencyKey: key, normalizedInput: fields }, {
-    async authorize() {
-      requireManager(actor);
-      if (fields.teamId) getTeam(actor, fields.teamId);
-    },
-    async execute(db) {
-      const row = await projectRecords.create(db, actor.workspaceId, fields);
-      return projectView(actor, row);
-    },
-    replay: async (_db, result) => visibleProjectTeam(actor, result),
-    workEvent: (result) => ({ event: 'project.created', target: { kind: 'project', id: result.id }, result: result.state }),
-  });
-}
+type ProjectData = Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions'>;
 
-function visibleProjectTeam(actor: Principal, record: ReturnType<typeof projectView>) {
-  if (!record.teamId || availableTeams(actor).some(team => team.id === record.teamId)) return record;
-  const { teamId, teamName, ...visible } = record;
-  return visible;
-}
-
-export function updateProject(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions'>, pool: Pool, actor: Principal, id: string, input: ProjectPatch, key: string, at: Date) {
-  const { expectedRevision, state, ...values } = input;
-  const fields = normalizeProjectFields(values, invalid);
-  let current: ProjectRow;
-  return commitIntent(publishing, pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'updateProject',
-    targetId: id, idempotencyKey: key, normalizedInput: { ...fields, expectedRevision, ...(state && { state }) } }, {
-    async authorize(db) {
-      requireManager(actor);
-      current = await lockProject(db, actor, id);
-      if (fields.teamId) getTeam(actor, fields.teamId);
-    },
-    async execute(db) {
-      checkRevision(current.revision, expectedRevision);
-      const saved = await projectRecords.update(db, actor.workspaceId, current, fields, state);
+function projectCommands(publishing: ProjectData, pool: Pool, at: Date) {
+  return workspaceProjects(publishing, pool, {
+    authorizeManager: requireManager,
+    authorizeTeam: (actor, team) => { getTeam(actor, team); },
+    project: projectView,
+    async updatedView(db, actor, saved) {
       const scope = await projectReadScope(publishing, db, actor, at);
-      const [read] = await readableProjectRows(publishing, db, actor, { ...scope, workspaceRead: true }, at, { projectId: id, state: 'all', detail: true });
-      return projectView(actor, read ?? saved);
+      const [row] = await readableProjectRows(publishing, db, actor, { ...scope, workspaceRead: true }, at,
+        { projectId: saved.id, state: 'all', detail: true });
+      return projectView(actor, row ?? saved);
     },
-    replay: async (_db, result) => visibleProjectTeam(actor, result),
-    workEvent: (result) => ({ event: current.state === result.state ? 'project.updated' : result.state === 'archived' ? 'project.archived' : 'project.restored',
-      target: { kind: 'project', id }, result: result.state }),
+    replay(actor, result) {
+      if (!result.teamId || availableTeams(actor).some(team => team.id === result.teamId)) return result;
+      const { teamId, teamName, ...visible } = result;
+      return visible;
+    },
+    changed(db, actor, result, previous) {
+      const event = !previous ? 'project.created' : previous.state === result.state ? 'project.updated'
+        : result.state === 'archived' ? 'project.archived' : 'project.restored';
+      return appendWorkEvent(db, actor.workspaceId, actor.id, { event, target: { kind: 'project', id: result.id }, result: result.state });
+    },
+    unavailable: unavailableRecord, invalid, conflict, idempotencyConflict: message => new IdempotencyConflict(message),
   });
+}
+
+export function createProject(publishing: ProjectData, pool: Pool, actor: Principal, input: ProjectFields, key: string) {
+  return projectCommands(publishing, pool, new Date()).create(actor, input, key);
+}
+
+export function updateProject(publishing: ProjectData, pool: Pool, actor: Principal, id: string, input: ProjectPatch, key: string, at: Date) {
+  return projectCommands(publishing, pool, at).update(actor, id, input, key);
 }
 
 type LinkInput = { state: LinkState; expectedRevision: number | null; contribution?: string };

@@ -10,7 +10,7 @@ import { createExports } from './exports.ts';
 
 function markdownOperations(ctx: Context): WorkspaceMarkdownOperations<Principal> {
     const contracts = ctx.teamseedContracts;
-    const pool = ctx.teamseedPool;
+    const pool = ctx.publishingDatabase;
     const config = ctx.teamseedConfig;
     const download = contracts.operations.get('downloadKnowledgeExport');
     const template = contracts.resources.knowledge_export.uriTemplate;
@@ -24,6 +24,6 @@ function markdownOperations(ctx: Context): WorkspaceMarkdownOperations<Principal
 
 export default definePlugin({
   provides: ['workspaceMarkdownOperations'],
-  inject: ['teamseedContracts','teamseedPool','teamseedConfig','publishingDataAccess','publishingExportStorage','publishingWorkflows'],
+  inject: ['teamseedContracts','publishingDatabase','teamseedConfig','publishingDataAccess','publishingExportStorage','publishingWorkflows'],
   apply(ctx) { ctx.provide('workspaceMarkdownOperations', markdownOperations(ctx)); },
 });
