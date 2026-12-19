@@ -28,7 +28,7 @@ The default stack reserves a workspace and starts its bundled Keycloak realm. On
 
 The founding administrator can invite members and prepare regular binding ballots. To cast a vote, the founder needs a separately admitted membership. The built-in public reader starts enabled. **Administration → Organization settings** lets an authorized operator edit the name or select a separate public reader when `TEAMSEED_PUBLIC_READER_ORIGIN` is configured. [Founding workflow](workflows.md#establish-the-cooperative-and-invite-members)
 
-The TeamSeed audit uses the Fractal Synapse override in `config/fractal-synapse/audit.compose.yaml` to seed a fresh TeamSeed database. It uses the website checkout’s demo definitions and distinct reader when selected. Keep demo settings and volumes in a dedicated Compose project. When starting a new cooperative after a demo, use a fresh project and omit the demo workspace, demo accounts, and demo realm settings. Preserve the retained project if it contains user-authored records. [Cutover procedure](split-phase-6-review.md#local-deployment-and-portal-origin)
+The [Fractal Synapse website’s fixture directory](../../fractalsynapse-website/tests/fixtures/fractalsynapse/) owns the audit seed, its groups, public editions, demo accounts, and realm imports. The audit runner starts a one-shot fixture service in a disposable stack before TeamSeed starts. Ordinary TeamSeed startup uses its own installation plugin and bundled realm.
 
 Organization settings manages uploaded branding. Identity administrators set the sign-in heading, provider presentation, and order. A distinct public reader and any website links are configured at deployment. The optional `TEAMSEED_OIDC_BROKERS` JSON registry maps stable keys to the provisioned `issuer`, `clientId`, `credentialRef`, and `label`, plus an optional Keycloak `alias`. Store credentials in the provider deployment. Test and verify a connection before showing it at sign-in. [Branding and sign-in](branding-split-review.md)
 
@@ -50,7 +50,7 @@ Use Node 24 and Linux `flock`, provided by util-linux. Stop any running Teamseed
 npm ci
 npx playwright install chromium
 npm test
-npm run audit
+TEAMSEED_AUDIT_FIXTURE=fractalsynapse npm run audit
 npm run audit -- integration
 npm run audit -- lifecycle
 npm run audit -- founding-credential
@@ -61,7 +61,7 @@ npm run audit -- founding
 npm run audit -- phase-4-website
 ```
 
-The default audit uses the Fractal Synapse fixtures for live HTTP and MCP, desktop and mobile Playwright, and package integration tests. The neutral audit starts a prepared Riverbend sandbox and provisions its operator inside the disposable test. The founding audit starts an unclaimed Riverbend installation. It provisions the provider identities, exercises setup, and uses the resulting ordinary browser session. For a focused check, pass a foreground command such as `npm run audit -- npx playwright test progress.spec.ts --workers=1`. Audit defaults use loopback ports `14324` for Teamseed, `18087` for Keycloak, and `18088` for Mailpit. Override these with `TEAMSEED_AUDIT_PORT`, `TEAMSEED_AUDIT_IDENTITY_PORT`, and `TEAMSEED_AUDIT_MAIL_PORT`. The runner sets the acceptance URLs and Compose project for the command.
+The audit runner reads `TEAMSEED_AUDIT_FIXTURE`. Choose `fractalsynapse` for the seeded website integration, `riverbend` for the prepared Riverbend sandbox, or `empty` for an unclaimed installation. Named audits select their required fixture automatically. The default audit selects `fractalsynapse` and runs live HTTP, MCP, Playwright, and package integration tests. For a focused check, pass a foreground command such as `npm run audit -- npx playwright test progress.spec.ts --workers=1`. Audit defaults use loopback ports `14324` for Teamseed, `18087` for Keycloak, and `18088` for Mailpit. Override these with `TEAMSEED_AUDIT_PORT`, `TEAMSEED_AUDIT_IDENTITY_PORT`, and `TEAMSEED_AUDIT_MAIL_PORT`. The runner sets the acceptance URLs and Compose project for the command.
 
 To check bylaw amendment voting on a fresh installation, set `TEAMSEED_FOUNDING_LONG_BYLAWS_FIXTURE` to the readable Draft 2 backup and run `TEAMSEED_FOUNDING_AMENDMENTS=1 npm run audit -- founding-visual`. This runs the strict setup comparison before saving the amendment configuration. It then checks caretaker history, casting and separate approval, and the authorized MCP decision and resource on the same disposable stack.
 

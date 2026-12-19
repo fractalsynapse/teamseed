@@ -9,7 +9,7 @@ import { documentId, editorPath, exactPath, labels, rules as baselineRules, samp
 import { verify } from './screen.mts';
 
 visualEnvironment();
-if (process.env.TEAMSEED_DEMO_WORKSPACE_ID || process.env.TEAMSEED_ORGANIZATION_NAME !== 'Riverbend Cooperative') {
+if (process.env.TEAMSEED_AUDIT_FIXTURE === 'fractalsynapse' || process.env.TEAMSEED_ORGANIZATION_NAME !== 'Riverbend Cooperative') {
   throw new Error('Use the neutral visual single-stack audit for the Riverbend policy editor.');
 }
 

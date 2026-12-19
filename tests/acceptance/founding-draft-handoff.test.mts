@@ -43,7 +43,7 @@ async function json<T>(request: Promise<Response | BrowserResponse>, expected = 
 }
 
 test('founder uses private long-draft history, MCP clause suggestions and exact ratification', {
-  skip: !project || Boolean(process.env.TEAMSEED_DEMO_WORKSPACE_ID), timeout: 160_000,
+  skip: !project || process.env.TEAMSEED_AUDIT_FIXTURE === 'fractalsynapse', timeout: 160_000,
 }, async () => {
   const provider = await import('../visual/scenarios/provider-fixture.mts');
   const tokens = await provisionFoundingService(provider.identityAdmin, tokenOptions);

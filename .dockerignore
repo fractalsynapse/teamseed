@@ -11,6 +11,8 @@ node_modules
 playwright-report
 test-results
 tests
+scripts/audit.sh
+scripts/audit-compose.ts
 docs/*
 config/keycloak/themes/teamseed/login/resources/js/
 !docs/contract-lock.json

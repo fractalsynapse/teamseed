@@ -11,7 +11,7 @@ import { verify } from './screen.mts';
 import { supplierFixture } from '../../fixtures/supplier-onboarding.ts';
 
 visualEnvironment();
-if (process.env.TEAMSEED_DEMO_WORKSPACE_ID || process.env.TEAMSEED_ORGANIZATION_NAME !== 'Riverbend Cooperative') {
+if (process.env.TEAMSEED_AUDIT_FIXTURE === 'fractalsynapse' || process.env.TEAMSEED_ORGANIZATION_NAME !== 'Riverbend Cooperative') {
   throw new Error('Use the neutral visual single-stack runner for Riverbend chamber administration.');
 }
 

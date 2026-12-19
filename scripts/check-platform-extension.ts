@@ -84,7 +84,7 @@ for (const service of ['identityAccounts', 'publishingWorkingGroups', 'publishin
 }
 
 const retired = ['apps', 'plugins', 'treeseed.json', 'treeseed.lock.json', 'packages/contracts', 'astro.config.ts', 'scripts/start.ts', 'scripts/prepare-local.ts', 'scripts/setup-credential.ts',
-  'scripts/teamseed-extension.ts', 'packages/runtime/src/postgres.ts', 'apps/api/src/gateway.ts', 'apps/mcp/src/gateway.ts'];
+  'scripts/teamseed-extension.ts', 'packages/runtime/src/postgres.ts', 'apps/api/src/gateway.ts', 'apps/mcp/src/gateway.ts', 'config/fractal-synapse'];
 for (const path of retired) {
   if (existsSync(new URL(path, root))) throw new Error(`The TeamSeed extension owns retired application infrastructure at ${path}.`);
 }
@@ -138,6 +138,9 @@ for (const directory of ['packages']) {
     const filename = join(entry.parentPath, entry.name);
     if (!entry.isFile() || !/\.(?:[cm]?tsx?|astro)$/.test(filename) || /[\\/](?:tests|fixtures)[\\/]/.test(filename)) continue;
     const source = readFileSync(filename, 'utf8');
+    if (/\b(?:TEAMSEED_FRAC_AUDIT_FIXTURE|TEAMSEED_AUDIT_FIXTURE|ws_fractal_synapse)\b/.test(source)) {
+      throw new Error(`${filename} embeds an acceptance fixture choice or a Fractal Synapse workspace ID.`);
+    }
     const gateway = /(?:new\s+Hono\s*\(|['"](?:node:http|@hono\/node-server|@astrojs\/node|@modelcontextprotocol\/server)['"])/;
     if (gateway.test(source)) throw new Error(`${filename} creates or imports an application gateway. Contribute through TreeSeed.`);
     const retiredAssembly = /\b(?:coreData|treeseedProduct|defineProduct|configureOperations)\s*[(=:]/;

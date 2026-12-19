@@ -211,7 +211,7 @@ const cases = {
   project: profiles,
 };
 
-if (process.env.TEAMSEED_ORGANIZATION_NAME !== 'Riverbend Cooperative' || process.env.TEAMSEED_DEMO_WORKSPACE_ID) {
+if (process.env.TEAMSEED_ORGANIZATION_NAME !== 'Riverbend Cooperative' || process.env.TEAMSEED_AUDIT_FIXTURE === 'fractalsynapse') {
   throw new Error('Use npm run audit -- neutral-visual node tests/visual/project-integration.mts.');
 }
 const selected = process.argv.slice(2);

@@ -1,4 +1,6 @@
-import { workspaceDirectory } from '@fractalsynapse/treeseed/workspace/directory';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { workspaceDirectory, type WorkspaceGroup } from '@fractalsynapse/treeseed/workspace/directory';
 import { definePlugin } from '@fractalsynapse/treeseed/sdk';
 import { sitePath } from '../../ui/src/site/routes.ts';
 import type { Principal } from '../../access/src/principal.ts';
@@ -6,13 +8,12 @@ import type { Pool } from 'pg';
 import { membershipPageErrors } from '../../access/src/membership/records.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 
-const groups = [
-  { id: 'team_operations', name: 'Operations', description: 'Supplier onboarding and day-to-day processes.' },
-  { id: 'team_supplier_operations', name: 'Supplier Operations', description: 'Supplier participation and coordination.' },
-];
+const accountsFile = process.env.TEAMSEED_DEMO_ACCOUNTS_FILE;
+const groupsFile = accountsFile && join(dirname(accountsFile), 'working-groups.json');
+const groups: WorkspaceGroup[] = groupsFile && existsSync(groupsFile) ? JSON.parse(readFileSync(groupsFile, 'utf8')) : [];
 const authority = {
   permitted: (actor: Principal) => actor.teamIds,
-  project: (group: typeof groups[number]) => ({ ...group, path: sitePath('team', { teamId: group.id }) }),
+  project: (group: WorkspaceGroup) => ({ ...group, path: sitePath('team', { teamId: group.id }) }),
   unavailable: unavailableRecord,
 };
 const directory = workspaceDirectory(groups, authority);
