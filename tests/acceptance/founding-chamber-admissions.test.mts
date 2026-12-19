@@ -26,7 +26,7 @@ const scopedDraft = {
 const api = origin + '/api/v1';
 
 test('founder records exact admissions and a connected service reports eligibility over both gateways', {
-  skip: !project || Boolean(process.env.TEAMSEED_DEMO_WORKSPACE_ID), timeout: 140_000,
+  skip: !project || process.env.TEAMSEED_AUDIT_FIXTURE === 'fractalsynapse', timeout: 140_000,
 }, async () => {
   const provider = await import('../visual/scenarios/provider-fixture.mts');
   const browser = await chromium.launch({ args: ['--disable-partial-raster'] });

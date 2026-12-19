@@ -18,7 +18,7 @@ export type SupplierFixture = {
 
 export function supplierFixture(): SupplierFixture {
   const website = process.env.TEAMSEED_WEBSITE_CHECKOUT;
-  const path = 'deployment/fractal-synapse/fixtures/supplier-onboarding.json';
+  const path = 'tests/fixtures/fractalsynapse/data/supplier-onboarding.json';
   const fixture = website ? resolve(website, path) : new URL(`../../../fractalsynapse-website/${path}`, import.meta.url);
   return JSON.parse(readFileSync(process.env.TEAMSEED_DEMO_FIXTURE_FILE ?? fixture, 'utf8'));
 }

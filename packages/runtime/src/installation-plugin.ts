@@ -1,4 +1,3 @@
-import { prepareFractalSynapse } from '../../../config/fractal-synapse/fixtures.ts';
 import { definePlugin } from '@fractalsynapse/treeseed/sdk';
 import type {} from '@fractalsynapse/treeseed/publishing/database';
 import { provisionIdentityConnections } from '../../access/src/identity-connections.ts';
@@ -23,7 +22,6 @@ export default definePlugin({
   provides: ['teamseedConfig', 'teamseedContracts', 'teamseedInstallation', 'teamseedPrincipals', 'teamseedBrowserSessions'],
   migrations: ['./../../../config/postgres/migrations/001_teamseed_governance.sql'],
   prepareRequires: ['publishingDataAccess'],
-  inputs: ['./../../../config/fractal-synapse'],
   inject: ['publishingDatabase','publishingDataAccess','browserSessionStorage'],
   async apply(ctx) {
     const config = readLocalConfig();
@@ -56,7 +54,6 @@ export default definePlugin({
   },
   async prepare(transaction, ctx) {
     const config = readLocalConfig();
-    if (process.env.TEAMSEED_FRAC_AUDIT_FIXTURE === '1') return prepareFractalSynapse(ctx.publishingDataAccess, transaction, config);
     const workspace = await prepareInstallation(ctx.publishingDataAccess, transaction, config);
     await provisionIdentityConnections(transaction, config, workspace.id);
   },

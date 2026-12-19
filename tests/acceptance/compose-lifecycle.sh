@@ -96,7 +96,8 @@ services:
       - $scratch:/acceptance:ro
 EOF
 
-if fault_stack up --wait --wait-timeout 150; then
+stack up --wait --wait-timeout 150 postgres identity
+if fault_stack up --no-deps --wait --wait-timeout 150 app; then
   printf '%s\n' 'The intentionally failing migration unexpectedly started the app.' >&2
   exit 1
 fi
