@@ -10,9 +10,9 @@ import { finalizeBallot } from './ballot-finalization.ts';
 import { participantOperation } from '../../runtime/src/operations.ts';
 
 export default definePlugin({
-  inject: ['teamseedPool','publishingDocumentVersions','publishingDataAccess'],
+  inject: ['publishingDatabase','publishingDocumentVersions','publishingDataAccess'],
   operations: defineOperations<never>()(ctx => {
-    const { teamseedPool: pool, publishingDocumentVersions: versions } = ctx;
+    const { publishingDatabase: pool, publishingDocumentVersions: versions } = ctx;
     return { ctx, pool, versions };
   }, {
       previewBallot: ({ ctx, pool }) => participantOperation(({ path, query }, actor) => previewBallot(ctx.publishingDataAccess, pool, actor, String(path.proposalId), String(query.candidateVersionId), visualReferenceTime())),

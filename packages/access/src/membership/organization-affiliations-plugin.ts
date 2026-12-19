@@ -5,9 +5,9 @@ import type { Principal } from '../principal.ts';
 import { recordOrganizationAffiliation } from './managed-affiliations.ts';
 
 export default definePlugin({
-  inject: ['teamseedPool','publishingDataAccess'],
+  inject: ['publishingDatabase','publishingDataAccess'],
   operations: defineOperations<Principal>()(ctx => {
-    const pool = ctx.teamseedPool;
+    const pool = ctx.publishingDatabase;
     const referenceTime = (now: Date) => visualReferenceTime() ?? now;
     return { ctx, pool, referenceTime };
   }, {

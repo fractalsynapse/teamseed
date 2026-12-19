@@ -15,7 +15,6 @@ export default definePlugin({
     noticeNavigation: '../work/NoticeNavigation.astro',
   },
   routes: [
-    {id: 'not-found', pattern: '/404', entrypoint: '@fractalsynapse/treeseed/web/pages/unavailable.astro', components: ['publicLayout']},
     {id: 'admin-identity-recovery', pattern: '/work/admin/identity/recoveries/[recoveryId]', entrypoint: './pages/work/admin/identity/recoveries/[recoveryId].astro'},
     {id: 'invitation', pattern: '/work/account/invitations/[invitationId]', entrypoint: './pages/work/account/invitations/[invitationId].astro'},
     {id: 'admin-member', pattern: '/work/admin/memberships/[membershipId]', entrypoint: './pages/work/admin/memberships/[membershipId].astro'},

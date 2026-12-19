@@ -37,6 +37,8 @@ for (const [service, id] of Object.entries({
   treeseedMcpGateway: 'mcp-gateway',
   publishingWorkflows: 'publishing-workflows',
   historicalKnowledgeBackups: 'historical-knowledge',
+  publishingDatabase: 'publishing-database',
+  invitationAccountDelivery: 'invitation-account-delivery',
   browserSignIn: 'publishing-identity',
   accountWorkflows: 'publishing-identity',
   identityRealmPresentation: 'identity-accounts',
@@ -50,6 +52,12 @@ for (const [service, id] of Object.entries({
 for (const plugin of plan.plugins.filter(({ boundary }) => boundary === plan.root)) {
   if (!plugin.entry.startsWith(join(plan.root, 'packages') + '/')) {
     throw new Error(`TeamSeed plugin ${plugin.manifest.id} must belong to a feature package.`);
+  }
+  if (plugin.manifest.routes?.some(({ id }) => id === 'not-found')) {
+    throw new Error('TeamSeed must inherit the fallback page from TreeSeed.');
+  }
+  if (plugin.manifest.provides?.includes('teamseedPool') || plugin.manifest.requires?.includes('teamseedPool')) {
+    throw new Error('TeamSeed plugins must inject the TreeSeed database directly.');
   }
   if (plugin.manifest.requires?.includes('teamseedOperations')) {
     throw new Error(`TeamSeed plugin ${plugin.manifest.id} must contribute operations through its Cordis definition.`);

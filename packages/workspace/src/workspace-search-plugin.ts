@@ -5,12 +5,12 @@ import { searchWorkspace, type SearchQuery } from './search.ts';
 
 export default definePlugin({
   provides: ['workspaceSearchPolicy'],
-  inject: ['teamseedPool', 'publishingDataAccess'],
+  inject: ['publishingDatabase', 'publishingDataAccess'],
   apply(ctx) {
-    const { teamseedPool, publishingDataAccess } = ctx;
+    const { publishingDatabase, publishingDataAccess } = ctx;
     ctx.provide('workspaceSearchPolicy', {
       unavailable: unavailableRecord,
-      search: (actor: Principal, query: SearchQuery) => searchWorkspace(publishingDataAccess, teamseedPool, actor, query),
+      search: (actor: Principal, query: SearchQuery) => searchWorkspace(publishingDataAccess, publishingDatabase, actor, query),
     });
   },
 });

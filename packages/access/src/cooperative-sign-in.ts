@@ -39,7 +39,7 @@ export async function cooperativeSignIn(ctx: Context, config: LocalConfig) {
     const cookies = ctx.browserSignIn.cookies(config.origin, { proof: proofCookie, session: sessionCookie });
     async function clearFoundingProof(c: BrowserAction) {
       if (!c.cookie(setupCookie)) return;
-      await revokeFoundingProof(ctx.teamseedPool, ctx.teamseedInstallation.workspaceId, c.request);
+      await revokeFoundingProof(ctx.publishingDatabase, ctx.teamseedInstallation.workspaceId, c.request);
       cookies.clearCookie(c, setupCookie);
     }
     function providerRecovery(destination?: string, provider?: IdentityProvider) {
@@ -104,7 +104,7 @@ export async function cooperativeSignIn(ctx: Context, config: LocalConfig) {
       if (reauthentication) {
         const session = await sessions.resolve(c.request.headers.get('cookie') ?? null);
         const editor = provider === 'teamseed' && session?.identityId
-          ? await consumeAccountReauthentication(ctx.browserSessionStorage, ctx.teamseedPool, reauthentication, session.identityId, session.sessionDigest) : undefined;
+          ? await consumeAccountReauthentication(ctx.browserSessionStorage, ctx.publishingDatabase, reauthentication, session.identityId, session.sessionDigest) : undefined;
         if (!editor || !session?.identityId) return c.redirect(signInDetailsPath(undefined, true), 303);
         return startProvider(c, { provider: 'teamseed', destination: signInDetailsPath(editor), linkParticipantId: session.participantId,
           linkSessionProof: session.csrfToken, reauthenticationIdentityId: session.identityId });
@@ -116,7 +116,7 @@ export async function cooperativeSignIn(ctx: Context, config: LocalConfig) {
         const admin = await ctx.teamseedPrincipals.api(c.request);
         if (!admin || !linkSession || provider === 'teamseed' || requestedLink) return c.redirect(`${adminIdentityPath}?test=unavailable`);
         try {
-          const configuration = await beginConnectionCheck(ctx.teamseedPool, admin, check, config);
+          const configuration = await beginConnectionCheck(ctx.publishingDatabase, admin, check, config);
           if (configuration.provider !== provider) return c.redirect(`${adminIdentityPath}?test=unavailable`);
           const resume = c.query('continue');
           const destination = resume === `${sitePath('admin-organization')}?tab=sign-in` || resume === `${adminIdentityPath}?view=sign-in`
@@ -125,13 +125,13 @@ export async function cooperativeSignIn(ctx: Context, config: LocalConfig) {
             linkParticipantId: linkSession.participantId, linkSessionProof: linkSession.csrfToken, ...configuration });
         } catch { return c.redirect(`${adminIdentityPath}?test=unavailable`); }
       }
-      if (provider !== 'teamseed' && !await brokerAvailable(ctx.publishingDataAccess, ctx.teamseedPool, config, provider)) return c.redirect(providerRecovery(c.query('continue'), provider));
-      const link = requestedLink && linkSession ? await ctx.publishingDataAccess.accountIntents.consumeLink(ctx.teamseedPool, {
+      if (provider !== 'teamseed' && !await brokerAvailable(ctx.publishingDataAccess, ctx.publishingDatabase, config, provider)) return c.redirect(providerRecovery(c.query('continue'), provider));
+      const link = requestedLink && linkSession ? await ctx.publishingDataAccess.accountIntents.consumeLink(ctx.publishingDatabase, {
         id: requestedLink, participantId: linkSession.participantId, provider, sessionProof: linkSession.csrfToken,
       }) : undefined;
       if (requestedLink && !link) return c.redirect(`${accountPath}?issue=expired`);
       const intentId = c.query('intent');
-      const stored = intentId ? await consumeBrowserIntent(ctx.teamseedPool, intentId, readBrowserCookie(c.request.headers.get('cookie') ?? null)) : undefined;
+      const stored = intentId ? await consumeBrowserIntent(ctx.publishingDatabase, intentId, readBrowserCookie(c.request.headers.get('cookie') ?? null)) : undefined;
       if (intentId && !stored) return c.redirect(`${signInPath}?issue=expired`);
       const destination = linkSession ? accountPath : safeResume(stored ?? c.query('continue'), config.origin);
       return startProvider(c, { provider, destination, recover: c.query('recover') === '1',
@@ -186,7 +186,7 @@ export async function cooperativeSignIn(ctx: Context, config: LocalConfig) {
           }
           destination.searchParams.delete('verification');
           const displayName = typeof claims?.name === 'string' && normalizeOrganizationName(claims.name);
-          const cookie = await issueFoundingProof(ctx.teamseedPool, ctx.teamseedInstallation.workspaceId, {
+          const cookie = await issueFoundingProof(ctx.publishingDatabase, ctx.teamseedInstallation.workspaceId, {
             issuer: config.issuer.href, subject, email, display_name: displayName || email, logout_hint: tokens.id_token,
           });
           cookies.setCookie(c, setupCookie, cookie, setupSessionSeconds);
@@ -196,43 +196,43 @@ export async function cooperativeSignIn(ctx: Context, config: LocalConfig) {
           const admin = await ctx.teamseedPrincipals.api(c.request);
           if (!admin) return c.redirect(`${adminIdentityPath}?test=unavailable`, 303);
           const passed = Boolean(claims && verifiedSubject(intent.provider, claims));
-          const saved = await reportConnectionCheck(ctx.teamseedPool, admin, intent.connectionCheckId, intent.connectionCheckRevision, passed);
+          const saved = await reportConnectionCheck(ctx.publishingDatabase, admin, intent.connectionCheckId, intent.connectionCheckRevision, passed);
           if (tokens.id_token) await sessions.updateProviderLogoutHint(c.request, tokens.id_token);
           const result = new URL(intent.destination, config.origin);
           result.searchParams.set('test', saved && passed ? 'passed' : 'failed');
           if (result.searchParams.has('tab') || result.searchParams.has('view')) result.searchParams.set('tested', intent.connectionCheckId);
           return c.redirect(result.pathname + result.search, 303);
         }
-        if (intent.provider !== 'teamseed' && !await brokerAvailable(ctx.publishingDataAccess, ctx.teamseedPool, config, intent.provider)) return c.redirect(providerRecovery(intent.destination, intent.provider), 303);
+        if (intent.provider !== 'teamseed' && !await brokerAvailable(ctx.publishingDataAccess, ctx.publishingDatabase, config, intent.provider)) return c.redirect(providerRecovery(intent.destination, intent.provider), 303);
         if (intent.recoveryId && current) {
           const actor = await ctx.teamseedPrincipals.api(c.request);
           const now = new Date();
           const proved = actor && claims && freshAuthentication(claims.auth_time, intent.issuedAt, now)
-            && await recordRecoveryProof(ctx.teamseedPool, actor, intent.recoveryId, intent.provider, config.issuer.href, claims);
+            && await recordRecoveryProof(ctx.publishingDatabase, actor, intent.recoveryId, intent.provider, config.issuer.href, claims);
           if (proved && tokens.id_token) await sessions.updateProviderLogoutHint(c.request, tokens.id_token);
           return c.redirect(`${accountPath}?${proved ? 'recovery=verified' : 'issue=recovery'}`, 303);
         }
         if (current) {
-          const bound = claims && await linkLocalSubject(ctx.publishingDataAccess.identities, ctx.teamseedPool, intent.provider, config.issuer.href, claims, useFixtureAccounts);
+          const bound = claims && await linkLocalSubject(ctx.publishingDataAccess.identities, ctx.publishingDatabase, intent.provider, config.issuer.href, claims, useFixtureAccounts);
           if (bound && bound.participantId !== current.participantId && current.identityId) {
             const actor = await ctx.teamseedPrincipals.api(c.request);
             if (!actor) return c.redirect(`${accountPath}?issue=link`, 303);
-            await openIdentityRecovery(ctx.teamseedPool, actor.workspaceId, { id: current.identityId, participantId: current.participantId }, bound);
+            await openIdentityRecovery(ctx.publishingDatabase, actor.workspaceId, { id: current.identityId, participantId: current.participantId }, bound);
             if (tokens.id_token) await sessions.updateProviderLogoutHint(c.request, tokens.id_token);
             return c.redirect(`${accountPath}?recovery=opened`, 303);
           }
           const subject = claims && verifiedSubject(intent.provider, claims);
           const existing = claims && Object.values(localAccounts).find(account => account.provider === intent.provider && account.email === claims.email);
           const linked = subject && (!existing || existing.username === current.participantId)
-            && await ctx.browserSignIn.completeIdentityLink(ctx.publishingDataAccess.identities, ctx.teamseedPool, {
+            && await ctx.browserSignIn.completeIdentityLink(ctx.publishingDataAccess.identities, ctx.publishingDatabase, {
               participantId: current.participantId, issuer: config.issuer.href, provider: intent.provider, subject,
             });
           if (linked && tokens.id_token) await sessions.updateProviderLogoutHint(c.request, tokens.id_token);
           return c.redirect(`${accountPath}?${linked ? `connected=${intent.provider}` : 'issue=link'}`, 303);
         }
-        const existing = claims ? await linkLocalSubject(ctx.publishingDataAccess.identities, ctx.teamseedPool, intent.provider, config.issuer.href, claims, useFixtureAccounts) : null;
+        const existing = claims ? await linkLocalSubject(ctx.publishingDataAccess.identities, ctx.publishingDatabase, intent.provider, config.issuer.href, claims, useFixtureAccounts) : null;
         const resume = identifyResume(new URL(intent.destination, config.origin).pathname);
-        const identity = claims ? await recordVerifiedInvitationIdentity(ctx.publishingDataAccess.identities, ctx.teamseedPool, {
+        const identity = claims ? await recordVerifiedInvitationIdentity(ctx.publishingDataAccess.identities, ctx.publishingDatabase, {
           workspaceId: ctx.teamseedInstallation.workspaceId, invitationId: resume?.routeId === 'invitation' ? resume.params.invitationId : undefined,
           existing, provider: intent.provider, issuer: config.issuer.href, claims,
         }) : null;

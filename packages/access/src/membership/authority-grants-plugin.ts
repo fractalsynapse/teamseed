@@ -5,9 +5,9 @@ import { authorityGrants } from '../authority.ts';
 
 export default definePlugin({
   provides: ['capabilityGrantPolicy'],
-  inject: ['teamseedPool', 'publishingDataAccess'],
+  inject: ['publishingDatabase', 'publishingDataAccess'],
   apply(ctx) {
-    const policy: CapabilityGrantOperations<Principal> = authorityGrants(ctx.publishingDataAccess, ctx.teamseedPool);
+    const policy: CapabilityGrantOperations<Principal> = authorityGrants(ctx.publishingDataAccess, ctx.publishingDatabase);
     ctx.provide('capabilityGrantPolicy', policy);
   },
 });

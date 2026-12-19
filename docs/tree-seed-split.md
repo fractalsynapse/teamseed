@@ -11,7 +11,7 @@ TeamSeed’s `cooperative` profile extends the packaged `publication` profile an
 
 ## Plugin layout
 
-The cooperative profile inherits TreeSeed’s runtime and feature services. TeamSeed contributes 25 cooperative Astro pages and inherits 26 route bindings from TreeSeed. TreeSeed selects the account, notices, search, and workspace templates for the cooperative catalog. TeamSeed registers the existing `/404` entry. The profile selects zero core provider replacements. The build checks page and schema ownership and exact agreement with the approved HTTP and MCP catalogs. The generated lock drives both Astro and startup. [Cooperative profile](../profiles/cooperative/cordis.yml) · [Ownership check](../scripts/check-platform-extension.ts)
+The cooperative profile inherits TreeSeed’s runtime and feature services. TeamSeed contributes 25 cooperative Astro pages and inherits 31 route bindings from TreeSeed. TreeSeed selects the account, notices, search, workspace and fallback templates for the cooperative catalog. The profile selects zero core provider replacements. The build checks page and schema ownership and exact agreement with the approved HTTP and MCP catalogs. The generated lock drives both Astro and startup. [Plugin inventory](plugins.md) · [Cooperative profile](../profiles/cooperative/cordis.yml) · [Ownership check](../scripts/check-platform-extension.ts)
 
 | Cordis contribution | TeamSeed responsibility |
 | --- | --- |

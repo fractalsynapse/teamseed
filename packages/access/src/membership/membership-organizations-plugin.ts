@@ -4,9 +4,9 @@ import type { Principal } from '../principal.ts';
 import { createMembershipOrganization } from './managed-admission.ts';
 
 export default definePlugin({
-  inject: ['teamseedPool','publishingDataAccess'],
+  inject: ['publishingDatabase','publishingDataAccess'],
   operations: defineOperations<Principal>()(ctx => {
-    const pool = ctx.teamseedPool;
+    const pool = ctx.publishingDatabase;
     return { ctx, pool };
   }, {
       createMembershipOrganization: ({ ctx, pool }) => membershipOperation(({ body }, actor, _now, key) =>

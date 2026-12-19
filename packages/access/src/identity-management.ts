@@ -1,4 +1,5 @@
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
+import type { readParticipantAccount } from '@fractalsynapse/treeseed/identity/workspace-account';
 import type { Pool } from 'pg';
 import { sitePath } from '../../ui/src/site/routes.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
@@ -9,21 +10,25 @@ import { readAccountActivity } from './membership/activity.ts';
 import { accountRecoveries } from './identity-recovery.ts';
 import { requireInstallationWorkspace } from '../../runtime/src/installation.ts';
 
-export async function readAccount(publishing: Pick<PublishingDataAccess, 'workspaces' | 'identities'>, pool: Pick<Pool, 'query'>, principal: Principal) {
-  const displayName = principal.displayName ?? participantName(principal.id);
-  if (!displayName) throw unavailableRecord();
-  const identities = await publishing.identities.list(pool, principal.id);
-  const memberships = await accountMemberships(pool, principal);
-  const organizationName = (await requireInstallationWorkspace(publishing, pool)).name;
+export async function readCooperativeAccount(
+  publishing: Pick<PublishingDataAccess, 'workspaces' | 'identities'>, readAccount: typeof readParticipantAccount,
+  db: Pick<Pool, 'query'>, principal: Principal,
+) {
+  const { nextPath, ...account } = await readAccount(publishing.identities, db, principal, {
+    displayName: principal.displayName ?? participantName(principal.id),
+    async identityLabels() {
+      const { name } = await requireInstallationWorkspace(publishing, db);
+      return new Map([['teamseed', name], ['platfolio', 'Platfolio']]);
+    },
+    nextPath: sitePath('workspace'),
+    unavailable: unavailableRecord,
+  });
+  const memberships = await accountMemberships(db, principal);
   return {
-    participantId: principal.id, displayName, capabilities: principal.capabilities,
-    identities: identities.map((item) => ({ id: item.id, provider: item.provider,
-      label: item.provider === 'teamseed' ? organizationName : item.provider === 'platfolio' ? 'Platfolio' : item.provider,
-      linkedAt: item.linked_at.toISOString() })),
-    memberships, nextPath: sitePath('workspace'),
-    platfolioActivity: await readAccountActivity(pool, principal.workspaceId, principal.id,
-      identities.some(({ provider }) => provider === 'platfolio'), memberships.flatMap(({ activity }) => activity ? [activity] : [])),
-    identityRecoveries: await accountRecoveries(pool, principal),
+    ...account, memberships, nextPath,
+    platfolioActivity: await readAccountActivity(db, principal.workspaceId, principal.id,
+      account.identities.some(({ provider }) => provider === 'platfolio'), memberships.flatMap(({ activity }) => activity ? [activity] : [])),
+    identityRecoveries: await accountRecoveries(db, principal),
   };
 }
 

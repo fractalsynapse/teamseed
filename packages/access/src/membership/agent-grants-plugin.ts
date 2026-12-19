@@ -9,9 +9,9 @@ import { createAgentGrant, listAgentGrants, revokeAgentGrant } from '../agent-gr
 
 export default definePlugin({
   provides: ['sponsoredGrantPolicy'],
-  inject: ['teamseedPool', 'publishingDataAccess'],
+  inject: ['publishingDatabase', 'publishingDataAccess'],
   apply(ctx) {
-    const { teamseedPool: pool, publishingDataAccess: data } = ctx;
+    const { publishingDatabase: pool, publishingDataAccess: data } = ctx;
     const policy: SponsoredGrantOperations<Principal> = {
       unavailable: unavailableRecord,
       referenceTime: now => visualReferenceTime() ?? now,

@@ -8,9 +8,9 @@ import { membershipPageErrors } from '../../access/src/membership/records.ts';
 
 export default definePlugin({
   provides: ['publicRecordPolicy'],
-  inject: ['publishingDataAccess', 'teamseedConfig', 'teamseedPool', 'teamseedInstallation'],
+  inject: ['publishingDataAccess', 'teamseedConfig', 'publishingDatabase', 'teamseedInstallation'],
   async apply(ctx) {
-    const { publishingDataAccess: data, teamseedConfig: config, teamseedPool: pool, teamseedInstallation: { workspaceId } } = ctx;
+    const { publishingDataAccess: data, teamseedConfig: config, publishingDatabase: pool, teamseedInstallation: { workspaceId } } = ctx;
     const sign = await data.workspaces.workspaceCursorSigner(pool, workspaceId, {
       ...membershipPageErrors, unavailable: () => new Error('Public library pagination is unavailable.'),
     });

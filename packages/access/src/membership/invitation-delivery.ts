@@ -1,16 +1,13 @@
-import { watchInvitationDelivery } from '@fractalsynapse/treeseed/identity/invitation-delivery';
+import type { InvitationDeliveryPolicy, InvitationEnrollment } from '@fractalsynapse/treeseed/identity/invitation-delivery';
 import { definePlugin } from '@fractalsynapse/treeseed/sdk';
 import { integrationsPaused } from '../../../runtime/src/restoration.ts';
-import type { Context } from 'cordis';
 import type { Pool } from 'pg';
 import { sitePath } from '../../../ui/src/site/routes.ts';
-import type { LocalConfig } from '../../../runtime/src/local-config.ts';
 import { inTransaction } from '@fractalsynapse/treeseed/postgres';
-import { bundledKeycloakAdmin, type BundledRealm } from '../bundled-keycloak-admin.ts';
+import { bundledKeycloakAdmin } from '../bundled-keycloak-admin.ts';
 
 const clientId = 'teamseed-invitation-return';
-type Delivery = { invitation_id: string; revision: number; email: string; expires_at: Date; enrollment_subject: string | null;
-  recipient_display_name: string | null };
+type Delivery = InvitationEnrollment & { invitation_id: string; revision: number };
 
 async function reserve(pool: Pool) {
   return inTransaction(pool, async transaction => {
@@ -30,36 +27,21 @@ async function reserve(pool: Pool) {
   });
 }
 
-async function invitationClient(realm: BundledRealm, config: LocalConfig) {
-  const search = await realm('/clients?' + new URLSearchParams({ clientId }));
-  if (!search.ok) throw new Error('The bundled invitation client could not be read.');
-  const existing: { id: string; clientId: string; redirectUris: string[] }[] = await search.json();
-  const registered = existing.find(client => client.clientId === clientId);
-  const invitePrefix = sitePath('invitations') + '/';
-  const redirectUris = [new URL(invitePrefix + '*', config.origin).href];
-  const settings = { clientId, redirectUris, publicClient: true, enabled: true, protocol: 'openid-connect',
-    standardFlowEnabled: false, directAccessGrantsEnabled: false };
-  if (registered?.redirectUris.length === 1 && registered.redirectUris[0] === redirectUris[0]) return;
-  const configured = registered
-    ? await realm('/clients/' + encodeURIComponent(registered.id), { method: 'PUT', body: settings })
-    : await realm('/clients', { method: 'POST', body: settings });
-  if (!configured.ok && !(configured.status === 409 && !registered)) throw new Error('The bundled invitation client could not be configured.');
-}
-
-export const invitationDeliveryPlugin = {
-  apply(ctx: Context, config: LocalConfig) {
+export default definePlugin({
+  provides: ['invitationDeliveryPolicy'],
+  inject: ['teamseedConfig', 'publishingDatabase', 'identityAccounts'],
+  apply(ctx) {
+    const { teamseedConfig: config, publishingDatabase: pool, identityAccounts } = ctx;
     const admin = bundledKeycloakAdmin(config);
-    if (!admin) return;
-    const { teamseedPool: pool, identityAccounts } = ctx;
-    ctx.effect(() => watchInvitationDelivery<Delivery>({
+    const policy: InvitationDeliveryPolicy<Delivery> | undefined = admin && {
       paused: () => integrationsPaused(pool),
       reserve: () => reserve(pool),
       async open(item) {
-        const realm = await admin();
+        const accounts = identityAccounts(await admin());
         return {
-          accounts: identityAccounts(realm),
+          accounts,
           async prepareReturn() {
-            await invitationClient(realm, config);
+            await accounts.ensureActionEmailClient(clientId, new URL(sitePath('invitations') + '/*', config.origin));
             return { clientId, redirect: new URL(sitePath('invitation', { invitationId: item.invitation_id }), config.origin) };
           },
         };
@@ -77,13 +59,7 @@ export const invitationDeliveryPlugin = {
           FROM completed WHERE i.id = completed.invitation_id AND i.state = 'pending'`,
         [item.invitation_id, item.revision, delivery === 'needs_review' ? 'needs_review' : 'complete', delivery]);
       },
-    }));
-  },
-};
-
-export default definePlugin({
-  inject: ['teamseedConfig','teamseedPool','identityAccounts'],
-  apply(ctx) {
-    return invitationDeliveryPlugin.apply(ctx, ctx.teamseedConfig);
+    };
+    ctx.provide('invitationDeliveryPolicy', () => policy);
   },
 });

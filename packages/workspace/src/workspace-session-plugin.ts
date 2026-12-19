@@ -1,14 +1,24 @@
 import { definePlugin } from '@fractalsynapse/treeseed/sdk';
+import type { WorkspaceSessionPolicy } from '@fractalsynapse/treeseed/identity/workspace-account';
+import { identityOrganizationLabel, readCooperativeAccount } from '../../access/src/identity-management.ts';
 import type { Principal } from '../../access/src/principal.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
-import { workspaceSession } from './workspace-session.ts';
+import { cooperativeSessionDetails } from './workspace-session.ts';
 
 export default definePlugin({
   provides: ['workspaceSessionPolicy'],
-  inject: ['teamseedPool', 'publishingDataAccess'],
+  inject: ['accountWorkflows', 'publishingDataAccess'],
   apply(ctx) {
-    const { publishingDataAccess, teamseedPool } = ctx;
-    ctx.provide('workspaceSessionPolicy', { unavailable: unavailableRecord,
-      project: (actor: Principal) => workspaceSession(publishingDataAccess, teamseedPool, actor) });
+    const { publishingDataAccess: data, accountWorkflows } = ctx;
+    const policy: WorkspaceSessionPolicy<Principal, Awaited<ReturnType<typeof readCooperativeAccount>>> = {
+      unavailable: unavailableRecord,
+      account: (db, actor) => readCooperativeAccount(data, accountWorkflows.readParticipantAccount, db, actor),
+      async identityFields(db, actor, identity) {
+        const label = identity.provider === 'platfolio' ? await identityOrganizationLabel(data, db, actor, identity.id) : undefined;
+        return label ? { organizationLabel: label } : {};
+      },
+      details: (db, actor, account) => cooperativeSessionDetails(data, db, actor, account),
+    };
+    ctx.provide('workspaceSessionPolicy', policy);
   },
 });

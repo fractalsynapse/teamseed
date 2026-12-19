@@ -5,9 +5,9 @@ import { visualReferenceTime } from '../../runtime/src/visual-reference-time.ts'
 import { getObservation, listObservations, recordObservation } from './observations.ts';
 
 export default definePlugin({
-  inject: ['teamseedPool','publishingDataAccess'],
+  inject: ['publishingDatabase','publishingDataAccess'],
   operations: defineOperations<Principal>()(ctx => {
-    const pool = ctx.teamseedPool;
+    const pool = ctx.publishingDatabase;
     const now = () => visualReferenceTime() ?? new Date();
     return { ctx, pool, now };
   }, {

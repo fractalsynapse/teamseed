@@ -7,9 +7,9 @@ import type { Principal } from '../../access/src/principal.ts';
 
 export default definePlugin({
   provides: ['recordPublicationPolicy'],
-  inject: ['publishingDataAccess', 'teamseedPool', 'publishingReleaseService', 'publishingWorkflows'],
+  inject: ['publishingDataAccess', 'publishingDatabase', 'publishingReleaseService', 'publishingWorkflows'],
   apply(ctx) {
-    const publication = cooperativePublication(ctx.publishingDataAccess, ctx.teamseedPool,
+    const publication = cooperativePublication(ctx.publishingDataAccess, ctx.publishingDatabase,
       ctx.publishingReleaseService, ctx.publishingWorkflows.recordPublication);
     const policy: RecordPublicationOperations<Principal> = {
       unavailable: unavailableRecord,

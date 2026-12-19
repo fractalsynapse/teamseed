@@ -1,8 +1,8 @@
 import { sitePath } from './routes.ts';
 import { fetchOperation } from './api-client.ts';
-import type { workspaceSession } from '../../../workspace/src/workspace-session.ts';
+import type { CooperativeSession } from '../../../workspace/src/workspace-session.ts';
 
-type Session = Awaited<ReturnType<typeof workspaceSession>>;
+type Session = CooperativeSession;
 type Entry = { account?: Session; redirect?: string; unavailable?: true };
 type SessionRead = { account: Session } | { status: number };
 const sessions = new WeakMap<Request, Promise<SessionRead>>();

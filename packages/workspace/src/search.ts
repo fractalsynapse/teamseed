@@ -49,7 +49,7 @@ export async function searchWorkspace(publishing: Pick<PublishingDataAccess, 've
     wants('proposal') ? matchingProposals(pool, actor, books, allowedDocuments('proposals:read'), matches, teams, now) : [],
     wants('decision') ? matchingDecisions(pool, books, allowedDocuments('decisions:read'), matches) : [],
     wants('measure') ? matchingMeasures(pool, books, allowedDocuments('progress:read'), matches) : [],
-  ], hits => pageResults(publishing, pool, actor, query, hits, `workspace-search:${query.kind ?? 'all'}`));
+  ], hits => pageResults(pool, actor, query, hits, `workspace-search:${query.kind ?? 'all'}`));
 }
 
 type Match = (...text: string[]) => boolean;

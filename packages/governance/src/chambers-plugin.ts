@@ -4,9 +4,9 @@ import { getChamber, listChambers } from './chambers.ts';
 import { participantOperation } from '../../runtime/src/operations.ts';
 
 export default definePlugin({
-  inject: ['teamseedPool','publishingDataAccess'],
+  inject: ['publishingDatabase','publishingDataAccess'],
   operations: defineOperations<never>()(ctx => {
-    const pool = ctx.teamseedPool;
+    const pool = ctx.publishingDatabase;
     return { ctx, pool };
   }, {
       listChambers: ({ pool }) => participantOperation(({ query }, actor) => listChambers(pool, actor, query)),

@@ -3,9 +3,9 @@ import { getDecision, listDecisionDocumentOptions, listDecisions } from './decis
 import { participantOperation } from '../../runtime/src/operations.ts';
 
 export default definePlugin({
-  inject: ['teamseedPool','publishingDataAccess'],
+  inject: ['publishingDatabase','publishingDataAccess'],
   operations: defineOperations<never>()(ctx => {
-    const pool = ctx.teamseedPool;
+    const pool = ctx.publishingDatabase;
     return { ctx, pool };
   }, {
       listDecisionDocumentOptions: ({ ctx, pool }) => participantOperation(({ query }, actor) => listDecisionDocumentOptions(ctx.publishingDataAccess, pool, actor, query)),

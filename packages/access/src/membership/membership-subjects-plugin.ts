@@ -6,9 +6,9 @@ import { listDirectAdmissionOptions, recordDirectMembershipAdmission } from './d
 import { getMembershipSubject, listMembershipSubjects, type SubjectKey } from './subjects.ts';
 
 export default definePlugin({
-  inject: ['teamseedPool','teamseedConfig','publishingDataAccess'],
+  inject: ['publishingDatabase','teamseedConfig','publishingDataAccess'],
   operations: defineOperations<Principal>()(ctx => {
-    const pool = ctx.teamseedPool;
+    const pool = ctx.publishingDatabase;
     const config = ctx.teamseedConfig;
     const referenceTime = (now: Date) => visualReferenceTime() ?? now;
     return { ctx, pool, config, referenceTime };

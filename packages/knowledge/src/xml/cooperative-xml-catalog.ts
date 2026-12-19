@@ -13,7 +13,7 @@ import { format } from './format.ts';
 import { xmlApiBase } from './snapshots.ts';
 
 function knowledgeXmlPolicy(ctx: Context): KnowledgeXmlPolicy<Principal> {
-  const { teamseedPool: pool, teamseedPrincipals, teamseedInstallation: { workspaceId }, teamseedConfig: config,
+  const { publishingDatabase: pool, teamseedPrincipals, teamseedInstallation: { workspaceId }, teamseedConfig: config,
     publishingDataAccess: data, publishingWorkflows } = ctx;
   const artifacts = ctx.publishingExportStorage.xml;
   const origin = config.origin;
@@ -43,6 +43,6 @@ function knowledgeXmlPolicy(ctx: Context): KnowledgeXmlPolicy<Principal> {
 
 export default definePlugin({
   provides: ['knowledgeXmlPolicy'],
-  inject: ['teamseedPool', 'teamseedPrincipals', 'teamseedInstallation', 'teamseedConfig', 'publishingDataAccess', 'publishingExportStorage', 'publishingWorkflows'],
+  inject: ['publishingDatabase', 'teamseedPrincipals', 'teamseedInstallation', 'teamseedConfig', 'publishingDataAccess', 'publishingExportStorage', 'publishingWorkflows'],
   apply(ctx) { ctx.provide('knowledgeXmlPolicy', knowledgeXmlPolicy(ctx)); },
 });
