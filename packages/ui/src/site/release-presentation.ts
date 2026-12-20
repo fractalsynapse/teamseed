@@ -4,7 +4,7 @@ import { csrfForRequest } from '../../../access/src/browser-sessions.ts';
 import type { PublicWorkspaceProfile } from '../../../runtime/src/installation.ts';
 import { visualReferenceTime } from '../../../runtime/src/visual-reference-time.ts';
 import type { ExpiredPublicationPreview, PublicationListEntry, PublicationPreview, PublicationSource } from '../../../publication/src/editions.ts';
-import type { listPublications } from '../../../publication/src/cooperative-publication.ts';
+import type { PublicationPage } from '../../../publication/src/cooperative-publication.ts';
 import { publicTypes } from '../public/public-record-labels.ts';
 import { membershipDate, membershipDeadline } from '../work/membership-labels.ts';
 import { apiEndpoint, fetchOperation } from './api-client.ts';
@@ -37,7 +37,7 @@ export function cooperativeReleasePages(profile: PublicWorkspaceProfile): Cooper
     caption: book => book.kind === 'decision' ? book.title.replace(/ v\d+ adoption$/, ' · Adoption decision') : book.title,
     async list(request, query) {
       const response = await fetchOperation(request, 'listPublications', {}, query);
-      return response.ok ? response.json() as ReturnType<typeof listPublications> : undefined;
+      return response.ok ? response.json() as Promise<PublicationPage> : undefined;
     },
     history: loadPublicationHistory, choices: loadPublicationChoices, priority: loadPublicationPriority,
     readEdition: (request, source) => source.kind === 'document' ? readPublicationEdition(request, source) : Promise.resolve(undefined),

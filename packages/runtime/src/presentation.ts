@@ -1,4 +1,4 @@
-import { identityConnections, matchesBroker } from '@fractalsynapse/treeseed/identity/connections';
+import { matchesBroker } from '@fractalsynapse/treeseed/identity/connections';
 import type { Pool } from 'pg';
 import type { LocalConfig } from './local-config.ts';
 
@@ -19,11 +19,11 @@ export function brandAssetPath(asset: BrandSlot, digest: string) {
   return `/api/v1/public/workspace/brand/${asset}/${digest}`;
 }
 
-export async function readPresentation(publishing: Pick<PublishingDataAccess, 'workspaces'>, db: Pick<Pool, 'query'>, workspaceId: string, config: LocalConfig): Promise<PublicPresentation> {
+export async function readPresentation(publishing: Pick<PublishingDataAccess, 'workspaces' | 'identityConnections'>, db: Pick<Pool, 'query'>, workspaceId: string, config: LocalConfig): Promise<PublicPresentation> {
   const [assets, settings, connections] = await Promise.all([
     publishing.workspaces.brandAssets.list(db, workspaceId, brandAssetPath),
     readSignInSettings(db, workspaceId),
-    identityConnections.enabled(db, workspaceId),
+    publishing.identityConnections.enabled(db, workspaceId),
   ]);
   const defaults = new Map<string, SignInChoice>([['teamseed', { provider: 'teamseed', label: 'Use your cooperative account' }]]);
   for (const row of connections) {

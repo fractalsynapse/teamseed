@@ -1,10 +1,10 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { expandPath } from '@fractalsynapse/treeseed/web/paths';
 import type { BookEdition } from '../../../knowledge/src/projection.ts';
 import type { ChamberLabel } from '../../../access/src/membership/chamber-labels.ts';
 import type { MeasureTarget } from '../../../progress/src/measure-target.ts';
 import { applyEditionTargets, linkedTargetWordingStart, rebaseDraftTargets } from '../../../knowledge/src/targets.ts';
-import { bookSections, compareSections, joinBookSections, type BookSection } from './book-sections.ts';
+import { bookSections, compareSections, joinBookSections } from './book-sections.ts';
 import { DraftVotingSandbox, PolicyAmendmentHeading, useVotingRuleMethod, VotingRuleFields } from './VotingRuleFields.tsx';
 import { DraftRelatedRecords } from './DraftRelatedRecords.tsx';
 import { compareDraftMeasures, DraftChangeOutline, DraftTargetChanges } from './DraftChangeOutline.tsx';
@@ -15,8 +15,8 @@ import { membershipDate } from './membership-labels.ts';
 import { LinkedSectionEditor } from '@fractalsynapse/treeseed/ui/authoring/LinkedSectionEditor';
 import { draftOgsmParent, DraftOgsmChanges, type ParentOption } from './OgsmChanges.tsx';
 import { DraftTargetField } from './DraftTargetField.tsx';
-import { DraftSectionTools } from '@fractalsynapse/treeseed/ui/authoring/DraftSectionTools';
-import { DraftProblem, draftWriter, saveDocumentDraft } from '@fractalsynapse/treeseed/ui/authoring/draft-writes';
+import { DocumentSectionHeading, DocumentSectionText, DocumentSectionTools, DocumentSummary, DocumentTitle,
+  useDocumentEditor } from '@fractalsynapse/treeseed/ui/authoring/DocumentEditor';
 import { StaleRevision } from '@fractalsynapse/treeseed/ui/authoring/StaleRevision';
 type MeasureOption = { id: string; title: string; unit: string; path: string };
 type Props = {
@@ -52,46 +52,40 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
   const starting = replacement?.saved ?? candidate ?? current;
   const deliberationPath = replacement?.deliberationPath;
   const newDocument = !starting;
-  const [title, setTitle] = useState(starting?.title ?? '');
   const [documentType, setType] = useState(type ?? '');
-  const [summary, setSummary] = useState(starting?.summary ?? '');
   const [criterion, setCriterion] = useState(starting?.successCriterion ?? '');
   const [votingRules, setVotingRules] = useState(starting?.votingRules);
   const setVotingMethod = useVotingRuleMethod(votingRules, setVotingRules);
   const [parent, setParent] = useState(starting?.ogsm?.parent?.documentId ?? '');
-  const [sections, setSections] = useState<BookSection[]>(() => bookSections(starting?.bodyMarkdown ?? ''));
-  const [selected, setSelected] = useState(() => {
-    if (!savedRebase || !candidate || !current) return 0;
-    const changes = compareSections(current.bodyMarkdown, candidate.bodyMarkdown);
-    const first = changes.find(({ kind }) => kind === 'Added' || kind === 'Changed');
-    return first ? Math.max(0, sections.findIndex(({ heading, body }) => (heading || 'Introduction') === first.label && body === first.after)) : 0;
-  });
   const [targets, setTargets] = useState(starting?.measureTargets ?? []);
   const [linkedTargetId, setLinkedTargetId] = useState<string>();
   const linkedInstructions = useId();
   const linkedTargetPanelId = useId();
   const [related, setRelated] = useState(() => starting?.links.filter(({ relation }) => relation !== 'serves_goal' && relation !== 'serves_objective') ?? []);
   const [rationale, setRationale] = useState(replacement?.rationale ?? proposal?.initialRationale ?? '');
-  const [error, setError] = useState('');
   const [reviewRecoveryPath, setReviewRecoveryPath] = useState<string>();
-  const [saving, setSaving] = useState(false);
-  const [recordId, setRecordId] = useState(starting?.documentId);
-  const initialRebase = replacement?.rebase ?? savedRebase;
-  const [rebase, setRebase] = useState(initialRebase && { ...initialRebase, original: current });
-  const [confirmBase, setConfirmBase] = useState(false);
   const [showComparison, setShowComparison] = useState(false);
   const [sampleView, setSampleView] = useState(false);
   const [receipt, setReceipt] = useState(initialReceipt);
-  const retries = useRef(new Map<string, string>());
   const comparisonHeading = useRef<HTMLHeadingElement>(null);
   const comparisonTrigger = useRef<HTMLButtonElement>(null);
   const selectedChange = useRef<{ index: number; trigger: HTMLButtonElement } | null>(null);
   const receiptHeading = useRef<HTMLHeadingElement>(null);
   const sampleTrigger = useRef<HTMLButtonElement>(null);
   const comparisonOpened = useRef(false);
-  const active = sections[selected];
-  const savedWording = joinBookSections(sections);
-  const comparisonBase = rebase ? rebase.governing : current;
+  const editor = useDocumentEditor({ csrf, createPath, versionPath, documentPath }, {
+    starting, current, rebase: replacement?.rebase ?? savedRebase,
+    selectInitial(sections) {
+      if (!savedRebase || !candidate || !current) return 0;
+      const first = compareSections(current.bodyMarkdown, candidate.bodyMarkdown)
+        .find(({ kind }) => kind === 'Added' || kind === 'Changed');
+      return first ? Math.max(0, sections.findIndex(({ heading, body }) => (heading || 'Introduction') === first.label && body === first.after)) : 0;
+    },
+    sectionSelected: () => setLinkedTargetId(undefined),
+    rebasing: () => setShowComparison(false),
+  });
+  const { title, summary, sections, setSections, selected, active, savedWording, recordId, error, setError, saving,
+    comparisonBase, needsRebase, rebase, updateSection, addSection, write } = editor;
   const reviewBase = deliberationPath ? candidate : comparisonBase;
   const changes = reviewBase ? compareSections(reviewBase.bodyMarkdown, savedWording) : [];
   const parentType = documentType === 'goal' ? 'objective' : documentType === 'strategy' ? 'goal' : undefined;
@@ -99,8 +93,7 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
   const incomplete = !title.trim() || !documentType || !summary.trim() || !sections.some(({ body }) => body.trim()) || !rationale.trim();
   const saveReview = proposal && <button className={`primary-action${newDocument || replacement || documentType === 'strategy' || votingRules ? ' editorial-button' : ''}`} disabled={saving || Boolean(proposal.submitPath && incomplete)}
     type="submit" value="review">{proposal.submitPath ? 'Send for review' : replacement ? 'Save and replace candidate' : 'Review proposal'}</button>;
-  const summaryField = <label>{newDocument ? 'Summary' : 'Revision summary'}<textarea required rows={newDocument ? 2 : 3} maxLength={8000} value={summary}
-    onChange={(event) => setSummary(event.target.value)} /></label>;
+  const summaryField = <DocumentSummary editor={editor} first={newDocument} />;
   const strategyRevision = !newDocument && !replacement && documentType === 'strategy';
   const draftMeasures = strategyRevision || (deliberationPath && documentType === 'strategy')
     ? compareDraftMeasures(changes, reviewBase?.measureTargets ?? [], targets, measures) : undefined;
@@ -132,12 +125,11 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
   </>;
   const focusedReplacement = candidate && replacement && !votingRules ? { candidate, replacement } : undefined;
   const reviewNote = focusedReplacement?.replacement.reviewNote;
-  const needsRebase = Boolean(rebase && !confirmBase);
   const policyAmendment = !replacement && Boolean(votingRules);
   const editorHidden = showComparison || needsRebase;
   const editorMetadata = <div className="draft-metadata">
     <div className="draft-identity">
-      <label>Title<input required maxLength={240} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
+      <DocumentTitle editor={editor} />
       {!starting && <label>Document type<select required value={documentType} disabled={Boolean(recordId)} onChange={(event) => { setType(event.target.value); setParent(''); }}>
         <option value="">Choose a type</option>
         {['purpose', 'objective', 'goal', 'bylaw', 'strategy', 'policy', 'guide', 'report'].map((item) => <option key={item} value={item}>{item[0].toUpperCase() + item.slice(1)}</option>)}
@@ -174,29 +166,6 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
   }, [showComparison]);
   useEffect(() => { if (receipt) receiptHeading.current?.focus(); }, [receipt]);
 
-  function updateSection(values: Partial<BookSection>) {
-    setSections((items) => items.map((section, index) => index === selected ? { ...section, ...values } : section));
-  }
-
-  function selectSection(index: number) {
-    setSelected(index);
-    setLinkedTargetId(undefined);
-  }
-
-  function addSection() {
-    selectSection(sections.length);
-    setSections((items) => [...items, { heading: '', level: 2, body: '' }]);
-  }
-
-  function moveSection(offset: number) {
-    const destination = selected + offset;
-    if (destination < 0 || destination >= sections.length) return;
-    const next = [...sections];
-    [next[selected], next[destination]] = [next[destination], next[selected]];
-    setSections(next);
-    selectSection(destination);
-  }
-
   function updateTarget(change: MeasureTarget) {
     setError('');
     try {
@@ -210,9 +179,7 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
   }
 
   function continueDraft() {
-    setConfirmBase(true);
-    setLinkedTargetId(undefined);
-    setError('');
+    editor.continueDraft();
     if (documentType !== 'strategy' || !rebase?.governing) return;
     const next = rebaseDraftTargets(rebase.original?.measureTargets ?? [], rebase.governing.measureTargets,
       { measureTargets: targets, bodyMarkdown: savedWording }, measures);
@@ -221,74 +188,51 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
     if (next.issue) setError(next.issue);
   }
 
-  const write = draftWriter(csrf, retries.current);
-
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (saving) return;
-    const prepare = proposal && (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'review';
-    if (sampleView) setSampleView(false);
-    setError('');
-    setSaving(true);
-    try {
-      if (!savedWording.trim()) throw new Error('Enter the text of the book.');
+  const save: React.FormEventHandler<HTMLFormElement> = event => {
+    if (!saving && sampleView) setSampleView(false);
+    return editor.submit(event, async action => {
+      const prepare = proposal && action === 'review';
       if (prepare && !rationale.trim()) throw new Error('Explain why the change is needed.');
-      if (rebase && !confirmBase) throw new Error('Confirm the new governing base before saving.');
+      if (needsRebase) throw new Error('Confirm the new governing base before saving.');
       const links = selectedParent ? [...related, {
         relation: parentType === 'objective' ? 'serves_objective' : 'serves_goal',
         target: { type: 'document', id: selectedParent.documentId, versionId: selectedParent.versionId },
       }] : related;
-      const { documentId: id, edition: result } = await saveDocumentDraft<BookEdition>(write, {
-        recordId, createPath, versionPath, record: { title, type: documentType }, recordCreated: setRecordId,
-        edition: {
-          title, summary, baseVersionId: comparisonBase?.id ?? null, bodyMarkdown: savedWording, links,
-          ...(documentType === 'goal' ? { successCriterion: criterion } : {}),
-          ...(targets.length ? { measureTargetChanges: targets } : {}),
-          ...(votingRules ? { votingRules } : {}),
-          ...(replacement && candidate ? { draftReviewContext: { proposalId: replacement.proposalId, candidateVersionId: candidate.id } } : {}),
-        },
+      const { documentId: id, edition: result } = await editor.saveEdition({ title, type: documentType }, {
+        links,
+        ...(documentType === 'goal' ? { successCriterion: criterion } : {}),
+        ...(targets.length ? { measureTargetChanges: targets } : {}),
+        ...(votingRules ? { votingRules } : {}),
+        ...(replacement && candidate ? { draftReviewContext: { proposalId: replacement.proposalId, candidateVersionId: candidate.id } } : {}),
       });
-      if (!prepare || !proposal) {
-        if (replacement) {
-          const location = new URL(window.location.href);
-          location.searchParams.set('replacementVersionId', result.id);
-          window.location.assign(location);
-        } else window.location.assign(result.path);
-        return;
-      }
-      const next = replacement && candidate
-        ? await write<ProposalWrite>(expandPath(replacement.path, { proposalId: replacement.proposalId }), {
-          expectedCandidateVersionId: candidate.id, candidateVersionId: result.id, rationale, baseVersionId: comparisonBase?.id ?? null,
-        })
-        : await write<ProposalWrite>(proposal.createPath, { documentId: id, baseVersionId: comparisonBase?.id ?? null, candidateVersionId: result.id, title, rationale });
-      if (replacement && proposal.submitPath) setReviewRecoveryPath(next.reviewPath);
-      const submitted = proposal.submitPath
-        ? await write<ProposalWrite>(expandPath(proposal.submitPath, { proposalId: next.id }), {
-          candidateVersionId: next.candidateVersionId, expectedRevision: next.revision,
-        }) : next;
-      if (!replacement && !newDocument && proposal.submitPath) {
-        const location = new URL(window.location.href);
-        location.search = new URLSearchParams({ draftVersionId: result.id, proposalId: submitted.id }).toString();
-        window.history.replaceState(window.history.state, '', location);
-        setReceipt({ reviewPath: submitted.reviewPath, reviewLink: new URL(submitted.reviewPath, window.location.origin).href, candidate: result });
-      } else if (deliberationPath) {
-        window.location.assign(`${deliberationPath}?${new URLSearchParams({ candidateVersionId: result.id })}`);
-      } else window.location.assign(submitted.reviewPath);
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'The draft could not be saved.');
-      if (starting && recordId && failure instanceof DraftProblem && failure.code === 'version_conflict') {
-        const latest = await fetch(expandPath(documentPath, { documentId: recordId })).catch(() => null);
-        if (latest?.ok) {
-          const detail: { effectiveVersion: BookEdition | null } | null = await latest.json().catch(() => null);
-          if (detail && detail.effectiveVersion?.id !== comparisonBase?.id) {
-            setRebase({ governing: detail.effectiveVersion, original: comparisonBase ?? undefined });
-            setConfirmBase(false);
-            setShowComparison(false);
-          }
+        if (!prepare || !proposal) {
+          if (replacement) {
+            const location = new URL(window.location.href);
+            location.searchParams.set('replacementVersionId', result.id);
+            window.location.assign(location);
+          } else window.location.assign(result.path);
+          return;
         }
-      }
-    } finally { setSaving(false); }
-  }
+        const next = replacement && candidate
+          ? await write<ProposalWrite>(expandPath(replacement.path, { proposalId: replacement.proposalId }), {
+            expectedCandidateVersionId: candidate.id, candidateVersionId: result.id, rationale, baseVersionId: comparisonBase?.id ?? null,
+          })
+          : await write<ProposalWrite>(proposal.createPath, { documentId: id, baseVersionId: comparisonBase?.id ?? null, candidateVersionId: result.id, title, rationale });
+        if (replacement && proposal.submitPath) setReviewRecoveryPath(next.reviewPath);
+        const submitted = proposal.submitPath
+          ? await write<ProposalWrite>(expandPath(proposal.submitPath, { proposalId: next.id }), {
+            candidateVersionId: next.candidateVersionId, expectedRevision: next.revision,
+          }) : next;
+        if (!replacement && !newDocument && proposal.submitPath) {
+          const location = new URL(window.location.href);
+          location.search = new URLSearchParams({ draftVersionId: result.id, proposalId: submitted.id }).toString();
+          window.history.replaceState(window.history.state, '', location);
+          setReceipt({ reviewPath: submitted.reviewPath, reviewLink: new URL(submitted.reviewPath, window.location.origin).href, candidate: result });
+        } else if (deliberationPath) {
+          window.location.assign(`${deliberationPath}?${new URLSearchParams({ candidateVersionId: result.id })}`);
+        } else window.location.assign(submitted.reviewPath);
+    });
+  };
 
   const ReceiptLinks = strategyRevision ? 'p' : 'div';
   if (receipt) return <div className={`draft-receipt${strategyRevision ? ' strategy-receipt' : ''}`}>
@@ -304,11 +248,7 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
         {comparisonBase && <>{strategyRevision && ' · '}<a href={comparisonBase.path}>{`Read version ${comparisonBase.number} in force`}</a></>}</ReceiptLinks>
     </section>
   </div>;
-  const sectionTools = (!newDocument || sections.length > 1) &&
-    <DraftSectionTools sections={sections} selected={selected} select={selectSection} add={addSection} move={moveSection} remove={() => {
-      setSections(sections.filter((_, index) => index !== selected));
-      selectSection(Math.max(0, selected - 1));
-    }} />;
+  const sectionTools = <DocumentSectionTools editor={editor} first={newDocument} />;
   const sampleAction = (votingRules && policySandbox) && <button ref={sampleTrigger} className="add-draft-section" type="button" onClick={() => setSampleView(true)}>Test draft with sample votes</button>;
   const sampleEditor = votingRules && policySandbox && sampleView && <DraftVotingSandbox rules={votingRules} csrf={csrf} endpoint={policySandbox} edition={candidate?.number}
     chamberLabels={candidate?.votingChamberLabels ?? availableChambers}
@@ -389,13 +329,12 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
         : <h2>{documentType === 'strategy' ? 'Strategy text' : 'Document text'}</h2>)}
       {votingRules && editorMetadata}
       {sectionTools}
-      <label className="draft-section-heading">Section heading<input value={active.heading} placeholder={newDocument && sections.length === 1 ? 'Name the first section' : undefined}
-        onChange={(event) => updateSection({ heading: event.target.value })} /></label>
+      <DocumentSectionHeading editor={editor} first={newDocument} />
       {strategyRevision ? <div className="linked-section-field"><span>Section text</span>
         <LinkedSectionEditor key={selected} value={active.body} links={linkedWording} disabled={saving} update={(body) => updateSection({ body })}
           editTarget={setLinkedTargetId} instructionsId={linkedInstructions} activeTarget={linkedTarget?.measureId} targetEditorId={linkedTargetPanelId} />
         {linkedWording.length > 0 && <p id={linkedInstructions}>Select the linked value to change the measure target for this draft.</p>}
-      </div> : <label>Section text<textarea rows={newDocument ? 4 : 7} value={active.body} onChange={(event) => updateSection({ body: event.target.value })} /></label>}
+      </div> : <DocumentSectionText editor={editor} first={newDocument} />}
       {newDocument && sections.length === 1 && <button className="add-draft-section" type="button" onClick={addSection}>Add section</button>}
       {linkedTarget && linkedMeasure && <section id={linkedTargetPanelId} className="draft-target linked-draft-target" aria-label="Change draft target">
         <h3>Change draft target</h3>

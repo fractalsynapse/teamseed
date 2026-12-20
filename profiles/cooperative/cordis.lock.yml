@@ -1,5 +1,5 @@
 version: 1
-digest: d074eb0a6757fc948eaea40586bd2a4d941f15f82f40540838c1b93ec8807c91
+digest: d2d7730b7bec776c0c0e0f9e487e853301bb87e877958fb5b2b76afb7ec7abc4
 name: cooperative
 plugins:
   - publishing-database
@@ -43,7 +43,6 @@ plugins:
   - workspace-directory
   - teamseed-draft-policy
   - teamseed-installation
-  - teamseed-account-projection
   - teamseed-work-home
   - teamseed-workspace-search-policy
   - teamseed-invitations
@@ -68,7 +67,6 @@ plugins:
   - publishing-browser
   - workspace-search-operations
   - record-publication-operations
-  - workspace-session-operations
   - workspace-project-operations
   - capability-grant-operations
   - sponsored-grant-operations
@@ -87,8 +85,6 @@ plugins:
   - teamseed-document-policy
   - teamseed-public-record-policy
   - teamseed-knowledge-xml-policy
-  - teamseed-product
-  - workspace-sign-in
   - invitation-account-delivery
   - account-operations
   - workspace-markdown-operations
@@ -102,6 +98,10 @@ plugins:
   - sign-in-settings-operations
   - identity-link-operations
   - knowledge-xml-operations
+  - teamseed-account-projection
+  - teamseed-product
+  - workspace-sign-in
+  - workspace-session-operations
 routes:
   - id: workspace
     pattern: /work

@@ -19,6 +19,14 @@
 - Submit a first edition for review from the editor, link exact related books, and show named measure targets in readers and comparisons. Show ballot record presence during identity recovery and add the workspace Search shortcut.
 - Name document scopes in agent grants, show exact Team editions and eligible ballot capacity, and add permission-filtered Audit labels. Allow authors to link exact related books when replacing a candidate.
 
+## [0.1.12]
+
+### Changed
+
+- Pin the published TreeSeed SDK `0.1.0-beta.30` for shared workflow assembly, edition locks, broker connections, notices, and authoring.
+- Verify approved catalogs, migration checksums, browser parity and XML restore against TeamSeed `0.1.11`.
+- Verify the companion website’s sign-in, records, inquiries and XML recovery against both staging branches.
+
 ## [0.1.11]
 
 ### Changed

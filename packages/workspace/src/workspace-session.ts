@@ -7,16 +7,17 @@ import { authorizedAffiliationActivity } from '../../access/src/membership/activ
 import type { readCooperativeAccount } from '../../access/src/identity-management.ts';
 import type { Principal } from '../../access/src/principal.ts';
 import { formerRepresentativeReceipts } from '../../governance/src/former-representative-receipts.ts';
-import { unreadNoticeCount } from './notices.ts';
+import type { Context } from 'cordis';
+import type {} from '@fractalsynapse/treeseed/workspace/notice-operations';
 
 export async function cooperativeSessionDetails(
   publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions' | 'workspaces' | 'notices' | 'commitIntent'>,
-  transaction: PoolClient, principal: Principal, account: Awaited<ReturnType<typeof readCooperativeAccount>>,
+  noticeFeed: Pick<Context['workspaceNoticeFeed'], 'unread'>, transaction: PoolClient, principal: Principal, account: Awaited<ReturnType<typeof readCooperativeAccount>>,
 ) {
   const [{ membershipParticipation, membershipAffiliations: affiliations }, membershipOutcomeLinks, unreadNotices] = await Promise.all([
     accountMembershipParticipation(transaction, principal, account.memberships),
     latestMembershipOutcomes(transaction, principal),
-    unreadNoticeCount(publishing, transaction, principal),
+    noticeFeed.unread(transaction, principal as never),
   ]);
   const endedHoldings = affiliations.filter(({ representationEndedAt }) => representationEndedAt).map(({ membershipId }) => membershipId);
   const [activity, receipts] = await Promise.all([

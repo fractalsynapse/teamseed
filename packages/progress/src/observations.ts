@@ -61,7 +61,7 @@ export async function listObservations(publishing: Pick<PublishingDataAccess, 'r
   });
 }
 
-export function recordObservation(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions'>, pool: Pool, actor: Principal, measureId: string, input: ObservationInput, key: string,
+export function recordObservation(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions' | 'sponsoredGrants'>, pool: Pool, actor: Principal, measureId: string, input: ObservationInput, key: string,
   at = new Date(), recordedVia: OperationChannel | null = null) {
   // Parse only the millisecond prefix with Date. Keep the remaining digits as text.
   const precise = /^(.+?\.\d{3})(\d+)Z$/.exec(input.observedAt);
@@ -83,7 +83,7 @@ export function recordObservation(publishing: Pick<PublishingDataAccess, 'commit
         ? (await transaction.query<{ sponsor_id: string | null }>('SELECT sponsor_id FROM strategy_observations WHERE id = $1 AND measure_id = $2',
           [replay.id, measureId])).rows[0]?.sponsor_id ?? null : undefined;
       const grant = selectRecordAuthority(actor, 'progress:update', book.id, book.team_id, book.visibility, recordedSponsor);
-      await requireActiveGrant(transaction, actor, grant);
+      await requireActiveGrant(publishing, transaction, actor, grant);
       if (replay && !books.exact(book.id, replay.strategyVersionId)) throw unavailableRecord();
       const visible = await filterEvidence(publishing, transaction, actor, input.evidence);
       if (visible.length !== input.evidence.length) throw unavailableRecord();
@@ -95,8 +95,11 @@ export function recordObservation(publishing: Pick<PublishingDataAccess, 'commit
     },
     async execute(transaction) {
       // Serialize the historical edition lookup with the strategy's adoption transaction.
-      await transaction.query(`SELECT b.id FROM ${publishing.readProjection('document')} b JOIN strategy_measures m ON m.document_id = b.id
-        WHERE m.id = $1 AND b.workspace_id = $2 FOR SHARE OF b`, [measureId, actor.workspaceId]);
+      const { rows: [targetDocument] } = await transaction.query<{ document_id: string }>(
+        'SELECT document_id FROM strategy_measures WHERE id = $1', [measureId]);
+      if (!targetDocument || !await publishing.versions.shareWorkspaceDocument(transaction, actor.workspaceId, targetDocument.document_id)) {
+        throw unavailableRecord();
+      }
       const { measure, books, book } = await readMeasure(publishing, transaction, actor, measureId, 'progress:update', observedAt, cutoff);
       const grant = selectRecordAuthority(actor, 'progress:update', book.id, book.team_id, book.visibility);
       const edition = books.effective(book.id);

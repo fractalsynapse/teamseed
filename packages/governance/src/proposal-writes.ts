@@ -62,7 +62,7 @@ async function openCandidateDiscussion(publishing: Pick<PublishingDataAccess, 'v
   await shareEditionForGovernance(publishing, transaction, row.document_id, row.candidate_version_id, true);
 }
 
-export async function createProposal(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'versions'>, pool: Pool, actor: Principal, input: NewProposal, key: string) {
+export async function createProposal(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'versions' | 'sponsoredGrants'>, pool: Pool, actor: Principal, input: NewProposal, key: string) {
   const title = required(input.title, 'Enter a proposal title.');
   const rationale = required(input.rationale, 'Explain why the proposal is needed.');
   const { reuseCandidateProposal, ...candidate } = input;
@@ -79,7 +79,7 @@ export async function createProposal(publishing: Pick<PublishingDataAccess, 'com
       if (!canWriteProposal(actor, book, 'proposals:draft')) throw unavailableRecord();
       const { edition, grant } = candidateAuthority(snapshot, actor, book, input.candidateVersionId);
       if (reuse && !canHandOffDraft(actor, book, edition)) throw unavailableRecord();
-      await requireActiveGrant(transaction, actor, grant);
+      await requireActiveGrant(publishing, transaction, actor, grant);
     },
     async execute(transaction) {
       const { snapshot, book } = await lockBook(publishing, transaction, actor, input.documentId);
@@ -119,7 +119,7 @@ async function lockProposal(publishing: Pick<PublishingDataAccess, 'versions'>, 
   return { snapshot, book, row };
 }
 
-export async function replaceCandidate(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'versions'>, pool: Pool, actor: Principal, id: string, input: NewCandidate, key: string) {
+export async function replaceCandidate(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'versions' | 'sponsoredGrants'>, pool: Pool, actor: Principal, id: string, input: NewCandidate, key: string) {
   const rationale = required(input.rationale, 'Explain why the candidate is being replaced.');
   return commitIntent(publishing, pool, {
     workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'replaceProposalCandidate', targetId: id, idempotencyKey: key,
@@ -128,7 +128,7 @@ export async function replaceCandidate(publishing: Pick<PublishingDataAccess, 'c
     async authorize(transaction) {
       const { book, row } = await lockProposal(publishing, transaction, actor, id);
       if (!isProposalAuthor(actor, row, book) || !canWriteProposal(actor, book, 'proposals:draft')) throw unavailableRecord();
-      await requireActiveGrant(transaction, actor, selectRecordAuthority(actor, 'proposals:draft', book.id, book.team_id, book.visibility, row.sponsor_id));
+      await requireActiveGrant(publishing, transaction, actor, selectRecordAuthority(actor, 'proposals:draft', book.id, book.team_id, book.visibility, row.sponsor_id));
     },
     async execute(transaction) {
       const { snapshot, book, row } = await lockProposal(publishing, transaction, actor, id);
@@ -153,7 +153,7 @@ export async function replaceCandidate(publishing: Pick<PublishingDataAccess, 'c
   });
 }
 
-export async function reviewProposal(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'versions'>, pool: Pool, actor: Principal, id: string, change: Review, key: string) {
+export async function reviewProposal(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'versions' | 'sponsoredGrants'>, pool: Pool, actor: Principal, id: string, change: Review, key: string) {
   const submit = change.operation === 'sendProposalForReview';
   const notes = change.operation === 'requestProposalChanges' ? required(change.input.notes, 'Enter the changes the author needs to make.') : null;
   return commitIntent(publishing, pool, {

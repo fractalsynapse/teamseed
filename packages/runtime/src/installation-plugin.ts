@@ -1,6 +1,5 @@
 import { definePlugin } from '@fractalsynapse/treeseed/sdk';
 import type {} from '@fractalsynapse/treeseed/publishing/database';
-import { provisionIdentityConnections } from '../../access/src/identity-connections.ts';
 import { sessionPolicy, type BrowserSessions } from '../../access/src/browser-sessions.ts';
 import type {} from '@fractalsynapse/treeseed/publishing/identity';
 import { createSandboxPrincipals, type SandboxPrincipals } from '../../access/src/principal.ts';
@@ -55,6 +54,6 @@ export default definePlugin({
   async prepare(transaction, ctx) {
     const config = readLocalConfig();
     const workspace = await prepareInstallation(ctx.publishingDataAccess, transaction, config);
-    await provisionIdentityConnections(transaction, config, workspace.id);
+    await ctx.publishingDataAccess.identityConnections.provision(transaction, workspace.id, config.brokers);
   },
 });

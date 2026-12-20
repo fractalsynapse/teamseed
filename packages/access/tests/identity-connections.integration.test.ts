@@ -3,7 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { readLocalConfig } from '../../runtime/src/local-config.ts';
 import { createTestPool, publishing } from '../../runtime/tests/selected-test-database.ts';
-import { changeIdentityConnection } from '../src/identity-connections.ts';
+import { identityConnectionWorkflow } from '@fractalsynapse/treeseed/identity/connection-workflow';
+import { identityConnectionPolicy } from '../src/membership/identity-connections-plugin.ts';
 import type { Principal } from '../src/principal.ts';
 
 test('broker settings must match the deployed adapter before they can be saved', {
@@ -21,8 +22,11 @@ test('broker settings must match the deployed adapter before they can be saved',
     TEAMSEED_OIDC_BROKERS: JSON.stringify({ platfolio: { issuer, clientId, credentialRef, label: 'Platfolio' } }),
   });
   const settings = { issuer, clientId, credentialRef, expectedRevision: 1 };
-  const save = (values = settings, key = randomUUID()) => changeIdentityConnection(publishing, pool, actor, id,
-    { operation: 'saveIdentityConnection', settings: values }, key, config);
+  const policy = identityConnectionPolicy(config.brokers);
+  const workflow = identityConnectionWorkflow(publishing.identityConnections, policy);
+  const save = (values = settings, key = randomUUID()) => workflow.change(publishing, pool, actor, id,
+    { operation: 'saveIdentityConnection', settings: values }, key,
+    (db, connection) => policy.changed(db, actor, connection.id, connection.state));
 
   try {
     await pool.query(`INSERT INTO identity_connections (id, workspace_id, provider, issuer, client_id, credential_ref, state, enabled)

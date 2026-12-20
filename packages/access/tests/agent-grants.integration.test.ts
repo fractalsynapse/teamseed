@@ -14,7 +14,7 @@ test('a verified client loses its persisted grant at expiry, revocation, and los
     try {
       const grant = await createAgentGrant(publishing, pool, sponsor, { agentId: 'sponsored-drafter', scopes: ['knowledge:read'],
         expiresAt: new Date(now.getTime() + 60_000).toISOString() }, randomUUID(), now);
-      const resolve = (at: Date, actor: Principal) => resolveSponsoredAgent(pool, workspace, 'teamseed-sponsored-mcp', at, async () => actor);
+      const resolve = (at: Date, actor: Principal) => resolveSponsoredAgent(publishing, pool, workspace, 'teamseed-sponsored-mcp', at, async () => actor);
       assert.equal((await resolve(now, sponsor))?.grants[0]?.sponsorId, sponsor.id);
       assert.equal(await resolve(now, { ...sponsor, capabilities: ['agents:manage'] }), null);
       assert.equal(await resolve(new Date(now.getTime() + 60_000), sponsor), null);

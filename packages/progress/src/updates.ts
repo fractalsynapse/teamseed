@@ -89,7 +89,7 @@ export async function listProgressUpdates(publishing: Pick<PublishingDataAccess,
   });
 }
 
-export function recordProgressUpdate(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions' | 'projects'>, pool: Pool, actor: Principal, documentId: string, input: UpdateInput, key: string, at = new Date(), channel?: OperationChannel) {
+export function recordProgressUpdate(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions' | 'projects' | 'sponsoredGrants'>, pool: Pool, actor: Principal, documentId: string, input: UpdateInput, key: string, at = new Date(), channel?: OperationChannel) {
   const title = input.title.trim(), note = input.note.trim();
   if (!title || !note) throw invalid('Enter a title and note for the update.');
   let book: Book;
@@ -103,7 +103,7 @@ export function recordProgressUpdate(publishing: Pick<PublishingDataAccess, 'com
       const books = await progressBooks(publishing, transaction, actor, 'progress:update', at);
       book = updateBook(books, actor, documentId, 'progress:update');
       grant = selectRecordAuthority(actor, 'progress:update', documentId, book.team_id, book.visibility, replay?.sponsorId);
-      await requireActiveGrant(transaction, actor, grant);
+      await requireActiveGrant(publishing, transaction, actor, grant);
       edition = books.exact(documentId, input.versionId);
       if (!edition) throw unavailableRecord();
       if (!books.effectiveHistory(documentId).some(({ id }) => id === input.versionId)) throw invalid('Choose an edition that has taken effect.');

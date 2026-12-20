@@ -18,8 +18,11 @@ for (const kind of ['sitemap', 'openapi', 'mcp'] as const) {
 if (profile.bundles?.length !== 1 || profile.bundles[0] !== '@fractalsynapse/treeseed/profiles/publication') {
   throw new Error('TeamSeed must extend the TreeSeed publication profile.');
 }
-if (plan.transportOwner !== 'default-transport' || Object.keys(profile.replace ?? {}).some(key => key !== 'catalog:product') || profile.patches?.some(patch => 'id' in patch && patch.disabled)) {
-  throw new Error('TeamSeed must inherit TreeSeed transport and feature routes and select only its product catalog.');
+const allowedSelections = new Map([['catalog:product', 'teamseed-product'], ['component:documentEditor', 'teamseed-knowledge-pages']]);
+if (plan.transportOwner !== 'default-transport'
+  || Object.entries(profile.replace ?? {}).some(([key, owner]) => allowedSelections.get(key) !== owner)
+  || profile.patches?.some(patch => 'id' in patch && patch.disabled)) {
+  throw new Error('TeamSeed must inherit TreeSeed transport, feature routes and service providers.');
 }
 for (const id of [
   'getSession', 'getWorkHome', 'listTeams', 'search', 'listNotices', 'listDocuments', 'compareDocumentVersions', 'getPublicRecord',
@@ -156,8 +159,10 @@ for (const directory of ['packages', 'scripts']) {
     if (/\b(?:db|pool|client|transaction|executor)\.publishing\b/.test(source)) {
       throw new Error(`${filename} attaches publishing services to a database executor.`);
     }
+    const unmountedStore = /import\s*\{[^}]*\b(?:capabilityGrantStore|identityConnections|agentGrantRecords|workspaceNotices)\b[^}]*\}\s*from\s*['"]@fractalsynapse\/treeseed\//;
+    if (unmountedStore.test(source)) throw new Error(`${filename} imports a shared store directly. Inject its Cordis service.`);
     const match = coreSchemaReference(source, coreTables);
-    if (match) throw new Error(`${filename} queries the TreeSeed table ${match} directly. Use an installed TreeSeed data contract.`);
+    if (match) throw new Error(`${filename} accesses the TreeSeed relation ${match} directly. Use an installed TreeSeed data contract.`);
   }
 }
 for (const { id, filename } of extensionMigrations) {
