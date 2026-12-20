@@ -12,7 +12,7 @@ The registry-backed TeamSeed image matched the `8306e35` control byte for byte o
 
 The populated workflow comparison matched all 187 screenshots. The strict artwork gate reproduced the control’s existing reference differences, missing scenarios, and returned-receipt assertion failure. Those references remain open for review.
 
-The Fractal Synapse rehearsal uses website staging `ecfa88c` plus the local website fixture change that provisions working groups through TreeSeed. To reproduce those checks, point `TEAMSEED_WEBSITE_CHECKOUT` at a checkout containing that fixture change. Live Platfolio deployment remains on hold.
+The final integrated staging audit used website staging `3ae28fb` and TeamSeed staging `955e1ac`. The website fixture provisioned both working groups through TreeSeed with their expected IDs and order. The audit passed all eight desktop and mobile XML recovery comparisons at zero pixel tolerance. To reproduce it, set `TEAMSEED_AUDIT_FIXTURE=fractalsynapse`, point `TEAMSEED_WEBSITE_CHECKOUT` at the website revision, and run `npm run audit -- phase-4-website` with the TeamSeed image built from `955e1ac`. [Website fixture PR](https://github.com/fractalsynapse/website/pull/8)
 
 ## Fresh ownership baseline rehearsal
 
@@ -155,7 +155,32 @@ Use [the single-stack runner](local-development.md#run-a-single-stack-audit) for
 
 ## Release and launch handoff
 
-**Live Platfolio deployment is on hold.** TreeSeed published SDK 3 through tagged CI, and TeamSeed pins the verified registry release. A TeamSeed image release requires its own reviewed tag. The shared `trsd serve` launcher applies migrations and preparation hooks before opening the listener.
+**Live Platfolio deployment is on hold.** Both current release images are published and verified for Linux amd64. TeamSeed `0.1.8` pins the published TreeSeed SDK `0.1.0-beta.26`.
+
+| Launch candidate | Tagged source | GHCR image | Profile digest |
+| --- | --- | --- | --- |
+| [TreeSeed `0.1.0-beta.26`](https://github.com/fractalsynapse/treeseed/releases/tag/0.1.0-beta.26) | `9f35139e9e1a3a3c396cbd807b4f602ce3bd5bec` | `ghcr.io/fractalsynapse/treeseed@sha256:29578ee7750501603c9f34872c34adc4496d9bfb485652bbe092f7be337495a0` | `publication` `a2d76167e8f3c0a48f7cf6f5150abf06b47182d33a1a65cf5b22e8247a270b43` |
+| [TeamSeed `0.1.8`](https://github.com/fractalsynapse/teamseed/releases/tag/0.1.8) | `32b8165bcb78ad150cf64d67ecf8e1ebb594558c` | `ghcr.io/fractalsynapse/teamseed@sha256:c8673872d49181d60df2bb41a16ef929de1a259aed7a8d92f62d70f2e0ed698f` | `cooperative` `84724880ac4d3e0e9e90757ff16b94a2a4701d62c8942fe4fd88c6e35d7d5ea8` |
+
+Both GHCR tags match their GitHub release’s `component-release.json`. TreeSeed CI verified the npm package from a clean derivative and ran the publishing audit against the image pulled by digest. TeamSeed CI rehearsed hosted HTTPS before publication and again against the published image pulled by digest. [TreeSeed release CI](https://github.com/fractalsynapse/treeseed/actions/runs/50557584576) · [TeamSeed promotion PR](https://github.com/fractalsynapse/teamseed/pull/58) · [TeamSeed release CI](https://github.com/fractalsynapse/teamseed/actions/runs/50570601724)
+
+### Launch through Platfolio
+
+Import each tag’s `compose.platfolio.yaml` and `.platfolio/hosting.yaml` and select the verified prebuilt `app` from its release metadata. The tagged definitions compiled locally for staging and production with Platfolio `ffc94daa`, fixture origins and named Vault inputs. The plans selected managed PostgreSQL with all five app mappings, HTTPS with `/readyz`, and a persistent export disk mounted at `/var/lib/treeseed/exports`. The shared `trsd serve` command applies migrations and preparation hooks during startup. The plans require no pre-deploy job. The target Platfolio workspace and provider remain unverified.
+
+| Product | HTTPS container port | Identity and reader settings |
+| --- | --- | --- |
+| TreeSeed | `4322` | Set the origin, Keycloak issuer and `treeseed-web` callback at `/auth/callback`, initial admin email, account service client and email delivery. For the built-in reader, map `TREESEED_PUBLIC_READER_ORIGIN` to the same HTTPS origin as `TREESEED_ORIGIN`. The tagged Compose declares this input without a value, and the checked Platfolio planner requires one. TreeSeed serves the reader locally when the origins match. [TreeSeed hosting guide](https://github.com/fractalsynapse/treeseed/blob/0.1.0-beta.26/docs/platfolio.md) |
+| TeamSeed | `4321` | Set the origin, Keycloak issuer, `/auth/oidc/callback`, realm theme, account service client and SMTP. Configure the companion website and external reader only for installations that use them. [TeamSeed hosting guide](platfolio.md) |
+
+1. Confirm the workspace, Railway connection, staging and production HTTPS origins, and the target provider’s ability to pull both pinned images. Review each product and environment’s own PostgreSQL database, Keycloak realm and export disk. Map origins and public values and select the named Vault inputs for account and email credentials. Configure callback URLs and the appropriate Keycloak theme for each realm.
+2. After deployment approval, launch staging with fresh databases. Confirm `/readyz` after startup migrations. Exercise HTTPS sign-in and email, a scoped write and exact reads and exports. In TreeSeed, publish and withdraw a linked collection. In TeamSeed, exercise founding, adoption, exact citations and Historical knowledge export or recovery. If using the companion website, verify its exact reader and XML delivery. Confirm export persistence across an app restart.
+3. Before carrying data forward, rehearse XML restore into a fresh database using the source installation’s backup. TeamSeed `0.1.7` storage should be carried forward via Historical knowledge export and restore. Keep the previous image, database, identity realm and artifact storage together as the rollback point. Reconcile later writes before restoring a coordinated snapshot.
+4. Review the staging evidence and plan before approving production. Record the exact image and profile digests and provider resource IDs. Repeat the readiness, identity and workflow checks before opening traffic or delivery.
+
+The paired TeamSeed captures matched the control. The existing strict artwork differences, missing scenarios and returned-receipt assertion remain open for review. [Parity evidence](#registry-backed-ownership-baseline)
+
+### Earlier startup-migration evidence
 
 | Release | Tagged source | GHCR image |
 | --- | --- | --- |
@@ -168,23 +193,9 @@ TeamSeed `0.1.1` pins `@fractalsynapse/treeseed@0.1.0-beta.16`. Its `cooperative
 
 The public `0.1.0-beta.17` archive matches the tested CI artifact byte for byte. Its npm integrity is `sha512-p48jrloW3oy2L/ycOnsy7v5jn25y3PUDhYhgxEimVVaZLpM0TnPMLTCavNUHbJrBrYJq8uXus+4KnwaMSljfNw==`. The `publication` profile digest is `04a1deda69b2a43ec6dbed7448e806abe3881b8723a848b2bfe0ead8a1317481`. The TeamSeed candidate’s `cooperative` profile digest is `b9a77a3f7c32c6b80c3ae363aa3b01bc8e02b34997627144bde61bdce1b983aa`. [TreeSeed beta.17 release CI](https://github.com/fractalsynapse/treeseed/actions/runs/49962890061)
 
-### Launch with the startup-migration images
-
-Use the `compose.platfolio.yaml` and `.platfolio/hosting.yaml` files from the next reviewed releases. Select each prebuilt `app` by the digest in its `component-release.json`. Both hosting definitions declare the managed database and the application with HTTPS, `/readyz`, and a persistent export mount at `/var/lib/treeseed/exports`. The application image owns database preparation at boot.
-
 The local `0.1.0-beta.17` candidate passed TreeSeed’s publishing audit and TeamSeed’s hosted HTTPS audit on fresh PostgreSQL databases. TeamSeed installed the packed candidate in a clean consumer and started through its ordinary image command with the separate migration service removed from the rehearsal. A forced migration failure rolled back the schema and blocked startup. The reviewed image then started successfully against that same database. Both images contain the same compiled TreeSeed runtime. All 99 TeamSeed browser assets match the published `0.1.1` image byte for byte. Platfolio’s compiler produced both environment plans locally with no pre-deploy command. Target staging remains unverified.
 
 After TreeSeed published, a clean registry install rebuilt TeamSeed’s production image as `teamseed-local:beta17-registry` (`sha256:bd76c0606fefc18cdf59a8251ab8dc6fdc8ed93b3150a4fe113258d5b5b6d67d`). All 183 files from the published npm archive match both images, and all 99 TeamSeed browser assets again match `0.1.1`. TeamSeed passed its source checks, hosted HTTPS, setup credential before an Astro build, migration rollback and retry, 30 live HTTP and MCP cases, 106 browser cases, and 43 integration cases. The default suite skipped eight HTTP and MCP cases and 26 browser cases scoped to other profiles or environments.
-
-| Product | Hosted Compose mapping | Setup in the target environment |
-| --- | --- | --- |
-| TreeSeed | HTTPS on `4322`. Declares managed PostgreSQL and maps its five outputs to the app. | Configure the HTTPS origin, Keycloak issuer and `treeseed-web` client with `/auth/callback`, the initial admin email, and identity email delivery. |
-| TeamSeed | HTTPS on `4321`. Declares its own managed PostgreSQL database, database output mappings, and account Vault secret mappings. | Configure the TeamSeed Keycloak realm, theme, `/auth/oidc/callback`, account administration and SMTP, plus any external reader integration. [TeamSeed hosting guide](platfolio.md) |
-
-1. Review and promote TeamSeed’s registry pin and startup-migration changes. After release approval, tag TeamSeed and record its verified image and profile digests together.
-2. Once the target Platfolio environment is ready, confirm the workspace, Railway project, and staging and production origins for each product. Verify the provider can pull the pinned images. Confirm separate databases, Keycloak realms, and export disks. Add the environment values and Vault secrets. Start with fresh managed databases and verify readiness through the assigned HTTPS origins after startup migrations complete.
-3. Verify HTTPS sign-in and email, a scoped write, exact public reads and exports. Exercise collection release and withdrawal in TreeSeed, and founding, adoption, exact citations and XML export or recovery in TeamSeed. Include the companion website if the installation uses it. Confirm that artifacts persist across a restart. Review the results before approving production or opening traffic.
-4. Record the approved image, profile and resource identifiers. Once the installations accept writes, take coordinated PostgreSQL, Keycloak and artifact snapshots before subsequent changes. Roll back to the previous image on compatible storage, or restore a coordinated snapshot after reconciling intervening writes.
 
 ## Published TreeSeed 0.1.0-beta.16
 
