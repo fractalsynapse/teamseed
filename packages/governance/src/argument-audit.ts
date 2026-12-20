@@ -18,7 +18,7 @@ export type AuditRow = { id: string; target_kind: WorkEvent['target']['kind'] | 
   argument_id: string | null; candidate_version_id: string | null; previous_visibility: Visibility | null; discussion_opened: boolean };
 type AuditFilter = PageInput & { proposalId?: string; candidateVersionId?: string; argumentId?: string };
 
-async function canFilterAudit(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, input: AuditFilter, books: BookSnapshot, documentIds: string[]) {
+async function canFilterAudit(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, input: AuditFilter, books: BookSnapshot, documentIds: string[]) {
   try {
     if (input.proposalId) {
       const { proposal } = await getProposal(publishing, db, actor, input.proposalId, input.candidateVersionId);

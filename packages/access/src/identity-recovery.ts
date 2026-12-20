@@ -27,15 +27,12 @@ const recoveryTime = () => visualReferenceTime() ?? new Date();
 
 export { freshAuthentication } from '@fractalsynapse/treeseed/identity/recovery';
 
-export async function openIdentityRecovery(pool: Pool, workspaceId: string, first: RecoverySubject, second: RecoverySubject) {
+export async function openIdentityRecovery(publishing: Pick<PublishingDataAccess, 'identities'>, pool: Pool, workspaceId: string, first: RecoverySubject, second: RecoverySubject) {
   if (first.participantId === second.participantId) throw conflict('Recovery requires two separate participant records.');
   const pair = [first.participantId, second.participantId].sort();
   return inTransaction(pool, async (transaction) => {
     await lockHolder(transaction, workspaceId, 'identity-recovery', ...pair);
-    const { rowCount } = await transaction.query(`SELECT 1 FROM participant_identities
-      WHERE ((id = $1 AND participant_id = $2) OR (id = $3 AND participant_id = $4)) AND revoked_at IS NULL AND NOT restore_detached ORDER BY id FOR SHARE`,
-    [first.id, first.participantId, second.id, second.participantId]);
-    if (rowCount !== 2) throw unavailableRecord();
+    if (!await publishing.identities.lockRecoveryPair(transaction, first, second)) throw unavailableRecord();
     return recovery.open(transaction, workspaceId, first, second);
   });
 }
@@ -54,8 +51,8 @@ async function impactsFor(publishing: Pick<PublishingDataAccess, 'readProjection
     (EXISTS (SELECT 1 FROM memberships WHERE workspace_id = $1 AND participant_id = ANY($2)) OR
      EXISTS (SELECT 1 FROM membership_representations r JOIN memberships m ON m.id = r.membership_id
        WHERE m.workspace_id = $1 AND r.participant_id = ANY($2))) AS memberships,
-    (EXISTS (SELECT 1 FROM authority_grants WHERE workspace_id = $1 AND participant_id = ANY($2)) OR
-     EXISTS (SELECT 1 FROM agent_grants WHERE workspace_id = $1 AND sponsor_id = ANY($2))) AS grants,
+    (EXISTS (SELECT 1 FROM ${publishing.readProjection('authorityGrantDirectory')} AS authority WHERE workspace_id = $1 AND participant_id = ANY($2)) OR
+     EXISTS (SELECT 1 FROM ${publishing.readProjection('agentGrantDirectory')} AS sponsored WHERE workspace_id = $1 AND sponsor_id = ANY($2))) AS grants,
     EXISTS (SELECT 1 FROM ${publishing.readProjection('edition')} e JOIN ${publishing.readProjection('document')} b ON b.id = e.document_id
       WHERE b.workspace_id = $1 AND e.author_id = ANY($2)) AS documents`, [workspace, participants]);
   const values = [presence.memberships, ballots, presence.grants, presence.documents];

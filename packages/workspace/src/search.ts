@@ -9,7 +9,7 @@ import { canReadProposal, projectProposal, selectProposals, type ProposalRow } f
 import { readBooks, type BookSnapshot, type DocumentType } from '../../knowledge/src/books.ts';
 import { matchingBookHits, pageResults, type BookQuery } from '../../knowledge/src/library.ts';
 import type { MeasureRow } from '../../progress/src/records.ts';
-import { availableTeams, getTeam } from './teams.ts';
+import { teamDirectory } from './teams.ts';
 
 export type SearchKind = 'document' | 'proposal' | 'decision' | 'measure';
 export type SearchQuery = BookQuery & { kind?: SearchKind };
@@ -32,13 +32,14 @@ const proposalStates = { draft: 'Draft', in_review: 'In review', deliberation: '
 const decisionStates = { adopted: 'Adopted', rejected: 'Rejected', no_quorum: 'No quorum' };
 
 export async function searchWorkspace(publishing: Pick<PublishingDataAccess, 'versions' | 'workspaces'>, pool: Pool, actor: Principal, query: SearchQuery, now = new Date()) {
-  if (query.teamId) getTeam(actor, query.teamId);
+  const directory = teamDirectory(publishing, pool);
+  if (query.teamId) await directory.get(actor, query.teamId);
   const books = await readBooks(publishing, pool, actor, now);
   const scope = [...books.books.values()].filter((book) => !query.teamId || book.team_id === query.teamId);
   const allowedDocuments = (capability: string) => scope.filter((book) => scopedCapability(actor, capability, book.team_id)).map(({ id }) => id);
   const wants = (kind: SearchKind) => !query.kind || query.kind === kind;
   const matches = workspaceSearchMatcher(query.q);
-  const teams = new Map(availableTeams(actor).map(({ id, name }) => [id, name]));
+  const teams = new Map((await directory.list(actor)).map(({ id, name }) => [id, name]));
   const documents = wants('document') ? matchingBookHits(books, actor, query).map(({ target, ...hit }) => {
     const teamId = books.books.get(target.id)?.team_id;
     const teamLabel = teamId ? teams.get(teamId) : undefined;

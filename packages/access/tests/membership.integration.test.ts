@@ -75,7 +75,7 @@ test('investor invitations are hidden from other participants and reject expiry 
 test('organization membership is reported separately from verified representation and write scope', { skip }, async () => {
   const pool = await createTestPool();
   try {
-    const { items: [holder] } = await listMemberships(pool, operator, { class: 'supplier' });
+    const { items: [holder] } = await listMemberships(publishing, pool, operator, { class: 'supplier' });
     assert.equal(holder.organizationId, 'org_fixture_supplier');
     assert.equal(holder.holderDisplayName, 'Northline Systems');
     const { items: [person] } = await listRepresentations(pool, operator, { membershipId: holder.id });
@@ -108,22 +108,22 @@ test('the pending investor queue preserves exact ordering and binds its cursor t
         ('a-supplier', $1, 'supplier-delegate', 'supplier', 'pending', 'platfolio', '2026-12-01T09:00:00Z'),
         ('a-other-workspace', 'other', 'other', 'investor', 'pending', 'investor_admission', '2026-12-01T09:00:00Z')`, [operator.workspaceId]);
     const filters = { class: 'investor', state: 'pending', order: 'oldest_pending', limit: 1 } as const;
-    const first = await listMemberships(db, operator, filters);
+    const first = await listMemberships(publishing, db, operator, filters);
     assert.equal(first.items[0].id, 'b-oldest');
     assert.equal(first.items[0].holderDisplayName, 'Riley Applicant');
     assert.ok(first.nextCursor);
-    const second = await listMemberships(db, operator, { ...filters, cursor: first.nextCursor });
+    const second = await listMemberships(publishing, db, operator, { ...filters, cursor: first.nextCursor });
     assert.equal(second.items[0].id, 'c-tied');
-    const third = await listMemberships(db, operator, { ...filters, cursor: second.nextCursor! });
+    const third = await listMemberships(publishing, db, operator, { ...filters, cursor: second.nextCursor! });
     assert.equal(third.items[0].id, 'a-later');
     assert.equal(third.items[0].holderDisplayName, 'unregistered');
-    const fourth = await listMemberships(db, operator, { ...filters, cursor: third.nextCursor! });
+    const fourth = await listMemberships(publishing, db, operator, { ...filters, cursor: third.nextCursor! });
     assert.equal(fourth.items[0].id, 'a-undated');
     assert.equal(fourth.nextCursor, null);
-    await assert.rejects(listMemberships(db, operator, { ...filters, order: undefined, cursor: first.nextCursor }), { status: 400 });
-    await assert.rejects(listMemberships(db, operator, { ...filters, state: 'active' }), { status: 400 });
-    assert.deepEqual((await listMemberships(db, operator, { ...filters, class: 'supplier' })).items, []);
-    assert.equal((await listMemberships(db, operator, { ...filters, order: undefined })).items[0].id, 'a-elsewhere');
+    await assert.rejects(listMemberships(publishing, db, operator, { ...filters, order: undefined, cursor: first.nextCursor }), { status: 400 });
+    await assert.rejects(listMemberships(publishing, db, operator, { ...filters, state: 'active' }), { status: 400 });
+    assert.deepEqual((await listMemberships(publishing, db, operator, { ...filters, class: 'supplier' })).items, []);
+    assert.equal((await listMemberships(publishing, db, operator, { ...filters, order: undefined })).items[0].id, 'a-elsewhere');
   } finally {
     await db.query('ROLLBACK');
     db.release();

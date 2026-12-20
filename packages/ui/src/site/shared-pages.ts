@@ -12,7 +12,7 @@ import type { listMemberships } from '../../../access/src/membership/memberships
 import type { listInvitations } from '../../../access/src/membership/invitations.ts';
 import type { searchWorkspace } from '../../../workspace/src/search.ts';
 import type { listNotices } from '../../../workspace/src/notices.ts';
-import type { getTeam, pageTeams } from '../../../workspace/src/teams.ts';
+import type { TeamSummary } from '../../../workspace/src/teams.ts';
 import { publicEditionLabel, publicTypeLabel } from '../public/public-record-labels.ts';
 import { readerRelations } from '../public/reader-relations.ts';
 import { chamberLabel, membershipDate, membershipDeadline } from '../work/membership-labels.ts';
@@ -97,7 +97,7 @@ export function sharedCooperativePages(locals: WebLocals): SharedPageContext<Pub
       async scopes(request) {
         const response = await fetchOperation(request, 'listTeams');
         if (!response.ok) return;
-        const groups: Awaited<ReturnType<typeof pageTeams>> = await response.json();
+        const groups: { items: TeamSummary[]; nextCursor: string | null } = await response.json();
         return groups.items;
       },
     },
@@ -223,6 +223,13 @@ export function sharedCooperativePages(locals: WebLocals): SharedPageContext<Pub
       csrf: request => csrfForRequest(request) ?? '',
       endpoint: apiEndpoint('saveOrganizationSettings'),
       brandEndpoints: Object.fromEntries(brandSlots.map(asset => [asset, expandPath(apiEndpoint('saveOrganizationBrandAsset'), { asset })])) as SharedPageContext<PublicBook>['settings']['brandEndpoints'],
+      signInPresentation: {
+        localName: 'Local account', localLabel: 'Use your cooperative account', endpoint: apiEndpoint('saveSignInSettings'),
+        async read(request) {
+          const response = await fetchOperation(request, 'getSignInSettings');
+          return response.ok ? response.json() : undefined;
+        },
+      },
       wordmarkTreatment: locals.wordmarkTreatment,
     },
     workspaceEntry,
@@ -261,7 +268,7 @@ export function sharedCooperativePages(locals: WebLocals): SharedPageContext<Pub
           fetchOperation(request, 'listDocuments', {}, new URLSearchParams({ teamId, limit: '8' })),
         ]);
         if (!teamResponse.ok || !booksResponse.ok) return;
-        const team: ReturnType<typeof getTeam> = await teamResponse.json();
+        const team: TeamSummary = await teamResponse.json();
         const books: LibraryPage = await booksResponse.json();
         const items = await Promise.all(books.items.map(async book => {
           const response = book.effectiveVersionId && await fetchOperation(request, 'getDocumentVersion', {

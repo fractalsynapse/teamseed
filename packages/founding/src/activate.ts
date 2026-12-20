@@ -20,17 +20,16 @@ const founderAuthority = [
   'publication:manage', 'publication:withdraw', 'progress:read', 'progress:manage', 'progress:update',
 ];
 
-export async function activateFoundingDraft(publishing: Pick<PublishingDataAccess, 'versions' | 'workspaces'>, db: PoolClient, workspaceId: string, draft: CompleteDraft, identity: FoundingIdentity) {
-  const participantId = `participant_${randomUUID()}`;
-  const identityId = `identity_${randomUUID()}`;
+export async function activateFoundingDraft(publishing: Pick<PublishingDataAccess, 'versions' | 'workspaces' | 'identities' | 'capabilityGrants'>, db: PoolClient, workspaceId: string, draft: CompleteDraft, identity: FoundingIdentity) {
   const at = visualReferenceTime() ?? (await db.query<{ at: Date }>(
     "SELECT date_trunc('milliseconds', clock_timestamp()) AS at")).rows[0].at;
-  await db.query('INSERT INTO workspace_participants (id, workspace_id, display_name) VALUES ($1,$2,$3)',
-    [participantId, workspaceId, identity.display_name]);
-  await db.query(`INSERT INTO participant_identities (id, participant_id, provider, issuer, subject, linked_at)
-    VALUES ($1,$2,'teamseed',$3,$4,$5)`, [identityId, participantId, identity.issuer, identity.subject, at]);
-  await db.query(`INSERT INTO authority_grants (id, workspace_id, participant_id, capabilities, issued_by, reason, issued_at)
-    VALUES ($1,$2,$3,$4,$3,'Recorded founding setup',$5)`, [`authority_${randomUUID()}`, workspaceId, participantId, founderAuthority, at]);
+  const { id: identityId, participantId } = await publishing.identities.createParticipant(db, workspaceId, identity.display_name, {
+    issuer: identity.issuer, subject: identity.subject, provider: 'teamseed',
+  }, at);
+  await publishing.capabilityGrants.create(db, {
+    workspace: workspaceId, participant: participantId, team: null, capabilities: founderAuthority,
+    actor: participantId, reason: 'Recorded founding setup', issuedAt: at,
+  });
   await publishing.workspaces.updateWorkspace(db, workspaceId, draft.organizationName, 'built_in');
   const bylaws = await recordFoundingEdition(publishing, db, workspaceId, participantId, at, 'bylaw', draft.bylaws);
   const purposeSource = { ratifiedOn: at.toISOString().slice(0, 10), ratificationReference: 'Recorded founding setup' };

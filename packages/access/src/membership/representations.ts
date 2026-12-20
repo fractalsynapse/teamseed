@@ -42,14 +42,14 @@ async function requireVerifiedSource(db: Executor, member: MembershipRow, partic
   if (rowCount) throw new OperationProblem(503, 'unavailable', 'The current organization role source is unavailable.');
 }
 
-export function listRepresentativeOptions(publishing: Pick<PublishingDataAccess, 'workspaces'>, db: Executor, actor: Principal, membershipId: string,
+export function listRepresentativeOptions(publishing: Pick<PublishingDataAccess, 'workspaces' | 'readProjection'>, db: Executor, actor: Principal, membershipId: string,
   input: ChoiceQuery & { participantId?: string }) {
   return namedChoices(publishing.workspaces, db, actor, input, ['representatives', membershipId], input.participantId, async () => {
     const member = await membershipById(db, actor.workspaceId, membershipId);
     if (!member.organization_id || member.state !== 'active') return [];
     await requireVerifiedSource(db, member, input.participantId);
     const { rows } = await db.query<{ participant_id: string; display_name: string | null }>(`SELECT v.participant_id, person.display_name
-      FROM organization_affiliation_evidence v LEFT JOIN workspace_participants person ON person.id = v.participant_id AND person.workspace_id = $4
+      FROM organization_affiliation_evidence v LEFT JOIN ${publishing.readProjection('participantDirectory')} person ON person.id = v.participant_id AND person.workspace_id = $4
       WHERE v.organization_id = $1 AND v.verified_source = $3 AND v.revoked_at IS NULL AND NOT EXISTS (
         SELECT 1 FROM membership_representations r WHERE r.membership_id = $2 AND r.participant_id = v.participant_id AND r.revoked_at IS NULL
       )`, [member.organization_id, membershipId, member.source, actor.workspaceId]);
@@ -62,7 +62,7 @@ export function listRepresentativeOptions(publishing: Pick<PublishingDataAccess,
 
 type RepresentationInput = { membershipId: string; participantId: string; reason: string };
 
-export async function createRepresentation(publishing: Pick<PublishingDataAccess, 'commitIntent'>, pool: Pool, actor: Principal, input: RepresentationInput, key: string) {
+export async function createRepresentation(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'workspaces'>, pool: Pool, actor: Principal, input: RepresentationInput, key: string) {
   const reason = requireReason(input.reason);
   return commitIntent(publishing, pool, {
     workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'createRepresentation', targetId: input.membershipId, idempotencyKey: key,
@@ -72,9 +72,7 @@ export async function createRepresentation(publishing: Pick<PublishingDataAccess
       await lockChamberRegistry(transaction, actor.workspaceId);
       const member = await membershipById(transaction, actor.workspaceId, input.membershipId, true);
       if (!participantName(input.participantId)) {
-        const { rowCount } = await transaction.query('SELECT 1 FROM workspace_participants WHERE workspace_id = $1 AND id = $2',
-          [actor.workspaceId, input.participantId]);
-        if (!rowCount) throw unavailableRecord();
+        if (!await publishing.workspaces.participantExists(transaction, actor.workspaceId, input.participantId)) throw unavailableRecord();
       }
       if (!member.organization_id || member.state !== 'active') throw conflict('Only active organization memberships can have a representative.');
       await requireVerifiedSource(transaction, member, input.participantId);

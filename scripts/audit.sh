@@ -6,8 +6,8 @@ cd "$(dirname "$0")/.."
 mode=${1:-}
 case "$mode" in
   neutral|neutral-visual) required_fixture=riverbend ;;
-  historical-xml|founding|founding-visual|founding-provider-visual|founding-credential|hosted) required_fixture=empty ;;
-  visual|lifecycle|treeseed-split-adoption|export-recovery|phase-4-website|integration) required_fixture=fractalsynapse ;;
+  historical-xml|historical-xml-source|historical-xml-restore|founding|founding-visual|founding-provider-visual|founding-credential|hosted) required_fixture=empty ;;
+  visual|route-parity|lifecycle|treeseed-split-adoption|export-recovery|phase-4-website|integration) required_fixture=fractalsynapse ;;
   *) required_fixture= ;;
 esac
 audit_fixture=${TEAMSEED_AUDIT_FIXTURE:-${required_fixture:-fractalsynapse}}
@@ -156,8 +156,8 @@ EOF
   COMPOSE_FILE="$COMPOSE_FILE:$fixture_dir/hosted.json"
 fi
 
-if [ "$mode" = visual ] || [ "$mode" = neutral-visual ] || [ "$mode" = phase-4-website ] ||
-  [ "$mode" = founding ] || [ "$mode" = historical-xml ] ||
+if [ "$mode" = visual ] || [ "$mode" = route-parity ] || [ "$mode" = neutral-visual ] || [ "$mode" = phase-4-website ] ||
+  [ "$mode" = founding ] || [ "${mode#historical-xml}" != "$mode" ] ||
   [ "$mode" = treeseed-split-adoption ]; then
   mkdir -p .teamseed
   fixture_dir=$(mktemp -d "$PWD/.teamseed/audit-fixtures.XXXXXX")
@@ -204,6 +204,12 @@ case "$mode" in
     stack up --wait --wait-timeout 150
     node tests/visual/run.mts "$@"
     ;;
+  route-parity)
+    shift
+    printf '%s\n' '2026-12-13T15:30:00Z' > "$fixture_dir/reference-time.txt"
+    stack up --wait --wait-timeout 150
+    "$@"
+    ;;
   lifecycle)
     sh tests/acceptance/compose-lifecycle.sh
     ;;
@@ -218,7 +224,7 @@ case "$mode" in
     shift
     stack build website
     if ! stack up --wait --wait-timeout 150; then
-      stack logs --no-color --tail 35 website-db website-migrate website >&2
+      stack logs --no-color --tail 35 app audit-fixture website-db website-migrate website >&2
       exit 1
     fi
     if [ "$#" -gt 0 ]; then
@@ -249,16 +255,25 @@ case "$mode" in
     '
     printf '%s\n' 'The reviewed profile issued a setup credential without a web build.'
     ;;
-  historical-xml)
-    historical_dir=$(mktemp -d)
-    TEAMSEED_HISTORICAL_AUDIT_DIR=$historical_dir
+  historical-xml|historical-xml-source|historical-xml-restore)
+    if [ "$mode" = historical-xml ]; then
+      historical_dir=$(mktemp -d)
+      TEAMSEED_HISTORICAL_AUDIT_DIR=$historical_dir
+    else
+      test -d "${TEAMSEED_HISTORICAL_AUDIT_DIR:?Select a directory to keep the Historical knowledge rehearsal files.}"
+    fi
     export TEAMSEED_HISTORICAL_AUDIT_DIR
     stack up --wait --wait-timeout 150
-    node --test --test-concurrency=1 tests/acceptance/founding-knowledge-xml.test.mts || { stack logs --no-color --tail 70 app; exit 1; }
-    for mode in recovery test_copy; do
-      stack down --volumes --remove-orphans
-      stack up --wait --wait-timeout 150
-      TEAMSEED_HISTORICAL_RESTORE_MODE=$mode node --test --test-concurrency=1 tests/acceptance/historical-restore.test.mts || { stack logs --no-color --tail 70 app; exit 1; }
+    if [ "$mode" != historical-xml-restore ]; then
+      node --test --test-concurrency=1 tests/acceptance/founding-knowledge-xml.test.mts || { stack logs --no-color --tail 70 app; exit 1; }
+    fi
+    if [ "$mode" = historical-xml-source ]; then exit 0; fi
+    for restore_mode in recovery test_copy; do
+      if [ "$mode" = historical-xml ] || [ "$restore_mode" = test_copy ]; then
+        stack down --volumes --remove-orphans
+        stack up --wait --wait-timeout 150
+      fi
+      TEAMSEED_HISTORICAL_RESTORE_MODE=$restore_mode node --test --test-concurrency=1 tests/acceptance/historical-restore.test.mts || { stack logs --no-color --tail 70 app; exit 1; }
     done
     ;;
   founding|founding-visual|founding-provider-visual)

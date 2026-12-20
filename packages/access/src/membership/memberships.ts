@@ -34,10 +34,9 @@ export function projectMembership(row: MembershipRow) {
     ...(row.source === 'platfolio' ? { activity: projectActivity(row) } : {}) };
 }
 
-const columns = 'm.*, o.name AS organization_name, c.name AS chamber_name, p.display_name AS holder_name, a.sync_state, a.checked_at, a.as_of, a.snapshot';
+const columns = 'm.*, o.name AS organization_name, c.name AS chamber_name, a.sync_state, a.checked_at, a.as_of, a.snapshot';
 const membershipFrom = `FROM memberships m
   JOIN workspace_chambers c ON c.workspace_id = m.workspace_id AND c.class = m.class
-  LEFT JOIN workspace_participants p ON p.workspace_id = m.workspace_id AND p.id = m.participant_id
   LEFT JOIN membership_organizations o ON o.id = m.organization_id
   LEFT JOIN platfolio_membership_activity a ON a.membership_id = m.id`;
 const joined = `SELECT ${columns} ${membershipFrom}`;
@@ -65,14 +64,15 @@ function projectListedMembership(row: MembershipRow) {
   return { ...projectMembership(row), holderDisplayName };
 }
 
-async function listPendingAdmissions(db: Executor, actor: Principal, input: PageInput & { class?: ChamberClass }) {
+async function listPendingAdmissions(publishing: Pick<PublishingDataAccess, 'readProjection'>, db: Executor, actor: Principal, input: PageInput & { class?: ChamberClass }) {
   const expectedSource = input.class === 'investor' ? 'investor_admission' : 'teamseed_invitation';
   const { limit, cursor } = await scopedPageCursor<{ id: string; pendingSince: string | null }>(db, actor, input,
     ['admin-memberships', 'pending', input.class ?? null, 'oldest_pending']);
   const after = input.cursor ? cursor.decode(input.cursor) : null;
   // Retain the database timestamp's full precision in the cursor. JavaScript dates round to milliseconds.
   const { rows } = await db.query<MembershipRow & { cursor_time: string | null }>(`
-    SELECT ${columns}, m.pending_since::text AS cursor_time ${membershipFrom}
+    SELECT ${columns}, p.display_name AS holder_name, m.pending_since::text AS cursor_time ${membershipFrom}
+    LEFT JOIN ${publishing.readProjection('participantDirectory')} p ON p.workspace_id = m.workspace_id AND p.id = m.participant_id
     WHERE m.workspace_id = $1 AND m.state = 'pending' AND m.source = $5 AND ($6::text IS NULL OR m.class = $6)
       AND ($2::text IS NULL OR
         (m.pending_since IS NULL, COALESCE(m.pending_since, '-infinity'), m.id COLLATE "C") >
@@ -84,16 +84,18 @@ async function listPendingAdmissions(db: Executor, actor: Principal, input: Page
     nextCursor: rows.length > limit ? cursor.encode({ id: last.id, pendingSince: last.cursor_time }) : null };
 }
 
-export async function listMemberships(db: Executor, actor: Principal,
+export async function listMemberships(publishing: Pick<PublishingDataAccess, 'readProjection'>, db: Executor, actor: Principal,
   input: PageInput & { state?: MembershipState; class?: ChamberClass; order?: 'oldest_pending' }) {
   if (input.order === 'oldest_pending') {
     if (input.state !== 'pending') {
       throw new OperationProblem(400, 'invalid_request', 'Oldest pending order requires the pending admission filter.');
     }
-    return listPendingAdmissions(db, actor, input);
+    return listPendingAdmissions(publishing, db, actor, input);
   }
   return membershipPage(db, actor, input, ['admin-memberships', input.state ?? null, input.class ?? null], async (after, limit) => {
-    const { rows } = await db.query<MembershipRow>(`${joined} WHERE m.workspace_id = $1 AND m.id COLLATE "C" > $2
+    const { rows } = await db.query<MembershipRow>(`SELECT ${columns}, p.display_name AS holder_name ${membershipFrom}
+      LEFT JOIN ${publishing.readProjection('participantDirectory')} p ON p.workspace_id = m.workspace_id AND p.id = m.participant_id
+      WHERE m.workspace_id = $1 AND m.id COLLATE "C" > $2
       AND ($3::text IS NULL OR m.state = $3) AND ($4::text IS NULL OR m.class = $4) ORDER BY m.id COLLATE "C" LIMIT $5`,
     [actor.workspaceId, after, input.state ?? null, input.class ?? null, limit]);
     return rows.map(projectListedMembership);

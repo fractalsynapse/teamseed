@@ -7,7 +7,6 @@ export default definePlugin({
     publicationPreviewBody: '../work/PublicationPreviewBody.astro',
     templateAdministration: '../knowledge-xml/CooperativeTemplateAdministration.astro',
     auditEvents: '../work/AuditEvents.astro',
-    signInSettings: './SignInSettingsPanel.astro',
     publicLayout: '../public/PublicLayout.astro',
     workspaceLayout: '../work/WorkspaceLayout.astro',
     invitationNavigation: '../work/InvitationNavigation.astro',

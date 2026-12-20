@@ -9,7 +9,7 @@ import { sitePath } from '../../ui/src/site/routes.ts';
 import { commitIntent, IdempotencyConflict } from '../../runtime/src/idempotency.ts';
 import { appendWorkEvent } from '../../runtime/src/work-events.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
-import { availableTeams, getTeam } from '../../workspace/src/teams.ts';
+import { teamDirectory } from '../../workspace/src/teams.ts';
 import { hasProgressAccess, progressBooks, progressStrategy } from './records.ts';
 import { canManageProjects, findProjectLink, lockProject, projectLink, projectLinkOrderKey, projectReadScope, projectView, readableProjectRows,
   requireReadableProject, type LinkRow, type LinkState, type ProjectFilter, type ProjectOrder, type ProjectPage, type ProjectRow,
@@ -23,18 +23,20 @@ export async function listProjects(publishing: Pick<PublishingDataAccess, 'readP
   }
   const scope = await projectReadScope(publishing, db, actor, at);
   const book = filter.strategyId ? progressStrategy(scope.books, actor, filter.strategyId, 'progress:read') : undefined;
+  const teams = await teamDirectory(publishing, db).list(actor);
   const page = await namedChoices(publishing.workspaces, db, actor, { ...filter, q: filter.query },
     ['projects', filter.state ?? 'active', filter.strategyId ?? null, filter.includeHistorical ?? false, actor.grants ?? [], scope.readIds,
       ...(chronological ? ['link_added'] : [])], undefined,
     async () => (await readableProjectRows(publishing, db, actor, scope, at, filter)).map(row =>
-      namedChoice(row.id, row.title, { project: projectView(actor, row), ...(row.link && { link: projectLink(row.link) }) },
+      namedChoice(row.id, row.title, { project: projectView(actor, row, teams), ...(row.link && { link: projectLink(row.link) }) },
         chronological ? row.link_added_at ?? '' : undefined)));
   return { ...page, canCreate: canManageProjects(actor), ...(book && { canManageStrategyLinks: actor.kind === 'human' &&
     Boolean(scope.books.effective(book.id)) && hasProgressAccess(actor, book, 'progress:manage') }) };
 }
 
-export async function getProject(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, id: string, at: Date) {
-  return projectView(actor, await requireReadableProject(publishing, db, actor, id, at, undefined, true));
+export async function getProject(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions' | 'workspaces'>, db: Executor, actor: Principal, id: string, at: Date) {
+  const row = await requireReadableProject(publishing, db, actor, id, at, undefined, true);
+  return projectView(actor, row, await teamDirectory(publishing, db).list(actor));
 }
 
 export type ProjectStrategyPage = { items: { title: string; path: string; link: StrategyProjectLink; versionId: string;
@@ -46,7 +48,7 @@ export async function listProjectStrategies(publishing: Pick<PublishingDataAcces
   const { rows } = await db.query<LinkRow & { link_added_at: string | null }>(`
     SELECT link.*, ${projectLinkOrderKey} FROM strategy_project_links link
     WHERE project_id = $1 AND strategy_id = ANY($2::text[]) AND state = 'linked'`, [id, scope.readIds]);
-  const teams = new Map(availableTeams(actor).map(team => [team.id, team.name]));
+  const teams = new Map((await teamDirectory(publishing, db).list(actor)).map(team => [team.id, team.name]));
   const chronological = page.order === 'link_added';
   return namedChoices(publishing.workspaces, db, actor, page, ['project-strategies', id, actor.grants ?? [], scope.readIds,
     ...(chronological ? ['link_added'] : [])], undefined, async () => rows.flatMap(row => {
@@ -65,21 +67,21 @@ function requireManager(actor: Principal) {
   if (!canManageProjects(actor)) throw new OperationProblem(403, 'not_authorized', 'Only a workspace progress manager can maintain project profiles.');
 }
 
-type ProjectData = Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions'>;
+type ProjectData = Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions' | 'workspaces'>;
 
 function projectCommands(publishing: ProjectData, pool: Pool, at: Date) {
   return workspaceProjects(publishing, pool, {
     authorizeManager: requireManager,
-    authorizeTeam: (actor, team) => { getTeam(actor, team); },
-    project: projectView,
+    authorizeTeam: (db, actor, team) => teamDirectory(publishing, db).get(actor, team),
+    async project(db, actor, row) { return projectView(actor, row, await teamDirectory(publishing, db).list(actor)); },
     async updatedView(db, actor, saved) {
       const scope = await projectReadScope(publishing, db, actor, at);
       const [row] = await readableProjectRows(publishing, db, actor, { ...scope, workspaceRead: true }, at,
         { projectId: saved.id, state: 'all', detail: true });
-      return projectView(actor, row ?? saved);
+      return projectView(actor, row ?? saved, await teamDirectory(publishing, db).list(actor));
     },
-    replay(actor, result) {
-      if (!result.teamId || availableTeams(actor).some(team => team.id === result.teamId)) return result;
+    async replay(db, actor, result) {
+      if (!result.teamId || (await teamDirectory(publishing, db).list(actor)).some(team => team.id === result.teamId)) return result;
       const { teamId, teamName, ...visible } = result;
       return visible;
     },

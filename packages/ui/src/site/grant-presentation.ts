@@ -4,7 +4,7 @@ import type { listAgentGrants } from '../../../access/src/agent-grants.ts';
 import type { authorityDelegationOptions, authorityGrants } from '../../../access/src/authority.ts';
 import { csrfForRequest } from '../../../access/src/browser-sessions.ts';
 import type { LibraryPage } from '../../../knowledge/src/library.ts';
-import type { pageTeams } from '../../../workspace/src/teams.ts';
+import type { TeamPage } from '../../../workspace/src/teams.ts';
 import { agentPermissions } from '../work/agent-permissions.ts';
 import { apiEndpoint, fetchOperation } from './api-client.ts';
 import type { Detail } from './knowledge-client.ts';
@@ -14,7 +14,7 @@ import { sitePath } from './routes.ts';
 async function groups(request: Request) {
   const response = await fetchOperation(request, 'listTeams');
   if (!response.ok) return;
-  const page: Awaited<ReturnType<typeof pageTeams>> = await response.json();
+  const page: TeamPage = await response.json();
   return page.items;
 }
 const fields: Record<string, string> = {
@@ -48,7 +48,7 @@ export const cooperativeAuthority: SharedPageContext['authority'] = {
   },
   async choices(request, teamId) {
     const response = await fetchOperation(request, 'getAuthorityDelegationOptions', {}, teamId ? new URLSearchParams({ teamId }) : undefined);
-    const options: ReturnType<typeof authorityDelegationOptions> | undefined = response.ok ? await response.json() : undefined;
+    const options: Awaited<ReturnType<typeof authorityDelegationOptions>> | undefined = response.ok ? await response.json() : undefined;
     return options?.capabilities.map(value => ({ value, label: labelFor(value) })) ?? [];
   },
 };
