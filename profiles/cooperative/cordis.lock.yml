@@ -1,5 +1,5 @@
 version: 1
-digest: e47d280ec0c86bf155838ee84fa8da53b0aa97675ad328cbd93d829bcfd9ee19
+digest: 5b8c18bcdedfe619b5d46c21f1faccaa138201f62d868fa55d6eb583d1485a79
 name: cooperative
 plugins:
   - publishing-database
