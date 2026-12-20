@@ -1,5 +1,5 @@
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
-import { mergeWorkspaceSearch, workspaceSearchMatcher } from '@fractalsynapse/treeseed/knowledge/workspace-search';
+import { searchWorkspaceSources, workspaceSearchMatcher, type WorkspaceSearchSelection } from '@fractalsynapse/treeseed/knowledge/workspace-search';
 import type { Pool } from 'pg';
 import { scopedCapability } from '../../access/src/authority.ts';
 import type { Principal } from '../../access/src/principal.ts';
@@ -7,7 +7,7 @@ import { sitePath } from '../../ui/src/site/routes.ts';
 import { ballotState, type BallotRow } from '../../governance/src/ballot-records.ts';
 import { canReadProposal, projectProposal, selectProposals, type ProposalRow } from '../../governance/src/proposal-records.ts';
 import { readBooks, type BookSnapshot, type DocumentType } from '../../knowledge/src/books.ts';
-import { matchingBookHits, pageResults, type BookQuery } from '../../knowledge/src/library.ts';
+import { matchingBookHits, libraryPageErrors, libraryFilters, type BookQuery } from '../../knowledge/src/library.ts';
 import type { MeasureRow } from '../../progress/src/records.ts';
 import { teamDirectory } from './teams.ts';
 
@@ -31,26 +31,33 @@ export type SearchHit = {
 const proposalStates = { draft: 'Draft', in_review: 'In review', deliberation: 'In deliberation', voting: 'Voting', decided: 'Decided' };
 const decisionStates = { adopted: 'Adopted', rejected: 'Rejected', no_quorum: 'No quorum' };
 
-export async function searchWorkspace(publishing: Pick<PublishingDataAccess, 'versions' | 'workspaces'>, pool: Pool, actor: Principal, query: SearchQuery, now = new Date()) {
+export async function prepareWorkspaceSearch(
+  publishing: Pick<PublishingDataAccess, 'versions' | 'workspaces'>, pool: Pool, actor: Principal, query: SearchQuery, now = new Date(),
+): Promise<WorkspaceSearchSelection<SearchHit>> {
   const directory = teamDirectory(publishing, pool);
   if (query.teamId) await directory.get(actor, query.teamId);
   const books = await readBooks(publishing, pool, actor, now);
   const scope = [...books.books.values()].filter((book) => !query.teamId || book.team_id === query.teamId);
   const allowedDocuments = (capability: string) => scope.filter((book) => scopedCapability(actor, capability, book.team_id)).map(({ id }) => id);
-  const wants = (kind: SearchKind) => !query.kind || query.kind === kind;
   const matches = workspaceSearchMatcher(query.q);
   const teams = new Map((await directory.list(actor)).map(({ id, name }) => [id, name]));
-  const documents = wants('document') ? matchingBookHits(books, actor, query).map(({ target, ...hit }) => {
-    const teamId = books.books.get(target.id)?.team_id;
-    const teamLabel = teamId ? teams.get(teamId) : undefined;
-    return { ...hit, target, ...(teamLabel ? { teamLabel } : {}) };
-  }) : [];
-  return mergeWorkspaceSearch<SearchHit>([
-    documents,
-    wants('proposal') ? matchingProposals(pool, actor, books, allowedDocuments('proposals:read'), matches, teams, now) : [],
-    wants('decision') ? matchingDecisions(pool, books, allowedDocuments('decisions:read'), matches) : [],
-    wants('measure') ? matchingMeasures(pool, books, allowedDocuments('progress:read'), matches) : [],
-  ], hits => pageResults(pool, actor, query, hits, `workspace-search:${query.kind ?? 'all'}`));
+  return { kind: query.kind, errors: libraryPageErrors, filters: libraryFilters(query), sources: {
+    document: () => matchingBookHits(books, actor, query).map(({ target, ...hit }) => {
+      const teamId = books.books.get(target.id)?.team_id;
+      const teamLabel = teamId ? teams.get(teamId) : undefined;
+      return { ...hit, target, ...(teamLabel ? { teamLabel } : {}) };
+    }),
+    proposal: () => matchingProposals(pool, actor, books, allowedDocuments('proposals:read'), matches, teams, now),
+    decision: () => matchingDecisions(pool, books, allowedDocuments('decisions:read'), matches),
+    measure: () => matchingMeasures(pool, books, allowedDocuments('progress:read'), matches),
+  } };
+}
+
+export async function searchWorkspace(
+  publishing: Pick<PublishingDataAccess, 'versions' | 'workspaces'>, pool: Pool, actor: Principal, query: SearchQuery, now = new Date(),
+) {
+  const { kind, sources, errors, filters } = await prepareWorkspaceSearch(publishing, pool, actor, query, now);
+  return searchWorkspaceSources(pool, actor, query, kind, sources, errors, filters);
 }
 
 type Match = (...text: string[]) => boolean;

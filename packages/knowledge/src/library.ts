@@ -1,5 +1,5 @@
 import { matchesQuery } from '@fractalsynapse/treeseed/knowledge/query';
-import { pageWorkspaceSearch, selectWorkspaceEditions } from '@fractalsynapse/treeseed/knowledge/workspace-search';
+import { pageWorkspaceBooks, selectScopedBooks } from '@fractalsynapse/treeseed/knowledge/workspace-search';
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import type { Pool } from 'pg';
 import type { Principal } from '../../access/src/principal.ts';
@@ -7,7 +7,6 @@ import { scopedCapability } from '../../access/src/authority.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 import { sitePath } from '../../ui/src/site/routes.ts';
 import { readBooks, type Book, type BookSnapshot, type DocumentType, type Edition } from './books.ts';
-import type { PagePosition } from './cursors.ts';
 import { membershipPageErrors } from '../../access/src/membership/records.ts';
 import { authoredParent, projectBook, projectEditionSummary } from './projection.ts';
 
@@ -37,19 +36,12 @@ function* selectBooks(snapshot: BookSnapshot, principal: Principal, query: BookQ
   for (const [type, id] of [['objective', query.objectiveId], ['goal', query.goalId]] as const) {
     if (id && snapshot.books.get(id)?.document_type !== type) throw unavailableRecord();
   }
-  if (query.teamId && !principal.teamIds.includes(query.teamId)) throw unavailableRecord();
-
-  const books = [...snapshot.books.values()].filter(book =>
-    (!query.types || query.types.includes(book.document_type)) && (!query.teamId || query.teamId === book.team_id));
-  yield* selectWorkspaceEditions(snapshot, books, query.edition ?? 'effective',
-    (book, edition, current) => editionMatches(snapshot, book, edition, query, current), everyEdition);
+  yield* selectScopedBooks(snapshot, snapshot.books.values(), principal, query,
+    (book, edition, current) => editionMatches(snapshot, book, edition, query, current), unavailableRecord, everyEdition);
 }
 
-export async function pageResults<T extends PagePosition>(pool: Pool, principal: Principal, query: BookQuery, books: T[], scopeName: string) {
-  return pageWorkspaceSearch(pool, principal, query, books, scopeName,
-    { ...membershipPageErrors, unavailable: () => new OperationProblem(503, 'unavailable', 'The library is unavailable.') },
-    [query.objectiveId ?? null, query.goalId ?? null]);
-}
+export const libraryPageErrors = { ...membershipPageErrors, unavailable: () => new OperationProblem(503, 'unavailable', 'The library is unavailable.') };
+export const libraryFilters = (query: BookQuery) => [query.objectiveId ?? null, query.goalId ?? null];
 
 export async function pageBooks(publishing: Pick<PublishingDataAccess, 'versions' | 'workspaces'>, pool: Pool, principal: Principal, query: BookQuery, now: Date) {
   const snapshot = await readBooks(publishing, pool, principal, now);
@@ -60,7 +52,7 @@ export async function pageBooks(publishing: Pick<PublishingDataAccess, 'versions
     return { ...projection, listedEdition: { versionId: selected.id, number, status },
       path: current ? projection.path : sitePath('document-version', { documentId: book.id, versionId: selected.id }) };
   });
-  return { ...await pageResults(pool, principal, query, books, 'title-id'), total: books.length };
+  return pageWorkspaceBooks(pool, principal, query, books, libraryPageErrors, libraryFilters(query));
 }
 
 export function matchingBookHits(snapshot: BookSnapshot, principal: Principal, query: BookQuery) {

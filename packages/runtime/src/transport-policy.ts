@@ -10,7 +10,7 @@ import { ExpiredRecord, OperationProblem, unavailableRecord } from './problem.ts
 
 export function cooperativeTransport(ctx: Context, config: LocalConfig) {
   const browserOperations = new Set(ctx.treeseedProfile.operations
-    .filter(({ owner }) => owner === 'teamseed-founding').map(({ id }) => id));
+    .filter(({ owner }) => owner === 'teamseed-founding' || owner === 'workspace-xml-import-operations').map(({ id }) => id));
   return defineWorkspaceTransport({
     origin: config.origin, issuer: config.issuer, host: config.host, port: config.port,
     prefix: '/api/v1', mcpPath, name: 'teamseed', version: '0.1.0',

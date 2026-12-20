@@ -1,5 +1,5 @@
 import { workspaceNotices } from '@fractalsynapse/treeseed/workspace/notice-workflow';
-import { noticePreferences } from '@fractalsynapse/treeseed/workspace/notice-preferences';
+import { workspaceNoticePreferences } from '@fractalsynapse/treeseed/workspace/notice-preferences';
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import type { Pool } from 'pg';
 import { scopedCapability } from '../../access/src/authority.ts';
@@ -29,7 +29,7 @@ function project(row: NoticeRow, books: BookSnapshot) {
     ...(candidate ? { candidateNumber: candidate.number } : {}), ...(agentDraft ? { agentDraft } : {}) };
 }
 
-const preferenceStore = noticePreferences('notice_preferences', noticeTopics);
+const preferenceStore = workspaceNoticePreferences(noticeTopics);
 
 export function getNoticePreferences(db: Executor, actor: Principal): Promise<NoticePreferences> {
   return preferenceStore.read(db, actor.workspaceId, actor.id);
@@ -62,8 +62,6 @@ const noticeScope = `e.workspace_id = $1 AND e.delivered_at IS NOT NULL AND e.no
 export function cooperativeNoticeWorkflow(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions' | 'notices'>) {
   return workspaceNotices(publishing, {
     topics: noticeTopics,
-    preferences: 'notice_preferences',
-    readMarks: 'notice_reads',
     authorizePreferences(actor: Principal) {
       if (!actor.capabilities.includes('account:write')) throw unavailableRecord();
     },

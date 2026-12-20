@@ -2,7 +2,7 @@ import { browserSessionTokens, validBrowserCsrf } from '@fractalsynapse/treeseed
 import { createBrowserSessions as createSessions } from '@fractalsynapse/treeseed/identity/session-workflow';
 
 export const sessionCookie = 'teamseed_session';
-const sessionPolicy = { cookieName: sessionCookie, csrfScope: 'teamseed-csrf', localProvider: 'teamseed' };
+export const sessionPolicy = { cookieName: sessionCookie, csrfScope: 'teamseed-csrf', localProvider: 'teamseed' };
 const { fromCookie: cookieIdentifier, csrf: csrfFor } = browserSessionTokens(sessionPolicy.cookieName, sessionPolicy.csrfScope);
 
 export function csrfForRequest(request: Request) {

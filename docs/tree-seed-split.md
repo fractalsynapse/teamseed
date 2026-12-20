@@ -2,6 +2,16 @@
 
 TeamSeed’s `cooperative` profile extends the packaged `publication` profile and selects its own product catalogs and presentation. TreeSeed resolves the selected services, builds the Astro output, applies the ordered migrations, validates the operation catalog, and serves HTTP, MCP, browser routes, and contributed CLI commands through `trsd`.
 
+## Shared workflow ownership with TreeSeed beta.28
+
+TreeSeed `0.1.0-beta.28` passed the full local standalone audit and the tagged CI release audit. The coverage includes account changes, linked editions, publication and withdrawal, XML transfers, backup, recovery, and test-copy. The registry archive matches the CI-tested archive byte for byte. The tagged main commit is `057cf601c62a90de84b90891a6419c9550dc3bfa`, the npm integrity is `sha512-QGVscfFir5Y46CrdJubFrTL2GKoNcpgtuczHZAIYESVtAaxZ+3/qaYCbYlxkolUuz0UUARlYqxTThU73c8DL1w==`, and the published image is `ghcr.io/fractalsynapse/treeseed@sha256:8289c3b79f248c60da190f52f4e73681be02d978325b3ce9ad9b95c58c70ec10`. [Tagged release CI](https://github.com/fractalsynapse/treeseed/actions/runs/50591373314) · [Release metadata](https://github.com/fractalsynapse/treeseed/releases/tag/0.1.0-beta.28)
+
+TeamSeed pins the public registry version and uses the selected TreeSeed services for the working-group directory, document selection and search, public records, XML import, workspace identity and shared request context. The registry-backed rehearsal image is `sha256:3340447eb5c8ad8685a88ed4885b6acda84620728b78b69f5238ec71a54d7f41`, with cooperative profile digest `b8bb498d0d987450378a1a14db9853d30c69b1cab147e15ac5db636c17af0c97`. It contains all 587 files from the published SDK. The approved catalog bytes, 56 Astro bindings, 185 operation IDs, founding CLI command and ordered migration checksums match released TeamSeed `0.1.9`. [Cooperative lock](../profiles/cooperative/cordis.lock.yml) · [Plugin inventory](plugins.md)
+
+All 114 route entry outcomes and 110 paired route screenshots matched the released image. Ten additional captures of seeded public and private readers, edition comparison and revision, two Riverbend sign-in captures, and 16 Historical knowledge recovery and test-copy captures matched exactly. The route pass includes eight unavailable-record states. Both XML restore modes recovered the reviewed graph and retained bytes from the `0.1.9` backup. Hosted HTTPS sign-in passed.
+
+The live suite passed 30 HTTP and MCP checks, 106 browser checks and 43 integration tests. The default fixture skipped eight HTTP and MCP checks and 26 browser checks scoped to other fixtures or viewport conditions. The companion website fixture at `3ae28fb` passed the integrated audit, including eight XML recovery captures at zero pixel tolerance. Live Platfolio deployment remains on hold.
+
 ## Shared sign-in, restore, and invitation queue with TreeSeed beta.27
 
 The local candidate uses TreeSeed’s `workspace-sign-in` plugin for provider redirects, callbacks, reauthentication, and linking. Its shared Historical knowledge service restores the archive in the import transaction. TreeSeed’s identity schema owns invitation delivery jobs and their transitions. TeamSeed contributes founding proof, invitation eligibility, cooperative account recovery, archive evidence, and admission outcomes through Cordis. [Plugin inventory](plugins.md)
