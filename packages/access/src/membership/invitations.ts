@@ -94,7 +94,7 @@ export async function listInvitationOrganizationOptions(publishing: Pick<Publish
 
 type InvitationInput = { class: ChamberClass; organizationId?: string; email: string; recipientDisplayName?: string; affiliationEvidence?: string };
 
-export async function createInvitation(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection'>, pool: Pool, actor: Principal, input: InvitationInput, key: string, now: Date) {
+export async function createInvitation(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'invitationQueue'>, pool: Pool, actor: Principal, input: InvitationInput, key: string, now: Date) {
   if (actor.kind !== 'human' || !scopedCapability(actor, 'membership:admin', null)) {
     throw new OperationProblem(403, 'not_authorized', 'Issuing an invitation requires workspace-wide membership authority.');
   }
@@ -141,7 +141,7 @@ export async function createInvitation(publishing: Pick<PublishingDataAccess, 'c
           chamber_name, affiliation_evidence, account_setup, enrollment_subject)
         VALUES ($1,$2,$3,$4,$5,$6,$7,'pending',$8,$9,$10,$11,$12)`,
       [id, actor.workspaceId, email, input.class, organization, actor.id, expires, recipientDisplayName, chamber.name, affiliationEvidence, accountSetup, proof?.subject ?? null]);
-      if (accountSetup === 'pending') await transaction.query("INSERT INTO invitation_account_deliveries VALUES ($1,1,'queued',clock_timestamp())", [id]);
+      if (accountSetup === 'pending') await publishing.invitationQueue.enqueue(transaction, id);
       return projectInvitation(await invitationById(publishing, transaction, actor.workspaceId, id), now, true);
     },
   });
@@ -199,7 +199,7 @@ export async function revokeInvitation(publishing: Pick<PublishingDataAccess, 'c
   });
 }
 
-export function retryInvitationAccountSetup(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection'>, pool: Pool, actor: Principal, id: string, input: Revision, key: string, now: Date) {
+export function retryInvitationAccountSetup(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'invitationQueue'>, pool: Pool, actor: Principal, id: string, input: Revision, key: string, now: Date) {
   return commitIntent(publishing, pool, {
     workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'retryInvitationAccountSetup', targetId: id, idempotencyKey: key, normalizedInput: input,
   }, {
@@ -212,7 +212,7 @@ export function retryInvitationAccountSetup(publishing: Pick<PublishingDataAcces
       const row = await invitationById(publishing, transaction, actor.workspaceId, id, undefined, true);
       checkRevision(row.revision, input.expectedRevision);
       if (stateAt(row, now) !== 'pending' || row.account_setup !== 'needs_review') throw conflict('This invitation does not need account setup review.');
-      await transaction.query("UPDATE invitation_account_deliveries SET status = 'queued', revision = revision + 1, updated_at = clock_timestamp() WHERE invitation_id = $1", [id]);
+      await publishing.invitationQueue.retry(transaction, id);
       await transaction.query("UPDATE membership_invitations SET account_setup = 'pending', revision = revision + 1 WHERE id = $1", [id]);
       return projectInvitation({ ...row, account_setup: 'pending', revision: row.revision + 1 }, now, true);
     },

@@ -9,7 +9,7 @@ import { remapVotingRules } from '../../knowledge/src/xml/template-graph.ts';
 import { readKnowledgeFile, type HistoricalFile, type TemplateFile } from '../../knowledge/src/xml/read-template.ts';
 import type { HistoricalFiles } from '@fractalsynapse/treeseed/xml/archive-files';
 import { administratorChoices, prepareHistoricalImport, type HistoricalPayload } from '../../knowledge/src/xml/historical-import.ts';
-import { restoreArchive, validateDestination, type RestoreAction } from './historical-restore.ts';
+import { cooperativeRestore, type RestoreAction } from './historical-restore.ts';
 import type { LocalConfig } from '../../runtime/src/local-config.ts';
 import { IdempotencyConflict } from '../../runtime/src/idempotency.ts';
 import { workspaceXmlImports } from '@fractalsynapse/treeseed/xml/import-workflow';
@@ -120,9 +120,9 @@ async function seedTemplate(db: PoolClient, workspace: string, record: FoundingR
   [workspace, { bylaws: book, chambers }, documentDrafts, configuration.id]);
 }
 
-export function knowledgeImports(publishing: Pick<PublishingDataAccess, 'archive' | 'commitIntent' | 'workspaces' | 'xml' | 'identityRestore' | 'workspaceBackups' | 'xmlImports' | 'xmlRestorations'>, pool: Pool, workspace: string, config: LocalConfig, files: HistoricalFiles) {
+export function knowledgeImports(publishing: Pick<PublishingDataAccess, 'archive' | 'commitIntent' | 'workspaces' | 'xml' | 'identityRestore' | 'workspaceBackups' | 'xmlImports' | 'xmlRestorations' | 'historicalWorkspaceRestore'>, pool: Pool, workspace: string, config: LocalConfig, files: HistoricalFiles) {
   return workspaceXmlImports<FoundingProof, TemplateFile | HistoricalFile, KnowledgeImportPreview, Payload, ImportReceipt, ImportCommit,
-    Awaited<ReturnType<typeof restoreArchive>>>(publishing, pool, workspace, {
+    Awaited<ReturnType<ReturnType<typeof cooperativeRestore>["restore"]>>>(publishing, pool, workspace, {
     actor: founderActor,
     readFile: readKnowledgeFile,
     invalid,
@@ -147,7 +147,7 @@ export function knowledgeImports(publishing: Pick<PublishingDataAccess, 'archive
         };
       }
       const archive = await prepareHistoricalImport(publishing, db, file, files);
-      await validateDestination(publishing, db, workspace, archive, proof, config);
+      await cooperativeRestore(publishing, workspace, proof, Boolean(config.externalReaderOrigin)).review(db, archive);
       return {
         payload: { profile: 'historical_knowledge', archive },
         review: { ...base, profile: 'historical_knowledge', eligibleAdministrators: administratorChoices(archive.tables),
@@ -179,7 +179,10 @@ export function knowledgeImports(publishing: Pick<PublishingDataAccess, 'archive
     async apply(db, proof, id, input, payload) {
       if (input.action === 'restore_workspace') {
         if (payload.profile !== 'historical_knowledge') throw invalid();
-        const binding = await restoreArchive(publishing, db, workspace, payload.archive, files, config, proof, id, input);
+        const binding = await cooperativeRestore(publishing, workspace, proof, Boolean(config.externalReaderOrigin)).restore(db, payload.archive, files, {
+          importId: id, mode: input.mode, administratorId: input.administratorId,
+          verification: { provider: 'teamseed', issuer: proof.issuer, subject: proof.subject, email: proof.email },
+        });
         return { binding, administrator: binding.administratorId, source: payload.archive.workspaceId };
       }
       if (payload.profile !== 'template') throw invalid();
