@@ -19,6 +19,14 @@
 - Submit a first edition for review from the editor, link exact related books, and show named measure targets in readers and comparisons. Show ballot record presence during identity recovery and add the workspace Search shortcut.
 - Name document scopes in agent grants, show exact Team editions and eligible ballot capacity, and add permission-filtered Audit labels. Allow authors to link exact related books when replacing a candidate.
 
+## [0.1.8]
+
+### Changed
+
+- Pin TreeSeed SDK `0.1.0-beta.26` and use its Cordis services for shared workspace, identity, publishing, and XML workflows. TeamSeed provides the cooperative policies, records, and presentation.
+- Apply the TreeSeed-owned shared migrations before TeamSeed’s cooperative schema. To carry data forward from `0.1.7`, export Historical knowledge from that release and restore it into a fresh installation.
+- Load the Fractal Synapse acceptance fixture from the companion website, including its working groups provisioned through TreeSeed.
+
 ## [0.1.7]
 
 ### Changed
