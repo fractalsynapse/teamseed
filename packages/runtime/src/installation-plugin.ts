@@ -1,7 +1,7 @@
 import { definePlugin } from '@fractalsynapse/treeseed/sdk';
 import type {} from '@fractalsynapse/treeseed/publishing/database';
 import { provisionIdentityConnections } from '../../access/src/identity-connections.ts';
-import { createBrowserSessions, type BrowserSessions } from '../../access/src/browser-sessions.ts';
+import { sessionPolicy, type BrowserSessions } from '../../access/src/browser-sessions.ts';
 import type {} from '@fractalsynapse/treeseed/publishing/identity';
 import { createSandboxPrincipals, type SandboxPrincipals } from '../../access/src/principal.ts';
 import { loadContracts, type ApprovedContracts } from './product-catalog.ts';
@@ -22,12 +22,12 @@ export default definePlugin({
   provides: ['teamseedConfig', 'teamseedContracts', 'teamseedInstallation', 'teamseedPrincipals', 'teamseedBrowserSessions'],
   migrations: ['./../../../config/postgres/migrations/001_teamseed_governance.sql'],
   prepareRequires: ['publishingDataAccess'],
-  inject: ['publishingDatabase','publishingDataAccess','browserSessionStorage','createServiceIdentity'],
+  inject: ['publishingDatabase','publishingDataAccess','workspaceIdentity'],
   async apply(ctx) {
     const config = readLocalConfig();
-    const identity = ctx.createServiceIdentity(config.issuer, config.identityOrigin);
+    const identity = ctx.workspaceIdentity(config.issuer, config.identityOrigin, sessionPolicy);
     const pool = ctx.publishingDatabase;
-    const sessions = createBrowserSessions(pool, ctx.browserSessionStorage);
+    const { sessions } = identity;
 
     async function checkDependencies() {
       const [, installation] = await Promise.all([
@@ -48,7 +48,7 @@ export default definePlugin({
   readiness(ctx) {
     const config = ctx.teamseedConfig;
     return async () => {
-      await ctx.createServiceIdentity(config.issuer, config.identityOrigin).checkDiscovery();
+      await ctx.workspaceIdentity(config.issuer, config.identityOrigin, sessionPolicy).checkDiscovery();
       await loadInstallation(ctx.publishingDataAccess, ctx.publishingDatabase, config);
     };
   },

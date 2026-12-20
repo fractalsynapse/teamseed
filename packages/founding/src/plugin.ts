@@ -1,6 +1,6 @@
 import { issueSetupCredential } from './proof.ts';
 import { definePlugin, defineOperations, defineCommands } from '@fractalsynapse/treeseed/sdk';
-import { knowledgeImports } from './template-import.ts';
+import { foundingXmlImportPolicy } from './xml-import-policy.ts';
 import type { Principal } from '../../access/src/principal.ts';
 import type { OperationInput } from '../../runtime/src/operations.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
@@ -9,7 +9,7 @@ import { createDraftHandoff } from './draft-handoff.ts';
 import { draftHistory, exactDraft, readDraftOwner } from './draft-history.ts';
 import type { CompletionInput, DraftKind, FoundingGrantInput, Suggestions } from './draft-model.ts';
 import type { SaveSetupInput } from './model.ts';
-import { readFoundingProof, requireFoundingWrite } from './proof.ts';
+import { foundingBrowserAccess } from './browser-access.ts';
 import { claimInstallation, completeInstallation, installationSetupState, saveInstallationDraft } from './service.ts';
 import { previewBook } from './book-records.ts';
 import { evaluateFoundingRules, exactConfiguration } from './configuration-records.ts';
@@ -18,24 +18,15 @@ import type { ImportInput, SandboxInput } from './redesign-model.ts';
 
 export default definePlugin({
   commandRequires: {'setup credential': ['teamseedConfig', 'publishingDatabase', 'teamseedInstallation']},
-  inject: ['teamseedConfig','publishingDatabase','teamseedInstallation','publishingExportStorage','teamseedBrowserSessions','publishingDataAccess'],
+  inject: ['teamseedConfig','publishingDatabase','teamseedInstallation','publishingExportStorage','teamseedBrowserSessions','publishingDataAccess','publishingWorkflows'],
+  provides: ['xmlImportPolicy'],
+  apply(ctx) { ctx.provide('xmlImportPolicy', foundingXmlImportPolicy(ctx)); },
   operations: defineOperations<Principal>()(ctx => {
     const config = ctx.teamseedConfig;
     const { workspaceId } = ctx.teamseedInstallation;
     const pool = ctx.publishingDatabase;
     const handoff = createDraftHandoff(ctx.publishingDataAccess, pool, workspaceId, config);
-    const imports = knowledgeImports(ctx.publishingDataAccess, pool, workspaceId, config, ctx.publishingExportStorage.archive);
-    async function browser(input: OperationInput) {
-      const request = input.browserRequest;
-      if (!request || request.headers.has('authorization')) {
-        throw new OperationProblem(403, 'not_authorized', 'Setup requires the bundled browser sign-in.');
-      }
-      return { request, proof: await readFoundingProof(pool, workspaceId, request) };
-    }
-    async function write(input: OperationInput) {
-      const { request, proof } = await browser(input);
-      return requireFoundingWrite(proof, request, config.origin.origin);
-    }
+    const { browser, write } = foundingBrowserAccess(pool, workspaceId, config.origin.origin);
     const key = (input: OperationInput) => String(input.header['Idempotency-Key']);
 
     async function documentDraft(input: OperationInput, principal: Principal | null) {
@@ -43,7 +34,7 @@ export default definePlugin({
       const record = await readDraftOwner(pool, workspaceId, proof, principal?.kind === 'human' ? principal.id : null);
       return { record, kind: input.path.documentKind as DraftKind };
     }
-    return { ctx, config, workspaceId, pool, handoff, imports, browser, write, key, documentDraft };
+    return { ctx, config, workspaceId, pool, handoff, browser, write, key, documentDraft };
   }, {
       getInstallationSetup: ({ workspaceId, pool, browser }) => async (input, principal) => installationSetupState(pool, workspaceId,
           (await browser(input)).proof, principal?.kind === 'human' ? principal.id : undefined),
@@ -73,27 +64,6 @@ export default definePlugin({
             key(input), principal?.kind === 'human' ? principal.id : undefined);
           if (session) input.setBrowserSession?.(session.identifier, session.expiresAt);
           return receipt;
-      },
-      stageKnowledgeXmlImport: ({ imports, write, key }) => async input => imports.stage(await write(input), Number(input.header['Teamseed-Setup-Revision']),
-          key(input), input.body as ReadableStream<Uint8Array>),
-      getKnowledgeXmlImport: ({ imports, browser }) => async input => {
-          const { proof } = await browser(input);
-          if (!proof) throw unavailableRecord();
-          return imports.read(proof, String(input.path.importId));
-      },
-      commitKnowledgeXmlImport: ({ ctx, imports, write, key }) => async (input, principal) => {
-          const proof = await write(input);
-          const { receipt, binding } = await imports.commit(proof, String(input.path.importId), key(input), input.body as Parameters<typeof imports.commit>[3]);
-          if (binding && principal?.id !== binding.administratorId) {
-            const session = await ctx.teamseedBrowserSessions.issue(binding.administratorId, new Date(Date.now() + 8 * 60 * 60 * 1000),
-              { id: binding.identity, logoutHint: proof.logout_hint });
-            input.setBrowserSession?.(session.identifier, session.expiresAt);
-          }
-          return receipt;
-      },
-      getKnowledgeXmlImportReceipt: ({ imports, browser }) => async (input, principal) => {
-          const { proof } = await browser(input);
-          return imports.receipt(proof, String(input.path.importId), principal?.kind === 'human' ? principal.id : undefined);
       },
       getFoundingDraftHandoff: ({ handoff, browser }) => async input => handoff.read((await browser(input)).proof, input.query.suggestionId as string | undefined),
       createFoundingDraftGrant: ({ handoff, write, key }) => async input => handoff.authorize(await write(input), input.body as FoundingGrantInput, key(input)),

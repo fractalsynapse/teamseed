@@ -1,5 +1,5 @@
 version: 1
-digest: 5b8c18bcdedfe619b5d46c21f1faccaa138201f62d868fa55d6eb583d1485a79
+digest: b8bb498d0d987450378a1a14db9853d30c69b1cab147e15ac5db636c17af0c97
 name: cooperative
 plugins:
   - publishing-database
@@ -38,8 +38,8 @@ plugins:
   - publishing-data-access
   - publishing-books
   - publishing-identity
-  - workspace-directory
   - publishing-collections
+  - workspace-directory
   - teamseed-draft-policy
   - teamseed-installation
   - teamseed-account-projection
@@ -97,6 +97,7 @@ plugins:
   - workspace-notice-operations
   - document-operations
   - public-record-operations
+  - workspace-xml-import-operations
   - identity-connection-operations
   - sign-in-settings-operations
   - identity-link-operations
@@ -337,6 +338,18 @@ operations:
     replace: false
   - id: getSession
     owner: workspace-session-operations
+    replace: false
+  - id: stageKnowledgeXmlImport
+    owner: workspace-xml-import-operations
+    replace: false
+  - id: getKnowledgeXmlImport
+    owner: workspace-xml-import-operations
+    replace: false
+  - id: commitKnowledgeXmlImport
+    owner: workspace-xml-import-operations
+    replace: false
+  - id: getKnowledgeXmlImportReceipt
+    owner: workspace-xml-import-operations
     replace: false
   - id: createCurrentKnowledgeXml
     owner: knowledge-xml-operations
@@ -618,18 +631,6 @@ operations:
     owner: teamseed-founding
     replace: false
   - id: completeInstallationSetup
-    owner: teamseed-founding
-    replace: false
-  - id: stageKnowledgeXmlImport
-    owner: teamseed-founding
-    replace: false
-  - id: getKnowledgeXmlImport
-    owner: teamseed-founding
-    replace: false
-  - id: commitKnowledgeXmlImport
-    owner: teamseed-founding
-    replace: false
-  - id: getKnowledgeXmlImportReceipt
     owner: teamseed-founding
     replace: false
   - id: getFoundingDraftHandoff
