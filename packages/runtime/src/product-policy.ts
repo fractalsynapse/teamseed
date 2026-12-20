@@ -12,7 +12,7 @@ export default definePlugin({
   inputs: ['./../../access/src', './../../founding/src', './../../governance/src', './../../knowledge/src', './../../progress/src', './../../publication/src', './', './../../ui/src', './../../workspace/src'],
   catalogs: { sitemap: '../../ui/specs/sitemap.yaml', openapi: '../specs/openapi.yaml', mcp: '../specs/mcp.yaml' },
   inject: ['teamseedConfig','teamseedInstallation','publishingDatabase','teamseedPrincipals','publishingDataAccess',
-    'teamseedBrowserSessions','identityRealmPresentation','teamseedContracts'],
+    'teamseedBrowserSessions','workspaceIdentityConnections','identityRealmPresentation','teamseedContracts'],
   async apply(ctx) {
     const admin = bundledKeycloakAdmin(ctx.teamseedConfig);
     const brand = admin && ctx.identityRealmPresentation(register => ctx.effect(register), admin, async () =>

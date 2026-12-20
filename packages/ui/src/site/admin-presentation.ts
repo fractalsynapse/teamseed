@@ -1,7 +1,7 @@
 import type { SharedPageContext } from '@fractalsynapse/treeseed/web/shared-pages';
 import { expandPath } from '@fractalsynapse/treeseed/web/paths';
 import { csrfForRequest } from '../../../access/src/browser-sessions.ts';
-import type { listIdentityConnectionOptions, listIdentityConnections } from '../../../access/src/identity-connections.ts';
+import type { identityConnectionWorkflow } from '@fractalsynapse/treeseed/identity/connection-workflow';
 import type { listIdentityRecoveries } from '../../../access/src/identity-recovery.ts';
 import type { listAuditEvents } from '../../../governance/src/argument-audit.ts';
 import { readLocalConfig } from '../../../runtime/src/local-config.ts';
@@ -52,11 +52,11 @@ export function cooperativeIdentity(profile: PublicWorkspaceProfile): SharedPage
     verifyEndpoint: connectionId => expandPath(apiEndpoint('verifyIdentityConnection'), { connectionId }),
     async connections(request) {
       const response = await fetchOperation(request, 'listIdentityConnections');
-      return response.ok ? response.json() as ReturnType<typeof listIdentityConnections> : undefined;
+      return response.ok ? response.json() as ReturnType<ReturnType<typeof identityConnectionWorkflow>['list']> : undefined;
     },
     async options(request, connectionId) {
       const response = await fetchOperation(request, 'listIdentityConnectionOptions', { connectionId });
-      return response.ok ? response.json() as ReturnType<typeof listIdentityConnectionOptions> : undefined;
+      return response.ok ? response.json() as ReturnType<ReturnType<typeof identityConnectionWorkflow>['options']> : undefined;
     },
     async recoveries(request, cursor) {
       const response = await fetchOperation(request, 'listIdentityRecoveryCases', {}, cursor ? new URLSearchParams({ cursor }) : undefined);

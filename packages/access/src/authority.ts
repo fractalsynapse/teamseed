@@ -1,4 +1,4 @@
-import { capabilityGrantStore, scopedCapability, withCapabilityGrants } from '@fractalsynapse/treeseed/workspace/capability-grants';
+import { scopedCapability, withCapabilityGrants } from '@fractalsynapse/treeseed/workspace/capability-grants';
 export { scopedCapability } from '@fractalsynapse/treeseed/workspace/capability-grants';
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import type { Pool } from 'pg';
@@ -13,7 +13,6 @@ import { teamDirectory } from '../../workspace/src/teams.ts';
 import { capabilityGrantWorkflow, type CapabilityGrantInput, type ReasonedRevision } from '@fractalsynapse/treeseed/workspace/capability-grant-workflow';
 import { appendWorkEvent } from '../../runtime/src/work-events.ts';
 
-const store = capabilityGrantStore();
 export function canReadProposalReview(actor: Principal, teamId: string | null) {
   return actor.kind === 'human' && (scopedCapability(actor, 'proposals:review', teamId)
     || (teamId !== null && actor.teamCapabilities?.[teamId]?.includes('proposals:read_review') === true));
@@ -26,8 +25,8 @@ export async function authorityDelegationOptions(publishing: Pick<PublishingData
   return { capabilities: [...supported].filter((capability) => scopedCapability(actor, capability, teamId)).sort() };
 }
 
-export async function effectiveAuthority(db: Executor, principal: Principal) {
-  return withCapabilityGrants(principal, await store.active(db, principal.workspaceId, principal.id));
+export async function effectiveAuthority(publishing: Pick<PublishingDataAccess, 'capabilityGrants'>, db: Executor, principal: Principal) {
+  return withCapabilityGrants(principal, await publishing.capabilityGrants.active(db, principal.workspaceId, principal.id));
 }
 
 export function listAuthorityParticipantOptions(publishing: Pick<PublishingDataAccess, 'workspaces'>, db: Executor, actor: Principal,
@@ -45,8 +44,8 @@ export function listAuthorityParticipantOptions(publishing: Pick<PublishingDataA
   });
 }
 
-export function authorityGrants(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'workspaces'>, pool: Pool) {
-  const workflow = capabilityGrantWorkflow<Principal>({
+export function authorityGrants(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'workspaces' | 'capabilityGrants'>, pool: Pool) {
+  const workflow = capabilityGrantWorkflow<Principal>(publishing.capabilityGrants, {
     async authorize(db, actor, recipient, team, capabilities) {
       const fixture = actor.workspaceId === process.env.TEAMSEED_DEMO_WORKSPACE_ID && participantName(recipient);
       if (!fixture && !await publishing.workspaces.participantExists(db, actor.workspaceId, recipient)) throw unavailableRecord();

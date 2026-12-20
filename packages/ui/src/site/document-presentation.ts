@@ -1,6 +1,6 @@
 import type { ReadingPages } from '@fractalsynapse/treeseed/web/document-pages';
 import { csrfForRequest } from '../../../access/src/browser-sessions.ts';
-import type { readHistory } from '../../../knowledge/src/history.ts';
+import type { EditionHistoryPage } from '../../../knowledge/src/history.ts';
 import type { BookEdition } from '../../../knowledge/src/projection.ts';
 import { membershipDate } from '../work/membership-labels.ts';
 import { fetchOperation } from './api-client.ts';
@@ -22,7 +22,7 @@ type Result = Awaited<ReturnType<typeof loadEdition>>;
 async function versions(request: Request, documentId: string, cursor?: string | null, compare?: boolean) {
   const query = new URLSearchParams({ ...(compare && { limit: '100' }), ...(cursor && { cursor }) });
   const response = await fetchOperation(request, 'listDocumentVersions', { documentId }, query);
-  return response.ok ? response.json() as ReturnType<typeof readHistory> : undefined;
+  return response.ok ? response.json() as Promise<EditionHistoryPage> : undefined;
 }
 
 export function cooperativeDocumentReading(): ReadingPages {

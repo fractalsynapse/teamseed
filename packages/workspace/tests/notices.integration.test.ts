@@ -10,7 +10,10 @@ import { queuedNoticeDelivery } from '@fractalsynapse/treeseed/workspace/notice-
 import { workEventNoticeSource } from '../../runtime/src/work-events.ts';
 
 const projectPendingNotices = queuedNoticeDelivery(workEventNoticeSource);
-import { getNoticePreferences, listNotices, markNoticeRead, saveNoticePreferences, unreadNoticeCount } from '../src/notices.ts';
+import { workspaceNotices } from '@fractalsynapse/treeseed/workspace/notice-workflow';
+import { cooperativeNoticePolicy } from '../src/notices.ts';
+
+const notices = workspaceNotices(publishing, cooperativeNoticePolicy(publishing));
 
 test('queued notices survive failure, project once, and remain scoped on reads and retries', async () => {
   if (process.env.TEAMSEED_ISOLATED_ACCEPTANCE !== '1') throw new Error('Run in the isolated Compose project.');
@@ -33,36 +36,36 @@ test('queued notices survive failure, project once, and remain scoped on reads a
     const key = randomUUID(), input = { versionId, title: 'Private results', note: 'Report to the team.', evidence: [] };
     const update = await recordProgressUpdate(publishing, pool, actor, documentId, input, key);
     assert.deepEqual(await recordProgressUpdate(publishing, pool, actor, documentId, input, key), update);
-    assert.deepEqual((await listNotices(publishing, pool, actor, {})).items, []);
+    assert.deepEqual((await notices.list(pool, actor, {})).items, []);
     assert.deepEqual((await listAuditEvents(publishing, pool, actor, {})).items.map(({ target }) => target), [{ kind: 'progress_update', id: update.id, versionId }]);
     assert.deepEqual((await listAuditEvents(publishing, pool, other, {})).items, []);
     await assert.rejects(inTransaction(pool, async (transaction) => {
       assert.equal(await projectPendingNotices(transaction, workspaceId), 1);
       throw new Error('Simulated interruption');
     }), /Simulated interruption/);
-    assert.deepEqual((await listNotices(publishing, pool, actor, {})).items, []);
+    assert.deepEqual((await notices.list(pool, actor, {})).items, []);
     assert.equal((await Promise.all([projectPendingNotices(pool, workspaceId), projectPendingNotices(pool, workspaceId)])).reduce((sum, count) => sum + count), 1);
-    const inbox = (await listNotices(publishing, pool, actor, {})).items;
+    const inbox = (await notices.list(pool, actor, {})).items;
     assert.equal(inbox.length, 1);
     assert.equal(inbox[0].path, update.path);
     assert.equal(inbox[0].readAt, null);
-    assert.equal(await unreadNoticeCount(publishing, pool, actor), 1);
-    assert.equal(await unreadNoticeCount(publishing, pool, other), 0);
-    assert.deepEqual((await listNotices(publishing, pool, other, {})).items, []);
-    await assert.rejects(markNoticeRead(publishing, pool, other, inbox[0].id, randomUUID()), { status: 404 });
+    assert.equal(await notices.unread(pool, actor), 1);
+    assert.equal(await notices.unread(pool, other), 0);
+    assert.deepEqual((await notices.list(pool, other, {})).items, []);
+    await assert.rejects(notices.markRead(pool, other, inbox[0].id, randomUUID()), { status: 404 });
 
     const readKey = randomUUID();
-    const read = await markNoticeRead(publishing, pool, actor, inbox[0].id, readKey);
+    const read = await notices.markRead(pool, actor, inbox[0].id, readKey);
     assert.ok(read.readAt);
-    assert.equal(await unreadNoticeCount(publishing, pool, actor), 0);
-    assert.deepEqual(await markNoticeRead(publishing, pool, actor, inbox[0].id, readKey), read);
-    assert.deepEqual(await markNoticeRead(publishing, pool, actor, inbox[0].id, randomUUID()), read);
-    const original = await getNoticePreferences(pool, actor);
-    await saveNoticePreferences(publishing, pool, actor, { enabledTopics: [] }, randomUUID());
-    assert.deepEqual((await listNotices(publishing, pool, actor, {})).items, []);
-    await assert.rejects(markNoticeRead(publishing, pool, actor, inbox[0].id, readKey), { status: 404 });
-    assert.deepEqual(await getNoticePreferences(pool, other), original);
-    await saveNoticePreferences(publishing, pool, actor, original, randomUUID());
-    assert.deepEqual((await listNotices(publishing, pool, actor, {})).items, [read]);
+    assert.equal(await notices.unread(pool, actor), 0);
+    assert.deepEqual(await notices.markRead(pool, actor, inbox[0].id, readKey), read);
+    assert.deepEqual(await notices.markRead(pool, actor, inbox[0].id, randomUUID()), read);
+    const original = await notices.preferences(pool, actor);
+    await notices.save(pool, actor, { enabledTopics: [] }, randomUUID());
+    assert.deepEqual((await notices.list(pool, actor, {})).items, []);
+    await assert.rejects(notices.markRead(pool, actor, inbox[0].id, readKey), { status: 404 });
+    assert.deepEqual(await notices.preferences(pool, other), original);
+    await notices.save(pool, actor, original, randomUUID());
+    assert.deepEqual((await notices.list(pool, actor, {})).items, [read]);
   } finally { await pool.end(); }
 });

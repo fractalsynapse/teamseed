@@ -3,9 +3,9 @@ import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/d
 import type { Pool, PoolClient } from 'pg';
 import type { PublicWorkspaceProfile } from '../../runtime/src/installation.ts';
 import { visualReferenceTime } from '../../runtime/src/visual-reference-time.ts';
-import type { PublishedEntry } from './editions.ts';
-import { readPublicSnapshot, readPublishedBody } from './public-records.ts';
-import { publicShelves, type PublicShelf } from './shelves.ts';
+import type { PublishedEntry } from '../src/editions.ts';
+import { readPublicSnapshot, readPublishedBody, recordPresentation } from '../src/public-records.ts';
+import { publicShelves, type PublicShelf } from '../src/shelves.ts';
 
 type ExportProfile = (client: PoolClient) => Promise<Pick<PublicWorkspaceProfile, 'name' | 'publicRecordOrigin'>>;
 
@@ -19,9 +19,7 @@ function cooperativePublicPack(publishing: Pick<PublishingDataAccess, 'reader'>,
         ...snapshot,
         project(entry, exact) {
           const book = snapshot.project(entry, exact);
-          const references = [...book.links, ...(book.ogsm?.children ?? [])];
-          if (book.ogsm?.parent) references.unshift(book.ogsm.parent);
-          return { ...book, references };
+          return { ...book, references: recordPresentation.references(book) };
         },
       };
     },

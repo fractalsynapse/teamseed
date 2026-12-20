@@ -1,10 +1,8 @@
-import { workspaceNotices, type WorkspaceNoticePolicy } from '@fractalsynapse/treeseed/workspace/notice-workflow';
-import { workspaceNoticePreferences } from '@fractalsynapse/treeseed/workspace/notice-preferences';
+import { type WorkspaceNoticePolicy } from '@fractalsynapse/treeseed/workspace/notice-workflow';
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
-import type { Pool } from 'pg';
 import { scopedCapability } from '../../access/src/authority.ts';
 import { accountMemberships } from '../../access/src/membership/memberships.ts';
-import { membershipPageErrors, type Executor, type PageInput } from '../../access/src/membership/records.ts';
+import { membershipPageErrors, type Executor } from '../../access/src/membership/records.ts';
 import type { Principal } from '../../access/src/principal.ts';
 import { ballotById } from '../../governance/src/ballot-records.ts';
 import { readAuthorizedDecision } from '../../governance/src/decision-records.ts';
@@ -19,7 +17,7 @@ import { agentDraftAttribution } from './agent-draft.ts';
 
 type NoticeRow = { id: string; notice_topic: NoticeTopic; notice_title: string; notice_path: string; occurred_at: Date;
   target_id: string; document_id: string | null; version_id: string | null; recipient_capability: string | null; read_at: Date | null };
-export type NoticePreferences = { enabledTopics: NoticeTopic[] };
+export type CooperativeNoticePage = { items: ReturnType<typeof project>[]; nextCursor: string | null };
 function project(row: NoticeRow, books: BookSnapshot) {
   const candidate = row.document_id && row.version_id && ['proposal', 'ballot', 'decision'].includes(row.notice_topic)
     ? books.exact(row.document_id, row.version_id) : undefined;
@@ -27,12 +25,6 @@ function project(row: NoticeRow, books: BookSnapshot) {
   return { id: row.id, topic: row.notice_topic, title: row.notice_title, path: row.notice_path,
     createdAt: row.occurred_at.toISOString(), readAt: row.read_at?.toISOString() ?? null,
     ...(candidate ? { candidateNumber: candidate.number } : {}), ...(agentDraft ? { agentDraft } : {}) };
-}
-
-const preferenceStore = workspaceNoticePreferences(noticeTopics);
-
-export function getNoticePreferences(db: Executor, actor: Principal): Promise<NoticePreferences> {
-  return preferenceStore.read(db, actor.workspaceId, actor.id);
 }
 
 async function permittedNotice(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions' | 'notices'>, db: Executor, actor: Principal, row: NoticeRow, books: BookSnapshot) {
@@ -75,23 +67,4 @@ WorkspaceNoticePolicy<Principal, NoticeTopic, NoticeRow, ReturnType<typeof proje
     unreadUnavailable: () => new OperationProblem(503, 'unavailable', 'The unread notice count is unavailable.'),
     conflict: message => new IdempotencyConflict(message),
   };
-}
-
-export function cooperativeNoticeWorkflow(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions' | 'notices'>) {
-  return workspaceNotices(publishing, cooperativeNoticePolicy(publishing));
-}
-
-type NoticeData = Parameters<typeof cooperativeNoticeWorkflow>[0];
-
-export function saveNoticePreferences(publishing: NoticeData, pool: Pool, actor: Principal, input: NoticePreferences, key: string) {
-  return cooperativeNoticeWorkflow(publishing).save(pool, actor, input, key);
-}
-export function listNotices(publishing: NoticeData, db: Executor, actor: Principal, input: PageInput) {
-  return cooperativeNoticeWorkflow(publishing).list(db, actor, input);
-}
-export function unreadNoticeCount(publishing: NoticeData, db: Executor, actor: Principal) {
-  return cooperativeNoticeWorkflow(publishing).unread(db, actor);
-}
-export function markNoticeRead(publishing: NoticeData, pool: Pool, actor: Principal, id: string, key: string) {
-  return cooperativeNoticeWorkflow(publishing).markRead(pool, actor, id, key);
 }

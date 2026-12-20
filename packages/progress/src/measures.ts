@@ -88,7 +88,7 @@ export async function listMeasures(publishing: Pick<PublishingDataAccess, 'readP
   });
 }
 
-export function createMeasure(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'versions'>, pool: Pool, actor: Principal, strategyId: string, input: MeasureInput, key: string, at = new Date(), channel: OperationChannel | null = null) {
+export function createMeasure(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'versions' | 'sponsoredGrants'>, pool: Pool, actor: Principal, strategyId: string, input: MeasureInput, key: string, at = new Date(), channel: OperationChannel | null = null) {
   const title = input.title.trim();
   const unit = input.unit.trim();
   const reportingSourceLabel = input.reportingSourceLabel?.trim();
@@ -111,7 +111,7 @@ export function createMeasure(publishing: Pick<PublishingDataAccess, 'commitInte
           [replay.id, strategyId])).rows[0]?.sponsor_id ?? null : undefined;
       grant = selectRecordAuthority(actor, 'progress:manage', book.id, book.team_id, book.visibility, recordedSponsor);
       if (actor.kind === 'agent' && !grant) throw unavailableRecord();
-      await requireActiveGrant(transaction, actor, grant);
+      await requireActiveGrant(publishing, transaction, actor, grant);
     },
     async replay(transaction, result) {
       // Older receipts lack these projections. Preserve their point-in-time target and observation values.

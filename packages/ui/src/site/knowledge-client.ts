@@ -1,6 +1,6 @@
 import { proposalDiscussionPath, sitePath } from './routes.ts';
 import type { BookEdition } from '../../../knowledge/src/projection.ts';
-import { effectiveEditionSuccessors, type compareEditions, type readHistory } from '../../../knowledge/src/history.ts';
+import { effectiveEditionSuccessors, type EditionComparison, type EditionHistoryPage } from '../../../knowledge/src/history.ts';
 import type { getBallot } from '../../../governance/src/ballot-detail.ts';
 import type { listProposals } from '../../../governance/src/proposal-lists.ts';
 import { fetchOperation } from './api-client.ts';
@@ -15,16 +15,16 @@ export type Detail = {
 export async function loadEditionComparison(request: Request, edition: Pick<BookEdition, 'documentId' | 'id'>, baseVersionId?: string) {
   const query = baseVersionId ? new URLSearchParams({ baseVersionId }) : undefined;
   const response = await fetchOperation(request, 'compareDocumentVersions', { documentId: edition.documentId, versionId: edition.id }, query);
-  if (response.ok) return await response.json() as Awaited<ReturnType<typeof compareEditions>>;
+  if (response.ok) return await response.json() as EditionComparison;
 }
 
 export async function loadEditionReplacement(request: Request, edition: Pick<BookEdition, 'documentId' | 'id'>) {
   const query = new URLSearchParams({ limit: '100' });
-  const items: Awaited<ReturnType<typeof readHistory>>['items'] = [];
+  const items: EditionHistoryPage['items'] = [];
   for (;;) {
     const response = await fetchOperation(request, 'listDocumentVersions', { documentId: edition.documentId }, query);
     if (!response.ok) return undefined;
-    const page: Awaited<ReturnType<typeof readHistory>> = await response.json();
+    const page: EditionHistoryPage = await response.json();
     items.push(...page.items);
     if (!page.nextCursor) return effectiveEditionSuccessors(items).get(edition.id);
     query.set('cursor', page.nextCursor);
