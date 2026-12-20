@@ -1,4 +1,4 @@
-import { projectRecords, type ProjectRow, type ProjectState } from '@fractalsynapse/treeseed/workspace/projects';
+import type { ProjectRow } from '@fractalsynapse/treeseed/workspace/projects';
 export type { ProjectRow, ProjectState } from '@fractalsynapse/treeseed/workspace/projects';
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import { scopedCapability } from '../../access/src/authority.ts';
@@ -12,10 +12,10 @@ import { hasProgressAccess, progressBooks } from './records.ts';
 
 export type LinkState = 'linked' | 'unlinked';
 export type LinkRow = { strategy_id: string; project_id: string; contribution: string; state: LinkState; revision: number };
-type ReadRow = ProjectRow & { link: LinkRow | null; link_added_at: string | null; last_report_at: Date | null; can_report: boolean };
+export type ReadRow = ProjectRow & { link: LinkRow | null; link_added_at: string | null; last_report_at: Date | null; can_report: boolean };
 export type ProjectOrder = PageInput & { order?: 'title' | 'link_added' };
 export type ProjectFilter = ProjectOrder & {
-  query?: string; state?: ProjectState | 'all'; strategyId?: string; includeHistorical?: boolean;
+  query?: string; state?: ProjectRow['state'] | 'all'; strategyId?: string; includeHistorical?: boolean;
 };
 
 export const canManageProjects = (actor: Principal) => actor.kind === 'human' && scopedCapability(actor, 'progress:manage', null);
@@ -36,34 +36,34 @@ export async function projectReadScope(publishing: Pick<PublishingDataAccess, 'v
   return { books, readIds: strategies.map(book => book.id), reportIds, workspaceRead };
 }
 
-type ProjectScope = Awaited<ReturnType<typeof projectReadScope>>;
+export type ProjectScope = Awaited<ReturnType<typeof projectReadScope>>;
 
-export async function readableProjectRows(publishing: Pick<PublishingDataAccess, 'readProjection'>, db: Executor, actor: Principal, scope: ProjectScope, at: Date,
-  filter: ProjectFilter & { projectId?: string; detail?: boolean }) {
-  const { rows } = await db.query<ReadRow>(`
-    SELECT p.id, p.title, p.summary, CASE WHEN $10::boolean THEN p.overview_markdown END AS overview_markdown,
-      p.tracker_url, p.team_id, p.state, p.revision, to_jsonb(link) AS link, ${projectLinkOrderKey}, historical.last_report_at,
+export async function projectContributions(publishing: Pick<PublishingDataAccess, 'readProjection'>, db: Executor,
+  scope: ProjectScope, at: Date, filter: ProjectFilter, projects: ProjectRow[]): Promise<ReadRow[]> {
+  if (!projects.length) return [];
+  const { rows } = await db.query<Pick<ReadRow, 'id' | 'link' | 'link_added_at' | 'last_report_at' | 'can_report'>>(`
+    SELECT p.id, to_jsonb(link) AS link, ${projectLinkOrderKey}, historical.last_report_at,
       p.state = 'active' AND EXISTS (
         SELECT 1 FROM strategy_project_links report_link
-        WHERE report_link.project_id = p.id AND report_link.strategy_id = ANY($7::text[]) AND report_link.state = 'linked'
+        WHERE report_link.project_id = p.id AND report_link.strategy_id = ANY($6::text[]) AND report_link.state = 'linked'
       ) AS can_report
-    FROM ${publishing.readProjection('project')} p
-    LEFT JOIN strategy_project_links link ON link.project_id = p.id AND link.strategy_id = $5 AND link.state = 'linked'
+    FROM unnest($1::text[], $2::text[]) AS p(id, state)
+    LEFT JOIN strategy_project_links link ON link.project_id = p.id AND link.strategy_id = $4 AND link.state = 'linked'
     LEFT JOIN LATERAL (
       SELECT max(up.recorded_at) AS last_report_at,
-        coalesce(bool_or(up.document_id = $5), false) AS matches_strategy
+        coalesce(bool_or(up.document_id = $4), false) AS matches_strategy
       FROM progress_updates up JOIN ${publishing.readProjection('effectiveEdition')} ad ON ad.version_id = up.version_id
-      WHERE up.project_id = p.id AND up.document_id = ANY($6::text[]) AND ad.effective_at <= $9
+      WHERE up.project_id = p.id AND up.document_id = ANY($5::text[]) AND ad.effective_at <= $8
     ) historical ON true
-    WHERE p.workspace_id = $1 AND ($2::text IS NULL OR p.id = $2) AND ($3::text = 'all' OR p.state = $3)
-      AND ($4::boolean OR historical.last_report_at IS NOT NULL OR EXISTS (
+    WHERE ($3::boolean OR historical.last_report_at IS NOT NULL OR EXISTS (
         SELECT 1 FROM strategy_project_links visible_link
-        WHERE visible_link.project_id = p.id AND visible_link.strategy_id = ANY($6::text[]) AND visible_link.state = 'linked'
+        WHERE visible_link.project_id = p.id AND visible_link.strategy_id = ANY($5::text[]) AND visible_link.state = 'linked'
       ))
-      AND ($5::text IS NULL OR link.project_id IS NOT NULL OR ($8::boolean AND historical.matches_strategy))`,
-  [actor.workspaceId, filter.projectId ?? null, filter.state ?? 'active', scope.workspaceRead, filter.strategyId ?? null,
-    scope.readIds, scope.reportIds, filter.includeHistorical ?? false, at, filter.detail ?? false]);
-  return rows;
+      AND ($4::text IS NULL OR link.project_id IS NOT NULL OR ($7::boolean AND historical.matches_strategy))`,
+  [projects.map(row => row.id), projects.map(row => row.state), scope.workspaceRead, filter.strategyId ?? null,
+    scope.readIds, scope.reportIds, filter.includeHistorical ?? false, at]);
+  const byId = new Map(projects.map(row => [row.id, row]));
+  return rows.map(row => ({ ...byId.get(row.id)!, ...row }));
 }
 
 export function projectView(actor: Principal, row: ProjectRow &
@@ -80,16 +80,16 @@ export type Project = ReturnType<typeof projectView>;
 export type ProjectPage = { items: { project: Project; link?: StrategyProjectLink }[]; nextCursor: string | null;
   canCreate: boolean; canManageStrategyLinks?: boolean };
 
-export async function requireReadableProject(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, id: string, at: Date,
+export async function requireReadableProject(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions' | 'projects'>, db: Executor, actor: Principal, id: string, at: Date,
   scope?: ProjectScope, detail = false) {
-  const [result] = await readableProjectRows(publishing, db, actor, scope ?? await projectReadScope(publishing, db, actor, at), at,
-    { projectId: id, state: 'all', detail });
+  const projects = await publishing.projects.rows(db, actor.workspaceId, { id, state: 'all', detail });
+  const [result] = await projectContributions(publishing, db, scope ?? await projectReadScope(publishing, db, actor, at), at, {}, projects);
   if (!result) throw unavailableRecord();
   return result;
 }
 
-export async function lockProject(db: Executor, actor: Principal, id: string) {
-  const row = await projectRecords.lock(db, actor.workspaceId, id);
+export async function lockProject(publishing: Pick<PublishingDataAccess, 'projects'>, db: Executor, actor: Principal, id: string) {
+  const row = await publishing.projects.lock(db, actor.workspaceId, id);
   if (!row) throw unavailableRecord();
   return row;
 }

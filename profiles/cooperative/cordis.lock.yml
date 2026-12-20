@@ -1,5 +1,5 @@
 version: 1
-digest: 7f4817e2f73ec976a98de847e7cc6705621cd7ee59cef0362c6f55e3dc2b76bb
+digest: d074eb0a6757fc948eaea40586bd2a4d941f15f82f40540838c1b93ec8807c91
 name: cooperative
 plugins:
   - publishing-database
@@ -38,6 +38,7 @@ plugins:
   - publishing-data-access
   - publishing-books
   - publishing-identity
+  - workspace-dashboard-operations
   - publishing-collections
   - workspace-directory
   - teamseed-draft-policy
@@ -65,7 +66,6 @@ plugins:
   - teamseed-decisions
   - teamseed-publication-policy
   - publishing-browser
-  - workspace-dashboard-operations
   - workspace-search-operations
   - record-publication-operations
   - workspace-session-operations

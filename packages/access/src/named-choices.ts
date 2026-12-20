@@ -6,7 +6,7 @@ import type { Principal } from './principal.ts';
 
 export { namedChoice, documentChoice, type ChoiceQuery } from '@fractalsynapse/treeseed/workspace/named-choices';
 
-const errors = {
+export const namedChoiceErrors = {
   ...membershipPageErrors,
   invalid: (message: string) => new OperationProblem(400, 'invalid_request', message),
   missing: unavailableRecord,
@@ -14,5 +14,5 @@ const errors = {
 
 export function namedChoices<T>(service: PublishingDataAccess['workspaces'], db: Executor, actor: Principal, query: ChoiceQuery, scope: unknown[],
   exactId: string | undefined, load: Parameters<typeof service.namedChoices<T>>[5], options?: { emptyExact?: boolean }) {
-  return service.namedChoices(db, actor, query, scope, exactId, load, errors, options);
+  return service.namedChoices(db, actor, query, scope, exactId, load, namedChoiceErrors, options);
 }

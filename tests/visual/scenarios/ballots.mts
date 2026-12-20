@@ -55,7 +55,7 @@ async function assertRows(page, name, titles) {
 
 async function assertFits(page) {
   await expect(page.getByRole('link', { name: 'Notices, 3 unread', exact: true })).toBeVisible();
-  await expectViewportContent(page, page.locator('.governance-directory'));
+  await expectViewportContent(page, page.locator('.record-directory'));
 }
 
 await withReferenceTime(ballotListTime, async () => {

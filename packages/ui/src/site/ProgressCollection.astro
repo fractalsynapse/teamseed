@@ -34,7 +34,7 @@ const items = section === 'progress' ? prioritized
 {entry.account && page && <ProgressLayout mainClass="progress-collection-page" {title} {section} layout="collection" displayName={entry.account.displayName} capabilities={entry.account.capabilities}>
   <p slot="summary" class="subtle">{section === 'progress' ? 'See what goals and strategies are reporting and where measures need review.' : 'Compare the latest reported results with targets in force.'}</p>
   <slot />
-  {section === 'measures' && <form class="governance-list-filters measure-filters" action={path} aria-label="Filter measures">
+  {section === 'measures' && <form class="directory-list-filters measure-filters" action={path} aria-label="Filter measures">
     <NamedPicker client:load name="strategyId" label="Strategy" placeholder="All strategies" appearance="select"
       selected={selection} endpoint={apiEndpoint('listMeasureStrategyOptions')} allowClear submitFilter />
     {filtered && <a href={path}>Clear filter</a>}

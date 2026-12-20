@@ -12,7 +12,7 @@ const filter = wordmarkTreatment && `brightness(${wordmarkTreatment.brightness})
 const wordmark = branding?.wordmarkPath && new URL(branding.wordmarkPath, appOrigin).href;
 const logo = branding?.logoPath ? new URL(branding.logoPath, appOrigin).href : wordmark ? undefined : teamseedLogo.src;
 ---
-<a class:list={['cooperative-brand', size]} href={href} aria-label={name}>
+<a class:list={['cooperative-brand', 'workspace-wordmark', size]} href={href} aria-label={name}>
   {logo && <img class="logo" src={logo} alt="" />}
   {wordmark ? <img class:list={['wordmark', { 'treated-wordmark': filter }]} src={wordmark} alt="" style={filter ? { filter } : undefined} /> : <span>{name}</span>}
 </a>

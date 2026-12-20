@@ -31,10 +31,10 @@ const changedPolicy = candidate.votingRules && JSON.stringify(base?.votingRules)
   <VotingPolicySummary title={`Candidate policy · v${candidate.number}`} stateLabel="Proposed voting rules" rules={candidate.votingRules!} chamberLabels={candidate.votingChamberLabels} />
 </div>}
 <SectionDiff {changes} baseNumber={base?.number} candidateLabel={`${historical || previousCandidate ? 'Later' : proposal ? 'Proposed' : 'Candidate'} · v${candidate.number}`}
-  {historical} {proposal} {previousCandidate} {sectionTargets} />
+  {historical} review={proposal} {previousCandidate} {sectionTargets} />
 
 <script>
-  for (const outline of document.querySelectorAll<HTMLDetailsElement>('[data-proposal-outline]')) {
+  for (const outline of document.querySelectorAll<HTMLDetailsElement>('[data-review-outline]')) {
     outline.addEventListener('click', (event) => {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       if (event.target instanceof Element && event.target.closest('a[href^="#"]')) outline.open = false;

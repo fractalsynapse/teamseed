@@ -32,7 +32,7 @@ const candidateCaption = (task: (typeof reviews)[number]) => {
         <div><h2>Admit your first members</h2><p>Your founding setup gave you administrative access. Record a chamber admission when you have the member’s acceptance and the required approval.</p></div>
         <a class="primary-action editorial-button" href={home.firstMembershipPath}>People &amp; memberships</a>
       </div></section>}
-      {nextBallot && <ParticipationPriority state={nextBallot.dueAt ? 'Voting open' : 'Vote received'} title={nextBallot.title} layout="ballot"
+      {nextBallot && <ParticipationPriority state={nextBallot.dueAt ? 'Voting open' : 'Vote received'} title={nextBallot.title} layout="compact"
         path={nextBallot.path} action={nextBallot.dueAt ? 'Review ballot' : 'View vote receipt'} arrow
         tone={nextBallot.dueAt ? 'positive' : 'neutral'}>
         {priority && <p>Candidate v{priority.edition} · {priority.capacity}</p>}
