@@ -1,6 +1,6 @@
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import type { Pool } from 'pg';
-import { workspaceMarkdown, workspaceMarkdownExports, type MarkdownEdition } from '@fractalsynapse/treeseed/publishing/workspace-markdown';
+import { selectEffectiveExportEditions, workspaceMarkdown, workspaceMarkdownExports, type MarkdownEdition } from '@fractalsynapse/treeseed/publishing/workspace-markdown';
 import type { Principal } from '../../access/src/principal.ts';
 import { targetText } from '../../progress/src/measure-target.ts';
 import { sitePath } from '../../ui/src/site/routes.ts';
@@ -26,19 +26,15 @@ function allowExport(principal: Principal) {
 }
 
 function selectEditions(snapshot: BookSnapshot, requested: string[] | undefined) {
-  const ids = requested ?? Array.from(snapshot.books.keys());
-  const editions = ids.flatMap((id) => {
-    const book = snapshot.book(id);
-    const edition = snapshot.effective(id);
-    if (!edition) {
-      if (requested) throw new OperationProblem(422, 'invalid_input', 'A selected document has no approved edition in force.');
-      return [];
-    }
-    const rendered = projectEditionSummary(snapshot, book, edition);
-    return [{ edition, entry: { documentId: id, versionId: edition.id, title: rendered.title, effectiveAt: edition.effectiveAt!.toISOString(), citationUri: rendered.citationUri } }];
+  return selectEffectiveExportEditions(snapshot, requested, {
+    missingEdition: () => new OperationProblem(422, 'invalid_input', 'A selected document has no approved edition in force.'),
+    empty: () => new OperationProblem(422, 'invalid_input', 'There are no approved editions to export.'),
+    entry(book, edition, id) {
+      const rendered = projectEditionSummary(snapshot, book, edition);
+      return { documentId: id, versionId: edition.id, title: rendered.title,
+        effectiveAt: edition.effectiveAt!.toISOString(), citationUri: rendered.citationUri };
+    },
   });
-  if (!editions.length) throw new OperationProblem(422, 'invalid_input', 'There are no approved editions to export.');
-  return editions;
 }
 
 type MeasureDefinition = { id: string; title: string; unit: string };

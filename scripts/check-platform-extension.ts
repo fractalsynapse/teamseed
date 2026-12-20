@@ -26,6 +26,7 @@ for (const id of [
   'publishEdition', 'withdrawEdition', 'listProjects', 'getOrganizationSettings', 'listAuthorityGrants', 'listAgentGrants',
   'getAccountSignInDetails', 'getKnowledgeExport', 'downloadKnowledgeExport', 'listIdentityConnections',
   'startKnowledgeXmlBackup', 'getKnowledgeXmlBackup', 'listKnowledgeXmlSeries', 'getKnowledgeXmlSnapshot',
+  'stageKnowledgeXmlImport', 'getKnowledgeXmlImport', 'commitKnowledgeXmlImport', 'getKnowledgeXmlImportReceipt',
 ]) {
   const operation = plan.operations.find(operation => operation.id === id);
   if (!operation || plan.plugins.find(plugin => plugin.manifest.id === operation.owner)?.boundary === plan.root) {
@@ -42,6 +43,7 @@ for (const [service, id] of Object.entries({
   publishingDatabase: 'publishing-database',
   invitationAccountDelivery: 'invitation-account-delivery',
   browserSignIn: 'publishing-identity',
+  workspaceIdentity: 'publishing-identity',
   workspaceSignIn: 'workspace-sign-in',
   accountWorkflows: 'publishing-identity',
   identityRealmPresentation: 'identity-accounts',

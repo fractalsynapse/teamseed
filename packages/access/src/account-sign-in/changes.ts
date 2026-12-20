@@ -11,7 +11,7 @@ export function accountSignInChanges({ pool, storage, issuer, provider, send, se
   send(address: string, code?: string): Promise<boolean>; secret?: string; now?: () => Date;
 }, create = createSignInChanges) {
   return create<Principal>({
-    pool, provider, send, secret, now, product: 'Teamseed', table: 'account_sign_in_changes', unavailableRecord,
+    pool, provider, send, secret, now, product: 'Teamseed', unavailableRecord,
     problem: (...args) => new OperationProblem(...args),
     resolveAccount: (db, actor, lock) => ownAccountIdentity(storage, db, actor, issuer, lock),
     onVerifiedEmail: (db, actor, identity, address) => storage.identities.saveVerifiedAddress(db, identity.id, actor.workspaceId, address),

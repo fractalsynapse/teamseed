@@ -120,8 +120,8 @@ async function seedTemplate(db: PoolClient, workspace: string, record: FoundingR
   [workspace, { bylaws: book, chambers }, documentDrafts, configuration.id]);
 }
 
-export function knowledgeImports(publishing: Pick<PublishingDataAccess, 'archive' | 'commitIntent' | 'workspaces' | 'xml' | 'identityRestore' | 'workspaceBackups' | 'xmlImports' | 'xmlRestorations' | 'historicalWorkspaceRestore'>, pool: Pool, workspace: string, config: LocalConfig, files: HistoricalFiles) {
-  return workspaceXmlImports<FoundingProof, TemplateFile | HistoricalFile, KnowledgeImportPreview, Payload, ImportReceipt, ImportCommit,
+export function knowledgeImports(publishing: Pick<PublishingDataAccess, 'archive' | 'commitIntent' | 'workspaces' | 'xml' | 'identityRestore' | 'workspaceBackups' | 'xmlImports' | 'xmlRestorations' | 'historicalWorkspaceRestore'>, pool: Pool, workspace: string, config: LocalConfig, files: HistoricalFiles, create = workspaceXmlImports) {
+  return create<FoundingProof, TemplateFile | HistoricalFile, KnowledgeImportPreview, Payload, ImportReceipt, ImportCommit,
     Awaited<ReturnType<ReturnType<typeof cooperativeRestore>["restore"]>>>(publishing, pool, workspace, {
     actor: founderActor,
     readFile: readKnowledgeFile,
