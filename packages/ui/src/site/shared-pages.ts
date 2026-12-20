@@ -11,7 +11,7 @@ import type { WebLocals } from '../../../runtime/src/request-context.ts';
 import type { listMemberships } from '../../../access/src/membership/memberships.ts';
 import type { listInvitations } from '../../../access/src/membership/invitations.ts';
 import type { searchWorkspace } from '../../../workspace/src/search.ts';
-import type { listNotices } from '../../../workspace/src/notices.ts';
+import type { CooperativeNoticePage } from '../../../workspace/src/notices.ts';
 import type { TeamSummary } from '../../../workspace/src/teams.ts';
 import { publicEditionLabel, publicTypeLabel } from '../public/public-record-labels.ts';
 import { readerRelations } from '../public/reader-relations.ts';
@@ -290,7 +290,7 @@ export function sharedCooperativePages(locals: WebLocals): SharedPageContext<Pub
         const query = new URLSearchParams({ limit: '15', ...(cursor ? { cursor } : {}) });
         const response = await fetchOperation(request, 'listNotices', {}, query);
         if (!response.ok) return;
-        const page: Awaited<ReturnType<typeof listNotices>> = await response.json();
+        const page: CooperativeNoticePage = await response.json();
         const { account } = await workspaceEntry(request, new URL(request.url));
         return { nextCursor: page.nextCursor, items: page.items.map(item => {
           const date = new Date(item.createdAt);

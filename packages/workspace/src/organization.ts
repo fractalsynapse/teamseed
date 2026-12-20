@@ -11,9 +11,9 @@ import { readPresentation } from '../../runtime/src/presentation.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 
 type Settings = ReturnType<typeof projectOrganization>;
-type Data = Pick<PublishingDataAccess, 'workspaces' | 'commitIntent'>;
+type Data = Pick<PublishingDataAccess, 'workspaces' | 'commitIntent' | 'identityConnections'>;
 
-function administrationPolicy(data: Pick<Data, 'workspaces'>, config: LocalConfig):
+function administrationPolicy(data: Pick<Data, 'workspaces' | 'identityConnections'>, config: LocalConfig):
 WorkspaceAdministrationPolicy<Principal, Settings, Settings['profile']> {
   const project: WorkspaceAdministrationPolicy<Principal, Settings, Settings['profile']>['project'] =
     async (db, workspace) => projectOrganization(workspace, config, await readPresentation(data, db, workspace.id, config));

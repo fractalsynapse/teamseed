@@ -7,7 +7,7 @@ import { cooperativeSessionDetails } from './workspace-session.ts';
 
 export default definePlugin({
   provides: ['workspaceSessionPolicy'],
-  inject: ['accountWorkflows', 'publishingDataAccess'],
+  inject: ['accountWorkflows', 'publishingDataAccess', 'workspaceNoticeFeed'],
   apply(ctx) {
     const { publishingDataAccess: data, accountWorkflows } = ctx;
     const policy: WorkspaceSessionPolicy<Principal, Awaited<ReturnType<typeof readCooperativeAccount>>> = {
@@ -17,7 +17,7 @@ export default definePlugin({
         const label = identity.provider === 'platfolio' ? await identityOrganizationLabel(data, db, actor, identity.id) : undefined;
         return label ? { organizationLabel: label } : {};
       },
-      details: (db, actor, account) => cooperativeSessionDetails(data, db, actor, account),
+      details: (db, actor, account) => cooperativeSessionDetails(data, ctx.workspaceNoticeFeed, db, actor, account),
     };
     ctx.provide('workspaceSessionPolicy', policy);
   },

@@ -17,7 +17,7 @@ The product is the cooperative’s shared governance record. Purpose and objecti
 | MCP | Streamable HTTP, tool and resource registration, and OAuth resource discovery | Approved tool and resource bindings, capability checks and principal resolution. [MCP catalog](mcp.yaml) |
 | CLI | Profile and lifecycle commands plus contributed command dispatch | `trsd setup credential` from the founding extension. [Founding plugin](../packages/founding/src/plugin.ts) |
 
-TeamSeed’s `cooperative` profile inherits the installed TreeSeed `publication` bundle and adds the cooperative plugins. Its only profile replacement is `catalog:product`. The chosen catalogs determine the active routes and operations, including inherited TreeSeed handlers. The YAML assigns stable Cordis IDs and module names. The owning packages declare injected services and application contributions in TypeScript. TreeSeed resolves the shared plan for Astro and the Cordis runtime, verifies the lock and matching build before readiness, and runs migrations before serving. Keycloak runs as a separate service. [Profile](../profiles/cooperative/cordis.yml) · [Split handoff](tree-seed-split.md)
+TeamSeed’s `cooperative` profile inherits the installed TreeSeed `publication` bundle and adds the cooperative plugins. The profile explicitly selects the TeamSeed catalog and the cooperative document-editor component. TreeSeed supplies the shared service providers. The chosen catalogs determine the active routes and operations, including inherited TreeSeed handlers. The YAML assigns stable Cordis IDs and module names. The owning packages declare injected services and application contributions in TypeScript. TreeSeed resolves the shared plan for Astro and the Cordis runtime, verifies the lock and matching build before readiness, and runs migrations before serving. Keycloak runs as a separate service. [Profile](../profiles/cooperative/cordis.yml) · [Split handoff](tree-seed-split.md)
 
 ```mermaid
 flowchart LR
@@ -50,9 +50,11 @@ Reference implementations are `examples/cordis` at `54cbf0f` and `examples/dsh` 
 
 ## Shared workflows and cooperative policy
 
-TreeSeed is the upstream package. TeamSeed selects its cooperative catalogs and contributes Cordis policies to TreeSeed’s built-in services. TreeSeed assembles the workspace dashboard, notice feed, project directory and commands, Historical knowledge backups, and browser transport. The same shared services own storage, scope, ordering, revisions, and other workflow rules.
+TreeSeed is the upstream package. TeamSeed selects its cooperative catalogs and contributes Cordis policies to TreeSeed’s built-in services. TreeSeed assembles the workspace dashboard, mounted notice feed, project directory, browser transport, and publishing workflows. The document, release, public library, Markdown and XML operation plugins call their TreeSeed workflows directly. The same shared services own storage, scope, ordering, revisions, and other workflow rules.
 
 TeamSeed contributes ballot and proposal priorities, cooperative notice audiences and exact targets, project strategy links and reporting fields, cooperative archive records, and browser authority for founding and invitations. TreeSeed reads common project and archive rows through its selected data service and resolves default cache handling from operation IDs. TeamSeed's transport contribution names only operations that require cooperative browser context or additional cache directives. [Plugin inventory](plugins.md) · [Transport policy](../packages/runtime/src/transport-policy.ts)
+
+The document editor uses TreeSeed’s shared fields, section state, save retries and recovery from a changed base. TeamSeed supplies voting, targets and proposal handoffs through its selected editor component. The observation transaction takes a workspace-scoped shared lock through the selected document version service. Human authority and agent grants read through selected stores, and sign-in checks use the same broker service as the identity settings operations. TeamSeed can join TreeSeed’s read projections without taking locks on them.
 
 ## Browser page ownership
 

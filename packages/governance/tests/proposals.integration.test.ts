@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import type { Principal } from '../../access/src/principal.ts';
 import { readBooks } from '../../knowledge/src/books.ts';
-import { createBook, createEdition } from '../../knowledge/src/drafting.ts';
+import { createBook, createEdition } from '../../knowledge/tests/document-writes-fixture.ts';
 import { createTestPool, publishing } from '../../runtime/tests/selected-test-database.ts';
 import { listProposalCandidates, listProposals } from '../src/proposal-lists.ts';
 import { getProposal } from '../src/proposal-records.ts';

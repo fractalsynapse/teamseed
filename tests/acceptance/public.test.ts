@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
-import type { PublicKnowledgeExportManifest } from '../../packages/publication/src/public-export.ts';
+import type { PublicKnowledgeExportManifest } from '../../packages/publication/tests/public-export-fixture.ts';
 import type { PublicBook } from '../../packages/publication/src/public-records.ts';
 import { publicEditions } from '../fixtures/public-editions.ts';
 const legacyEditions = publicEditions();

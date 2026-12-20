@@ -17,3 +17,11 @@ test('extension SQL cannot read, modify or lock core relations', () => {
   assert.equal(coreSchemaReference('SELECT * FROM memberships JOIN ${publishing.readProjection("participantDirectory")} p ON true', tables), undefined);
   assert.equal(coreSchemaReference('ALTER TABLE memberships ADD FOREIGN KEY (person) REFERENCES workspace_participants(id)', tables), undefined);
 });
+
+test('extension queries can join core projections but cannot acquire locks on them', () => {
+  const query = '`SELECT * FROM measures m JOIN ${publishing.readProjection("document")} AS b ON m.document_id = b.id';
+  for (const lock of ['FOR SHARE OF b', 'FOR UPDATE', 'FOR KEY SHARE OF m, "b"', 'FOR NO KEY UPDATE OF b SKIP LOCKED']) {
+    assert.equal(coreSchemaReference(query + ' ' + lock + '`', new Set()), 'read projection document');
+  }
+  assert.equal(coreSchemaReference(query + ' FOR UPDATE OF m`', new Set()), undefined);
+});

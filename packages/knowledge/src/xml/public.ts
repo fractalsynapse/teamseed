@@ -1,16 +1,15 @@
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
-import type { publicCurrentXml as publicSnapshots } from '@fractalsynapse/treeseed/xml/export-workflow';
-import type { Pool, PoolClient } from 'pg';
+import type { KnowledgeXmlPolicy } from '@fractalsynapse/treeseed/xml/knowledge-operations';
+import type { Principal } from '../../../access/src/principal.ts';
+import type { PoolClient } from 'pg';
 import { publicShelves, type PublicShelf } from '../../../publication/src/shelves.ts';
 import { readPublicSnapshot, readPublishedBody } from '../../../publication/src/public-records.ts';
 import { readPublicProfile } from '../../../runtime/src/installation.ts';
 import type { LocalConfig } from '../../../runtime/src/local-config.ts';
-import { unavailableRecord } from '../../../runtime/src/problem.ts';
 import { visualReferenceTime } from '../../../runtime/src/visual-reference-time.ts';
 import type { Book, DocumentType } from '../books.ts';
-import type { ArtifactStore } from '@fractalsynapse/treeseed/artifacts';
 import { xmlKey, type XmlRecord } from './format.ts';
-import { seriesMetadata, storeHead, type XmlGraph } from './snapshots.ts';
+import type { XmlGraph } from './snapshots.ts';
 
 type PublicationSnapshot = Awaited<ReturnType<typeof readPublicSnapshot>>;
 
@@ -60,27 +59,20 @@ async function readPublicXmlGraph(publishing: Pick<PublishingDataAccess, 'reader
   return { source, records, pins };
 }
 
-export function publicCurrentXml(publishing: Pick<PublishingDataAccess, 'reader' | 'workspaces' | 'xml'>, pool: Pool, workspace: string, config: LocalConfig, artifacts: ArtifactStore, create: typeof publicSnapshots) {
-  const lifecycle = create(publishing.xml, pool, workspace, {
+export function publicCurrentXmlPolicy(publishing: Pick<PublishingDataAccess, 'reader' | 'workspaces' | 'identityConnections'>,
+  workspace: string, config: LocalConfig): KnowledgeXmlPolicy<Principal>['publicXml'] {
+  return {
     shelves: publicShelves.map(shelf => shelf.id),
-    unavailable: unavailableRecord,
     context: db => readPublicProfile(publishing, db, config),
-    async generate(db, series, ordered, profile) {
+    async graph(db, shelves, profile) {
       const snapshot = await readPublicSnapshot(publishing, db, workspace);
       const at = visualReferenceTime() ?? new Date();
-      const graph = await readPublicXmlGraph(publishing, db, workspace, ordered, profile.publicRecordOrigin, profile.name, snapshot);
-      return storeHead(publishing, db, artifacts, series, graph, at);
+      const graph = await readPublicXmlGraph(publishing, db, workspace, shelves as PublicShelf[], profile.publicRecordOrigin, profile.name, snapshot);
+      return { graph, at };
     },
     async visiblePublications(db) {
       return new Set((await readPublicSnapshot(publishing, db, workspace)).eligible.map(entry => entry.id));
     },
-  });
-  return {
-    async refresh(selection: PublicShelf[] | undefined) {
-      const { series, ordered, context: profile, row } = await lifecycle.refresh(selection);
-      const origin = new URL(profile.publicRecordOrigin);
-      return { row, metadata: seriesMetadata(series, row, origin, publicXmlLinks(origin, ordered, row.id)) };
-    },
-    exact: lifecycle.exact,
+    links: (origin, shelves, id) => publicXmlLinks(origin, shelves as PublicShelf[], id),
   };
 }

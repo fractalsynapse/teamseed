@@ -1,5 +1,5 @@
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
-import { agentGrantRecords, resolveGrantAuthorities, type GrantAuthority } from '@fractalsynapse/treeseed/identity/agent-grants';
+import { resolveGrantAuthorities, type GrantAuthority } from '@fractalsynapse/treeseed/identity/agent-grants';
 export { selectRecordAuthority, type GrantAuthority } from '@fractalsynapse/treeseed/identity/agent-grants';
 import type { Pool } from 'pg';
 import { IdempotencyConflict } from '../../runtime/src/idempotency.ts';
@@ -11,14 +11,14 @@ import { sponsoredGrantWorkflow, type SponsoredGrantInput } from '@fractalsynaps
 import { appendWorkEvent } from '../../runtime/src/work-events.ts';
 
 const registeredAgent = 'sponsored-drafter';
-export async function requireActiveGrant(db: Executor, actor: Principal, grant: GrantAuthority | undefined) {
+export async function requireActiveGrant(publishing: Pick<PublishingDataAccess, 'sponsoredGrants'>, db: Executor, actor: Principal, grant: GrantAuthority | undefined) {
   if (!actor.grants) return;
   if (!grant) throw unavailableRecord();
-  if (!await agentGrantRecords.lockActive(db, actor, grant.id)) throw unavailableRecord();
+  if (!await publishing.sponsoredGrants.lockActive(db, actor, grant.id)) throw unavailableRecord();
 }
 
-function cooperativeGrantWorkflow(publishing: Pick<PublishingDataAccess, 'readProjection'>) {
-  return sponsoredGrantWorkflow<Principal>({
+function cooperativeGrantWorkflow(publishing: Pick<PublishingDataAccess, 'readProjection' | 'sponsoredGrants'>) {
+  return sponsoredGrantWorkflow<Principal>(publishing.sponsoredGrants, {
     async authorize(db, sponsor, agent, { teamId, targetIds, scopes }) {
       if (agent !== registeredAgent || (teamId && !sponsor.teamIds.includes(teamId))) throw unavailableRecord();
       if (scopes.some(scope => !scopedCapability(sponsor, scope, teamId))) {
@@ -38,23 +38,23 @@ function cooperativeGrantWorkflow(publishing: Pick<PublishingDataAccess, 'readPr
   });
 }
 
-export function listAgentGrants(publishing: Pick<PublishingDataAccess, 'readProjection'>, db: Executor, sponsor: Principal, page: PageInput, now: Date) {
+export function listAgentGrants(publishing: Pick<PublishingDataAccess, 'readProjection' | 'sponsoredGrants'>, db: Executor, sponsor: Principal, page: PageInput, now: Date) {
   return cooperativeGrantWorkflow(publishing).list(db, sponsor, page, now);
 }
 
-export function createAgentGrant(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection'>, pool: Pool,
+export function createAgentGrant(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'sponsoredGrants'>, pool: Pool,
   sponsor: Principal, input: SponsoredGrantInput, key: string, now: Date) {
   return cooperativeGrantWorkflow(publishing).create(publishing, pool, sponsor, input, key, now);
 }
 
-export function revokeAgentGrant(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection'>, pool: Pool,
+export function revokeAgentGrant(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'sponsoredGrants'>, pool: Pool,
   sponsor: Principal, id: string, input: ReasonedRevision, key: string, now: Date) {
   return cooperativeGrantWorkflow(publishing).revoke(publishing, pool, sponsor, id, input, key, now);
 }
 
-export async function resolveSponsoredAgent(db: Executor, workspace: string, client: string, now: Date, resolveSponsor: (id: string) => Promise<Principal | null>) {
+export async function resolveSponsoredAgent(publishing: Pick<PublishingDataAccess, 'sponsoredGrants'>, db: Executor, workspace: string, client: string, now: Date, resolveSponsor: (id: string) => Promise<Principal | null>) {
   if (!['teamseed-sponsored-api', 'teamseed-sponsored-mcp'].includes(client)) return null;
-  const rows = await agentGrantRecords.active(db, workspace, registeredAgent, now);
+  const rows = await publishing.sponsoredGrants.active(db, workspace, registeredAgent, now);
   const grants = await resolveGrantAuthorities(rows, resolveSponsor, (sponsor, row) => {
     if (!sponsor.capabilities.includes('agents:manage') || (row.team_id && !sponsor.teamIds.includes(row.team_id))) return;
     return { scopes: row.scopes.filter(scope => scopedCapability(sponsor, scope, row.team_id)), visibleTeams: sponsor.teamIds };

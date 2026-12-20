@@ -1,6 +1,5 @@
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
-import type { Pool } from 'pg';
-import { selectEffectiveExportEditions, workspaceMarkdown, workspaceMarkdownExports, type MarkdownEdition } from '@fractalsynapse/treeseed/publishing/workspace-markdown';
+import { selectEffectiveExportEditions, workspaceMarkdown, type workspaceMarkdownExports, type MarkdownEdition, type WorkspaceMarkdownExportPolicy } from '@fractalsynapse/treeseed/publishing/workspace-markdown';
 import type { Principal } from '../../access/src/principal.ts';
 import { targetText } from '../../progress/src/measure-target.ts';
 import { sitePath } from '../../ui/src/site/routes.ts';
@@ -8,7 +7,6 @@ import type { OperationChannel } from '../../runtime/src/operations.ts';
 import { IdempotencyConflict } from '../../runtime/src/idempotency.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 import { visualReferenceTime } from '../../runtime/src/visual-reference-time.ts';
-import type { ArtifactStore } from '@fractalsynapse/treeseed/artifacts';
 import { readBooks, type BookSnapshot, type Edition } from './books.ts';
 import { authoredParent, projectEditionSummary } from './projection.ts';
 
@@ -17,7 +15,7 @@ export type ExportReceipt = { exportId: string; asOf: string; documentCount: num
   previewPath: string; downloadPath: string; resourceUri: string; selection?: 'all_authorized' | 'selected_documents'; origin?: OperationChannel };
 
 
-export type KnowledgeExport = Awaited<ReturnType<ReturnType<typeof createExports>['read']>>;
+export type KnowledgeExport = Awaited<ReturnType<ReturnType<typeof workspaceMarkdownExports<Principal, ExportReceipt>>['read']>>;
 
 function allowExport(principal: Principal) {
   if (!principal.capabilities.includes('knowledge:read') || !principal.capabilities.includes('knowledge:export')) {
@@ -74,11 +72,10 @@ function cooperativeMarkdown(snapshot: BookSnapshot, entries: { entry: EditionEn
   })));
 }
 
-export function createExports(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'exports' | 'versions' | 'workspaces'>, pool: Pool,
-  artifacts: ArtifactStore, locations: (id: string) => Pick<ExportReceipt, 'downloadPath' | 'resourceUri'>,
-  filenamePrefix = 'teamseed', create = workspaceMarkdownExports,
-) {
-  return create<Principal, ExportReceipt>(publishing, pool, artifacts, {
+export function markdownPolicy(publishing: Pick<PublishingDataAccess, 'exports' | 'versions' | 'workspaces'>,
+  locations: (id: string) => Pick<ExportReceipt, 'downloadPath' | 'resourceUri'>,
+): WorkspaceMarkdownExportPolicy<Principal, ExportReceipt> {
+  return {
     authorize: allowExport,
     unavailable: unavailableRecord,
     idempotencyConflict: message => new IdempotencyConflict(message),
@@ -103,5 +100,5 @@ export function createExports(publishing: Pick<PublishingDataAccess, 'commitInte
       return { ...receipt, selection: selected ? 'selected_documents' : 'all_authorized', ...(origin ? { origin: origin as OperationChannel } : {}),
         previewPath: `${sitePath('knowledge')}?${new URLSearchParams({ export: receipt.exportId })}`, ...locations(receipt.exportId) };
     },
-  }, filenamePrefix);
+  };
 }

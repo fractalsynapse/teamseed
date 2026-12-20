@@ -1,25 +1,24 @@
 import { definePlugin } from '@fractalsynapse/treeseed/sdk';
-import type { PublicRecordOperations } from '@fractalsynapse/treeseed/publishing/public-record-operations';
-import { listPublicRecords, openPublicRecord } from './public-records.ts';
-import { downloadPublicKnowledgeExport, previewPublicKnowledgeExport } from './public-export.ts';
-import type { PublicShelf } from './shelves.ts';
+import type { PublicRecordPolicy } from '@fractalsynapse/treeseed/publishing/public-record-operations';
+import { recordPresentation } from './public-records.ts';
+import { publicationSnapshot, type PublishedEntry } from './editions.ts';
+import { publicShelves } from './shelves.ts';
 import { readPublicProfile } from '../../runtime/src/installation.ts';
 import { membershipPageErrors } from '../../access/src/membership/records.ts';
+import { unavailableRecord } from '../../runtime/src/problem.ts';
+import { visualReferenceTime } from '../../runtime/src/visual-reference-time.ts';
 
 export default definePlugin({
   provides: ['publicRecordPolicy'],
-  inject: ['publishingDataAccess', 'teamseedConfig', 'publishingDatabase', 'teamseedInstallation'],
-  async apply(ctx) {
-    const { publishingDataAccess: data, teamseedConfig: config, publishingDatabase: pool, teamseedInstallation: { workspaceId } } = ctx;
-    const sign = await data.workspaces.workspaceCursorSigner(pool, workspaceId, {
-      ...membershipPageErrors, unavailable: () => new Error('Public library pagination is unavailable.'),
-    });
-    const policy: PublicRecordOperations = {
-      list: query => listPublicRecords(data, pool, workspaceId, query, sign),
-      previewExport: shelves => previewPublicKnowledgeExport(data, pool, workspaceId, shelves as PublicShelf[] | undefined),
-      downloadExport: shelves => downloadPublicKnowledgeExport(data, pool, workspaceId,
-        transaction => readPublicProfile(data, transaction, config), shelves as PublicShelf[] | undefined),
-      read: (slug, version) => openPublicRecord(data, pool, workspaceId, slug, version),
+  inject: ['publishingDataAccess', 'teamseedConfig', 'teamseedInstallation'],
+  apply(ctx) {
+    const { publishingDataAccess: data, teamseedConfig: config, teamseedInstallation: { workspaceId } } = ctx;
+    const policy: PublicRecordPolicy<PublishedEntry, ReturnType<ReturnType<typeof publicationSnapshot>['project']>> = {
+      ...recordPresentation, snapshot: publicationSnapshot, workspaceId, shelves: publicShelves,
+      pageErrors: { ...membershipPageErrors, unavailable: () => new Error('Public library pagination is unavailable.') },
+      unavailable: unavailableRecord,
+      referenceTime: visualReferenceTime,
+      profile: db => readPublicProfile(data, db, config),
     };
     ctx.provide('publicRecordPolicy', policy);
   },

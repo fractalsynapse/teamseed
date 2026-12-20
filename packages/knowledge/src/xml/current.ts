@@ -1,19 +1,16 @@
-import type { workspaceCurrentXml } from '@fractalsynapse/treeseed/xml/export-workflow';
+import type { KnowledgeXmlPolicy } from '@fractalsynapse/treeseed/xml/knowledge-operations';
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
-import type { Pool, PoolClient } from 'pg';
+import type { PoolClient } from 'pg';
 import type { Principal } from '../../../access/src/principal.ts';
 import { IdempotencyConflict, type Json } from '../../../runtime/src/idempotency.ts';
 import { OperationProblem, unavailableRecord } from '../../../runtime/src/problem.ts';
 import { visualReferenceTime } from '../../../runtime/src/visual-reference-time.ts';
-import type { ArtifactStore } from '@fractalsynapse/treeseed/artifacts';
 import { readBooks, type Edition } from '../books.ts';
 import { projectEditionSummary } from '../projection.ts';
 import { xmlKey, type XmlField, type XmlRecord } from './format.ts';
-import { seriesMetadata, snapshotMetadata, storeHead,
-  type XmlGraph, type XmlPin, type XmlSeries } from './snapshots.ts';
+import type { XmlGraph, XmlPin, XmlSeries } from './snapshots.ts';
 
 export type ExportOwner = (kind: 'human' | 'agent', id: string) => Promise<Principal | null>;
-type XmlContext = { pool: Pool; artifacts: ArtifactStore; origin: URL; owner: ExportOwner };
 const exportPrincipal = (principal: Principal) => ({ ...principal, operationCapability: 'knowledge:export' });
 function requireExport(principal: Principal) {
   if (!principal.capabilities.includes('knowledge:export') || !principal.capabilities.includes('knowledge:read')) throw unavailableRecord();
@@ -77,9 +74,9 @@ export async function readCurrentKnowledgeGraph(publishing: Pick<PublishingDataA
   return { source: workspace.name, records, pins };
 }
 
-export function currentXml(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'versions' | 'workspaces' | 'xml'>, context: XmlContext, create: typeof workspaceCurrentXml) {
-  const { pool, artifacts, origin, owner } = context;
-  const lifecycle = create<Principal>(publishing, pool, {
+export function currentXmlPolicy(publishing: Pick<PublishingDataAccess, 'versions' | 'workspaces'>,
+  owner: ExportOwner): KnowledgeXmlPolicy<Principal>['current'] {
+  return {
     address: actor => actor,
     now: () => visualReferenceTime() ?? new Date(),
     unavailable: unavailableRecord,
@@ -96,26 +93,6 @@ export function currentXml(publishing: Pick<PublishingDataAccess, 'commitIntent'
         throw new OperationProblem(422, 'invalid_input', 'Choose readable documents with editions in force.');
       }
     },
-    async refresh(db, producer, series, at, authorize) {
-      const graph = await readCurrentKnowledgeGraph(publishing, db, producer, series, at);
-      await authorize(graph.pins);
-      return storeHead(publishing, db, artifacts, series, graph, at);
-    },
-  });
-  return {
-    refresh: lifecycle.refresh,
-    exact: lifecycle.exact,
-    async create(actor: Principal, documentIds: string[] | undefined, key: string) {
-      const { series, row } = await lifecycle.create(actor, documentIds, key);
-      return seriesMetadata(series, row, origin);
-    },
-    async list(actor: Principal, cursor: string | undefined) {
-      const page = await lifecycle.list(actor, cursor);
-      return { items: page.items.map(({ series, row }) => seriesMetadata(series, row, origin)), nextCursor: page.nextCursor };
-    },
-    async history(actor: Principal, id: string, cursor: string | undefined) {
-      const page = await lifecycle.history(actor, id, cursor);
-      return { items: page.items.map(({ series, row }) => snapshotMetadata(series, row, origin)), nextCursor: page.nextCursor };
-    },
+    graph: (db, producer, series, at) => readCurrentKnowledgeGraph(publishing, db, producer, series, at),
   };
 }

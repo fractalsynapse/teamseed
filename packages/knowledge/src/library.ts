@@ -1,12 +1,10 @@
 import { matchesQuery } from '@fractalsynapse/treeseed/knowledge/query';
-import { pageWorkspaceBooks, selectScopedBooks } from '@fractalsynapse/treeseed/knowledge/workspace-search';
-import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
-import type { Pool } from 'pg';
+import { selectScopedBooks } from '@fractalsynapse/treeseed/knowledge/workspace-search';
 import type { Principal } from '../../access/src/principal.ts';
 import { scopedCapability } from '../../access/src/authority.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 import { sitePath } from '../../ui/src/site/routes.ts';
-import { readBooks, type Book, type BookSnapshot, type DocumentType, type Edition } from './books.ts';
+import { type Book, type BookSnapshot, type DocumentType, type Edition } from './books.ts';
 import { membershipPageErrors } from '../../access/src/membership/records.ts';
 import { authoredParent, projectBook, projectEditionSummary } from './projection.ts';
 
@@ -32,10 +30,14 @@ function editionMatches(snapshot: BookSnapshot, book: Book, edition: Edition, qu
   return Boolean(goal && authoredParent(goal)?.id === query.objectiveId);
 }
 
-function* selectBooks(snapshot: BookSnapshot, principal: Principal, query: BookQuery, everyEdition = false) {
+function validateBookQuery(snapshot: BookSnapshot, query: BookQuery) {
   for (const [type, id] of [['objective', query.objectiveId], ['goal', query.goalId]] as const) {
     if (id && snapshot.books.get(id)?.document_type !== type) throw unavailableRecord();
   }
+}
+
+function* selectBooks(snapshot: BookSnapshot, principal: Principal, query: BookQuery, everyEdition = false) {
+  validateBookQuery(snapshot, query);
   yield* selectScopedBooks(snapshot, snapshot.books.values(), principal, query,
     (book, edition, current) => editionMatches(snapshot, book, edition, query, current), unavailableRecord, everyEdition);
 }
@@ -43,16 +45,19 @@ function* selectBooks(snapshot: BookSnapshot, principal: Principal, query: BookQ
 export const libraryPageErrors = { ...membershipPageErrors, unavailable: () => new OperationProblem(503, 'unavailable', 'The library is unavailable.') };
 export const libraryFilters = (query: BookQuery) => [query.objectiveId ?? null, query.goalId ?? null];
 
-export async function pageBooks(publishing: Pick<PublishingDataAccess, 'versions' | 'workspaces'>, pool: Pool, principal: Principal, query: BookQuery, now: Date) {
-  const snapshot = await readBooks(publishing, pool, principal, now);
-  const current = !query.edition || query.edition === 'effective';
-  const books = Array.from(selectBooks(snapshot, principal, query), ({ book, selected }) => {
-    const projection = projectBook(snapshot, book, selected, current ? 'current' : 'exact');
-    const { number, status } = projectEditionSummary(snapshot, book, selected);
-    return { ...projection, listedEdition: { versionId: selected.id, number, status },
-      path: current ? projection.path : sitePath('document-version', { documentId: book.id, versionId: selected.id }) };
-  });
-  return pageWorkspaceBooks(pool, principal, query, books, libraryPageErrors, libraryFilters(query));
+export const bookList = {
+  validate: validateBookQuery,
+  matches: editionMatches,
+  project: projectLibraryBook,
+  filters: libraryFilters,
+  pageErrors: libraryPageErrors,
+};
+
+function projectLibraryBook(snapshot: BookSnapshot, book: Book, selected: Edition, current: boolean) {
+  const projection = projectBook(snapshot, book, selected, current ? 'current' : 'exact');
+  const { number, status } = projectEditionSummary(snapshot, book, selected);
+  return { ...projection, listedEdition: { versionId: selected.id, number, status },
+    path: current ? projection.path : sitePath('document-version', { documentId: book.id, versionId: selected.id }) };
 }
 
 export function matchingBookHits(snapshot: BookSnapshot, principal: Principal, query: BookQuery) {
@@ -75,4 +80,4 @@ export function matchingBookHits(snapshot: BookSnapshot, principal: Principal, q
     });
 }
 
-export type LibraryPage = Awaited<ReturnType<typeof pageBooks>>;
+export type LibraryPage = { items: ReturnType<typeof projectLibraryBook>[]; nextCursor: string | null; total: number };

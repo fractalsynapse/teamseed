@@ -5,6 +5,7 @@ required:
   - workspaceTransport
 replace:
   catalog:product: teamseed-product
+  component:documentEditor: teamseed-knowledge-pages
 patches:
   - insert:
       - id: teamseed-draft-policy

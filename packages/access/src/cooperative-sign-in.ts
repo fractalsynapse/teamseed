@@ -2,7 +2,7 @@ import type { Context } from 'cordis';
 import type { WorkspaceSignInPolicy } from '@fractalsynapse/treeseed/identity/workspace-sign-in';
 import { sessionCookie } from './browser-sessions.ts';
 import { linkLocalSubject, localAccounts } from './local-accounts.ts';
-import { beginConnectionCheck, brokerAvailable, reportConnectionCheck } from './identity-connections.ts';
+import { brokerAvailable } from './identity-connections.ts';
 import { openIdentityRecovery, recordRecoveryProof } from './identity-recovery.ts';
 import { consumeBrowserIntent, readBrowserCookie } from './browser-intents.ts';
 import { identifyResume, safeResume } from './return-paths.ts';
@@ -34,11 +34,11 @@ export function cooperativeSignInPolicy(ctx: Context): WorkspaceSignInPolicy {
       ? path : adminIdentity,
     async beginCheck(request, id) {
       const actor = await ctx.teamseedPrincipals.api(request);
-      return actor ? beginConnectionCheck(db, actor, id, config) : undefined;
+      return actor ? ctx.workspaceIdentityConnections.beginCheck(actor as never, id) : undefined;
     },
     async recordCheck(request, id, revision, passed) {
       const actor = await ctx.teamseedPrincipals.api(request);
-      return actor ? reportConnectionCheck(db, actor, id, revision, passed) : undefined;
+      return actor ? ctx.workspaceIdentityConnections.reportCheck(actor as never, id, revision, passed) : undefined;
     },
     async recordRecovery(request, id, provider, claims) {
       const actor = await ctx.teamseedPrincipals.api(request);

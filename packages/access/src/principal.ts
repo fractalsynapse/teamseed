@@ -38,7 +38,7 @@ function knowledgeXmlReader(principal: Principal | null): Principal | null {
 
 export const employeeFixtureId = 'employee-author';
 
-export function createSandboxPrincipals(publishing: Pick<PublishingDataAccess, 'readProjection' | 'workspaces' | 'xmlRestorations'>, config: LocalConfig, identity: ServiceIdentity, sessions: BrowserSessions, workspaceId: string, pool: Pool) {
+export function createSandboxPrincipals(publishing: Pick<PublishingDataAccess, 'readProjection' | 'workspaces' | 'xmlRestorations' | 'capabilityGrants' | 'sponsoredGrants'>, config: LocalConfig, identity: ServiceIdentity, sessions: BrowserSessions, workspaceId: string, pool: Pool) {
   const accountCapabilities = ['account:read', 'account:write'];
   const legacyAccounts = workspaceId === config.demoWorkspaceId;
   function human(id: string): Principal | null {
@@ -58,7 +58,7 @@ export function createSandboxPrincipals(publishing: Pick<PublishingDataAccess, '
         actor.capabilities.push('knowledge:read', 'knowledge:export', 'workspace:read', 'search:read', 'proposals:read',
           'arguments:read', 'arguments:post', 'chambers:read', 'ballots:read', 'ballots:cast', 'decisions:read', 'progress:read');
       }
-      return effectiveAuthority(pool, actor);
+      return effectiveAuthority(publishing, pool, actor);
     }
     if (localAccounts[id].requireHolding) {
       const memberships = await accountMemberships(pool, principal);
@@ -67,7 +67,7 @@ export function createSandboxPrincipals(publishing: Pick<PublishingDataAccess, '
         return { ...principal, capabilities: ['account:read', 'account:write', ...(acceptedBefore ? ['ballots:cast'] : [])] };
       }
     }
-    return effectiveAuthority(pool, principal);
+    return effectiveAuthority(publishing, pool, principal);
   }
 
   async function grantFor(request: Request, gateway: 'api' | 'mcp'): Promise<Principal | null> {
@@ -100,7 +100,7 @@ export function createSandboxPrincipals(publishing: Pick<PublishingDataAccess, '
         id: 'sandbox-drafter', legacyAuthorId: token.subject };
     }
     if (token.client !== `teamseed-sponsored-${gateway}`) return null;
-    return resolveSponsoredAgent(pool, workspaceId, token.client, new Date(), resolveHuman);
+    return resolveSponsoredAgent(publishing, pool, workspaceId, token.client, new Date(), resolveHuman);
   }
 
   return {
@@ -125,7 +125,7 @@ export function createSandboxPrincipals(publishing: Pick<PublishingDataAccess, '
     mcp: async (request: Request) => knowledgeXmlReader(await grantFor(request, 'mcp')),
     async knowledgeXmlOwner(kind: 'human' | 'agent', id: string) {
       if (kind === 'human') return resolveHuman(id);
-      const agent = await resolveSponsoredAgent(pool, workspaceId, 'teamseed-sponsored-api', new Date(), resolveHuman);
+      const agent = await resolveSponsoredAgent(publishing, pool, workspaceId, 'teamseed-sponsored-api', new Date(), resolveHuman);
       return agent?.id === id ? agent : null;
     },
   };

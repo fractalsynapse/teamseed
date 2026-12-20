@@ -45,7 +45,7 @@ export function projectOrganization(workspace: InstallationWorkspace, config: Lo
 export type OrganizationSettings = ReturnType<typeof projectOrganization>;
 export type PublicWorkspaceProfile = OrganizationSettings['profile'];
 
-export async function readPublicProfile(publishing: Pick<PublishingDataAccess, 'workspaces'>, db: Executor, config: LocalConfig): Promise<PublicWorkspaceProfile> {
+export async function readPublicProfile(publishing: Pick<PublishingDataAccess, 'workspaces' | 'identityConnections'>, db: Executor, config: LocalConfig): Promise<PublicWorkspaceProfile> {
   const workspace = await requireInstallationWorkspace(publishing, db);
   return projectOrganization(workspace, config, await readPresentation(publishing, db, workspace.id, config)).profile;
 }
