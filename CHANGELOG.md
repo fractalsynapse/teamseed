@@ -19,6 +19,14 @@
 - Submit a first edition for review from the editor, link exact related books, and show named measure targets in readers and comparisons. Show ballot record presence during identity recovery and add the workspace Search shortcut.
 - Name document scopes in agent grants, show exact Team editions and eligible ballot capacity, and add permission-filtered Audit labels. Allow authors to link exact related books when replacing a candidate.
 
+## [0.1.9]
+
+### Changed
+
+- Pin TreeSeed SDK `0.1.0-beta.27`. Use its Cordis services for workspace sign-in, Historical knowledge restore, and invitation delivery queues. TeamSeed supplies cooperative policy, records, and presentation.
+- Store invitation delivery jobs in TreeSeed's identity schema. To carry data forward from `0.1.8`, export Historical knowledge from that release and restore it into a fresh installation.
+- Verify the approved catalogs, browser parity, saved artifacts, and invitation retry against TeamSeed `0.1.8`.
+
 ## [0.1.8]
 
 ### Changed
