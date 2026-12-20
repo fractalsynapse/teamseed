@@ -19,7 +19,12 @@
 - Submit a first edition for review from the editor, link exact related books, and show named measure targets in readers and comparisons. Show ballot record presence during identity recovery and add the workspace Search shortcut.
 - Name document scopes in agent grants, show exact Team editions and eligible ballot capacity, and add permission-filtered Audit labels. Allow authors to link exact related books when replacing a candidate.
 
-- Pin TreeSeed SDK `0.1.0-beta.28` and use its Cordis services for directory access, publishing, XML import, and workspace identity. Verified against TeamSeed `0.1.9`.
+## [0.1.10]
+
+### Changed
+
+- Pin TreeSeed SDK `0.1.0-beta.28` and use its Cordis services for directory access, publishing, XML import, and workspace identity.
+- Verify approved catalogs, migration checksums, browser parity, and XML recovery against TeamSeed `0.1.9`.
 
 ## [0.1.9]
 
