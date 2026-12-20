@@ -42,6 +42,7 @@ for (const [service, id] of Object.entries({
   publishingDatabase: 'publishing-database',
   invitationAccountDelivery: 'invitation-account-delivery',
   browserSignIn: 'publishing-identity',
+  workspaceSignIn: 'workspace-sign-in',
   accountWorkflows: 'publishing-identity',
   identityRealmPresentation: 'identity-accounts',
 })) {
@@ -119,7 +120,9 @@ for (const entry of readdirSync(join(plan.root, 'packages'), { recursive: true, 
 const coreMigrations = plan.migrations.filter(({ filename }) => filename.startsWith(sdkPath));
 const extensionMigrations = plan.migrations.filter(({ filename }) => !filename.startsWith(sdkPath));
 const coreTables = new Set(coreMigrations.flatMap(({ filename }) => tables(filename)));
-if (!coreTables.has('publications') || !coreTables.has('document_editions')) throw new Error('The shared publishing schema is missing.');
+for (const table of ['publications', 'document_editions', 'invitation_account_deliveries']) {
+  if (!coreTables.has(table)) throw new Error(`TreeSeed must supply the shared table ${table}.`);
+}
 for (const binding of inventory) {
   if (coreTables.has(binding.name) && !binding.resource) throw new Error(`Use a TreeSeed archive resource for ${binding.name}.`);
 }

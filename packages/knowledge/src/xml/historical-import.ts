@@ -5,14 +5,12 @@ import { format, type XmlField } from './format.ts';
 import type { HistoricalFile } from './read-template.ts';
 import { archiveDocumentLinks, archiveLayout, type ArchiveRow, type ArchiveRows } from './historical-graph.ts';
 import { archiveTables } from './historical-inventory.ts';
-import type { BackupRecipe, HistoricalFiles } from '@fractalsynapse/treeseed/xml/archive-files';
-import { archivedRecipe, archiveIdentifierPattern as idPattern, readHistoricalRecords, retainHistoricalArchive } from '@fractalsynapse/treeseed/xml/historical-validation';
+import type { HistoricalFiles } from '@fractalsynapse/treeseed/xml/archive-files';
+import { archiveIdentifierPattern as idPattern, readHistoricalRecords, retainHistoricalArchive } from '@fractalsynapse/treeseed/xml/historical-validation';
 
-export type HistoricalPayload = {
-  backupId: string; seriesId: string; snapshotId: string; workspaceId: string;
-  requestedAt: string; asOf: string; sha256: string; counts: { kind: string; count: number }[];
-  tables: Record<string, ArchiveRow[]>; recipe: BackupRecipe;
-};
+import type { HistoricalArchive as HistoricalPayload } from '@fractalsynapse/treeseed/xml/historical-restore';
+export type { HistoricalPayload };
+
 export const invalidArchive = (message = 'The Historical knowledge file has an invalid or incomplete record graph.') =>
   new OperationProblem(422, 'invalid_input', message);
 
@@ -56,8 +54,4 @@ export async function prepareHistoricalImport(publishing: Pick<PublishingDataAcc
     markdown: rows.knowledge_exports ?? [],
   }, invalidArchive);
   return { ...header, backupId, snapshotId: file.snapshotId, asOf: file.asOf, sha256: file.sha256, counts, tables: rows, recipe };
-}
-
-export function retainedRecipe(row: ArchiveRow | undefined) {
-  return row ? archivedRecipe(row, invalidArchive) : undefined;
 }
