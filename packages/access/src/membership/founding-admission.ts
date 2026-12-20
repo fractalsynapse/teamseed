@@ -1,11 +1,12 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import { sitePath } from '../../../ui/src/site/routes.ts';
 import { scopedCapability } from '../authority.ts';
 import type { Principal } from '../principal.ts';
 import type { Executor } from './records.ts';
 
-export async function isRecordedFounder(db: Executor, actor: Principal) {
+export async function isRecordedFounder(publishing: Pick<PublishingDataAccess, 'readProjection'>, db: Executor, actor: Principal) {
   const { rowCount } = await db.query(`SELECT 1 FROM installation_founding f
-    JOIN participant_identities i ON i.id = f.founder_identity_id
+    JOIN ${publishing.readProjection('linkedIdentity')} i ON i.id = f.founder_identity_id
     WHERE f.workspace_id = $1 AND f.state = 'completed' AND i.participant_id = $2`, [actor.workspaceId, actor.id]);
   return Boolean(rowCount);
 }
@@ -26,9 +27,9 @@ export async function isFoundingChamber(db: Executor, workspace: string, chamber
   return Boolean(rowCount);
 }
 
-export async function firstMembershipPath(db: Executor, actor: Principal, at: Date) {
+export async function firstMembershipPath(publishing: Pick<PublishingDataAccess, 'readProjection'>, db: Executor, actor: Principal, at: Date) {
   if (actor.kind === 'human' && scopedCapability(actor, 'membership:admin', null)
-      && await isRecordedFounder(db, actor) && !await hasEffectiveMembership(db, actor.workspaceId, at)) {
+      && await isRecordedFounder(publishing, db, actor) && !await hasEffectiveMembership(db, actor.workspaceId, at)) {
     return sitePath('admin-memberships');
   }
 }

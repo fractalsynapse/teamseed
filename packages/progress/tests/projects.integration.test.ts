@@ -24,6 +24,7 @@ test('project links, visibility, reports and lifecycle stay consistent in Postgr
       randomUUID(), new Date(now.getTime() + sequence));
   try {
     await pool.query('INSERT INTO workspaces (id,name) VALUES ($1,$2)', [workspaceId, 'Integration cooperative']);
+    await publishing.workspaces.saveWorkspaceGroup(pool, workspaceId, { id: 'team_operations', name: 'Operations', description: '' }, 0);
     await pool.query('INSERT INTO library_cursor_keys (workspace_id) VALUES ($1)', [workspaceId]);
     for (const [id, title, kind, team] of [[first, 'Supplier onboarding', 'strategy', 'team_operations'],
       [second, 'Membership quality', 'strategy', 'team_supplier_operations'], [goal, 'Participation', 'goal', null]]) {

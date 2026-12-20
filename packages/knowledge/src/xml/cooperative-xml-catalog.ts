@@ -19,7 +19,7 @@ function knowledgeXmlPolicy(ctx: Context): KnowledgeXmlPolicy<Principal> {
   const origin = config.origin;
   const current = currentXml(data, { pool, artifacts, origin, owner: teamseedPrincipals.knowledgeXmlOwner }, publishingWorkflows.workspaceCurrentXml);
   const publicXml = publicCurrentXml(data, pool, workspaceId, config, artifacts, publishingWorkflows.publicCurrentXml);
-  const templates = templatesXml(data, pool, config, artifacts);
+  const templates = templatesXml(data, pool, config, artifacts, publishingWorkflows.workspaceTemplates);
   function requireApi(channel: OperationChannel) { if (channel !== 'api') throw unavailableRecord(); }
   return {
     workspaceId, origin, base: xmlApiBase, version: format.version, product: 'Teamseed',

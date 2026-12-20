@@ -3,16 +3,15 @@ import type { PoolClient } from 'pg';
 import { digestJson } from '../../../runtime/src/idempotency.ts';
 import { archiveTables, excludedTables, inventory, type ArchiveTable } from './historical-inventory.ts';
 import { xmlKey, type XmlRecord } from './format.ts';
+import { archiveRelationName as relation, archiveRecordId as recordId, type ArchiveEdge as Edge, type ArchiveRows } from '@fractalsynapse/treeseed/xml/historical-validation';
+export type { ArchiveRows };
 
 export type ArchiveRow = Record<string, string | null>;
-export type ArchiveRows = Map<string, ArchiveRow[]>;
-export type Edge = { source: string; target: string; from: string[]; to: string[]; required: boolean };
 export type ArchiveLayout = { edges: Edge[] };
 const safeName = /^[a-z_][a-z0-9_]*$/;
-export const shaPattern = /^[0-9a-f]{64}$/;
-export const idPattern = /^[A-Za-z0-9_-]{1,128}$/;
 
 const additionalEdges: Edge[] = [
+  { source: 'notice_reads', from: ['event_id'], target: 'work_events', to: ['id'], required: true },
   { source: 'governance_books', from: ['grant_id'], target: 'agent_grants', to: ['id'], required: true },
   { source: 'governance_editions', from: ['grant_id'], target: 'agent_grants', to: ['id'], required: true },
   { source: 'governance_adoptions', from: ['founding_source_id'], target: 'founding_ratifications', to: ['id'], required: true },
@@ -41,16 +40,7 @@ export async function archiveLayout(publishing: Pick<PublishingDataAccess, 'arch
   return { edges: edges.sort((a, b) => relation(a).localeCompare(relation(b), 'en')) };
 }
 
-export const relation = (edge: Edge) => edge.from.join('_and_') + '_to_' + edge.target;
-export function recordId(table: ArchiveTable, row: ArchiveRow) {
-  const parts = table.keys.map(column => row[column]);
-  if (parts.some(value => value === null || value === undefined)) throw new Error('An archive record has no identity.');
-  return parts.length === 1 ? parts[0]! : JSON.stringify(parts);
-}
 const identity = (table: ArchiveTable, row: ArchiveRow) => xmlKey(table.name, recordId(table, row));
-export function archiveKey(table: string, row: ArchiveRow) {
-  return identity(archiveTables.get(table)!, row);
-}
 
 function scope(publishing: Pick<PublishingDataAccess, 'readProjection'>, db: PoolClient, table: ArchiveTable, workspace: string) {
   if (table.name === 'workspaces') return { where: 't.id=$1', params: [workspace] };
@@ -62,7 +52,7 @@ function scope(publishing: Pick<PublishingDataAccess, 'readProjection'>, db: Poo
   if (table.name === 'knowledge_xml_backup_jobs') predicates.push("t.state IN ('ready','failed')");
   if (table.name === 'knowledge_xml_snapshots') predicates.push(`NOT EXISTS (
     SELECT 1 FROM ${publishing.readProjection('xmlSeries')} s WHERE s.id=t.series_id AND s.profile='template' AND s.audience='public'
-      AND NOT EXISTS (SELECT 1 FROM knowledge_xml_template_releases r WHERE r.snapshot_id=t.id))`);
+      AND NOT EXISTS (SELECT 1 FROM ${publishing.readProjection('xmlTemplateRelease')} r WHERE r.snapshot_id=t.id))`);
   return { where: predicates.length ? predicates.join(' AND ') : 'true', params };
 }
 
@@ -121,18 +111,6 @@ export async function* readArchiveRecords(publishing: Pick<PublishingDataAccess,
       yield { key: identity(table, row), kind: table.name, id: recordId(table, row), digest: digestJson(row),
         title: row.title || row.display_name || row.name || undefined, markdown: prose(row), links,
         fields: Object.entries(row).map(([name, value]) => ({ name, value })) };
-    }
-  }
-}
-
-export function validateArchiveGraph(tables: ArchiveRows, layout: ArchiveLayout) {
-  for (const edge of layout.edges) {
-    const targets = new Set((tables.get(edge.target) ?? []).map(row => JSON.stringify(edge.to.map(column => row[column]))));
-    for (const row of tables.get(edge.source) ?? []) {
-      const key = edge.from.map(column => row[column]);
-      if (key.every(value => value !== null) && edge.required && !targets.has(JSON.stringify(key))) {
-        throw new Error(`An archive record has an unavailable relation: ${relation(edge)}.`);
-      }
     }
   }
 }

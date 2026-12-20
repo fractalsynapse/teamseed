@@ -18,7 +18,7 @@ test('concurrent recovery requests reuse one case and resolution preserves both 
   try {
     await pool.query(`INSERT INTO participant_identities (id, participant_id, provider, issuer, subject)
       VALUES ($1,$2,'teamseed',$5,$1),($3,$4,'platfolio',$5,$3)`, [first.id, first.participantId, second.id, second.participantId, issuer]);
-    const cases = await Promise.all([openIdentityRecovery(pool, workspaceId, first, second), openIdentityRecovery(pool, workspaceId, second, first)]);
+    const cases = await Promise.all([openIdentityRecovery(publishing, pool, workspaceId, first, second), openIdentityRecovery(publishing, pool, workspaceId, second, first)]);
     id = cases[0];
     assert.equal(cases[1], id);
     const before = await getIdentityRecovery(publishing, pool, actor('operator'), id);

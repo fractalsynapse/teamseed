@@ -30,7 +30,7 @@ async function activeConnection(db: PoolClient, workspace: string, chamberId: st
   return { chamber, admission };
 }
 
-export function saveAdmissionHolder(publishing: Pick<PublishingDataAccess, 'commitIntent'>, pool: Pool, actor: Principal, chamberId: string, externalHolderId: string,
+export function saveAdmissionHolder(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection'>, pool: Pool, actor: Principal, chamberId: string, externalHolderId: string,
   input: HolderInput, key: string, connections: AdmissionConnection[]) {
   const evidenceRef = requireReason(input.evidenceRef);
   return commitIntent<MappedHolder>(publishing, pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'saveChamberAdmissionHolder',
@@ -46,7 +46,7 @@ export function saveAdmissionHolder(publishing: Pick<PublishingDataAccess, 'comm
       const { admission } = await activeConnection(db, actor.workspaceId, chamberId, connections);
       const isPerson = input.holderKind === 'individual';
       const { rowCount } = await db.query(isPerson
-        ? `SELECT 1 FROM workspace_participants p JOIN participant_identities i ON i.participant_id=p.id
+        ? `SELECT 1 FROM ${publishing.readProjection('participantDirectory')} p JOIN ${publishing.readProjection('linkedIdentity')} i ON i.participant_id=p.id
             WHERE p.workspace_id=$1 AND p.id=$2 AND i.revoked_at IS NULL`
         : 'SELECT 1 FROM membership_organizations WHERE workspace_id=$1 AND id=$2', [actor.workspaceId, input.holderId]);
       if (!rowCount) throw unavailableRecord();

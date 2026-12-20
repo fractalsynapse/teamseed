@@ -1,6 +1,6 @@
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import type { BrowserSessions } from './browser-sessions.ts';
-import type { LocalIdentity } from './local-identity.ts';
+import type { ServiceIdentity } from '@fractalsynapse/treeseed/identity/service';
 import type { LocalConfig } from '../../runtime/src/local-config.ts';
 import { localAccounts, sandboxTeamIds } from './local-accounts.ts';
 import type { Pool } from 'pg';
@@ -38,7 +38,7 @@ function knowledgeXmlReader(principal: Principal | null): Principal | null {
 
 export const employeeFixtureId = 'employee-author';
 
-export function createSandboxPrincipals(publishing: Pick<PublishingDataAccess, 'readProjection' | 'workspaces'>, config: LocalConfig, identity: LocalIdentity, sessions: BrowserSessions, workspaceId: string, pool: Pool) {
+export function createSandboxPrincipals(publishing: Pick<PublishingDataAccess, 'readProjection' | 'workspaces' | 'xmlRestorations'>, config: LocalConfig, identity: ServiceIdentity, sessions: BrowserSessions, workspaceId: string, pool: Pool) {
   const accountCapabilities = ['account:read', 'account:write'];
   const legacyAccounts = workspaceId === config.demoWorkspaceId;
   function human(id: string): Principal | null {
@@ -81,7 +81,7 @@ export function createSandboxPrincipals(publishing: Pick<PublishingDataAccess, '
       if (!capabilities.length) return null;
       return { kind: 'agent', id: backup.id, workspaceId, teamIds: [], capabilities, workspaceCapabilities: capabilities };
     }
-    if (await integrationsPaused(pool, workspaceId)) return null;
+    if (await integrationsPaused(publishing, pool, workspaceId)) return null;
     if (token.scopes.includes('setup:draft:suggest')) {
       const agent = config.foundingDraftAgents.find(row => row.enabled && row.clientId === token.client && row.subject === token.subject);
       return agent ? { kind: 'integration', id: agent.id, workspaceId, teamIds: [], capabilities: ['setup:draft:suggest'],

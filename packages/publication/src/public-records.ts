@@ -1,4 +1,3 @@
-import { keysetPage, matchesQuery } from '@fractalsynapse/treeseed/knowledge/query';
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import { livePublicEditions, projectPublicEdition } from '@fractalsynapse/treeseed/publishing/reader';
 import type { Pool } from 'pg';
@@ -35,7 +34,7 @@ export async function openPublicRecord(publishing: Pick<PublishingDataAccess, 'r
 export type PublicLibraryCursor = Awaited<ReturnType<PublishingDataAccess['workspaces']['workspaceCursorSigner']>>;
 
 export async function listPublicRecords(publishing: Pick<PublishingDataAccess, 'reader'>, db: Executor, workspace: string, query: Record<string, unknown>, signCursor: PublicLibraryCursor) {
-  const { objectiveSlug, goalSlug, q, type, kind } = query;
+  const { objectiveSlug, goalSlug } = query;
   const snapshot = await readPublicSnapshot(publishing, db, workspace);
   const books = livePublicEditions(snapshot)
     .map((entry) => ({ ...snapshot.project(entry, false), publishedAt: entry.publishedAt }));
@@ -48,22 +47,10 @@ export async function listPublicRecords(publishing: Pick<PublishingDataAccess, '
     return !objectiveSlug || book.slug === objectiveSlug || parent?.slug === objectiveSlug
       || (parent?.documentType === 'goal' && bySlug.get(parent.slug)?.ogsm?.parent?.slug === objectiveSlug);
   }
-  const publicBooks = books.filter((book) => (!type || type === book.documentType) && (!kind || kind === book.kind)
-    && matchesObjective(book) && (!goalSlug || book.slug === goalSlug || book.ogsm?.parent?.slug === goalSlug)
-    && matchesQuery(q ? String(q) : undefined, `${book.title} ${book.summary}`));
-
-  const limit = Number(query.limit ?? 30);
-  const cursor = signCursor<{ slug: string; shelf?: number }>(JSON.stringify(['public', workspace, objectiveSlug, goalSlug, q, type, kind, limit]));
-  const after = typeof query.cursor === 'string' ? cursor.decode(query.cursor) : undefined;
-  // Finish a traversal that began with a slug-only cursor in its original order.
-  const legacyOrder = after !== undefined && after.shelf === undefined;
-  const position = (book: (typeof publicBooks)[number]) => {
-    const shelf = publicShelves.findIndex(({ types }) => types.some((value) => value === book.documentType));
-    return { slug: book.slug, ...(!legacyOrder && { shelf: shelf === -1 ? publicShelves.length - 1 : shelf }) };
-  };
-  const compare = (left: ReturnType<typeof position>, right: ReturnType<typeof position>) =>
-    (left.shelf ?? 0) - (right.shelf ?? 0) || left.slug.localeCompare(right.slug);
-  const page = keysetPage(publicBooks, { position, compare, limit, after, encode: cursor.encode });
+  const page = publishing.reader.pagePublicEditions(books, workspace, query, {
+    signCursor, facets: [objectiveSlug, goalSlug], shelves: publicShelves,
+    includes: book => matchesObjective(book) && (!goalSlug || book.slug === goalSlug || book.ogsm?.parent?.slug === goalSlug),
+  });
   const items = page.items.map(({ links: _links, bodyMarkdown: _text, successCriterion: _criterion, ogsm, ...card }) =>
     ({ ...card, ...(ogsm?.parent ? { ogsmParent: ogsm.parent } : {}) }));
   return { items, nextCursor: page.nextCursor };

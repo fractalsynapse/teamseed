@@ -1,7 +1,7 @@
 import { sitePath } from './routes.ts';
 import type { LibraryPage } from '../../../knowledge/src/library.ts';
 import { knowledgeShelves as shelves } from '../../../knowledge/src/shelves.ts';
-import type { pageTeams } from '../../../workspace/src/teams.ts';
+import type { TeamPage } from '../../../workspace/src/teams.ts';
 import { fetchOperation } from './api-client.ts';
 import type { Detail } from './knowledge-client.ts';
 
@@ -9,7 +9,6 @@ const knowledgePath = sitePath('knowledge');
 const allowedFilters = new Set(['q', 'types', 'teamId', 'edition', 'objectiveId', 'goalId', 'cursor']);
 
 export async function loadTeamScopes(request: Request) {
-  type TeamPage = Awaited<ReturnType<typeof pageTeams>>;
   const teams: TeamPage['items'] = [];
   const query = new URLSearchParams({ limit: '100' });
   do {

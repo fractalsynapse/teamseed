@@ -2,9 +2,9 @@ bundles:
   - "@fractalsynapse/treeseed/profiles/publication"
 required:
   - invitationAccountDelivery
+  - workspaceTransport
 replace:
   catalog:product: teamseed-product
-  transport:application: teamseed-product
 patches:
   - insert:
       - id: teamseed-draft-policy

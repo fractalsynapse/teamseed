@@ -85,8 +85,8 @@ async function admissionOption(publishing: Pick<PublishingDataAccess, 'versions'
     : ['binding_decision'] as Authorization['mode'][], ...(firstAdmissionBylaw && { firstAdmissionBylaw }) };
 }
 
-export async function listDirectAdmissionOptions(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, key: SubjectKey, at: Date, connections: AdmissionConnection[]) {
-  await requireSubject(db, actor, key, at);
+export async function listDirectAdmissionOptions(publishing: Pick<PublishingDataAccess, 'versions' | 'readProjection'>, db: Executor, actor: Principal, key: SubjectKey, at: Date, connections: AdmissionConnection[]) {
+  await requireSubject(publishing, db, actor, key, at);
   return { items: await Promise.all((await chamberRows(db, actor.workspaceId)).map(row => admissionOption(publishing, db, actor, key, row, at, connections))) };
 }
 
@@ -110,7 +110,7 @@ export function recordDirectMembershipAdmission(publishing: Pick<PublishingDataA
     normalizedInput: { ...input, ...evidence } }, {
     async authorize(transaction, replay) {
       await lockChamberRegistry(transaction, actor.workspaceId);
-      await requireSubject(transaction, actor, input, referenceAt ?? new Date());
+      await requireSubject(publishing, transaction, actor, input, referenceAt ?? new Date());
       const row = await chamberById(transaction, actor.workspaceId, input.chamberId);
       const rule = row.admission;
       if (rule?.state === 'human_review' ? !rule.reviewerIds.includes(actor.id) : Boolean(replay)) {

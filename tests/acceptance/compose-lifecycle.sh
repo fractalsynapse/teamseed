@@ -33,13 +33,26 @@ stack config --quiet
 stack up --wait --wait-timeout 150 postgres identity
 db() { stack exec -T postgres psql -U postgres -d teamseed -v ON_ERROR_STOP=1 -Atqc "$1"; }
 db 'CREATE TABLE schema_migrations (retired text)'
-if timeout 25 docker compose -p "$project" run --rm --no-deps app > "$scratch/old-ledger.log" 2>&1; then
+if timeout 60 docker compose -p "$project" run --rm --no-deps app > "$scratch/old-ledger.log" 2>&1; then
   printf '%s\n' 'The obsolete database ledger unexpectedly passed migration.' >&2
   exit 1
 fi
-grep -q 'obsolete migration ledger' "$scratch/old-ledger.log"
+grep -q 'obsolete migration ledger' "$scratch/old-ledger.log" || { cat "$scratch/old-ledger.log" >&2; exit 1; }
 test "$(db "SELECT to_regclass('public.treeseed_schema_migrations') IS NULL")" = t
 db 'DROP TABLE schema_migrations'
+db "CREATE TABLE treeseed_schema_migrations (name text PRIMARY KEY, checksum text NOT NULL,
+      sequence bigint GENERATED ALWAYS AS IDENTITY);
+    INSERT INTO treeseed_schema_migrations (name, checksum) VALUES
+      ('publishing-database/001_publishing_core.sql', 'bfcca392537d1b5c209dc23806ef0234db4739f4a97089c871304b2cdaa4a43b');
+    ALTER TABLE treeseed_schema_migrations OWNER TO teamseed;"
+if timeout 60 docker compose -p "$project" run --rm --no-deps app > "$scratch/current-release-ledger.log" 2>&1; then
+  printf '%s\n' 'The previous release ledger unexpectedly passed the fresh-baseline check.' >&2
+  exit 1
+fi
+grep -q 'Start with a fresh database and restore a logical backup' "$scratch/current-release-ledger.log" || { cat "$scratch/current-release-ledger.log" >&2; exit 1; }
+test "$(db "SELECT to_regclass('public.documents') IS NULL")" = t
+db 'DROP TABLE treeseed_schema_migrations'
+printf '%s\n' 'Startup refused both the obsolete and previous release ledgers.'
 stack up --wait --wait-timeout 150
 fixture=$(fixture_revision)
 realm=$(keycloak_realm)

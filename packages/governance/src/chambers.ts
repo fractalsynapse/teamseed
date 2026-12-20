@@ -40,11 +40,11 @@ export async function listChambers(db: Executor, actor: Principal, input: PageIn
   });
 }
 
-async function activeRoster(db: Executor, actor: Principal, chamber: ChamberClass) {
+async function activeRoster(publishing: Pick<PublishingDataAccess, 'readProjection'>, db: Executor, actor: Principal, chamber: ChamberClass) {
   const roster: ChamberMembership[] = [];
   let cursor: string | undefined;
   do {
-    const page = await listMemberships(db, actor, { limit: 100, class: chamber, state: 'active', cursor });
+    const page = await listMemberships(publishing, db, actor, { limit: 100, class: chamber, state: 'active', cursor });
     roster.push(...page.items);
     cursor = page.nextCursor ?? undefined;
   } while (cursor);
@@ -95,6 +95,6 @@ export async function getChamber(publishing: Pick<PublishingDataAccess, 'readPro
   const chamber = (await actorChambers(db, actor, true)).find(({ id }) => id === chamberId);
   if (!chamber) throw unavailableRecord();
   const [visibleActivity, roster] = await Promise.all([chamberActivity(publishing, db, actor, chamber.class, at),
-    scopedCapability(actor, 'membership:admin', null) ? activeRoster(db, actor, chamber.class) : undefined]);
+    scopedCapability(actor, 'membership:admin', null) ? activeRoster(publishing, db, actor, chamber.class) : undefined]);
   return { chamber, visibleActivity, ...(roster ? { roster } : {}) };
 }

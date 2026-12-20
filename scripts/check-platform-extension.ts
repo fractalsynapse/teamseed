@@ -2,6 +2,8 @@ import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, sep } from 'node:path';
 import { readProfile, resolveLockedProfile } from '@fractalsynapse/treeseed/profile';
+import { coreSchemaReference } from './core-schema-references.ts';
+import { inventory } from '../packages/knowledge/src/xml/historical-inventory.ts';
 import { loadContracts } from '../packages/runtime/src/product-catalog.ts';
 
 const root = new URL('../', import.meta.url);
@@ -16,11 +18,11 @@ for (const kind of ['sitemap', 'openapi', 'mcp'] as const) {
 if (profile.bundles?.length !== 1 || profile.bundles[0] !== '@fractalsynapse/treeseed/profiles/publication') {
   throw new Error('TeamSeed must extend the TreeSeed publication profile.');
 }
-if (plan.transportOwner !== 'teamseed-product' || profile.patches?.some(patch => 'id' in patch && patch.disabled)) {
-  throw new Error('TeamSeed must select its transport policy and inherit TreeSeed feature routes.');
+if (plan.transportOwner !== 'default-transport' || Object.keys(profile.replace ?? {}).some(key => key !== 'catalog:product') || profile.patches?.some(patch => 'id' in patch && patch.disabled)) {
+  throw new Error('TeamSeed must inherit TreeSeed transport and feature routes and select only its product catalog.');
 }
 for (const id of [
-  'getSession', 'listTeams', 'search', 'listNotices', 'listDocuments', 'compareDocumentVersions', 'getPublicRecord',
+  'getSession', 'getWorkHome', 'listTeams', 'search', 'listNotices', 'listDocuments', 'compareDocumentVersions', 'getPublicRecord',
   'publishEdition', 'withdrawEdition', 'listProjects', 'getOrganizationSettings', 'listAuthorityGrants', 'listAgentGrants',
   'getAccountSignInDetails', 'getKnowledgeExport', 'downloadKnowledgeExport', 'listIdentityConnections',
   'startKnowledgeXmlBackup', 'getKnowledgeXmlBackup', 'listKnowledgeXmlSeries', 'getKnowledgeXmlSnapshot',
@@ -89,7 +91,6 @@ for (const path of retired) {
   if (existsSync(new URL(path, root))) throw new Error(`The TeamSeed extension owns retired application infrastructure at ${path}.`);
 }
 
-const sharedTables = new Set<string>();
 function tables(file: string) {
   return [...readFileSync(file, 'utf8').matchAll(/\bCREATE TABLE\s+(?:IF NOT EXISTS\s+)?(?:public\.)?([a-z0-9_]+)/gi)]
     .map(([, table]) => table.toLowerCase());
@@ -118,25 +119,16 @@ for (const entry of readdirSync(join(plan.root, 'packages'), { recursive: true, 
 const coreMigrations = plan.migrations.filter(({ filename }) => filename.startsWith(sdkPath));
 const extensionMigrations = plan.migrations.filter(({ filename }) => !filename.startsWith(sdkPath));
 const coreTables = new Set(coreMigrations.flatMap(({ filename }) => tables(filename)));
-for (const migration of coreMigrations.filter(({ id }) => id.startsWith('publishing-') || id.startsWith('oidc-handoffs/'))) {
-  for (const table of tables(migration.filename)) sharedTables.add(table);
+if (!coreTables.has('publications') || !coreTables.has('document_editions')) throw new Error('The shared publishing schema is missing.');
+for (const binding of inventory) {
+  if (coreTables.has(binding.name) && !binding.resource) throw new Error(`Use a TreeSeed archive resource for ${binding.name}.`);
 }
-if (!sharedTables.has('publications') || !sharedTables.has('document_editions')) throw new Error('The shared publishing schema is missing.');
-function directAccess(tables: Set<string>) {
-  return new RegExp(`\\b(?:FROM|JOIN|UPDATE|INTO|TRUNCATE(?:\\s+TABLE)?|LOCK\\s+TABLE)\\s+(?:ONLY\\s+)?(?:["']?public["']?\\s*\\.\\s*)?["']?(${[...tables].join('|')})\\b`, 'i');
-}
-const sharedAccess = directAccess(sharedTables);
-const coreAccess = directAccess(coreTables);
-const scopedConsumers = new Set([
-  join(plan.root, 'packages/governance/src/argument-audit.ts'),
-  join(plan.root, 'packages/founding/src/historical-restore.ts'),
-  join(plan.root, 'packages/access/src/membership/records.ts'),
-]);
-for (const directory of ['packages']) {
+
+for (const directory of ['packages', 'scripts']) {
   const location = join(plan.root, directory);
   for (const entry of readdirSync(location, { recursive: true, withFileTypes: true })) {
     const filename = join(entry.parentPath, entry.name);
-    if (!entry.isFile() || !/\.(?:[cm]?tsx?|astro)$/.test(filename) || /[\\/](?:tests|fixtures)[\\/]/.test(filename)) continue;
+    if (!entry.isFile() || filename === fileURLToPath(import.meta.url) || !/\.(?:[cm]?tsx?|astro)$/.test(filename) || /[\\/](?:tests|fixtures)[\\/]/.test(filename)) continue;
     const source = readFileSync(filename, 'utf8');
     if (/\b(?:TEAMSEED_FRAC_AUDIT_FIXTURE|TEAMSEED_AUDIT_FIXTURE|ws_fractal_synapse)\b/.test(source)) {
       throw new Error(`${filename} embeds an acceptance fixture choice or a Fractal Synapse workspace ID.`);
@@ -148,17 +140,14 @@ for (const directory of ['packages']) {
     if (/\b(?:db|pool|client|transaction|executor)\.publishing\b/.test(source)) {
       throw new Error(`${filename} attaches publishing services to a database executor.`);
     }
-    const match = source.match(scopedConsumers.has(filename) ? coreAccess : sharedAccess);
-    if (match) throw new Error(`${filename} queries the TreeSeed table ${match[1]} directly. Use an installed TreeSeed data contract.`);
+    const match = coreSchemaReference(source, coreTables);
+    if (match) throw new Error(`${filename} queries the TreeSeed table ${match} directly. Use an installed TreeSeed data contract.`);
   }
 }
 for (const { id, filename } of extensionMigrations) {
   const duplicate = tables(filename).find(table => coreTables.has(table));
   const source = readFileSync(filename, 'utf8');
-  // The event source is owned by the cooperative extension. Only its foreign key may bind the shared read state.
-  const extensionRules = source.replace(/^ALTER TABLE ONLY public\.notice_reads\s+ADD CONSTRAINT notice_reads_event_id_fkey FOREIGN KEY \(event_id\) REFERENCES public\.work_events\(id\);/gm, '');
-  const altered = [...extensionRules.matchAll(/\b(?:ALTER|DROP)\s+TABLE\s+(?:IF EXISTS\s+)?(?:ONLY\s+)?(?:public\.)?["']?([a-z0-9_]+)/gi)]
-    .map(([, table]) => table.toLowerCase()).find(table => coreTables.has(table));
+  const altered = coreSchemaReference(source, coreTables);
   if (altered) throw new Error(`TeamSeed migration ${id} changes the TreeSeed table ${altered}.`);
   if (duplicate) throw new Error(`TeamSeed migration ${id} redefines the TreeSeed table ${duplicate}.`);
 }

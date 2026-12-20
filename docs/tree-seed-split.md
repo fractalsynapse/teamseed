@@ -2,6 +2,52 @@
 
 TeamSeed’s `cooperative` profile extends the packaged `publication` profile and selects its own product catalogs and presentation. TreeSeed resolves the selected services, builds the Astro output, applies the ordered migrations, validates the operation catalog, and serves HTTP, MCP, browser routes, and contributed CLI commands through `trsd`.
 
+## Registry-backed ownership baseline
+
+TreeSeed `0.1.0-beta.26` passed development, staging integration, main production, and tagged release CI. The release uses main commit `9f35139e9e1a3a3c396cbd807b4f602ce3bd5bec` and image `ghcr.io/fractalsynapse/treeseed@sha256:29578ee7750501603c9f34872c34adc4496d9bfb485652bbe092f7be337495a0`. Tagged CI verified the npm package from a clean derivative and the published image pulled by digest. [TreeSeed staging PR](https://github.com/fractalsynapse/treeseed/pull/32) · [TreeSeed main PR](https://github.com/fractalsynapse/treeseed/pull/33) · [Tagged release CI](https://github.com/fractalsynapse/treeseed/actions/runs/50557584576) · [Release metadata](https://github.com/fractalsynapse/treeseed/releases/tag/0.1.0-beta.26)
+
+TeamSeed pins `@fractalsynapse/treeseed@0.1.0-beta.26` with npm integrity `sha512-MU67aCaX1OQJAr+DC9cNRnZ/gYtJquDS8jXrC8ly3ivqWHuEPUIKBu2vYPOqJZmcn2V3VYsRDfcpSh71MjOcgA==`. The registry tarball matched the CI archive byte for byte. The standard TeamSeed Dockerfile built `teamseed-local:beta26-registry` at `sha256:d6394ba693856b6c71dc4b1d4ba3391d31d23e9e79ceed2f2d66392e4725007e`. Its cooperative profile digest is `82f4c34db2394329d0f80050e6b02488d2dab466daabfc8fbb1fcd8ebff26c56`. The local image contains all 574 files from the reviewed SDK. [Cooperative lock](../profiles/cooperative/cordis.lock.yml)
+
+The registry-backed TeamSeed image matched the `8306e35` control byte for byte on the approved sitemap, OpenAPI, and MCP catalogs. All 114 route outcomes, 110 route screenshots, 10 reader and editor screenshots, and both Riverbend sign-in screenshots matched exactly. The full suite passed 30 HTTP and MCP cases, 106 browser cases, and 43 integration tests. Hosted HTTPS sign-in, both Historical knowledge restore modes, the pre-build setup credential command, and Supplier onboarding adoption through withdrawal passed. The website audit passed all eight XML recovery screenshot comparisons.
+
+The populated workflow comparison matched all 187 screenshots. The strict artwork gate reproduced the control’s existing reference differences, missing scenarios, and returned-receipt assertion failure. Those references remain open for review.
+
+The Fractal Synapse rehearsal uses website staging `ecfa88c` plus the local website fixture change that provisions working groups through TreeSeed. To reproduce those checks, point `TEAMSEED_WEBSITE_CHECKOUT` at a checkout containing that fixture change. Live Platfolio deployment remains on hold.
+
+## Fresh ownership baseline rehearsal
+
+The controls for this rehearsal are TreeSeed `dd73c66`, TeamSeed `8306e35`, and the Fractal Synapse website `ecfa88c`. Use the earlier release tags and their schema ledgers to reproduce the controls. The candidate starts on an empty PostgreSQL database. To retain existing records, export XML with the previous image and restore it on a fresh installation with its own identity realm and artifact volume. Keep the previous image and its original database, realm, and export volume together for rollback.
+
+TreeSeed owns workspace initialization, scoped working groups, participant and grant access, runtime transport, the shared sign-in routes, and the broker settings panel. Its publishing services own draft-task selection, public pagination and Markdown packs, import staging and verification, the backup job queue, archive artifacts, and template publication. TeamSeed supplies cooperative authority, founding and invitation handoffs, ballot and review priorities, OGSM relations, record graphs, and citation projections. Its `cooperative` profile selects the approved catalog and inherits TreeSeed’s gateway and working-group provider. The Fractal Synapse acceptance fixture seeds its groups from the website checkout through that provider. [Plugin inventory](plugins.md)
+
+Both local candidate images contain the same 574 files from the TreeSeed SDK archive. The archive has SHA-256 `fee34c2dc219052916a0b900279731531b510c4838a41d8649e47b178514eba6` and integrity `sha512-EqVkyMZldhvf8CLwn//7X7Bl7JMtB40Uoq0T7b+Ib6EqyGsmmCFMRc5DvMqctx6bJusEspIQx7RTPsB/4sFf4w==`. The TeamSeed sitemap, OpenAPI, and MCP catalogs in the image match the pinned control byte for byte. The resolved route patterns, operation IDs, and plugin command requirements also match.
+
+| Local artifact | Image ID | Profile digest |
+| --- | --- | --- |
+| `treeseed-ownership:completed` | `sha256:48ec028758196260650d807abdc6fa4e024850477b2cd460a1f3b24634461dea` | `34774e7bf02a870ce951f822f9b4dc06b8dde135839714785d21e0e5fc3e2b99` |
+| `teamseed-ownership:ownership-complete` | `sha256:5e8852e5cb7b27d2bb55f82421401b6020845ac86d75c62139e54348128799e5` | `946427d9e242780cd71c477e0475a393eec27ca6b4647e43b73cae66e21dcd93` |
+
+The cooperative migration lock lists `001_publishing_core.sql`, `007_shared_workspace.sql`, `008_shared_identity.sql`, `010_shared_xml.sql`, `009_oidc_handoffs.sql`, and `001_teamseed_governance.sql` in order. The publication lock adds its four standalone migrations after `001_publishing_core.sql`. Restarting `trsd serve` applies this ordered ledger before readiness. [Cooperative lock](../profiles/cooperative/cordis.lock.yml)
+
+Use the following single-stack commands with an empty disposable PostgreSQL database, a separate realm, and temporary artifact storage. For the XML rehearsal, create a private local directory for each product, then set `TREESEED_TRANSFER_FIXTURES` or `TEAMSEED_HISTORICAL_AUDIT_DIR` to its path. Set the corresponding audit image to the control when generating the file and to the candidate when restoring it. Both restore suites exercise recovery and test copy.
+
+| Product | Generate from the control | Restore with the candidate |
+| --- | --- | --- |
+| TreeSeed | `npm run audit:publishing -- backup-source` | `npm run audit:publishing -- backup-restore` |
+| TeamSeed | `npm run audit -- historical-xml-source` | `npm run audit -- historical-xml-restore` |
+
+The local archive used version `0.1.0-beta.25` during prerelease rehearsal. The local image IDs above identify those review builds. The registry-backed images are recorded in the preceding section.
+
+The source checks and the independent packed consumer passed. The TeamSeed review build at `sha256:7fb3a18326e404ddc00bd3d43bd9f5e6f90f925b3d8fecdf176819d14e5c9c19` issued a setup credential before an Astro build. The final TeamSeed candidate passed Supplier onboarding through adoption, exact public reads, and withdrawal. The adoption audit forced an evidence write failure and verified that neither the decision nor the effective edition survived it. It restored the backup produced by TeamSeed `8306e35` into fresh databases in recovery and test-copy modes and verified the exact record graph and saved artifact bytes.
+
+The final TreeSeed candidate passed its full publishing audit. It also restored XML produced by the `dd73c66` control in both recovery and test-copy modes. The cross-version checks verified exact edition XML, saved export bytes, membership scope, and public withdrawal. A simulated artifact promotion failure verified safe reuse of already-promoted bytes on retry.
+
+A paired run seeded the invitation, proposal, review, ballot, vote receipt, decision, recovery and publication-preview detail routes. All 187 captures matched at zero pixel tolerance on the review build. The strict artwork gate reported the same 147 visual differences, 24 missing scenarios, and returned-receipt assertion failure on the control and review build. These references remain open for review.
+
+The final TeamSeed candidate moves browser callback, logout, and session rotation into the TreeSeed identity service. It matched the pinned control on all 114 route outcomes, 110 route screenshots, 10 focused reader and editor screenshots, and both Riverbend sign-in screenshots. Its workspace and membership browser run passed 24 cases. Its full suite passed 30 HTTP and MCP cases, 106 browser cases, and 43 integration tests. The default fixture skipped eight HTTP and MCP cases and 26 browser cases. Hosted HTTPS sign-in, the fresh founding welcome, and bundled identity verification passed. All eight website XML recovery screenshots matched their references. Startup rejected both the obsolete and prior release ledgers. The lifecycle audit verified ordered readiness, forced migration rollback, and successful retry on the same disposable database.
+
+The rollback rehearsal booted the TeamSeed control, created and checksummed a saved XML backup, and tried the final image against that database. The final image rejected the prior ledger. The control then returned to readiness on its original database, realm, and artifact volume with the same saved XML checksum.
+
 | Concern | TreeSeed | TeamSeed |
 | --- | --- | --- |
 | Application | `trsd build`, `migrate`, `serve`, Cordis lifecycles, request routing, HTTP and MCP gateways | Catalogs, authorization and wire policy, origin and identity configuration, route contributions and governance controls |

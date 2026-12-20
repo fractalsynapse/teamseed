@@ -14,7 +14,7 @@ export type RestoreAction = {
   mode: 'recovery' | 'test_copy'; administratorId: string;
 };
 
-type RestoreServices = Pick<PublishingDataAccess, 'archive' | 'workspaces' | 'xml' | 'identityRestore' | 'workspaceBackups'>;
+type RestoreServices = Pick<PublishingDataAccess, 'archive' | 'workspaces' | 'xml' | 'identityRestore' | 'workspaceBackups' | 'xmlRestorations'>;
 
 export async function assertEmptyDestination(publishing: Pick<PublishingDataAccess, 'archive' | 'workspaces' | 'xml'>, db: PoolClient, workspace: string) {
   if (await publishing.workspaces.countWorkspaces(db) !== '1') {
@@ -119,8 +119,9 @@ export async function restoreArchive(publishing: RestoreServices, db: PoolClient
     workspaceId: workspace, participantId: input.administratorId, provider: 'teamseed',
     issuer: proof.issuer, subject: proof.subject, email: proof.email,
   });
-  await db.query(`INSERT INTO knowledge_xml_restoration(workspace_id,source_workspace_id,import_id,administrator_id,mode,identity_id)
-    VALUES($1,$2,$3,$4,$5,$6)`, [workspace, archive.workspaceId, importId, input.administratorId, input.mode, identity]);
+  await publishing.xmlRestorations.record(db, {
+    workspace, source: archive.workspaceId, importId, administrator: input.administratorId, mode: input.mode, identity,
+  });
 
   // Restored generated numbers must not be reused on the next ordinary write.
   for (const [table, column] of [['publications', 'publication_sequence'], ['founding_draft_events', 'id']]) {
@@ -128,16 +129,12 @@ export async function restoreArchive(publishing: RestoreServices, db: PoolClient
   }
 
   const recipes = new Map((archive.tables.knowledge_xml_backup_recipes ?? []).map(row => [row.snapshot_id, retainedRecipe(row)]));
-  for (const row of archive.tables.knowledge_exports ?? []) {
-    await files.install(row.id!, 'text/markdown', JSON.parse(row.receipt!).sha256);
-  }
-  for (const row of archive.tables.knowledge_xml_snapshots ?? []) {
-    await files.install(row.id!, 'application/xml', row.sha256!, recipes.get(row.id));
-  }
-  const bytes = await files.install(archive.snapshotId, 'application/xml', archive.sha256, archive.recipe);
-  await publishing.workspaceBackups.saveBackupSnapshot(db, { id: archive.snapshotId, workspace_id: workspace, series_id: archive.seriesId,
-    snapshot_at: new Date(archive.asOf), content_digest: archive.recipe.prefixDigest, sha256: archive.sha256, bytes,
-    counts: archive.counts, pins: [] }, archive.recipe, { id: archive.backupId,
-    restored: { requestedAt: archive.requestedAt, startedAt: archive.asOf } });
+  await publishing.workspaceBackups.restoreBackupArtifacts(db, files, {
+    markdown: (archive.tables.knowledge_exports ?? []).map(row => ({ id: row.id!, sha256: JSON.parse(row.receipt!).sha256 })),
+    xml: (archive.tables.knowledge_xml_snapshots ?? []).map(row => ({ id: row.id!, sha256: row.sha256!, recipe: recipes.get(row.id) })),
+    backup: { id: archive.snapshotId, workspace_id: workspace, series_id: archive.seriesId,
+      snapshot_at: new Date(archive.asOf), content_digest: archive.recipe.prefixDigest, sha256: archive.sha256, counts: archive.counts, pins: [] },
+    recipe: archive.recipe, job: { id: archive.backupId, requestedAt: archive.requestedAt, startedAt: archive.asOf },
+  });
   return { identity, administratorId: input.administratorId };
 }

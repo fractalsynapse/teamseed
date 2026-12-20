@@ -20,14 +20,14 @@ export type ArgumentRow = { id: string; proposal_id: string; candidate_version_i
   title: string; body_markdown: string; evidence: Evidence[]; revision: number; revised_at: Date; current_revision_id: string;
   upvote_count: number; cursor_date: string; anchor: PassageAnchor | null };
 
-function argumentSelect(exact = false) {
+function argumentSelect(publishing: Pick<PublishingDataAccess, 'readProjection'>, exact = false) {
   const latest = 'SELECT * FROM proposal_argument_revisions WHERE argument_id = a.id ORDER BY revision DESC LIMIT 1';
   const join = exact ? 'JOIN proposal_argument_revisions r ON r.argument_id = a.id' : `JOIN LATERAL (${latest}) r ON true`;
   const current = exact ? `(SELECT id FROM (${latest}) current)` : 'r.id';
   return `SELECT a.*, participant.display_name AS author_display_name, a.created_at::text AS cursor_date,
     r.id AS revision_id, r.title, r.body_markdown, r.evidence, r.revision, r.created_at AS revised_at,
     ${current} AS current_revision_id, (SELECT count(*)::int FROM proposal_argument_upvotes u WHERE u.argument_revision_id = r.id) AS upvote_count
-    FROM proposal_arguments a ${join} LEFT JOIN workspace_participants participant ON participant.id = a.author_id`;
+    FROM proposal_arguments a ${join} LEFT JOIN ${publishing.readProjection('participantDirectory')} participant ON participant.id = a.author_id`;
 }
 
 export async function proposalDiscussion(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, proposalId: string, capability: string, lock = false) {
@@ -40,8 +40,8 @@ export async function proposalDiscussion(publishing: Pick<PublishingDataAccess, 
   return { proposal, book, moderator };
 }
 
-export async function argumentById(db: Executor, proposalId: string, argumentId: string, lock = false, revisionId?: string) {
-  const { rows: [row] } = await db.query<ArgumentRow>(`${argumentSelect(Boolean(revisionId))} WHERE a.proposal_id = $1 AND a.id = $2
+export async function argumentById(publishing: Pick<PublishingDataAccess, 'readProjection'>, db: Executor, proposalId: string, argumentId: string, lock = false, revisionId?: string) {
+  const { rows: [row] } = await db.query<ArgumentRow>(`${argumentSelect(publishing, Boolean(revisionId))} WHERE a.proposal_id = $1 AND a.id = $2
     ${revisionId ? 'AND r.id = $3' : ''} ${lock ? 'FOR UPDATE OF a' : ''}`, [proposalId, argumentId, ...(revisionId ? [revisionId] : [])]);
   if (!row) throw unavailableRecord();
   return row;
@@ -114,9 +114,9 @@ export async function visibleArgument(publishing: Pick<PublishingDataAccess, 're
   return projectArgument(row, evidence, anchor);
 }
 
-export async function readVisibleArgument(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, proposalId: string, argumentId: string, revisionId?: string) {
+export async function readVisibleArgument(publishing: Pick<PublishingDataAccess, 'versions' | 'readProjection'>, db: Executor, actor: Principal, proposalId: string, argumentId: string, revisionId?: string) {
   const context = await proposalDiscussion(publishing, db, actor, proposalId, 'arguments:read');
-  const row = await argumentById(db, proposalId, argumentId, false, revisionId);
+  const row = await argumentById(publishing, db, proposalId, argumentId, false, revisionId);
   if (row.visibility === 'restricted' && !context.moderator) throw unavailableRecord();
   return { ...context, row };
 }
@@ -139,7 +139,7 @@ export async function getArgument(publishing: Pick<PublishingDataAccess, 'readPr
 export async function listArgumentRevisions(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, proposalId: string, argumentId: string, input: PageInput) {
   const { moderator, book } = await readVisibleArgument(publishing, db, actor, proposalId, argumentId);
   const page = await membershipPage(db, actor, input, ['argument-revisions', proposalId, argumentId, moderator, actor.grants ?? []], async (after, limit) => {
-    const { rows } = await db.query<ArgumentRow>(`${argumentSelect(true)}
+    const { rows } = await db.query<ArgumentRow>(`${argumentSelect(publishing, true)}
       LEFT JOIN proposal_argument_revisions previous ON previous.argument_id = a.id AND previous.id = $3
       WHERE a.proposal_id = $1 AND a.id = $2 AND ($4::boolean OR a.visibility = 'visible')
       AND (previous.id IS NULL OR r.revision < previous.revision) ORDER BY r.revision DESC LIMIT $5`, [proposalId, argumentId, after, moderator, limit]);
@@ -166,7 +166,7 @@ export async function listArguments(publishing: Pick<PublishingDataAccess, 'read
     ['ranked-arguments', proposalId, candidate, moderator, actor.grants ?? [], input.position ?? null, query, input.sectionId ?? null, sourceIds]);
   const after = input.cursor ? cursor.decode(input.cursor) : undefined;
   const { rows: results } = await db.query<ArgumentRow & { support_count: number; oppose_count: number }>(
-    `WITH filtered AS (${argumentSelect()} WHERE a.proposal_id = $1 AND a.candidate_version_id = $2
+    `WITH filtered AS (${argumentSelect(publishing)} WHERE a.proposal_id = $1 AND a.candidate_version_id = $2
       AND ($3::boolean OR a.visibility = 'visible')
       AND ($5::text IS NULL OR strpos(lower(r.title || E'\\n' || r.body_markdown), $5) > 0
         OR (a.visibility = 'visible' AND a.author_id = ANY($6::text[])))

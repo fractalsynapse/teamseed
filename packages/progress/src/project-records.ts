@@ -7,7 +7,7 @@ import type { Executor, PageInput } from '../../access/src/membership/records.ts
 import type { Principal } from '../../access/src/principal.ts';
 import { sitePath } from '../../ui/src/site/routes.ts';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
-import { availableTeams } from '../../workspace/src/teams.ts';
+import type { TeamSummary } from '../../workspace/src/teams.ts';
 import { hasProgressAccess, progressBooks } from './records.ts';
 
 export type LinkState = 'linked' | 'unlinked';
@@ -67,8 +67,8 @@ export async function readableProjectRows(publishing: Pick<PublishingDataAccess,
 }
 
 export function projectView(actor: Principal, row: ProjectRow &
-  Partial<Pick<ReadRow, 'last_report_at' | 'can_report'>>) {
-  const team = availableTeams(actor).find(item => item.id === row.team_id);
+  Partial<Pick<ReadRow, 'last_report_at' | 'can_report'>>, teams: readonly TeamSummary[]) {
+  const team = teams.find(item => item.id === row.team_id);
   return { id: row.id, title: row.title, summary: row.summary, trackerUrl: row.tracker_url,
     ...(row.overview_markdown && { overviewMarkdown: row.overview_markdown }),
     ...(team && { teamId: team.id, teamName: team.name }),

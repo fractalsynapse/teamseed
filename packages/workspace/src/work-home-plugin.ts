@@ -1,14 +1,15 @@
-import { participantOperation } from '../../runtime/src/operations.ts';
-import { definePlugin, defineOperations } from '@fractalsynapse/treeseed/sdk';
+import { definePlugin } from '@fractalsynapse/treeseed/sdk';
 import type { Principal } from '../../access/src/principal.ts';
+import { unavailableRecord } from '../../runtime/src/problem.ts';
 import { workHome } from './work-home.ts';
 
 export default definePlugin({
+  provides: ['workspaceDashboardPolicy'],
   inject: ['publishingDatabase','publishingDataAccess'],
-  operations: defineOperations<Principal>()(ctx => {
-    const pool = ctx.publishingDatabase;
-    return { ctx, pool };
-  }, {
-      getWorkHome: ({ ctx, pool }) => participantOperation((_input, principal) => workHome(ctx.publishingDataAccess, pool, principal)),
-    }),
+  apply(ctx) {
+    ctx.provide('workspaceDashboardPolicy', {
+      unavailable: unavailableRecord,
+      read: (actor: Principal) => workHome(ctx.publishingDataAccess, ctx.publishingDatabase, actor),
+    });
+  },
 });

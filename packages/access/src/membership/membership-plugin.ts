@@ -17,7 +17,7 @@ export default definePlugin({
   }, {
       getMembershipOutcome: ({ ctx, pool }) => membershipOperation(({ path }, actor) => getMembershipOutcome(ctx.publishingDataAccess, pool, actor, String(path.membershipId), String(path.outcomeId))),
       requestMembership: ({ ctx, pool }) => membershipOperation(({ body }, actor, now, key) => requestMembership(ctx.publishingDataAccess, pool, actor, body as Parameters<typeof requestMembership>[3], key, now)),
-      listMemberships: ({ pool }) => membershipOperation(({ query }, actor) => listMemberships(pool, actor, query)),
+      listMemberships: ({ ctx, pool }) => membershipOperation(({ query }, actor) => listMemberships(ctx.publishingDataAccess, pool, actor, query)),
       recordMembershipAdmissionEvidence: ({ ctx, pool, referenceTime }) => membershipOperation(({ path, body }, actor, now, key) => recordMembershipAdmissionEvidence(ctx.publishingDataAccess, pool, actor,
           String(path.membershipId), body as Parameters<typeof recordMembershipAdmissionEvidence>[4], key, referenceTime(now))),
       getMembership: ({ ctx, pool, referenceTime }) => membershipOperation(({ path }, actor, now) => getMembershipReview(ctx.publishingDataAccess, pool, actor, String(path.membershipId), referenceTime(now))),

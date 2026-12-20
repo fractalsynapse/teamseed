@@ -21,7 +21,7 @@ export default definePlugin({
       markRead: (actor, id, key) => notices.markRead(pool, actor, id, key),
       delivery: process.env.TEAMSEED_NOTICE_DELIVERY === '0' ? undefined : {
         source: workEventNoticeSource,
-        paused: () => integrationsPaused(pool, workspaceId),
+        paused: () => integrationsPaused(ctx.publishingDataAccess, pool, workspaceId),
         workspace: workspaceId,
       },
     };

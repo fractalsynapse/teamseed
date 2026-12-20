@@ -128,7 +128,7 @@ export async function saveInstallationDraft(publishing: Pick<PublishingDataAcces
   return editor(result, proof);
 }
 
-export async function completeInstallation(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'versions' | 'workspaces'>, sessions: BrowserSessions, db: Pool, workspaceId: string, proof: FoundingProof, input: CompletionInput, key: string,
+export async function completeInstallation(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'versions' | 'workspaces' | 'identities' | 'capabilityGrants'>, sessions: BrowserSessions, db: Pool, workspaceId: string, proof: FoundingProof, input: CompletionInput, key: string,
   sessionParticipantId?: string) {
   const receipt = await commitIntent(publishing, db, { ...intent(workspaceId, proof, 'completeInstallationSetup', key), normalizedInput: input }, {
     async authorize(tx) {

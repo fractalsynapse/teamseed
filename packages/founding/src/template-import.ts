@@ -6,12 +6,13 @@ import { compileSchema, loadContracts } from '../../runtime/src/product-catalog.
 import { sitePath } from '../../ui/src/site/routes.ts';
 import { validateVotingRules, type VotingRules } from '../../governance/src/voting-rules.ts';
 import { remapVotingRules } from '../../knowledge/src/xml/template-graph.ts';
-import { readKnowledgeFile, type TemplateFile } from '../../knowledge/src/xml/read-template.ts';
+import { readKnowledgeFile, type HistoricalFile, type TemplateFile } from '../../knowledge/src/xml/read-template.ts';
 import type { HistoricalFiles } from '@fractalsynapse/treeseed/xml/archive-files';
 import { administratorChoices, prepareHistoricalImport, type HistoricalPayload } from '../../knowledge/src/xml/historical-import.ts';
 import { restoreArchive, validateDestination, type RestoreAction } from './historical-restore.ts';
 import type { LocalConfig } from '../../runtime/src/local-config.ts';
-import { commitIntent } from '../../runtime/src/idempotency.ts';
+import { IdempotencyConflict } from '../../runtime/src/idempotency.ts';
+import { workspaceXmlImports } from '@fractalsynapse/treeseed/xml/import-workflow';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 import { normalizeOrganizationName } from '../../runtime/src/installation.ts';
 import { characterizeIndex } from './book.ts';
@@ -34,7 +35,6 @@ export type KnowledgeImportPreview = { importId: string; profile: 'template' | '
 export type ImportReceipt = { importId: string; profile: 'template' | 'historical_knowledge'; fileSha256: string; completedAt: string;
   workspaceId: string; continuationPath: string; integrationDeliveryPaused: true };
 type Payload = { profile: 'template'; template: PortableInputs } | { profile: 'historical_knowledge'; archive: HistoricalPayload };
-type Stage = { id: string; file_sha256: string; review: KnowledgeImportPreview; payload: Payload | PortableInputs | null; expires_at: Date; receipt: ImportReceipt | null };
 type TemplateCommit = { action: 'start_from_template'; fileSha256: string; expectedSetupRevision: number };
 type ImportCommit = TemplateCommit | RestoreAction;
 
@@ -120,119 +120,72 @@ async function seedTemplate(db: PoolClient, workspace: string, record: FoundingR
   [workspace, { bylaws: book, chambers }, documentDrafts, configuration.id]);
 }
 
-export function knowledgeImports(publishing: Pick<PublishingDataAccess, 'archive' | 'commitIntent' | 'workspaces' | 'xml' | 'identityRestore' | 'workspaceBackups'>, pool: Pool, workspace: string, config: LocalConfig, files: HistoricalFiles) {
-  async function stageRecord(db: Pick<Pool, 'query'>, proof: FoundingProof, id: string) {
-    const { rows: [stage] } = await db.query<Stage>(`SELECT * FROM knowledge_xml_imports
-      WHERE id=$1 AND workspace_id=$2 AND owner_digest=$3`, [id, workspace, founderActor(proof)]);
-    if (!stage || (!stage.receipt && stage.expires_at.getTime() <= Date.now())) throw unavailableRecord();
-    return stage;
-  }
-  return {
-    async stage(proof: FoundingProof, expected: number, key: string, stream: ReadableStream<Uint8Array>) {
-      fromFreshClaim(await readFoundingRecord(pool, workspace), proof, expected);
-      const file = await readKnowledgeFile(stream);
-      return commitIntent<KnowledgeImportPreview>(publishing, pool, { workspaceId: workspace, actorId: founderActor(proof), targetId: workspace,
-        operationId: 'stageKnowledgeXmlImport', idempotencyKey: key, normalizedInput: { expected, sha256: file.sha256 } }, {
-        async authorize(db, replay) {
-          fromFreshClaim(await readFoundingRecord(db, workspace, true), proof, expected);
-          if (replay) await stageRecord(db, proof, replay.importId);
-        },
-        async execute(db): Promise<KnowledgeImportPreview> {
-          const importId = 'xml_import_' + randomUUID();
-          const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-          let payload: Payload;
-          let review: KnowledgeImportPreview;
-          const base = { importId, fileSha256: file.sha256, sourceName: file.source, sourceAsOf: file.asOf, setupRevision: expected, expiresAt };
-          if (file.profile === 'template') {
-            const template = portable(file);
-            payload = { profile: 'template', template };
-            review = { ...base, profile: 'template', eligibleAdministrators: [],
-              warnings: ['Write your own purpose and objectives, then review the imported bylaws, chambers, and voting rules.'],
-              counts: [{ kind: 'bylaw', count: 1 }, { kind: 'chamber', count: template.chambers.length }, { kind: 'voting_rule', count: 1 }],
-              sampleRecords: file.records.slice(0, 25).map(row => ({ kind: row.props.kind, id: row.props.id, title: part(row, 'title') ?? row.props.kind })),
-            };
-          } else {
-            await db.query("SELECT pg_advisory_xact_lock(hashtext('historical-artifacts:' || $1))", [workspace]);
-            const archive = await prepareHistoricalImport(publishing, db, file, files);
-            await validateDestination(publishing, db, workspace, archive, proof, config);
-            payload = { profile: 'historical_knowledge', archive };
-            review = { ...base, profile: 'historical_knowledge', eligibleAdministrators: administratorChoices(archive.tables),
-              counts: archive.counts,
-              warnings: ['Only the selected administrator can sign in with this verified account. Delivery and integrations stay paused.',
-                ...(archive.tables.workspaces[0]?.public_reader_mode === 'external' && !config.externalReaderOrigin
-                  ? ['This installation will use its built-in public reader until an external origin is configured.'] : [])],
-              sampleRecords: (archive.tables.governance_books ?? []).slice(0, 10).map(row => ({
-                kind: 'document', id: row.id!, title: row.title!,
-              })),
-            };
-          }
-          await db.query(`INSERT INTO knowledge_xml_imports(id,workspace_id,owner_digest,file_sha256,review,payload,expires_at)
-            VALUES($1,$2,$3,$4,$5,$6,$7)`, [importId, workspace, founderActor(proof), file.sha256, review, payload, expiresAt]);
-          return review;
-        },
-      });
+export function knowledgeImports(publishing: Pick<PublishingDataAccess, 'archive' | 'commitIntent' | 'workspaces' | 'xml' | 'identityRestore' | 'workspaceBackups' | 'xmlImports' | 'xmlRestorations'>, pool: Pool, workspace: string, config: LocalConfig, files: HistoricalFiles) {
+  return workspaceXmlImports<FoundingProof, TemplateFile | HistoricalFile, KnowledgeImportPreview, Payload, ImportReceipt, ImportCommit,
+    Awaited<ReturnType<typeof restoreArchive>>>(publishing, pool, workspace, {
+    actor: founderActor,
+    readFile: readKnowledgeFile,
+    invalid,
+    unavailable: unavailableRecord,
+    idempotencyConflict: message => new IdempotencyConflict(message),
+    async checkFresh(db, proof, expected, lock) {
+      fromFreshClaim(await readFoundingRecord(db, workspace, lock), proof, expected);
     },
-    async read(proof: FoundingProof, id: string) {
-      const row = await stageRecord(pool, proof, id);
-      if (!row.receipt) fromFreshClaim(await readFoundingRecord(pool, workspace), proof, row.review.setupRevision);
-      return row.review;
+    async checkOwner(db, proof) {
+      return sameOwner(await readFoundingRecord(db, workspace, true), proof);
     },
-    async receipt(proof: FoundingProof | null, id: string, participantId?: string) {
-      const { rows: [row] } = await pool.query<{ receipt: ImportReceipt | null }>(`SELECT receipt FROM knowledge_xml_imports
-        WHERE id=$1 AND workspace_id=$2 AND (owner_digest=$3 OR bound_administrator_id=$4)`,
-      [id, workspace, proof ? founderActor(proof) : null, participantId ?? null]);
-      if (!row?.receipt) throw unavailableRecord();
-      return row.receipt;
-    },
-    commit(proof: FoundingProof, id: string, key: string, input: ImportCommit) {
-      return commitIntent(publishing, pool, { workspaceId: workspace, actorId: founderActor(proof), targetId: id,
-        operationId: 'commitKnowledgeXmlImport', idempotencyKey: key, normalizedInput: input }, {
-        async authorize(db) {
-          const record = await readFoundingRecord(db, workspace, true);
-          if (input.action === 'restore_workspace') await db.query("SELECT pg_advisory_xact_lock(hashtext('historical-artifacts:' || $1))", [workspace]);
-          const row = await stageRecord(db, proof, id);
-          if (!row.receipt && !sameOwner(record, proof)) throw unavailableRecord();
+    async prepare(db, proof, file, base) {
+      if (file.profile === 'template') {
+        const template = portable(file);
+        return {
+          payload: { profile: 'template', template },
+          review: { ...base, profile: 'template', eligibleAdministrators: [],
+            warnings: ['Write your own purpose and objectives, then review the imported bylaws, chambers, and voting rules.'],
+            counts: [{ kind: 'bylaw', count: 1 }, { kind: 'chamber', count: template.chambers.length }, { kind: 'voting_rule', count: 1 }],
+            sampleRecords: file.records.slice(0, 25).map(row => ({ kind: row.props.kind, id: row.props.id, title: part(row, 'title') ?? row.props.kind })),
+          },
+        };
+      }
+      const archive = await prepareHistoricalImport(publishing, db, file, files);
+      await validateDestination(publishing, db, workspace, archive, proof, config);
+      return {
+        payload: { profile: 'historical_knowledge', archive },
+        review: { ...base, profile: 'historical_knowledge', eligibleAdministrators: administratorChoices(archive.tables),
+          counts: archive.counts,
+          warnings: ['Only the selected administrator can sign in with this verified account. Delivery and integrations stay paused.',
+            ...(archive.tables.workspaces[0]?.public_reader_mode === 'external' && !config.externalReaderOrigin
+              ? ['This installation will use its built-in public reader until an external origin is configured.'] : [])],
+          sampleRecords: (archive.tables.governance_books ?? []).slice(0, 10).map(row => ({
+            kind: 'document', id: row.id!, title: row.title!,
+          })),
         },
-        async execute(db) {
-          const row = await stageRecord(db, proof, id);
-          const expectedAction = row.review.profile === 'template' ? 'start_from_template' : 'restore_workspace';
-          if (input.action !== expectedAction || input.fileSha256 !== row.file_sha256
-            || input.expectedSetupRevision !== row.review.setupRevision) throw invalid();
-          const receipt: ImportReceipt = row.receipt ?? { importId: id, profile: row.review.profile, fileSha256: row.file_sha256,
-            completedAt: ((input.action === 'restore_workspace' ? visualReferenceTime() : undefined) ?? new Date()).toISOString(),
-            workspaceId: workspace,
-            continuationPath: sitePath('founding-setup') + (input.action === 'start_from_template'
-              ? '?step=purpose-objectives' : '?' + new URLSearchParams({ view: 'xml-receipt', import: id, mode: input.mode })), integrationDeliveryPaused: true };
-          if (row.receipt && input.action === 'start_from_template') return { receipt, binding: null };
-          if (row.receipt) {
-            const restore = input as RestoreAction;
-            const { rows: [binding] } = await db.query<{ identity: string; administratorId: string }>(`
-              SELECT identity_id AS identity, administrator_id AS "administratorId" FROM knowledge_xml_restoration
-              WHERE workspace_id=$1 AND import_id=$2 AND mode=$3 AND administrator_id=$4`,
-            [workspace, id, restore.mode, restore.administratorId]);
-            if (!binding) throw conflict();
-            return { receipt, binding };
-          }
-          const record = await readFoundingRecord(db, workspace);
-          fromFreshClaim(record, proof, input.expectedSetupRevision);
-          if (!row.payload) throw unavailableRecord();
-          if (input.action === 'restore_workspace') {
-            if (!('profile' in row.payload) || row.payload.profile !== 'historical_knowledge') throw invalid();
-            const binding = await restoreArchive(publishing, db, workspace, row.payload.archive, files, config, proof, id, input);
-            const restored = { ...receipt, workspaceId: row.payload.archive.workspaceId };
-            await db.query('UPDATE knowledge_xml_imports SET receipt=$2,payload=NULL,bound_administrator_id=$3 WHERE id=$1',
-              [id, restored, binding.administratorId]);
-            return { receipt: restored, binding };
-          }
-          const template = 'profile' in row.payload
-            ? row.payload.profile === 'template' ? row.payload.template : undefined
-            : row.payload;
-          if (!template) throw invalid();
-          await seedTemplate(db, workspace, record, proof, template);
-          await db.query('UPDATE knowledge_xml_imports SET receipt=$2,payload=NULL WHERE id=$1', [id, receipt]);
-          return { receipt, binding: null };
-        },
-      });
+      };
     },
-  };
+    isRestore: input => input.action === 'restore_workspace',
+    actionFor: profile => profile === 'template' ? 'start_from_template' : 'restore_workspace',
+    now: input => input.action === 'restore_workspace' ? visualReferenceTime() : undefined,
+    receipt(input, stage) {
+      return { importId: stage.id, profile: stage.profile as ImportReceipt['profile'], fileSha256: stage.sha256,
+        completedAt: stage.completedAt, workspaceId: stage.workspace, integrationDeliveryPaused: true,
+        continuationPath: sitePath('founding-setup') + (input.action === 'start_from_template'
+          ? '?step=purpose-objectives' : '?' + new URLSearchParams({ view: 'xml-receipt', import: stage.id, mode: input.mode })) };
+    },
+    async replay(db, id, input) {
+      if (input.action === 'start_from_template') return null;
+      const binding = await publishing.xmlRestorations.binding(db, workspace, id, input.mode, input.administratorId);
+      if (!binding) throw conflict();
+      return binding;
+    },
+    async apply(db, proof, id, input, payload) {
+      if (input.action === 'restore_workspace') {
+        if (payload.profile !== 'historical_knowledge') throw invalid();
+        const binding = await restoreArchive(publishing, db, workspace, payload.archive, files, config, proof, id, input);
+        return { binding, administrator: binding.administratorId, source: payload.archive.workspaceId };
+      }
+      if (payload.profile !== 'template') throw invalid();
+      const record = await readFoundingRecord(db, workspace);
+      await seedTemplate(db, workspace, record, proof, payload.template);
+      return { binding: null };
+    },
+  });
 }
