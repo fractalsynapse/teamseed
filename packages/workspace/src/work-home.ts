@@ -1,3 +1,4 @@
+import type { WorkspaceDashboard } from '@fractalsynapse/treeseed/workspace/dashboard';
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import type { Pool } from 'pg';
 import { firstMembershipPath } from '../../access/src/membership/founding-admission.ts';
@@ -9,7 +10,7 @@ import { listProposals, listSponsoredDrafts } from '../../governance/src/proposa
 import { ballotPriorities } from '../../governance/src/ballot-priorities.ts';
 import { agentDraftAttribution, type AgentDraftAttribution } from './agent-draft.ts';
 
-type HomeTask = {
+export type HomeTask = {
   kind: string;
   title: string;
   targetId: string;
@@ -20,7 +21,7 @@ type HomeTask = {
   agentDraft?: AgentDraftAttribution;
 };
 
-export async function workHome(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions' | 'documentDraftTasks'>, pool: Pool, principal: Principal) {
+export async function workHomeSources(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, pool: Pool, principal: Principal): Promise<WorkspaceDashboard<HomeTask>> {
   const canDraft = principal.capabilities.includes('knowledge:draft');
   const canReview = principal.capabilities.includes('proposals:review');
   const [snapshot, review, ballots, firstAdmissionPath] = await Promise.all([
@@ -29,8 +30,6 @@ export async function workHome(publishing: Pick<PublishingDataAccess, 'readProje
     ballotPriorities(publishing, pool, principal),
     firstMembershipPath(publishing, pool, principal, visualReferenceTime() ?? new Date()),
   ]);
-  const draftTasks = canDraft && snapshot ? publishing.documentDraftTasks(principal.id, snapshot.books.values(), snapshot.history,
-    (documentId, versionId) => sitePath('document-version', { documentId, versionId })) : [];
   const sponsored = snapshot && principal.capabilities.includes('proposals:draft') ? await listSponsoredDrafts(pool, principal, snapshot) : [];
   const reviewTasks = [...sponsored, ...(review?.items ?? [])].flatMap((proposal) => {
     const edition = snapshot?.exact(proposal.documentId, proposal.candidateVersionId);
@@ -40,6 +39,10 @@ export async function workHome(publishing: Pick<PublishingDataAccess, 'readProje
       versionId: proposal.candidateVersionId, dueAt: null, path: proposal.reviewPath,
       candidateNumber: edition.number, ...(agentDraft && { agentDraft }) }];
   });
-  const tasks: HomeTask[] = [...ballots, ...reviewTasks, ...draftTasks];
-  return { tasks, resumePath: tasks[0]?.path ?? null, ...(firstAdmissionPath && { firstMembershipPath: firstAdmissionPath }) };
+  return {
+    beforeDrafts: [...ballots, ...reviewTasks],
+    drafts: canDraft && snapshot ? [principal.id, snapshot.books.values(), snapshot.history,
+      (documentId, versionId) => sitePath('document-version', { documentId, versionId })] : undefined,
+    entry: firstAdmissionPath ? { path: firstAdmissionPath, field: 'firstMembershipPath' } : undefined,
+  };
 }

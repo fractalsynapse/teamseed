@@ -37,8 +37,8 @@ const participantId = entry.account.participantId;
 ---
 <ProposalLayout title="Proposals" intro="Follow drafts, proposals in discussion, and revisions moving to a vote."
   displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="proposals">
-  <div class="governance-directory">
-    <form action={path} class="governance-list-filters" data-proposal-filters aria-label="Filter proposals">
+  <div class="record-directory">
+    <form action={path} class="directory-list-filters" data-proposal-filters aria-label="Filter proposals">
       <label>Stage<select name="state"><option value="">All stages</option>
         {Object.entries(proposalStates).map(([state, label]) => <option value={state} selected={query.get('state') === state}>{label}</option>)}
       </select></label>

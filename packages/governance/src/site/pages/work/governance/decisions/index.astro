@@ -41,8 +41,8 @@ const selected = await selectedOption(Astro.request, 'listDecisionDocumentOption
 ---
 <ProposalLayout title="Decisions" intro="Find recorded outcomes and when adopted editions take effect."
   displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="decisions">
-  <div class="governance-directory">
-    <form action={path} class="governance-list-filters" aria-label="Filter decisions">
+  <div class="record-directory">
+    <form action={path} class="directory-list-filters" aria-label="Filter decisions">
       <NamedPicker client:load name="documentId" label="Document" placeholder="All documents" appearance="select"
         selected={selected} endpoint={apiEndpoint('listDecisionDocumentOptions')} allowClear submitFilter />
       {documentId && <a href={path}>Clear filters</a>}

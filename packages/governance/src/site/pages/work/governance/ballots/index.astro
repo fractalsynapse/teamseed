@@ -50,8 +50,8 @@ const sets = [{ title: 'Open for voting', selector: (state: string) => state ===
 ---
 <ProposalLayout title="Ballots" intro="Open a ballot to see the candidate and how your vote counts."
   displayName={entry.account.displayName} capabilities={entry.account.capabilities} section="ballots">
-  <div class="governance-directory">
-    <form action={path} class="governance-list-filters" aria-label="Filter ballots" data-ballot-filter>
+  <div class="record-directory">
+    <form action={path} class="directory-list-filters" aria-label="Filter ballots" data-ballot-filter>
       <label>Ballot state<select name="state"><option value="">All ballot states</option>
         {Object.entries(ballotLabels).map(([key, label]) => <option value={key} selected={key === state}>{label}</option>)}
       </select></label>

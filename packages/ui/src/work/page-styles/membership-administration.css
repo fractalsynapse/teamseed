@@ -1,5 +1,5 @@
 .membership-administration .summary { margin: 8px 0 17px; color: var(--secondary); font-size: 16px; }
-.membership-administration .governance-list-filters.membership-filters { margin-bottom: 17px; }
+.membership-administration .directory-list-filters.membership-filters { margin-bottom: 17px; }
 .membership-administration .membership-filters .filter-field { display: grid; gap: 5px; width: min(100%, 270px); }
 .membership-administration .invitation-entry, .membership-administration .invite-confirmation { border-radius: 6px; background: var(--positive-tint); padding: 17px 21px; }
 .membership-administration .invitation-entry, .membership-administration .managed > header, .membership-administration .invitation-row-actions { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 12px 20px; }

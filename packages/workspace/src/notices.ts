@@ -1,4 +1,4 @@
-import { workspaceNotices } from '@fractalsynapse/treeseed/workspace/notice-workflow';
+import { workspaceNotices, type WorkspaceNoticePolicy } from '@fractalsynapse/treeseed/workspace/notice-workflow';
 import { workspaceNoticePreferences } from '@fractalsynapse/treeseed/workspace/notice-preferences';
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import type { Pool } from 'pg';
@@ -13,7 +13,7 @@ import { readBooks, type BookSnapshot } from '../../knowledge/src/books.ts';
 import { getProgressUpdate } from '../../progress/src/updates.ts';
 import { IdempotencyConflict } from '../../runtime/src/idempotency.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
-import { noticeTopics, type NoticeTopic } from '../../runtime/src/work-events.ts';
+import { noticeTopics, workEventNoticeSource, type NoticeTopic } from '../../runtime/src/work-events.ts';
 
 import { agentDraftAttribution } from './agent-draft.ts';
 
@@ -56,29 +56,16 @@ async function permittedNotice(publishing: Pick<PublishingDataAccess, 'readProje
   }
 }
 
-const noticeScope = `e.workspace_id = $1 AND e.delivered_at IS NOT NULL AND e.notice_topic = ANY($3::text[])
-  AND (e.recipient_id IS NULL OR e.recipient_id = $2)`;
-
-export function cooperativeNoticeWorkflow(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions' | 'notices'>) {
-  return workspaceNotices(publishing, {
-    topics: noticeTopics,
+export function cooperativeNoticePolicy(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions' | 'notices'>):
+WorkspaceNoticePolicy<Principal, NoticeTopic, NoticeRow, ReturnType<typeof project>> {
+  return {
+    topics: noticeTopics, source: workEventNoticeSource,
     authorizePreferences(actor: Principal) {
       if (!actor.capabilities.includes('account:write')) throw unavailableRecord();
     },
-    async resolve(db, actor, enabledTopics) {
+    async resolve(db, actor) {
       const books = await readBooks(publishing, db, actor, new Date());
       return {
-        async query({ after, limit, unreadOnly, id }) {
-          const { rows } = await db.query<NoticeRow>(`SELECT e.*, r.read_at FROM work_events e
-            LEFT JOIN ${publishing.readProjection('noticeRead')} r ON r.event_id = e.id AND r.participant_id = $2
-            LEFT JOIN work_events previous ON previous.id = $4 AND previous.workspace_id = $1
-            WHERE ${noticeScope} AND (NOT $6::boolean OR r.read_at IS NULL)
-              AND (previous.id IS NULL OR (e.occurred_at, e.id COLLATE "C") < (previous.occurred_at, previous.id COLLATE "C"))
-              AND ($7::text IS NULL OR e.id = $7)
-            ORDER BY e.occurred_at DESC, e.id COLLATE "C" DESC LIMIT $5`,
-          [actor.workspaceId, actor.id, enabledTopics, after, limit, unreadOnly, id ?? null]);
-          return rows;
-        },
         visible: row => permittedNotice(publishing, db, actor, row, books),
         project: row => project(row, books),
       };
@@ -87,7 +74,11 @@ export function cooperativeNoticeWorkflow(publishing: Pick<PublishingDataAccess,
     unavailable: unavailableRecord,
     unreadUnavailable: () => new OperationProblem(503, 'unavailable', 'The unread notice count is unavailable.'),
     conflict: message => new IdempotencyConflict(message),
-  });
+  };
+}
+
+export function cooperativeNoticeWorkflow(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions' | 'notices'>) {
+  return workspaceNotices(publishing, cooperativeNoticePolicy(publishing));
 }
 
 type NoticeData = Parameters<typeof cooperativeNoticeWorkflow>[0];

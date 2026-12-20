@@ -114,7 +114,7 @@ if (next) nextFilters.set('cursor', next);
         {legacy && custom.length > 0 && <a href={`${path}?view=invitations&new=1&kind=managed`}>New chamber invitation</a>}
         <a href={`${path}?view=invitations`}>Manage invitations</a></div>
     </section>
-    <form class="governance-list-filters membership-filters" aria-label="Filter memberships" action={path} data-membership-filters>
+    <form class="directory-list-filters membership-filters" aria-label="Filter memberships" action={path} data-membership-filters>
       <div class="filter-field"><label for="member-class">Membership class</label><select id="member-class" name="class"><option value="">All classes</option>
         {(legacy ? [...Object.entries(classNames), ...custom.map(item => [item.class, item.name])] : custom.map(item => [item.class, item.name]))
           .map(([value, label]) => <option value={value} selected={value === input.get('class')}>{label}</option>)}</select></div>

@@ -33,7 +33,7 @@ const recoveryProviderLabel = (provider: string) => provider === 'teamseed'
 const membershipOrder = ['customer', 'supplier', 'employee', 'investor'];
 const memberships = [...account.memberships].sort((left, right) => membershipOrder.indexOf(left.class) - membershipOrder.indexOf(right.class));
 ---
-    {!result && !conflict && !protectedView && eligibleBallot?.dueAt && <div class="account-ballot-priority">
+    {!result && !conflict && !protectedView && eligibleBallot?.dueAt && <div class="account-ballot-priority account-priority">
       <ParticipationPriority title={`Vote on the ${eligibleBallot.title} revision`} path={eligibleBallot.path} action="Review ballot" layout="callout" arrow>
         <p>{priority && `${priority.capacity} · `}<time datetime={eligibleBallot.dueAt}>{`Closes ${membershipDeadline(eligibleBallot.dueAt)}`}</time></p>
       </ParticipationPriority>

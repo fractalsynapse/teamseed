@@ -1,6 +1,6 @@
 import type { SharedPageContext } from '@fractalsynapse/treeseed/web/shared-pages';
 import type { TeamPage } from '../../../workspace/src/teams.ts';
-import type { workHome } from '../../../workspace/src/work-home.ts';
+import type { HomeTask } from '../../../workspace/src/work-home.ts';
 import { fetchOperation } from './api-client.ts';
 import { workspaceEntry } from './workspace-entry.ts';
 
@@ -14,7 +14,7 @@ export const readCooperativeHome: SharedPageContext['home']['read'] = async requ
   const [homeResponse, teamsResponse] = !limited
     ? await Promise.all(['getWorkHome', 'listTeams'].map((id) => fetchOperation(request, id))) : [];
   if (!limited && (!homeResponse?.ok || !teamsResponse?.ok)) return;
-  const home: Awaited<ReturnType<typeof workHome>> | undefined = await homeResponse?.json();
+  const home: { tasks: HomeTask[]; resumePath: string | null; firstMembershipPath?: string } | undefined = await homeResponse?.json();
   const teams: TeamPage | undefined = await teamsResponse?.json();
   const capacities = new Map(account.membershipParticipation.map(item => [item.membershipId, item.capacity]));
   const activeMemberships = account.memberships.filter(item => item.state === 'active'

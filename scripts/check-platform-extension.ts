@@ -99,6 +99,17 @@ function tables(file: string) {
     .map(([, table]) => table.toLowerCase());
 }
 const sdkPath = dirname(fileURLToPath(import.meta.resolve('@fractalsynapse/treeseed/package.json'))) + sep;
+// Inspect the installed artifact. The upstream package must also work in deployments
+// where this extension, its environment, and its data model are absent.
+const upstream = join(sdkPath, 'dist');
+const cooperativeDependency = /team[._-]?seed|\b(?:cooperatives?|ogsm|chambers?|ballots?|bylaws?|governance)\b/i;
+for (const entry of readdirSync(upstream, { recursive: true, withFileTypes: true })) {
+  if (!entry.isFile() || !/\.(?:[cm]?js|[cm]?tsx?|astro|css|ya?ml|json|sql)$/.test(entry.name)) continue;
+  const file = join(entry.parentPath, entry.name);
+  const dependency = readFileSync(file, 'utf8').match(cooperativeDependency);
+  if (dependency) throw new Error(`TreeSeed package contains an extension-specific reference (${dependency[0]}) in ${file}.`);
+}
+
 const cooperativePages = new Set([
   'founding-setup', 'invitation', 'membership-request', 'governance', 'proposals', 'proposal', 'proposal-review',
   'ballots', 'ballot', 'vote-receipt', 'decisions', 'decision', 'chambers', 'chamber', 'progress', 'measures', 'measure',
