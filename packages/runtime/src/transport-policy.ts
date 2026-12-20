@@ -9,29 +9,25 @@ import type { LocalConfig } from './local-config.ts';
 import { ExpiredRecord, OperationProblem, unavailableRecord } from './problem.ts';
 
 export function cooperativeTransport(ctx: Context, config: LocalConfig) {
-  const browserOperations = new Set(ctx.treeseedProfile.operations
-    .filter(({ owner }) => owner === 'teamseed-founding' || owner === 'workspace-xml-import-operations').map(({ id }) => id));
   return defineWorkspaceTransport({
     origin: config.origin, issuer: config.issuer, host: config.host, port: config.port,
     prefix: '/api/v1', mcpPath, name: 'teamseed', version: '0.1.0',
-    sessionCookie, readBrowserCookie, browserOperations,
-    publicProfilePath: '/public/workspace',
-    noStore: [
-      '/public/workspace/brand/*', '/admin/organization', '/admin/organization/*',
-      '/voting-policy/caretaker', '/voting-policy/caretaker/*',
-      '/public/knowledge-export', '/public/knowledge-export/preview', '/public/knowledge-xml/*',
-      '/knowledge-xml/*', '/public/records', '/public/records/*', '/publications/*', '/publications',
-      '/publication-previews/*', '/publication-previews',
+    sessionCookie, readBrowserCookie,
+    browserContext: [
+      'getInstallationSetup', 'claimInstallationSetup', 'saveInstallationSetup', 'previewFoundingBylawsImport',
+      'evaluateFoundingVotingConfiguration', 'getFoundingVotingConfiguration', 'completeInstallationSetup',
+      'getFoundingDraftHandoff', 'createFoundingDraftGrant', 'revokeFoundingDraftGrant', 'submitFoundingDraftSuggestion',
+      'listFoundingDocumentDrafts', 'getFoundingDocumentDraft', 'compareFoundingDocumentDrafts',
+      'stageKnowledgeXmlImport', 'getKnowledgeXmlImport', 'commitKnowledgeXmlImport', 'getKnowledgeXmlImportReceipt',
     ],
-    privateNoStore: ['/account/sign-in-details', '/account/sign-in-details/reauthenticate',
-      '/account/sign-in-changes', '/account/sign-in-changes/*'],
+    cache: { getBylawAmendmentCaretaker: 'no-store', recordBylawAmendmentCommencement: 'no-store' },
     xmlError: 'Choose a Teamseed XML file.',
     unavailable: () => unavailableRecord().toJSON(),
     problem: (status, code, message) => new OperationProblem(status, code, message),
     classify: error => error instanceof OperationProblem ? error : undefined,
     problemBody: error => error instanceof ExpiredRecord ? error.recovery : error.toJSON(),
-    async httpActor(request, id, path) {
-      if (!browserOperations.has(id) && !['createContinuation', 'getPublicWorkspaceProfile', 'getPublicBrandAsset'].includes(id)
+    async httpActor(request, id, path, browserContext) {
+      if (!browserContext && !['createContinuation', 'getPublicWorkspaceProfile', 'getPublicBrandAsset'].includes(id)
         && await ctx.teamseedInstallation.setupRequired()) {
         throw new OperationProblem(503, 'unavailable', 'This capability is unavailable.');
       }

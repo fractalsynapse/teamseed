@@ -1,8 +1,9 @@
-import { workspaceProjects } from '@fractalsynapse/treeseed/workspace/project-workflow';
+import { workspaceProjects, type ProjectPolicy } from '@fractalsynapse/treeseed/workspace/project-workflow';
+import type { ProjectReadPolicy } from '@fractalsynapse/treeseed/workspace/project-reader';
 import { type ProjectFields, type ProjectPatch } from '@fractalsynapse/treeseed/workspace/projects';
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import type { Pool } from 'pg';
-import { namedChoice, namedChoices } from '../../access/src/named-choices.ts';
+import { namedChoice, namedChoiceErrors, namedChoices } from '../../access/src/named-choices.ts';
 import { conflict, invalid, type Executor } from '../../access/src/membership/records.ts';
 import type { Principal } from '../../access/src/principal.ts';
 import { sitePath } from '../../ui/src/site/routes.ts';
@@ -11,38 +12,60 @@ import { appendWorkEvent } from '../../runtime/src/work-events.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 import { teamDirectory } from '../../workspace/src/teams.ts';
 import { hasProgressAccess, progressBooks, progressStrategy } from './records.ts';
-import { canManageProjects, findProjectLink, lockProject, projectLink, projectLinkOrderKey, projectReadScope, projectView, readableProjectRows,
-  requireReadableProject, type LinkRow, type LinkState, type ProjectFilter, type ProjectOrder, type ProjectPage, type ProjectRow,
+import { canManageProjects, findProjectLink, lockProject, projectLink, projectLinkOrderKey, projectReadScope, projectView, projectContributions,
+  requireReadableProject, type LinkRow, type LinkState, type ReadRow, type ProjectFilter, type ProjectOrder, type ProjectPage, type ProjectRow,
   type StrategyProjectLink } from './project-records.ts';
 
-export async function listProjects(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions' | 'workspaces'>, db: Executor, actor: Principal, filter: ProjectFilter, at: Date): Promise<ProjectPage> {
-  if (filter.includeHistorical && !filter.strategyId) throw new OperationProblem(400, 'invalid_request', 'Choose a strategy for historical projects.');
-  const chronological = filter.order === 'link_added';
-  if (chronological && (!filter.strategyId || filter.includeHistorical)) {
-    throw new OperationProblem(400, 'invalid_request', 'Link order requires a strategy and current links.');
-  }
-  const scope = await projectReadScope(publishing, db, actor, at);
-  const book = filter.strategyId ? progressStrategy(scope.books, actor, filter.strategyId, 'progress:read') : undefined;
-  const teams = await teamDirectory(publishing, db).list(actor);
-  const page = await namedChoices(publishing.workspaces, db, actor, { ...filter, q: filter.query },
-    ['projects', filter.state ?? 'active', filter.strategyId ?? null, filter.includeHistorical ?? false, actor.grants ?? [], scope.readIds,
-      ...(chronological ? ['link_added'] : [])], undefined,
-    async () => (await readableProjectRows(publishing, db, actor, scope, at, filter)).map(row =>
-      namedChoice(row.id, row.title, { project: projectView(actor, row, teams), ...(row.link && { link: projectLink(row.link) }) },
-        chronological ? row.link_added_at ?? '' : undefined)));
-  return { ...page, canCreate: canManageProjects(actor), ...(book && { canManageStrategyLinks: actor.kind === 'human' &&
-    Boolean(scope.books.effective(book.id)) && hasProgressAccess(actor, book, 'progress:manage') }) };
+type ProjectBrowseData = Pick<PublishingDataAccess, 'readProjection' | 'versions' | 'workspaces' | 'projects'>;
+type ProjectQuery = ProjectFilter & { q?: string };
+
+export function cooperativeProjectReader(publishing: ProjectBrowseData, db: Executor, now: () => Date):
+ProjectReadPolicy<Principal, ProjectQuery, ReadRow, ReturnType<typeof projectView>, ProjectPage['items'][number]> {
+  return {
+    async select(actor: Principal, filter: ProjectQuery) {
+      if (filter.includeHistorical && !filter.strategyId) throw new OperationProblem(400, 'invalid_request', 'Choose a strategy for historical projects.');
+      const chronological = filter.order === 'link_added';
+      if (chronological && (!filter.strategyId || filter.includeHistorical)) {
+        throw new OperationProblem(400, 'invalid_request', 'Link order requires a strategy and current links.');
+      }
+      const at = now();
+      const scope = await projectReadScope(publishing, db, actor, at);
+      const book = filter.strategyId ? progressStrategy(scope.books, actor, filter.strategyId, 'progress:read') : undefined;
+      const teams = await teamDirectory(publishing, db).list(actor);
+      return {
+        scope: [filter.strategyId ?? null, filter.includeHistorical ?? false, actor.grants ?? [], scope.readIds,
+          ...(chronological ? ['link_added'] : [])],
+        narrow: (rows: ProjectRow[]) => projectContributions(publishing, db, scope, at, filter, rows),
+        group: row => chronological ? row.link_added_at ?? '' : undefined,
+        project: row => projectView(actor, row, teams),
+        item: row => ({ project: projectView(actor, row, teams), ...(row.link && { link: projectLink(row.link) }) }),
+        fields: { canCreate: canManageProjects(actor), ...(book && { canManageStrategyLinks: actor.kind === 'human' &&
+          Boolean(scope.books.effective(book.id)) && hasProgressAccess(actor, book, 'progress:manage') }) },
+      };
+    },
+  };
 }
 
-export async function getProject(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions' | 'workspaces'>, db: Executor, actor: Principal, id: string, at: Date) {
-  const row = await requireReadableProject(publishing, db, actor, id, at, undefined, true);
-  return projectView(actor, row, await teamDirectory(publishing, db).list(actor));
+function projectDirectory(publishing: ProjectBrowseData, db: Executor, now: () => Date) {
+  const directory = publishing.projects.directory(db, namedChoiceErrors, cooperativeProjectReader(publishing, db, now));
+  return {
+    page: (actor: Principal, filter: ProjectFilter) => directory.page(actor, { ...filter, q: filter.query }) as Promise<ProjectPage>,
+    detail: (actor: Principal, id: string) => directory.detail(actor, id, {}) as Promise<ReturnType<typeof projectView>>,
+  };
+}
+
+export function listProjects(publishing: ProjectBrowseData, db: Executor, actor: Principal, filter: ProjectFilter, at: Date) {
+  return projectDirectory(publishing, db, () => at).page(actor, filter);
+}
+
+export function getProject(publishing: ProjectBrowseData, db: Executor, actor: Principal, id: string, at: Date) {
+  return projectDirectory(publishing, db, () => at).detail(actor, id);
 }
 
 export type ProjectStrategyPage = { items: { title: string; path: string; link: StrategyProjectLink; versionId: string;
   editionNumber: number; teamName?: string }[]; nextCursor: string | null };
 
-export async function listProjectStrategies(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions' | 'workspaces'>, db: Executor, actor: Principal, id: string, page: ProjectOrder, at: Date): Promise<ProjectStrategyPage> {
+export async function listProjectStrategies(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions' | 'workspaces' | 'projects'>, db: Executor, actor: Principal, id: string, page: ProjectOrder, at: Date): Promise<ProjectStrategyPage> {
   const scope = await projectReadScope(publishing, db, actor, at);
   await requireReadableProject(publishing, db, actor, id, at, scope);
   const { rows } = await db.query<LinkRow & { link_added_at: string | null }>(`
@@ -67,17 +90,18 @@ function requireManager(actor: Principal) {
   if (!canManageProjects(actor)) throw new OperationProblem(403, 'not_authorized', 'Only a workspace progress manager can maintain project profiles.');
 }
 
-type ProjectData = Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions' | 'workspaces'>;
+type ProjectData = Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions' | 'workspaces' | 'projects'>;
 
-function projectCommands(publishing: ProjectData, pool: Pool, at: Date) {
-  return workspaceProjects(publishing, pool, {
+export function cooperativeProjectWrites(publishing: ProjectData, now: () => Date): ProjectPolicy<Principal, ReturnType<typeof projectView>> {
+  return {
     authorizeManager: requireManager,
     authorizeTeam: (db, actor, team) => teamDirectory(publishing, db).get(actor, team),
     async project(db, actor, row) { return projectView(actor, row, await teamDirectory(publishing, db).list(actor)); },
     async updatedView(db, actor, saved) {
+      const at = now();
       const scope = await projectReadScope(publishing, db, actor, at);
-      const [row] = await readableProjectRows(publishing, db, actor, { ...scope, workspaceRead: true }, at,
-        { projectId: saved.id, state: 'all', detail: true });
+      const projects = await publishing.projects.rows(db, actor.workspaceId, { id: saved.id, state: 'all', detail: true });
+      const [row] = await projectContributions(publishing, db, { ...scope, workspaceRead: true }, at, {}, projects);
       return projectView(actor, row ?? saved, await teamDirectory(publishing, db).list(actor));
     },
     async replay(db, actor, result) {
@@ -91,19 +115,19 @@ function projectCommands(publishing: ProjectData, pool: Pool, at: Date) {
       return appendWorkEvent(db, actor.workspaceId, actor.id, { event, target: { kind: 'project', id: result.id }, result: result.state });
     },
     unavailable: unavailableRecord, invalid, conflict, idempotencyConflict: message => new IdempotencyConflict(message),
-  });
+  };
 }
 
 export function createProject(publishing: ProjectData, pool: Pool, actor: Principal, input: ProjectFields, key: string) {
-  return projectCommands(publishing, pool, new Date()).create(actor, input, key);
+  return workspaceProjects(publishing, pool, cooperativeProjectWrites(publishing, () => new Date())).create(actor, input, key);
 }
 
 export function updateProject(publishing: ProjectData, pool: Pool, actor: Principal, id: string, input: ProjectPatch, key: string, at: Date) {
-  return projectCommands(publishing, pool, at).update(actor, id, input, key);
+  return workspaceProjects(publishing, pool, cooperativeProjectWrites(publishing, () => at)).update(actor, id, input, key);
 }
 
 type LinkInput = { state: LinkState; expectedRevision: number | null; contribution?: string };
-export function saveStrategyProjectLink(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions'>, pool: Pool, actor: Principal, strategyId: string, id: string, input: LinkInput, key: string, at: Date) {
+export function saveStrategyProjectLink(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions' | 'projects'>, pool: Pool, actor: Principal, strategyId: string, id: string, input: LinkInput, key: string, at: Date) {
   const contribution = input.contribution?.trim();
   if (input.state === 'linked' && !contribution) throw invalid('Describe how the project supports this strategy.');
   let versionId: string;
@@ -118,7 +142,7 @@ export function saveStrategyProjectLink(publishing: Pick<PublishingDataAccess, '
       const edition = books.effective(strategyId);
       if (!edition) throw invalid('This strategy must have an edition in force.');
       versionId = edition.id;
-      project = await lockProject(db, actor, id);
+      project = await lockProject(publishing, db, actor, id);
       await requireReadableProject(publishing, db, actor, id, at);
     },
     async execute(db) {

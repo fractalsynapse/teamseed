@@ -40,7 +40,7 @@ export function cooperativeDocumentReading(): ReadingPages {
       const canReadBallot = account?.capabilities.includes('proposals:read') && account.capabilities.includes('ballots:read');
       const ballot = canReadBallot ? await loadOpenBookBallot(request, documentId) : undefined;
       return { nextCursor: page.nextCursor,
-        items: page.items.map(item => ({ ...item, decisionPath: item.decisionId && account?.capabilities.includes('decisions:read') ? decisionLink(item.decisionId).path : undefined })),
+        items: page.items.map(item => ({ ...item, evidence: item.decisionId && account?.capabilities.includes('decisions:read') ? { path: decisionLink(item.decisionId).path, label: 'View adoption decision' } : undefined })),
         progress: result.documentType === 'strategy' && account?.capabilities.includes('progress:read') ? progressLink(documentId) : undefined,
         pending: candidate && { candidate, effectiveNumber: result.edition!.number, openProposal: ballot?.candidateId === candidate.id ? ballot.proposalPath : undefined },
       };

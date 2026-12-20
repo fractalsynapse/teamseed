@@ -7,6 +7,13 @@ import { fetchOperation } from './api-client.ts';
 import { publicFilterChoices } from './public-library.ts';
 import { sitePath } from './routes.ts';
 
+const shelfAppearance: Partial<Record<string, Record<string, string>>> = {
+  bylaw: { '--book-color': '#1e3d30', '--book-border': '#3c6d55', '--book-spine': '#98bda5', '--book-label': 'var(--surface)', '--book-text': 'var(--surface)' },
+  purpose: { '--book-color': 'var(--surface)' },
+  goal: { '--book-color': '#e9edf9', '--book-border': '#c8d2e9', '--book-spine': '#526d9c', '--book-label': '#334f80' },
+  strategy: { '--book-color': '#f4ead5', '--book-border': '#e2d4b7', '--book-spine': '#976d39', '--book-label': 'var(--attention-text)' },
+};
+
 export function cooperativePublicLibrary(profile: PublicWorkspaceProfile): SharedPageContext['publicLibrary'] {
   return {
     path: sitePath('public-record'), home: sitePath('home'), signIn: sitePath('sign-in'),
@@ -22,7 +29,7 @@ export function cooperativePublicLibrary(profile: PublicWorkspaceProfile): Share
       const listing: PublicBooks = response.ok ? await response.json() : { items: [], nextCursor: null };
       return { status: response.status, nextCursor: listing.nextCursor, items: listing.items.map(book => ({
         title: book.title, publicPath: book.publicPath, editionPath: book.editionPath, versionId: book.versionId, editionNumber: book.editionNumber,
-        variant: book.documentType ?? 'decision', label: publicTypeLabel(book.documentType),
+        variant: book.documentType ?? 'decision', appearance: shelfAppearance[book.documentType ?? ''], label: publicTypeLabel(book.documentType),
         parent: book.ogsmParent ? { ...book.ogsmParent, label: publicTypeLabel(book.ogsmParent.documentType) } : undefined,
         shelfIds: publicShelves.filter(({ id, types }) => types.some(type => type === book.documentType)
           || (id === 'other_documents' && book.kind === 'decision')).map(({ id }) => id),

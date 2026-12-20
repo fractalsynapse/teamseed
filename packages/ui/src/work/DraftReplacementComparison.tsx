@@ -36,7 +36,7 @@ export function DraftReplacementComparison({ previous, wording, changes, heading
       </div>
       {full ? <article className="replacement-wording" aria-label="Full replacement draft"
         dangerouslySetInnerHTML={{ __html: renderBookMarkdown(wording, 'replacement-', { sectionNumbers: true }).html }} />
-        : <>{structuredChanges}<SectionDiff changes={changes} baseNumber={previous.number} candidateLabel="Draft" proposal previousCandidate /></>}
+        : <>{structuredChanges}<SectionDiff changes={changes} baseNumber={previous.number} candidateLabel="Draft" review previousCandidate /></>}
     </div>
     <section className="draft-stage positive replacement-confirmation" aria-label="Confirm replacement">
       <div><h2>Switch deliberation to the replacement?</h2><p>{`Earlier arguments remain with v${previous.number}.`}</p></div>

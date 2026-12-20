@@ -22,16 +22,8 @@ function historicalKnowledgePolicy(ctx: Context): HistoricalKnowledgePolicy<Prin
     canRead: actor => scopedCapability(actor, 'knowledge:backup_read', null),
     unavailable: unavailableRecord,
     idempotencyConflict: message => new IdempotencyConflict(message),
-    async describe(db) {
-      const { rows: [installation] } = await db.query<{ name: string; logical_id: string; cutoff: Date; total: string }>(`
-        SELECT w.name,COALESCE(r.source_workspace_id,w.id) AS logical_id,transaction_timestamp() AS cutoff,
-          (SELECT count(*) FROM ${data.readProjection('workspace')} AS workspaces)::text AS total
-        FROM ${data.readProjection('installation')} i JOIN ${data.readProjection('workspace')} w ON w.id=i.workspace_id
-        LEFT JOIN ${data.readProjection('xmlRestoration')} r ON r.workspace_id=w.id WHERE i.workspace_id=$1`, [workspace]);
-      if (!installation || installation.total !== '1') throw new Error('Historical knowledge requires a single installed workspace.');
-      const layout = await archiveLayout(data, db);
-      return { name: installation.name, logicalId: installation.logical_id, cutoff: installation.cutoff,
-        records: readArchiveRecords(data, db, layout, workspace, installation.logical_id) };
+    async records(db, workspace, logicalId) {
+      return readArchiveRecords(data, db, await archiveLayout(data, db), workspace, logicalId);
     },
     publicTemplateSnapshots: data.xmlRestorations.publicTemplateSnapshots,
   };

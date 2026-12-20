@@ -70,7 +70,7 @@ const chambers = chamberPage?.items.filter(({ memberships }) => memberships.some
     <div>
       {priority?.record && <ParticipationPriority title={priority.title} path={priority.path}
         state={priority.order === 0 ? 'Voting open' : 'Your vote is recorded'} action={priority.order === 0 ? 'Review ballot' : 'View vote receipt'}
-        tone={priority.order === 0 ? 'positive' : 'neutral'} layout="ballot" arrow>
+        tone={priority.order === 0 ? 'positive' : 'neutral'} layout="compact" arrow>
         <p><time datetime={priority.record.ballot.closesAt}>{`Candidate v${priority.record.candidate.number} · Closes ${membershipDeadline(priority.record.ballot.closesAt)}`}</time></p>
         {votingSlots.length === 1 && <p>{`You can vote in the ${chamberLabel(votingSlots[0].class, votingSlots[0].chamberName, true)}.`}</p>}
         {votingSlots.length > 1 && <p>Choose your voting capacity on the ballot.</p>}

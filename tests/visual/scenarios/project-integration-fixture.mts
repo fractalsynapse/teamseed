@@ -87,6 +87,9 @@ export async function stageProjectVisual() {
       SELECT ${literal(person.participantId + suffix)},workspace_id,${literal(person.participantId)},${team ? literal(team) : 'NULL'},
       ARRAY[${scopes.map(literal).join(',')}],'audit-fixture','Disposable project visual audit' FROM installation_workspace;`;
   sql(`BEGIN;
+    INSERT INTO tree_groups (id, workspace_id, stable_id, name, description)
+      SELECT '0fcab35c-f6d8-4be6-81a7-cc7cf04fe250', workspace_id, 'team_operations', 'Operations', 'Coordinates workspace operations.'
+      FROM installation_workspace ON CONFLICT (workspace_id, stable_id) DO NOTHING;
     ${grant(operator, '_projects', ['progress:manage','progress:update'], null)}
     ${grant(operator, '_operations', ['progress:read','decisions:read'], 'team_operations')}
     ${grant(reader, '_workspace', ['workspace:read','proposals:read','knowledge:read','knowledge:export'])}

@@ -58,7 +58,7 @@ export async function getProgressUpdate(publishing: Pick<PublishingDataAccess, '
   return projectUpdate(row, book, await filterEvidence(publishing, db, actor, row.evidence), edition);
 }
 
-export async function listProgressUpdates(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, input: UpdateFilter, at = new Date()) {
+export async function listProgressUpdates(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions' | 'projects'>, db: Executor, actor: Principal, input: UpdateFilter, at = new Date()) {
   const { documentId, versionId, projectId } = input;
   if (versionId && !documentId) throw new OperationProblem(400, 'invalid_request', 'An edition filter requires a document.');
   const books = await progressBooks(publishing, db, actor, 'progress:read', at);
@@ -89,7 +89,7 @@ export async function listProgressUpdates(publishing: Pick<PublishingDataAccess,
   });
 }
 
-export function recordProgressUpdate(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions'>, pool: Pool, actor: Principal, documentId: string, input: UpdateInput, key: string, at = new Date(), channel?: OperationChannel) {
+export function recordProgressUpdate(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions' | 'projects'>, pool: Pool, actor: Principal, documentId: string, input: UpdateInput, key: string, at = new Date(), channel?: OperationChannel) {
   const title = input.title.trim(), note = input.note.trim();
   if (!title || !note) throw invalid('Enter a title and note for the update.');
   let book: Book;
@@ -120,7 +120,7 @@ export function recordProgressUpdate(publishing: Pick<PublishingDataAccess, 'com
       let sourceTitle: string | null = null;
       if (input.projectId) {
         // Linking, archiving and reporting serialize on the same workspace project row.
-        const project = await lockProject(transaction, actor, input.projectId);
+        const project = await lockProject(publishing, transaction, actor, input.projectId);
         await requireReadableProject(publishing, transaction, actor, input.projectId, at);
         if (project.state !== 'active' || (await findProjectLink(transaction, input.projectId, documentId))?.state !== 'linked') {
           throw conflict('The selected project must be active and linked to this strategy.');
