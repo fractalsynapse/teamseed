@@ -1,9 +1,8 @@
-import { prepareFractalSynapse } from '../../../config/fractal-synapse/fixtures.ts';
 import { definePlugin } from '@fractalsynapse/treeseed/sdk';
 import type {} from '@fractalsynapse/treeseed/publishing/database';
 import { provisionIdentityConnections } from '../../access/src/identity-connections.ts';
 import { createBrowserSessions, type BrowserSessions } from '../../access/src/browser-sessions.ts';
-import { createLocalIdentity } from '../../access/src/local-identity.ts';
+import type {} from '@fractalsynapse/treeseed/publishing/identity';
 import { createSandboxPrincipals, type SandboxPrincipals } from '../../access/src/principal.ts';
 import { loadContracts, type ApprovedContracts } from './product-catalog.ts';
 import { loadInstallation, prepareInstallation, type Installation } from './installation.ts';
@@ -23,11 +22,10 @@ export default definePlugin({
   provides: ['teamseedConfig', 'teamseedContracts', 'teamseedInstallation', 'teamseedPrincipals', 'teamseedBrowserSessions'],
   migrations: ['./../../../config/postgres/migrations/001_teamseed_governance.sql'],
   prepareRequires: ['publishingDataAccess'],
-  inputs: ['./../../../config/fractal-synapse'],
-  inject: ['publishingDatabase','publishingDataAccess','browserSessionStorage'],
+  inject: ['publishingDatabase','publishingDataAccess','browserSessionStorage','createServiceIdentity'],
   async apply(ctx) {
     const config = readLocalConfig();
-    const identity = createLocalIdentity(config);
+    const identity = ctx.createServiceIdentity(config.issuer, config.identityOrigin);
     const pool = ctx.publishingDatabase;
     const sessions = createBrowserSessions(pool, ctx.browserSessionStorage);
 
@@ -50,13 +48,12 @@ export default definePlugin({
   readiness(ctx) {
     const config = ctx.teamseedConfig;
     return async () => {
-      await createLocalIdentity(config).checkDiscovery();
+      await ctx.createServiceIdentity(config.issuer, config.identityOrigin).checkDiscovery();
       await loadInstallation(ctx.publishingDataAccess, ctx.publishingDatabase, config);
     };
   },
   async prepare(transaction, ctx) {
     const config = readLocalConfig();
-    if (process.env.TEAMSEED_FRAC_AUDIT_FIXTURE === '1') return prepareFractalSynapse(ctx.publishingDataAccess, transaction, config);
     const workspace = await prepareInstallation(ctx.publishingDataAccess, transaction, config);
     await provisionIdentityConnections(transaction, config, workspace.id);
   },

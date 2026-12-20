@@ -6,6 +6,6 @@ type PublicFixture = {
 
 export function publicEditions(): { purpose: PublicFixture; objectives: PublicFixture[]; publishedAt: string; editionNumber: number } {
   const input = process.env.TEAMSEED_DEMO_PUBLIC_EDITIONS_FILE ??
-    new URL('../../../fractalsynapse-website/deployment/fractal-synapse/fixtures/fractal-synapse-public-editions.json', import.meta.url);
+    new URL('../../../fractalsynapse-website/tests/fixtures/fractalsynapse/data/fractal-synapse-public-editions.json', import.meta.url);
   return JSON.parse(readFileSync(input, 'utf8'));
 }

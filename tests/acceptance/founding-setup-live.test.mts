@@ -32,7 +32,7 @@ const mutation = (context, path, csrf, data, { key = randomUUID(), method = 'POS
   } });
 
 test('first-run setup starts without example governance records or members', {
-  skip: !auditProject || Boolean(process.env.TEAMSEED_DEMO_WORKSPACE_ID),
+  skip: !auditProject || process.env.TEAMSEED_AUDIT_FIXTURE === 'fractalsynapse',
 }, async () => {
   assert.equal(sql("SELECT state FROM installation_founding;"), 'unclaimed');
   const tables = ['local_fixture_manifests', 'documents', 'document_editions', 'workspace_chambers',
@@ -46,7 +46,7 @@ test('first-run setup starts without example governance records or members', {
 });
 
 test('fresh installation verifies a founder, secures the draft, and records the ratified setup once', {
-  skip: !auditProject || Boolean(process.env.TEAMSEED_DEMO_WORKSPACE_ID),
+  skip: !auditProject || process.env.TEAMSEED_AUDIT_FIXTURE === 'fractalsynapse',
   timeout: 180_000,
 }, async () => {
   const provider = await import('../visual/scenarios/provider-fixture.mts');

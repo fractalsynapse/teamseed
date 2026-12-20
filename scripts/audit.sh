@@ -3,6 +3,25 @@ set -eu
 
 cd "$(dirname "$0")/.."
 
+mode=${1:-}
+case "$mode" in
+  neutral|neutral-visual) required_fixture=riverbend ;;
+  historical-xml|historical-xml-source|historical-xml-restore|founding|founding-visual|founding-provider-visual|founding-credential|hosted) required_fixture=empty ;;
+  visual|route-parity|lifecycle|treeseed-split-adoption|export-recovery|phase-4-website|integration) required_fixture=fractalsynapse ;;
+  *) required_fixture= ;;
+esac
+audit_fixture=${TEAMSEED_AUDIT_FIXTURE:-${required_fixture:-fractalsynapse}}
+case "$audit_fixture" in
+  fractalsynapse|riverbend|empty) ;;
+  *) printf 'Unknown Teamseed audit fixture "%s". Choose fractalsynapse, riverbend, or empty.\n' "$audit_fixture" >&2; exit 1 ;;
+esac
+if [ -n "$required_fixture" ] && [ "$audit_fixture" != "$required_fixture" ]; then
+  printf 'The %s audit requires TEAMSEED_AUDIT_FIXTURE=%s.\n' "$mode" "$required_fixture" >&2
+  exit 1
+fi
+TEAMSEED_AUDIT_FIXTURE=$audit_fixture
+export TEAMSEED_AUDIT_FIXTURE
+
 # Share the lock across checkouts for this user. Keep its file in place so
 # concurrent processes always lock the same inode.
 uid=$(id -u)
@@ -29,7 +48,6 @@ if [ -n "$running" ]; then
 fi
 
 TEAMSEED_AUDIT_PROJECT=teamseed-audit-$$
-mode=${1:-}
 if { [ "$mode" = founding-visual ] || { [ "$mode" = founding ] && [ "$#" = 1 ]; }; } &&
   { [ -z "${TEAMSEED_FOUNDING_LONG_BYLAWS_FIXTURE:-}" ] || [ ! -r "$TEAMSEED_FOUNDING_LONG_BYLAWS_FIXTURE" ]; }; then
   printf '%s\n' 'Set TEAMSEED_FOUNDING_LONG_BYLAWS_FIXTURE to the readable, exact private Draft 2 file.' >&2
@@ -63,23 +81,24 @@ TEAMSEED_ACCEPTANCE_ORIGIN=http://127.0.0.1:$TEAMSEED_PORT
 TEAMSEED_ACCEPTANCE_ISSUER=http://127.0.0.1:$TEAMSEED_IDENTITY_PORT/realms/teamseed
 TEAMSEED_ACCEPTANCE_MAIL=http://127.0.0.1:$TEAMSEED_MAIL_PORT
 TEAMSEED_PREPARED_SANDBOX=0
-if [ "$mode" = neutral ] || [ "$mode" = neutral-visual ] || [ "$mode" = historical-xml ] || [ "$mode" = founding ] || [ "$mode" = founding-visual ] || [ "$mode" = founding-provider-visual ] || [ "$mode" = founding-credential ] || [ "$mode" = hosted ]; then
-  if [ "$mode" = neutral ] || [ "$mode" = neutral-visual ]; then TEAMSEED_PREPARED_SANDBOX=1; fi
+if [ "$audit_fixture" != fractalsynapse ]; then
+  if [ "$audit_fixture" = riverbend ]; then TEAMSEED_PREPARED_SANDBOX=1; fi
   TEAMSEED_ORGANIZATION_NAME=${TEAMSEED_ORGANIZATION_NAME:-Riverbend Cooperative}
   export TEAMSEED_ORGANIZATION_NAME
 else
-  deployment_checkout=$(cd "${TEAMSEED_WEBSITE_CHECKOUT:-../fractalsynapse-website}" && pwd)
-  FRACTAL_SYNAPSE_DEPLOYMENT_DIR=$deployment_checkout/deployment/fractal-synapse
-  FRACTAL_SYNAPSE_PRIMARY_REALM=$FRACTAL_SYNAPSE_DEPLOYMENT_DIR/keycloak/teamseed-realm.json
-  FRACTAL_SYNAPSE_WORDMARK_FILE=$deployment_checkout/docs/mockups/assets/fractalsynapse-wordmark.png
-  TEAMSEED_DEMO_WORKSPACE_ID=ws_fractal_synapse
-  TEAMSEED_DEMO_ACCOUNTS_CONTAINER_FILE=/app/deployment/fractal-synapse/fixtures/demo-accounts.json
-  TEAMSEED_DEMO_ACCOUNTS_FILE=$FRACTAL_SYNAPSE_DEPLOYMENT_DIR/fixtures/demo-accounts.json
-  TEAMSEED_DEMO_FIXTURE_FILE=$FRACTAL_SYNAPSE_DEPLOYMENT_DIR/fixtures/supplier-onboarding.json
-  TEAMSEED_DEMO_PUBLIC_EDITIONS_FILE=$FRACTAL_SYNAPSE_DEPLOYMENT_DIR/fixtures/fractal-synapse-public-editions.json
-  export FRACTAL_SYNAPSE_DEPLOYMENT_DIR FRACTAL_SYNAPSE_PRIMARY_REALM FRACTAL_SYNAPSE_WORDMARK_FILE TEAMSEED_DEMO_WORKSPACE_ID
-  export TEAMSEED_DEMO_ACCOUNTS_CONTAINER_FILE TEAMSEED_DEMO_ACCOUNTS_FILE TEAMSEED_DEMO_FIXTURE_FILE TEAMSEED_DEMO_PUBLIC_EDITIONS_FILE
-  COMPOSE_FILE="$COMPOSE_FILE:$PWD/config/fractal-synapse/audit.compose.yaml"
+  website_root=$(cd "${TEAMSEED_WEBSITE_CHECKOUT:-../fractalsynapse-website}" && pwd)
+  TEAMSEED_AUDIT_FIXTURES=$website_root/tests/fixtures/fractalsynapse
+  if [ ! -r "$TEAMSEED_AUDIT_FIXTURES/compose.yaml" ]; then
+    printf 'The website checkout at %s does not contain the Fractal Synapse audit fixture.\n' "$website_root" >&2
+    exit 1
+  fi
+  FRACTAL_SYNAPSE_DEPLOYMENT_DIR=$website_root/deployment/fractal-synapse
+  FRACTAL_SYNAPSE_WORDMARK_FILE=$website_root/docs/mockups/assets/fractalsynapse-wordmark.png
+  TEAMSEED_DEMO_FIXTURE_FILE=$TEAMSEED_AUDIT_FIXTURES/data/supplier-onboarding.json
+  TEAMSEED_DEMO_PUBLIC_EDITIONS_FILE=$TEAMSEED_AUDIT_FIXTURES/data/fractal-synapse-public-editions.json
+  export TEAMSEED_AUDIT_FIXTURES FRACTAL_SYNAPSE_DEPLOYMENT_DIR FRACTAL_SYNAPSE_WORDMARK_FILE
+  export TEAMSEED_DEMO_FIXTURE_FILE TEAMSEED_DEMO_PUBLIC_EDITIONS_FILE
+  COMPOSE_FILE="$COMPOSE_FILE:$FRACTAL_SYNAPSE_DEPLOYMENT_DIR/teamseed.compose.yaml:$TEAMSEED_AUDIT_FIXTURES/compose.yaml"
 fi
 export TEAMSEED_AUDIT_PROJECT TEAMSEED_PORT TEAMSEED_IDENTITY_PORT TEAMSEED_MAIL_PORT
 export TEAMSEED_ACCEPTANCE_PROJECT TEAMSEED_ACCEPTANCE_ORIGIN TEAMSEED_ACCEPTANCE_ISSUER TEAMSEED_ACCEPTANCE_MAIL
@@ -89,6 +108,7 @@ stack() { docker compose -p "$TEAMSEED_AUDIT_PROJECT" "$@"; }
 
 package_integration() {
   stack run --rm -e TEAMSEED_ISOLATED_ACCEPTANCE=1 \
+    -e TEAMSEED_DEMO_FIXTURE_FILE=/fixtures/supplier-onboarding.json \
     -v "$PWD/tests/fixtures:/app/tests/fixtures:ro" app npm run test:integration
 }
 
@@ -136,8 +156,8 @@ EOF
   COMPOSE_FILE="$COMPOSE_FILE:$fixture_dir/hosted.json"
 fi
 
-if [ "$mode" = visual ] || [ "$mode" = neutral-visual ] || [ "$mode" = phase-4-website ] ||
-  [ "$mode" = founding ] || [ "$mode" = historical-xml ] ||
+if [ "$mode" = visual ] || [ "$mode" = route-parity ] || [ "$mode" = neutral-visual ] || [ "$mode" = phase-4-website ] ||
+  [ "$mode" = founding ] || [ "${mode#historical-xml}" != "$mode" ] ||
   [ "$mode" = treeseed-split-adoption ]; then
   mkdir -p .teamseed
   fixture_dir=$(mktemp -d "$PWD/.teamseed/audit-fixtures.XXXXXX")
@@ -155,7 +175,6 @@ if [ "$mode" = phase-4-website ]; then
     printf '%s\n' 'Stop the running Fractal Synapse website before starting an integrated audit.' >&2
     exit 1
   fi
-  website_root=$(cd "${TEAMSEED_WEBSITE_CHECKOUT:-../fractalsynapse-website}" && pwd)
   test -f "$website_root/compose.yaml"
   WEBSITE_PORT=${TEAMSEED_AUDIT_WEBSITE_PORT:-14325}
   WEBSITE_MAIL_PORT=${TEAMSEED_AUDIT_WEBSITE_MAIL_PORT:-18089}
@@ -185,6 +204,12 @@ case "$mode" in
     stack up --wait --wait-timeout 150
     node tests/visual/run.mts "$@"
     ;;
+  route-parity)
+    shift
+    printf '%s\n' '2026-12-13T15:30:00Z' > "$fixture_dir/reference-time.txt"
+    stack up --wait --wait-timeout 150
+    "$@"
+    ;;
   lifecycle)
     sh tests/acceptance/compose-lifecycle.sh
     ;;
@@ -199,7 +224,7 @@ case "$mode" in
     shift
     stack build website
     if ! stack up --wait --wait-timeout 150; then
-      stack logs --no-color --tail 35 website-db website-migrate website >&2
+      stack logs --no-color --tail 35 app audit-fixture website-db website-migrate website >&2
       exit 1
     fi
     if [ "$#" -gt 0 ]; then
@@ -230,16 +255,25 @@ case "$mode" in
     '
     printf '%s\n' 'The reviewed profile issued a setup credential without a web build.'
     ;;
-  historical-xml)
-    historical_dir=$(mktemp -d)
-    TEAMSEED_HISTORICAL_AUDIT_DIR=$historical_dir
+  historical-xml|historical-xml-source|historical-xml-restore)
+    if [ "$mode" = historical-xml ]; then
+      historical_dir=$(mktemp -d)
+      TEAMSEED_HISTORICAL_AUDIT_DIR=$historical_dir
+    else
+      test -d "${TEAMSEED_HISTORICAL_AUDIT_DIR:?Select a directory to keep the Historical knowledge rehearsal files.}"
+    fi
     export TEAMSEED_HISTORICAL_AUDIT_DIR
     stack up --wait --wait-timeout 150
-    node --test --test-concurrency=1 tests/acceptance/founding-knowledge-xml.test.mts || { stack logs --no-color --tail 70 app; exit 1; }
-    for mode in recovery test_copy; do
-      stack down --volumes --remove-orphans
-      stack up --wait --wait-timeout 150
-      TEAMSEED_HISTORICAL_RESTORE_MODE=$mode node --test --test-concurrency=1 tests/acceptance/historical-restore.test.mts || { stack logs --no-color --tail 70 app; exit 1; }
+    if [ "$mode" != historical-xml-restore ]; then
+      node --test --test-concurrency=1 tests/acceptance/founding-knowledge-xml.test.mts || { stack logs --no-color --tail 70 app; exit 1; }
+    fi
+    if [ "$mode" = historical-xml-source ]; then exit 0; fi
+    for restore_mode in recovery test_copy; do
+      if [ "$mode" = historical-xml ] || [ "$restore_mode" = test_copy ]; then
+        stack down --volumes --remove-orphans
+        stack up --wait --wait-timeout 150
+      fi
+      TEAMSEED_HISTORICAL_RESTORE_MODE=$restore_mode node --test --test-concurrency=1 tests/acceptance/historical-restore.test.mts || { stack logs --no-color --tail 70 app; exit 1; }
     done
     ;;
   founding|founding-visual|founding-provider-visual)
@@ -275,10 +309,14 @@ case "$mode" in
     stack up --wait --wait-timeout 150
     if [ "$#" -gt 0 ]; then
       "$@"
-    else
+    elif [ "$audit_fixture" = fractalsynapse ]; then
       npm run test:acceptance:http
       npm run test:acceptance:browser -- --workers=1
       package_integration
+    elif [ "$audit_fixture" = riverbend ]; then
+      node --test tests/acceptance/neutral-installation.test.ts
+    else
+      node --test --test-concurrency=1 tests/acceptance/founding-welcome.test.mts tests/acceptance/founding-provider.test.mts
     fi
     ;;
 esac

@@ -29,12 +29,12 @@ async function reserve(pool: Pool) {
 
 export default definePlugin({
   provides: ['invitationDeliveryPolicy'],
-  inject: ['teamseedConfig', 'publishingDatabase', 'identityAccounts'],
+  inject: ['teamseedConfig', 'publishingDatabase', 'identityAccounts', 'publishingDataAccess'],
   apply(ctx) {
     const { teamseedConfig: config, publishingDatabase: pool, identityAccounts } = ctx;
     const admin = bundledKeycloakAdmin(config);
     const policy: InvitationDeliveryPolicy<Delivery> | undefined = admin && {
-      paused: () => integrationsPaused(pool),
+      paused: () => integrationsPaused(ctx.publishingDataAccess, pool),
       reserve: () => reserve(pool),
       async open(item) {
         const accounts = identityAccounts(await admin());

@@ -27,12 +27,10 @@ WorkspaceAdministrationPolicy<Principal, Settings, Settings['profile']> {
     project,
     async publicProfile(db, workspace) { return (await project(db, workspace)).profile; },
     async settingsSaved(db, actor, saved) {
-      await db.query(`INSERT INTO organization_settings_events (workspace_id, revision, actor_id, name, public_reader_mode)
-        VALUES ($1, $2, $3, $4, $5)`, [saved.id, saved.revision, actor.id, saved.name, saved.public_reader_mode]);
+      await data.workspaces.recordSettingsChange(db, actor.id, saved);
     },
     async brandChanged(db, actor, saved, asset, digest) {
-      await db.query(`INSERT INTO organization_presentation_events (workspace_id, actor_id, section, revision, asset, digest)
-        VALUES ($1,$2,'branding',$3,$4,$5)`, [saved.id, actor.id, saved.revision, asset, digest]);
+      await data.workspaces.recordBrandChange(db, actor.id, saved, asset, digest);
     },
     invalid: message => new OperationProblem(422, 'invalid_input', message),
     conflict: (message, revision) => new OperationProblem(409, 'version_conflict', message,

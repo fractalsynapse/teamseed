@@ -20,23 +20,17 @@ type HomeTask = {
   agentDraft?: AgentDraftAttribution;
 };
 
-export async function workHome(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, pool: Pool, principal: Principal) {
+export async function workHome(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions' | 'documentDraftTasks'>, pool: Pool, principal: Principal) {
   const canDraft = principal.capabilities.includes('knowledge:draft');
   const canReview = principal.capabilities.includes('proposals:review');
   const [snapshot, review, ballots, firstAdmissionPath] = await Promise.all([
     canDraft || canReview ? readBooks(publishing, pool, principal, new Date()) : undefined,
     canReview ? listProposals(publishing, pool, principal, { state: 'in_review', limit: 8 }) : undefined,
     ballotPriorities(publishing, pool, principal),
-    firstMembershipPath(pool, principal, visualReferenceTime() ?? new Date()),
+    firstMembershipPath(publishing, pool, principal, visualReferenceTime() ?? new Date()),
   ]);
-  const drafts = Array.from(canDraft ? snapshot?.books.values() ?? [] : []).flatMap((book) => {
-    const edition = snapshot?.history(book.id).find((version) => !version.effectiveAt && version.author_id === principal.id);
-    return edition ? [{ book, edition }] : [];
-  }).sort((left, right) => Date.parse(right.edition.created_at) - Date.parse(left.edition.created_at) || left.edition.id.localeCompare(right.edition.id));
-  const draftTasks = drafts.slice(0, 20).map(({ book, edition }) => ({
-    kind: 'draft', title: edition.content.title, targetId: book.id, versionId: edition.id, candidateNumber: edition.number, dueAt: null,
-    path: sitePath('document-version', { documentId: book.id, versionId: edition.id }),
-  }));
+  const draftTasks = canDraft && snapshot ? publishing.documentDraftTasks(principal.id, snapshot.books.values(), snapshot.history,
+    (documentId, versionId) => sitePath('document-version', { documentId, versionId })) : [];
   const sponsored = snapshot && principal.capabilities.includes('proposals:draft') ? await listSponsoredDrafts(pool, principal, snapshot) : [];
   const reviewTasks = [...sponsored, ...(review?.items ?? [])].flatMap((proposal) => {
     const edition = snapshot?.exact(proposal.documentId, proposal.candidateVersionId);

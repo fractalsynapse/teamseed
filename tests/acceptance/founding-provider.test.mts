@@ -12,7 +12,7 @@ import { foundingCaptures } from '../visual/founding-captures.mts';
 import { founder } from './founding-setup-fixture.mts';
 
 test('bundled Keycloak can verify a founding account with a targeted email action', {
-  skip: !process.env.TEAMSEED_AUDIT_PROJECT || Boolean(process.env.TEAMSEED_DEMO_WORKSPACE_ID),
+  skip: !process.env.TEAMSEED_AUDIT_PROJECT || process.env.TEAMSEED_AUDIT_FIXTURE === 'fractalsynapse',
   timeout: 60_000,
 }, async () => {
   const { addUser, identityAdmin, mailActionLink, removeUsers, signIntoProvider } =

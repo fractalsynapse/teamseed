@@ -1,9 +1,10 @@
+import { OperationProblem } from '../../runtime/src/problem.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createTestPool, publishing } from '../../runtime/tests/selected-test-database.ts';
 import { supplierFixture } from '../../../tests/fixtures/supplier-onboarding.ts';
 import { searchWorkspace } from '../src/search.ts';
-import { getTeam, pageTeams } from '../src/teams.ts';
+import { teamDirectory } from '../src/teams.ts';
 import type { Principal } from '../../access/src/principal.ts';
 
 const skip = process.env.TEAMSEED_ISOLATED_ACCEPTANCE !== '1';
@@ -39,13 +40,18 @@ test('search only returns visible editions and cannot replay a cursor under diff
 
 test('team visibility applies before pagination and denied detail does not expose a team', { skip }, async () => {
   const pool = await createTestPool();
+  const directory = teamDirectory(publishing, pool);
+  const errors = {
+    invalidCursor: () => new OperationProblem(400, 'invalid_input', 'The cursor is invalid.'),
+    unavailable: () => new OperationProblem(503, 'unavailable', 'Teams are unavailable.'),
+  };
   try {
-    assert.deepEqual((await pageTeams(pool, supplier, { limit: 1 })).items.map(({ id }) => id), ['team_supplier_operations']);
-    assert.throws(() => getTeam(supplier, 'team_operations'), { status: 404 });
-    const page = await pageTeams(pool, employee, { limit: 1 });
+    assert.deepEqual((await directory.page(supplier, { limit: 1 }, errors)).items.map(({ id }) => id), ['team_supplier_operations']);
+    await assert.rejects(directory.get(supplier, 'team_operations'), { status: 404 });
+    const page = await directory.page(employee, { limit: 1 }, errors);
     assert.ok(page.nextCursor);
-    await assert.rejects(pageTeams(pool, supplier, { limit: 1, cursor: page.nextCursor }), { status: 400 });
-    assert.deepEqual((await pageTeams(pool, employee, { limit: 1, cursor: page.nextCursor })).items.map(({ id }) => id), ['team_supplier_operations']);
+    await assert.rejects(directory.page(supplier, { limit: 1, cursor: page.nextCursor }, errors), { status: 400 });
+    assert.deepEqual((await directory.page(employee, { limit: 1, cursor: page.nextCursor }, errors)).items.map(({ id }) => id), ['team_supplier_operations']);
   } finally {
     await pool.end();
   }

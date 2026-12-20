@@ -9,7 +9,7 @@ import { withReferenceTime } from '../visual/reference-time.mts';
 
 const origin = process.env.TEAMSEED_ACCEPTANCE_ORIGIN!;
 test('founder authorizes an agent and reviews both founding documents', {
-  skip: !process.env.TEAMSEED_AUDIT_PROJECT || Boolean(process.env.TEAMSEED_DEMO_WORKSPACE_ID), timeout: 170_000,
+  skip: !process.env.TEAMSEED_AUDIT_PROJECT || process.env.TEAMSEED_AUDIT_FIXTURE === 'fractalsynapse', timeout: 170_000,
 }, async () => {
   const provider = await import('../visual/scenarios/provider-fixture.mts');
   const tokens = await provisionFoundingService(provider.identityAdmin, { scope: 'setup:draft:suggest', environment: 'TEAMSEED_FOUNDING_DRAFT_AGENTS',

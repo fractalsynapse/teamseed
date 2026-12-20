@@ -1,5 +1,5 @@
 version: 1
-digest: 2eeb4d8d7f420fadd6e58eedb8a8531b85cb737182e065643dab0c92aec797e0
+digest: 84724880ac4d3e0e9e90757ff16b94a2a4701d62c8942fe4fd88c6e35d7d5ea8
 name: cooperative
 plugins:
   - publishing-database
@@ -16,6 +16,7 @@ plugins:
   - identity-accounts
   - workspace-schema
   - identity-schema
+  - xml-schema
   - default-catalog
   - default-transport
   - shared-workspace-pages
@@ -31,15 +32,17 @@ plugins:
   - teamseed-progress-pages
   - teamseed-access-pages
   - teamseed-founding-pages
-  - publishing-data-access
   - working-groups
   - application-runtime
   - oidc-handoffs
+  - publishing-data-access
   - publishing-books
   - publishing-identity
   - workspace-directory
+  - publishing-collections
   - teamseed-draft-policy
   - teamseed-installation
+  - teamseed-account-projection
   - teamseed-work-home
   - teamseed-workspace-search-policy
   - teamseed-invitations
@@ -61,15 +64,16 @@ plugins:
   - teamseed-ballots
   - teamseed-decisions
   - teamseed-publication-policy
-  - publishing-collections
+  - publishing-browser
+  - workspace-dashboard-operations
   - workspace-search-operations
   - record-publication-operations
+  - workspace-session-operations
   - workspace-project-operations
   - capability-grant-operations
   - sponsored-grant-operations
   - teamseed-invitation-delivery-policy
   - teamseed-historical-records
-  - teamseed-account-projection
   - teamseed-workspace-administration-policy
   - teamseed-notice-policy
   - teamseed-chamber-administration
@@ -84,8 +88,8 @@ plugins:
   - teamseed-public-record-policy
   - teamseed-knowledge-xml-policy
   - teamseed-product
+  - workspace-sign-in
   - invitation-account-delivery
-  - publishing-browser
   - account-operations
   - workspace-markdown-operations
   - historical-knowledge
@@ -93,7 +97,6 @@ plugins:
   - workspace-notice-operations
   - document-operations
   - public-record-operations
-  - workspace-session-operations
   - identity-connection-operations
   - sign-in-settings-operations
   - identity-link-operations
@@ -265,6 +268,9 @@ operations:
     replace: false
   - id: getTeam
     owner: workspace-directory
+    replace: false
+  - id: getWorkHome
+    owner: workspace-dashboard-operations
     replace: false
   - id: search
     owner: workspace-search-operations
@@ -460,9 +466,6 @@ operations:
     replace: false
   - id: revokeAgentGrant
     owner: sponsored-grant-operations
-    replace: false
-  - id: getWorkHome
-    owner: teamseed-work-home
     replace: false
   - id: listManagedChambers
     owner: teamseed-chamber-administration
@@ -776,12 +779,14 @@ commands:
       - teamseedInstallation
 migrations:
   - id: publishing-database/001_publishing_core.sql
-    checksum: bfcca392537d1b5c209dc23806ef0234db4739f4a97089c871304b2cdaa4a43b
+    checksum: 1f413cf1feb8f6bd45fa7004c663df042f4c1e63a986e368bf7154242227f475
   - id: workspace-schema/007_shared_workspace.sql
     checksum: 3902f51a1fb2d807cb0ae9b22536e43e56816b0bfb8de66917d41c8c8efd8ae3
   - id: identity-schema/008_shared_identity.sql
     checksum: 28164c326ef37d553d5ef08f40f0306d980650244ab3c15087aa431085ab55f3
+  - id: xml-schema/010_shared_xml.sql
+    checksum: 8bdf0301e89669891dd1623f18683b2b151635e2d6f777ea81f578ed995f51b4
   - id: oidc-handoffs/009_oidc_handoffs.sql
     checksum: 2aa07b01b39923b7b7e4fdef34dc1718b4e34f66d54f582e47f00042f5566189
   - id: teamseed-installation/001_teamseed_governance.sql
-    checksum: 24f3f8cd4e1021e26897b9e9ce88b6a47af09ddd68dcd0eae0c00aed81f34595
+    checksum: c7a6548391a3395eaa83f0d2f9adfef3c3bb5fe0084bc4b42fe59e7a12e88634

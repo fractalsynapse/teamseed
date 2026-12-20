@@ -185,7 +185,7 @@ export function createChamber(publishing: Pick<PublishingDataAccess, 'commitInte
   });
 }
 
-export function updateChamber(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions'>, pool: Pool, actor: Principal, id: string, input: ChamberUpdate, key: string, at = new Date(), connections: AdmissionConnection[] = []) {
+export function updateChamber(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions' | 'capabilityGrants'>, pool: Pool, actor: Principal, id: string, input: ChamberUpdate, key: string, at = new Date(), connections: AdmissionConnection[] = []) {
   const name = input.name === undefined ? undefined : normalizeOrganizationName(input.name);
   return commitIntent(publishing, pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'updateChamber',
     targetId: id, idempotencyKey: key, normalizedInput: { ...input, ...(name !== undefined && { name }) } }, {
@@ -239,7 +239,7 @@ function admissionSource(row: ChamberRow, admission: RecordedAdmission | null, l
   return { source: row.source, mode: legacyMode ?? row.admission_mode };
 }
 
-async function newAdmission(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, row: ChamberRow, input: AdmissionConfiguration, at: Date,
+async function newAdmission(publishing: Pick<PublishingDataAccess, 'versions' | 'capabilityGrants'>, db: Executor, actor: Principal, row: ChamberRow, input: AdmissionConfiguration, at: Date,
   connections: AdmissionConnection[]): Promise<RecordedAdmission> {
   if (!input) return { state: 'unconfigured' };
   const bylaw = await resolveAdmissionBylaw(publishing, db, actor, input.bylaw, at);
@@ -249,11 +249,8 @@ async function newAdmission(publishing: Pick<PublishingDataAccess, 'versions'>, 
     }
     return { state: 'connected_system', bylaw, connectionId: input.connectionId };
   }
-  const { rowCount } = await db.query(`SELECT DISTINCT p.id FROM workspace_participants p
-    JOIN authority_grants g ON g.workspace_id=p.workspace_id AND g.participant_id=p.id
-    WHERE p.workspace_id=$1 AND p.id=ANY($2::text[]) AND g.team_id IS NULL AND g.revoked_at IS NULL
-      AND 'membership:admin'=ANY(g.capabilities)`, [actor.workspaceId, input.reviewerIds]);
-  if (rowCount !== input.reviewerIds.length) throw invalid('Choose active reviewers with membership administration authority.');
+  const reviewers = await publishing.capabilityGrants.workspaceHolders(db, actor.workspaceId, input.reviewerIds, 'membership:admin');
+  if (reviewers.length !== input.reviewerIds.length) throw invalid('Choose active reviewers with membership administration authority.');
   if (input.firstAdmissionBylaw && (!input.requiresDecision || !await isFoundingChamber(db, actor.workspaceId, row.id))) {
     throw invalid('First admission authority requires a founding chamber with a binding decision rule.');
   }

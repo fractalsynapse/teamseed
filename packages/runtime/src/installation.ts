@@ -1,6 +1,5 @@
 import { workspaceReaderOrigin } from '@fractalsynapse/treeseed/workspace/settings';
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
-import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type { LocalConfig } from './local-config.ts';
 import { readPresentation, type PublicPresentation } from './presentation.ts';
@@ -52,18 +51,14 @@ export async function readPublicProfile(publishing: Pick<PublishingDataAccess, '
 }
 
 export async function prepareInstallation(publishing: Pick<PublishingDataAccess, 'workspaces'>, client: PoolClient, config: LocalConfig, initial?: { id: string; name: string; demo?: boolean }) {
-  let workspace = await readInstallationWorkspace(publishing, client);
-  if (!workspace) {
-    const id = initial?.id ?? `ws_${randomUUID()}`;
-    const name = initial?.name ?? config.initialOrganizationName;
-    const created = await publishing.workspaces.createInstallationWorkspace(client, id, name);
-    await client.query('INSERT INTO installation_founding (workspace_id, state) VALUES ($1, $2)',
-      [id, initial?.demo || config.preparedSandbox ? 'legacy' : 'unclaimed']);
-    workspace = created;
-  }
-  if (initial && workspace.id !== initial.id) throw new Error('The deployment does not match the installation database.');
-  await publishing.workspaces.prepareWorkspaceCursor(client, workspace.id);
-  return workspace;
+  return publishing.workspaces.prepareInstalledWorkspace(client, {
+    name: config.initialOrganizationName,
+    initial,
+    async onCreated({ id }) {
+      await client.query('INSERT INTO installation_founding (workspace_id, state) VALUES ($1, $2)',
+        [id, initial?.demo || config.preparedSandbox ? 'legacy' : 'unclaimed']);
+    },
+  });
 }
 
 export async function loadInstallation(publishing: Pick<PublishingDataAccess, 'workspaces'>, db: Executor, config: LocalConfig): Promise<Installation> {

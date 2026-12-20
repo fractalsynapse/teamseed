@@ -14,7 +14,7 @@ import type { ChamberClass, Executor, MembershipState } from './records.ts';
 type Person = { participant_id: string; id: string | null; verified_at: Date | null; role_ended: Date | null; grant_ended: Date | null;
   display_name: string | null };
 
-async function organizationPeople(db: Executor, holding: MembershipRow, at: Date) {
+async function organizationPeople(publishing: Pick<PublishingDataAccess, 'readProjection'>, db: Executor, holding: MembershipRow, at: Date) {
   const { rows } = await db.query<Person>(`
     SELECT person.participant_id, representation.id, proof.verified_at, proof.revoked_at AS role_ended, representation.revoked_at AS grant_ended,
       participant.display_name
@@ -24,7 +24,7 @@ async function organizationPeople(db: Executor, holding: MembershipRow, at: Date
       UNION
       SELECT r.participant_id FROM membership_representations r WHERE r.organization_id = $1 AND r.membership_id = $2
     ) person
-    LEFT JOIN workspace_participants participant ON participant.id = person.participant_id AND participant.workspace_id = $5
+    LEFT JOIN ${publishing.readProjection('participantDirectory')} participant ON participant.id = person.participant_id AND participant.workspace_id = $5
     LEFT JOIN organization_affiliation_evidence proof ON proof.organization_id = $1 AND proof.participant_id = person.participant_id
       AND proof.verified_source = $3 AND proof.verified_at <= $4
     LEFT JOIN LATERAL (
@@ -86,13 +86,13 @@ async function sourceAdmissionDecision(publishing: Pick<PublishingDataAccess, 'r
   }
 }
 
-async function recordedMembershipEvidence(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, id: string, at: Date) {
+async function recordedMembershipEvidence(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, id: string, at: Date) {
   const { rows } = await db.query<{ mode: 'authorized_review' | 'binding_decision' | 'founding_decision' | null;
     basis: EndMembershipEvidence['basis'] | null; recorded_at: Date; admission_bylaw: Parameters<typeof visibleAdmissionBylaw>[3];
     actor_id: string; display_name: string | null; authority_label: string | null }>(
     `SELECT d.direct_admission_evidence #>> '{authorization,mode}' AS mode, d.end_membership_evidence->>'basis' AS basis,
       d.recorded_at, d.admission_bylaw, d.actor_id, p.display_name, d.direct_admission_evidence->>'authorityLabel' AS authority_label
-      FROM membership_decisions d LEFT JOIN workspace_participants p ON p.id = d.actor_id AND p.workspace_id = $2
+      FROM membership_decisions d LEFT JOIN ${publishing.readProjection('participantDirectory')} p ON p.id = d.actor_id AND p.workspace_id = $2
       WHERE d.membership_id = $1 AND (d.direct_admission_evidence IS NOT NULL OR d.end_membership_evidence IS NOT NULL)
       ORDER BY d.revision DESC`, [id, actor.workspaceId]);
   const admission = rows.find(row => row.mode);
@@ -110,7 +110,7 @@ export async function getMembershipReview(publishing: Pick<PublishingDataAccess,
   const holding = await membershipById(db, actor.workspaceId, membershipId);
   const membership = projectMembership(holding);
   const [people, relatedHoldings, openBallotImpact, sourceDecision, admissionBylaw, recordedEvidence] = await Promise.all([
-    holding.organization_id ? organizationPeople(db, holding, at) : undefined,
+    holding.organization_id ? organizationPeople(publishing, db, holding, at) : undefined,
     holding.organization_id ? relatedOrganizationHoldings(db, actor, holding, at) : undefined,
     openBallotsForHolding(publishing, db, actor, holding.id, at),
     sourceAdmissionDecision(publishing, db, actor, holding, at),

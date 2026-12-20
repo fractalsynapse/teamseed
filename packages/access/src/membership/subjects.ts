@@ -1,3 +1,4 @@
+import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import { sitePath } from '../../../ui/src/site/routes.ts';
 import { OperationProblem, unavailableRecord } from '../../../runtime/src/problem.ts';
 import { scopedCapability } from '../authority.ts';
@@ -18,12 +19,12 @@ export function requireMembershipAdministration(actor: Principal) {
   }
 }
 
-const subjects = `WITH subjects AS (
+const subjects = (publishing: Pick<PublishingDataAccess, 'readProjection'>) => `WITH subjects AS (
     SELECT p.id, p.display_name AS name, 'individual'::text AS kind,
-      EXISTS (SELECT 1 FROM installation_founding f JOIN participant_identities i ON i.id = f.founder_identity_id
+      EXISTS (SELECT 1 FROM installation_founding f JOIN ${publishing.readProjection('linkedIdentity')} i ON i.id = f.founder_identity_id
         WHERE f.workspace_id = $1 AND f.state = 'completed' AND i.participant_id = p.id) AS founder
-    FROM workspace_participants p WHERE p.workspace_id = $1
-    AND EXISTS (SELECT 1 FROM participant_identities i WHERE i.participant_id = p.id AND i.revoked_at IS NULL AND NOT i.restore_detached)
+    FROM ${publishing.readProjection('participantDirectory')} p WHERE p.workspace_id = $1
+    AND EXISTS (SELECT 1 FROM ${publishing.readProjection('linkedIdentity')} i WHERE i.participant_id = p.id AND i.revoked_at IS NULL AND NOT i.restore_detached)
     UNION ALL
     SELECT id, name, 'organization', false FROM membership_organizations WHERE workspace_id = $1
   ) SELECT s.*, lower(s.name) AS sort_name, (
@@ -40,27 +41,27 @@ const project = (row: SubjectRow) => ({
   activeChamberCount: row.active_count, path: subjectPath(row.kind, row.id),
 });
 
-export async function requireSubject(db: Executor, actor: Principal, key: SubjectKey, at: Date) {
+export async function requireSubject(publishing: Pick<PublishingDataAccess, 'readProjection'>, db: Executor, actor: Principal, key: SubjectKey, at: Date) {
   requireMembershipAdministration(actor);
-  const { rows: [row] } = await db.query<SubjectRow>(subjects + ' WHERE kind = $3 AND id = $4',
+  const { rows: [row] } = await db.query<SubjectRow>(subjects(publishing) + ' WHERE kind = $3 AND id = $4',
     [actor.workspaceId, at, key.holderKind, key.holderId]);
   if (!row) throw unavailableRecord();
   return project(row);
 }
 
-export async function listMembershipSubjects(db: Executor, actor: Principal,
+export async function listMembershipSubjects(publishing: Pick<PublishingDataAccess, 'readProjection'>, db: Executor, actor: Principal,
   input: PageInput & { q?: string; holderKind?: HolderKind }, at: Date) {
   requireMembershipAdministration(actor);
   const query = input.q?.trim().toLowerCase() || '';
   const { limit, cursor } = await scopedPageCursor<SubjectCursor>(db, actor, input, ['membership-subjects', query, input.holderKind ?? null]);
   const after = input.cursor ? cursor.decode(input.cursor) : null;
   const [{ rows }, hasAdmittedMember, founder] = await Promise.all([
-    db.query<SubjectRow>(subjects + ` WHERE strpos(lower(name), $3) > 0 AND ($4::text IS NULL OR kind = $4)
+    db.query<SubjectRow>(subjects(publishing) + ` WHERE strpos(lower(name), $3) > 0 AND ($4::text IS NULL OR kind = $4)
       AND ($5::text IS NULL OR (lower(name) COLLATE "C", kind COLLATE "C", id COLLATE "C") >
         ($5::text COLLATE "C", $6::text COLLATE "C", $7::text COLLATE "C"))
       ORDER BY lower(name) COLLATE "C", kind COLLATE "C", id COLLATE "C" LIMIT $8`,
     [actor.workspaceId, at, query, input.holderKind ?? null, after?.name ?? null, after?.kind ?? null, after?.id ?? null, limit + 1]),
-    hasEffectiveMembership(db, actor.workspaceId, at), isRecordedFounder(db, actor),
+    hasEffectiveMembership(db, actor.workspaceId, at), isRecordedFounder(publishing, db, actor),
   ]);
   const last = rows[limit - 1];
   return { items: rows.slice(0, limit).map(project), hasAdmittedMember,
@@ -68,8 +69,8 @@ export async function listMembershipSubjects(db: Executor, actor: Principal,
     nextCursor: rows.length > limit ? cursor.encode({ id: last.id, kind: last.kind, name: last.sort_name }) : null };
 }
 
-export async function getMembershipSubject(db: Executor, actor: Principal, key: SubjectKey, at: Date) {
-  const subject = await requireSubject(db, actor, key, at);
+export async function getMembershipSubject(publishing: Pick<PublishingDataAccess, 'readProjection'>, db: Executor, actor: Principal, key: SubjectKey, at: Date) {
+  const subject = await requireSubject(publishing, db, actor, key, at);
   const params = [actor.workspaceId, key.holderKind, key.holderId];
   const { rows: holdings } = await db.query<MembershipRow>(`SELECT m.*, o.name AS organization_name, c.name AS chamber_name, a.sync_state, a.checked_at, a.as_of, a.snapshot
     FROM memberships m JOIN workspace_chambers c ON c.workspace_id = m.workspace_id AND c.class = m.class
@@ -80,7 +81,7 @@ export async function getMembershipSubject(db: Executor, actor: Principal, key: 
     ORDER BY c.name, m.id`, params);
   const { rows: representations } = await db.query<RepresentationEvidence & { person: string; organization: string; chamber: string }>(
     `SELECT r.*, m.source, v.verified_at, v.revoked_at AS role_revoked_at, p.display_name AS person, o.name AS organization, c.name AS chamber
-    ${representationJoin} JOIN workspace_participants p ON p.id = r.participant_id AND p.workspace_id = m.workspace_id
+    ${representationJoin} JOIN ${publishing.readProjection('participantDirectory')} p ON p.id = r.participant_id AND p.workspace_id = m.workspace_id
     JOIN membership_organizations o ON o.id = r.organization_id AND o.workspace_id = m.workspace_id
     JOIN workspace_chambers c ON c.workspace_id = m.workspace_id AND c.class = m.class
     WHERE m.workspace_id = $1 AND (($2 = 'individual' AND r.participant_id = $3) OR ($2 = 'organization' AND r.organization_id = $3))

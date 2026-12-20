@@ -3,10 +3,31 @@ import type { ArchiveRelation } from '@fractalsynapse/treeseed/artifact-archive'
 
 export type ArchiveTable = ArchiveRelation;
 const shared = {
-  workspaces: 'workspace', governance_books: 'document', governance_editions: 'edition',
+  workspaces: 'workspace', working_groups: 'workspaceGroup', governance_books: 'document', governance_editions: 'edition',
   governance_adoptions: 'effectiveEdition', publication_series: 'series', publications: 'release',
   imported_public_editions: 'importedEdition', publication_audit: 'releaseAudit', knowledge_exports: 'markdownExport',
   knowledge_xml_series: 'xmlSeries', knowledge_xml_snapshots: 'xmlSnapshot',
+  workspace_participants: 'participant',
+  participant_identities: 'participantIdentity',
+  bundled_verified_addresses: 'verifiedAddress',
+  identity_connections: 'identityConnection',
+  identity_recovery_cases: 'identityRecoveryCase',
+  identity_recovery_proofs: 'identityRecoveryProof',
+  account_sign_in_changes: 'accountSignInChange',
+  organization_settings_events: 'organizationSettingsEvent',
+  organization_brand_assets: 'brandAsset',
+  organization_presentation_events: 'organizationPresentationEvent',
+  organization_sign_in: 'organizationSignIn',
+  authority_grants: 'authorityGrant',
+  agent_grants: 'agentGrant',
+  progress_projects: 'project',
+  notice_preferences: 'noticePreference',
+  notice_reads: 'noticeRead',
+  knowledge_xml_templates: 'xmlTemplate',
+  knowledge_xml_template_releases: 'xmlTemplateRelease',
+  knowledge_xml_backup_jobs: 'xmlBackupJob',
+  knowledge_xml_imports: 'xmlImport',
+  knowledge_xml_backup_recipes: 'xmlBackupRecipe',
 } satisfies Record<string, NonNullable<ArchiveRelation['resource']>>;
 const evidence: Record<string, NonNullable<ArchiveRelation['supplement']>> = {
   governance_books: { fields: ['grant_id', 'sponsor_id'], join: 'LEFT JOIN document_authority extension ON extension.document_id = core.id' },
@@ -18,6 +39,7 @@ const evidence: Record<string, NonNullable<ArchiveRelation['supplement']>> = {
 export const inventory: ArchiveTable[] = [
   ['workspaces', 'id', 'id name public_reader_mode revision'],
   ['installation_founding', 'workspace_id', 'workspace_id state revision saved_at draft founder_identity_id receipt document_drafts ratifications configuration_id configuration_approval redesigned legacy_redesign'],
+  ['working_groups', 'id', 'id workspace_id stable_id name description position'],
   ['workspace_participants', 'id', 'id workspace_id display_name'],
   ['participant_identities', 'id', 'id participant_id provider issuer subject linked_at revoked_at'],
   ['bundled_verified_addresses', 'identity_id', 'identity_id workspace_id email verified_at'],
