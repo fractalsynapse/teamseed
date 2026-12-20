@@ -62,7 +62,9 @@ test('a live broker test can verify a configuration and restore it after disabli
     const recovery = visitor.getByRole('link', { name: 'Get help with account access' });
     await expect(recovery).toHaveAttribute('href', '/sign-in/recovery?continue=%2Fwork%2Fknowledge&linked=1');
     await recovery.click();
-    await expect(visitor.getByRole('heading', { name: 'Recover access to a linked account' })).toBeVisible();
+    await expect(visitor.getByRole('heading', { name: 'Recover sign-in', exact: true })).toBeVisible();
+    await expect(visitor.getByRole('link', { name: 'Reset Teamseed password' })).toHaveAttribute('href',
+      '/sign-in?provider=teamseed&continue=%2Fwork%2Fknowledge');
   } finally {
     await visitor.close();
     await page.getByRole('link', { name: 'Account for Alex Operator' }).click();

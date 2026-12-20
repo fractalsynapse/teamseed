@@ -335,15 +335,6 @@ CREATE TABLE public.installation_founding (
     CONSTRAINT installation_founding_state_check CHECK ((state = ANY (ARRAY['legacy'::text, 'unclaimed'::text, 'claimed'::text, 'completed'::text])))
 );
 
-CREATE TABLE public.invitation_account_deliveries (
-    invitation_id text NOT NULL,
-    revision integer NOT NULL,
-    status text NOT NULL,
-    updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
-    CONSTRAINT invitation_account_deliveries_revision_check CHECK ((revision > 0)),
-    CONSTRAINT invitation_account_deliveries_status_check CHECK ((status = ANY (ARRAY['queued'::text, 'dispatching'::text, 'complete'::text, 'needs_review'::text])))
-);
-
 CREATE TABLE public.local_fixture_manifests (
     workspace_id text NOT NULL,
     manifest jsonb NOT NULL
@@ -914,9 +905,6 @@ ALTER TABLE ONLY public.governance_decisions
 ALTER TABLE ONLY public.installation_founding
     ADD CONSTRAINT installation_founding_pkey PRIMARY KEY (workspace_id);
 
-ALTER TABLE ONLY public.invitation_account_deliveries
-    ADD CONSTRAINT invitation_account_deliveries_pkey PRIMARY KEY (invitation_id);
-
 ALTER TABLE ONLY public.local_fixture_manifests
     ADD CONSTRAINT local_fixture_manifests_pkey PRIMARY KEY (workspace_id);
 
@@ -1189,9 +1177,6 @@ ALTER TABLE ONLY public.installation_founding
 
 ALTER TABLE ONLY public.installation_founding
     ADD CONSTRAINT installation_founding_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES public.installation_workspace(workspace_id);
-
-ALTER TABLE ONLY public.invitation_account_deliveries
-    ADD CONSTRAINT invitation_account_deliveries_invitation_id_fkey FOREIGN KEY (invitation_id) REFERENCES public.membership_invitations(id);
 
 ALTER TABLE ONLY public.managed_admission_evidence
     ADD CONSTRAINT managed_admission_evidence_decision_id_fkey FOREIGN KEY (decision_id) REFERENCES public.governance_decisions(id);

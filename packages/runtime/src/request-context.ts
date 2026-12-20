@@ -1,4 +1,5 @@
 import type { Context } from 'cordis';
+import { keycloakPasswordReset } from '@fractalsynapse/treeseed/identity';
 import { sharedCooperativePages } from '../../ui/src/site/shared-pages.ts';
 import { workspaceEntry } from '../../ui/src/site/workspace-entry.ts';
 import { apiEndpoint } from '../../ui/src/site/api-client.ts';
@@ -13,8 +14,7 @@ export type WebLocals = { mcpEndpoint: string; platfolioSignIn?: boolean; teamse
   publicProfile: PublicWorkspaceProfile; retainedWorkspaceLayout: boolean; wordmarkTreatment?: { brightness: number; contrast: number } };
 export function teamSeedPageContext(ctx: Context, config: LocalConfig) {
   const mcpEndpoint = new URL(mcpPath, config.origin).href;
-  const passwordReset = new URL(`${config.issuer.pathname}/login-actions/reset-credentials`, config.issuer);
-  passwordReset.searchParams.set('client_id', 'teamseed-web');
+  const passwordReset = keycloakPasswordReset(config.issuer, 'teamseed-web');
 
   const { retainedWorkspaceLayout } = ctx.teamseedInstallation;
   const signInBrokerLabels = new Map(Object.entries(config.brokers).map(([key, { label }]) => [key, label]));

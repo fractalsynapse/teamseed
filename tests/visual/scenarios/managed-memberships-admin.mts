@@ -203,18 +203,21 @@ const rows = await withReferenceTime('2026-12-08T20:00:00Z', () => verify({
     },
     { state: 'setup-needs-review', role: 'membership administrator', path: receipt(retry), mockup: mockup('invite-retry'),
       before() {
-        sql(`UPDATE membership_invitations SET account_setup='needs_review', revision=revision+1 WHERE id='${retry}';
+        sql(`UPDATE membership_invitations SET account_setup='needs_review', expires_at='${expiresAt}', revision=revision+1 WHERE id='${retry}';
           UPDATE invitation_account_deliveries SET status='needs_review', revision=revision+1 WHERE invitation_id='${retry}';`);
       },
       async check(page) { await savedReceipt(page, retry, 'Needs review', 'needs_review'); },
       async after(page) {
+        // Keep the captured expiration pinned. The live delivery worker uses the database clock.
+        const deliveryExpiration = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+        sql(`UPDATE membership_invitations SET expires_at='${deliveryExpiration}' WHERE id='${retry}';`);
         const response = page.waitForResponse(item => new URL(item.url()).pathname === `${api}/${retry}/account-setup` && item.request().method() === 'POST');
         await region(page).getByRole('button', { name: 'Retry account setup' }).click();
         const queued = await response;
         expect(queued.status()).toBe(200);
         await expect(page).toHaveURL(receipt(retry));
         await expect(region(page)).toContainText('Verification email sent', { timeout: 15_000 });
-        expect(await invitation(page, retry)).toMatchObject({ id: retry, accountSetup: 'sent', expiresAt });
+        expect(await invitation(page, retry)).toMatchObject({ id: retry, accountSetup: 'sent', expiresAt: deliveryExpiration });
       },
     },
     { state: 'unauthorized-saved-invitation', role: 'verified applicant', path: receipt(sent), status: 404,

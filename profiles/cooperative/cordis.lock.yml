@@ -1,5 +1,5 @@
 version: 1
-digest: 84724880ac4d3e0e9e90757ff16b94a2a4701d62c8942fe4fd88c6e35d7d5ea8
+digest: e47d280ec0c86bf155838ee84fa8da53b0aa97675ad328cbd93d829bcfd9ee19
 name: cooperative
 plugins:
   - publishing-database
@@ -784,9 +784,11 @@ migrations:
     checksum: 3902f51a1fb2d807cb0ae9b22536e43e56816b0bfb8de66917d41c8c8efd8ae3
   - id: identity-schema/008_shared_identity.sql
     checksum: 28164c326ef37d553d5ef08f40f0306d980650244ab3c15087aa431085ab55f3
+  - id: identity-schema/011_invitation_account_deliveries.sql
+    checksum: e8c31b97abb9c11c48c2fb638ff9b00fe7705b15886a581bd1699c9acf95be6d
   - id: xml-schema/010_shared_xml.sql
     checksum: 8bdf0301e89669891dd1623f18683b2b151635e2d6f777ea81f578ed995f51b4
   - id: oidc-handoffs/009_oidc_handoffs.sql
     checksum: 2aa07b01b39923b7b7e4fdef34dc1718b4e34f66d54f582e47f00042f5566189
   - id: teamseed-installation/001_teamseed_governance.sql
-    checksum: c7a6548391a3395eaa83f0d2f9adfef3c3bb5fe0084bc4b42fe59e7a12e88634
+    checksum: 70ad2e3e77e847682deb92d642df2e6f65e1a0763afbfbde193ae676712cb9a5
