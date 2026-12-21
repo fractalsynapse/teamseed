@@ -1,0 +1,84 @@
+product: teamseed
+displayName: Teamseed
+consumerImage: true
+local:
+  port: 4321
+  identityPort: 18081
+  mailPort: 18084
+  databaseVolume: postgres
+  postgresPassword: ${TEAMSEED_POSTGRES_ADMIN_PASSWORD:-local-postgres-admin}
+  identityPassword: ${TEAMSEED_KEYCLOAK_DATABASE_PASSWORD:-local-keycloak-database}
+  accountAdminPassword: ${TEAMSEED_KEYCLOAK_ADMIN_PASSWORD:-local-keycloak-admin}
+  identityImage: teamseed-keycloak:local
+  identity:
+    TEAMSEED_SANDBOX_MCP_SECRET: ${TEAMSEED_SANDBOX_MCP_SECRET:-local-sandbox-mcp-fixture}
+    TEAMSEED_SANDBOX_API_SECRET: ${TEAMSEED_SANDBOX_API_SECRET:-local-sandbox-api-fixture}
+    TEAMSEED_SPONSORED_MCP_SECRET: ${TEAMSEED_SPONSORED_MCP_SECRET:-local-sponsored-mcp-fixture}
+    TEAMSEED_SPONSORED_API_SECRET: ${TEAMSEED_SPONSORED_API_SECRET:-local-sponsored-api-fixture}
+    TEAMSEED_FOREIGN_ISSUER_SECRET: ${TEAMSEED_FOREIGN_ISSUER_SECRET:-local-foreign-issuer-fixture}
+    TEAMSEED_RETAINED_WORKSPACE_LAYOUT: ${TEAMSEED_RETAINED_WORKSPACE_LAYOUT:-0}
+    TEAMSEED_KEYCLOAK_ORIGIN: http://127.0.0.1:${TEAMSEED_IDENTITY_PORT:-18081}
+    TEAMSEED_LOCAL_BROKER_SECRET: ${TEAMSEED_LOCAL_BROKER_SECRET:-local-platfolio-broker-fixture}
+  app:
+    TEAMSEED_OIDC_ISSUER: http://127.0.0.1:${TEAMSEED_IDENTITY_PORT:-18081}/realms/teamseed
+    TEAMSEED_OIDC_INTERNAL_ORIGIN: http://identity:8080
+    TEAMSEED_ORGANIZATION_NAME: ${TEAMSEED_ORGANIZATION_NAME:-Teamseed}
+    TEAMSEED_PUBLIC_READER_ORIGIN: ${TEAMSEED_PUBLIC_READER_ORIGIN:-}
+    TEAMSEED_WEBSITE_HOME_PATH: ${TEAMSEED_WEBSITE_HOME_PATH:-}
+    TEAMSEED_WEBSITE_ACCOUNT_ACCESS_PATH: ${TEAMSEED_WEBSITE_ACCOUNT_ACCESS_PATH:-}
+    TEAMSEED_WEBSITE_INVESTOR_PATH: ${TEAMSEED_WEBSITE_INVESTOR_PATH:-}
+    TEAMSEED_KNOWLEDGE_EXPORT_PREFIX: ${TEAMSEED_KNOWLEDGE_EXPORT_PREFIX:-teamseed}
+    TEAMSEED_OIDC_BROKERS: ${TEAMSEED_OIDC_BROKERS:-}
+    TEAMSEED_FOUNDING_DRAFT_AGENTS: ${TEAMSEED_FOUNDING_DRAFT_AGENTS:-}
+    TEAMSEED_KNOWLEDGE_BACKUP_CLIENTS: ${TEAMSEED_KNOWLEDGE_BACKUP_CLIENTS:-}
+    TEAMSEED_RESTORE_RESUME_INTEGRATIONS: ${TEAMSEED_RESTORE_RESUME_INTEGRATIONS:-0}
+    TEAMSEED_ADMISSION_CONNECTIONS: ${TEAMSEED_ADMISSION_CONNECTIONS:-}
+    TEAMSEED_NOTICE_DELIVERY: ${TEAMSEED_NOTICE_DELIVERY:-1}
+    TEAMSEED_ACCOUNT_MAIL_ORIGIN: ${TEAMSEED_ACCOUNT_MAIL_ORIGIN:-http://mail:8025}
+    TEAMSEED_ACCOUNT_CODE_SECRET: ${TEAMSEED_ACCOUNT_CODE_SECRET:-}
+    TEAMSEED_KEYCLOAK_ADMIN_PASSWORD: ${TEAMSEED_KEYCLOAK_ADMIN_PASSWORD:-local-keycloak-admin}
+keycloak:
+  theme: profiles/cooperative/deployment/theme
+  logo: packages/ui/src/assets/teamseed-logo.png
+  scripts: profiles/cooperative/deployment/theme-scripts
+  smtpFrom: identity@example.invalid
+  smtpFromDisplayName: Teamseed
+  redirectPaths:
+    - /auth/oidc/callback
+  logoutPath: /auth/oidc/callback
+  protocolMappers:
+    - name: Verified sign-in provider
+      protocol: openid-connect
+      protocolMapper: oidc-usersessionmodel-note-mapper
+      config:
+        user.session.note: identity_provider
+        claim.name: teamseed_provider
+        jsonType.label: String
+        id.token.claim: "true"
+hosted:
+  app:
+    TEAMSEED_OIDC_ISSUER: null
+    TEAMSEED_OIDC_INTERNAL_ORIGIN: ""
+    TEAMSEED_ORGANIZATION_NAME: Teamseed
+    TEAMSEED_PUBLIC_READER_ORIGIN: ""
+    TEAMSEED_WEBSITE_HOME_PATH: ""
+    TEAMSEED_WEBSITE_ACCOUNT_ACCESS_PATH: ""
+    TEAMSEED_WEBSITE_INVESTOR_PATH: ""
+    TEAMSEED_KNOWLEDGE_EXPORT_PREFIX: teamseed
+    TEAMSEED_RETAINED_WORKSPACE_LAYOUT: "0"
+    TEAMSEED_OIDC_BROKERS: ""
+    TEAMSEED_FOUNDING_DRAFT_AGENTS: ""
+    TEAMSEED_KNOWLEDGE_BACKUP_CLIENTS: ""
+    TEAMSEED_ADMISSION_CONNECTIONS: ""
+    TEAMSEED_RESTORE_RESUME_INTEGRATIONS: "0"
+    TEAMSEED_NOTICE_DELIVERY: "0"
+    TEAMSEED_ACCOUNT_MAIL_FROM: null
+    TEAMSEED_ACCOUNT_SMTP_URL: null
+    TEAMSEED_ACCOUNT_CODE_SECRET: null
+    TEAMSEED_KEYCLOAK_ADMIN_CLIENT_ID: null
+    TEAMSEED_KEYCLOAK_ADMIN_CLIENT_SECRET: null
+    PGSSLMODE: ""
+  customerSecrets:
+    - TEAMSEED_ACCOUNT_SMTP_URL
+    - TEAMSEED_ACCOUNT_CODE_SECRET
+    - TEAMSEED_KEYCLOAK_ADMIN_CLIENT_SECRET

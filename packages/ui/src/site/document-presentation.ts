@@ -57,7 +57,7 @@ export function cooperativeDocumentReading(): ReadingPages {
       return { base, candidate, history,
         data: { base, candidate, measures, historical: adopted },
         progress: documentType === 'strategy' && account?.capabilities.includes('progress:read') ? progressLink(documentId) : undefined,
-        decision: candidate.decisionId && account?.capabilities.includes('decisions:read') ? decisionLink(candidate.decisionId) : undefined,
+        evidence: candidate.decisionId && account?.capabilities.includes('decisions:read') ? [decisionLink(candidate.decisionId)] : undefined,
       };
     },
     async present(request, url, input, exact) {

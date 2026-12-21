@@ -1,0 +1,28 @@
+.work-header[data-workspace-shell].admission, .workspace[data-workspace-shell].admission { font-size: inherit; line-height: normal; }
+.work-header[data-workspace-shell].admission { padding-inline: 24px 40px; }
+.admission[data-workspace-shell] .workspace-brand[data-workspace-shell] { gap: 16px; }
+.admission[data-workspace-shell] .account-link[data-workspace-shell] { gap: 8px; color: var(--link); padding: 0; border: 0; }
+.admission[data-workspace-shell] .member[data-workspace-shell] { display: inline; height: auto; min-width: auto; padding: 8px; background: var(--subtle); font-size: inherit; font-weight: 650; }
+.workspace[data-workspace-shell].admission { grid-template-columns: 214px minmax(0, 1fr); min-height: calc(100svh - 64px); }
+.admission[data-workspace-shell] .work-nav[data-workspace-shell] { gap: 8px; padding: 24px 16px; }
+.admission[data-workspace-shell] .work-nav[data-workspace-shell] a[data-workspace-shell] { display: block; min-height: 0; padding: 12px; color: var(--link); font-size: .875rem; font-weight: 650; }
+.admission[data-workspace-shell] .work-nav[data-workspace-shell] a[data-workspace-shell].public-site-link { margin-top: 0; border-radius: 6px; }
+.admission[data-workspace-shell] main[data-workspace-shell] { width: min(100%, 1440px); margin-inline: auto; padding: clamp(24px, 3.2vw, 48px); padding-block-start: clamp(12px, 1.6vw, 24px); }
+.admission[data-workspace-shell] main[data-workspace-shell] :where(h1) { font-size: clamp(2.15rem, 3.65vw, 3.4rem); letter-spacing: -.04em; font-weight: 700; }
+.admission[data-workspace-shell] main[data-workspace-shell] > h1 { margin-block: 10px 8px; }
+@media (max-width: 800px) {
+  .workspace[data-workspace-shell].admission { display: block; }
+  .work-header[data-workspace-shell].admission { display: flex; min-height: 48px; padding-inline: 16px; flex-wrap: wrap; gap: 0 12px; }
+  .admission[data-workspace-shell] .work-controls[data-workspace-shell] { display: flex; flex-basis: calc(100% + 32px); flex-shrink: 0; align-items: center;
+    margin-inline: -16px; padding: 2px 16px; border-top: 1px solid var(--divider); }
+  .admission[data-workspace-shell] .work-menu[data-workspace-shell]:not([hidden]) { display: block; border: 0; }
+  .admission[data-workspace-shell] .work-menu[data-workspace-shell] summary[data-workspace-shell] { display: flex; align-items: center; gap: 6px; padding: 0; list-style: none; font: inherit; font-weight: 650; }
+  .admission[data-workspace-shell] .work-menu[data-workspace-shell] summary[data-workspace-shell]::before { content: ''; border-block: 5px solid transparent; border-left: 7px solid currentColor; }
+  .admission[data-workspace-shell] .work-menu[data-workspace-shell][open] summary[data-workspace-shell]::before { transform: rotate(90deg); }
+  .admission[data-workspace-shell] .workspace-name, .admission[data-workspace-shell] .member-name[data-workspace-shell] { display: none; }
+  .admission[data-workspace-shell] .work-nav[data-workspace-shell] { gap: 4px; padding: 8px 16px; border-right: 0; border-bottom: 1px solid var(--divider); }
+  .work-header[data-workspace-shell].admission:has(.work-menu:not([hidden]):not([open])) + .workspace[data-workspace-shell] .work-nav[data-workspace-shell] { display: none; }
+  .admission[data-workspace-shell] main[data-workspace-shell] { padding-inline: 16px; padding-block-end: 24px; }
+}
+
+.account-invitations .back-to-membership { font-size: .875rem; font-weight: 650; }

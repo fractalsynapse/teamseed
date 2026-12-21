@@ -20,9 +20,9 @@ The [Phase 1 image review](split-review.md#phase-1-image-review) maps the approv
 
 The [Phase 2 workflow and operation map](split-phase-2-review.md#workflow-page-and-contract-map) covers approved custom chambers, invitations, admission, and pinned voting evidence. Its [visual references](split-phase-2-review.md#visual-references) identify each affected route, role, fixture, viewport, and interaction. [Locked Phase 2 revision](split-phase-2-review.md#candidate-revision)
 
-The [proposed Phase 4 website handoffs](split-review.md#phase-4-website-handoffs) map Sign in, Recover sign-in, and Account Membership to their corporate destinations, shared public profile operation, and approved visual references.
+The external reader configuration maps Sign in, Recover sign-in, and Account Membership to the installed website. [Reader workflow](workflows.md#follow-a-public-record-and-return-to-the-member-portal)
 
-The [Phase 6 review](split-phase-6-review.md#route-by-route-release-acceptance) identifies the released corporate routes owned by the [Fractal Synapse website](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/design-index.md#public-site-and-sign-in). Their original artwork remains here as migration evidence. Use the website catalog for live corporate page acceptance.
+The Fractal Synapse website owns corporate routes, artwork, and scenarios. Teamseed verifies the integration at its portal and reader boundary. [Website design index](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/design-index.md)
 
 [Branding and sign-in acceptance states](branding-split-review.md#visual-review-and-design-index) cover the uploads, default artwork, cooperative header, provider settings, and both the configured and single-provider sign-in screens.
 
@@ -182,94 +182,31 @@ Use `/` to enter founding setup, sign-in, or Work Home. Fractal Synapse Home is 
 
 **Fractal Synapse** · `/` · `visitor` / `public` · [Sitemap](sitemap.yaml#L88)
 
-External service boundary. The Fractal Synapse website serves the corporate front door. The objective cards use published records to resolve reader links. The corporate home stays readable regardless of portal session state.
-
-The desktop and mobile references include Goals between Bylaws and Strategies. The gate checks the full page and the governance panel at both widths.
-
-| OpenAPI operation | MCP binding |
-| --- | --- |
-| [`GET /api/v1/public/workspace`](openapi.yaml#L194) · `getPublicWorkspaceProfile` | — |
-| [`GET /api/v1/public/site`](openapi.yaml#L215) · `getPublicSite` | — |
-| [`GET /api/v1/public/records`](openapi.yaml#L302) · `listPublicRecords` | — |
-| [`GET /api/v1/me`](openapi.yaml#L411) · `getSession` | Browser only |
-
-**Mockups**
-
-| State | Desktop | Mobile |
-| --- | --- | --- |
-| Default | [Desktop](mockups/index.png) | [Mobile](mockups/mobile.png) |
-| Governance diagram with Goals | [Desktop](mockups/home-governance.png) | [Mobile](mockups/home-governance-mobile.png) |
+External service boundary. The Fractal Synapse website owns the design, mockups, and acceptance for this route. [Website design](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/design-index.md#home)
 
 #### what-we-do
 
-External service boundary. The [Fractal Synapse website](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/design-index.md#what-we-do) owns this page and live acceptance. The references below record the former combined release.
-
 **What we do** · `/what-we-do` · `visitor` / `public` · [Sitemap](sitemap.yaml#L98)
 
-| OpenAPI operation | MCP binding |
-| --- | --- |
-| [`GET /api/v1/public/site`](openapi.yaml#L215) · `getPublicSite` | — |
-
-**Mockups**
-
-| State | Desktop | Mobile |
-| --- | --- | --- |
-| Default | [Desktop](mockups/what-we-do/index.png) | [Mobile](mockups/what-we-do/mobile.png) |
+External service boundary. The Fractal Synapse website owns the design, mockups, and acceptance for this route. [Website design](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/design-index.md#what-we-do)
 
 #### purpose
 
-External service boundary. The [Fractal Synapse website](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/design-index.md#purpose) owns this page and live acceptance. The references below record the former combined release.
-
 **Purpose** · `/purpose` · `visitor` / `public` · [Sitemap](sitemap.yaml#L105)
 
-Objective detail pages use the [current public reader](#public-edition). Their slugs identify publications within the same route pattern.
-
-| OpenAPI operation | MCP binding |
-| --- | --- |
-| [`GET /api/v1/public/records`](openapi.yaml#L302) · `listPublicRecords` | — |
-
-**Mockups**
-
-| State | Desktop | Mobile |
-| --- | --- | --- |
-| Default | [Desktop](mockups/purpose/index.png) | [Mobile](mockups/purpose/mobile.png) |
+External service boundary. The Fractal Synapse website owns the design, mockups, and acceptance for this route. [Website design](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/design-index.md#purpose)
 
 #### cooperative
 
-External service boundary. The [Fractal Synapse website](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/design-index.md#cooperative) owns this page and live acceptance. The references below record the former combined release.
-
 **Cooperative** · `/cooperative` · `visitor` / `public` · [Sitemap](sitemap.yaml#L114)
 
-| OpenAPI operation | MCP binding |
-| --- | --- |
-| [`GET /api/v1/public/site`](openapi.yaml#L215) · `getPublicSite` | — |
-| [`GET /api/v1/public/records`](openapi.yaml#L302) · `listPublicRecords` | — |
-
-**Mockups**
-
-| State | Desktop | Mobile |
-| --- | --- | --- |
-| Default | [Desktop](mockups/cooperative/index.png) | [Mobile](mockups/cooperative/mobile.png) |
+External service boundary. The Fractal Synapse website owns the design, mockups, and acceptance for this route. [Website design](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/design-index.md#cooperative)
 
 #### membership
 
-External service boundary. The [Fractal Synapse website](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/design-index.md#membership) owns this page and live acceptance. The references below record the former combined release.
-
 **Membership** · `/cooperative/membership` · `visitor` / `public` · [Sitemap](sitemap.yaml#L122)
 
-Entry to [Account Membership](#membership-request) and the proposed [investor page](#investor-inquiries).
-
-**Get involved** is the primary action beside the introduction on desktop and below it on mobile. Both references show it before the participation cards.
-
-| OpenAPI operation | MCP binding |
-| --- | --- |
-| [`GET /api/v1/public/site`](openapi.yaml#L215) · `getPublicSite` | — |
-
-**Mockups**
-
-| State | Desktop | Mobile |
-| --- | --- | --- |
-| Default | [Desktop](mockups/cooperative/membership/index.png) | [Mobile](mockups/cooperative/membership/mobile.png) |
+External service boundary. The Fractal Synapse website owns the design, mockups, and acceptance for this route. [Website design](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/design-index.md#membership)
 
 #### public-record
 
@@ -419,38 +356,13 @@ Fixture `/record/supplier-onboarding/versions/ver_supplier_onboarding_4`
 | State | Desktop | Mobile |
 | --- | --- | --- |
 | Default | [Desktop](mockups/record/supplier-onboarding/versions/ver_supplier_onboarding_4/index.png) | [Mobile](mockups/record/supplier-onboarding/versions/ver_supplier_onboarding_4/mobile.png) |
-| Withdrawn link | [Desktop](mockups/404/index.png) | [Mobile](mockups/404/mobile.png) |
+| Withdrawn link | [Teamseed fallback](#public-fallback) | [Website fallback](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/design-index.md#public-fallback) |
 
 #### get-involved
 
-External service boundary. The [Fractal Synapse website](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/design-index.md#get-involved) owns this page and live acceptance. The references below record the former combined release.
-
 **Get involved** · `/get-involved` · `visitor` / `public` · [Sitemap](sitemap.yaml#L193)
 
-Contact, supplier, and account-access forms are variants of this page. The inquiry submission records a durable receipt and delivery intent. [Public inquiry scope](#public-inquiries-and-investor-entry).
-
-The message confirmation shows the saved receipt reference and **Send another message**. The single-stack gate verifies that the browser shows the reference returned by durable intake and that the form can be reopened with the original topic.
-
-| OpenAPI operation | MCP binding |
-| --- | --- |
-| [`GET /api/v1/public/site`](openapi.yaml#L215) · `getPublicSite` | — |
-| [`POST /api/v1/account/continuations`](openapi.yaml#L441) · `createContinuation` | Browser only |
-| [`POST /api/v1/public/inquiries`](openapi.yaml#L358) · `submitPublicInquiry` | Browser only |
-
-**Mockups**
-
-| State | Desktop | Mobile |
-| --- | --- | --- |
-| Default | [Desktop](mockups/get-involved/index.png) | [Mobile](mockups/get-involved/mobile.png) |
-| Account access inquiry | [Desktop](mockups/get-involved/account-access-inquiry.png) | [Mobile](mockups/get-involved/account-access-inquiry-mobile.png) |
-| Message check email | [Desktop](mockups/get-involved/message-check-email.png) | [Mobile](mockups/get-involved/message-check-email-mobile.png) |
-| Message needed | [Desktop](mockups/get-involved/message-needed.png) | [Mobile](mockups/get-involved/message-needed-mobile.png) |
-| Message rate limited | [Desktop](mockups/get-involved/message-rate-limited.png) | [Mobile](mockups/get-involved/message-rate-limited-mobile.png) |
-| Message received | [Desktop](mockups/get-involved/message-received.png) | [Mobile](mockups/get-involved/message-received-mobile.png) |
-| Message retry | [Desktop](mockups/get-involved/message-retry.png) | [Mobile](mockups/get-involved/message-retry-mobile.png) |
-| Message sending | [Desktop](mockups/get-involved/message-sending.png) | [Mobile](mockups/get-involved/message-sending-mobile.png) |
-| Project inquiry | [Desktop](mockups/get-involved/project-inquiry.png) | [Mobile](mockups/get-involved/project-inquiry-mobile.png) |
-| Supplier inquiry | [Desktop](mockups/get-involved/supplier-inquiry.png) | [Mobile](mockups/get-involved/supplier-inquiry-mobile.png) |
+External service boundary. The Fractal Synapse website owns the design, mockups, and acceptance for this route. [Website design](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/design-index.md#get-involved)
 
 #### sign-in
 
@@ -509,50 +421,19 @@ Riverbend’s bundled-only recovery starts native Keycloak reset and retains a p
 
 #### investor-inquiries
 
-External service boundary. The [Fractal Synapse website](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/design-index.md#investor-inquiries) owns this page and live acceptance. The references below record the former combined release.
-
 **Investing in Fractal Synapse** · `/cooperative/membership/investors` · `visitor` / `public` · [Sitemap](sitemap.yaml#L130)
 
-Reach this page from [Public Membership](#membership) or the investor link in [Account Membership](#membership-request). [Investor copy](mockups/cooperative/membership/investors/copy.md) · [Mini prospectus PDF](mockups/cooperative/membership/investors/mini-prospectus.pdf) · [Inquiry contract scope](#public-inquiries-and-investor-entry).
-
-Offer the [mini prospectus](#investor-prospectus) before asking for contact information. The inquiry receipt starts the conversation. Investor admission uses the separate invitation workflow.
-
-**Jump to inquiry** is visible on mobile from the initial page through the inquiry workflow. The confirmation shows the saved receipt reference and **Send another inquiry**.
-
-| OpenAPI operation | MCP binding |
-| --- | --- |
-| [`POST /api/v1/public/inquiries`](openapi.yaml#L358) · `submitPublicInquiry` | Browser only |
-| [`GET /api/v1/public/investor-prospectus`](openapi.yaml#L393) · `downloadInvestorProspectus` | — |
-
-**Mockups**
-
-| State | Desktop | Mobile |
-| --- | --- | --- |
-| Default | [Desktop](mockups/cooperative/membership/investors/index.png) | [Mobile](mockups/cooperative/membership/investors/mobile.png) |
-| Inquiry check email | [Desktop](mockups/cooperative/membership/investors/inquiry-check-email.png) | [Mobile](mockups/cooperative/membership/investors/inquiry-check-email-mobile.png) |
-| Inquiry rate limited | [Desktop](mockups/cooperative/membership/investors/inquiry-rate-limited.png) | [Mobile](mockups/cooperative/membership/investors/inquiry-rate-limited-mobile.png) |
-| Inquiry ready | [Desktop](mockups/cooperative/membership/investors/inquiry-ready.png) | [Mobile](mockups/cooperative/membership/investors/inquiry-ready-mobile.png) |
-| Inquiry received | [Desktop](mockups/cooperative/membership/investors/inquiry-received.png) | [Mobile](mockups/cooperative/membership/investors/inquiry-received-mobile.png) |
-| Inquiry retry | [Desktop](mockups/cooperative/membership/investors/inquiry-retry.png) | [Mobile](mockups/cooperative/membership/investors/inquiry-retry-mobile.png) |
-| Inquiry sending | [Desktop](mockups/cooperative/membership/investors/inquiry-sending.png) | [Mobile](mockups/cooperative/membership/investors/inquiry-sending-mobile.png) |
+External service boundary. The Fractal Synapse website owns the design, mockups, and acceptance for this route. [Website design](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/design-index.md#investor-inquiries)
 
 #### investor-prospectus
 
-External service boundary. The [Fractal Synapse website](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/design-index.md#investor-prospectus) owns this page and live acceptance. The references below record the former combined release.
-
 **Download mini prospectus** · `/cooperative/membership/investors/mini-prospectus.pdf` · `visitor` / `public` · [Sitemap](sitemap.yaml#L141)
 
-The public download returns the approved PDF from the investor page without sign-in. [Approved document](mockups/cooperative/membership/investors/mini-prospectus.pdf)
-
-| OpenAPI operation | MCP binding |
-| --- | --- |
-| [`GET /api/v1/public/investor-prospectus`](openapi.yaml#L393) · `downloadInvestorProspectus` | — |
-
-**Mockups** · The [investor page](#investor-inquiries) shows the entry button at wide and compact widths.
+External service boundary. The Fractal Synapse website owns the design, mockups, and acceptance for this route. [Website design](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/design-index.md#investor-prospectus)
 
 #### public-fallback
 
-**Page not found** · HTTP 404 fallback · Visitor · [Cutover review](split-phase-6-review.md#teamseed-fallback-mockups-for-approval)
+**Page not found** · HTTP 404 fallback · Visitor
 
 Use the cooperative masthead for retired corporate paths, unknown addresses, and unavailable exact public editions at the Teamseed origin. **Back to Teamseed** opens the installation entry and **Browse governance documents** opens the configured reader.
 
@@ -561,7 +442,7 @@ Use the cooperative masthead for retired corporate paths, unknown addresses, and
 | Riverbend Cooperative · Built-in reader | [Desktop](split-mockups/phase-6/404/riverbend-desktop.png) | [Mobile](split-mockups/phase-6/404/riverbend-mobile.png) |
 | Fractal Synapse · External reader | [Desktop](split-mockups/phase-6/404/fractal-synapse-desktop.png) | [Mobile](split-mockups/phase-6/404/fractal-synapse-mobile.png) |
 
-The website keeps the [corporate fallback](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/design-index.md#public-fallback), which remains indexed here for the historical combined-release reader fixture. Use the [Phase 6 fallback check](https://github.com/fractalsynapse/teamseed/blob/main/tests/visual/phase-6-fallback.mts) at the Teamseed origin.
+The website keeps the [corporate fallback](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/design-index.md#public-fallback), which it verifies at the website origin. Use the [Phase 6 fallback check](https://github.com/fractalsynapse/teamseed/blob/main/tests/visual/phase-6-fallback.mts) at the Teamseed origin.
 
 #### founding-setup
 
@@ -2534,7 +2415,7 @@ The [Governance documents](#public-record) and [Knowledge](#knowledge) mockups s
 
 ### Public inquiries and investor entry
 
-The [Get involved](#get-involved) and [investor](#investor-inquiries) forms share the approved inquiry operation. The local stack routes durable delivery to Mailpit. The [prospectus](#investor-prospectus) is public and the [invitation and admission](#admin-memberships) steps have their own protected operations. [Inquiry states](mockups/README.md#round-20--public-inquiries)
+The [Get involved](#get-involved) and [investor](#investor-inquiries) forms share the approved inquiry operation. The local stack routes durable delivery to Mailpit. The [prospectus](#investor-prospectus) is public and the [invitation and admission](#admin-memberships) steps have their own protected operations. [Website inquiry states](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/design-index.md#get-involved)
 
 ### Discussion and moderation
 
@@ -2603,8 +2484,7 @@ Run the [visual acceptance gate](local-development.md#verify-mockup-parity) thro
 | [Fractal Synapse wordmark](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/mockups/assets/fractalsynapse-wordmark.png) | [Public site and sign-in](#public-site-and-sign-in) |
 | [Platfolio wordmark](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/mockups/assets/platfolio-wordmark.png) | [What we do](#what-we-do) |
 | [Teamseed logo](../packages/ui/src/assets/teamseed-logo.png) | Default logo and browser favicon on Workspace, sign-in, the built-in reader, and the bundled Keycloak theme. |
-| [Teamseed color palette](color-palette.png) | [Visual language](design.md#visual-language) |
-| [Investor copy](mockups/cooperative/membership/investors/copy.md) · [Mini prospectus PDF](mockups/cooperative/membership/investors/mini-prospectus.pdf) | [Investor page](#investor-inquiries) |
+| [Teamseed color palette](https://github.com/fractalsynapse/treeseed/blob/main/docs/color-palette.png) | [Visual language](design.md#visual-language) |
 | [Original mockup index](mockups/README.md) | Review rounds, approved baseline, and scenario notes |
 
 ## Knowledge XML acceptance

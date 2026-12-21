@@ -2,7 +2,7 @@
 set -eu
 
 if [ -z "${TEAMSEED_AUDIT_PROJECT:-}" ]; then
-  exec sh scripts/audit.sh export-recovery
+  exec npm run audit -- export-recovery
 fi
 
 TEAMSEED_ACCEPTANCE_EXPORT_PROJECT=$TEAMSEED_AUDIT_PROJECT

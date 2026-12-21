@@ -32,7 +32,7 @@ test('bundled Keycloak can verify a founding account with a targeted email actio
   let passed = false;
   try {
     const user = await addUser('teamseed', { nickname: 'founder', ...founder, emailVerified: false });
-    const realm = JSON.parse(await readFile(new URL('../../config/keycloak/neutral-realm.json', import.meta.url), 'utf8'));
+    const realm = JSON.parse(await readFile(new URL('../../.treeseed-deploy/realm.json', import.meta.url), 'utf8'));
     const { protocolMappers } = realm.clients.find(client => client.clientId === 'teamseed-web');
     const created = await identityAdmin('/admin/realms/teamseed/clients', {
       method: 'POST', body: JSON.stringify({ clientId, enabled: true, publicClient: true,

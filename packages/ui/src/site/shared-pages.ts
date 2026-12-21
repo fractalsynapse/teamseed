@@ -26,6 +26,7 @@ import { cooperativeAgents, cooperativeAuthority } from './grant-presentation.ts
 import { cooperativeBackups } from './backup-presentation.ts';
 import { readCooperativeHome } from './home-presentation.ts';
 import { cooperativeAudit, cooperativeIdentity } from './admin-presentation.ts';
+import { cooperativeRecoveryReview } from './recovery-review.ts';
 import { cooperativeProjects } from './project-presentation.ts';
 import { cooperativeLibrary } from './library-presentation.ts';
 import { loadExportPage } from './export-page.ts';
@@ -47,6 +48,7 @@ export function sharedCooperativePages(locals: WebLocals): SharedPageContext<Pub
   const recoveryContact = help ? { name: publicProfile.name, href: new URL(help, publicProfile.publicRecordOrigin).href } : undefined;
   return {
     readerOptions: cooperativeReaderOptions,
+    recoveryReview: cooperativeRecoveryReview(locals),
     unavailable: {
       path: '/404',
       home: { href: sitePath('home'), label: 'Back to Teamseed' },
@@ -108,6 +110,8 @@ export function sharedCooperativePages(locals: WebLocals): SharedPageContext<Pub
       present: account => ({
         back: { href: sitePath('membership-request'), label: 'Membership' },
         limited: !account.capabilities.includes('workspace:read'), compact: !retainedWorkspaceLayout,
+        shellClass: retainedWorkspaceLayout && !account.capabilities.includes('workspace:read') ? 'admission' : undefined,
+        backClass: retainedWorkspaceLayout ? 'back-to-membership' : 'workspace-back',
         heading: 'Invitations', section: 'Your invitations',
         introduction: retainedWorkspaceLayout ? 'Review invitations sent to your verified account.' : 'Find your invitations and return to a saved admission.',
         empty: 'You have no invitations. An invitation sent to this account will appear here.',

@@ -3,13 +3,14 @@ import './named-picker.css';
 import WorkspaceShell from '@fractalsynapse/treeseed/ui/workspace/WorkspaceShell.astro';
 import { noticeRefreshEvent } from './notice-labels.ts';
 import './page-styles/editorial-workspace.css';
+import './page-styles/workspace-admission.css';
 import CooperativeBrand from '../public/CooperativeBrand.astro';
 import ExportSelector from './ExportSelector.astro';
 import PageFrame from '../PageFrame.astro';
 import { sitePath } from '../site/routes.ts';
 import type { PublicWorkspaceProfile } from '../../../runtime/src/installation.ts';
 
-interface Props { title: string; displayName?: string; capabilities?: string[]; limited?: boolean; admission?: boolean; profileLayout?: boolean; mainClass?: string;
+interface Props { title: string; displayName?: string; capabilities?: string[]; limited?: boolean; shellClass?: string; profileLayout?: boolean; mainClass?: string;
   accountNotices?: boolean; editorial?: boolean }
 const { workspaceAccount, sessionPath, publicProfile, retainedWorkspaceLayout } = Astro.locals as {
   workspaceAccount?: { displayName: string; capabilities: string[]; unreadNoticeCount: number };
@@ -20,7 +21,7 @@ const { workspaceAccount, sessionPath, publicProfile, retainedWorkspaceLayout } 
 const library = sitePath('public-record');
 const publicPath = publicProfile ? new URL(library, publicProfile.publicRecordOrigin).href : library;
 const { title, mainClass, displayName = workspaceAccount?.displayName, capabilities = workspaceAccount?.capabilities ?? [],
-  limited = false, admission = false, profileLayout = retainedWorkspaceLayout === false, accountNotices = false, editorial = false } = Astro.props;
+  limited = false, shellClass, profileLayout = retainedWorkspaceLayout === false, accountNotices = false, editorial = false } = Astro.props;
 const knowledgeExportLayout = mainClass?.split(' ').some(name => ['workspace-xml-current', 'workspace-xml-backup', 'workspace-xml-template'].includes(name)) ||
   (profileLayout && mainClass === 'knowledge-directory');
 const unreadNoticeCount = workspaceAccount?.unreadNoticeCount ?? 0;
@@ -44,7 +45,7 @@ const links = [
 ];
 ---
 <PageFrame {title}>
-  <WorkspaceShell {mainClass} {displayName} {limited} {admission} profileLayout={profileLayout && !editorial}
+  <WorkspaceShell {mainClass} {displayName} {limited} {shellClass} fillViewport={shellClass !== 'admission'} profileLayout={profileLayout && !editorial}
     {editorial} {knowledgeExportLayout} showExport={can('knowledge:export')} {search} {notices} {account} {links}>
     <CooperativeBrand slot="brand" href={sitePath('workspace')} size="workspace" />
     {can('knowledge:export') && <ExportSelector slot="export" />}

@@ -5,8 +5,7 @@ import { readReference } from '../catalog.mts';
 import { compareImages } from '../images.mts';
 import { artifacts, visualEnvironment, websiteVisualOrigin } from '../session.mts';
 
-const corporatePages = new Set(['corporate-home', 'what-we-do', 'purpose', 'cooperative', 'membership', 'public-record',
-  'public-edition', 'public-version', 'get-involved', 'investor-inquiries', 'public-fallback']);
+const corporatePages = new Set(['public-record', 'public-edition', 'public-version']);
 
 export async function stableImage(page, fullPage, region, clip) {
   const options = { animations: 'disabled', caret: 'hide', scale: 'css' };

@@ -2,7 +2,7 @@
 set -eu
 
 if [ -z "${TEAMSEED_AUDIT_PROJECT:-}" ]; then
-  exec sh scripts/audit.sh lifecycle
+  exec npm run audit -- lifecycle
 fi
 
 project=$TEAMSEED_AUDIT_PROJECT
@@ -21,7 +21,7 @@ trap 'rm -r -- "$scratch"' EXIT
 
 fixture_revision() {
   stack exec -T postgres psql -U postgres -d teamseed -Atqc \
-    "SELECT xmin FROM local_fixture_manifests WHERE workspace_id = 'ws_fractal_synapse'"
+    "SELECT xmin FROM audit_fixture.local_fixture_manifests WHERE workspace_id = 'ws_fractal_synapse'"
 }
 
 keycloak_realm() {
@@ -68,7 +68,7 @@ test "$realm" = "$(keycloak_realm)"
 printf '%s\n' 'Retained database volumes, realm identity, and equivalent fixture retry verified.'
 
 stack stop postgres
-node tests/acceptance/compose-readiness.ts "$TEAMSEED_ACCEPTANCE_ORIGIN"
+node node_modules/@fractalsynapse/treeseed/dist/apps/cli/src/deployment/check-unavailable.js "$TEAMSEED_ACCEPTANCE_ORIGIN"
 stack up --wait --wait-timeout 150
 printf '%s\n' 'Readiness reported PostgreSQL loss and recovered after the database restarted.'
 
