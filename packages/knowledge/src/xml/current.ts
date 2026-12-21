@@ -8,18 +8,12 @@ import { visualReferenceTime } from '../../../runtime/src/visual-reference-time.
 import { readBooks, type Edition } from '../books.ts';
 import { projectEditionSummary } from '../projection.ts';
 import { xmlKey, type XmlField, type XmlRecord } from './format.ts';
-import type { XmlGraph, XmlPin, XmlSeries } from './snapshots.ts';
+import type { XmlGraph, XmlSeries } from './snapshots.ts';
 
 export type ExportOwner = (kind: 'human' | 'agent', id: string) => Promise<Principal | null>;
 const exportPrincipal = (principal: Principal) => ({ ...principal, operationCapability: 'knowledge:export' });
 function requireExport(principal: Principal) {
   if (!principal.capabilities.includes('knowledge:export') || !principal.capabilities.includes('knowledge:read')) throw unavailableRecord();
-}
-
-async function assertPins(publishing: Pick<PublishingDataAccess, 'versions'>, db: PoolClient, principal: Principal, pins: XmlPin[], at: Date) {
-  requireExport(principal);
-  const visible = await readBooks(publishing, db, exportPrincipal(principal), at);
-  if (pins.some(pin => !visible.exact(pin.documentId, pin.versionId))) throw unavailableRecord();
 }
 
 function editionFields(edition: Edition): XmlField[] {
@@ -37,12 +31,7 @@ function editionFields(edition: Edition): XmlField[] {
 export async function readCurrentKnowledgeGraph(publishing: Pick<PublishingDataAccess, 'versions' | 'workspaces'>, db: PoolClient, producer: Principal, series: XmlSeries, cutoff: Date): Promise<XmlGraph> {
   requireExport(producer);
   const snapshot = await readBooks(publishing, db, exportPrincipal(producer), cutoff);
-  const selected = series.scope.documentIds ?? [...snapshot.books.keys()];
-  const candidates = selected.flatMap(documentId => {
-    const edition = snapshot.effective(documentId);
-    return edition ? [{ book: snapshot.book(documentId), edition }] : [];
-  });
-  if (series.scope.documentIds && candidates.length !== selected.length) throw unavailableRecord();
+  const candidates = publishing.versions.selectEffectiveEditions(snapshot, series.scope.documentIds, unavailableRecord);
   const versions = new Map(candidates.map(({ book, edition }) => [book.id, edition.id]));
   const { rows: measures } = await db.query<{ id: string; document_id: string; title: string; unit: string }>(
     'SELECT id, document_id, title, unit FROM strategy_measures WHERE id=ANY($1::text[]) AND document_id=ANY($2::text[]) ORDER BY id',
@@ -82,16 +71,19 @@ export function currentXmlPolicy(publishing: Pick<PublishingDataAccess, 'version
     unavailable: unavailableRecord,
     isUnavailable: error => error instanceof OperationProblem && error.status === 404,
     owner,
-    authorizePins: (db, actor, pins, at) => assertPins(publishing, db, actor, pins, at),
+    async authorizePins(db, actor, pins, at) {
+      requireExport(actor);
+      const snapshot = await readBooks(publishing, db, exportPrincipal(actor), at);
+      if (!publishing.versions.exactEditionsVisible(snapshot, pins)) throw unavailableRecord();
+    },
     idempotencyConflict: message => new IdempotencyConflict(message),
     async validateSelection(db, actor, selection) {
       requireExport(actor);
       if (!selection) return;
       const at = visualReferenceTime() ?? new Date();
       const snapshot = await readBooks(publishing, db, exportPrincipal(actor), at);
-      if (selection.some(documentId => !snapshot.effective(documentId))) {
-        throw new OperationProblem(422, 'invalid_input', 'Choose readable documents with editions in force.');
-      }
+      publishing.versions.selectEffectiveEditions(snapshot, selection,
+        () => new OperationProblem(422, 'invalid_input', 'Choose readable documents with editions in force.'));
     },
     graph: (db, producer, series, at) => readCurrentKnowledgeGraph(publishing, db, producer, series, at),
   };

@@ -30,7 +30,7 @@ export type ObservationRow = {
 // At equal PostgreSQL timestamps, compare the complete UTC fraction before breaking ties by receipt time.
 export const observationOrder = 'o.observed_at DESC, o.observed_at_utc COLLATE "C" DESC, o.recorded_at DESC, o.id COLLATE "C" DESC';
 
-export async function projectObservation(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, row: ObservationRow): Promise<Observation> {
+export async function projectObservation(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, row: ObservationRow): Promise<Observation> {
   return { id: row.id, measureId: row.measure_id, value: row.value, observedAt: `${row.observed_at_utc}Z`,
     recordedAt: row.recorded_at.toISOString(), actorId: row.actor_id, evidence: await filterEvidence(publishing, db, actor, row.evidence),
     strategyVersionId: row.strategy_version_id, targetAtObservation: row.target_at_observation, unit: row.unit,
@@ -39,7 +39,7 @@ export async function projectObservation(publishing: Pick<PublishingDataAccess, 
     recordedVia: row.recorded_via };
 }
 
-export async function getObservation(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, measureId: string, id: string, at = new Date()) {
+export async function getObservation(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, measureId: string, id: string, at = new Date()) {
   const { measure, books } = await readMeasure(publishing, db, actor, measureId, 'progress:read', at);
   const { rows: [row] } = await db.query<ObservationRow>(`SELECT * FROM strategy_observations
     WHERE measure_id = $1 AND id = $2 AND strategy_version_id = ANY($3::text[])`, [measureId, id, admittedVersions(books, measure.document_id)]);
@@ -47,7 +47,7 @@ export async function getObservation(publishing: Pick<PublishingDataAccess, 'rea
   return projectObservation(publishing, db, actor, row);
 }
 
-export async function listObservations(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, measureId: string, page: PageInput, at = new Date()) {
+export async function listObservations(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, measureId: string, page: PageInput, at = new Date()) {
   const { measure, books } = await readMeasure(publishing, db, actor, measureId, 'progress:read', at);
   const versions = admittedVersions(books, measure.document_id);
   return membershipPage(db, actor, page, ['measure-observations', measureId], async (after, limit) => {
@@ -61,7 +61,7 @@ export async function listObservations(publishing: Pick<PublishingDataAccess, 'r
   });
 }
 
-export function recordObservation(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions' | 'sponsoredGrants'>, pool: Pool, actor: Principal, measureId: string, input: ObservationInput, key: string,
+export function recordObservation(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'versions' | 'sponsoredGrants'>, pool: Pool, actor: Principal, measureId: string, input: ObservationInput, key: string,
   at = new Date(), recordedVia: OperationChannel | null = null) {
   // Parse only the millisecond prefix with Date. Keep the remaining digits as text.
   const precise = /^(.+?\.\d{3})(\d+)Z$/.exec(input.observedAt);

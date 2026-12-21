@@ -92,7 +92,7 @@ export async function postOpeningRepresentations(db: Executor, row: BallotRow, a
   });
 }
 
-export async function getVoteReceipt(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, id: string, receiptId: string, at = new Date()) {
+export async function getVoteReceipt(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, id: string, receiptId: string, at = new Date()) {
   const { row } = await ballotById(publishing, db, actor, id, 'ballots:cast', at);
   const { rows: [vote] } = await db.query<Receipt & { class: string }>(`SELECT v.id, v.ballot_id, v.participation_id, v.received_at, s.class
     FROM ballot_votes v JOIN ballot_seats s USING (ballot_id, membership_id)
@@ -101,7 +101,7 @@ export async function getVoteReceipt(publishing: Pick<PublishingDataAccess, 'rea
   return receipt(row, vote, vote.class);
 }
 
-export async function castVote(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions'>, pool: Pool, actor: Principal, id: string, input: Cast, key: string, at?: Date) {
+export async function castVote(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'versions'>, pool: Pool, actor: Principal, id: string, input: Cast, key: string, at?: Date) {
   return commitIntent<ReturnType<typeof receipt>>(publishing, pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'castVote',
     targetId: id, idempotencyKey: key, normalizedInput: input }, {
     async authorize(transaction) {

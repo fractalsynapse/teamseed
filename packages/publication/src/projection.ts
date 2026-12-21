@@ -24,7 +24,7 @@ export function hasWorkspaceMarkdownLinks(text: string) {
   }));
 }
 
-async function adoptionDecision(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, decisionId: string, versionId: string, now: Date) {
+async function adoptionDecision(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, decisionId: string, versionId: string, now: Date) {
   try {
     const { row } = await readAuthorizedDecision(publishing, db, actor, decisionId, now);
     if (row.mode !== 'binding' || row.adopted_version_id !== versionId) return null;
@@ -35,7 +35,7 @@ async function adoptionDecision(publishing: Pick<PublishingDataAccess, 'readProj
   }
 }
 
-export async function renderPublicationSource(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions' | 'workspaces'>, db: Executor, actor: Principal, input: PublicationCandidate, now: Date, includeSourceDetails = false) {
+export async function renderPublicationSource(publishing: Pick<PublishingDataAccess, 'versions' | 'workspaces'>, db: Executor, actor: Principal, input: PublicationCandidate, now: Date, includeSourceDetails = false) {
   const { slug, source } = input;
   const blockers: string[] = [];
   if (!scopedCapability(actor, 'publication:manage', null)) throw unavailableRecord();

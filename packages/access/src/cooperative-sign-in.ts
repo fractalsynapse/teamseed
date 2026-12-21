@@ -1,9 +1,9 @@
 import type { Context } from 'cordis';
 import type { WorkspaceSignInPolicy } from '@fractalsynapse/treeseed/identity/workspace-sign-in';
 import { sessionCookie } from './browser-sessions.ts';
-import { linkLocalSubject, localAccounts } from './local-accounts.ts';
+import { linkLocalSubject, verifiedSubject } from './local-accounts.ts';
 import { brokerAvailable } from './identity-connections.ts';
-import { openIdentityRecovery, recordRecoveryProof } from './identity-recovery.ts';
+import { visualReferenceTime } from '../../runtime/src/visual-reference-time.ts';
 import { consumeBrowserIntent, readBrowserCookie } from './browser-intents.ts';
 import { identifyResume, safeResume } from './return-paths.ts';
 import { recordVerifiedInvitationIdentity } from './membership/invited-identity.ts';
@@ -16,7 +16,7 @@ export function cooperativeSignInPolicy(ctx: Context): WorkspaceSignInPolicy {
   const { teamseedConfig: config, teamseedInstallation: installation, publishingDatabase: db, publishingDataAccess: data } = ctx;
   const signIn = sitePath('sign-in');
   const adminIdentity = sitePath('admin-identity');
-  const useFixtureAccounts = installation.workspaceId === config.demoWorkspaceId;
+  const participantSource = () => ctx.get('cooperativeParticipantSource');
   return {
     origin: config.origin, issuer: config.issuer, backchannel: config.identityOrigin,
     clientId: 'teamseed-web', callback: sitePath('identity-return'), scope: 'cooperative',
@@ -42,19 +42,19 @@ export function cooperativeSignInPolicy(ctx: Context): WorkspaceSignInPolicy {
     },
     async recordRecovery(request, id, provider, claims) {
       const actor = await ctx.teamseedPrincipals.api(request);
-      return actor ? recordRecoveryProof(db, actor, id, provider, config.issuer.href, claims) : undefined;
+      if (!actor) return undefined;
+      const subject = verifiedSubject(provider, claims);
+      return subject ? ctx.workspaceRecovery.prove(actor, id, provider, config.issuer.href, subject, visualReferenceTime() ?? new Date()) : false;
     },
     async openRecovery(request, current, bound) {
       const actor = await ctx.teamseedPrincipals.api(request);
       if (!actor) return false;
-      await openIdentityRecovery(data, db, actor.workspaceId, current, bound);
+      await ctx.workspaceRecovery.open(actor.workspaceId, current, bound);
       return true;
     },
-    lookupIdentity: (provider, _subject, claims) => linkLocalSubject(data.identities, db, provider, config.issuer.href, claims, useFixtureAccounts),
-    allowLink(provider, claims, participant) {
-      const existing = Object.values(localAccounts).find(account => account.provider === provider && account.email === claims.email);
-      return !existing || existing.username === participant;
-    },
+    lookupIdentity: (provider, _subject, claims) => linkLocalSubject(data.identities, db, provider, config.issuer.href, claims,
+      participantSource()?.link?.(provider, claims, installation.workspaceId)),
+    allowLink: (provider, claims, participant) => participantSource()?.mayLink?.(provider, claims, participant) ?? true,
     resolveSignIn(provider, claims, destination, existing) {
       const resume = identifyResume(new URL(destination, config.origin).pathname);
       return recordVerifiedInvitationIdentity(data.identities, db, {

@@ -10,6 +10,8 @@ patches:
   - insert:
       - id: teamseed-draft-policy
         name: ../../packages/governance/src/draft-policy-plugin.ts
+      - id: teamseed-identity-policy
+        name: ../../packages/runtime/src/identity-policy.ts
       - id: teamseed-installation
         name: ../../packages/runtime/src/installation-plugin.ts
       - id: teamseed-invitation-delivery-policy

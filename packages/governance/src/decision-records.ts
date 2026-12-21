@@ -22,9 +22,17 @@ export type DecisionRow = {
   bylaw_approval_evidence: { reference: string; confirmedAt: string; confirmedBy: string } | null;
 };
 
-const selectDecision = (publishing: Pick<PublishingDataAccess, 'readProjection'>, db: Executor) => `SELECT d.*, b.proposal_id, b.document_id, b.candidate_version_id, b.policy_version_id, b.mode, b.chamber_labels, b.amendment_consent,
-  rule.content -> 'votingRules' ->> 'tallyVisibility' AS tally_visibility
-  FROM governance_decisions d JOIN ballots b ON b.id = d.ballot_id JOIN ${publishing.readProjection('edition')} rule ON rule.id = b.policy_version_id`;
+const selectDecision = `SELECT d.*, b.proposal_id, b.document_id, b.candidate_version_id, b.policy_version_id, b.mode,
+  b.chamber_labels, b.amendment_consent FROM governance_decisions d JOIN ballots b ON b.id = d.ballot_id`;
+type StoredDecision = Omit<DecisionRow, 'tally_visibility'>;
+
+async function decisionRules(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, workspace: string, rows: StoredDecision[]) {
+  const rules = await publishing.versions.workspaceEditions<{ votingRules?: VotingRules }>(db, workspace, rows.map(row => row.policy_version_id));
+  return rows.flatMap(row => {
+    const edition = rules.get(row.policy_version_id);
+    return edition ? [{ ...row, tally_visibility: edition.content.votingRules?.tallyVisibility ?? 'operator_only' as const }] : [];
+  });
+}
 
 function authorized(actor: Principal, book: Book) {
   return canWriteProposal(actor, book, 'decisions:read') && (actor.kind === 'human'
@@ -46,17 +54,18 @@ async function projectDecision(db: Executor, actor: Principal, book: Book, row: 
     path: sitePath('decision', { decisionId: row.id }), citationUri: `teamseed://decisions/${row.id}` };
 }
 
-export async function listDecisions(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, input: PageInput & { documentId?: string }, at = new Date()) {
+export async function listDecisions(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, input: PageInput & { documentId?: string }, at = new Date()) {
   const snapshot = await readBooks(publishing, db, actor, at);
   const ids = [...snapshot.books.values()].filter((book) => authorized(actor, book)).map(({ id }) => id);
   if (input.documentId && !ids.includes(input.documentId)) throw unavailableRecord();
   return membershipPage(db, actor, input, ['decisions', input.documentId ?? null, ids], async (after, limit) => {
-    const { rows } = await db.query<DecisionRow>(`${selectDecision(publishing, db)}
+    const { rows } = await db.query<StoredDecision>(`${selectDecision}
       LEFT JOIN governance_decisions previous ON previous.id = $2
       WHERE b.document_id = ANY($1::text[]) AND ($3::text IS NULL OR b.document_id = $3)
       AND (previous.id IS NULL OR (d.decided_at, d.id COLLATE "C") < (previous.decided_at, previous.id COLLATE "C"))
       ORDER BY d.decided_at DESC, d.id COLLATE "C" DESC LIMIT $4`, [ids, after, input.documentId ?? null, limit]);
-    return Promise.all(rows.map((row) => projectDecision(db, actor, snapshot.book(row.document_id), row,
+    const decisions = await decisionRules(publishing, db, actor.workspaceId, rows);
+    return Promise.all(decisions.map((row) => projectDecision(db, actor, snapshot.book(row.document_id), row,
       snapshot.exact(row.document_id, row.candidate_version_id)?.content.title)));
   });
 }
@@ -76,8 +85,9 @@ export function listDecisionDocumentOptions(publishing: Pick<PublishingDataAcces
   });
 }
 
-export async function readAuthorizedDecision(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, id: string, at = new Date()) {
-  const { rows: [row] } = await db.query<DecisionRow>(`${selectDecision(publishing, db)} WHERE d.id = $1`, [id]);
+export async function readAuthorizedDecision(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, id: string, at = new Date()) {
+  const { rows } = await db.query<StoredDecision>(`${selectDecision} WHERE d.id = $1`, [id]);
+  const [row] = await decisionRules(publishing, db, actor.workspaceId, rows);
   if (!row) throw unavailableRecord();
   const snapshot = await readBooks(publishing, db, actor, at);
   const book = snapshot.book(row.document_id);
@@ -86,7 +96,7 @@ export async function readAuthorizedDecision(publishing: Pick<PublishingDataAcce
   return { book, row, candidate };
 }
 
-export async function getDecision(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, id: string, at = new Date()) {
+export async function getDecision(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, id: string, at = new Date()) {
   const { row, book, candidate } = await readAuthorizedDecision(publishing, db, actor, id, at);
   return projectDecision(db, actor, book, row, candidate.content.title);
 }

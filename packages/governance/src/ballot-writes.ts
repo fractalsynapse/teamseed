@@ -27,7 +27,7 @@ export async function lockVotingBooks(publishing: Pick<PublishingDataAccess, 've
   await publishing.versions.lockDocuments(transaction, [documentId, ...(policy ? [policy] : [])]);
 }
 
-export async function openBallot(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions'>, pool: Pool, actor: Principal, proposalId: string, input: BallotInput, key: string, at?: Date) {
+export async function openBallot(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'versions'>, pool: Pool, actor: Principal, proposalId: string, input: BallotInput, key: string, at?: Date) {
   const requestedOpen = new Date(input.opensAt);
   const closesAt = new Date(input.closesAt);
   const effectiveAt = input.effectiveAtIfAdopted ? new Date(input.effectiveAtIfAdopted) : null;
@@ -80,7 +80,7 @@ export async function openBallot(publishing: Pick<PublishingDataAccess, 'commitI
   });
 }
 
-export async function cancelBallot(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions'>, pool: Pool, actor: Principal, id: string, input: Cancellation, key: string, at?: Date) {
+export async function cancelBallot(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'versions'>, pool: Pool, actor: Principal, id: string, input: Cancellation, key: string, at?: Date) {
   const reason = requireReason(input.reason);
   return commitIntent<ReturnType<typeof projectBallot>>(publishing, pool, {
     workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'cancelBallot', targetId: id, idempotencyKey: key,

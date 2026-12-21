@@ -2,9 +2,10 @@ import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/d
 import type { BrowserSessions } from './browser-sessions.ts';
 import type { ServiceIdentity } from '@fractalsynapse/treeseed/identity/service';
 import type { LocalConfig } from '../../runtime/src/local-config.ts';
-import { localAccounts, sandboxTeamIds } from './local-accounts.ts';
 import type { Pool } from 'pg';
 import { accountMemberships } from './membership/memberships.ts';
+import type { Context } from 'cordis';
+import type { IdentityProof } from './local-accounts.ts';
 import { integrationsPaused } from '../../runtime/src/restoration.ts';
 import { effectiveAuthority } from './authority.ts';
 import { resolveSponsoredAgent, type GrantAuthority } from './agent-grants.ts';
@@ -25,6 +26,7 @@ export type Principal = {
   legacyAuthorId?: string;
   foundingCredential?: { issuer: string; clientId: string; subject: string };
   displayName?: string;
+  provisionedEmail?: string;
 };
 
 function knowledgeXmlReader(principal: Principal | null): Principal | null {
@@ -36,19 +38,23 @@ function knowledgeXmlReader(principal: Principal | null): Principal | null {
   return { ...principal, capabilities };
 }
 
-export const employeeFixtureId = 'employee-author';
+// Additional participant authorities and externally provisioned account links are explicit profile contributions.
+export type ParticipantSource = {
+  directory?(workspace: string): ReadonlyMap<string, string>;
+  participant?(id: string, workspace: string): Promise<{ actor: Principal; applyGrants?: boolean } | undefined>;
+  automation?(token: { client: string; subject: string }, gateway: 'api' | 'mcp', workspace: string): Promise<Principal | undefined>;
+  link?(provider: string, claims: IdentityProof, workspace: string): string | undefined;
+  mayLink?(provider: string, claims: IdentityProof, participant: string): boolean;
+};
 
-export function createSandboxPrincipals(publishing: Pick<PublishingDataAccess, 'readProjection' | 'workspaces' | 'xmlRestorations' | 'capabilityGrants' | 'sponsoredGrants'>, config: LocalConfig, identity: ServiceIdentity, sessions: BrowserSessions, workspaceId: string, pool: Pool) {
+declare module 'cordis' { interface Context { cooperativeParticipantSource: ParticipantSource; } }
+
+export function createCooperativePrincipals(publishing: Pick<PublishingDataAccess, 'versions' | 'workspaces' | 'xmlRestorations' | 'capabilityGrants' | 'sponsoredGrants'>,
+  config: LocalConfig, identity: ServiceIdentity, sessions: BrowserSessions, workspaceId: string, pool: Pool, context: Context,
+) {
   const accountCapabilities = ['account:read', 'account:write'];
-  const legacyAccounts = workspaceId === config.demoWorkspaceId;
-  function human(id: string): Principal | null {
-    const account = legacyAccounts && Object.hasOwn(localAccounts, id) ? localAccounts[id] : undefined;
-    if (!account) return null;
-    return { id, kind: 'human', workspaceId, teamIds: sandboxTeamIds(account), capabilities: [...account.capabilities] };
-  }
-
   async function resolveHuman(id: string) {
-    const principal = human(id);
+    const principal = await context.get('cooperativeParticipantSource')?.participant?.(id, workspaceId);
     if (!principal) {
       const participant = await publishing.workspaces.findWorkspaceParticipant(pool, workspaceId, id);
       if (!participant) return null;
@@ -60,14 +66,7 @@ export function createSandboxPrincipals(publishing: Pick<PublishingDataAccess, '
       }
       return effectiveAuthority(publishing, pool, actor);
     }
-    if (localAccounts[id].requireHolding) {
-      const memberships = await accountMemberships(pool, principal);
-      if (!memberships.some((membership) => membership.class === localAccounts[id].chamber && membership.state === 'active')) {
-        const acceptedBefore = memberships.some((membership) => membership.class === localAccounts[id].chamber && membership.effectiveAt);
-        return { ...principal, capabilities: ['account:read', 'account:write', ...(acceptedBefore ? ['ballots:cast'] : [])] };
-      }
-    }
-    return effectiveAuthority(publishing, pool, principal);
+    return principal.applyGrants === false ? principal.actor : effectiveAuthority(publishing, pool, principal.actor);
   }
 
   async function grantFor(request: Request, gateway: 'api' | 'mcp'): Promise<Principal | null> {
@@ -92,13 +91,8 @@ export function createSandboxPrincipals(publishing: Pick<PublishingDataAccess, '
       return connection.enabled && token.scopes.includes('membership:sync')
         ? { kind: 'integration', id: connection.id, workspaceId, teamIds: [], capabilities: ['membership:sync'] } : null;
     }
-    if (token.client === `teamseed-sandbox-${gateway}`) {
-      if (!legacyAccounts) return null;
-      const fixture = human(employeeFixtureId);
-      if (!fixture) return null;
-      return { ...fixture, capabilities: fixture.capabilities.filter((scope) => !scope.startsWith('proposals:') && !scope.startsWith('arguments:')), kind: 'agent',
-        id: 'sandbox-drafter', legacyAuthorId: token.subject };
-    }
+    const external = await context.get('cooperativeParticipantSource')?.automation?.(token, gateway, workspaceId);
+    if (external) return external;
     if (token.client !== `teamseed-sponsored-${gateway}`) return null;
     return resolveSponsoredAgent(publishing, pool, workspaceId, token.client, new Date(), resolveHuman);
   }
@@ -112,9 +106,8 @@ export function createSandboxPrincipals(publishing: Pick<PublishingDataAccess, '
       if (exactReceipt && !principal.capabilities.includes('ballots:cast')) {
         // An ended holding retains its own receipt. This capability is confined to the exact receipt request.
         const { rowCount } = await pool.query(`SELECT 1 FROM ballot_votes v JOIN ballots b ON b.id = v.ballot_id
-          JOIN ${publishing.readProjection('document')} book ON book.id = b.document_id
-          WHERE book.workspace_id = $1 AND v.participant_id = $2 AND v.ballot_id = $3 AND v.id = $4`,
-        [workspaceId, principal.id, exactReceipt.ballotId, exactReceipt.receiptId]);
+          WHERE b.document_id = ANY($1::text[]) AND v.participant_id = $2 AND v.ballot_id = $3 AND v.id = $4`,
+        [await publishing.versions.workspaceDocumentIds(pool, workspaceId), principal.id, exactReceipt.ballotId, exactReceipt.receiptId]);
         if (rowCount) {
           principal.capabilities = [...principal.capabilities, 'ballots:cast'];
           if (principal.workspaceCapabilities) principal.workspaceCapabilities = [...principal.workspaceCapabilities, 'ballots:cast'];
@@ -131,4 +124,4 @@ export function createSandboxPrincipals(publishing: Pick<PublishingDataAccess, '
   };
 }
 
-export type SandboxPrincipals = ReturnType<typeof createSandboxPrincipals>;
+export type CooperativePrincipals = ReturnType<typeof createCooperativePrincipals>;

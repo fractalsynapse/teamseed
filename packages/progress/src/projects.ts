@@ -16,7 +16,7 @@ import { canManageProjects, findProjectLink, lockProject, projectLink, projectLi
   requireReadableProject, type LinkRow, type LinkState, type ReadRow, type ProjectFilter, type ProjectOrder, type ProjectPage, type ProjectRow,
   type StrategyProjectLink } from './project-records.ts';
 
-type ProjectBrowseData = Pick<PublishingDataAccess, 'readProjection' | 'versions' | 'workspaces' | 'projects'>;
+type ProjectBrowseData = Pick<PublishingDataAccess, 'versions' | 'workspaces' | 'projects'>;
 type ProjectQuery = ProjectFilter & { q?: string };
 
 export function cooperativeProjectReader(publishing: ProjectBrowseData, db: Executor, now: () => Date):
@@ -65,7 +65,7 @@ export function getProject(publishing: ProjectBrowseData, db: Executor, actor: P
 export type ProjectStrategyPage = { items: { title: string; path: string; link: StrategyProjectLink; versionId: string;
   editionNumber: number; teamName?: string }[]; nextCursor: string | null };
 
-export async function listProjectStrategies(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions' | 'workspaces' | 'projects'>, db: Executor, actor: Principal, id: string, page: ProjectOrder, at: Date): Promise<ProjectStrategyPage> {
+export async function listProjectStrategies(publishing: Pick<PublishingDataAccess, 'versions' | 'workspaces' | 'projects'>, db: Executor, actor: Principal, id: string, page: ProjectOrder, at: Date): Promise<ProjectStrategyPage> {
   const scope = await projectReadScope(publishing, db, actor, at);
   await requireReadableProject(publishing, db, actor, id, at, scope);
   const { rows } = await db.query<LinkRow & { link_added_at: string | null }>(`
@@ -90,7 +90,7 @@ function requireManager(actor: Principal) {
   if (!canManageProjects(actor)) throw new OperationProblem(403, 'not_authorized', 'Only a workspace progress manager can maintain project profiles.');
 }
 
-type ProjectData = Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions' | 'workspaces' | 'projects'>;
+type ProjectData = Pick<PublishingDataAccess, 'commitIntent' | 'versions' | 'workspaces' | 'projects'>;
 
 export function cooperativeProjectWrites(publishing: ProjectData, now: () => Date): ProjectPolicy<Principal, ReturnType<typeof projectView>> {
   return {
@@ -127,7 +127,7 @@ export function updateProject(publishing: ProjectData, pool: Pool, actor: Princi
 }
 
 type LinkInput = { state: LinkState; expectedRevision: number | null; contribution?: string };
-export function saveStrategyProjectLink(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions' | 'projects'>, pool: Pool, actor: Principal, strategyId: string, id: string, input: LinkInput, key: string, at: Date) {
+export function saveStrategyProjectLink(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'versions' | 'projects'>, pool: Pool, actor: Principal, strategyId: string, id: string, input: LinkInput, key: string, at: Date) {
   const contribution = input.contribution?.trim();
   if (input.state === 'linked' && !contribution) throw invalid('Describe how the project supports this strategy.');
   let versionId: string;

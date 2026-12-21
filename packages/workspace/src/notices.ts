@@ -27,7 +27,7 @@ function project(row: NoticeRow, books: BookSnapshot) {
     ...(candidate ? { candidateNumber: candidate.number } : {}), ...(agentDraft ? { agentDraft } : {}) };
 }
 
-async function permittedNotice(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions' | 'notices'>, db: Executor, actor: Principal, row: NoticeRow, books: BookSnapshot) {
+async function permittedNotice(publishing: Pick<PublishingDataAccess, 'versions' | 'notices'>, db: Executor, actor: Principal, row: NoticeRow, books: BookSnapshot) {
   const book = row.document_id ? books.books.get(row.document_id) : undefined;
   if (row.document_id && !book) return false;
   if (row.recipient_capability && !scopedCapability(actor, row.recipient_capability, book?.team_id ?? null)) return false;
@@ -48,7 +48,7 @@ async function permittedNotice(publishing: Pick<PublishingDataAccess, 'readProje
   }
 }
 
-export function cooperativeNoticePolicy(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions' | 'notices'>):
+export function cooperativeNoticePolicy(publishing: Pick<PublishingDataAccess, 'versions' | 'notices'>):
 WorkspaceNoticePolicy<Principal, NoticeTopic, NoticeRow, ReturnType<typeof project>> {
   return {
     topics: noticeTopics, source: workEventNoticeSource,

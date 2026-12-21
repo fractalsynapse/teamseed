@@ -22,7 +22,7 @@ export type ChamberRow = {
 type ChamberCreate = { name: string; admissionMode?: AdmissionMode };
 type ChamberUpdate = Revision & Partial<ChamberCreate> & { state?: 'archived'; admission?: AdmissionConfiguration };
 type PolicyCoverage = {
-  id: string; document_id: string; classes: string[]; effective_at: Date; title: string; number: number;
+  id: string; document_id: string; classes: string[]; effective_at: Date; title: string | null; number: number;
   team_id: string | null; visibility: 'organization' | 'team';
 };
 
@@ -60,20 +60,15 @@ export async function chamberById(db: Executor, workspaceId: string, id: string)
   return row;
 }
 
-async function policyCoverage(publishing: Pick<PublishingDataAccess, 'readProjection'>, db: Executor, workspaceId: string, at: Date) {
-  const { rows } = await db.query<PolicyCoverage>(`SELECT e.id, e.document_id, a.effective_at, e.number,
-      e.content ->> 'title' AS title, book.team_id, book.visibility,
-      ARRAY(SELECT rule->>'class' FROM jsonb_array_elements(COALESCE(e.content->'votingRules'->'chambers','[]'::jsonb)
-        || COALESCE(e.content->'votingRules'->'bylawAmendment'->'chambers','[]'::jsonb)) rule) AS classes
-    FROM cooperative_voting_policies p
-    JOIN ${publishing.readProjection('document')} book ON book.id = p.document_id AND book.workspace_id = p.workspace_id
-    JOIN ${publishing.readProjection('effectiveEdition')} a ON a.document_id = p.document_id
-    JOIN ${publishing.readProjection('edition')} e ON e.id = a.version_id
-    WHERE p.workspace_id = $1 AND (a.effective_at > $2 OR a.effective_at = (
-      SELECT max(previous.effective_at) FROM ${publishing.readProjection('effectiveEdition')} previous
-      WHERE previous.document_id = p.document_id AND previous.effective_at <= $2))
-    ORDER BY a.effective_at, e.id`, [workspaceId, at]);
-  return { inForce: rows.find(row => row.effective_at <= at), future: rows.filter(row => row.effective_at > at) };
+async function policyCoverage(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, workspaceId: string, at: Date) {
+  const { rows } = await db.query<{ document_id: string }>('SELECT document_id FROM cooperative_voting_policies WHERE workspace_id = $1', [workspaceId]);
+  type Content = { title?: string; votingRules?: { chambers?: { class: string }[]; bylawAmendment?: { chambers?: { class: string }[] } } };
+  const editions = await publishing.versions.scheduledDocumentEditions<Content>(db, workspaceId, rows.map(row => row.document_id), at);
+  const coverage: PolicyCoverage[] = editions.map(({ content, ...edition }) => ({
+    ...edition, title: content.title ?? null,
+    classes: [...content.votingRules?.chambers ?? [], ...content.votingRules?.bylawAmendment?.chambers ?? []].map(rule => rule.class),
+  }));
+  return { inForce: coverage.find(row => row.effective_at <= at), future: coverage.filter(row => row.effective_at > at) };
 }
 
 function policyReference(actor: Principal, policy?: PolicyCoverage): ChamberPolicyReference | undefined {
@@ -123,7 +118,7 @@ async function archiveBlockers(db: Executor, actor: Principal, row: ChamberRow, 
   return blockers;
 }
 
-export async function listManagedChambers(publishing: Pick<PublishingDataAccess, 'readProjection'>, db: Executor, actor: Principal, input: PageInput, at = new Date(), connections: AdmissionConnection[] = []) {
+export async function listManagedChambers(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, input: PageInput, at = new Date(), connections: AdmissionConnection[] = []) {
   requireWorkspaceAuthority(actor, 'authority:admin');
   const [rows, coverage] = await Promise.all([chamberRows(db, actor.workspaceId, true), policyCoverage(publishing, db, actor.workspaceId, at)]);
   return membershipPage(db, actor, input, ['managed-chambers'], async (after, limit) =>
@@ -138,7 +133,7 @@ async function firstAdmissionProjection(publishing: Pick<PublishingDataAccess, '
     firstAdmissionClosed: await hasEffectiveMembership(db, actor.workspaceId, at, row.class) };
 }
 
-export async function getManagedChamber(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, id: string, at = new Date(), connections: AdmissionConnection[] = []) {
+export async function getManagedChamber(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, id: string, at = new Date(), connections: AdmissionConnection[] = []) {
   requireWorkspaceAuthority(actor, 'authority:admin');
   const [row, coverage] = await Promise.all([chamberById(db, actor.workspaceId, id), policyCoverage(publishing, db, actor.workspaceId, at)]);
   const citation = await visibleAdmissionBylaw(publishing, db, actor, row.admission && 'bylaw' in row.admission ? row.admission.bylaw : undefined, at);
@@ -161,7 +156,7 @@ async function recordRevision(transaction: PoolClient, row: ChamberRow, actor: P
   [row.workspace_id, row.class, row.revision, row.name, row.state, row.admission_mode, actor.id, row.updated_at, row.admission]);
 }
 
-export function createChamber(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection'>, pool: Pool, actor: Principal, input: ChamberCreate, key: string, at = new Date()) {
+export function createChamber(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'versions'>, pool: Pool, actor: Principal, input: ChamberCreate, key: string, at = new Date()) {
   const name = normalizeOrganizationName(input.name);
   return commitIntent(publishing, pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'createChamber',
     targetId: actor.workspaceId, idempotencyKey: key, normalizedInput: { name, ...(input.admissionMode && { admissionMode: input.admissionMode }) } }, {
@@ -185,7 +180,7 @@ export function createChamber(publishing: Pick<PublishingDataAccess, 'commitInte
   });
 }
 
-export function updateChamber(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions' | 'capabilityGrants'>, pool: Pool, actor: Principal, id: string, input: ChamberUpdate, key: string, at = new Date(), connections: AdmissionConnection[] = []) {
+export function updateChamber(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'versions' | 'capabilityGrants'>, pool: Pool, actor: Principal, id: string, input: ChamberUpdate, key: string, at = new Date(), connections: AdmissionConnection[] = []) {
   const name = input.name === undefined ? undefined : normalizeOrganizationName(input.name);
   return commitIntent(publishing, pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'updateChamber',
     targetId: id, idempotencyKey: key, normalizedInput: { ...input, ...(name !== undefined && { name }) } }, {

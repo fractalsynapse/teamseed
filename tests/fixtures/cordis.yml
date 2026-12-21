@@ -1,0 +1,8 @@
+bundles:
+  - ../cooperative/cordis.yml
+required:
+  - cooperativeParticipantSource
+patches:
+  - insert:
+      - id: audit-identity-policy
+        name: ../../tests/fixtures/identity-policy.ts

@@ -1,5 +1,5 @@
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
-import { selectEffectiveExportEditions, workspaceMarkdown, type workspaceMarkdownExports, type MarkdownEdition, type WorkspaceMarkdownExportPolicy } from '@fractalsynapse/treeseed/publishing/workspace-markdown';
+import { workspaceMarkdownSelection, workspaceMarkdown, type workspaceMarkdownExports, type MarkdownEdition, type WorkspaceMarkdownExportPolicy } from '@fractalsynapse/treeseed/publishing/workspace-markdown';
 import type { Principal } from '../../access/src/principal.ts';
 import { targetText } from '../../progress/src/measure-target.ts';
 import { sitePath } from '../../ui/src/site/routes.ts';
@@ -7,7 +7,7 @@ import type { OperationChannel } from '../../runtime/src/operations.ts';
 import { IdempotencyConflict } from '../../runtime/src/idempotency.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 import { visualReferenceTime } from '../../runtime/src/visual-reference-time.ts';
-import { readBooks, type BookSnapshot, type Edition } from './books.ts';
+import { readBooks, type Book, type BookSnapshot, type Edition } from './books.ts';
 import { authoredParent, projectEditionSummary } from './projection.ts';
 
 type EditionEntry = MarkdownEdition;
@@ -21,18 +21,6 @@ function allowExport(principal: Principal) {
   if (!principal.capabilities.includes('knowledge:read') || !principal.capabilities.includes('knowledge:export')) {
     throw new OperationProblem(403, 'not_authorized', 'You need read and export access to create or open packs.');
   }
-}
-
-function selectEditions(snapshot: BookSnapshot, requested: string[] | undefined) {
-  return selectEffectiveExportEditions(snapshot, requested, {
-    missingEdition: () => new OperationProblem(422, 'invalid_input', 'A selected document has no approved edition in force.'),
-    empty: () => new OperationProblem(422, 'invalid_input', 'There are no approved editions to export.'),
-    entry(book, edition, id) {
-      const rendered = projectEditionSummary(snapshot, book, edition);
-      return { documentId: id, versionId: edition.id, title: rendered.title,
-        effectiveAt: edition.effectiveAt!.toISOString(), citationUri: rendered.citationUri };
-    },
-  });
 }
 
 type MeasureDefinition = { id: string; title: string; unit: string };
@@ -80,22 +68,24 @@ export function markdownPolicy(publishing: Pick<PublishingDataAccess, 'exports' 
     unavailable: unavailableRecord,
     idempotencyConflict: message => new IdempotencyConflict(message),
     referenceTime: visualReferenceTime,
-    async visibleEditions(db, principal, editions) {
-      const current = await readBooks(publishing, db, principal, new Date());
-      return editions.every(({ documentId, versionId }) => Boolean(current.exact(documentId, versionId)));
-    },
-    async prepare(db, principal, cutoff, selection) {
-      const workspace = await publishing.workspaces.readWorkspace(db, principal.workspaceId);
-      if (!workspace) throw unavailableRecord();
-      const snapshot = await readBooks(publishing, db, principal, cutoff);
-      const eligible = publishing.exports.orderExportEditions(selectEditions(snapshot, selection));
-      const editions = eligible.map(({ entry }) => entry);
-      const ids = eligible.flatMap(({ edition }) => edition.content.measureTargets.map(({ measureId }) => measureId));
-      const { rows: definitions } = await db.query<MeasureDefinition>(
-        'SELECT id, title, unit FROM strategy_measures WHERE id = ANY($1::text[]) AND document_id = ANY($2::text[])',
-        [ids, editions.map(({ documentId }) => documentId)]);
-      return { editions, body: cooperativeMarkdown(snapshot, eligible, new Map(definitions.map((measure) => [measure.id, measure])), workspace.name) };
-    },
+    ...workspaceMarkdownSelection<Principal, Book, Edition, BookSnapshot>(publishing, {
+      snapshot: (db, actor, at) => readBooks(publishing, db, actor, at),
+      unavailable: unavailableRecord,
+      missingEdition: () => new OperationProblem(422, 'invalid_input', 'A selected document has no approved edition in force.'),
+      empty: () => new OperationProblem(422, 'invalid_input', 'There are no approved editions to export.'),
+      entry(snapshot, book, edition, id) {
+        const rendered = projectEditionSummary(snapshot, book, edition);
+        return { documentId: id, versionId: edition.id, title: rendered.title,
+          effectiveAt: edition.effectiveAt!.toISOString(), citationUri: rendered.citationUri };
+      },
+      async render(db, snapshot, eligible, title) {
+        const ids = eligible.flatMap(({ edition }) => edition.content.measureTargets.map(({ measureId }) => measureId));
+        const { rows: definitions } = await db.query<MeasureDefinition>(
+          'SELECT id, title, unit FROM strategy_measures WHERE id = ANY($1::text[]) AND document_id = ANY($2::text[])',
+          [ids, eligible.map(({ entry }) => entry.documentId)]);
+        return cooperativeMarkdown(snapshot, eligible, new Map(definitions.map(measure => [measure.id, measure])), title);
+      },
+    }),
     receipt(receipt, selected, origin) {
       return { ...receipt, selection: selected ? 'selected_documents' : 'all_authorized', ...(origin ? { origin: origin as OperationChannel } : {}),
         previewPath: `${sitePath('knowledge')}?${new URLSearchParams({ export: receipt.exportId })}`, ...locations(receipt.exportId) };

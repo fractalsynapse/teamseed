@@ -21,7 +21,7 @@ export type HomeTask = {
   agentDraft?: AgentDraftAttribution;
 };
 
-export async function workHomeSources(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, pool: Pool, principal: Principal): Promise<WorkspaceDashboard<HomeTask>> {
+export async function workHomeSources(publishing: Pick<PublishingDataAccess, 'versions' | 'identities'>, pool: Pool, principal: Principal): Promise<WorkspaceDashboard<HomeTask>> {
   const canDraft = principal.capabilities.includes('knowledge:draft');
   const canReview = principal.capabilities.includes('proposals:review');
   const [snapshot, review, ballots, firstAdmissionPath] = await Promise.all([

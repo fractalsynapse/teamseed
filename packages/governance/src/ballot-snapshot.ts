@@ -12,7 +12,7 @@ import { assessAmendment } from './bylaw-caretaker.ts';
 import type { BallotRow } from './ballot-records.ts';
 import type { Executor } from './proposal-records.ts';
 
-export async function freezeBallot(publishing: Pick<PublishingDataAccess, 'readProjection'>, transaction: PoolClient, row: BallotRow, workspaceId: string, rules: VotingRules, at: Date) {
+export async function freezeBallot(publishing: Pick<PublishingDataAccess, 'versions'>, transaction: PoolClient, row: BallotRow, workspaceId: string, rules: VotingRules, at: Date) {
   if (row.snapshot_recorded_at || row.opens_at > at) return row;
   await lockChamberRegistry(transaction, workspaceId);
   const branch = row.uses_bylaw_amendment ? rules.bylawAmendment! : undefined;

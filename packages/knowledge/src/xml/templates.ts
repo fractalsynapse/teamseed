@@ -12,7 +12,7 @@ import { templateGraph, type TemplateInput } from './template-graph.ts';
 import { xmlApiBase } from './snapshots.ts';
 import { format } from './format.ts';
 
-export function templatesXmlPolicy(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions' | 'workspaces' | 'identityConnections'>,
+export function templatesXmlPolicy(publishing: Pick<PublishingDataAccess, 'versions' | 'workspaces' | 'identityConnections'>,
   config: LocalConfig): KnowledgeXmlPolicy<Principal>['templates'] {
   return {
     format, origin: config.origin, issuerOrigin: config.issuer.origin, apiBase: xmlApiBase, publicBase: '/api/v1/public/knowledge-xml/',

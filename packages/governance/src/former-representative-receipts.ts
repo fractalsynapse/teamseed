@@ -9,7 +9,7 @@ type ReceiptLink = { ballotId: string; receiptId: string; candidateNumber: numbe
 type ReceiptRow = { membership_id: string; ballot_id: string; receipt_id: string;
   document_id: string; candidate_version_id: string; policy_version_id: string };
 
-export async function formerRepresentativeReceipts(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, holdingIds: string[], at = new Date()) {
+export async function formerRepresentativeReceipts(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, holdingIds: string[], at = new Date()) {
   const links = new Map<string, ReceiptLink>();
   const capabilities = ['ballots:read', 'ballots:cast'];
   if (actor.kind !== 'human' || !holdingIds.length || !capabilities.every((capability) => actor.capabilities.includes(capability))) return links;
@@ -18,14 +18,13 @@ export async function formerRepresentativeReceipts(publishing: Pick<PublishingDa
     FROM ballot_votes v JOIN ballot_participation p ON (p.ballot_id, p.membership_id, p.participant_id, p.id) =
       (v.ballot_id, v.membership_id, v.participant_id, v.participation_id)
     JOIN ballots b ON b.id = v.ballot_id AND b.snapshot_recorded_at IS NOT NULL
-    JOIN ${publishing.readProjection('document')} book ON book.id = b.document_id AND book.workspace_id = $1
     JOIN memberships m ON m.id = v.membership_id AND m.workspace_id = $1
     JOIN LATERAL (
       SELECT max(r.revoked_at) AS ended_at FROM membership_representations r
       WHERE r.membership_id = m.id AND r.organization_id = m.organization_id AND r.participant_id = $2
     ) former ON v.received_at <= former.ended_at
-    WHERE v.participant_id = $2 AND v.membership_id = ANY($3::text[])
-    ORDER BY v.membership_id, v.received_at DESC, v.id COLLATE "C"`, [actor.workspaceId, actor.id, holdingIds]);
+    WHERE v.participant_id = $2 AND v.membership_id = ANY($3::text[]) AND b.document_id = ANY($4::text[])
+    ORDER BY v.membership_id, v.received_at DESC, v.id COLLATE "C"`, [actor.workspaceId, actor.id, holdingIds, await publishing.versions.workspaceDocumentIds(db, actor.workspaceId)]);
   if (!rows.length) return links;
   // Use the read policies for the ballot and receipt without materializing or changing its frozen record.
   const { snapshot, editions } = await readVotingPolicies(publishing, db, actor, at);
