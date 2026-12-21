@@ -30,7 +30,7 @@ function sourceDetails(details: PreviewSourceDetails, snapshot: Snapshot, editio
     editionNumber: linked.edition.editionNumber, path: linked.edition.editionPath } };
 }
 
-export type PublicationData = Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'reader' | 'releases' | 'versions' | 'workspaces'>;
+export type PublicationData = Pick<PublishingDataAccess, 'commitIntent' | 'reader' | 'releases' | 'versions' | 'workspaces'>;
 
 export function cooperativePublicationPolicy(data: PublicationData):
 RecordPublicationPolicy<Principal, PublicationSource, Omit<PublicBook, 'publishedAt'>, ProjectionInput, PreviewSourceDetails, Reader> {

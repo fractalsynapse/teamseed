@@ -2,7 +2,6 @@ import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/d
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import { sitePath } from '../../../ui/src/site/routes.ts';
-import { localAccounts } from '../local-accounts.ts';
 import { scopedCapability } from '../authority.ts';
 import type { Principal } from '../principal.ts';
 import { namedChoice, namedChoices, type ChoiceQuery } from '../named-choices.ts';
@@ -41,35 +40,35 @@ function projectInvitation(row: InvitationRow, now: Date, managed = false) {
 }
 
 async function addresses(publishing: Pick<PublishingDataAccess, 'identities'>, db: Executor, actor: Principal) {
-  const local = Object.hasOwn(localAccounts, actor.id) ? localAccounts[actor.id].email.toLowerCase() : null;
+  const local = actor.provisionedEmail?.toLowerCase() ?? null;
   const verified = await verifiedInvitationAddress(publishing.identities, db, actor);
-  return { legacy: local, current: verified ?? null, identity: actor.sessionIdentityId ?? null };
+  return { legacy: local, current: verified ?? null, subject: actor.sessionIdentityId ? await publishing.identities.exactSubject(db, actor.sessionIdentityId) ?? null : null };
 }
 
-const recipientMatches = (publishing: Pick<PublishingDataAccess, 'readProjection'>, offset: number) =>
+const recipientMatches = (offset: number) =>
   `((i.account_setup IS NULL AND i.email = $${offset}) OR (i.account_setup IS NOT NULL AND i.email = $${offset + 1}
-    AND (i.enrollment_subject IS NULL OR i.enrollment_subject = (SELECT subject FROM ${publishing.readProjection('linkedIdentity')} AS identity WHERE id = $${offset + 2}))))`;
+    AND (i.enrollment_subject IS NULL OR i.enrollment_subject = $${offset + 2})))`;
 
-async function invitationById(publishing: Pick<PublishingDataAccess, 'readProjection'>, db: Executor, workspace: string, id: string, recipient?: Awaited<ReturnType<typeof addresses>>, forUpdate = false) {
+async function invitationById(db: Executor, workspace: string, id: string, recipient?: Awaited<ReturnType<typeof addresses>>, forUpdate = false) {
   const { rows: [row] } = await db.query<InvitationRow>(`${joined} WHERE i.workspace_id = $1 AND i.id = $2
-    ${recipient ? 'AND ' + recipientMatches(publishing, 3) : ''} ${forUpdate ? 'FOR UPDATE OF i' : ''}`,
-  [workspace, id, ...(recipient ? [recipient.legacy, recipient.current, recipient.identity] : [])]);
+    ${recipient ? 'AND ' + recipientMatches(3) : ''} ${forUpdate ? 'FOR UPDATE OF i' : ''}`,
+  [workspace, id, ...(recipient ? [recipient.legacy, recipient.current, recipient.subject] : [])]);
   if (!row) throw unavailableRecord();
   return row;
 }
 
-export async function getInvitation(publishing: Pick<PublishingDataAccess, 'identities' | 'readProjection'>, db: Executor, actor: Principal, id: string, now: Date) {
-  return projectInvitation(await invitationById(publishing, db, actor.workspaceId, id, await addresses(publishing, db, actor)), now);
+export async function getInvitation(publishing: Pick<PublishingDataAccess, 'identities'>, db: Executor, actor: Principal, id: string, now: Date) {
+  return projectInvitation(await invitationById(db, actor.workspaceId, id, await addresses(publishing, db, actor)), now);
 }
 
-export async function listInvitations(publishing: Pick<PublishingDataAccess, 'identities' | 'readProjection'>, db: Executor, actor: Principal, input: PageInput & { state?: InvitationState }, now: Date, managed: boolean) {
+export async function listInvitations(publishing: Pick<PublishingDataAccess, 'identities'>, db: Executor, actor: Principal, input: PageInput & { state?: InvitationState }, now: Date, managed: boolean) {
   const recipient = managed ? undefined : await addresses(publishing, db, actor);
   return membershipPage(db, actor, input, [managed ? 'managed-invitations' : 'received-invitations', input.state ?? null], async (after, limit) => {
     const { rows } = await db.query<InvitationRow>(`${joined} WHERE i.workspace_id = $1 AND i.id COLLATE "C" > $2
       AND ($3::text IS NULL OR (CASE WHEN i.state = 'pending' AND (i.expires_at <= $4 OR i.restore_detached) THEN 'expired' ELSE i.state END) = $3)
-      ${recipient ? 'AND ' + recipientMatches(publishing, 6) : ''}
+      ${recipient ? 'AND ' + recipientMatches(6) : ''}
       ORDER BY i.id COLLATE "C" LIMIT $5`, [actor.workspaceId, after, input.state ?? null, now, limit,
-      ...(recipient ? [recipient.legacy, recipient.current, recipient.identity] : [])]);
+      ...(recipient ? [recipient.legacy, recipient.current, recipient.subject] : [])]);
     return rows.map((row) => projectInvitation(row, now, managed));
   });
 }
@@ -94,7 +93,7 @@ export async function listInvitationOrganizationOptions(publishing: Pick<Publish
 
 type InvitationInput = { class: ChamberClass; organizationId?: string; email: string; recipientDisplayName?: string; affiliationEvidence?: string };
 
-export async function createInvitation(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'invitationQueue'>, pool: Pool, actor: Principal, input: InvitationInput, key: string, now: Date) {
+export async function createInvitation(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'identities' | 'invitationQueue'>, pool: Pool, actor: Principal, input: InvitationInput, key: string, now: Date) {
   if (actor.kind !== 'human' || !scopedCapability(actor, 'membership:admin', null)) {
     throw new OperationProblem(403, 'not_authorized', 'Issuing an invitation requires workspace-wide membership authority.');
   }
@@ -118,16 +117,13 @@ export async function createInvitation(publishing: Pick<PublishingDataAccess, 'c
       const scope = [actor.workspaceId, email, organization, input.class];
       await lockHolder(transaction, ...scope);
       if (organization && !(await invitationOrganizations(transaction, actor, now, organization, managed)).length) throw unavailableRecord();
-      const { rows: proofs } = managed ? await transaction.query<{ subject: string; affiliated: boolean }>(`
-        SELECT identity.subject, EXISTS (SELECT 1 FROM managed_organization_affiliations affiliation
-          WHERE affiliation.organization_id = $3 AND affiliation.participant_id = identity.participant_id
-            AND affiliation.verified_at <= $4 AND affiliation.revoked_at IS NULL) AS affiliated
-        FROM ${publishing.readProjection('verifiedIdentityAddress')} address JOIN ${publishing.readProjection('linkedIdentity')} identity ON identity.id = address.identity_id
-        WHERE address.workspace_id = $1 AND address.email = $2 AND identity.revoked_at IS NULL AND NOT identity.restore_detached LIMIT 2`, [actor.workspaceId, email, organization, now])
-        : { rows: [] };
+      const proofs = managed ? await publishing.identities.addressOwners(transaction, actor.workspaceId, email, { attached: true }) : [];
       if (proofs.length > 1) throw conflict('The intended verified account could not be uniquely identified.');
       const [proof] = proofs;
-      if (managed && organization && !affiliationEvidence && !proof?.affiliated) throw invalid('Enter the checked organization affiliation reference.');
+      const affiliated = proof && organization && !affiliationEvidence && (await transaction.query(`
+        SELECT 1 FROM managed_organization_affiliations WHERE organization_id = $1 AND participant_id = $2
+          AND verified_at <= $3 AND revoked_at IS NULL`, [organization, proof.participant_id, now])).rowCount;
+      if (managed && organization && !affiliationEvidence && !affiliated) throw invalid('Enter the checked organization affiliation reference.');
       await transaction.query(`UPDATE membership_invitations SET state = 'expired', revision = revision + 1
         WHERE workspace_id = $1 AND email = $2 AND organization_id IS NOT DISTINCT FROM $3 AND class = $4 AND state = 'pending' AND NOT restore_detached AND expires_at <= $5`, [...scope, now]);
       const { rows: [existing] } = await transaction.query<InvitationRow>(`${joined} WHERE i.workspace_id = $1 AND i.email = $2
@@ -142,22 +138,22 @@ export async function createInvitation(publishing: Pick<PublishingDataAccess, 'c
         VALUES ($1,$2,$3,$4,$5,$6,$7,'pending',$8,$9,$10,$11,$12)`,
       [id, actor.workspaceId, email, input.class, organization, actor.id, expires, recipientDisplayName, chamber.name, affiliationEvidence, accountSetup, proof?.subject ?? null]);
       if (accountSetup === 'pending') await publishing.invitationQueue.enqueue(transaction, id);
-      return projectInvitation(await invitationById(publishing, transaction, actor.workspaceId, id), now, true);
+      return projectInvitation(await invitationById(transaction, actor.workspaceId, id), now, true);
     },
   });
 }
 
-export async function acceptInvitation(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'identities'>, pool: Pool, actor: Principal, id: string, input: Revision, key: string, now: Date) {
+export async function acceptInvitation(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'identities'>, pool: Pool, actor: Principal, id: string, input: Revision, key: string, now: Date) {
   const recipient = await addresses(publishing, pool, actor);
   return commitIntent(publishing, pool, {
     workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'acceptInvitation', targetId: id, idempotencyKey: key, normalizedInput: input,
   }, {
     async authorize(transaction) {
       await lockChamberRegistry(transaction, actor.workspaceId);
-      await invitationById(publishing, transaction, actor.workspaceId, id, recipient, true);
+      await invitationById(transaction, actor.workspaceId, id, recipient, true);
     },
     async execute(transaction) {
-      const row = await invitationById(publishing, transaction, actor.workspaceId, id, recipient, true);
+      const row = await invitationById(transaction, actor.workspaceId, id, recipient, true);
       checkRevision(row.revision, input.expectedRevision);
       if (stateAt(row, now) !== 'pending') throw conflict('This invitation is no longer available. Contact the inviter for a new link.');
       const chamber = await registeredChamber(transaction, actor.workspaceId, row.class);
@@ -181,16 +177,16 @@ export async function acceptInvitation(publishing: Pick<PublishingDataAccess, 'c
   });
 }
 
-export async function revokeInvitation(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection'>, pool: Pool, actor: Principal, id: string, input: Revision, key: string, now: Date) {
+export async function revokeInvitation(publishing: Pick<PublishingDataAccess, 'commitIntent'>, pool: Pool, actor: Principal, id: string, input: Revision, key: string, now: Date) {
   return commitIntent(publishing, pool, {
     workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'revokeInvitation', targetId: id, idempotencyKey: key, normalizedInput: input,
   }, {
     async authorize(transaction) {
       await lockChamberRegistry(transaction, actor.workspaceId);
-      await invitationById(publishing, transaction, actor.workspaceId, id, undefined, true);
+      await invitationById(transaction, actor.workspaceId, id, undefined, true);
     },
     async execute(transaction) {
-      const row = await invitationById(publishing, transaction, actor.workspaceId, id, undefined, true);
+      const row = await invitationById(transaction, actor.workspaceId, id, undefined, true);
       checkRevision(row.revision, input.expectedRevision);
       if (stateAt(row, now) !== 'pending') throw conflict('Only a pending invitation can be revoked.');
       await transaction.query(`UPDATE membership_invitations SET state = 'revoked', revision = revision + 1 WHERE id = $1`, [id]);
@@ -199,17 +195,17 @@ export async function revokeInvitation(publishing: Pick<PublishingDataAccess, 'c
   });
 }
 
-export function retryInvitationAccountSetup(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'invitationQueue'>, pool: Pool, actor: Principal, id: string, input: Revision, key: string, now: Date) {
+export function retryInvitationAccountSetup(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'identities' | 'invitationQueue'>, pool: Pool, actor: Principal, id: string, input: Revision, key: string, now: Date) {
   return commitIntent(publishing, pool, {
     workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'retryInvitationAccountSetup', targetId: id, idempotencyKey: key, normalizedInput: input,
   }, {
     async authorize(transaction) {
       if (actor.kind !== 'human' || !scopedCapability(actor, 'membership:admin', null)) throw unavailableRecord();
       await lockChamberRegistry(transaction, actor.workspaceId);
-      await invitationById(publishing, transaction, actor.workspaceId, id, undefined, true);
+      await invitationById(transaction, actor.workspaceId, id, undefined, true);
     },
     async execute(transaction) {
-      const row = await invitationById(publishing, transaction, actor.workspaceId, id, undefined, true);
+      const row = await invitationById(transaction, actor.workspaceId, id, undefined, true);
       checkRevision(row.revision, input.expectedRevision);
       if (stateAt(row, now) !== 'pending' || row.account_setup !== 'needs_review') throw conflict('This invitation does not need account setup review.');
       await publishing.invitationQueue.retry(transaction, id);

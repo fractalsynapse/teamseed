@@ -56,7 +56,7 @@ export function readLocalConfig(env: NodeJS.ProcessEnv = process.env) {
     backupClients: readAdmissionConnections(env.TEAMSEED_KNOWLEDGE_BACKUP_CLIENTS, 'Knowledge backup clients'),
     admissionConnections: readAdmissionConnections(env.TEAMSEED_ADMISSION_CONNECTIONS),
     demoWorkspaceId: env.TEAMSEED_DEMO_WORKSPACE_ID || undefined,
-    preparedSandbox: env.TEAMSEED_PREPARED_SANDBOX === '1', retainedWorkspaceLayout: env.TEAMSEED_RETAINED_WORKSPACE_LAYOUT === '1' };
+    retainedWorkspaceLayout: env.TEAMSEED_RETAINED_WORKSPACE_LAYOUT === '1' };
 }
 
 export type LocalConfig = ReturnType<typeof readLocalConfig>;

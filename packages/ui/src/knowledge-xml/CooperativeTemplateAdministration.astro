@@ -2,7 +2,8 @@
 import WorkspaceLayout from '../work/WorkspaceLayout.astro';
 import TemplateFoundingInputs from './TemplateFoundingInputs.astro';
 import SnapshotPreview from './SnapshotPreview.astro';
-import { KnowledgeTemplateForm, KnowledgeTemplatePublication } from '../work/KnowledgeTemplateForm.tsx';
+import { KnowledgeTemplateForm } from '../work/KnowledgeTemplateForm.tsx';
+import { KnowledgeTemplatePublication } from '@fractalsynapse/treeseed/ui/exports/KnowledgeTemplatePublication';
 import { sitePath } from '../site/routes.ts';
 import { expandPath } from '@fractalsynapse/treeseed/web/paths';
 import { csrfForRequest } from '../../../access/src/browser-sessions.ts';
@@ -135,7 +136,8 @@ const title = draft?.title ?? (editing ? 'New cooperative template' : 'Cooperati
         {csrf && account?.capabilities.includes('publication:manage') && <KnowledgeTemplatePublication client:load {csrf}
           stage={manage('previewKnowledgeXmlTemplatePublication')} endpoint={manage('setKnowledgeXmlTemplatePublication')}
           revision={draft.revision} snapshot={draft.privateSeries.head.snapshotId} asOf={draft.privateSeries.head.asOf}
-          publishedSnapshot={publicRelease?.snapshotId} />}
+          publishedSnapshot={publicRelease?.snapshotId} scopeLabel="Cooperative template"
+          countLabels={[['bylaw', 'Bylaw books'], ['chamber', 'Chambers'], ['voting_rule', 'Voting rules']]} />}
         {publicRelease && <a class="secondary-action template-preview-links" href={query({ view: 'template', template: draft.templateId, audience: 'private' })}>Open private draft</a>}
       </div>
     </SnapshotPreview>

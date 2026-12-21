@@ -7,7 +7,7 @@ import { participantName } from './local-accounts.ts';
 import type { Principal } from './principal.ts';
 import { accountMemberships } from './membership/memberships.ts';
 import { readAccountActivity } from './membership/activity.ts';
-import { accountRecoveries } from './identity-recovery.ts';
+import { visualReferenceTime } from '../../runtime/src/visual-reference-time.ts';
 import { requireInstallationWorkspace } from '../../runtime/src/installation.ts';
 
 export async function readCooperativeAccount(
@@ -28,19 +28,18 @@ export async function readCooperativeAccount(
     ...account, memberships, nextPath,
     platfolioActivity: await readAccountActivity(db, principal.workspaceId, principal.id,
       account.identities.some(({ provider }) => provider === 'platfolio'), memberships.flatMap(({ activity }) => activity ? [activity] : [])),
-    identityRecoveries: await accountRecoveries(db, principal),
+    identityRecoveries: await publishing.identities.accountRecoverySummaries(db, principal, visualReferenceTime()),
   };
 }
 
-export async function identityOrganizationLabel(publishing: Pick<PublishingDataAccess, 'readProjection'>, db: Pick<Pool, 'query'>, actor: Principal, identityId: string) {
-  // The product source attests the current linked identity. Earlier evidence is insufficient after relinking.
+export async function identityOrganizationLabel(publishing: Pick<PublishingDataAccess, 'identities'>, db: Pick<Pool, 'query'>, actor: Principal, identityId: string) {
+  const linkedAt = await publishing.identities.linkedSince(db, identityId, actor.id, 'platfolio');
+  if (!linkedAt) return undefined;
+  // Earlier affiliation evidence is insufficient after relinking.
   const { rows } = await db.query<{ name: string }>(`
-    SELECT DISTINCT o.id, o.name FROM ${publishing.readProjection('linkedIdentity')} i
-    JOIN verified_organization_roles v ON v.participant_id = i.participant_id
-      AND v.revoked_at IS NULL AND v.verified_source = 'platfolio' AND v.verified_at >= i.linked_at
+    SELECT DISTINCT o.id, o.name FROM verified_organization_roles v
     JOIN membership_organizations o ON o.id = v.organization_id
-    WHERE i.id = $1 AND i.participant_id = $2 AND i.provider = 'platfolio' AND i.revoked_at IS NULL
-      AND o.workspace_id = $3
-    LIMIT 2`, [identityId, actor.id, actor.workspaceId]);
+    WHERE v.participant_id = $1 AND v.revoked_at IS NULL AND v.verified_source = 'platfolio' AND v.verified_at >= $2
+      AND o.workspace_id = $3 LIMIT 2`, [actor.id, linkedAt, actor.workspaceId]);
   return rows.length === 1 ? rows[0].name : undefined;
 }

@@ -2,7 +2,7 @@ import type { SharedPageContext } from '@fractalsynapse/treeseed/web/shared-page
 import { expandPath } from '@fractalsynapse/treeseed/web/paths';
 import { csrfForRequest } from '../../../access/src/browser-sessions.ts';
 import type { identityConnectionWorkflow } from '@fractalsynapse/treeseed/identity/connection-workflow';
-import type { listIdentityRecoveries } from '../../../access/src/identity-recovery.ts';
+import type { RecoveryList } from '../../../access/src/identity-recovery.ts';
 import type { listAuditEvents } from '../../../governance/src/argument-audit.ts';
 import { readLocalConfig } from '../../../runtime/src/local-config.ts';
 import type { PublicWorkspaceProfile } from '../../../runtime/src/installation.ts';
@@ -61,7 +61,7 @@ export function cooperativeIdentity(profile: PublicWorkspaceProfile): SharedPage
     async recoveries(request, cursor) {
       const response = await fetchOperation(request, 'listIdentityRecoveryCases', {}, cursor ? new URLSearchParams({ cursor }) : undefined);
       if (!response.ok) return;
-      const { items, nextCursor }: Awaited<ReturnType<typeof listIdentityRecoveries>> = await response.json();
+      const { items, nextCursor }: RecoveryList = await response.json();
       return { nextCursor, items: items.map(entry => ({
         path: entry.path, title: entry.proofs.map(({ participantId }) => participantId).join(' and '), label: recoveryStates[entry.state],
       })) };

@@ -6,7 +6,7 @@ import { visualReferenceTime } from '../../runtime/src/visual-reference-time.ts'
 import { getBallot } from './ballot-detail.ts';
 import { listBallots } from './ballot-records.ts';
 
-export async function ballotPriorities(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, pool: Pool, actor: Principal) {
+export async function ballotPriorities(publishing: Pick<PublishingDataAccess, 'versions'>, pool: Pool, actor: Principal) {
   if (actor.kind !== 'human' || !actor.capabilities.includes('ballots:read')) return [];
   const at = visualReferenceTime();
   const page = await listBallots(publishing, pool, actor, { state: 'open', limit: 12 }, at);

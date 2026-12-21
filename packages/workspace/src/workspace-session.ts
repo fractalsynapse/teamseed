@@ -11,7 +11,7 @@ import type { Context } from 'cordis';
 import type {} from '@fractalsynapse/treeseed/workspace/notice-operations';
 
 export async function cooperativeSessionDetails(
-  publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions' | 'workspaces' | 'notices' | 'commitIntent'>,
+  publishing: Pick<PublishingDataAccess, 'versions' | 'workspaces' | 'notices' | 'commitIntent'>,
   noticeFeed: Pick<Context['workspaceNoticeFeed'], 'unread'>, transaction: PoolClient, principal: Principal, account: Awaited<ReturnType<typeof readCooperativeAccount>>,
 ) {
   const [{ membershipParticipation, membershipAffiliations: affiliations }, membershipOutcomeLinks, unreadNotices] = await Promise.all([

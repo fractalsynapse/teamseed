@@ -2,6 +2,16 @@
 
 TeamSeed’s `cooperative` profile extends the packaged `publication` profile and selects its own product catalogs and presentation. TreeSeed resolves the selected services, builds the Astro output, applies the ordered migrations, validates the operation catalog, and serves HTTP, MCP, browser routes, and contributed CLI commands through `trsd`.
 
+## Shared workflows with TreeSeed beta.31
+
+TreeSeed `0.1.0-beta.31` passed staging integration, main production checks, and tagged CI publication. The registry archive matches the CI artifact byte for byte. The main commit is `2956c212e25985002767ce22f8f0e2787780be67`, npm integrity is `sha512-Zs64gBet0vFfIn7RDBOen75SUGgdLcwAMocn5UdXddg+kdpNIlyr8BZmrF8CCA/ax1CUoZLu++yYAR236HGaCQ==`, and the published image is `ghcr.io/fractalsynapse/treeseed@sha256:7fbac5848bb1f8666f7125cc44b6bb528f15d8c9fe839078d19c00117d801f22`. [Tagged release CI](https://github.com/fractalsynapse/treeseed/actions/runs/50716216169) · [Release metadata](https://github.com/fractalsynapse/treeseed/releases/tag/0.1.0-beta.31)
+
+The registry-backed TeamSeed rehearsal image is `sha256:3879c5791ada2626c767ecdf153f29067c76efc8e2ccda8e4d6fd00d4062eba4`, with cooperative profile digest `d3e940f07642295201ad980d8ee1bcd50f63de2003581d0f1942832675cbec5b`. All 602 installed SDK files match the published archive. The approved catalog bytes, 56 route bindings, 185 operation IDs, setup credential command, and ordered migration checksums match released TeamSeed `0.1.12`. [Cooperative lock](../profiles/cooperative/cordis.lock.yml) · [Plugin inventory](plugins.md)
+
+All 114 route outcomes and 110 route screenshots matched the released control. The paired audits also matched 187 seeded captures, ten reader and editor captures, two returned receipt captures, six Riverbend captures, and 16 restore captures at zero pixel tolerance. All eight seeded detail routes used real records at desktop and mobile widths. Both images reproduced 150 differences against the saved artwork in the seeded suite and four in the Riverbend policy editor.
+
+Supplier onboarding passed adoption through publication and withdrawal. Historical knowledge recovery and test-copy preserved the exact graph and saved bytes. The live HTTP, MCP, browser, and package integration suites passed. Hosted HTTPS sign-in, pre-build setup credential issuance, and the companion website audit on `63ad8d2` passed. The website matched all eight approved XML recovery captures. Platfolio hosting remains on hold.
+
 ## Core workflow assembly with TreeSeed beta.30
 
 TreeSeed `0.1.0-beta.30` passed staging integration, main production checks and tagged CI publication. The registry archive matches the CI artifact byte for byte. The main commit is `fb4f725658c181473623c8516c79d1cf32786292`, npm integrity is `sha512-y0bXKar+qnmvoLrmBY/KfSq9g4t6wQgiC3WQuzMuMgJEymrWPlkTJXGAk+9f63A+Sqg19M8EDq53YvP7ttuRBQ==`, and the published image is `ghcr.io/fractalsynapse/treeseed@sha256:5f53e4fd8cabc015fa7724b674659378b89e5b421a2c107d87bc5c8ce9e3dacb`. [Tagged release CI](https://github.com/fractalsynapse/treeseed/actions/runs/50665690830) · [Release metadata](https://github.com/fractalsynapse/treeseed/releases/tag/0.1.0-beta.30)

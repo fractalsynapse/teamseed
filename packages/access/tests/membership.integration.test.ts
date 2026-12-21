@@ -53,10 +53,11 @@ test('investor invitations are hidden from other participants and reject expiry 
   try {
     const now = new Date();
     const email = 'customer-delegate@example.invalid';
+    const invitedCustomer = { ...customer, provisionedEmail: email };
     const old = await createInvitation(publishing, pool, operator, { email, class: 'investor' }, randomUUID(), new Date(now.getTime() - 9 * 86400_000));
     await assert.rejects(getInvitation(publishing, pool, operator, old.id, now), { status: 404 });
-    assert.equal((await getInvitation(publishing, pool, customer, old.id, now)).state, 'expired');
-    await assert.rejects(acceptInvitation(publishing, pool, customer, old.id, { expectedRevision: old.revision }, randomUUID(), now), { status: 409 });
+    assert.equal((await getInvitation(publishing, pool, invitedCustomer, old.id, now)).state, 'expired');
+    await assert.rejects(acceptInvitation(publishing, pool, invitedCustomer, old.id, { expectedRevision: old.revision }, randomUUID(), now), { status: 409 });
     const issue = await createInvitation(publishing, pool, operator, { email, class: 'investor' }, randomUUID(), now);
     const duplicate = await createInvitation(publishing, pool, operator, { email, class: 'investor' }, randomUUID(), now);
     assert.notEqual(issue.id, old.id);
@@ -66,7 +67,7 @@ test('investor invitations are hidden from other participants and reject expiry 
     const revoked = await revokeInvitation(publishing, pool, operator, issue.id, revision, key, now);
     assert.equal(revoked.state, 'revoked');
     assert.deepEqual(await revokeInvitation(publishing, pool, operator, issue.id, revision, key, now), revoked);
-    await assert.rejects(acceptInvitation(publishing, pool, customer, revoked.id, { expectedRevision: revoked.revision }, randomUUID(), now), { status: 409 });
+    await assert.rejects(acceptInvitation(publishing, pool, invitedCustomer, revoked.id, { expectedRevision: revoked.revision }, randomUUID(), now), { status: 409 });
   } finally {
     await pool.end();
   }

@@ -18,7 +18,7 @@ export type AuditRow = { id: string; target_kind: WorkEvent['target']['kind'] | 
   argument_id: string | null; candidate_version_id: string | null; previous_visibility: Visibility | null; discussion_opened: boolean };
 type AuditFilter = PageInput & { proposalId?: string; candidateVersionId?: string; argumentId?: string };
 
-async function canFilterAudit(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, input: AuditFilter, books: BookSnapshot, documentIds: string[]) {
+async function canFilterAudit(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, input: AuditFilter, books: BookSnapshot, documentIds: string[]) {
   try {
     if (input.proposalId) {
       const { proposal } = await getProposal(publishing, db, actor, input.proposalId, input.candidateVersionId);
@@ -40,7 +40,7 @@ async function canFilterAudit(publishing: Pick<PublishingDataAccess, 'readProjec
   }
 }
 
-export async function listAuditEvents(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions' | 'workspaces'>, db: Executor, actor: Principal, input: AuditFilter) {
+export async function listAuditEvents(publishing: Pick<PublishingDataAccess, 'versions' | 'workspaces' | 'releaseAudit' | 'capabilityGrants' | 'sponsoredGrants' | 'identityConnections'>, db: Executor, actor: Principal, input: AuditFilter) {
   const { proposalId, candidateVersionId, argumentId } = input;
   if ((candidateVersionId && !proposalId) || (argumentId && proposalId))
     throw new OperationProblem(400, 'invalid_request', 'Choose a proposal and optional candidate, or one argument.');
@@ -50,7 +50,7 @@ export async function listAuditEvents(publishing: Pick<PublishingDataAccess, 're
   const scope = ['audit', bookIds, publicationScope, proposalId ?? null, candidateVersionId ?? null, argumentId ?? null];
   return publishing.workspaces.pageWorkspaceRecords(db, actor, input, scope, membershipPageErrors, async (after, limit) => {
     if (!await canFilterAudit(publishing, db, actor, input, books, bookIds)) return [];
-    const { rows } = await db.query<AuditRow>(`WITH moderation AS (
+    const events = `WITH moderation AS (
         SELECT id, 'argument' AS target_kind, argument_id AS target_id, argument_revision_id, actor_id, visibility, reason, recorded_at, previous_visibility
         FROM proposal_argument_moderation
         UNION ALL SELECT id, 'argument_comment', comment_id, argument_revision_id, actor_id, visibility, reason, recorded_at, previous_visibility
@@ -67,10 +67,6 @@ export async function listAuditEvents(publishing: Pick<PublishingDataAccess, 're
         LEFT JOIN proposal_argument_comments comment ON m.target_kind = 'argument_comment' AND comment.id = m.target_id
         WHERE p.workspace_id = $1 AND p.document_id = ANY($2::text[])
         UNION ALL
-        SELECT e.id, 'publication', p.id, p.version_id, e.actor_id, NULL, e.recorded_at, e.reason, 'publication.' || e.operation, e.operation,
-          NULL, NULL, NULL, false, NULL, NULL, NULL, false, NULL
-        FROM ${publishing.readProjection('releaseAudit')} e JOIN ${publishing.readProjection('release')} p ON p.id = e.publication_id WHERE p.workspace_id = $1 AND $5::boolean
-        UNION ALL
         SELECT w.id, w.target_kind, w.target_id, w.version_id, w.actor_id, w.sponsor_id, w.occurred_at, NULL, w.event, w.result,
           w.document_id, CASE WHEN w.target_kind = 'proposal' THEN w.target_id ELSE b.proposal_id END, NULL, false,
           NULL, CASE WHEN w.target_kind IN ('proposal','ballot','decision') THEN w.version_id END, NULL, false, w.chamber_name
@@ -78,27 +74,36 @@ export async function listAuditEvents(publishing: Pick<PublishingDataAccess, 're
         LEFT JOIN governance_decisions d ON w.target_kind = 'decision' AND d.id = w.target_id
         LEFT JOIN ballots b ON b.id = (CASE WHEN w.target_kind = 'ballot' THEN w.target_id ELSE d.ballot_id END)
         WHERE w.workspace_id = $1 AND w.target_kind NOT IN ('publication', 'project')
-        AND (w.document_id = ANY($2::text[]) OR (w.document_id IS NULL AND $5::boolean))
-      ), recent AS (
-        SELECT e.* FROM events e LEFT JOIN events previous ON previous.id = $3
-        WHERE (previous.id IS NULL OR (e.recorded_at, e.id COLLATE "C") < (previous.recorded_at, previous.id COLLATE "C"))
-          AND ($6::text IS NULL OR e.proposal_id = $6)
-          AND ($7::text IS NULL OR (e.target_kind = 'proposal' AND e.version_id = $7 AND
+        AND (w.document_id = ANY($2::text[]) OR (w.document_id IS NULL AND $3::boolean))
+      )`;
+    const workspace = actor.workspaceId;
+    const parameters = [workspace, bookIds, publicationScope];
+    const includeReleases = publicationScope && !proposalId && !candidateVersionId && !argumentId;
+    let position: string | undefined;
+    if (after) {
+      const [local, release] = await Promise.all([
+        db.query<{ time: string }>(events + ' SELECT recorded_at::text AS time FROM events WHERE id=$4', [...parameters, after]),
+        includeReleases ? publishing.releaseAudit.position(db, workspace, after) : undefined,
+      ]);
+      position = local.rows[0]?.time ?? release;
+    }
+    type LocalRow = Omit<AuditRow, 'actor_name' | 'target_participant_name' | 'target_sponsor' | 'target_team' | 'publication_slug' | 'publication_withdrawn' | 'sponsor_name'> & {
+      sort_time: string; label_sponsor: string | null;
+    };
+    const [{ rows: localRows }, releases] = await Promise.all([
+      db.query<LocalRow>(events + `, recent AS (
+        SELECT e.* FROM events e
+        WHERE ($4::timestamptz IS NULL OR (e.recorded_at, e.id COLLATE "C") < ($4, $5 COLLATE "C"))
+          AND ($7::text IS NULL OR e.proposal_id = $7)
+          AND ($8::text IS NULL OR (e.target_kind = 'proposal' AND e.version_id = $8 AND
             (e.event IN ('proposal.candidate_saved','proposal.candidate_replaced') OR (e.event = 'proposal.review_stage_changed' AND e.result = 'in_review'))))
-          AND ($8::text IS NULL OR e.argument_id = $8)
-        ORDER BY e.recorded_at DESC, e.id COLLATE "C" DESC LIMIT $4
-      ) SELECT e.*, to_jsonb(pr) AS proposal,
-        COALESCE(e.argument_title, NULLIF(concat_ws(' · ', pub.payload->'edition'->>'title',
-          CASE WHEN pub.payload->'edition'->>'editionNumber' IS NOT NULL THEN 'Edition ' || (pub.payload->'edition'->>'editionNumber') END), ''),
-          measure.title, observed_measure.title, report.title, holder.name, agent.agent_id,
-          CASE WHEN connection.provider = 'platfolio' THEN 'Platfolio' END) AS label,
-        COALESCE(membership.participant_id, authority.participant_id) AS target_participant,
-        author.display_name AS actor_name, sponsor.display_name AS sponsor_name, target_person.display_name AS target_participant_name,
-        agent.sponsor_id AS target_sponsor, authority.team_id AS target_team,
-        pub.slug AS publication_slug, pub.withdrawn_at IS NOT NULL AS publication_withdrawn
+          AND ($9::text IS NULL OR e.argument_id = $9)
+        ORDER BY e.recorded_at DESC, e.id COLLATE "C" DESC LIMIT $6
+      ) SELECT e.*, to_jsonb(pr) AS proposal, (extract(epoch FROM e.recorded_at) * 1000000)::bigint::text AS sort_time,
+        COALESCE(e.argument_title, measure.title, observed_measure.title, report.title, holder.name) AS label,
+        membership.participant_id AS target_participant, evidence.sponsor_id AS label_sponsor
       FROM recent e
       LEFT JOIN (${selectProposals}) pr ON pr.id = e.proposal_id AND pr.workspace_id = $1
-      LEFT JOIN ${publishing.readProjection('release')} pub ON e.target_kind = 'publication' AND pub.id = e.target_id AND pub.workspace_id = $1
       LEFT JOIN strategy_measures measure ON e.target_kind = 'measure' AND measure.id = e.target_id AND measure.document_id = e.document_id
       LEFT JOIN strategy_observations observation ON e.target_kind = 'observation' AND observation.id = e.target_id
         AND observation.document_id = e.document_id AND observation.strategy_version_id = e.version_id
@@ -107,16 +112,46 @@ export async function listAuditEvents(publishing: Pick<PublishingDataAccess, 're
         AND report.document_id = e.document_id AND report.version_id = e.version_id
       LEFT JOIN memberships membership ON e.target_kind = 'membership' AND membership.id = e.target_id AND membership.workspace_id = $1
       LEFT JOIN membership_organizations holder ON holder.id = membership.organization_id AND holder.workspace_id = $1
-      LEFT JOIN ${publishing.readProjection('authorityGrantDirectory')} authority ON e.target_kind = 'authority_grant' AND authority.id = e.target_id AND authority.workspace_id = $1
-      LEFT JOIN ${publishing.readProjection('agentGrantDirectory')} agent ON e.target_kind = 'agent_grant' AND agent.id = e.target_id AND agent.workspace_id = $1
-      LEFT JOIN ${publishing.readProjection('identityConnectionDirectory')} connection ON e.target_kind = 'identity_connection' AND connection.id = e.target_id AND connection.workspace_id = $1
-      LEFT JOIN ${publishing.readProjection('participantDirectory')} author ON author.id = e.actor_id AND author.workspace_id = $1
       LEFT JOIN edition_evidence evidence ON evidence.version_id = e.id
-      LEFT JOIN ${publishing.readProjection('participantDirectory')} sponsor ON sponsor.id = evidence.sponsor_id AND sponsor.workspace_id = $1
-      LEFT JOIN ${publishing.readProjection('participantDirectory')} target_person ON target_person.id = COALESCE(membership.participant_id, authority.participant_id)
-        AND target_person.workspace_id = $1
       ORDER BY e.recorded_at DESC, e.id COLLATE "C" DESC`,
-    [actor.workspaceId, bookIds, after, limit, publicationScope, proposalId ?? null, candidateVersionId ?? null, argumentId ?? null]);
+      [...parameters, position ?? null, after || null, limit, proposalId ?? null, candidateVersionId ?? null, argumentId ?? null]),
+      includeReleases ? publishing.releaseAudit.page(db, workspace, limit, position ? { id: after, time: position } : undefined) : [],
+    ]);
+    type Event = Omit<AuditRow, 'actor_name' | 'sponsor_name' | 'target_participant_name'> & { sort_time: string; label_sponsor: string | null };
+    const eventsPage = [
+      ...localRows.map(row => ({ ...row, target_sponsor: null, target_team: null, publication_slug: null, publication_withdrawn: false })),
+      ...releases.map((row): Event => ({
+        id: row.id, event: 'publication.' + row.operation, result: row.operation, target_kind: 'publication',
+        target_id: row.publication_id, version_id: row.version_id, actor_id: row.actor_id, reason: row.reason,
+        sort_time: row.sort_time, recorded_at: row.recorded_at, publication_slug: row.slug, publication_withdrawn: row.withdrawn,
+        label: row.title, restricted: false, document_id: null, proposal: null, sponsor_id: null, label_sponsor: null,
+        target_participant: null, target_sponsor: null, target_team: null, chamber_name: null,
+        argument_id: null, candidate_version_id: null, previous_visibility: null, discussion_opened: false,
+      })),
+    ].sort((left, right) => {
+      const a = BigInt(left.sort_time), b = BigInt(right.sort_time);
+      return a === b ? Buffer.compare(Buffer.from(right.id), Buffer.from(left.id)) : a > b ? -1 : 1;
+    }).slice(0, limit);
+    const ids = (kind: AuditRow['target_kind']) => eventsPage.filter(row => row.target_kind === kind).map(row => row.target_id);
+    const [grants, agents, connections] = await Promise.all([
+      publishing.capabilityGrants.directory(db, workspace, ids('authority_grant')),
+      publishing.sponsoredGrants.directory(db, workspace, ids('agent_grant')),
+      publishing.identityConnections.directory(db, workspace, ids('identity_connection')),
+    ]);
+    const names = await publishing.workspaces.participantDisplayNames(db, workspace, [
+      ...eventsPage.flatMap(row => [row.actor_id, row.label_sponsor, row.target_participant].filter((id): id is string => Boolean(id))),
+      ...[...grants.values()].map(row => row.participant_id),
+    ]);
+    const rows: AuditRow[] = eventsPage.map(row => {
+      const grant = row.target_kind === 'authority_grant' ? grants.get(row.target_id) : undefined;
+      const agent = row.target_kind === 'agent_grant' ? agents.get(row.target_id) : undefined;
+      const connection = row.target_kind === 'identity_connection' ? connections.get(row.target_id) : undefined;
+      const participant = row.target_participant ?? grant?.participant_id ?? null;
+      return { ...row, label: row.label ?? agent?.agent_id ?? (connection?.provider === 'platfolio' ? 'Platfolio' : null),
+        target_sponsor: agent?.sponsor_id ?? null, target_team: grant?.team_id ?? null,
+        actor_name: names.get(row.actor_id) ?? null, sponsor_name: names.get(row.label_sponsor ?? '') ?? null,
+        target_participant: participant, target_participant_name: names.get(participant ?? '') ?? null };
+    });
     return rows.map((row) => {
       const document = row.document_id ? books.books.get(row.document_id) : undefined;
       const mayReadChamber = !row.argument_id || (document && canWriteProposal(actor, document, 'arguments:moderate'));

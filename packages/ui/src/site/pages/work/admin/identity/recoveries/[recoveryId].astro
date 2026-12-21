@@ -11,7 +11,7 @@ import { expandPath } from '@fractalsynapse/treeseed/web/paths';
 import { sitePath } from '../../../../../routes.ts';
 import { participantName } from '../../../../../../../../access/src/local-accounts.ts';
 import { csrfForRequest } from '../../../../../../../../access/src/browser-sessions.ts';
-import type { getIdentityRecovery } from '../../../../../../../../access/src/identity-recovery.ts';
+import type { RecoveryDetail } from '../../../../../../../../access/src/identity-recovery.ts';
 import { apiEndpoint, fetchOperation } from '../../../../../api-client.ts';
 import { workspaceEntry } from '../../../../../workspace-entry.ts';
 import '../../../../../../work/page-styles/identity-recovery-review.css';
@@ -23,7 +23,7 @@ if (!entry.account?.capabilities.includes('identity:admin')) return Astro.rewrit
 const recoveryId = Astro.params.recoveryId!;
 const request = await fetchOperation(Astro.request, 'getIdentityRecoveryCase', { recoveryId });
 if (!request.ok) return Astro.rewrite('/404');
-const recovery: Awaited<ReturnType<typeof getIdentityRecovery>> = await request.json();
+const recovery: RecoveryDetail = await request.json();
 const csrf = csrfForRequest(Astro.request) ?? '';
 const states = { present: 'Records present', none: 'No records found', unavailable: 'Review unavailable' };
 const status = { proof_required: 'Account reconciliation needs verification', review_ready: 'Both accounts are verified', resolved: 'Disposition recorded' };

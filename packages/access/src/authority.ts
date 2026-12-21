@@ -1,16 +1,15 @@
 import { scopedCapability, withCapabilityGrants } from '@fractalsynapse/treeseed/workspace/capability-grants';
 export { scopedCapability } from '@fractalsynapse/treeseed/workspace/capability-grants';
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
-import type { Pool } from 'pg';
 import { IdempotencyConflict } from '../../runtime/src/idempotency.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
-import { conflict, invalid, membershipPageErrors, type Executor, type PageInput } from './membership/records.ts';
-import { namedChoices, namedChoice, type ChoiceQuery } from './named-choices.ts';
-import { localAccounts, participantName } from './local-accounts.ts';
-import type { Principal } from './principal.ts';
+import { conflict, invalid, membershipPageErrors, type Executor } from './membership/records.ts';
+import { namedChoiceErrors } from './named-choices.ts';
+import { participantName } from './local-accounts.ts';
+import type { ParticipantSource, Principal } from './principal.ts';
 import { teamGrantCapabilities, workspaceGrantCapabilities } from './authority-capabilities.ts';
 import { teamDirectory } from '../../workspace/src/teams.ts';
-import { capabilityGrantWorkflow, type CapabilityGrantInput, type ReasonedRevision } from '@fractalsynapse/treeseed/workspace/capability-grant-workflow';
+import type { CapabilityGrantExtension } from '@fractalsynapse/treeseed/workspace/capability-grant-operations';
 import { appendWorkEvent } from '../../runtime/src/work-events.ts';
 
 export function canReadProposalReview(actor: Principal, teamId: string | null) {
@@ -29,26 +28,14 @@ export async function effectiveAuthority(publishing: Pick<PublishingDataAccess, 
   return withCapabilityGrants(principal, await publishing.capabilityGrants.active(db, principal.workspaceId, principal.id));
 }
 
-export function listAuthorityParticipantOptions(publishing: Pick<PublishingDataAccess, 'workspaces'>, db: Executor, actor: Principal,
-  input: ChoiceQuery & { participantId?: string; purpose: 'filter' | 'grant' }) {
-  return namedChoices(publishing.workspaces, db, actor, input, ['authority-participants', input.purpose], input.participantId, async () => {
-    const rows = await publishing.workspaces.participantChoices(db, actor.workspaceId, input.purpose === 'filter');
-    const people = new Map(rows.map(row => [row.participant_id, row.display_name]));
-    if (input.purpose === 'grant' && actor.workspaceId === process.env.TEAMSEED_DEMO_WORKSPACE_ID) {
-      for (const id of Object.keys(localAccounts)) if (!people.has(id)) people.set(id, null);
-    }
-    return [...people].flatMap(([id, label]) => {
-      const displayName = label ?? participantName(id);
-      return displayName ? [namedChoice(id, displayName, { id, displayName })] : [];
-    });
-  });
-}
-
-export function authorityGrants(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'workspaces' | 'capabilityGrants'>, pool: Pool) {
-  const workflow = capabilityGrantWorkflow<Principal>(publishing.capabilityGrants, {
+export function cooperativeAuthorityPolicy(publishing: Pick<PublishingDataAccess, 'workspaces'>, directory?: ParticipantSource['directory']): CapabilityGrantExtension<Principal> {
+  return {
+    participantLabel: participantName,
+    additionalParticipants: actor => directory?.(actor.workspaceId) ?? new Map(),
+    invalidChoice: namedChoiceErrors.invalid,
+    delegation: (db, actor, teamId) => authorityDelegationOptions(publishing, db, actor, teamId),
     async authorize(db, actor, recipient, team, capabilities) {
-      const fixture = actor.workspaceId === process.env.TEAMSEED_DEMO_WORKSPACE_ID && participantName(recipient);
-      if (!fixture && !await publishing.workspaces.participantExists(db, actor.workspaceId, recipient)) throw unavailableRecord();
+      if (!directory?.(actor.workspaceId).has(recipient) && !await publishing.workspaces.participantExists(db, actor.workspaceId, recipient)) throw unavailableRecord();
       const { capabilities: allowed } = await authorityDelegationOptions(publishing, db, actor, team);
       if (capabilities.some(capability => !allowed.includes(capability))) {
         throw new OperationProblem(403, 'not_authorized', 'This operator cannot delegate the selected capabilities in this scope.');
@@ -59,14 +46,5 @@ export function authorityGrants(publishing: Pick<PublishingDataAccess, 'commitIn
     }),
     unavailable: unavailableRecord, invalid, conflict, pageErrors: membershipPageErrors,
     idempotencyConflict: message => new IdempotencyConflict(message),
-  });
-  return {
-    unavailable: unavailableRecord,
-    list: (actor: Principal, query: PageInput & { participantId?: string }) => workflow.list(pool, actor, query),
-    participants: (actor: Principal, query: Parameters<typeof listAuthorityParticipantOptions>[3]) =>
-      listAuthorityParticipantOptions(publishing, pool, actor, query),
-    delegation: (actor: Principal, teamId: string | null) => authorityDelegationOptions(publishing, pool, actor, teamId),
-    create: (actor: Principal, input: CapabilityGrantInput, key: string) => workflow.create(publishing, pool, actor, input, key),
-    revoke: (actor: Principal, id: string, input: ReasonedRevision, key: string) => workflow.revoke(publishing, pool, actor, id, input, key),
   };
 }

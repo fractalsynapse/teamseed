@@ -42,19 +42,20 @@ async function requireVerifiedSource(db: Executor, member: MembershipRow, partic
   if (rowCount) throw new OperationProblem(503, 'unavailable', 'The current organization role source is unavailable.');
 }
 
-export function listRepresentativeOptions(publishing: Pick<PublishingDataAccess, 'workspaces' | 'readProjection'>, db: Executor, actor: Principal, membershipId: string,
+export function listRepresentativeOptions(publishing: Pick<PublishingDataAccess, 'workspaces'>, db: Executor, actor: Principal, membershipId: string,
   input: ChoiceQuery & { participantId?: string }) {
   return namedChoices(publishing.workspaces, db, actor, input, ['representatives', membershipId], input.participantId, async () => {
     const member = await membershipById(db, actor.workspaceId, membershipId);
     if (!member.organization_id || member.state !== 'active') return [];
     await requireVerifiedSource(db, member, input.participantId);
-    const { rows } = await db.query<{ participant_id: string; display_name: string | null }>(`SELECT v.participant_id, person.display_name
-      FROM organization_affiliation_evidence v LEFT JOIN ${publishing.readProjection('participantDirectory')} person ON person.id = v.participant_id AND person.workspace_id = $4
+    const { rows } = await db.query<{ participant_id: string }>(`SELECT v.participant_id
+      FROM organization_affiliation_evidence v
       WHERE v.organization_id = $1 AND v.verified_source = $3 AND v.revoked_at IS NULL AND NOT EXISTS (
         SELECT 1 FROM membership_representations r WHERE r.membership_id = $2 AND r.participant_id = v.participant_id AND r.revoked_at IS NULL
-      )`, [member.organization_id, membershipId, member.source, actor.workspaceId]);
-    return rows.flatMap(({ participant_id: id, display_name }) => {
-      const displayName = display_name ?? participantName(id);
+      )`, [member.organization_id, membershipId, member.source]);
+    const names = await publishing.workspaces.participantDisplayNames(db, actor.workspaceId, rows.map(row => row.participant_id));
+    return rows.flatMap(({ participant_id: id }) => {
+      const displayName = names.get(id) ?? participantName(id);
       return displayName ? [namedChoice(id, displayName, { id, displayName })] : [];
     });
   });

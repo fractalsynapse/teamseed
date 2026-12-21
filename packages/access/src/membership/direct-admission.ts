@@ -85,7 +85,7 @@ async function admissionOption(publishing: Pick<PublishingDataAccess, 'versions'
     : ['binding_decision'] as Authorization['mode'][], ...(firstAdmissionBylaw && { firstAdmissionBylaw }) };
 }
 
-export async function listDirectAdmissionOptions(publishing: Pick<PublishingDataAccess, 'versions' | 'readProjection'>, db: Executor, actor: Principal, key: SubjectKey, at: Date, connections: AdmissionConnection[]) {
+export async function listDirectAdmissionOptions(publishing: Pick<PublishingDataAccess, 'versions' | 'identities'>, db: Executor, actor: Principal, key: SubjectKey, at: Date, connections: AdmissionConnection[]) {
   await requireSubject(publishing, db, actor, key, at);
   return { items: await Promise.all((await chamberRows(db, actor.workspaceId)).map(row => admissionOption(publishing, db, actor, key, row, at, connections))) };
 }
@@ -98,7 +98,7 @@ function normalizedAuthorization(authorization: Authorization): Authorization {
   }
 }
 
-export function recordDirectMembershipAdmission(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions'>, pool: Pool, actor: Principal, input: DirectAdmission, idempotencyKey: string,
+export function recordDirectMembershipAdmission(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'identities' | 'versions'>, pool: Pool, actor: Principal, input: DirectAdmission, idempotencyKey: string,
   connections: AdmissionConnection[], referenceAt?: Date) {
   const authorization = normalizedAuthorization(input.authorization);
   const eligibilityEvidenceRef = requireReason(input.eligibilityEvidenceRef);

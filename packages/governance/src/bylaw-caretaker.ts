@@ -17,15 +17,16 @@ type Commencement = CommencementInput & { recordedBy: string; recordedAt: string
 type ChamberActivation = { class: string; eligibleMembers: number; activatedAt: string | null };
 type FoundingRule = { starts_at: Date; rule: BylawAmendmentRule & { caretaker: NonNullable<BylawAmendmentRule['caretaker']> } };
 
-export async function initialCaretaker(publishing: Pick<PublishingDataAccess, 'readProjection'>, db: Executor, workspaceId: string): Promise<FoundingRule | undefined> {
-  const { rows: [row] } = await db.query<FoundingRule>(`SELECT adoption.effective_at AS starts_at,
-      policy.content->'votingRules'->'bylawAmendment' AS rule
-    FROM installation_founding founding
-    JOIN ${publishing.readProjection('edition')} policy ON policy.id=founding.receipt->'policy'->>'versionId'
-    JOIN ${publishing.readProjection('effectiveEdition')} adoption ON adoption.version_id=founding.receipt->'bylaws'->>'versionId'
-    WHERE founding.workspace_id=$1 AND founding.state='completed'
-      AND policy.content->'votingRules'->'bylawAmendment' ? 'caretaker'`, [workspaceId]);
-  return row;
+export async function initialCaretaker(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, workspaceId: string): Promise<FoundingRule | undefined> {
+  const { rows: [record] } = await db.query<{ policy: string | null; bylaws: string | null }>(`
+    SELECT receipt->'policy'->>'versionId' AS policy, receipt->'bylaws'->>'versionId' AS bylaws
+    FROM installation_founding WHERE workspace_id = $1 AND state = 'completed'`, [workspaceId]);
+  if (!record?.policy || !record.bylaws) return undefined;
+  const editions = await publishing.versions.workspaceEditions<{ votingRules?: { bylawAmendment?: FoundingRule['rule'] } }>(
+    db, workspaceId, [record.policy, record.bylaws]);
+  const rule = editions.get(record.policy)?.content.votingRules?.bylawAmendment;
+  const starts_at = editions.get(record.bylaws)?.effective_at;
+  return rule?.caretaker && starts_at ? { rule, starts_at } : undefined;
 }
 
 function configuredChambers(rule: BylawAmendmentRule) {
@@ -75,7 +76,7 @@ export function commencementAnniversary(value: string) {
   return time.toISOString();
 }
 
-async function caretakerAt(publishing: Pick<PublishingDataAccess, 'readProjection'>, db: Executor, workspaceId: string, at: Date) {
+async function caretakerAt(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, workspaceId: string, at: Date) {
   const founding = await initialCaretaker(publishing, db, workspaceId);
   if (!founding || founding.starts_at > at) return null;
   const [commencement, chambers] = await Promise.all([readCommencement(db, workspaceId), activationHistory(db, workspaceId, founding, at)]);
@@ -89,7 +90,7 @@ async function caretakerAt(publishing: Pick<PublishingDataAccess, 'readProjectio
   return { rule: founding.rule, commencement: knownCommencement, startsAt: founding.starts_at.toISOString(), endsAt, chambers };
 }
 
-export async function preserveInitialCaretaker(publishing: Pick<PublishingDataAccess, 'readProjection'>, db: Executor, workspaceId: string, rule: BylawAmendmentRule | undefined, at: Date) {
+export async function preserveInitialCaretaker(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, workspaceId: string, rule: BylawAmendmentRule | undefined, at: Date) {
   const caretaker = await caretakerAt(publishing, db, workspaceId, at);
   if (!caretaker && rule?.caretaker) throw invalid('Caretaker voting can only be enabled in the initial founding policy.');
   if (!caretaker) return;
@@ -120,7 +121,7 @@ export async function persistCaretakerActivations(db: Executor, workspaceId: str
     ON CONFLICT (workspace_id,class) DO NOTHING`, [workspaceId, JSON.stringify(eligible)]);
 }
 
-export async function recordPendingCaretakerActivations(publishing: Pick<PublishingDataAccess, 'readProjection'>, pool: Pool, workspaceId: string) {
+export async function recordPendingCaretakerActivations(publishing: Pick<PublishingDataAccess, 'versions'>, pool: Pool, workspaceId: string) {
   if (!await initialCaretaker(publishing, pool, workspaceId)) return;
   await inTransaction(pool, async db => {
     await lockChamberRegistry(db, workspaceId);
@@ -130,7 +131,7 @@ export async function recordPendingCaretakerActivations(publishing: Pick<Publish
   });
 }
 
-export async function assessAmendment(publishing: Pick<PublishingDataAccess, 'readProjection'>, db: Executor, workspaceId: string, rule: BylawAmendmentRule, at: Date, status: 'projected' | 'frozen') {
+export async function assessAmendment(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, workspaceId: string, rule: BylawAmendmentRule, at: Date, status: 'projected' | 'frozen') {
   const caretaker = rule.caretaker ? await caretakerAt(publishing, db, workspaceId, at) : null;
   if (status === 'frozen' && caretaker) await persistCaretakerActivations(db, workspaceId, caretaker.chambers);
   return assessment(rule, caretaker, at, status);
@@ -142,7 +143,7 @@ function requireCaretakerAdmin(actor: Principal) {
   }
 }
 
-export async function getBylawAmendmentCaretaker(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, at = new Date()) {
+export async function getBylawAmendmentCaretaker(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, at = new Date()) {
   requireCaretakerAdmin(actor);
   const policy = await effectiveVotingPolicy(publishing, db, actor, at);
   if (!policy) throw unavailableRecord();
@@ -153,7 +154,7 @@ export async function getBylawAmendmentCaretaker(publishing: Pick<PublishingData
     assessment: assessment(policy.rules.bylawAmendment!, caretaker, at, 'projected') } };
 }
 
-export function recordBylawAmendmentCommencement(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions'>, pool: Pool, actor: Principal, input: CommencementInput, key: string) {
+export function recordBylawAmendmentCommencement(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'versions'>, pool: Pool, actor: Principal, input: CommencementInput, key: string) {
   const instant = new Date(input.commencedAt);
   if (!Number.isFinite(instant.getTime())) throw invalid('Enter a valid commencement instant.');
   const normalized = { ...input, commencedAt: instant.toISOString(), reference: requireReason(input.reference) };

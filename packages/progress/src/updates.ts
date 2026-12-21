@@ -48,48 +48,50 @@ function projectUpdate(row: UpdateRow, book: Book, evidence: Evidence[], edition
     ...(row.recorded_via && { recordedVia: row.recorded_via }), ...(actorLabel && { actorLabel }), ...(sponsorLabel && { sponsorLabel }) };
 }
 
-export async function getProgressUpdate(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, documentId: string, id: string, at = new Date()) {
+export async function getProgressUpdate(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, documentId: string, id: string, at = new Date()) {
   const books = await progressBooks(publishing, db, actor, 'progress:read', at);
   const book = updateBook(books, actor, documentId, 'progress:read');
-  const { rows: [row] } = await db.query<UpdateRow>(`SELECT u.* FROM progress_updates u JOIN ${publishing.readProjection('effectiveEdition')} a ON a.version_id = u.version_id
-    WHERE u.id = $1 AND u.document_id = $2 AND a.effective_at <= $3`, [id, documentId, at]);
+  const { rows: [row] } = await db.query<UpdateRow>(`SELECT u.* FROM progress_updates u
+    WHERE u.id = $1 AND u.document_id = $2 AND u.version_id = ANY($3::text[])`,
+    [id, documentId, await publishing.versions.effectiveVersionIds(db, [documentId], at)]);
   const edition = row ? books.exact(documentId, row.version_id) : undefined;
   if (!row || !edition) throw unavailableRecord();
   return projectUpdate(row, book, await filterEvidence(publishing, db, actor, row.evidence), edition);
 }
 
-export async function listProgressUpdates(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions' | 'projects'>, db: Executor, actor: Principal, input: UpdateFilter, at = new Date()) {
+export async function listProgressUpdates(publishing: Pick<PublishingDataAccess, 'versions' | 'projects'>, db: Executor, actor: Principal, input: UpdateFilter, at = new Date()) {
   const { documentId, versionId, projectId } = input;
   if (versionId && !documentId) throw new OperationProblem(400, 'invalid_request', 'An edition filter requires a document.');
   const books = await progressBooks(publishing, db, actor, 'progress:read', at);
   if (versionId && !books.exact(documentId!, versionId)) throw unavailableRecord();
   const visible = documentId ? [updateBook(books, actor, documentId, 'progress:read').id]
     : [...books.books.values()].filter((book) => hasProgressAccess(actor, book, 'progress:read')).map(({ id }) => id);
+  const effective = await publishing.versions.effectiveVersionIds(db, visible, at);
   if (projectId) {
     await requireReadableProject(publishing, db, actor, projectId, at);
     if (documentId) {
       const { rowCount } = await db.query(`SELECT 1 WHERE EXISTS (
           SELECT 1 FROM strategy_project_links WHERE project_id = $1 AND strategy_id = $2 AND state = 'linked'
         ) OR EXISTS (
-          SELECT 1 FROM progress_updates u JOIN ${publishing.readProjection('effectiveEdition')} a ON a.version_id = u.version_id
-          WHERE u.project_id = $1 AND u.document_id = $2 AND a.effective_at <= $3
-        )`, [projectId, documentId, at]);
+          SELECT 1 FROM progress_updates u
+          WHERE u.project_id = $1 AND u.document_id = $2 AND u.version_id = ANY($3::text[])
+        )`, [projectId, documentId, effective]);
       if (!rowCount) throw unavailableRecord();
     }
   }
   const cursorScope = ['progress-updates', documentId ?? null, versionId ?? null, visible, actor.grants ?? [], ...(projectId ? [projectId] : [])];
   return membershipPage(db, actor, input, cursorScope, async (after, limit) => {
-    const { rows } = await db.query<UpdateRow>(`SELECT u.* FROM progress_updates u JOIN ${publishing.readProjection('effectiveEdition')} a ON a.version_id = u.version_id
+    const { rows } = await db.query<UpdateRow>(`SELECT u.* FROM progress_updates u
       LEFT JOIN progress_updates previous ON previous.id = $3 AND previous.document_id = ANY($1::text[])
-      WHERE u.document_id = ANY($1::text[]) AND ($2::text IS NULL OR u.version_id = $2) AND a.effective_at <= $5
+      WHERE u.document_id = ANY($1::text[]) AND ($2::text IS NULL OR u.version_id = $2) AND u.version_id = ANY($5::text[])
       AND ($6::text IS NULL OR u.project_id = $6)
       AND (previous.id IS NULL OR (u.recorded_at, u.id COLLATE "C") < (previous.recorded_at, previous.id COLLATE "C"))
-      ORDER BY u.recorded_at DESC, u.id COLLATE "C" DESC LIMIT $4`, [visible, versionId ?? null, after, limit, at, projectId ?? null]);
+      ORDER BY u.recorded_at DESC, u.id COLLATE "C" DESC LIMIT $4`, [visible, versionId ?? null, after, limit, effective, projectId ?? null]);
     return Promise.all(rows.map(async (row) => projectUpdate(row, books.book(row.document_id), await filterEvidence(publishing, db, actor, row.evidence), books.exact(row.document_id, row.version_id))));
   });
 }
 
-export function recordProgressUpdate(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions' | 'projects' | 'sponsoredGrants'>, pool: Pool, actor: Principal, documentId: string, input: UpdateInput, key: string, at = new Date(), channel?: OperationChannel) {
+export function recordProgressUpdate(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'versions' | 'projects' | 'sponsoredGrants'>, pool: Pool, actor: Principal, documentId: string, input: UpdateInput, key: string, at = new Date(), channel?: OperationChannel) {
   const title = input.title.trim(), note = input.note.trim();
   if (!title || !note) throw invalid('Enter a title and note for the update.');
   let book: Book;

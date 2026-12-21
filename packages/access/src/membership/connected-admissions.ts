@@ -30,7 +30,7 @@ async function activeConnection(db: PoolClient, workspace: string, chamberId: st
   return { chamber, admission };
 }
 
-export function saveAdmissionHolder(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection'>, pool: Pool, actor: Principal, chamberId: string, externalHolderId: string,
+export function saveAdmissionHolder(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'identities'>, pool: Pool, actor: Principal, chamberId: string, externalHolderId: string,
   input: HolderInput, key: string, connections: AdmissionConnection[]) {
   const evidenceRef = requireReason(input.evidenceRef);
   return commitIntent<MappedHolder>(publishing, pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'saveChamberAdmissionHolder',
@@ -45,11 +45,11 @@ export function saveAdmissionHolder(publishing: Pick<PublishingDataAccess, 'comm
     async execute(db) {
       const { admission } = await activeConnection(db, actor.workspaceId, chamberId, connections);
       const isPerson = input.holderKind === 'individual';
-      const { rowCount } = await db.query(isPerson
-        ? `SELECT 1 FROM ${publishing.readProjection('participantDirectory')} p JOIN ${publishing.readProjection('linkedIdentity')} i ON i.participant_id=p.id
-            WHERE p.workspace_id=$1 AND p.id=$2 AND i.revoked_at IS NULL`
-        : 'SELECT 1 FROM membership_organizations WHERE workspace_id=$1 AND id=$2', [actor.workspaceId, input.holderId]);
-      if (!rowCount) throw unavailableRecord();
+      const verified = isPerson
+        ? await publishing.identities.participantWithIdentity(db, actor.workspaceId, input.holderId)
+        : Boolean((await db.query('SELECT 1 FROM membership_organizations WHERE workspace_id=$1 AND id=$2',
+          [actor.workspaceId, input.holderId])).rowCount);
+      if (!verified) throw unavailableRecord();
       const values = [actor.workspaceId, chamberId, admission.connectionId, externalHolderId] as const;
       const { rows: [existing] } = await db.query<{ holder_kind: Holder['holderKind']; holder_id: string; external_holder_id: string; verified_at: Date }>(
         `SELECT holder_kind, holder_id, external_holder_id, verified_at FROM chamber_admission_holders

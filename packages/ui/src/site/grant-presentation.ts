@@ -1,7 +1,8 @@
 import type { SharedPageContext } from '@fractalsynapse/treeseed/web/shared-pages';
 import { expandPath } from '@fractalsynapse/treeseed/web/paths';
-import type { listAgentGrants } from '../../../access/src/agent-grants.ts';
-import type { authorityDelegationOptions, authorityGrants } from '../../../access/src/authority.ts';
+import type { sponsoredGrantWorkflow } from '@fractalsynapse/treeseed/identity/sponsored-grant-workflow';
+import type { capabilityGrantWorkflow } from '@fractalsynapse/treeseed/workspace/capability-grant-workflow';
+import type { authorityDelegationOptions } from '../../../access/src/authority.ts';
 import { csrfForRequest } from '../../../access/src/browser-sessions.ts';
 import type { LibraryPage } from '../../../knowledge/src/library.ts';
 import type { TeamPage } from '../../../workspace/src/teams.ts';
@@ -44,7 +45,7 @@ export const cooperativeAuthority: SharedPageContext['authority'] = {
   },
   async list(request, query) {
     const response = await fetchOperation(request, 'listAuthorityGrants', {}, query);
-    return response.ok ? response.json() as ReturnType<ReturnType<typeof authorityGrants>["list"]> : undefined;
+    return response.ok ? response.json() as ReturnType<ReturnType<typeof capabilityGrantWorkflow>["list"]> : undefined;
   },
   async choices(request, teamId) {
     const response = await fetchOperation(request, 'getAuthorityDelegationOptions', {}, teamId ? new URLSearchParams({ teamId }) : undefined);
@@ -69,7 +70,7 @@ export function cooperativeAgents(mcpEndpoint: string): SharedPageContext['agent
     async list(request, cursor) {
       const response = await fetchOperation(request, 'listAgentGrants', {}, cursor ? new URLSearchParams({ cursor }) : undefined);
       if (!response.ok) return;
-      type List = Awaited<ReturnType<typeof listAgentGrants>>;
+      type List = Awaited<ReturnType<ReturnType<typeof sponsoredGrantWorkflow>['list']>>;
       type Grant = List['items'][number] & { retainedProposalReviews?: { candidateNumber: number; title: string; path: string }[] };
       const { items, nextCursor } = await response.json() as Omit<List, 'items'> & { items: Grant[] };
       return { nextCursor, items: items.map(grant => ({

@@ -38,7 +38,7 @@ export async function projectReadScope(publishing: Pick<PublishingDataAccess, 'v
 
 export type ProjectScope = Awaited<ReturnType<typeof projectReadScope>>;
 
-export async function projectContributions(publishing: Pick<PublishingDataAccess, 'readProjection'>, db: Executor,
+export async function projectContributions(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor,
   scope: ProjectScope, at: Date, filter: ProjectFilter, projects: ProjectRow[]): Promise<ReadRow[]> {
   if (!projects.length) return [];
   const { rows } = await db.query<Pick<ReadRow, 'id' | 'link' | 'link_added_at' | 'last_report_at' | 'can_report'>>(`
@@ -52,8 +52,8 @@ export async function projectContributions(publishing: Pick<PublishingDataAccess
     LEFT JOIN LATERAL (
       SELECT max(up.recorded_at) AS last_report_at,
         coalesce(bool_or(up.document_id = $4), false) AS matches_strategy
-      FROM progress_updates up JOIN ${publishing.readProjection('effectiveEdition')} ad ON ad.version_id = up.version_id
-      WHERE up.project_id = p.id AND up.document_id = ANY($5::text[]) AND ad.effective_at <= $8
+      FROM progress_updates up
+      WHERE up.project_id = p.id AND up.document_id = ANY($5::text[]) AND up.version_id = ANY($8::text[])
     ) historical ON true
     WHERE ($3::boolean OR historical.last_report_at IS NOT NULL OR EXISTS (
         SELECT 1 FROM strategy_project_links visible_link
@@ -61,7 +61,7 @@ export async function projectContributions(publishing: Pick<PublishingDataAccess
       ))
       AND ($4::text IS NULL OR link.project_id IS NOT NULL OR ($7::boolean AND historical.matches_strategy))`,
   [projects.map(row => row.id), projects.map(row => row.state), scope.workspaceRead, filter.strategyId ?? null,
-    scope.readIds, scope.reportIds, filter.includeHistorical ?? false, at]);
+    scope.readIds, scope.reportIds, filter.includeHistorical ?? false, await publishing.versions.effectiveVersionIds(db, scope.readIds, at)]);
   const byId = new Map(projects.map(row => [row.id, row]));
   return rows.map(row => ({ ...byId.get(row.id)!, ...row }));
 }
@@ -80,7 +80,7 @@ export type Project = ReturnType<typeof projectView>;
 export type ProjectPage = { items: { project: Project; link?: StrategyProjectLink }[]; nextCursor: string | null;
   canCreate: boolean; canManageStrategyLinks?: boolean };
 
-export async function requireReadableProject(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions' | 'projects'>, db: Executor, actor: Principal, id: string, at: Date,
+export async function requireReadableProject(publishing: Pick<PublishingDataAccess, 'versions' | 'projects'>, db: Executor, actor: Principal, id: string, at: Date,
   scope?: ProjectScope, detail = false) {
   const projects = await publishing.projects.rows(db, actor.workspaceId, { id, state: 'all', detail });
   const [result] = await projectContributions(publishing, db, scope ?? await projectReadScope(publishing, db, actor, at), at, {}, projects);
