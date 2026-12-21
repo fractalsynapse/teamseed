@@ -19,7 +19,8 @@ node_modules/
 dist/
 .teamseed/
 .treeseed/
-/config/keycloak/themes/teamseed/login/resources/js/
 test-results/
 playwright-report/
 *.lock.yml.writer.sqlite*
+
+.treeseed-deploy/

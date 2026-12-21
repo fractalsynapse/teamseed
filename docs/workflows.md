@@ -1,6 +1,6 @@
 # TeamSeed workflow inventory
 
-This guide describes the cooperative profile in [TeamSeed 0.1.3](https://github.com/fractalsynapse/teamseed/releases/tag/0.1.3), which uses TreeSeed `0.1.0-beta.19`. TeamSeed records who has authority, how members deliberate and vote, which text is in force, what can be made public, and what evidence informs the next decision. The [design index](design-index.md) maps these workflows to pages and mockups. The locked [sitemap](sitemap.yaml), [OpenAPI](openapi.yaml), and [MCP catalog](mcp.yaml) define the approved interfaces.
+This guide describes the cooperative profile. TeamSeed records who has authority, how members deliberate and vote, which text is in force, what can be made public, and what evidence informs the next decision. The [design index](design-index.md) maps these workflows to pages and mockups. The locked [sitemap](sitemap.yaml), [OpenAPI](openapi.yaml), and [MCP catalog](mcp.yaml) define the approved interfaces.
 
 1. [Discover Teamseed and get access](#1-discover-teamseed-and-get-access)
 2. [Find, read, and cite official knowledge](#2-find-read-and-cite-official-knowledge)
@@ -17,7 +17,7 @@ This guide describes the cooperative profile in [TeamSeed 0.1.3](https://github.
 
 ## Where the split lies
 
-TreeSeed’s `trsd` builds and launches TeamSeed and integrates its Cordis plugins. The `cooperative` profile inherits the TreeSeed `publication` bundle, disables the standalone site and standalone transfer, account, branding, search, and notice plugins, and supplies cooperative bindings for those workflows. TreeSeed retains the runtime, gateways, shared edition and release services, and the shared UI and storage used by the bindings. TeamSeed owns its product catalog, page composition, cooperative records, and decision rules. [Cooperative profile](../profiles/cooperative/cordis.yml) · [Route ownership audit](page-ownership-audit.md) · [Remaining extraction audit](https://github.com/fractalsynapse/treeseed/blob/main/docs/extension-ownership-audit.md) · [Standalone TreeSeed workflows](https://github.com/fractalsynapse/treeseed/blob/main/docs/workflows.md) · [Mockup ownership](mockups/README.md#which-application-owns-the-artwork)
+TreeSeed’s `trsd` builds and launches TeamSeed and integrates its Cordis plugins. The `cooperative` profile inherits the TreeSeed `publication` bundle and supplies targeted cooperative policies, presentation, and operation bindings. TreeSeed owns the runtime, gateways, shared account and publishing workflows, and their UI and storage. TeamSeed owns its product catalog, page composition, cooperative records, and decision rules. [Cooperative profile](../profiles/cooperative/cordis.yml) · [Route ownership audit](page-ownership-audit.md) · [Cooperative plugin inventory](plugins.md) · [Standalone TreeSeed workflows](https://github.com/fractalsynapse/treeseed/blob/main/docs/workflows.md) · [Mockup ownership](mockups/README.md#which-application-owns-the-artwork)
 
 | Entry in TeamSeed | Implementation inherited from TreeSeed | Cooperative behavior supplied by TeamSeed |
 | --- | --- | --- |
@@ -169,7 +169,7 @@ The TeamSeed application serves the login, recovery, account, member portal, and
 
 ### Understand Fractal Synapse and choose a path
 
-From Home or a shared public record, explain what Fractal Synapse builds, its purpose, and how the cooperative directs the company. **Get involved** leads with Platfolio and offers paths to check membership or contact Fractal Synapse about a project or supplier relationship. **Done when** the visitor can understand the organization, open a record, or continue to the relevant contact or participation path in a single action from the selected content.
+Use the configured public site link from the Teamseed sign-in page. Follow a public citation back to the cooperative reader or choose the member sign-in link to continue in Teamseed. [Website workflows](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/workflows.md)
 
 ### Browse and share governance documents
 
@@ -179,7 +179,7 @@ If a public address is missing, hidden, or withdrawn, use the unavailable page t
 
 ### Contact Fractal Synapse
 
-Open **Contact Fractal Synapse** on Get involved. A visitor arriving from the supplier card or linked-account recovery lands on the form with the appropriate topic selected. Enter a name, reply email, and message, then choose **Send message**. Fix validation errors beside the affected field. If the response is interrupted, retry the same submission with the entries preserved. Show confirmation when intake has recorded the inquiry. **Done when** the visitor can verify receipt and staff receive the inquiry through the appropriate channel. [General contact mockups](mockups/README.md#general-contact)
+From linked-account recovery, use the configured contact link to reach the site with the account access topic selected. [Website contact workflow](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/workflows.md)
 
 ### Reuse a signed-in session or continue with Platfolio
 
@@ -189,7 +189,7 @@ To end the session, choose **Sign out** from the workspace. To resume a saved pr
 
 ### Start an investor conversation
 
-A visitor follows **Learn about investor membership** from Membership. The mini prospectus downloads immediately. On mobile, **Jump to inquiry** reaches the form directly. To request a conversation, enter a name and reply email, optionally add a message, and choose **Send inquiry**. Keep entries after a recoverable error. **Done when** the visitor has the brief or sees confirmation that their inquiry was received. Staff follow up by email. Any invitation and admission follow the authorized membership workflow. [Investor inquiry mockups](mockups/README.md#investor-inquiries)
+From Account Membership, follow the configured investor information link. The cooperative invitation and admission workflow starts when an authorized operator issues an invitation. [Investor admission](#invite-an-investor-and-record-the-membership-outcome)
 
 ### Check a Platfolio membership
 

@@ -35,7 +35,7 @@ test('first-run setup starts without example governance records or members', {
   skip: !auditProject || process.env.TEAMSEED_AUDIT_FIXTURE === 'fractalsynapse',
 }, async () => {
   assert.equal(sql("SELECT state FROM installation_founding;"), 'unclaimed');
-  const tables = ['local_fixture_manifests', 'documents', 'document_editions', 'workspace_chambers',
+  const tables = ['documents', 'document_editions', 'workspace_chambers',
     'cooperative_voting_policies', 'imported_public_editions', 'workspace_participants', 'memberships', 'proposals',
     'ballots', 'governance_decisions', 'progress_projects'];
   const populated = sql(tables.map(table => `SELECT '${table}' WHERE EXISTS (SELECT 1 FROM ${table})`).join(' UNION ALL '));

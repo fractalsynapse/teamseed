@@ -45,7 +45,7 @@ test('a provisioned neutral operator resumes settings after bundled SSO', { skip
     assert.equal(providerIcon.status(), 200);
     const suppliedLogo = await readFile(new URL('../../packages/ui/src/assets/teamseed-logo.png', import.meta.url));
     assert.deepEqual(await providerLogo.body(), suppliedLogo);
-    assert.deepEqual(await providerIcon.body(), await readFile(new URL('../../config/keycloak/themes/teamseed/login/resources/img/favicon.ico', import.meta.url)));
+    assert.deepEqual(await providerIcon.body(), await readFile(new URL('../../profiles/cooperative/deployment/theme/login/resources/img/favicon.ico', import.meta.url)));
     await completeNeutralSignIn(page, operator);
     await expect(page).toHaveURL(new URL('/work/admin/organization', origin).href);
     const favicon = page.locator('head link[rel="icon"][type="image/png"]');

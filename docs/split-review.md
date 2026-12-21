@@ -90,25 +90,11 @@ The seven generic Keycloak states reuse the approved provider form patterns at 1
 | --- | --- |
 | Custom chambers and admission | Chamber directory, create and rename, blocked and archived states, authority-scoped navigation, invitations and organization admission, pending decision, policy editor and sandbox, scheduled and open ballots, private receipts, decisions, moderation and audit with historical labels. |
 | Founding setup | Welcome, verified claim, profile and chambers, ratification evidence, review, completion, interrupted return, unavailable and concurrent claim. [Phase 3 packet](split-phase-3-review.md) |
-| Website and integration | Existing home and corporate states with the new portal destination, public library and records, exact and withdrawn links, unavailable and retry states, filtered and complete export, prospectus and inquiry outcomes. Teamseed publication uses the same citable visitor view. [Teamseed handoffs](#phase-4-website-handoffs) |
+| Website and integration | Portal handoffs, exact and withdrawn editions, export, and retry when the upstream reader is unavailable. Teamseed publication uses the same citable visitor view. [Teamseed handoffs](#external-reader-handoffs) |
 
-## Phase 4 website handoffs
+## External reader handoffs
 
-The Fractal Synapse website owns the public corporate pages, contact form, and prospectus. In the Fractal Synapse compatibility profile with the external reader selected, Teamseed can use the already configured canonical `publicRecordOrigin` for the following fixed public links. The existing actor conditions, labels, and layouts carry forward. [Workspace profile design](design.md#phase-1-organization-profile-design-proposal) · [Service workflow](workflows.md#open-the-fractal-synapse-website-from-teamseed) · [Website review in the sibling checkout](../../fractalsynapse-website/docs/website-split-review.md)
-
-| Teamseed page and role | Approved reference and interaction |
-| --- | --- |
-| [Sign in](design-index.md#sign-in) · anonymous Fractal Synapse visitor | Use the existing desktop and mobile sign-in references and provider states. Verify that **Public site** and the wordmark open the corporate homepage. Check that bundled and Platfolio sign-in still resume the exact local Teamseed path. |
-| [Recover sign-in](design-index.md#account-recovery) · anonymous visitor selecting linked-account help | Use the existing recovery references. Verify the wordmark’s corporate origin and that **Contact Fractal Synapse** opens `/get-involved?topic=account_access#contact` with the field selected. **Back to sign in** and password recovery stay on Teamseed. |
-| [Account Membership](design-index.md#membership-request) · signed-in participant offered the investor information link | Use the existing wide and compact membership references for each applicable authorized state. Verify that **Learn about investor membership** opens `/cooperative/membership/investors` on the website and that invitations and exact admission outcomes stay on Teamseed. |
-
-Use the built-in Fractal profile as a control for the previous link destinations and the approved Riverbend profile as a control for the generic library and provider links. Verify cross-origin destinations through browser assertions and the existing art through the visual gate. The planned link changes require no new Teamseed screenshots. The website has separate proposed failure artwork.
-
-The [exact Teamseed patch](https://github.com/fractalsynapse/teamseed/blob/d4851136262158493afbd28531ffed755308b414/docs/website-handoffs-contract.patch) targets the verified Phase 3 lock at `0.20.0-draft`. Its SHA-256 is `23f776794e563411f935cc241754880c1b65bb889d76528006a15173a871b771`. Three sitemap records gain handoff notes. The public workspace API describes how those fixed browser links use the existing origin. MCP documents the website boundary and retains all bindings.
-
-The maintainer approved both Phase 4 review packets, the six website recovery references, both exact patches, and both exact candidate revisions on December 8, 2026. Teamseed candidate `d9cc0b26cb2f40420200379d44f46fc5e6035da7` changes only the three contracts. The contract loader validated 57 routes, 131 HTTP operations, 27 MCP tools, and five resource templates. Replaying the approved patch reproduced all three committed files byte for byte. Lock commit `620ca81b9065e732bcc16ea6bd9bce43dd220763` passed verification. [Current contract lock](contract-lock.json) · [Website candidate](../../fractalsynapse-website/docs/website-split-review.md#exact-replacement-and-approval)
-
-The upgrade audit in `teamseed-audit-2003720` switched to the external reader and verified the configured website destinations for **Public site**, the sign-in wordmark, linked-account help, and the account’s investor information link. Back to sign in and investor invitations stayed on Teamseed. The test also verified the preserved public records and original saved pack. [Handoff acceptance](../tests/acceptance/profile-upgrade.test.ts)
+Teamseed supplies its public record APIs and configured reader links. The website owns its corporate pages, intake, and visual acceptance. Verify current publication, XML delivery, and the link back to the member portal through the disposable companion audit. [Teamseed audit](local-development.md#run-a-single-stack-audit) · [Website design](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/design-index.md)
 
 ### External reader preflight
 
@@ -120,23 +106,15 @@ The separate `export-recovery` audit in `teamseed-audit-1880555` passed all four
 
 ### Released build rollback
 
-The `phase-1-rollback` audit in `teamseed-audit-1864262` passed with the external reader preflight enabled. With the app and Keycloak stopped, the runner captured both PostgreSQL databases and the export volume from the released `c30e6c7` build. It upgraded the source volumes, verified the new migration ledger, then brought the source project down before restoring the snapshot into fresh volumes under the released image. The restored migration ledger matched the original. Bundled and Platfolio sign-in, exact public editions, the original export receipt and bytes over HTTP and MCP, and the original idempotent export retry all passed. The runner removed both disposable projects and the baseline image. This verifies recovery from a pre-cutover snapshot. Reconciliation of any writes after cutover remains part of Phase 6. [Rollback acceptance case](../tests/acceptance/profile-upgrade.test.ts) · [Inquiry cutover](../../fractalsynapse-website/docs/inquiry-cutover.md#rollback-boundary)
 
 The extended audit in `teamseed-audit-1918460` also preserved a finalized Supplier onboarding ballot. The released app created the ballot and the test set its binding mode in the disposable fixture. A signed-in Platfolio representative cast a vote and the operator finalized the ballot with a no-quorum outcome. After upgrading and after restoring the released build, the same member links opened the ballot, decision, exact candidate, pinned policy, and private receipt. The record IDs, candidate text, policy rules, aggregate counts, decision, and receipt matched. The upgrade added the approved decision title and frozen supplier chamber details. The operator received 404 on the private receipt throughout. The runner removed both disposable projects and the baseline image. [Governance history acceptance](../tests/acceptance/released-governance.ts)
 
-## Phase 5 release acceptance
-
-`npm run audit -- phase-5-website-upgrade` passed in `teamseed-audit-2191223`. The combined project ran the released `c30e6c7` Teamseed image and the current website. It created a finalized Supplier onboarding ballot and a saved private knowledge pack on the released app, then upgraded the same Teamseed volumes. Both identities, the exact ballot, policy, decision, private receipt, and original HTTP and MCP pack remained available. After changing to the external reader, the website reopened and copied all four original purpose and objective citations, served their canonical links in a public pack, and delivered its own new supplier inquiry. [Upgrade case](../tests/acceptance/profile-upgrade.test.ts) · [Website checks](../tests/acceptance/website-upgrade.ts)
+## Fresh cooperative acceptance
 
 The fresh weighted run in `teamseed-audit-2218998` passed the founding, first decision and exact HTTP and MCP export, and both administrator and governance-decision admission paths. It also published the first bylaws through the built-in reader, downloaded a public pack with the exact citation, verified the frozen receipt after a chamber rename, and admitted an organization whose representative received a separate verified grant. All 38 founding, native Keycloak, and ballot preparation references matched exactly. [Founding cases](../tests/acceptance/founding-governance.mts) · [Founding captures](../.teamseed/visual/teamseed-audit-2218998/founding/founding-setup/report.json)
 
 The fresh chamber-consent run in `teamseed-audit-2230650` verified the consent decision and its pinned policy, a separate quorum failure, the original ratified bylaws in the exact export and public reader, the frozen receipt after a rename, and independent organization representation. [Founding cases](../tests/acceptance/founding-governance.mts)
 
-All 39 Teamseed package integration cases passed in `teamseed-audit-2248526`. The test runner now runs integration test files serially to stay within the local container memory limit. The initial parallel test process exited 137. The website’s three public-client unit cases, durable inquiry package integration, and four browser inquiry cases also passed. [Website evidence](../../fractalsynapse-website/docs/website-split-review.md#local-implementation)
-
-The final combined portal run in `teamseed-audit-2259121` verified the live website and its external handoffs again. All five Sign in and three Recover sign-in references matched exactly on Teamseed with the external Fractal Synapse reader selected. [Portal visual report](../.teamseed/visual/teamseed-audit-2259121-KPZuEK/report.md)
-
-The Phase 6 locks and implementation separate corporate intake and the governance portal. The release tracks cover preserved member bookmarks, canonical citations, inquiry transfer and rollback, and fresh cooperative setup. [Cutover evidence and local release pair](split-phase-6-review.md#local-release-pair)
 
 ## Acceptance for the first implementation slice
 

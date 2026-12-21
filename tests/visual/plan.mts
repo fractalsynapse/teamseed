@@ -5,7 +5,6 @@ const isolated = (command: string[]) => ['node', 'tests/visual/isolated-browser.
 
 export const plan: Record<string, string[][]> = {
   home: [scenario('installation-entry')],
-  'corporate-home': [scenario('home')],
   'public-record': [
     scenario('library-catalog-fixture', 'seed'),
     scenario('library-catalog'),

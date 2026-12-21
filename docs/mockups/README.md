@@ -8,42 +8,7 @@
 | --- | --- |
 | **TeamSeed** | This directory holds the cooperative profile's artwork for founding, membership, chambers, proposals, voting, decisions, progress, and cooperative publication and recovery. It includes full-page renders of shared controls in their cooperative settings, such as account linking, scoped search, citations, and export receipts. [TeamSeed design index](../design-index.md#page-catalog) |
 | **TreeSeed** | The standalone publication profile keeps its own desktop and mobile references for groups, books and editions, collection releases, account, and XML transfer and recovery. [TreeSeed mockup catalog](https://github.com/fractalsynapse/treeseed/blob/main/docs/mockups/README.md) |
-| **Fractal Synapse website** | The website owns the live corporate pages and the external reader when enabled. The original combined-release artwork in this directory is historical and supports the split review and its fixtures. [Website design index](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/design-index.md#public-site-and-sign-in) · [TeamSeed split review](../design-index.md#repository-split-review) |
-
-## Round 20 · Public inquiries
-
-**Historical corporate design.** General contact uses the [Get involved page](get-involved/index.png). Investor contact uses the [approved investor copy](cooperative/membership/investors/copy.md) and keeps the [mini prospectus](cooperative/membership/investors/mini-prospectus.pdf) available before any form is filled out. Both forms can be used while signed out.
-
-### General contact
-
-The supplier card opens the form with **Supplier inquiry** selected. The [linked-account recovery page](sign-in/recovery/linked-accounts.png) opens it with **Account access** selected. The topic routes the message to a designated recipient. The form records a contact message. Customers and suppliers qualify for membership through Platfolio activity.
-
-| View | Mockups | What to review |
-| --- | --- | --- |
-| Project question | [Desktop](get-involved/project-inquiry.png) · [Mobile](get-involved/project-inquiry-mobile.png) | Choose a topic, enter a reply email, and describe the project question. |
-| Supplier contact entry | [Desktop](get-involved/supplier-inquiry.png) · [Mobile](get-involved/supplier-inquiry-mobile.png) | The supplier card opens the contact form with its topic already selected. |
-| Account access entry | [Desktop](get-involved/account-access-inquiry.png) · [Mobile](get-involved/account-access-inquiry-mobile.png) | The linked-account recovery link opens the contact form with account access selected. |
-| Submitting | [Desktop](get-involved/message-sending.png) · [Mobile](get-involved/message-sending-mobile.png) | See that the message is being sent and prevent accidental repeat submissions. |
-| Invalid email | [Desktop](get-involved/message-check-email.png) · [Mobile](get-involved/message-check-email-mobile.png) | Correct the address in place. The selected topic and message are still visible. |
-| Missing message | [Desktop](get-involved/message-needed.png) · [Mobile](get-involved/message-needed-mobile.png) | See which field needs an answer before submitting. |
-| Receipt uncertain | [Desktop](get-involved/message-retry.png) · [Mobile](get-involved/message-retry-mobile.png) | Retry the same submission with the entered values preserved. |
-| Wait before retrying | [Desktop](get-involved/message-rate-limited.png) · [Mobile](get-involved/message-rate-limited-mobile.png) | Keep entries available while the submission service asks the visitor to wait. |
-| Message accepted | [Desktop](get-involved/message-received.png) · [Mobile](get-involved/message-received-mobile.png) | See confirmation inline and know that replies go to the email address supplied. |
-
-### Investor inquiries
-
-The investor page keeps the prospectus download near the introduction. On mobile, **Jump to inquiry** moves directly to the approved form. Visitors can submit just their name and reply email. Staff follow up separately from the authorized invitation and admission process. [Investor membership lifecycle](#investor-invitation-and-admission)
-
-| View | Mockups | What to review |
-| --- | --- | --- |
-| Investor inquiry ready | [Desktop](cooperative/membership/investors/inquiry-ready.png) · [Mobile](cooperative/membership/investors/inquiry-ready-mobile.png) | Name and email are enough. The message is optional and the prospectus is separately available. |
-| Submitting | [Desktop](cooperative/membership/investors/inquiry-sending.png) · [Mobile](cooperative/membership/investors/inquiry-sending-mobile.png) | See that the inquiry is being sent before the page can confirm receipt. |
-| Invalid email | [Desktop](cooperative/membership/investors/inquiry-check-email.png) · [Mobile](cooperative/membership/investors/inquiry-check-email-mobile.png) | Correct the reply address beside its label. |
-| Receipt uncertain | [Desktop](cooperative/membership/investors/inquiry-retry.png) · [Mobile](cooperative/membership/investors/inquiry-retry-mobile.png) | Resume the same submission from the investor page. |
-| Wait before retrying | [Desktop](cooperative/membership/investors/inquiry-rate-limited.png) · [Mobile](cooperative/membership/investors/inquiry-rate-limited-mobile.png) | Keep name, email, and any note in the form while waiting. |
-| Inquiry accepted | [Desktop](cooperative/membership/investors/inquiry-received.png) · [Mobile](cooperative/membership/investors/inquiry-received-mobile.png) | Confirm the inquiry and explain how Fractal Synapse will follow up. |
-
-The companion website owns the current public inquiry flow. [Get involved design](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/design-index.md#get-involved)
+| **Fractal Synapse website** | The website owns the live corporate pages and the external reader when enabled. [Website design index](https://github.com/fractalsynapse/fractalsynapse-website/blob/main/docs/design-index.md#public-site-and-sign-in) · [TeamSeed split review](../design-index.md#repository-split-review) |
 
 ## Round 19 · Publication and export
 
@@ -77,7 +42,6 @@ Only an authorized publisher can withdraw a named public edition. In this exampl
 | Manage publication records | [Desktop](work/admin/publications/edition-management.png) · [Mobile](work/admin/publications/edition-management-mobile.png) | Identify the exact current publication and open its withdrawal review. |
 | Confirm withdrawal | [Desktop](work/admin/publications/withdraw-edition.png) · [Mobile](work/admin/publications/withdraw-edition-mobile.png) | Read the scope and required reason, and distinguish the affected public links from the official strategy. |
 | Withdrawal recorded | [Desktop](work/admin/publications/edition-withdrawn.png) · [Mobile](work/admin/publications/edition-withdrawn-mobile.png) | See the withdrawn public edition and follow the internal version still in force. |
-| Unavailable public link | [Desktop](404/index.png) · [Mobile](404/mobile.png) | The withdrawn edition’s exact link and the current book address use the generic 404. |
 | Earlier permalink after withdrawal | [Desktop](record/supplier-onboarding/versions/ver_supplier_onboarding_3/earlier-link-after-withdrawal.png) · [Mobile](record/supplier-onboarding/versions/ver_supplier_onboarding_3/earlier-link-after-withdrawal-mobile.png) | An independently authorized earlier edition can still be cited by its exact URL. |
 | Decision after document withdrawal | [Desktop](record/supplier-onboarding-v4-decision/decision-after-withdrawal.png) · [Mobile](record/supplier-onboarding-v4-decision/decision-after-withdrawal-mobile.png) | Read the separately authorized decision after its link to the withdrawn public edition is removed. |
 
@@ -336,7 +300,6 @@ The existing goal reader shows its success criterion and links to its reports. O
 | Workspace header | [Desktop](work/index.png) · [Mobile](work/mobile.png) | **Export** is a primary button across the signed-in workspace for readers with export access. It opens with all approved documents selected. Home shows governance and drafts. |
 | All approved knowledge | [Desktop](work/knowledge/export.png) · [Mobile](work/knowledge/export-mobile.png) | Preview all 63 approved editions in the sample scope. See the snapshot time and exact sources, then download one complete Markdown file. |
 | A single strategy | [Strategy reader](work/knowledge/doc_supplier_onboarding/versions/ver_supplier_onboarding_4/index.png) · [Desktop export](work/knowledge/export-supplier-onboarding.png) · [Mobile export](work/knowledge/export-supplier-onboarding-mobile.png) | **Export this strategy** opens the same preview scoped to the approved v4. The file carries the effective date, versioned target, and exact citation. |
-| Public explanation | [Homepage](index.png) · [Cooperative](cooperative/index.png) · [What we do](what-we-do/index.png) | Explain how approved strategies become shared knowledge and how results inform future decisions. |
 
 The proposed API and MCP command use the same cutoff, scope rules, and artifact as the header. [Workspace export contract](../mcp.yaml#L61)
 
@@ -487,22 +450,7 @@ Argument upvotes, comments, replies, revisions, and passage anchors are proposal
 
 ## Public fallback
 
-| Response | Mockups | What to review |
-| --- | --- | --- |
-| 404 | [Desktop](404/index.png) · [Mobile](404/mobile.png) | A shared page for unknown URLs and hidden records. The recovery links lead to the homepage or governance library. |
-
-## Round 3 · Cooperative, membership, and participation
-
-| URL | Mockups | What to review |
-| --- | --- | --- |
-| `/cooperative` | [Desktop](cooperative/index.png) · [Mobile](cooperative/mobile.png) | Follow a stakeholder group to its membership details. Review the founding story and timeline between the diagrams, then follow the steps from a proposal to a published decision. Timeline entries after the 2023 founding are illustrative. |
-| `/cooperative/membership` | [Desktop](cooperative/membership/index.png) · [Mobile](cooperative/membership/mobile.png) | See how Platfolio activity determines customer and supplier membership. Find the quiet investor link in the investor card. |
-| `/cooperative/membership/investors` · proposed | [Desktop](cooperative/membership/investors/index.png) · [Mobile](cooperative/membership/investors/mobile.png) · [Mini prospectus (PDF)](cooperative/membership/investors/mini-prospectus.pdf) | Read the marketplace and hosting case, download the two-page prospectus, or start a conversation. |
-| `/get-involved` | [Desktop](get-involved/index.png) · [Mobile](get-involved/mobile.png) | Start with Platfolio and the open application ecosystem, check membership, or ask a general project or supplier question. |
-
-**Review the paths.** From [Home](index.png), open **Cooperative** and select **Suppliers** in the diagram. **Check supplier membership** opens the protected Membership page and resumes there if sign-in is needed. **Visit Platfolio** opens the [live product](https://platfolio.dev/). **Learn about investor membership** opens the prospectus and inquiry page. Review the proposed routing, inquiry handling, account navigation, and membership data against the locked contracts before implementation.
-
-**Investor copy approved · December 4, 2026.** The investor page mockups and two-page mini prospectus use the [approved wording](cooperative/membership/investors/copy.md). The route and inquiry workflow remain proposals for contract review.
+Teamseed uses its cooperative masthead for hidden editions and unavailable paths. The design index links the approved references for both reader modes. [Portal fallback](../design-index.md#public-fallback)
 
 ## Round 2 · Projects, purpose, and governance library
 
@@ -510,8 +458,6 @@ The sample publications illustrate document titles, dates, and edition links. Th
 
 | URL | Mockups | What to review |
 | --- | --- | --- |
-| `/what-we-do` | [Desktop](what-we-do/index.png) · [Mobile](what-we-do/mobile.png) | Visit the live Platfolio site or open a project’s GitHub repository. Follow the projects to Purpose or browse published governance documents. |
-| `/purpose` | [Desktop](purpose/index.png) · [Mobile](purpose/mobile.png) | Read why Fractal Synapse exists and open the source document for any of its three public benefit objectives. |
 | `/record` | [Desktop library](record/index.png) · [Mobile library](record/mobile.png) | Browse Bylaws, Purpose and objectives, Goals, and Strategies. Eight sample goals and twelve sample strategies show how the cards work at scale. |
 | `/record` · Filtered strategies | [Desktop](record/filtered-strategies.png) · [Mobile](record/filtered-strategies-mobile.png) | Filter by objective and goal to see the two sample strategies for self-hosted deployments. Open a strategy from its title or jump to its goal from the card footer. |
 | `/record` · Export knowledge | [Desktop](../knowledge-xml-mockups/public-shelves-desktop.png) · [Mobile](../knowledge-xml-mockups/public-shelves-mobile.png) | Choose the shelves for the current public XML snapshot. |
@@ -521,11 +467,11 @@ The sample publications illustrate document titles, dates, and edition links. Th
 | `/record/guided-self-hosted-deployment` | [Desktop](record/guided-self-hosted-deployment/index.png) · [Mobile](record/guided-self-hosted-deployment/mobile.png) | See the strategy’s measurable outcome and how it is calculated. Follow it back to the goal. |
 | `/record/individual-ownership/versions/ver_individual_ownership_1` | [Desktop](record/individual-ownership/versions/ver_individual_ownership_1/index.png) · [Mobile](record/individual-ownership/versions/ver_individual_ownership_1/mobile.png) | Read an earlier edition in the book reader, jump to a section, copy the edition citation, and find the current publication. |
 
-**Review the path.** From [Home](index.png), choose [Purpose](purpose/index.png) and **Read objective**, or find the same title in [Governance documents](record/index.png). Both lead to the [current individual ownership book](record/individual-ownership/published.png), with a [mobile view](record/individual-ownership/published-mobile.png). **Read edition 1** opens the exact edition. The export screen previews the contents and scope of a proposed download.
+**Review the path.** Find the title in [Governance documents](record/index.png) and open the [current individual ownership book](record/individual-ownership/published.png), with a [mobile view](record/individual-ownership/published-mobile.png). **Read edition 1** opens the exact edition. The export screen previews the contents and scope of a proposed download.
 
 The [individual ownership book](record/individual-ownership/published.png) shows its parent purpose and supporting goals. The [self-hosted deployments goal](record/pilot-self-hosted-deployments/index.png) shows its parent objective and supporting strategies. Success criteria and measures live in the reader. The additional card titles test the grid and filters. The review path uses the linked individual ownership, self-hosted deployments, and guided deployment readers.
 
-## Round 1 · Public home and anonymous authentication
+## Round 1 · Public readers and anonymous authentication
 
 This set uses the Teamseed paper-and-pine palette, Space Grotesk for headlines, and Geist for body and interface text. Folder names mirror URL paths. Use `index.png` for the primary view and a descriptive filename for a state or narrower layout.
 
@@ -533,7 +479,6 @@ This set uses the Teamseed paper-and-pine palette, Space Grotesk for headlines, 
 
 | URL | Mockups | What to review |
 | --- | --- | --- |
-| `/` | [Desktop](index.png) · [Mobile](mobile.png) · [Desktop governance diagram](home-governance.png) · [Mobile governance diagram](home-governance-mobile.png) | Discover Platfolio and the three public benefit objectives. The updated governance diagram shows Goals between Bylaws and Strategies. Browse **Governance documents** or choose **Get involved**. |
 | `/record/individual-ownership` | [Desktop](record/individual-ownership/published.png) · [Mobile](record/individual-ownership/published-mobile.png) | Read the objective on decentralization and individual ownership. |
 | `/record/environment-and-communities` | [Desktop](record/environment-and-communities/index.png) | Read the objective on computing that benefits the environment and communities. |
 | `/record/accessible-ai` | [Desktop](record/accessible-ai/index.png) | Read the objective on access to AI, freedom, and security. |
@@ -560,7 +505,7 @@ The workflow determines whether each conditional Keycloak screen appears. The up
 
 ### Approved mechanics
 
-- A signed-out visit to `/` shows the public home. A visit with an active session redirects to the dashboard at `/work`.
+- The installation entry sends a signed-out visitor to setup or sign-in. An active session opens the workspace at `/work`.
 - A sign-in started from a protected link resumes that destination after the session and access are verified. The normal sign-in entry continues to `/work` when there is no specific destination. A pending membership shows the account’s next step.
 - Use the known provider directly when recovery starts from its login screen. A first Platfolio sign-in can proceed directly when the provider supplies the required details. Linking an existing account requires proof of control.
 - After a successful identity handoff, Teamseed’s callback redirects to the intended task.

@@ -3,7 +3,7 @@ import { definePlugin } from '@fractalsynapse/treeseed/sdk';
 export default definePlugin({
   webComponents: {
     homeParticipation: '../work/CooperativeHomeParticipation.astro',
-    homeMembership: '../work/CooperativeHomeMembership.astro',
+    homeSecondaryPanel: '../work/CooperativeHomeMembership.astro',
     publicationPreviewBody: '../work/PublicationPreviewBody.astro',
     templateAdministration: '../knowledge-xml/CooperativeTemplateAdministration.astro',
     auditEvents: '../work/AuditEvents.astro',
@@ -14,7 +14,6 @@ export default definePlugin({
     noticeNavigation: '../work/NoticeNavigation.astro',
   },
   routes: [
-    {id: 'admin-identity-recovery', pattern: '/work/admin/identity/recoveries/[recoveryId]', entrypoint: './pages/work/admin/identity/recoveries/[recoveryId].astro'},
     {id: 'invitation', pattern: '/work/account/invitations/[invitationId]', entrypoint: './pages/work/account/invitations/[invitationId].astro'},
     {id: 'admin-member', pattern: '/work/admin/memberships/[membershipId]', entrypoint: './pages/work/admin/memberships/[membershipId].astro'},
     {id: 'admin-chamber', pattern: '/work/admin/chambers/[chamberId]', entrypoint: './pages/work/admin/chambers/[chamberId].astro'},

@@ -40,7 +40,7 @@ export async function pinBackupSnapshot(context: BrowserContext, snapshot: Retur
     import assert from 'node:assert/strict';
     import { readFile } from 'node:fs/promises';
     import { join } from 'node:path';
-    import { historicalFiles } from './packages/knowledge/src/xml/historical-files.ts';
+    import { historicalFiles } from '@fractalsynapse/treeseed/xml/archive-files';
     const [recipeJson, oldId, oldCutoff, nextId, nextCutoff] = process.argv.slice(1);
     const recipe = JSON.parse(recipeJson);
     const folder = process.env.TREESEED_EXPORT_DIRECTORY;

@@ -22,6 +22,7 @@ export const readCooperativeHome: SharedPageContext['home']['read'] = async requ
   const editorial = !limited && Boolean(home?.firstMembershipPath || activeMemberships.length && teams?.items.length);
   const drafts = home?.tasks.filter(({ kind }) => kind === 'draft').map(task => ({ ...task,
     caption: task.candidateNumber ? `Your draft · Version ${task.candidateNumber}` : 'Your draft' })) ?? [];
-  return { editorial, limited, drafts, hasMemberships: activeMemberships.length > 0, groups: teams?.items ?? [],
+  return { editorial, limited, drafts, hasSecondaryPanel: activeMemberships.length > 0,
+    mainClass: editorial ? "workspace-home people-home people-memberships" : undefined, groups: teams?.items ?? [],
     presentation: { account, limited, syncing, awaiting, home, activeMemberships } };
 };

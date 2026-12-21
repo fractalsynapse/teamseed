@@ -6,7 +6,7 @@ import { isChamberAdmissionReference, isFoundingPolicyReference, isRiverbendPoli
 import { openDatabaseSnapshots } from './database-snapshots.mts';
 import { commandsFor, fixtureParent, pagesFor } from './plan.mts';
 import { collected, evaluatePage, writeReport } from './report.mts';
-import { artifacts, visualEnvironment, websiteVisualOrigin } from './session.mts';
+import { artifacts, visualEnvironment } from './session.mts';
 
 const requested = process.argv.slice(2);
 const catalog = await readCatalog();
@@ -26,7 +26,6 @@ if (requested.includes('--inventory')) {
   if (requested.includes('admin-membership-subject')) {
     throw new Error('Run the Riverbend People gate with npm run audit -- founding node --test tests/acceptance/people-memberships.test.mts.');
   }
-  const website = websiteVisualOrigin();
   const { project } = visualEnvironment();
   const parent = resolve('.teamseed/visual');
   await mkdir(parent, { recursive: true });
@@ -35,7 +34,7 @@ if (requested.includes('--inventory')) {
   await mkdir(artifacts('logs/'), { recursive: true });
   const exceptions = JSON.parse(await readFile('tests/visual/exceptions.json', 'utf8'));
   const initializedCatalog = catalog.filter(({ id, websiteOwned }) =>
-    id !== 'admin-membership-subject' && id !== 'founding-setup' && id !== 'public-fallback' && (website || !websiteOwned))
+    id !== 'admin-membership-subject' && id !== 'founding-setup' && id !== 'public-fallback' && !websiteOwned)
     .filter(page => !page.screens.length || page.screens.some(screen => !isProjectReference(screen))).map(page => ({
       ...page, screens: page.screens.filter(screen => !isFoundingReference(screen) && !isChamberAdmissionReference(screen) &&
         !isFoundingHandoffReference(screen) && !isFoundingLongDraftReference(screen) && !isProjectReference(screen) && !isPeopleMembershipReference(screen) &&

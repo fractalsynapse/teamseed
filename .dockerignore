@@ -11,12 +11,14 @@ node_modules
 playwright-report
 test-results
 tests
-scripts/audit.sh
-scripts/audit-compose.ts
 docs/*
-config/keycloak/themes/teamseed/login/resources/js/
 !docs/contract-lock.json
 !docs/mcp.yaml
 !docs/openapi.yaml
 !docs/sitemap.yaml
 *.lock.yml.writer.sqlite*
+
+.treeseed-deploy
+
+profiles/cooperative/deployment
+deployment.yml
