@@ -64,15 +64,19 @@ function projectListedMembership(row: MembershipRow) {
   return { ...projectMembership(row), holderDisplayName };
 }
 
-async function listPendingAdmissions(publishing: Pick<PublishingDataAccess, 'readProjection'>, db: Executor, actor: Principal, input: PageInput & { class?: ChamberClass }) {
+async function labeledMemberships(publishing: Pick<PublishingDataAccess, 'workspaces'>, db: Executor, workspace: string, rows: MembershipRow[]) {
+  const labels = await publishing.workspaces.participantDisplayNames(db, workspace, rows.map(row => row.participant_id));
+  return rows.map(row => projectListedMembership({ ...row, holder_name: labels.get(row.participant_id) ?? null }));
+}
+
+async function listPendingAdmissions(publishing: Pick<PublishingDataAccess, 'workspaces'>, db: Executor, actor: Principal, input: PageInput & { class?: ChamberClass }) {
   const expectedSource = input.class === 'investor' ? 'investor_admission' : 'teamseed_invitation';
   const { limit, cursor } = await scopedPageCursor<{ id: string; pendingSince: string | null }>(db, actor, input,
     ['admin-memberships', 'pending', input.class ?? null, 'oldest_pending']);
   const after = input.cursor ? cursor.decode(input.cursor) : null;
   // Retain the database timestamp's full precision in the cursor. JavaScript dates round to milliseconds.
   const { rows } = await db.query<MembershipRow & { cursor_time: string | null }>(`
-    SELECT ${columns}, p.display_name AS holder_name, m.pending_since::text AS cursor_time ${membershipFrom}
-    LEFT JOIN ${publishing.readProjection('participantDirectory')} p ON p.workspace_id = m.workspace_id AND p.id = m.participant_id
+    SELECT ${columns}, m.pending_since::text AS cursor_time ${membershipFrom}
     WHERE m.workspace_id = $1 AND m.state = 'pending' AND m.source = $5 AND ($6::text IS NULL OR m.class = $6)
       AND ($2::text IS NULL OR
         (m.pending_since IS NULL, COALESCE(m.pending_since, '-infinity'), m.id COLLATE "C") >
@@ -80,11 +84,11 @@ async function listPendingAdmissions(publishing: Pick<PublishingDataAccess, 'rea
     ORDER BY m.pending_since ASC NULLS LAST, m.id COLLATE "C" LIMIT $4`,
   [actor.workspaceId, after?.id ?? null, after?.pendingSince ?? null, limit + 1, expectedSource, input.class ?? null]);
   const last = rows[limit - 1];
-  return { items: rows.slice(0, limit).map(projectListedMembership),
+  return { items: await labeledMemberships(publishing, db, actor.workspaceId, rows.slice(0, limit)),
     nextCursor: rows.length > limit ? cursor.encode({ id: last.id, pendingSince: last.cursor_time }) : null };
 }
 
-export async function listMemberships(publishing: Pick<PublishingDataAccess, 'readProjection'>, db: Executor, actor: Principal,
+export async function listMemberships(publishing: Pick<PublishingDataAccess, 'workspaces'>, db: Executor, actor: Principal,
   input: PageInput & { state?: MembershipState; class?: ChamberClass; order?: 'oldest_pending' }) {
   if (input.order === 'oldest_pending') {
     if (input.state !== 'pending') {
@@ -93,12 +97,11 @@ export async function listMemberships(publishing: Pick<PublishingDataAccess, 're
     return listPendingAdmissions(publishing, db, actor, input);
   }
   return membershipPage(db, actor, input, ['admin-memberships', input.state ?? null, input.class ?? null], async (after, limit) => {
-    const { rows } = await db.query<MembershipRow>(`SELECT ${columns}, p.display_name AS holder_name ${membershipFrom}
-      LEFT JOIN ${publishing.readProjection('participantDirectory')} p ON p.workspace_id = m.workspace_id AND p.id = m.participant_id
+    const { rows } = await db.query<MembershipRow>(`SELECT ${columns} ${membershipFrom}
       WHERE m.workspace_id = $1 AND m.id COLLATE "C" > $2
       AND ($3::text IS NULL OR m.state = $3) AND ($4::text IS NULL OR m.class = $4) ORDER BY m.id COLLATE "C" LIMIT $5`,
     [actor.workspaceId, after, input.state ?? null, input.class ?? null, limit]);
-    return rows.map(projectListedMembership);
+    return labeledMemberships(publishing, db, actor.workspaceId, rows);
   });
 }
 
@@ -124,7 +127,7 @@ export type EndMembershipEvidence = { basis: 'resignation' | 'verified_loss_of_e
 
 type DecisionInput = ReasonedRevision & { decision: 'admit' | 'decline' | 'revoke'; memberSummary?: string; endMembershipEvidence?: EndMembershipEvidence };
 
-export async function decideMembership(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions'>, pool: Pool, actor: Principal, id: string, input: DecisionInput, key: string, at?: Date) {
+export async function decideMembership(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'versions'>, pool: Pool, actor: Principal, id: string, input: DecisionInput, key: string, at?: Date) {
   const reason = requireReason(input.reason);
   const end = input.endMembershipEvidence && { ...input.endMembershipEvidence, reference: requireReason(input.endMembershipEvidence.reference) };
   const memberSummary = input.memberSummary?.trim() || null;

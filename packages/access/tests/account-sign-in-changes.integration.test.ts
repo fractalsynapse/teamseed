@@ -4,9 +4,10 @@ import { test } from 'node:test';
 import { createTestPool, sessionStorage } from '../../runtime/tests/selected-test-database.ts';
 import { createBrowserSessions, sessionCookie } from '../src/browser-sessions.ts';
 import type { Principal } from '../src/principal.ts';
-import { accountSignInChanges } from '../src/account-sign-in/changes.ts';
-import { beginAccountReauthentication, consumeAccountReauthentication } from '../src/account-sign-in/reauthentication.ts';
-import type { SignInDetails } from '../src/account-sign-in/provider.ts';
+import { accountSignInChanges } from '@fractalsynapse/treeseed/identity/sign-in-changes';
+import { resolveBrowserAccount, startAccountReauthentication, type ProtectedEditor } from '@fractalsynapse/treeseed/identity/account-workflow';
+import type { SignInDetails } from '@fractalsynapse/treeseed/identity/account-provider';
+import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
 
 const skip = process.env.TEAMSEED_ISOLATED_ACCEPTANCE !== '1';
 const issuer = 'https://teamseed.example.invalid/realms/teamseed';
@@ -23,7 +24,16 @@ test('direct writes and single-address proof preserve account ownership and retr
   let result: 'saved' | 'unconfirmed' = 'saved';
   let writes = 0;
   let deliver = true;
-  const changes = accountSignInChanges({ pool, storage: sessionStorage, issuer, now: () => time,
+  const account = (db: Pick<typeof pool, 'query'>, actor: Principal, lock?: boolean) =>
+    resolveBrowserAccount(sessionStorage, db, actor, { issuer, provider: 'teamseed' }, unavailableRecord, lock);
+  const begin = (actor: Principal, editor: ProtectedEditor, key: string) =>
+    startAccountReauthentication(sessionStorage, pool, editor, key, db => account(db, actor, true),
+      () => new OperationProblem(409, 'idempotency_conflict', 'Start a new sign-in verification.'));
+  const consume = (id: string, session: string) => sessionStorage.intents.consumeReauthentication(pool, id, identity, session);
+  const changes = accountSignInChanges<Principal>({ pool, now: () => time, product: 'Teamseed', unavailableRecord,
+    problem: (...args) => new OperationProblem(...args), resolveAccount: account,
+    onVerifiedEmail: (db, actor, current, email) => sessionStorage.identities.saveVerifiedAddress(db, current.id, actor.workspaceId, email),
+    onUnconfirmedEmail: (db, _actor, current) => sessionStorage.identities.clearVerifiedAddress(db, current.id),
     async send(address, code) { messages.push({ address, code }); return Boolean(code) && deliver; },
     provider: async () => ({
       async read(subject) { assert.equal(subject, identity); return { details, snapshot: JSON.stringify(details) }; },
@@ -55,16 +65,16 @@ test('direct writes and single-address proof preserve account ownership and retr
     assert.equal((await changes.read(actor)).username, 'updated');
 
     const intentKey = randomUUID();
-    const intent = await beginAccountReauthentication(sessionStorage, pool, issuer, actor, 'password', intentKey);
-    assert.deepEqual(await beginAccountReauthentication(sessionStorage, pool, issuer, actor, 'password', intentKey), intent);
-    const intentId = new URL(intent.nextPath, issuer).searchParams.get('reauthenticate')!;
-    assert.equal(await consumeAccountReauthentication(sessionStorage, pool, intentId, identity, 'another-session'), undefined);
-    assert.equal(await consumeAccountReauthentication(sessionStorage, pool, intentId, identity, actor.sessionDigest!), 'password');
-    assert.equal(await consumeAccountReauthentication(sessionStorage, pool, intentId, identity, actor.sessionDigest!), undefined);
-    const unused = await beginAccountReauthentication(sessionStorage, pool, issuer, actor, 'email', randomUUID());
-    const unusedId = new URL(unused.nextPath, issuer).searchParams.get('reauthenticate')!;
+    const intent = await begin(actor, 'password', intentKey);
+    assert.deepEqual(await begin(actor, 'password', intentKey), intent);
+    const intentId = intent.id;
+    assert.equal(await consume(intentId, 'another-session'), undefined);
+    assert.equal(await consume(intentId, actor.sessionDigest!), 'password');
+    assert.equal(await consume(intentId, actor.sessionDigest!), undefined);
+    const unused = await begin(actor, 'email', randomUUID());
+    const unusedId = unused.id;
     await pool.query(`UPDATE account_reauthentication_intents SET expires_at = clock_timestamp() - interval '1 second' WHERE id = $1`, [unusedId]);
-    assert.equal(await consumeAccountReauthentication(sessionStorage, pool, unusedId, identity, actor.sessionDigest!), undefined);
+    assert.equal(await consume(unusedId, actor.sessionDigest!), undefined);
 
     advance(870);
     const newAddress = { kind: 'email', email: 'new@example.invalid' } as const;

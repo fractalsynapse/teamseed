@@ -44,7 +44,7 @@ export async function currentAdmissionEvidence(db: Executor, membershipId: strin
   return evidence;
 }
 
-export async function verifyEffectiveAdmissionDecision(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, decisionId: string, at: Date) {
+export async function verifyEffectiveAdmissionDecision(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, decisionId: string, at: Date) {
   const { row, candidate } = await readAuthorizedDecision(publishing, db, actor, decisionId, at);
   if (row.mode !== 'binding' || row.outcome !== 'adopted' || row.adopted_version_id !== candidate.id ||
     !row.effective_at || row.effective_at > at || candidate.decisionId !== row.id || !candidate.effectiveAt || candidate.effectiveAt > at) {
@@ -53,7 +53,7 @@ export async function verifyEffectiveAdmissionDecision(publishing: Pick<Publishi
   return row;
 }
 
-export function recordMembershipAdmissionEvidence(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions'>, pool: Pool, actor: Principal, id: string, input: EvidenceInput, key: string, at = new Date()) {
+export function recordMembershipAdmissionEvidence(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'versions'>, pool: Pool, actor: Principal, id: string, input: EvidenceInput, key: string, at = new Date()) {
   const verificationStatement = requireReason(input.verificationStatement);
   return commitIntent(publishing, pool, { workspaceId: actor.workspaceId, actorId: actor.id, operationId: 'recordMembershipAdmissionEvidence',
     targetId: id, idempotencyKey: key, normalizedInput: { ...input, verificationStatement } }, {

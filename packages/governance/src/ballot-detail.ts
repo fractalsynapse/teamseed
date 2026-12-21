@@ -34,7 +34,7 @@ export async function ballotTally(db: Executor, id: string, rules: VotingRules, 
   return { ...result, classTallies: withChamberLabels(result.classTallies, labels) };
 }
 
-export async function getBallot(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, pool: Pool, actor: Principal, id: string, at?: Date) {
+export async function getBallot(publishing: Pick<PublishingDataAccess, 'versions'>, pool: Pool, actor: Principal, id: string, at?: Date) {
   return inTransaction(pool, async (transaction) => {
     const { row, snapshot, book, candidate } = await ballotById(publishing, transaction, actor, id, 'ballots:read', at ?? new Date(), true);
     const now = await votingTime(transaction, at);

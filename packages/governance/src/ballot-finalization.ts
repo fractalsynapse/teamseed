@@ -25,7 +25,7 @@ import { needsApprovalEvidence, pinnedBallotRules } from './amendment-electorate
 type Input = { candidateVersionId: string; policyVersionId: string;
   bylawApprovalEvidence?: { reference: string; confirmRequiredApprovals: true } };
 
-async function verifyAdoption(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: PoolClient, actor: Principal, proposal: ProposalRow, decidedAt: Date, effectiveAt: Date) {
+async function verifyAdoption(publishing: Pick<PublishingDataAccess, 'versions'>, db: PoolClient, actor: Principal, proposal: ProposalRow, decidedAt: Date, effectiveAt: Date) {
   const books = await readBooks(publishing, db, actor, decidedAt);
   const current = books.effective(proposal.document_id);
   if ((current?.id ?? null) !== proposal.base_version_id) {
@@ -46,7 +46,7 @@ async function verifyAdoption(publishing: Pick<PublishingDataAccess, 'readProjec
   }
 }
 
-export async function finalizeBallot(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'readProjection' | 'versions'>,
+export async function finalizeBallot(publishing: Pick<PublishingDataAccess, 'commitIntent' | 'versions'>,
   pool: Pool, actor: Principal, id: string, input: Input, key: string, at?: Date,
   versions: DocumentVersions = publishing.versions,
 ) {

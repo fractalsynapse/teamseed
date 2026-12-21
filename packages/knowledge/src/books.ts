@@ -56,21 +56,21 @@ export async function readBooks(publishing: Pick<PublishingDataAccess, 'versions
   versions: DocumentVersions = publishing.versions,
 ) {
   const scope = { workspaceId: principal.workspaceId, teams: principal.teamIds };
-  const rows = await versions.readEditionRows<Book, Omit<Edition, 'effectiveAt' | 'decisionId'>>(pool, scope, cutoff);
-  const editionIds = rows.flatMap(({ edition }) => edition ? [edition.id] : []);
-  const evidence = new Map(editionIds.length ? (await pool.query<{
-    version_id: string; sponsor_id: string | null; chamber_labels: ChamberLabel[] | null; decision_id: string | null;
-  }>(`SELECT selected.version_id, detail.sponsor_id, detail.chamber_labels, decision.id AS decision_id
-    FROM unnest($1::text[]) selected(version_id)
-    LEFT JOIN edition_evidence detail ON detail.version_id=selected.version_id
-    LEFT JOIN edition_effective_evidence effective ON effective.version_id=selected.version_id
-    LEFT JOIN governance_decisions decision ON decision.id=effective.decision_id AND decision.adopted_version_id=selected.version_id`,
-  [editionIds])).rows.map(row => [row.version_id, row]) : []);
+  type Evidence = { version_id: string; sponsor_id: string | null; chamber_labels: ChamberLabel[] | null; decision_id: string | null };
   const capability = principal.operationCapability ?? 'knowledge:read';
-  const { books, history, exact, effective, effectiveHistory } = versions.indexDocumentVersions(rows, {
+  return versions.readDocumentSnapshot<Book, Omit<Edition, 'effectiveAt' | 'decisionId'>, Edition, Evidence>(pool, scope, at, cutoff, {
+    unavailable: unavailableRecord,
+    async readEvidence(ids) {
+      if (!ids.length) return new Map();
+      const { rows } = await pool.query<Evidence>(`SELECT selected.version_id, detail.sponsor_id, detail.chamber_labels, decision.id AS decision_id
+        FROM unnest($1::text[]) selected(version_id)
+        LEFT JOIN edition_evidence detail ON detail.version_id=selected.version_id
+        LEFT JOIN edition_effective_evidence effective ON effective.version_id=selected.version_id
+        LEFT JOIN governance_decisions decision ON decision.id=effective.decision_id AND decision.adopted_version_id=selected.version_id`, [ids]);
+      return new Map(rows.map(row => [row.version_id, row]));
+    },
     allowBook: book => !principal.grants || Boolean(selectRecordAuthority(principal, capability, book.id, book.team_id, book.visibility)),
-    projectEdition({ book, edition, effective_at }) {
-      const detail = evidence.get(edition.id);
+    projectEdition({ book, edition, effective_at }, detail) {
       edition = { ...edition, sponsor_id: detail?.sponsor_id ?? null, chamber_labels: detail?.chamber_labels };
       const owner = principal.kind === 'human' ? [edition.author_id, edition.sponsor_id].includes(principal.id)
         : (edition.author_id === principal.id || edition.author_id === principal.legacyAuthorId)
@@ -80,15 +80,7 @@ export async function readBooks(publishing: Pick<PublishingDataAccess, 'versions
       const decisionId = detail?.decision_id ?? null;
       return { ...edition, effectiveAt: effective_at, decisionId };
     },
-  });
-
-  function book(id: string) {
-    const result = books.get(id);
-    if (!result) throw unavailableRecord();
-    return result;
-  }
-
-  return { at, books, book, history, exact, effective, effectiveHistory };
+  }, versions.readEditionRows);
 }
 
 export const bookTitle = (snapshot: BookSnapshot, book: Book) => snapshot.effective(book.id)?.content.title ?? book.title;

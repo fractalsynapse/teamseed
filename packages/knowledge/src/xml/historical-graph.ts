@@ -47,7 +47,7 @@ export function archiveDocumentLinks(row: ArchiveRow, exists: (key: string) => b
   return outgoing;
 }
 
-export function readArchiveRecords(publishing: Pick<PublishingDataAccess, 'archive' | 'readProjection'>,
+export function readArchiveRecords(publishing: Pick<PublishingDataAccess, 'archive'>,
   db: PoolClient, layout: ArchiveLayout, physical: string, logical: string) {
   return readGraph(publishing, db, layout, physical, logical, { inventory, logicalTargets,
     additionalLinks: (table, row, exists) => table.resource === 'edition' ? archiveDocumentLinks(row, exists) : [],

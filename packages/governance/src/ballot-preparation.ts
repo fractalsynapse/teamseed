@@ -26,7 +26,7 @@ export async function ballotPreparationContext(publishing: Pick<PublishingDataAc
   return { row, policy, amendmentRule };
 }
 
-export async function previewBallot(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, proposalId: string, candidateVersionId: string, now = new Date()) {
+export async function previewBallot(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, proposalId: string, candidateVersionId: string, now = new Date()) {
   const { row, policy, amendmentRule } = await ballotPreparationContext(publishing, db, actor, proposalId, candidateVersionId, now);
   const [electorate, amendmentConsent] = await Promise.all([
     projectedElectorate(db, actor.workspaceId, policy.rules, now, amendmentRule),

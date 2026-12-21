@@ -30,21 +30,21 @@ export function projectBallot(row: BallotRow, at: Date) {
     ...(row.terminal_state === 'cancelled' && row.cancelled_at ? { cancelledAt: row.cancelled_at.toISOString() } : {}) };
 }
 
-export async function ballotParticipationPresent(publishing: Pick<PublishingDataAccess, 'readProjection'>, db: Executor, workspaceId: string, participantIds: string[]) {
+export async function ballotParticipationPresent(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, workspaceId: string, participantIds: string[]) {
   // A receipt references the exact participation record. Return only category presence for the recovery reviewer.
   const { rows: [row] } = await db.query<{ present: boolean }>(`SELECT EXISTS (
     SELECT 1 FROM ballot_participation participation
     JOIN ballots ballot ON ballot.id = participation.ballot_id
-    JOIN ${publishing.readProjection('document')} book ON book.id = ballot.document_id
-    WHERE book.workspace_id = $1 AND participation.participant_id = ANY($2)
-  ) AS present`, [workspaceId, participantIds]);
+    WHERE ballot.document_id = ANY($1::text[]) AND participation.participant_id = ANY($2)
+  ) AS present`, [await publishing.versions.workspaceDocumentIds(db, workspaceId), participantIds]);
   return row.present;
 }
 
-export async function ballotById(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, id: string, capability: string, at: Date, lock = false) {
+export async function ballotById(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, id: string, capability: string, at: Date, lock = false) {
   if (actor.kind !== 'human') throw unavailableRecord();
-  const { rows: [row] } = await db.query<BallotRow>(`SELECT b.* FROM ballots b JOIN ${publishing.readProjection('document')} document ON document.id = b.document_id
-    WHERE b.id = $1 AND document.workspace_id = $2 ${lock ? 'FOR UPDATE OF b' : ''}`, [id, actor.workspaceId]);
+  const documentIds = await publishing.versions.workspaceDocumentIds(db, actor.workspaceId);
+  const { rows: [row] } = await db.query<BallotRow>(`SELECT b.* FROM ballots b
+    WHERE b.id = $1 AND b.document_id = ANY($2::text[]) ${lock ? 'FOR UPDATE OF b' : ''}`, [id, documentIds]);
   if (!row) throw unavailableRecord();
   const snapshot = await readBooks(publishing, db, actor, at);
   const readable = readableBallotCandidate(snapshot, actor, row, capability);

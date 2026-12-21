@@ -6,7 +6,7 @@ import { session,ballotFixture,proposalFixture } from './governance-fixture.mts'
 import { sql } from '../db.mts';
 import { clearReviewStrategies, supplierStrategyCopies, stageReviewStrategies } from './proposal-review-strategies.mts';
 import { clearReviewElectorate, reviewSlotCounts, stageReviewElectorate } from './proposal-review-electorate.mts';
-import { referenceClose } from './governance-overview-fixture.mts';
+import { referenceBallotOpen, referenceClose } from './governance-overview-fixture.mts';
 import { showThreeUnread, clearUnreadFixture } from '../notice-count-fixture.mts';
 import { withProfileNames } from '../profile-names.ts';
 import { withReferenceTime } from '../reference-time.mts';
@@ -269,7 +269,8 @@ try {
       stageSecondCapacity();
       await withReferenceTime(votingTime,()=>capture(states.filter(({state})=>state==='choose-chamber'),'two-capacities'));
     } finally { clearSecondCapacity(); }
-    await capture(states.filter(({state})=>['returned-receipt','unauthorized'].includes(state)),'access');
+    await withReferenceTime(referenceBallotOpen,
+      () => capture(states.filter(({ state }) => ['returned-receipt', 'unauthorized'].includes(state)), 'access'));
   });
   if(failures.length) throw new AggregateError(failures,'Ballot interactions failed.');
 } finally {

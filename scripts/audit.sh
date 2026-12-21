@@ -80,9 +80,7 @@ TEAMSEED_ACCEPTANCE_PROJECT=$TEAMSEED_AUDIT_PROJECT
 TEAMSEED_ACCEPTANCE_ORIGIN=http://127.0.0.1:$TEAMSEED_PORT
 TEAMSEED_ACCEPTANCE_ISSUER=http://127.0.0.1:$TEAMSEED_IDENTITY_PORT/realms/teamseed
 TEAMSEED_ACCEPTANCE_MAIL=http://127.0.0.1:$TEAMSEED_MAIL_PORT
-TEAMSEED_PREPARED_SANDBOX=0
 if [ "$audit_fixture" != fractalsynapse ]; then
-  if [ "$audit_fixture" = riverbend ]; then TEAMSEED_PREPARED_SANDBOX=1; fi
   TEAMSEED_ORGANIZATION_NAME=${TEAMSEED_ORGANIZATION_NAME:-Riverbend Cooperative}
   export TEAMSEED_ORGANIZATION_NAME
 else
@@ -102,7 +100,7 @@ else
 fi
 export TEAMSEED_AUDIT_PROJECT TEAMSEED_PORT TEAMSEED_IDENTITY_PORT TEAMSEED_MAIL_PORT
 export TEAMSEED_ACCEPTANCE_PROJECT TEAMSEED_ACCEPTANCE_ORIGIN TEAMSEED_ACCEPTANCE_ISSUER TEAMSEED_ACCEPTANCE_MAIL
-export COMPOSE_FILE COMPOSE_PROJECT_NAME TEAMSEED_PREPARED_SANDBOX
+export COMPOSE_FILE COMPOSE_PROJECT_NAME
 
 stack() { docker compose -p "$TEAMSEED_AUDIT_PROJECT" "$@"; }
 
@@ -124,8 +122,8 @@ cleanup() {
     rmdir "$historical_dir" || result=1
   fi
   if [ -n "$fixture_dir" ]; then
-    rm -f "$fixture_dir/compose.json" "$fixture_dir/website-compose.json" "$fixture_dir/profile-names.json" "$fixture_dir/profile-names.next" \
-      "$fixture_dir/reference-time.txt" "$fixture_dir/reference-time.next"
+    rm -f "$fixture_dir/compose.json" "$fixture_dir/website-compose.json" "$fixture_dir/profile-names.json" "$fixture_dir/profile-names.next" "$fixture_dir/participant-names.json" \
+      "$fixture_dir/reference-time.txt" "$fixture_dir/reference-time.next" "$fixture_dir/prepared.json"
     rm -f "$fixture_dir/hosted.json" "$fixture_dir/proxy.key" "$fixture_dir/proxy.crt"
     rmdir "$fixture_dir" || result=1
   fi
@@ -156,15 +154,18 @@ EOF
   COMPOSE_FILE="$COMPOSE_FILE:$fixture_dir/hosted.json"
 fi
 
-if [ "$mode" = visual ] || [ "$mode" = route-parity ] || [ "$mode" = neutral-visual ] || [ "$mode" = phase-4-website ] ||
-  [ "$mode" = founding ] || [ "${mode#historical-xml}" != "$mode" ] ||
-  [ "$mode" = treeseed-split-adoption ]; then
+if [ "$audit_fixture" != empty ] || [ "$mode" = founding ] || [ "${mode#historical-xml}" != "$mode" ]; then
   mkdir -p .teamseed
   fixture_dir=$(mktemp -d "$PWD/.teamseed/audit-fixtures.XXXXXX")
   chmod 755 "$fixture_dir"
   printf '{}\n' > "$fixture_dir/profile-names.json"
   touch "$fixture_dir/reference-time.txt"
   chmod 644 "$fixture_dir/profile-names.json" "$fixture_dir/reference-time.txt"
+  if [ "$audit_fixture" = fractalsynapse ]; then
+    node scripts/audit-compose.ts names "$TEAMSEED_AUDIT_FIXTURES/data/demo-accounts.json" > "$fixture_dir/participant-names.json"
+  else
+    printf '{}\n' > "$fixture_dir/participant-names.json"
+  fi
   node scripts/audit-compose.ts fixtures "$fixture_dir" > "$fixture_dir/compose.json"
   COMPOSE_FILE="$COMPOSE_FILE:$fixture_dir/compose.json"
   export TEAMSEED_AUDIT_PROFILE_DIR="$fixture_dir"
@@ -197,6 +198,23 @@ if [ -n "${TEAMSEED_AUDIT_IMAGE:-}" ]; then
   stack build identity
 else
   stack build app identity
+fi
+if [ "$audit_fixture" != empty ]; then
+  candidate=${TEAMSEED_IMAGE:-teamseed-local:development}
+  if docker run --rm --entrypoint cat "$candidate" profiles/cooperative/cordis.yml | grep -q 'teamseed-identity-policy'; then
+    audit_image=teamseed-local:cooperative-audit
+    docker build --build-context fixtures="$PWD/tests/fixtures" --build-arg CANDIDATE="$candidate" \
+      -f tests/fixtures/audit.Dockerfile -t "$audit_image" .
+    TEAMSEED_IMAGE=$audit_image
+    export TEAMSEED_IMAGE
+    if [ "$audit_fixture" = riverbend ]; then
+      node scripts/audit-compose.ts prepared > "$fixture_dir/prepared.json"
+      COMPOSE_FILE="$COMPOSE_FILE:$fixture_dir/prepared.json"
+    fi
+  elif [ "$audit_fixture" = riverbend ]; then
+    node scripts/audit-compose.ts prepared > "$fixture_dir/prepared.json"
+    COMPOSE_FILE="$COMPOSE_FILE:$fixture_dir/prepared.json"
+  fi
 fi
 case "$mode" in
   visual)
@@ -241,7 +259,7 @@ case "$mode" in
     ;;
   neutral|neutral-visual)
     shift
-    stack up --wait --wait-timeout 150
+    stack up --wait --wait-timeout 150 || { stack logs --no-color --tail 50 app; exit 1; }
     if [ "$#" -gt 0 ]; then "$@"; else node --test tests/acceptance/neutral-installation.test.ts; fi
     ;;
   founding-credential)

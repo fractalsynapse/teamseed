@@ -61,7 +61,7 @@ DocumentCreationPolicy<NewBook, { id: string; type: string; title: string; teamI
   };
 }
 
-export function documentRevisionPolicy(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions' | 'sponsoredGrants'>,
+export function documentRevisionPolicy(publishing: Pick<PublishingDataAccess, 'versions' | 'sponsoredGrants'>,
   principal: Principal, documentId: string, input: DraftVersion, authorizeDraftReview?: AuthorizeDraftReview,
   versions: DocumentVersions = publishing.versions,
 ): DocumentRevisionPolicy<Omit<Edition, 'effectiveAt' | 'decisionId'>, Json> {

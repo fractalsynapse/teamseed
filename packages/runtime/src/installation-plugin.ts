@@ -1,8 +1,8 @@
 import { definePlugin } from '@fractalsynapse/treeseed/sdk';
 import type {} from '@fractalsynapse/treeseed/publishing/database';
-import { sessionPolicy, type BrowserSessions } from '../../access/src/browser-sessions.ts';
-import type {} from '@fractalsynapse/treeseed/publishing/identity';
-import { createSandboxPrincipals, type SandboxPrincipals } from '../../access/src/principal.ts';
+import type { BrowserSessions } from '../../access/src/browser-sessions.ts';
+import type {} from '@fractalsynapse/treeseed/identity/installed';
+import { createCooperativePrincipals, type CooperativePrincipals } from '../../access/src/principal.ts';
 import { loadContracts, type ApprovedContracts } from './product-catalog.ts';
 import { loadInstallation, prepareInstallation, type Installation } from './installation.ts';
 import { readLocalConfig, type LocalConfig } from './local-config.ts';
@@ -12,44 +12,28 @@ declare module 'cordis' {
     teamseedConfig: LocalConfig;
     teamseedContracts: ApprovedContracts;
     teamseedBrowserSessions: BrowserSessions;
-    teamseedPrincipals: SandboxPrincipals;
+    teamseedPrincipals: CooperativePrincipals;
     teamseedInstallation: Installation;
   }
 }
 
 export default definePlugin({
-  provides: ['teamseedConfig', 'teamseedContracts', 'teamseedInstallation', 'teamseedPrincipals', 'teamseedBrowserSessions'],
+  provides: ['teamseedContracts', 'teamseedInstallation', 'teamseedPrincipals', 'teamseedBrowserSessions'],
   migrations: ['./../../../config/postgres/migrations/001_teamseed_governance.sql'],
   prepareRequires: ['publishingDataAccess'],
-  inject: ['publishingDatabase','publishingDataAccess','workspaceIdentity'],
+  inject: ['publishingDatabase','publishingDataAccess','teamseedConfig','installedWorkspaceIdentity'],
   async apply(ctx) {
-    const config = readLocalConfig();
-    const identity = ctx.workspaceIdentity(config.issuer, config.identityOrigin, sessionPolicy);
-    const pool = ctx.publishingDatabase;
+    const { teamseedConfig: config, installedWorkspaceIdentity: identity, publishingDatabase: pool } = ctx;
     const { sessions } = identity;
-
-    async function checkDependencies() {
-      const [, installation] = await Promise.all([
-        identity.checkDiscovery(),
-        loadInstallation(ctx.publishingDataAccess, pool, config),
-      ]);
-      return installation;
-    }
-
-    const installation = await checkDependencies();
+    const installation = await loadInstallation(ctx.publishingDataAccess, pool, config);
     const contracts = loadContracts();
-    ctx.provide('teamseedConfig', config);
     ctx.provide('teamseedContracts', contracts);
     ctx.provide('teamseedBrowserSessions', sessions);
     ctx.provide('teamseedInstallation', installation);
-    ctx.provide('teamseedPrincipals', createSandboxPrincipals(ctx.publishingDataAccess, config, identity, sessions, installation.workspaceId, pool));
+    ctx.provide('teamseedPrincipals', createCooperativePrincipals(ctx.publishingDataAccess, config, identity, sessions, installation.workspaceId, pool, ctx));
   },
   readiness(ctx) {
-    const config = ctx.teamseedConfig;
-    return async () => {
-      await ctx.workspaceIdentity(config.issuer, config.identityOrigin, sessionPolicy).checkDiscovery();
-      await loadInstallation(ctx.publishingDataAccess, ctx.publishingDatabase, config);
-    };
+    return async () => { await loadInstallation(ctx.publishingDataAccess, ctx.publishingDatabase, ctx.teamseedConfig); };
   },
   async prepare(transaction, ctx) {
     const config = readLocalConfig();

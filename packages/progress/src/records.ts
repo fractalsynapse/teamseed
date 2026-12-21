@@ -27,10 +27,9 @@ export function progressStrategy(books: BookSnapshot, actor: Principal, id: stri
   return book;
 }
 
-export async function readMeasure(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, id: string, capability: ProgressCapability, at = new Date(), cutoff?: string) {
-  const { rows: [measure] } = await db.query<MeasureRow>(`SELECT m.* FROM strategy_measures m
-    JOIN ${publishing.readProjection('document')} b ON b.id = m.document_id WHERE m.id = $1 AND b.workspace_id = $2`, [id, actor.workspaceId]);
-  if (!measure) throw unavailableRecord();
+export async function readMeasure(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, id: string, capability: ProgressCapability, at = new Date(), cutoff?: string) {
+  const { rows: [measure] } = await db.query<MeasureRow>(`SELECT m.* FROM strategy_measures m WHERE m.id = $1`, [id]);
+  if (!measure || !(await publishing.versions.workspaceDocumentIds(db, actor.workspaceId, [measure.document_id])).length) throw unavailableRecord();
   const books = await progressBooks(publishing, db, actor, capability, at, cutoff);
   const book = progressStrategy(books, actor, measure.document_id, capability);
   return { measure, book, books };

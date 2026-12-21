@@ -39,7 +39,7 @@ function projectMeasure(measure: MeasureRow, books: BookSnapshot, latestObservat
     strategyVersionId: edition?.id ?? null, latestObservation, path: sitePath('measure', { measureId: measure.id }) };
 }
 
-async function projectMeasures(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, measures: MeasureRow[], books: BookSnapshot) {
+async function projectMeasures(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, measures: MeasureRow[], books: BookSnapshot) {
   if (!measures.length) return [];
   const versions = [...new Set(measures.flatMap((measure) => admittedVersions(books, measure.document_id)))];
   const { rows } = await db.query<ObservationRow>(`SELECT latest.* FROM unnest($1::text[]) AS wanted(id)
@@ -49,7 +49,7 @@ async function projectMeasures(publishing: Pick<PublishingDataAccess, 'readProje
   return measures.map((measure) => projectMeasure(measure, books, latest.get(measure.id)));
 }
 
-export async function getMeasure(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, measureId: string, at = new Date()) {
+export async function getMeasure(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, measureId: string, at = new Date()) {
   const { measure, books } = await readMeasure(publishing, db, actor, measureId, 'progress:read', at);
   const [projected] = await projectMeasures(publishing, db, actor, [measure], books);
   return projected;
@@ -67,7 +67,7 @@ export async function listMeasureStrategyOptions(publishing: Pick<PublishingData
   });
 }
 
-export async function listMeasures(publishing: Pick<PublishingDataAccess, 'readProjection' | 'versions'>, db: Executor, actor: Principal, input: PageInput & { strategyId?: string; needsReview?: boolean }, at = new Date()) {
+export async function listMeasures(publishing: Pick<PublishingDataAccess, 'versions'>, db: Executor, actor: Principal, input: PageInput & { strategyId?: string; needsReview?: boolean }, at = new Date()) {
   const books = await progressBooks(publishing, db, actor, 'progress:read', at);
   const visible = input.strategyId
     ? [progressStrategy(books, actor, input.strategyId, 'progress:read').id]

@@ -47,6 +47,11 @@ for (const [service, id] of Object.entries({
   invitationAccountDelivery: 'invitation-account-delivery',
   browserSignIn: 'publishing-identity',
   workspaceIdentity: 'publishing-identity',
+  installedWorkspaceIdentity: 'installed-workspace-identity',
+  accountOperationScope: 'workspace-account-assembly',
+  signInSettingsPolicy: 'workspace-account-assembly',
+  identityLinkPolicy: 'workspace-account-assembly',
+  workspaceRecovery: 'workspace-account-assembly',
   workspaceSignIn: 'workspace-sign-in',
   accountWorkflows: 'publishing-identity',
   identityRealmPresentation: 'identity-accounts',
@@ -60,6 +65,9 @@ for (const [service, id] of Object.entries({
 for (const plugin of plan.plugins.filter(({ boundary }) => boundary === plan.root)) {
   if (!plugin.entry.startsWith(join(plan.root, 'packages') + '/')) {
     throw new Error(`TeamSeed plugin ${plugin.manifest.id} must belong to a feature package.`);
+  }
+  if (plugin.manifest.provides?.includes('cooperativeParticipantSource')) {
+    throw new Error('The production profile must use the persisted participant directory.');
   }
   if (plugin.manifest.routes?.some(({ id }) => id === 'not-found')) {
     throw new Error('TeamSeed must inherit the fallback page from TreeSeed.');
@@ -161,6 +169,9 @@ for (const directory of ['packages', 'scripts']) {
     }
     const unmountedStore = /import\s*\{[^}]*\b(?:capabilityGrantStore|identityConnections|agentGrantRecords|workspaceNotices)\b[^}]*\}\s*from\s*['"]@fractalsynapse\/treeseed\//;
     if (unmountedStore.test(source)) throw new Error(`${filename} imports a shared store directly. Inject its Cordis service.`);
+    if (directory === 'packages' && /\.readProjection\s*\(/.test(source)) {
+      throw new Error(`${filename} composes shared SQL. Use a scoped TreeSeed data service.`);
+    }
     const match = coreSchemaReference(source, coreTables);
     if (match) throw new Error(`${filename} accesses the TreeSeed relation ${match} directly. Use an installed TreeSeed data contract.`);
   }

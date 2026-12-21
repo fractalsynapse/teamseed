@@ -1,3 +1,4 @@
+import { projectWorkspacePresentation } from '@fractalsynapse/treeseed/workspace/presentation';
 import { workspaceReaderOrigin } from '@fractalsynapse/treeseed/workspace/settings';
 import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/data-access';
 import type { Pool, PoolClient } from 'pg';
@@ -30,16 +31,8 @@ export async function requireInstallationWorkspace(publishing: Pick<PublishingDa
 }
 
 export function projectOrganization(workspace: InstallationWorkspace, config: LocalConfig, presentation: PublicPresentation = {}) {
-  const appOrigin = config.origin.origin;
-  const externalReaderOrigin = config.externalReaderOrigin?.origin ?? null;
-  const publicRecordOrigin = workspaceReaderOrigin(workspace.public_reader_mode, config.origin, config.externalReaderOrigin);
-  if (!publicRecordOrigin) throw new OperationProblem(503, 'unavailable', 'The saved public reader is unavailable.');
-  return {
-    profile: { name: workspace.name, appOrigin, publicReaderMode: workspace.public_reader_mode, publicRecordOrigin, ...presentation,
-      ...(workspace.public_reader_mode === 'external' && Object.keys(config.websiteLinks).length ? { websiteLinks: config.websiteLinks } : {}) },
-    revision: workspace.revision,
-    externalReaderOrigin,
-  };
+  return projectWorkspacePresentation(workspace, config, presentation,
+    () => new OperationProblem(503, 'unavailable', 'The saved public reader is unavailable.'));
 }
 
 export type OrganizationSettings = ReturnType<typeof projectOrganization>;
@@ -56,7 +49,7 @@ export async function prepareInstallation(publishing: Pick<PublishingDataAccess,
     initial,
     async onCreated({ id }) {
       await client.query('INSERT INTO installation_founding (workspace_id, state) VALUES ($1, $2)',
-        [id, initial?.demo || config.preparedSandbox ? 'legacy' : 'unclaimed']);
+        [id, initial?.demo ? 'legacy' : 'unclaimed']);
     },
   });
 }
