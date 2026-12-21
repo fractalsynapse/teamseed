@@ -1,4 +1,5 @@
 ---
+import { cooperativeReaderOptions } from '../../../knowledge/src/reader-markdown.ts';
 import type { PublicationPreview } from '../../../publication/src/editions.ts';
 import PublicationPreviewView from '@fractalsynapse/treeseed/ui/publication/PublicationPreview.astro';
 import { readerRelations } from '../public/reader-relations.ts';
@@ -43,6 +44,6 @@ const intro = decision || renewed ? undefined
   : preview.publication ? 'The text and links currently visible to visitors.' : 'Review the text and links that will be visible to visitors.';
 const { related, relatedLabel } = readerRelations(book, false);
 ---
-<PublicationPreviewView {facts} {address} addressLabel={decision || renewed ? 'Exact public link' : 'Exact edition link'}
+<PublicationPreviewView readerOptions={cooperativeReaderOptions(book.bodyMarkdown)} {facts} {address} addressLabel={decision || renewed ? 'Exact public link' : 'Exact edition link'}
   published={Boolean(preview.publication)} {intro} {compactReader} {edition} {status} publicationDate={publication}
   body={{ markdown: book.bodyMarkdown, title: book.title, summary: book.summary, featuredSection: book.successCriterion ? { id: 'book-success-criterion', title: 'Success criterion', text: book.successCriterion } : undefined, typeLabel }} {related} {relatedLabel} />
