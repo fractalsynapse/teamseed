@@ -25,4 +25,10 @@ export async function appendWorkEvent(db: Pick<Pool, 'query'>, workspaceId: stri
     notice?.recipientId ?? null, notice?.capability ?? null, work.chamberName ?? null]);
 }
 
-export const workEventNoticeSource = { table: 'work_events', topic: 'notice_topic', requestedAt: 'occurred_at' };
+export async function projectPendingNotices(db: Pick<Pool, 'query'>, workspace: string) {
+  const { rowCount } = await db.query(`WITH pending AS (
+    SELECT id FROM work_events WHERE workspace_id=$1 AND notice_topic IS NOT NULL AND delivered_at IS NULL
+    ORDER BY occurred_at, id COLLATE "C" LIMIT 50 FOR UPDATE SKIP LOCKED
+  ) UPDATE work_events SET delivered_at=clock_timestamp() FROM pending WHERE work_events.id=pending.id`, [workspace]);
+  return rowCount ?? 0;
+}

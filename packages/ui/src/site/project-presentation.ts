@@ -11,7 +11,7 @@ export const cooperativeProjects: SharedPageContext['projects'] = {
   parameter: 'projectId', directory: sitePath('projects'), createPath: sitePath('project-new'),
   introduction: 'Find the work that supports your cooperative’s strategies.',
   emptyHint: 'Create a project profile to link work to a strategy.', storageKey: 'teamseed.page',
-  createEndpoint: apiEndpoint('createProject'),
+  createEndpoint: apiEndpoint('createProject'), titlePlaceholder: 'Supplier guide refresh',
   archiveConsequences: ['Reporters lose the ability to attribute new updates to this project.',
     'Readers can still open its earlier updates and their exact strategy editions.'],
   restoredMessage: 'Project restored. Linked strategies can receive new reports.',

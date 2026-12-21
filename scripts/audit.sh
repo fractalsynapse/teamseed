@@ -199,7 +199,7 @@ if [ -n "${TEAMSEED_AUDIT_IMAGE:-}" ]; then
 else
   stack build app identity
 fi
-if [ "$audit_fixture" != empty ]; then
+if [ "$audit_fixture" != empty ] || [ -n "${TEAMSEED_AUDIT_PROFILE_DIR:-}" ]; then
   candidate=${TEAMSEED_IMAGE:-teamseed-local:development}
   if docker run --rm --entrypoint cat "$candidate" profiles/cooperative/cordis.yml | grep -q 'teamseed-identity-policy'; then
     audit_image=teamseed-local:cooperative-audit

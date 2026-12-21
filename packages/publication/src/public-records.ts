@@ -2,7 +2,7 @@ import type { PublishingDataAccess } from '@fractalsynapse/treeseed/publishing/d
 import type { Pool } from 'pg';
 import { unavailableRecord } from '../../runtime/src/problem.ts';
 
-import { publicationSnapshot, type PublishedEntry, type PublicBook, type PublicEditionRef } from './editions.ts';
+import { publicationSnapshot, type PublishedEntry, type PublicEditionRef } from './editions.ts';
 import { publicShelves } from './shelves.ts';
 import type { PublicRecordPolicy } from '@fractalsynapse/treeseed/publishing/public-record-operations';
 
@@ -20,7 +20,9 @@ export function readPublishedBody(publishing: Pick<PublishingDataAccess, 'reader
 
 type PublicView = ReturnType<ReturnType<typeof publicationSnapshot>['project']>;
 
-export const recordPresentation: Pick<PublicRecordPolicy<PublishedEntry, PublicView>, 'facets' | 'includes' | 'card' | 'exact' | 'references'> = {
+export const recordPresentation = {
+  omitManifestFields: ['successCriterion'],
+  packIntro: edition => edition.successCriterion ? `**Success criterion**\n\n${edition.successCriterion}` : undefined,
   facets: ({ objectiveSlug, goalSlug }) => [objectiveSlug, goalSlug],
   includes({ objectiveSlug, goalSlug }, bySlug) {
     if ((objectiveSlug && bySlug.get(String(objectiveSlug))?.documentType !== 'objective')
@@ -46,29 +48,11 @@ export const recordPresentation: Pick<PublicRecordPolicy<PublishedEntry, PublicV
     if (book.ogsm?.parent) references.unshift(book.ogsm.parent);
     return references;
   },
-};
+} satisfies Pick<PublicRecordPolicy<PublishedEntry, PublicView>, 'facets' | 'includes' | 'card' | 'exact' | 'references' | 'packIntro' | 'omitManifestFields'>;
 
 function projectCard({ links: _links, bodyMarkdown: _text, successCriterion: _criterion, ogsm, ...card }: PublicView & { bodyMarkdown?: string; publishedAt: string }) {
   return { ...card, ...(ogsm?.parent ? { ogsmParent: ogsm.parent } : {}) };
 }
 
-export async function openPublicRecord(publishing: Pick<PublishingDataAccess, 'reader'>, db: Executor, workspace: string, slug: string, versionId?: string): Promise<PublicBook> {
-  const snapshot = await readPublicSnapshot(publishing, db, workspace, slug);
-  return publishing.reader.projectPublicEdition<PublishedEntry, PublicView>(snapshot, slug, versionId,
-    (entry, exact, earlier) => recordPresentation.exact(snapshot.project(entry, exact), entry, earlier), unavailableRecord);
-}
-
-export type PublicLibraryCursor = Awaited<ReturnType<PublishingDataAccess['workspaces']['workspaceCursorSigner']>>;
-
-export async function listPublicRecords(publishing: Pick<PublishingDataAccess, 'reader'>, db: Executor, workspace: string, query: Record<string, unknown>, signCursor: PublicLibraryCursor) {
-  const snapshot = await readPublicSnapshot(publishing, db, workspace);
-  return publishing.reader.pagePublicSnapshot<PublishedEntry, PublicView, ReturnType<typeof projectCard>>(snapshot, workspace, query, {
-    signCursor, facets: recordPresentation.facets(query), shelves: publicShelves,
-    project: entry => snapshot.project(entry, false),
-    includes: bySlug => recordPresentation.includes(query, bySlug),
-    card: projectCard,
-  });
-}
-
-export type PublicBooks = Awaited<ReturnType<typeof listPublicRecords>>;
+export type PublicBooks = { items: ReturnType<typeof projectCard>[]; nextCursor: string | null };
 export type { PublicBook } from './editions.ts';

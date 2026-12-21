@@ -297,7 +297,7 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
         : <div className="draft-stage-actions">{saveReview}</div>}
       </div>
     </section>}
-    {needsRebase && rebase && <StaleRevision base={rebase.original} governing={rebase.governing} strategy={documentType === 'strategy'}
+    {needsRebase && rebase && <StaleRevision base={rebase.original} governing={rebase.governing} currentLabel={documentType === 'strategy' ? 'Current strategy' : undefined}
       saved={replacement ? replacement.saved : candidate} active={active} continueDraft={continueDraft} />}
     {focusedReplacement && (deliberationPath || reviewNote) &&
       <section className="draft-review replacement-context" aria-label="Current candidate context" hidden={editorHidden}>
@@ -332,7 +332,7 @@ export function DraftEditor({ current, candidate, type, parentOptions, measures,
       <DocumentSectionHeading editor={editor} first={newDocument} />
       {strategyRevision ? <div className="linked-section-field"><span>Section text</span>
         <LinkedSectionEditor key={selected} value={active.body} links={linkedWording} disabled={saving} update={(body) => updateSection({ body })}
-          editTarget={setLinkedTargetId} instructionsId={linkedInstructions} activeTarget={linkedTarget?.measureId} targetEditorId={linkedTargetPanelId} />
+          linkLabel={link => `Edit ${link.label} target, ${link.text}`} editTarget={setLinkedTargetId} instructionsId={linkedInstructions} activeTarget={linkedTarget?.measureId} targetEditorId={linkedTargetPanelId} />
         {linkedWording.length > 0 && <p id={linkedInstructions}>Select the linked value to change the measure target for this draft.</p>}
       </div> : <DocumentSectionText editor={editor} first={newDocument} />}
       {newDocument && sections.length === 1 && <button className="add-draft-section" type="button" onClick={addSection}>Add section</button>}

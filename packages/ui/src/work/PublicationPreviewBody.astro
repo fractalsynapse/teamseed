@@ -45,4 +45,4 @@ const { related, relatedLabel } = readerRelations(book, false);
 ---
 <PublicationPreviewView {facts} {address} addressLabel={decision || renewed ? 'Exact public link' : 'Exact edition link'}
   published={Boolean(preview.publication)} {intro} {compactReader} {edition} {status} publicationDate={publication}
-  body={{ markdown: book.bodyMarkdown, title: book.title, summary: book.summary, successCriterion: book.successCriterion, typeLabel }} {related} {relatedLabel} />
+  body={{ markdown: book.bodyMarkdown, title: book.title, summary: book.summary, featuredSection: book.successCriterion ? { id: 'book-success-criterion', title: 'Success criterion', text: book.successCriterion } : undefined, typeLabel }} {related} {relatedLabel} />

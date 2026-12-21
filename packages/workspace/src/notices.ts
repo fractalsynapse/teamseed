@@ -11,7 +11,7 @@ import { readBooks, type BookSnapshot } from '../../knowledge/src/books.ts';
 import { getProgressUpdate } from '../../progress/src/updates.ts';
 import { IdempotencyConflict } from '../../runtime/src/idempotency.ts';
 import { OperationProblem, unavailableRecord } from '../../runtime/src/problem.ts';
-import { noticeTopics, workEventNoticeSource, type NoticeTopic } from '../../runtime/src/work-events.ts';
+import { noticeTopics, type NoticeTopic } from '../../runtime/src/work-events.ts';
 
 import { agentDraftAttribution } from './agent-draft.ts';
 
@@ -51,7 +51,19 @@ async function permittedNotice(publishing: Pick<PublishingDataAccess, 'versions'
 export function cooperativeNoticePolicy(publishing: Pick<PublishingDataAccess, 'versions' | 'notices'>):
 WorkspaceNoticePolicy<Principal, NoticeTopic, NoticeRow, ReturnType<typeof project>> {
   return {
-    topics: noticeTopics, source: workEventNoticeSource,
+    topics: noticeTopics,
+    async select(db, actor, topics, { after, limit, id }) {
+      const { rows } = await db.query<Omit<NoticeRow, 'read_at'>>(`
+        SELECT e.* FROM work_events e
+        LEFT JOIN work_events previous ON previous.id = $4 AND previous.workspace_id = $1
+        WHERE e.workspace_id = $1 AND e.delivered_at IS NOT NULL AND e.notice_topic = ANY($3::text[])
+          AND (e.recipient_id IS NULL OR e.recipient_id = $2)
+          AND (previous.id IS NULL OR (e.occurred_at, e.id COLLATE "C") < (previous.occurred_at, previous.id COLLATE "C"))
+          AND ($6::text IS NULL OR e.id = $6)
+        ORDER BY e.occurred_at DESC, e.id COLLATE "C" DESC LIMIT $5`,
+      [actor.workspaceId, actor.id, topics, after, limit, id ?? null]);
+      return rows;
+    },
     authorizePreferences(actor: Principal) {
       if (!actor.capabilities.includes('account:write')) throw unavailableRecord();
     },
