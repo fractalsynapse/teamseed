@@ -1,5 +1,5 @@
 version: 1
-digest: b6fa5f78fe0a684fc2b66d95a519972826aaadc9efae7b7671d25a26a81bbc08
+digest: dd63c22cd40ad1764a664996bfa0e8506174a0b319fda7211eac153104225df7
 name: cooperative
 plugins:
   - publishing-database
@@ -41,7 +41,6 @@ plugins:
   - publishing-books
   - publishing-identity
   - workspace-dashboard-operations
-  - publishing-collections
   - installed-workspace-identity
   - workspace-directory
   - identity-connection-operations
@@ -75,7 +74,6 @@ plugins:
   - teamseed-decisions
   - teamseed-publication-policy
   - invitation-account-delivery
-  - publishing-browser
   - workspace-administration
   - workspace-search-operations
   - record-publication-operations
@@ -101,9 +99,11 @@ plugins:
   - sign-in-settings-operations
   - identity-link-operations
   - teamseed-product
+  - publishing-collections
   - workspace-sign-in
   - knowledge-xml-operations
   - teamseed-account-projection
+  - publishing-browser
   - workspace-session-operations
 routes:
   - id: workspace

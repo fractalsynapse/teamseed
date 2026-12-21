@@ -62,7 +62,9 @@ export const cooperativeLibrary: SharedPageContext['library'] = {
     if (excerpt) {
       const { bodyMarkdown, title, number, effectiveAt, measureTargets } = excerpt.edition;
       presentation.excerpt = { type: excerpt.type, bodyMarkdown, title, number,
-        effectiveOn: effectiveAt ? membershipDate(effectiveAt) : undefined, showMeasureTargets: Boolean(measureTargets.length) };
+        effectiveOn: effectiveAt ? membershipDate(effectiveAt) : undefined,
+        additionalMarkdown: measureTargets.length && snapshot
+          ? /\n### Measure targets\n\n((?:- [^\n]+\n)+)/.exec(snapshot.markdown.split('\n---\n', 1)[0] ?? '')?.[1] : undefined };
     }
     return { ...status, unavailableSnapshot, presentation };
   },

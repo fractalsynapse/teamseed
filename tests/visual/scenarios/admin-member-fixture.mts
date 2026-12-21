@@ -51,6 +51,8 @@ function stageMembershipRecords(maya, juniper) {
     UPDATE membership_organizations SET name='Juniper Circuit Fund' WHERE id='org_fixture_investor';
     UPDATE memberships SET organization_id='org_fixture_supplier',effective_at='2026-09-08T12:00:00Z' WHERE id='mem_fixture_customer';
     UPDATE memberships SET effective_at='2026-10-14T12:00:00Z' WHERE id='mem_fixture_supplier';
+    INSERT INTO workspace_participants (id, workspace_id, display_name)
+      SELECT '${robinId}', workspace_id, 'Robin Shah' FROM installation_workspace ON CONFLICT (id) DO NOTHING;
     INSERT INTO verified_organization_roles(organization_id,participant_id,evidence_ref,verified_at,verified_source)
       VALUES ('org_fixture_supplier','employee-author','visual_avery','2026-09-08T12:00:00Z','platfolio'),
         ('org_fixture_supplier','${robinId}','visual_robin','2026-09-08T12:00:00Z','platfolio'),

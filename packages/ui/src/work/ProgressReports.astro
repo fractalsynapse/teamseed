@@ -5,7 +5,6 @@ import CollectionPager from '@fractalsynapse/treeseed/ui/workspace/CollectionPag
 import { CopyCitation } from '@fractalsynapse/treeseed/ui/reader/CopyCitation';
 import EvidenceLinks from './EvidenceLinks.astro';
 import { membershipDate, membershipDeadline, membershipShortDate, membershipTime } from './membership-labels.ts';
-import { visualReferenceTime } from '../../../runtime/src/visual-reference-time.ts';
 import './progress.css';
 
 interface Props {
@@ -28,7 +27,7 @@ filter.delete('updatesCursor');
 filter.delete('updateId');
 const items = page?.items.filter(({ id }) => id !== cited?.id) ?? [];
 const label = (type: ProgressUpdate['documentType']) => type === 'goal' ? 'Goal' : 'Strategy';
-const referenceTime = visualReferenceTime() ?? new Date();
+const referenceTime = (Astro.locals.referenceTime as Date | undefined) ?? new Date();
 ---
 <section class:list={['progress-panel', { 'reader-reports': reader, 'summary-reports': summary, 'strategy-reports': strategy, 'project-reports': project }]} aria-labelledby="progress-report-heading">
   <header class:list={[(summary || project || Astro.slots.has('action')) && 'progress-collection-heading']}>
@@ -115,7 +114,7 @@ const referenceTime = visualReferenceTime() ?? new Date();
   .project-reports .progress-reports > li { padding-block: 12px 0; }
   .project-reports .report-meta { margin-top: 0; }
   .strategy-reports :where(article:has(.report-project)) .report-note { max-width: none; }
-  :global(.strategy-project-manage) + .project-reports .report-note,
+  :global(.related-project-manage) + .project-reports .report-note,
   .project-reports .project-cited-update .report-note { max-width: 75ch; }
   .project-reports .progress-actions, .project-reports :global(.evidence-links) { margin-top: 12px; font-size: 15px; }
   .project-cited-update { scroll-margin: 18px; outline: none; }

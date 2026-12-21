@@ -113,7 +113,7 @@ const sdkPath = dirname(fileURLToPath(import.meta.resolve('@fractalsynapse/trees
 // Inspect the installed artifact. The upstream package must also work in deployments
 // where this extension, its environment, and its data model are absent.
 const upstream = join(sdkPath, 'dist');
-const cooperativeDependency = /team[._-]?seed|\b(?:cooperatives?|ogsm|chambers?|ballots?|bylaws?|governance)\b/i;
+const cooperativeDependency = /team[._-]?seed|\b(?:cooperatives?|ogsm|chambers?|ballots?|bylaws?|governance)\b|success[ _-]?criterion|measure[ _-]?targets?|current strategy/i;
 for (const entry of readdirSync(upstream, { recursive: true, withFileTypes: true })) {
   if (!entry.isFile() || !/\.(?:[cm]?js|[cm]?tsx?|astro|css|ya?ml|json|sql)$/.test(entry.name)) continue;
   const file = join(entry.parentPath, entry.name);
@@ -159,6 +159,9 @@ for (const directory of ['packages', 'scripts']) {
     const source = readFileSync(filename, 'utf8');
     if (/\b(?:TEAMSEED_FRAC_AUDIT_FIXTURE|TEAMSEED_AUDIT_FIXTURE|ws_fractal_synapse)\b/.test(source)) {
       throw new Error(`${filename} embeds an acceptance fixture choice or a Fractal Synapse workspace ID.`);
+    }
+    if (directory === 'packages' && /\bTEAMSEED_(?:AUDIT_REFERENCE_TIME_FILE|DEMO_ACCOUNTS_FILE|PARTICIPANT_NAMES_FILE|SANDBOX_PROFILE_NAMES)\b/.test(source)) {
+      throw new Error(`${filename} loads acceptance configuration in production code.`);
     }
     const gateway = /(?:new\s+Hono\s*\(|['"](?:node:http|@hono\/node-server|@astrojs\/node|@modelcontextprotocol\/server)['"])/;
     if (gateway.test(source)) throw new Error(`${filename} creates or imports an application gateway. Contribute through TreeSeed.`);

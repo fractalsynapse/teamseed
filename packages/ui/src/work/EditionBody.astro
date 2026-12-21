@@ -23,7 +23,7 @@ const definitions = new Map(measures.map((measure) => [measure.id, measure]));
 const content = renderBookMarkdown(edition.bodyMarkdown, idPrefix, { sectionNumbers: sectionNumbers === 'inline' });
 const source = { sourceType: 'document' as const, sourceId: edition.documentId, versionId: edition.id };
 ---
-<EditionText html={content.html} headings={content.headings} criterion={omitCriterion ? undefined : edition.successCriterion}
+<EditionText html={content.html} headings={content.headings} featuredText={!omitCriterion && edition.successCriterion ? { title: 'Success criterion', text: edition.successCriterion } : undefined}
   {idPrefix} {sectionNumbers} {editorial} {omitSingleSectionContents} passageActions={Boolean(discussionPath || passageTargets?.length)}>
   <Fragment slot="context">
 {edition.votingRules && !omitVotingRules && <VotingPolicySummary rules={edition.votingRules} chamberLabels={edition.votingChamberLabels}

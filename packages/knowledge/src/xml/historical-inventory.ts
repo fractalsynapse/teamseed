@@ -1,5 +1,5 @@
 // The export boundary is an allowlist. A migration never makes additional columns exportable implicitly.
-import type { ArchiveRelation } from '@fractalsynapse/treeseed/artifact-archive';
+import { postgresArchiveRecords, type ArchiveRelation } from '@fractalsynapse/treeseed/artifact-archive';
 
 export type ArchiveTable = ArchiveRelation;
 const shared = {
@@ -30,9 +30,31 @@ const shared = {
   knowledge_xml_backup_recipes: 'xmlBackupRecipe',
 } satisfies Record<string, NonNullable<ArchiveRelation['resource']>>;
 const evidence: Record<string, NonNullable<ArchiveRelation['supplement']>> = {
-  governance_books: { fields: ['grant_id', 'sponsor_id'], join: 'LEFT JOIN document_authority extension ON extension.document_id = core.id' },
-  governance_editions: { fields: ['grant_id', 'sponsor_id', 'chamber_labels'], join: 'LEFT JOIN edition_evidence extension ON extension.version_id = core.id' },
-  governance_adoptions: { fields: ['decision_id', 'founding_source_id'], join: 'LEFT JOIN (SELECT version_id, decision_id, ratification_id AS founding_source_id FROM edition_effective_evidence) extension ON extension.version_id = core.version_id' },
+  governance_books: {
+    key: 'id', fields: ['grant_id', 'sponsor_id'],
+    async read(db, ids) {
+      const { rows } = await db.query<{ id: string; grant_id: string | null; sponsor_id: string | null }>(`
+        SELECT document_id AS id, grant_id, sponsor_id FROM document_authority WHERE document_id=ANY($1::text[])`, [ids]);
+      return new Map(rows.map(({ id, ...fields }) => [id, fields]));
+    },
+  },
+  governance_editions: {
+    key: 'id', fields: ['grant_id', 'sponsor_id', 'chamber_labels'],
+    async read(db, ids) {
+      const { rows } = await db.query<{ id: string; grant_id: string | null; sponsor_id: string | null; chamber_labels: string | null }>(`
+        SELECT version_id AS id, grant_id, sponsor_id, chamber_labels::text FROM edition_evidence WHERE version_id=ANY($1::text[])`, [ids]);
+      return new Map(rows.map(({ id, ...fields }) => [id, fields]));
+    },
+  },
+  governance_adoptions: {
+    key: 'version_id', fields: ['decision_id', 'founding_source_id'],
+    async read(db, ids) {
+      const { rows } = await db.query<{ id: string; decision_id: string | null; founding_source_id: string | null }>(`
+        SELECT version_id AS id, decision_id, ratification_id AS founding_source_id
+        FROM edition_effective_evidence WHERE version_id=ANY($1::text[])`, [ids]);
+      return new Map(rows.map(({ id, ...fields }) => [id, fields]));
+    },
+  },
 };
 
 
@@ -120,10 +142,11 @@ export const inventory: ArchiveTable[] = [
   ['knowledge_xml_imports', 'id', 'id workspace_id file_sha256 receipt'],
   ['knowledge_xml_backup_recipes', 'snapshot_id', 'snapshot_id prefix_digest blobs'],
 
-].map(([name, keys, columns]) => ({
-  name, keys: keys.split(' '), columns: columns.split(' '),
-  resource: shared[name as keyof typeof shared], supplement: evidence[name],
-}));
+].map(([name, keys, columns]) => {
+  const resource = shared[name as keyof typeof shared];
+  return { name, keys: keys.split(' '), columns: columns.split(' '), supplement: evidence[name],
+    ...(resource ? { resource } : { records: postgresArchiveRecords(name) }) };
+});
 
 export const excludedTables = new Set([
   'account_reauthentication_intents', 'browser_return_intents', 'founding_browser_sessions',

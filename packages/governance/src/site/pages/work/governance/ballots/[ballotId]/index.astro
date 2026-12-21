@@ -27,7 +27,6 @@ import { csrfForRequest } from '../../../../../../../../access/src/browser-sessi
 import type { getBallot } from '../../../../../../ballot-detail.ts';
 import type { getDecision } from '../../../../../../decision-records.ts';
 import type { getVoteReceipt } from '../../../../../../ballot-participation.ts';
-import { visualReferenceTime } from '../../../../../../../../runtime/src/visual-reference-time.ts';
 import { workspaceEntry } from '../../../../../../../../ui/src/site/workspace-entry.ts';
 import { fetchOperation, apiEndpoint } from '../../../../../../../../ui/src/site/api-client.ts';
 import { loadEditionComparison } from '../../../../../../../../ui/src/site/knowledge-client.ts';
@@ -76,7 +75,7 @@ const belowQuorum = matchingDecision?.classTallies?.filter(({ quorumMet }) => !q
 const decisionSummary = !matchingDecision ? 'Voting has ended.'
   : matchingDecision.outcome === 'adopted' ? matchingDecision.mode === 'sandbox' ? `The sandbox vote approved version ${candidate.number}.`
     : `Version ${candidate.number} was adopted${matchingDecision.effectiveAt
-      ? ` and ${Date.parse(matchingDecision.effectiveAt) <= (visualReferenceTime()?.getTime() ?? Date.now()) ? 'took' : 'takes'} effect ${membershipDate(matchingDecision.effectiveAt)}` : ''}.`
+      ? ` and ${Date.parse(matchingDecision.effectiveAt) <= ((Astro.locals.referenceTime as Date | undefined)?.getTime() ?? Date.now()) ? 'took' : 'takes'} effect ${membershipDate(matchingDecision.effectiveAt)}` : ''}.`
   : matchingDecision.outcome === 'no_quorum' ? belowQuorum.length === 1 ? `The ${belowQuorum[0]} fell short of quorum.` : 'The ballot did not reach quorum.'
   : votingRules.aggregation.method === 'weighted_class_share' ? 'The weighted approval rate fell below the adoption threshold.'
     : 'The ballot did not receive the required chamber consent.';

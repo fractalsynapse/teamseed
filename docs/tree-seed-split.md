@@ -2,6 +2,14 @@
 
 TeamSeed’s `cooperative` profile extends the packaged `publication` profile and selects its own product catalogs and presentation. TreeSeed resolves the selected services, builds the Astro output, applies the ordered migrations, validates the operation catalog, and serves HTTP, MCP, browser routes, and contributed CLI commands through `trsd`.
 
+## Shared workflow defaults with TreeSeed beta.32
+
+TreeSeed `0.1.0-beta.32` passed staging, main, and tagged CI. Its registry tarball matches the CI-tested archive byte for byte. The main commit is `d2912999de9efc4c1ca8bad3e836c18ead28bf06`, the npm integrity is `sha512-EOV+jk4GMlGCoIr4T+Pc5PPHcLNOEsI6NA59nbHqIZ1oL120wbd4BBKeS2GFyQZxeZyaHXBRyH6n7ipD7D5H3A==`, and the verified image is `ghcr.io/fractalsynapse/treeseed@sha256:5272ce1c55b689bf6dcaa5628adc683c4193b98e1a1b59312543b1f92c26b6f9`. [Tagged release CI](https://github.com/fractalsynapse/treeseed/actions/runs/50747019940) · [Release metadata](https://github.com/fractalsynapse/treeseed/releases/tag/0.1.0-beta.32)
+
+The registry-backed TeamSeed rehearsal image is `sha256:7c5fa1ace454c690a5f2653812e7302d91f1c514a1cbc6ceee8e97d41cac436e`, with cooperative profile digest `dd63c22cd40ad1764a664996bfa0e8506174a0b319fda7211eac153104225df7`. Its 627 installed SDK files match the published archive. The approved sitemap, OpenAPI, and MCP catalogs, 56 route bindings, 185 operation IDs, and seven ordered migration checksums match released TeamSeed 0.1.13. The comparison matched 114 route outcomes and 313 screenshots at zero pixel tolerance, including the eight seeded detail routes and Riverbend. The saved-artwork comparisons report 154 differences present on both images.
+
+The default live suite passed 30 HTTP and MCP checks, 106 browser checks, and 43 integration checks. It skipped eight HTTP and MCP and 26 browser checks based on fixture or viewport. Supplier onboarding adoption and withdrawal, the companion website XML audit, Historical knowledge recovery and test-copy, and hosted HTTPS sign-in passed in disposable stacks. Live Platfolio deployment remains on hold.
+
 ## Shared workflows with TreeSeed beta.31
 
 TreeSeed `0.1.0-beta.31` passed staging integration, main production checks, and tagged CI publication. The registry archive matches the CI artifact byte for byte. The main commit is `2956c212e25985002767ce22f8f0e2787780be67`, npm integrity is `sha512-Zs64gBet0vFfIn7RDBOen75SUGgdLcwAMocn5UdXddg+kdpNIlyr8BZmrF8CCA/ax1CUoZLu++yYAR236HGaCQ==`, and the published image is `ghcr.io/fractalsynapse/treeseed@sha256:7fbac5848bb1f8666f7125cc44b6bb528f15d8c9fe839078d19c00117d801f22`. [Tagged release CI](https://github.com/fractalsynapse/treeseed/actions/runs/50716216169) · [Release metadata](https://github.com/fractalsynapse/treeseed/releases/tag/0.1.0-beta.31)

@@ -253,6 +253,7 @@ export function sharedCooperativePages(locals: WebLocals): SharedPageContext<Pub
           quoteTitle: book.kind === 'document',
           citationTitle: book.kind === 'decision' ? 'Cite this decision' : 'Cite this edition',
           currentEditionArrow: book.documentType === 'objective',
+          featuredSection: book.successCriterion ? { id: 'book-success-criterion', title: 'Success criterion', text: book.successCriterion } : undefined,
           library: { href: sitePath('public-record'), label: 'Governance documents' },
           relations: readerRelations({ ...book, links: book.links.filter(link => !editionLinks.includes(link)) }, true, adoptedHeading),
         };

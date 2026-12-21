@@ -1,6 +1,6 @@
 import { definePlugin } from '@fractalsynapse/treeseed/sdk';
 import { integrationsPaused } from '../../runtime/src/restoration.ts';
-import { workEventNoticeSource } from '../../runtime/src/work-events.ts';
+import { projectPendingNotices } from '../../runtime/src/work-events.ts';
 import { cooperativeNoticePolicy } from './notices.ts';
 
 export default definePlugin({
@@ -12,9 +12,8 @@ export default definePlugin({
     ctx.provide('workspaceNoticePolicy', {
       ...cooperativeNoticePolicy(ctx.publishingDataAccess),
       delivery: process.env.TEAMSEED_NOTICE_DELIVERY === '0' ? undefined : {
-        source: workEventNoticeSource,
+        deliver: () => projectPendingNotices(pool, workspaceId),
         paused: () => integrationsPaused(ctx.publishingDataAccess, pool, workspaceId),
-        workspace: workspaceId,
       },
     });
   },

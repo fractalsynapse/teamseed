@@ -72,9 +72,7 @@ export async function createRepresentation(publishing: Pick<PublishingDataAccess
     async authorize(transaction) {
       await lockChamberRegistry(transaction, actor.workspaceId);
       const member = await membershipById(transaction, actor.workspaceId, input.membershipId, true);
-      if (!participantName(input.participantId)) {
-        if (!await publishing.workspaces.participantExists(transaction, actor.workspaceId, input.participantId)) throw unavailableRecord();
-      }
+      if (!await publishing.workspaces.participantExists(transaction, actor.workspaceId, input.participantId)) throw unavailableRecord();
       if (!member.organization_id || member.state !== 'active') throw conflict('Only active organization memberships can have a representative.');
       await requireVerifiedSource(transaction, member, input.participantId);
       const managed = member.source === 'teamseed_invitation' || member.source === 'connected_system';

@@ -12,7 +12,6 @@ import '@fractalsynapse/treeseed/ui/workspace/record-command.css';
 import { sitePath } from '../../../../../../../ui/src/site/routes.ts';
 import type { listDecisions } from '../../../../../decision-records.ts';
 import type { BookEdition } from '../../../../../../../knowledge/src/projection.ts';
-import { visualReferenceTime } from '../../../../../../../runtime/src/visual-reference-time.ts';
 import { workspaceEntry } from '../../../../../../../ui/src/site/workspace-entry.ts';
 import { apiEndpoint, fetchOperation } from '../../../../../../../ui/src/site/api-client.ts';
 
@@ -28,7 +27,7 @@ const query = new URLSearchParams({ ...Object.fromEntries(filter), ...(cursor ? 
 const result = await fetchOperation(Astro.request, 'listDecisions', {}, query);
 if (!result.ok) return Astro.rewrite('/404');
 const page: Awaited<ReturnType<typeof listDecisions>> = await result.json();
-const now = visualReferenceTime()?.getTime() ?? Date.now();
+const now = (Astro.locals.referenceTime as Date | undefined)?.getTime() ?? Date.now();
 const items = await Promise.all(page.items.map(async (decision) => {
   const response = await fetchOperation(Astro.request, 'getDocumentVersion', { documentId: decision.documentId, versionId: decision.candidateVersionId });
   const edition: BookEdition | undefined = response.ok ? await response.json() : undefined;

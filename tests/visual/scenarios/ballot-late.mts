@@ -14,7 +14,9 @@ try {
   const observer=await session(browser,'observer');
   const participant=(await observer.read('getSession')).participantId;
   expect(participant).toMatch(/^[a-zA-Z0-9_-]+$/);
-  sql(`INSERT INTO verified_organization_roles(organization_id,participant_id,evidence_ref,verified_at,verified_source)
+  sql(`INSERT INTO workspace_participants (id, workspace_id, display_name)
+    SELECT '${participant}', workspace_id, 'Robin Shah' FROM installation_workspace ON CONFLICT (id) DO NOTHING;
+    INSERT INTO verified_organization_roles(organization_id,participant_id,evidence_ref,verified_at,verified_source)
     VALUES ('org_fixture_supplier','${participant}','parity_late_representative','2026-12-04T16:45:00Z','platfolio') ON CONFLICT DO NOTHING`);
   const records=await operator.read('listRepresentations',{},new URLSearchParams({membershipId:'mem_fixture_supplier'}));
   const prior=records.items.find(item=>item.participantId===participant&&item.state==='active');
