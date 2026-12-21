@@ -84,9 +84,16 @@ test('organization membership is reported separately from verified representatio
     assert.deepEqual((await listRepresentativeOptions(publishing, pool, operator, holder.id, {})).items, []);
     await assert.rejects(listRepresentativeOptions(publishing, pool, operator, holder.id, { participantId: person.participantId }), { status: 404 });
     assert.equal((await accountMemberships(pool, customer)).some((item) => item.id === holder.id), false);
-    await assert.rejects(createRepresentation(publishing, pool, operator, {
-      membershipId: holder.id, participantId: customer.id, reason: 'An unrelated person cannot represent this organization.',
-    }, randomUUID()), { status: 409 });
+    const participantId = `unaffiliated_${randomUUID()}`;
+    const input = { membershipId: holder.id, participantId, reason: 'An unrelated person cannot represent this organization.' };
+    await assert.rejects(createRepresentation(publishing, pool, operator, input, randomUUID()), { status: 404 });
+    await pool.query('INSERT INTO workspace_participants (id, workspace_id, display_name) VALUES ($1,$2,$3)',
+      [participantId, operator.workspaceId, 'Unaffiliated participant']);
+    try {
+      await assert.rejects(createRepresentation(publishing, pool, operator, input, randomUUID()), { status: 409 });
+    } finally {
+      await pool.query('DELETE FROM workspace_participants WHERE id=$1 AND workspace_id=$2', [participantId, operator.workspaceId]);
+    }
   } finally {
     await pool.end();
   }
@@ -97,6 +104,8 @@ test('the pending investor queue preserves exact ordering and binds its cursor t
   const db = await pool.connect();
   try {
     await db.query('BEGIN');
+    await db.query(`INSERT INTO workspace_participants (id, workspace_id, display_name)
+      VALUES ('investor-applicant',$1,'Riley Applicant') ON CONFLICT (id) DO NOTHING`, [operator.workspaceId]);
     // Include a legacy undated holding without changing the real table or its write constraints.
     await db.query('CREATE TEMP TABLE memberships (LIKE public.memberships INCLUDING DEFAULTS) ON COMMIT DROP');
     await db.query(`INSERT INTO memberships (id, workspace_id, participant_id, class, state, source, pending_since)
@@ -162,6 +171,8 @@ test('representative options require a visible person and verification from the 
     await transaction.query('BEGIN');
     const membership = 'mem_fixture_supplier';
     const organization = 'org_fixture_supplier';
+    await transaction.query(`INSERT INTO workspace_participants (id, workspace_id, display_name)
+      VALUES ($1,$2,'Morgan Author') ON CONFLICT (id) DO NOTHING`, [id, operator.workspaceId]);
     await transaction.query(`INSERT INTO verified_organization_roles (organization_id, participant_id, evidence_ref, verified_at, verified_source)
       VALUES ($1,$2,'proof_fixture',now(),'investor_admission')`, [organization, id]);
     await assert.rejects(listRepresentativeOptions(publishing, transaction, operator, membership, { participantId: id }), { status: 404 });

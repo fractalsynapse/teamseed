@@ -9,7 +9,6 @@ import { csrfForRequest } from '../../../../../../../../access/src/browser-sessi
 import type { getMembershipSubject } from '../../../../../../../../access/src/membership/subjects.ts';
 import type { DirectAdmissionOption } from '../../../../../../../../access/src/membership/direct-admission.ts';
 import type { listDecisions } from '../../../../../../../../governance/src/decision-records.ts';
-import { visualReferenceTime } from '../../../../../../../../runtime/src/visual-reference-time.ts';
 import { workspaceEntry } from '../../../../../workspace-entry.ts';
 import { apiEndpoint, fetchOperation } from '../../../../../api-client.ts';
 
@@ -35,7 +34,7 @@ const decisionCursor = Astro.url.searchParams.get('decisionCursor');
 const decisionReply = options.some(option => option.modes.includes('binding_decision')) && account.capabilities.includes('decisions:read')
   ? await fetchOperation(Astro.request, 'listDecisions', {}, new URLSearchParams(decisionCursor ? { cursor: decisionCursor } : {})) : undefined;
 const decisionPage: Awaited<ReturnType<typeof listDecisions>> | undefined = decisionReply?.ok ? await decisionReply.json() : undefined;
-const at = visualReferenceTime()?.getTime() ?? Date.now();
+const at = (Astro.locals.referenceTime as Date | undefined)?.getTime() ?? Date.now();
 const decisions = (decisionPage?.items ?? []).filter(item => item.mode === 'binding' && item.outcome === 'adopted'
   && item.adoptedVersionId === item.candidateVersionId && item.effectiveAt && Date.parse(item.effectiveAt) <= at)
   .map(item => ({ id: item.id, title: item.documentTitle ?? item.id, path: item.path }));

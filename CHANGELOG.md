@@ -19,6 +19,14 @@
 - Submit a first edition for review from the editor, link exact related books, and show named measure targets in readers and comparisons. Show ballot record presence during identity recovery and add the workspace Search shortcut.
 - Name document scopes in agent grants, show exact Team editions and eligible ballot capacity, and add permission-filtered Audit labels. Allow authors to link exact related books when replacing a candidate.
 
+## [0.1.14]
+
+### Changed
+
+- Pin the published TreeSeed SDK `0.1.0-beta.32` for shared sign-in, notices, invitations, publishing, and Historical knowledge workflows.
+- Use TreeSeed's shared readers, authoring controls, export previews, and archive traversal with cooperative policies.
+- Verify TeamSeed 0.1.13 parity across 114 route outcomes and 313 screenshots, including all eight seeded detail routes and Riverbend. Verify Historical knowledge recovery and test-copy, hosted HTTPS sign-in, and companion website XML delivery.
+
 ## [0.1.13]
 
 ### Changed

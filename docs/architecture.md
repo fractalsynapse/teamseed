@@ -8,6 +8,8 @@ The [UI package](../packages/ui/specs/sitemap.yaml) owns the cooperative browser
 
 The product is the cooperative’s shared governance record. Purpose and objectives guide bylaws and the goals and strategies that follow. Measures show how those strategies are working. Members propose, deliberate, decide, and publish exact editions so people and agents can work from the same direction. [Governance library design](design.md#governance-library-and-book-reader) · [Service workflows](workflows.md)
 
+The shared Web host matches approved continuation paths and loads export manifests and exact-edition excerpts. Cooperative contributions supply allowed targets, route-specific validation, API projections and cooperative preview labels. Invitation enrollment, notice feeds and Historical knowledge use typed cooperative record sources. TreeSeed owns reservation, delivery, cursor paging, archive traversal and artifact handling. Local acceptance installs its display-name and clock provider through the audit profile. The production profile requires representation participants to exist in the workspace.
+
 ## Gateways and composition
 
 | Surface | TreeSeed host | TeamSeed contribution |

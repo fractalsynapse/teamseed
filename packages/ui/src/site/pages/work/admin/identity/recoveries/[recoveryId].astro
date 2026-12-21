@@ -6,10 +6,8 @@ import { classNames, membershipDeadline, membershipStates, membershipTime } from
 import '@fractalsynapse/treeseed/ui/workspace/record-command.css';
 import '@fractalsynapse/treeseed/ui/account/recovery-panel.css';
 import '@fractalsynapse/treeseed/ui/workspace/book-actions.css';
-import { visualReferenceTime } from '../../../../../../../../runtime/src/visual-reference-time.ts';
 import { expandPath } from '@fractalsynapse/treeseed/web/paths';
 import { sitePath } from '../../../../../routes.ts';
-import { participantName } from '../../../../../../../../access/src/local-accounts.ts';
 import { csrfForRequest } from '../../../../../../../../access/src/browser-sessions.ts';
 import type { RecoveryDetail } from '../../../../../../../../access/src/identity-recovery.ts';
 import { apiEndpoint, fetchOperation } from '../../../../../api-client.ts';
@@ -29,7 +27,7 @@ const states = { present: 'Records present', none: 'No records found', unavailab
 const status = { proof_required: 'Account reconciliation needs verification', review_ready: 'Both accounts are verified', resolved: 'Disposition recorded' };
 const awaitingProof = recovery.state === 'proof_required';
 const identities = [...recovery.proofs].sort((a, b) => Number(a.provider !== 'teamseed') - Number(b.provider !== 'teamseed'));
-const reviewedAt = visualReferenceTime()?.getTime() ?? Date.now();
+const reviewedAt = (Astro.locals.referenceTime as Date | undefined)?.getTime() ?? Date.now();
 const proofHeadings = { teamseed: 'Existing Teamseed account', platfolio: 'Platfolio-linked account under review' };
 const capacity = { individual: 'Individual membership', authorized_representative: 'Authorized representative', affiliation_only: 'Verified affiliation only' };
 ---
@@ -42,7 +40,7 @@ const capacity = { individual: 'Individual membership', authorized_representativ
       {recovery.disposition ? <>
         <p><strong>{recoveryDecisions[recovery.disposition.decision]}</strong></p>
         <p>{recovery.disposition.reason}</p>
-        <p>Recorded by {participantName(recovery.disposition.actorId) ?? recovery.disposition.actorId} · <time datetime={recovery.disposition.recordedAt}>{membershipTime(recovery.disposition.recordedAt)}</time></p>
+        <p>Recorded by {(Astro.locals.participantLabel as ((id: string) => string | undefined) | undefined)?.(recovery.disposition.actorId) ?? recovery.disposition.actorId} · <time datetime={recovery.disposition.recordedAt}>{membershipTime(recovery.disposition.recordedAt)}</time></p>
       </> : <p>Verify control of both sign-in identities. Review affected access and records with an authorized identity administrator.</p>}
     </div>
     {awaitingProof && <span class="proof-status">Proof required</span>}

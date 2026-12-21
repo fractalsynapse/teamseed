@@ -7,7 +7,7 @@ import { createBook, createEdition } from '../../knowledge/tests/document-writes
 import { supplierFixture } from '../../../tests/fixtures/supplier-onboarding.ts';
 import { createTestPool, publishing } from '../../runtime/tests/selected-test-database.ts';
 import { createPublicationPreview, publishEdition } from '../../publication/tests/publication-workflow-fixture.ts';
-import { openPublicRecord } from '../../publication/src/public-records.ts';
+import { openPublicRecord } from '../../publication/tests/public-export-fixture.ts';
 import { getBallot } from '../src/ballot-detail.ts';
 import { formerRepresentativeReceipts } from '../src/former-representative-receipts.ts';
 import { finalizeBallot } from '../src/ballot-finalization.ts';

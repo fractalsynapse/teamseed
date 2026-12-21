@@ -6,10 +6,8 @@ import { listAuditEvents } from '../../governance/src/argument-audit.ts';
 import { recordProgressUpdate } from '../../progress/src/updates.ts';
 import { inTransaction } from '@fractalsynapse/treeseed/postgres';
 import { createTestPool, publishing } from '../../runtime/tests/selected-test-database.ts';
-import { queuedNoticeDelivery } from '@fractalsynapse/treeseed/workspace/notice-feed';
-import { workEventNoticeSource } from '../../runtime/src/work-events.ts';
+import { projectPendingNotices } from '../../runtime/src/work-events.ts';
 
-const projectPendingNotices = queuedNoticeDelivery(workEventNoticeSource);
 import { workspaceNotices } from '@fractalsynapse/treeseed/workspace/notice-workflow';
 import { cooperativeNoticePolicy } from '../src/notices.ts';
 

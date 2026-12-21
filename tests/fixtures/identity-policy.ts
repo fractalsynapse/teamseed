@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { definePlugin } from '@fractalsynapse/treeseed/sdk';
 import { readLocalConfig } from '../../packages/runtime/src/local-config.ts';
-import { participantName } from '../../packages/access/src/local-accounts.ts';
+import { participantName, setParticipantLabels } from '../../packages/access/src/local-accounts.ts';
+import { setWorkspaceReferenceTime } from '../../packages/runtime/src/visual-reference-time.ts';
 import { accountMemberships } from '../../packages/access/src/membership/memberships.ts';
 import type { ParticipantSource, Principal } from '../../packages/access/src/principal.ts';
 
@@ -13,10 +14,12 @@ export default definePlugin({
   inject: ['publishingDatabase', 'teamseedInstallation'],
   prepareRequires: ['publishingDataAccess'],
   async prepare(db, ctx) {
-    if (process.env.TEAMSEED_PREPARED_SANDBOX !== '1' || readLocalConfig().hosted) return;
+    if (readLocalConfig().hosted) throw new Error('The acceptance identity source requires a local origin.');
     const workspace = await ctx.publishingDataAccess.workspaces.installedWorkspace(db);
-    if (!workspace) throw new Error('Install the workspace before preparing the Riverbend fixture.');
-    await db.query("UPDATE installation_founding SET state = 'legacy' WHERE workspace_id = $1 AND state = 'unclaimed'", [workspace.id]);
+    if (!workspace) throw new Error('Install the workspace before preparing the audit fixture.');
+    if (process.env.TEAMSEED_PREPARED_SANDBOX === '1') {
+      await db.query("UPDATE installation_founding SET state = 'legacy' WHERE workspace_id = $1 AND state = 'unclaimed'", [workspace.id]);
+    }
   },
   apply(ctx) {
     if (readLocalConfig().hosted) throw new Error('The acceptance identity source requires a local origin.');
@@ -25,6 +28,25 @@ export default definePlugin({
     const workspace = workspaceId === process.env.TEAMSEED_DEMO_WORKSPACE_ID ? workspaceId : undefined;
     const accounts: Record<string, Account> = path ? JSON.parse(readFileSync(path, 'utf8')) : {};
     const namesFile = process.env.TEAMSEED_SANDBOX_PROFILE_NAMES;
+    const labelFile = process.env.TEAMSEED_PARTICIPANT_NAMES_FILE;
+    const timeFile = process.env.TEAMSEED_AUDIT_REFERENCE_TIME_FILE;
+    ctx.effect(() => setParticipantLabels(() => {
+      const base = labelFile ? JSON.parse(readFileSync(labelFile, 'utf8')) : {};
+      const overrides = namesFile ? JSON.parse(readFileSync(namesFile, 'utf8')) : {};
+      const labels = new Map<string, string>();
+      for (const [id, value] of Object.entries({ ...base, ...overrides })) {
+        const label = typeof value === 'string' ? value : (value as { displayName?: string } | null)?.displayName;
+        if (label?.trim()) labels.set(id, label.trim());
+      }
+      return labels;
+    }));
+    ctx.effect(() => setWorkspaceReferenceTime(() => {
+      const value = timeFile && readFileSync(timeFile, 'utf8').trim();
+      if (!value) return;
+      const time = new Date(value);
+      if (!Number.isFinite(time.getTime())) throw new Error('The visual reference instant is invalid.');
+      return time;
+    }));
     function human(id: string, scope: string): Principal | undefined {
       const account = scope === workspace && Object.hasOwn(accounts, id) ? accounts[id] : undefined;
       if (!account) return;

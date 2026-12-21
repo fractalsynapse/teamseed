@@ -6,11 +6,15 @@ import { apiEndpoint } from '../../ui/src/site/api-client.ts';
 import { mcpPath } from './product-catalog.ts';
 import { sitePath } from '../../ui/src/site/routes.ts';
 import { brokerAvailable } from '../../access/src/identity-connections.ts';
+import { participantName } from '../../access/src/local-accounts.ts';
+import { visualReferenceTime } from './visual-reference-time.ts';
 import type { LocalConfig } from './local-config.ts';
 import { readPublicProfile, type PublicWorkspaceProfile } from './installation.ts';
 
 export type WebLocals = { mcpEndpoint: string; platfolioSignIn?: boolean; teamseedPasswordReset?: string;
   signInBrokerLabels?: ReadonlyMap<string, string>;
+  referenceTime?: Date;
+  participantLabel?: typeof participantName;
   publicProfile: PublicWorkspaceProfile; retainedWorkspaceLayout: boolean; wordmarkTreatment?: { brightness: number; contrast: number } };
 export function teamSeedPageContext(ctx: Context, config: LocalConfig) {
   const { retainedWorkspaceLayout } = ctx.teamseedInstallation;
@@ -29,7 +33,9 @@ export function teamSeedPageContext(ctx: Context, config: LocalConfig) {
       ctx.publishingDatabase, ctx.teamseedInstallation.workspaceId, 'wordmark', digest),
     workspaceEntry,
     async locals(path, showProvider, passwordReset) {
-      const locals: Pick<WebLocals, 'retainedWorkspaceLayout' | 'platfolioSignIn' | 'teamseedPasswordReset'> = { retainedWorkspaceLayout };
+      const locals: Pick<WebLocals, 'retainedWorkspaceLayout' | 'platfolioSignIn' | 'teamseedPasswordReset' | 'referenceTime' | 'participantLabel'> = {
+        retainedWorkspaceLayout, referenceTime: visualReferenceTime(), participantLabel: participantName,
+      };
       if (showProvider || (!retainedWorkspaceLayout && path === sitePath('membership-request'))) {
         locals.platfolioSignIn = await brokerAvailable(ctx.publishingDataAccess, ctx.publishingDatabase, config, 'platfolio').catch(() => false);
       }

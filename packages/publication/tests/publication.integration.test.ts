@@ -12,8 +12,7 @@ import { createExports } from './markdown-export-fixture.ts';
 import { createTestPool, publishing } from '../../runtime/tests/selected-test-database.ts';
 import { createPublicationPreview, getPublicationPreview, listPublications, publishEdition, withdrawEdition } from './publication-workflow-fixture.ts';
 import { listCursor } from '../../knowledge/src/cursors.ts';
-import { listPublicRecords, openPublicRecord } from '../src/public-records.ts';
-import { downloadPublicKnowledgeExport } from './public-export-fixture.ts';
+import { downloadPublicKnowledgeExport, listPublicRecords, openPublicRecord } from './public-export-fixture.ts';
 import { publicEditionPaths } from '../src/editions.ts';
 
 type Pool = Awaited<ReturnType<typeof createTestPool>>;

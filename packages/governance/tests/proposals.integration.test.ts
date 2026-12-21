@@ -167,6 +167,8 @@ test('moderation preserves the immutable argument and earlier candidates keep th
   const author: Principal = { id: 'employee-author', kind: 'human', workspaceId: 'ws_fractal_synapse', teamIds: [],
     capabilities: ['knowledge:draft', 'knowledge:read', 'proposals:draft', 'proposals:submit', 'proposals:read', 'arguments:post', 'arguments:read'] };
   const operator: Principal = { ...author, id: 'governance-operator', capabilities: ['proposals:review', 'proposals:read', 'arguments:read', 'arguments:moderate', 'audit:read'] };
+  const participant = await pool.query(`INSERT INTO workspace_participants (id, workspace_id, display_name)
+    VALUES ($1,$2,'Morgan Author') ON CONFLICT (id) DO NOTHING`, [author.id, author.workspaceId]);
   try {
     const title = `Supplier support ${randomUUID()}`;
     const { id: documentId } = await createBook(publishing, pool, author, { title, type: 'guide' }, randomUUID());
@@ -209,6 +211,9 @@ test('moderation preserves the immutable argument and earlier candidates keep th
     assert.deepEqual((await listArguments(publishing, pool, author, proposal.id, { candidateVersionId })).items, [argument]);
     await assert.rejects(postArgument(publishing, pool, author, proposal.id, input, randomUUID()), { status: 409 });
   } finally {
+    if (participant.rowCount) {
+      await pool.query('DELETE FROM workspace_participants WHERE id=$1 AND workspace_id=$2', [author.id, author.workspaceId]);
+    }
     await pool.end();
   }
 });

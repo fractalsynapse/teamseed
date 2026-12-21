@@ -44,7 +44,7 @@ export function cooperativePublicLibrary(profile: PublicWorkspaceProfile): Share
           })) },
         { name: 'objectiveSlug', id: 'record-objective', label: 'Objective', empty: 'All objectives',
           options: objectives.map(book => ({ value: book.slug, label: book.title })) },
-        { name: 'goalSlug', id: 'record-goal', label: 'Goal', empty: 'All goals', parentFilter: 'objectiveSlug',
+        { name: 'goalSlug', id: 'record-goal', compact: true, label: 'Goal', empty: 'All goals', parentFilter: 'objectiveSlug',
           options: goals.map(book => ({ value: book.slug, label: book.title, parent: book.ogsmParent?.slug ?? '' })) },
       ];
     },

@@ -5,7 +5,6 @@ import ProgressReports from '../work/ProgressReports.astro';
 import { membershipShortDate } from '../work/membership-labels.ts';
 import { csrfForRequest } from '../../../access/src/browser-sessions.ts';
 import { sitePath } from './routes.ts';
-import { visualReferenceTime } from '../../../runtime/src/visual-reference-time.ts';
 import type { ProgressUpdate } from '../../../progress/src/updates.ts';
 import { apiEndpoint, fetchOperation } from './api-client.ts';
 import { readAllStrategyProjects, readProject, readProjectList, strategyProjectPath } from './project-client.ts';
@@ -36,7 +35,7 @@ const saved = searchParams.get('saved');
 const feedback = saved === 'linked' ? 'Project linked to ' + title + '.' : saved === 'unlinked'
   ? 'Project unlinked. Its past updates are still available.' : saved === 'updated' ? 'Project contribution saved.'
   : saved === 'created' && selected ? selected.title + ' was created and is ready to link.' : undefined;
-const at = visualReferenceTime() ?? new Date();
+const at = (Astro.locals.referenceTime as Date | undefined) ?? new Date();
 
 // The update API pages reports in chronological order. Walk it until the latest attributed report is found.
 let latest: ProgressUpdate | undefined;
@@ -61,8 +60,8 @@ const evidenceTitles = reports && { ...measureTitles, ...await loadReportEvidenc
 {mode && all && (mode === 'link' || selected && savedLink) ? <ProjectLinkForm client:load {mode} project={selected} {savedLink}
   strategy={title} endpoint={apiEndpoint('saveStrategyProjectLink').replace('{strategyId}', encodeURIComponent(documentId))}
   listEndpoint={apiEndpoint('listProjects')} linkedIds={all.map(({ project }) => project.id)}
-  {createPath} backPath={path} {csrf} /> : <section class:list={['progress-panel strategy-project-list', {
-    'strategy-project-manage': page?.canManageStrategyLinks && page.items.length && !feedback,
+  {createPath} backPath={path} {csrf} /> : <section class:list={['progress-panel related-project-list', {
+    'related-project-manage': page?.canManageStrategyLinks && page.items.length && !feedback,
   }]} aria-labelledby="project-links-heading">
   <header class="project-title-row"><div><h2 id="project-links-heading">Projects</h2>
     <p class="subtle">Projects supporting this strategy in the workspace.</p></div>

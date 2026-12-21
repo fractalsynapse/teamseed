@@ -10,8 +10,13 @@ export default definePlugin({
   apply(ctx) {
     const { teamseedConfig: config, publishingDatabase: pool } = ctx;
     const policy: InvitationDeliveryExtension = {
-      eligibleEnrollments: `SELECT id AS invitation_id, email, expires_at, enrollment_subject, recipient_display_name
-        FROM membership_invitations WHERE state='pending' AND NOT restore_detached AND expires_at > clock_timestamp()`,
+      async eligibleEnrollments(db, invitations) {
+        const { rows } = await db.query<Awaited<ReturnType<InvitationDeliveryExtension['eligibleEnrollments']>>[number]>(`
+          SELECT id AS invitation_id, email, expires_at, enrollment_subject, recipient_display_name
+          FROM membership_invitations WHERE id=ANY($1::text[]) AND state='pending'
+            AND NOT restore_detached AND expires_at > clock_timestamp()`, [invitations]);
+        return rows;
+      },
       async recordOutcome(db, invitations, outcome) {
         await db.query(`UPDATE membership_invitations SET account_setup=$2, revision=revision+1
           WHERE id=ANY($1::text[]) AND state='pending'`, [invitations, outcome]);

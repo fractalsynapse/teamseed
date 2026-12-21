@@ -1,5 +1,4 @@
 ---
-import { participantName } from '../../../../../../../access/src/local-accounts.ts';
 import HoldingReview from '../../../../../work/HoldingReview.astro';
 import WorkspaceLayout from '../../../../../work/WorkspaceLayout.astro';
 import MembershipActivity from '../../../../../work/MembershipActivity.astro';
@@ -17,7 +16,6 @@ import { csrfForRequest } from '../../../../../../../access/src/browser-sessions
 import type { getMembershipReview } from '../../../../../../../access/src/membership/review.ts';
 import type { listRepresentations } from '../../../../../../../access/src/membership/representations.ts';
 import type { listDecisions } from '../../../../../../../governance/src/decision-records.ts';
-import { visualReferenceTime } from '../../../../../../../runtime/src/visual-reference-time.ts';
 import { workspaceEntry } from '../../../../workspace-entry.ts';
 import { apiEndpoint, fetchOperation } from '../../../../api-client.ts';
 import '../../../../../work/page-styles/membership-review.css';
@@ -40,7 +38,7 @@ const { people = [], relatedHoldings = [], openBallotImpact = [], sourceDecision
 const representationById = new Map(representations.items.map((record) => [record.id, record]));
 const capacityLabel = { authorized_representative: 'Authorized representative', affiliation_only: 'Verified affiliation only',
   former_representative: 'Representation revoked' };
-const title = membership.organizationName ?? membership.holderDisplayName ?? participantName(membership.participantId) ?? membership.participantId;
+const title = membership.organizationName ?? membership.holderDisplayName ?? (Astro.locals.participantLabel as ((id: string) => string | undefined) | undefined)?.(membership.participantId) ?? membership.participantId;
 const classLabel = chamberLabel(membership.class, membership.chamberName);
 const params = Astro.url.searchParams;
 const pending = membership.state === 'pending';
@@ -80,7 +78,7 @@ const decisionCursor = params.get('decisionCursor');
 const evidenceResponse = needsEvidence && !authorizedOutcome ? await fetchOperation(Astro.request, 'listDecisions', {},
   new URLSearchParams(decisionCursor ? { cursor: decisionCursor } : {})) : undefined;
 const decisionPage: Awaited<ReturnType<typeof listDecisions>> | undefined = evidenceResponse?.ok ? await evidenceResponse.json() : undefined;
-const evidenceAt = visualReferenceTime()?.getTime() ?? Date.now();
+const evidenceAt = (Astro.locals.referenceTime as Date | undefined)?.getTime() ?? Date.now();
 const decisions = (decisionPage?.items ?? []).filter(item =>
   item.mode === 'binding' && item.outcome === 'adopted' && item.adoptedVersionId === item.candidateVersionId
     && item.effectiveAt && Date.parse(item.effectiveAt) <= evidenceAt);
@@ -186,7 +184,7 @@ const reviewReason = [{ name: 'reason', label: 'Reason for the record', kind: 't
         { name: 'reason', label: 'Reason', kind: 'textarea', rows: 2 }]} actions={[{ label: 'Authorize representative' }]} />
   </section>}
   {representationToRevoke && <section class="panel focused destructive">
-    <h2>Revoke {participantName(representationToRevoke.participantId) ?? representationToRevoke.participantId}’s representation?</h2>
+    <h2>Revoke {(Astro.locals.participantLabel as ((id: string) => string | undefined) | undefined)?.(representationToRevoke.participantId) ?? representationToRevoke.participantId}’s representation?</h2>
     <p class="description">{title} · {classLabel} chamber</p>
     <RecordCommand client:load editorial endpoint={expandPath(apiEndpoint('revokeRepresentation'), { representationId: representationToRevoke.id })}
       csrf={csrf} input={{ expectedRevision: representationToRevoke.revision }} next={representationView({ representation: 'updated' })} nextRecordParam="representationId"

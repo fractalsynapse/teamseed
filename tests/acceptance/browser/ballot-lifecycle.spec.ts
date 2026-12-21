@@ -270,7 +270,9 @@ test('a former representative reopens their exact receipt and only independently
     return response.json();
   };
   try {
-    sql(`INSERT INTO verified_organization_roles (organization_id, participant_id, evidence_ref, verified_at, verified_source)
+    sql(`INSERT INTO workspace_participants (id, workspace_id, display_name)
+      SELECT 'employee-author', workspace_id, 'Morgan Author' FROM installation_workspace ON CONFLICT (id) DO NOTHING;
+      INSERT INTO verified_organization_roles (organization_id, participant_id, evidence_ref, verified_at, verified_source)
       VALUES ('org_fixture_supplier', 'employee-author', 'former_representative_audit',
         ${capture ? "'2026-12-04T13:50:00Z'" : 'now()'}, 'platfolio')`);
     const proposal = capture ? await fixture.prepareCandidate(browser, page, operator)
