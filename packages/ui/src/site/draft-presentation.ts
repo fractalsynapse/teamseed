@@ -26,6 +26,7 @@ export function draftFrame({ title, editor, account, back, profileLayout }: {
     title, account, library, focused, subtitle, back: destination, showLibraryFallback: Boolean(current && !back),
     highlighted: Boolean(first || strategy || replacement || policy && !focused), isFirstEdition: Boolean(first || strategy || replacement),
     intro: first ? 'Start a first edition in Knowledge.' : undefined,
+    baseLabel: 'Governing base',
     base: current && !replacement ? { path: current.path, label: `version ${current.number}` } : undefined,
     recordBadge: strategy ? `version ${current.number} in force` : undefined,
     staleTitle: savedDraft?.title ?? current?.title, staleVersion: replacement?.saved || !replacement && savedDraft ? savedDraft?.number : undefined,

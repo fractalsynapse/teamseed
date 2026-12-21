@@ -1,5 +1,6 @@
 import type { SharedPageContext } from '@fractalsynapse/treeseed/web/shared-pages';
 import type { SignInDetails } from '@fractalsynapse/treeseed/identity/account-provider';
+import { cooperativeReaderOptions } from '../../../knowledge/src/reader-markdown.ts';
 import { accountLinkState } from './account-link-state.ts';
 import { browserCookie, browserCsrf, browserProof, readBrowserCookie } from '../../../access/src/browser-intents.ts';
 import { identifyResume, safeResume } from '../../../access/src/return-paths.ts';
@@ -45,6 +46,7 @@ export function sharedCooperativePages(locals: WebLocals): SharedPageContext<Pub
   const help = publicProfile.websiteLinks?.accountAccessPath;
   const recoveryContact = help ? { name: publicProfile.name, href: new URL(help, publicProfile.publicRecordOrigin).href } : undefined;
   return {
+    readerOptions: cooperativeReaderOptions,
     unavailable: {
       path: '/404',
       home: { href: sitePath('home'), label: 'Back to Teamseed' },

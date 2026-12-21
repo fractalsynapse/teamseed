@@ -1,0 +1,11 @@
+[data-draft-frame].replacement-heading:has(.replacement-title):has(~ astro-island .draft-full-comparison) .draft-title { display: none; }
+[data-draft-frame]:has(~ astro-island .draft-receipt) .draft-review-state {
+  display: inline-block; border-radius: 4px; padding: 3px 8px; color: var(--link); background: var(--positive-tint);
+  font-weight: 660; font-size: 13px;
+}
+[data-draft-frame] + .edition-draft-base:has(~ astro-island :is(.draft-receipt, .draft-full-comparison)) { display: none; }
+[data-draft-frame].replacement-heading:has(~ astro-island .draft-full-comparison) .replacement-title { display: block; }
+[data-draft-frame].replacement-heading:has(~ astro-island .draft-full-comparison) .replacement-draft-status { display: none; }
+[data-draft-frame].replacement-heading:has(~ astro-island .draft-full-comparison) .replacement-comparison-status { display: inline-flex; }
+[data-draft-frame]:has(~ astro-island :is(.draft-receipt, .draft-full-comparison)) button,
+[data-draft-frame]:has(~ astro-island :is(.policy-amendment-heading, .focused-policy-amendment)) { display: none; }
