@@ -1,0 +1,11 @@
+main.account-overview:has(.sign-in-review) .account-priority { display: none; }
+.account-overview .account-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; align-items: start; }
+.account-overview .member-details { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 11px; font-size: 14px; font-weight: 650; text-underline-offset: 4px; }
+.account-overview .account-grid:is(.focused-result, :has(.sign-in-review)) { grid-template-columns: minmax(0, 1fr); }
+.account-overview .account-grid:is(.focused-result, :has(.sign-in-review)) > .member-records, .account-overview .account-grid:is(.focused-result, :has(.sign-in-review)) ~ .preferences { display: none; }
+.account-overview .account-grid:has(.sign-in-review) ~ .account-recovery-panel { display: none; }
+@media (max-width: 760px) {
+  .account-overview .account-grid { grid-template-columns: 1fr; }
+}
+.account-overview .account-heading:has(~ .account-content .account-grid.focused-result) form,
+.account-overview .account-heading:has(~ .account-content .sign-in-review) form { display: none; }

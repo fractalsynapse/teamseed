@@ -1,5 +1,5 @@
 version: 1
-digest: 5f8463a4de02d37146d0f4ddfcae88fcee3becfb0c7e21ac11d0414184db2e8c
+digest: c860aaf77aba9a7b896a7e7ceb899e99223c9d6f070006da95cd8afe41a920bd
 name: cooperative
 plugins:
   - publishing-database
@@ -19,6 +19,7 @@ plugins:
   - xml-schema
   - default-catalog
   - default-transport
+  - shared-web-layouts
   - shared-workspace-pages
   - shared-public-reader-pages
   - shared-documents-pages
