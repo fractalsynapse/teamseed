@@ -19,6 +19,14 @@
 - Submit a first edition for review from the editor, link exact related books, and show named measure targets in readers and comparisons. Show ballot record presence during identity recovery and add the workspace Search shortcut.
 - Name document scopes in agent grants, show exact Team editions and eligible ballot capacity, and add permission-filtered Audit labels. Allow authors to link exact related books when replacing a candidate.
 
+## [0.1.16]
+
+### Changed
+
+- Pin TreeSeed `0.1.0-beta.34` and use its deployment kit for Compose, PostgreSQL initialization, Keycloak, and disposable audits.
+- Keep cooperative identity policy, governance migrations, and acceptance scenarios with TeamSeed. Remove retired website artwork and cutover scenarios.
+- Verify exact parity against TeamSeed 0.1.15 across 114 route outcomes and 392 screenshots. Verify hosted HTTPS and the companion website XML recovery workflow.
+
 ## [0.1.15]
 
 ### Changed

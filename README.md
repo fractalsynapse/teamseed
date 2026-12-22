@@ -16,6 +16,8 @@ Teamseed is a governance workspace for a multi-stakeholder cooperative. It gives
 With Docker and the Compose plugin installed, run these commands from the repository root. The bundled defaults work without an `.env` file.
 
 ```sh
+npm ci
+npm run deployment -- prepare
 docker compose config --quiet
 docker compose up --build --wait
 ```
@@ -47,7 +49,7 @@ Use the [Platfolio handoff](docs/platfolio.md) to prepare an HTTPS installation 
 | Reference | Use it to |
 | --- | --- |
 | [Design index](docs/design-index.md) | Find workflow steps, pages, mockups, and their API and MCP operations. |
-| [Design guide](docs/design.md) and [color palette](docs/color-palette.png) | Review the visual language and component states. |
+| [Design guide](docs/design.md) and [color palette](https://github.com/fractalsynapse/treeseed/blob/main/docs/color-palette.png) | Review the visual language and component states. |
 | [Sitemap](docs/sitemap.yaml), [OpenAPI](docs/openapi.yaml), and [MCP catalog](docs/mcp.yaml) | Check the approved interface for each gateway. |
 | [Contract lock](docs/contract-lock.json) | Identify the approved contract revision. Changes require maintainer approval. |
 | [Implementation plan](docs/plan.md) and [checklist](docs/checklist.md) | Trace the delivery phases and their verification evidence. |

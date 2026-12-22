@@ -1,3 +1,5 @@
+import { resolve } from 'node:path';
+import { websiteVisualOrigin } from '../session.mts';
 import { expect } from '@playwright/test';
 import { verify } from '../scenarios/screen.mts';
 
@@ -6,7 +8,11 @@ const pair = (folder, wide, compact = `${wide}-mobile`) => ({
   390: `docs/mockups/record/${folder}/${compact}.png`,
 });
 const defaults = (folder) => pair(folder, 'index', 'mobile');
-const unavailable = { 1440: 'docs/mockups/404/index.png', 390: 'docs/mockups/404/mobile.png' };
+const website = websiteVisualOrigin();
+const websiteMockup = (file: string) => resolve(process.env.TEAMSEED_WEBSITE_CHECKOUT ?? '../fractalsynapse-website', 'docs/mockups/404', file);
+const unavailable = website
+  ? { 1440: websiteMockup('index.png'), 390: websiteMockup('mobile.png') }
+  : { 1440: 'docs/split-mockups/phase-6/404/fractal-synapse-desktop.png', 390: 'docs/split-mockups/phase-6/404/fractal-synapse-mobile.png' };
 const references = {
   'accessible-ai': { 1440: 'docs/mockups/record/accessible-ai/index.png' },
   bylaws: defaults('bylaws'),
@@ -59,7 +65,7 @@ export const publicUnavailable = (state, path) => ({
   async check(page) {
     const main = page.getByRole('main');
     await expect(main.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible();
-    await expect(main.getByRole('link', { name: 'Back to homepage' })).toHaveAttribute('href', '/');
+    await expect(main.getByRole('link', { name: website ? 'Back to homepage' : 'Back to Teamseed' })).toHaveAttribute('href', '/');
     await expect(main.getByRole('link', { name: 'Browse governance documents' })).toHaveAttribute('href', '/record');
     await expect(main.getByRole('button', { name: 'Copy citation' })).toHaveCount(0);
   },

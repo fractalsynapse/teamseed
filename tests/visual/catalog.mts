@@ -69,7 +69,9 @@ export async function readCatalog() {
 export async function readReference(file: string) {
   const path = resolve(file);
   const name = relative(resolve('docs'), path);
-  if (!/^(?:mockups|split-mockups|branding-split-mockups|project-integration-mockups|people-memberships-mockups|knowledge-xml-mockups|founding-receipt-refinements)\/.+\.png$/.test(name)) throw new Error('Invalid mockup path: ' + file);
+  const website = resolve(process.env.TEAMSEED_WEBSITE_CHECKOUT ?? '../fractalsynapse-website', 'docs/mockups/404');
+  const websiteFallback = [resolve(website, 'index.png'), resolve(website, 'mobile.png')].includes(path);
+  if (!websiteFallback && !/^(?:mockups|split-mockups|branding-split-mockups|project-integration-mockups|people-memberships-mockups|knowledge-xml-mockups|founding-receipt-refinements)\/.+\.png$/.test(name)) throw new Error('Invalid mockup path: ' + file);
   const png = await readFile(path);
   if (png.length < 24 || png.toString('hex', 0, 8) !== '89504e470d0a1a0a' || png.toString('ascii', 12, 16) !== 'IHDR') {
     throw new Error('Invalid mockup PNG: ' + file);

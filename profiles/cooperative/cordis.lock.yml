@@ -1,5 +1,5 @@
 version: 1
-digest: 4240e8af50afaa5dc3128d03efa0040b1d2ac1f459f909e81feab37fe48c553c
+digest: 5537651c540e25e7e163bf9dbe23a592be830e34dc3aa31e482a87917136b052
 name: cooperative
 plugins:
   - publishing-database
@@ -19,6 +19,7 @@ plugins:
   - xml-schema
   - default-catalog
   - default-transport
+  - shared-page-context
   - shared-web-layouts
   - shared-workspace-pages
   - shared-public-reader-pages
@@ -127,6 +128,8 @@ routes:
     pattern: /work/admin/publications/previews/[previewId]
   - id: agent-grants
     pattern: /work/account/agents
+  - id: admin-identity-recovery
+    pattern: /work/admin/identity/recoveries/[recoveryId]
   - id: admin-identity
     pattern: /work/admin/identity
   - id: admin-organization
@@ -191,8 +194,6 @@ routes:
     pattern: /work/governance/ballots/[ballotId]
   - id: proposals
     pattern: /work/governance/proposals
-  - id: admin-identity-recovery
-    pattern: /work/admin/identity/recoveries/[recoveryId]
   - id: invitation
     pattern: /work/account/invitations/[invitationId]
   - id: admin-member
@@ -797,3 +798,5 @@ migrations:
     checksum: 2aa07b01b39923b7b7e4fdef34dc1718b4e34f66d54f582e47f00042f5566189
   - id: teamseed-installation/001_teamseed_governance.sql
     checksum: 70ad2e3e77e847682deb92d642df2e6f65e1a0763afbfbde193ae676712cb9a5
+  - id: teamseed-installation/002_remove_fixture_state.sql
+    checksum: 086ee7426243b3a94fb14bb52490cda94fe3abafe30aeaad8b166ab74579d376

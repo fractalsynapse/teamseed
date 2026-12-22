@@ -7,18 +7,20 @@ The repository starts one Teamseed application, Keycloak, PostgreSQL 18, and a M
 Use a fresh Compose project and database for the platform extension candidate. From the repository root, run the following commands. The local defaults work without an `.env` file. Copy `.env.example` to `.env` to set a different free port or local credentials before first startup.
 
 ```sh
+npm ci
+npm run deployment -- prepare
 docker compose config --quiet
 docker compose up --build --wait
 docker compose ps --all
 ```
 
-The Keycloak image builds the login theme from its TypeScript sources and packages the generated browser scripts. Rebuild with the same Compose command when the theme changes. [Keycloak image](../config/keycloak/Dockerfile)
+The TreeSeed kit prepares the realm and builds the shared Keycloak theme with the cooperative overlay. Run `npm run deployment -- prepare` again before rebuilding Compose after theme changes. [Deployment values](../deployment.yml) · [Cooperative theme](../profiles/cooperative/deployment/theme)
 
 The default Teamseed origin is `http://127.0.0.1:4321`. Its readiness endpoint is `/readyz`, the HTTP API runs under `/api/v1`, and the MCP endpoint is `/mcp`. The canonical provider issuer is `http://127.0.0.1:18081/realms/teamseed`. The app checks discovery over the Compose network and verifies that it advertises the canonical browser issuer.
 
 The app applies database migrations before it reports readiness. To inspect startup or a failed migration, run `docker compose logs app identity postgres`. Stop with `docker compose down` to retain the database, export, and Mailpit volumes. Repeat startup to reopen the same realm, local records, and test inbox. Set credentials and addresses when creating the local project, since an installed PostgreSQL database and Keycloak realm retain their current settings.
 
-Every service has a hard memory limit and a matching memory-plus-swap limit. The caps are 2 GiB for Keycloak, 768 MiB for the app, 512 MiB for PostgreSQL, 384 MiB for migrations, and 128 MiB for Mailpit. Keycloak uses at most half its limit for the JVM heap to leave room for native memory and startup. [Compose settings](../compose.yaml) · [Docker memory and swap limits](https://docs.docker.com/reference/compose-file/services/#memswap_limit) · [Keycloak JVM memory settings](https://www.keycloak.org/server/containers#_specifying_different_memory_settings)
+Every service has a hard memory limit and a matching memory-plus-swap limit. The caps are 2 GiB for Keycloak, 768 MiB for the app, 512 MiB for PostgreSQL and 128 MiB for Mailpit. Keycloak uses at most half its limit for the JVM heap to leave room for native memory and startup. [Compose settings](../compose.yaml) · [Docker memory and swap limits](https://docs.docker.com/reference/compose-file/services/#memswap_limit) · [Keycloak JVM memory settings](https://www.keycloak.org/server/containers#_specifying_different_memory_settings)
 
 The default stack reserves a workspace and starts its bundled Keycloak realm. On a fresh installation, the home and workspace URLs open `/setup`. The library, chamber registry, and membership directory start empty. Founding setup records the purpose and objectives, sectioned bylaws, chamber citations, and structured voting configuration supplied by the founder. Set `TEAMSEED_ORGANIZATION_NAME` before starting if you want a cooperative name on the initial sign-in screen.
 
@@ -44,7 +46,7 @@ Governance notices currently appear in **Account → Notices**. Email delivery f
 
 ## Run a single-stack audit
 
-Use Node 24 and Linux `flock`, provided by util-linux. Stop any running Teamseed stack before starting an audit. The runner holds one lock across this user's Teamseed checkouts, checks for existing Teamseed Compose containers, and starts a disposable project. It removes that project's containers and volumes on exit, including on a failed test or a handled interruption. Run diagnostic commands in the foreground so the lock covers their full lifetime. [Audit runner](../scripts/audit.sh)
+Use Node 24 and Linux `flock`, provided by util-linux. Stop any running Teamseed stack before starting an audit. The runner holds one lock across this user's TreeSeed and derivative checkouts, checks for existing Teamseed Compose containers, and starts a disposable project. It removes that project's containers and volumes on exit, including on a failed test or a handled interruption. Run diagnostic commands in the foreground so the lock covers their full lifetime. [Cooperative audit suite](../tests/audit/cooperative.sh)
 
 ```sh
 npm ci
@@ -71,7 +73,7 @@ The historical Phase 1 upgrade evidence used the earlier schema. That audit buil
 
 The Phase 1 rollback audit adds a pre-migration snapshot of the Teamseed and Keycloak databases and export volume. After the upgrade checks, it stops the source stack and restores that snapshot with the released image in a separate disposable project. It checks the released migration ledger, both identity providers, exact editions, saved exports, and export retry. A finalized ballot also exercises its pinned candidate and voting policy, the decision, and private receipt access through the upgrade and restore. [Rollback evidence](split-review.md#released-build-rollback)
 
-The website audit adds the sibling Fractal Synapse website and its separate inquiry database and mail inbox to the same disposable project. It checks both approved shared sign-in references and the branding settings workflow. Install Node dependencies and Chromium in both checkouts. The audit uses website port `14325` and website mail port `18089` by default. Set `TEAMSEED_WEBSITE_CHECKOUT` for a different website checkout. Set `TEAMSEED_AUDIT_RESTORE_DIR` to rehearse an upgrade from a local backup containing `teamseed.dump`, `keycloak.dump`, `website.dump`, and `exports/`. Use the same origin ports as the backup for its saved identity issuer. The runner holds the same host lock and tears down both applications. [Website implementation](../../fractalsynapse-website/docs/website-split-review.md#local-implementation)
+The website audit runs the companion reader alongside TeamSeed and covers the shared links, XML delivery, and upstream recovery. It checks both approved shared sign-in references and the branding settings workflow. Install Node dependencies and Chromium in both checkouts. The audit uses website port `14325` and website mail port `18089` by default. Set `TEAMSEED_WEBSITE_CHECKOUT` for a different website checkout. The runner holds the same host lock and tears down both applications. [Website implementation](../../fractalsynapse-website/docs/website-split-review.md#local-implementation)
 
 For the branding page gate, pass `node tests/visual/branding-split.mts fractal` to the website audit with a retained Fractal Synapse backup and its origin ports. Run Riverbend separately with `npm run audit -- neutral-visual node tests/visual/branding-split.mts riverbend`. The gate checks the live interactions and exact desktop and mobile PNGs. Use `--review` to collect evidence for approval while references are pending. The report records the path, role, fixture, viewport, interaction, and PNG comparison under `.teamseed/visual/`. [Branding page matrix](design-index.md#branding-and-sign-in-verification)
 
@@ -170,7 +172,6 @@ The bundled Platfolio broker forwards the authentication maximum age for recover
 
 The separate Fractal Synapse website owns Get involved, investor inquiries, receipts, and mail delivery. Teamseed still owns membership invitations and admission. Use the [website integration audit](../../fractalsynapse-website/README.md#verify) for browser intake and its isolated delivery test.
 
-The [inquiry transfer and rollback procedure](../../fractalsynapse-website/docs/inquiry-cutover.md) covers moving historical receipt and delivery records. The cutover rehearsal requires an explicitly retained pre-retirement Teamseed image that still serves the old inquiry form and worker. This checkout starts Teamseed without those routes.
 
 ## Verify notice delivery after restart
 

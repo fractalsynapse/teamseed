@@ -19,7 +19,7 @@ declare module 'cordis' {
 
 export default definePlugin({
   provides: ['teamseedContracts', 'teamseedInstallation', 'teamseedPrincipals', 'teamseedBrowserSessions'],
-  migrations: ['./../../../config/postgres/migrations/001_teamseed_governance.sql'],
+  migrations: ['./../../../config/postgres/migrations/001_teamseed_governance.sql', './../../../config/postgres/migrations/002_remove_fixture_state.sql'],
   prepareRequires: ['publishingDataAccess'],
   inject: ['publishingDatabase','publishingDataAccess','teamseedConfig','installedWorkspaceIdentity'],
   async apply(ctx) {

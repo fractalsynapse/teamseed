@@ -125,13 +125,13 @@ const cooperativePages = new Set([
   'founding-setup', 'invitation', 'membership-request', 'governance', 'proposals', 'proposal', 'proposal-review',
   'ballots', 'ballot', 'vote-receipt', 'decisions', 'decision', 'chambers', 'chamber', 'progress', 'measures', 'measure',
   'strategy-progress', 'admin-chambers', 'admin-chamber', 'admin-memberships', 'admin-member', 'admin-membership-subject',
-  'admin-identity-recovery', 'admin-policies',
+  'admin-policies',
 ]);
 const localPages = plan.routes.filter(({ entrypoint }) => !entrypoint.startsWith(sdkPath));
 const unexpectedPages = localPages.filter(({ id }) => !cooperativePages.has(id)).map(({ id }) => id);
 const missingPages = [...cooperativePages].filter(id => !localPages.some(route => route.id === id));
-if (unexpectedPages.length || missingPages.length || new Set(localPages.map(({ entrypoint }) => entrypoint)).size !== 25) {
-  throw new Error(`TeamSeed must contribute exactly its 25 cooperative Astro pages. Unexpected: ${unexpectedPages.join(', ') || 'none'}. Missing: ${missingPages.join(', ') || 'none'}.`);
+if (unexpectedPages.length || missingPages.length || new Set(localPages.map(({ entrypoint }) => entrypoint)).size !== cooperativePages.size) {
+  throw new Error(`TeamSeed must contribute exactly its ${cooperativePages.size} cooperative Astro pages. Unexpected: ${unexpectedPages.join(', ') || 'none'}. Missing: ${missingPages.join(', ') || 'none'}.`);
 }
 const registeredPages = new Set(localPages.map(({ entrypoint }) => entrypoint));
 for (const entry of readdirSync(join(plan.root, 'packages'), { recursive: true, withFileTypes: true })) {

@@ -2,6 +2,24 @@
 
 TeamSeed’s `cooperative` profile extends the packaged `publication` profile and selects its own product catalogs and presentation. TreeSeed resolves the selected services, builds the Astro output, applies the ordered migrations, validates the operation catalog, and serves HTTP, MCP, browser routes, and contributed CLI commands through `trsd`.
 
+## Shared deployment kit with TreeSeed beta.34
+
+TreeSeed owns the Compose generator, PostgreSQL initialization, Keycloak image and common forms, SDK consumer image recipe, and single-stack audit harness. TeamSeed contributes cooperative deployment values, its Keycloak overlay, governance migrations, and cooperative acceptance scenarios. Both applications apply their selected migrations through `trsd serve`. [Deployment values](../deployment.yml) · [Local and hosted audit commands](local-development.md#run-a-single-stack-audit)
+
+TeamSeed pins the published `@fractalsynapse/treeseed@0.1.0-beta.34` package, and its npm lock records the verified integrity. TreeSeed's tagged CI verified the registry download and the public image pulled by digest. [TreeSeed release](https://github.com/fractalsynapse/treeseed/releases/tag/0.1.0-beta.34) · [Tagged release CI](https://github.com/fractalsynapse/treeseed/actions/runs/50924836337)
+
+| Artifact | Verified value |
+| --- | --- |
+| TreeSeed release commit | `8d907a198114ca0f41ca60836479ffa5e9a0c078` |
+| TreeSeed npm integrity | `sha512-x6QTiM6Q3otBJtBBYpOJglZ2s1ydmzCRRk0dvvP3Jwn8HCoPbCK8PBehjVDoSrKuhDFZjbHpMvBFPm7r8j0Xlw==` |
+| TreeSeed published image | `ghcr.io/fractalsynapse/treeseed@sha256:fe04f5f48f7b3f1c7f57cfe53600c68a46fc18a9b86640ee7e03f79b6b8aaf59` |
+| Registry-backed TeamSeed rehearsal image | `sha256:579754e4c0bfb9ce15cbe301c5458fadd44760ecb3dbc19d9660c7504ce38b2b` |
+| Cooperative profile lock | `28ad9b752d3dcb7a30f94504978d6e005c99e441d88d86a9f1e503c2f87d3a3a` |
+
+For a fresh local stack, run `npm ci`, `npm run deployment -- prepare`, and `docker compose up --build --wait`. PostgreSQL stores companion fixture bookkeeping in a disposable audit schema. The ledger preserves the previous cooperative migration checksum.
+
+The registry-backed TeamSeed image matched 0.1.15 across 114 route outcomes, 110 route screenshots, four reader screenshots, ten Keycloak screenshots, and 268 seeded screenshots. Both builds reproduced 215 existing differences against the saved artwork in those seeded states. The approved browser, OpenAPI, and MCP catalogs remain byte-identical. The hosted HTTPS and companion website checks passed, including all eight website XML recovery captures. The full cooperative suite passed 30 HTTP and MCP checks, 106 browser checks, and 39 package integration tests. Eight protocol cases and 26 browser cases were skipped by fixture or viewport conditions. Platfolio remains on hold.
+
 ## Reader and layout ownership with TreeSeed beta.33
 
 TreeSeed `0.1.0-beta.33` passed staging integration, main production checks, and tagged CI. Its published npm tarball matches the tested archive byte for byte. The tagged main commit is `7ab77f205bce13014a55f6facb5fa865542dbcff`, npm integrity is `sha512-Giouq6Jql6aRy3MZWBbEXXaCT7h9TRsdAjRhOhErmu+jIOg2hvpEH96aJOjduFXwcA2TPvZ0+8Zi5E/ItWgANg==`, and the verified GHCR image is `ghcr.io/fractalsynapse/treeseed@sha256:5a5f7dc4631011d51afedee918f1b92c932dd739897da74c6d6a387f5ccca287`. [Tagged release CI](https://github.com/fractalsynapse/treeseed/actions/runs/50867607894) · [Release metadata](https://github.com/fractalsynapse/treeseed/releases/tag/0.1.0-beta.33)

@@ -1,26 +1,15 @@
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
-import { createHash, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { test } from 'node:test';
-import { promisify } from 'node:util';
 import { chromium, expect } from '@playwright/test';
 import { signIn } from './browser/sign-in.ts';
 import { withReferenceTime } from '../visual/reference-time.mts';
 
 const teamseed = process.env.TEAMSEED_ACCEPTANCE_ORIGIN;
 const website = process.env.WEBSITE_ORIGIN;
-const project = process.env.TEAMSEED_AUDIT_PROJECT;
 const originPath = '/record/individual-ownership';
 const exactPath = `${originPath}/versions/ver_individual_ownership_1`;
-const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
-const run = promisify(execFile);
-
-function stack(...args) {
-  assert.match(project ?? '', /^teamseed-audit-\d+$/);
-  return run('docker', ['compose', '-p', project, ...args], { timeout: 160_000 });
-}
 
 async function verifyBookmarkRedirects() {
   const checkout = resolve(process.env.TEAMSEED_WEBSITE_CHECKOUT ?? '../fractalsynapse-website');
@@ -75,7 +64,7 @@ async function verifyInvitationBookmark(browser, operator) {
 
 test('the split preserves every pinned workspace bookmark and sign-in alias', { skip: !website }, verifyBookmarkRedirects);
 
-test('the split serves corporate pages, exact governance records, exports, and website-owned inquiries', { skip: !website }, async () => {
+test('the external reader preserves exact governance records, XML and portal handoffs', { skip: !website }, async () => {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
@@ -85,18 +74,13 @@ test('the split serves corporate pages, exact governance records, exports, and w
     await expect(page.getByRole('status')).toContainText('Organization settings saved');
     const profile = await (await fetch(`${teamseed}/api/v1/public/workspace`)).json();
     assert.equal(profile.publicRecordOrigin, website);
-    const corporate = await fetch(`${website}/api/v1/public/site`);
-    assert.equal(corporate.status, 200);
-    const content = await corporate.json();
-    assert.equal(content.name, 'Fractal Synapse');
-    assert.ok(content.offerings.some(({ path }) => path === '/what-we-do#platfolio'));
     for (const path of ['/what-we-do', '/purpose', '/cooperative', '/cooperative/membership', '/cooperative/membership/investors',
       '/cooperative/membership/investors/mini-prospectus.pdf', '/get-involved']) {
       assert.equal((await fetch(teamseed + path, { redirect: 'manual' })).status, 404, path);
     }
     assert.equal((await fetch(teamseed + '/', { redirect: 'manual' })).headers.get('location'), '/sign-in');
 
-    for (const path of ['/', '/what-we-do', '/purpose', '/cooperative', '/cooperative/membership', '/record', originPath, exactPath]) {
+    for (const path of ['/record', originPath, exactPath]) {
       assert.equal((await page.goto(website + path))?.status(), 200, path);
       await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toHaveAttribute('href', `${teamseed}/sign-in`);
     }
@@ -130,15 +114,6 @@ test('the split serves corporate pages, exact governance records, exports, and w
       }
     });
 
-    const pdfPath = '/cooperative/membership/investors/mini-prospectus.pdf';
-    const prospectus = await readFile(`docs/mockups${pdfPath}`);
-    for (const path of [pdfPath, '/api/v1/public/investor-prospectus']) {
-      const pdf = await fetch(website + path);
-      assert.equal(pdf.status, 200);
-      assert.equal(pdf.headers.get('content-type'), 'application/pdf');
-      assert.equal(sha256(Buffer.from(await pdf.arrayBuffer())), sha256(prospectus));
-    }
-
     const visitor = await browser.newPage();
     await visitor.goto(`${teamseed}/sign-in/recovery?linked=1`);
     await visitor.getByRole('link', { name: 'Contact Fractal Synapse' }).click();
@@ -147,79 +122,6 @@ test('the split serves corporate pages, exact governance records, exports, and w
     await page.goto(`${website}/get-involved?topic=account_access#contact`);
     await expect(page.getByRole('link', { name: 'Check membership' })).toHaveAttribute('href',
       `${teamseed}/sign-in?continue=%2Fwork%2Faccount%2Fmembership`);
-    const form = page.getByRole('form', { name: 'Contact Fractal Synapse' });
-    await expect(form.getByLabel('Topic')).toHaveValue('account_access');
-    await form.getByLabel('Name', { exact: true }).fill('Split audit');
-    await form.getByLabel('Email address').fill(`${randomUUID()}@example.invalid`);
-    await form.getByLabel('Message', { exact: true }).fill('Please help me check my account.');
-    let receipt;
-    const requests = [];
-    await page.route('**/api/v1/public/inquiries', async (route) => {
-      requests.push(route.request().headers()['idempotency-key']);
-      const response = await route.fetch();
-      assert.equal(response.status(), 201);
-      const current = await response.json();
-      if (requests.length === 1) {
-        receipt = current;
-        return route.abort('connectionreset');
-      }
-      assert.deepEqual(current, receipt);
-      return route.fulfill({ response });
-    });
-    await form.getByRole('button', { name: 'Send message' }).click();
-    await expect(form.getByRole('alert')).toBeVisible();
-    await form.getByRole('button', { name: 'Retry submission' }).click();
-    await expect(page.getByRole('heading', { name: 'Message received' })).toBeVisible();
-    await expect(page.getByText(receipt.id, { exact: true })).toBeVisible();
-    assert.equal(requests.length, 2);
-    assert.equal(requests[0], requests[1]);
-    await expect.poll(async () => {
-      const mail = await (await fetch(`${process.env.WEBSITE_ACCEPTANCE_MAIL}/api/v1/messages?limit=50`)).json();
-      return mail.messages.filter(({ Subject }) => Subject.includes(receipt.id)).length;
-    }).toBe(1);
-
-    await stack('stop', 'app');
-    try {
-      const library = '/record?type=strategy&goalSlug=pilot-self-hosted-deployments';
-      const preview = '/record?type=strategy&export=preview&shelves=goals&shelves=strategies';
-      for (const [path, title, action] of [
-        [library, 'Governance documents unavailable', 'Try again'],
-        [`${originPath}#public-benefit-objective`, 'Published record unavailable', 'Try again'],
-        [`${exactPath}#public-benefit-objective`, 'Published record unavailable', 'Try again'],
-      ]) {
-        const response = await page.goto(website + path);
-        assert.equal(response?.status(), 503, path);
-        assert.equal(response?.headers()['cache-control'], 'no-store');
-        await expect(page.getByRole('heading', { name: title })).toBeVisible();
-        await expect(page.getByRole('link', { name: action, exact: true })).toHaveAttribute('href', path);
-      }
-      const unavailable = await page.goto(website + preview);
-      assert.equal(unavailable?.status(), 503);
-      assert.equal(unavailable?.headers()['cache-control'], 'no-store');
-      await expect(page.getByRole('status')).toContainText('Teamseed is temporarily unavailable');
-      const exportForm = page.getByRole('region', { name: 'Export knowledge' });
-      await expect(exportForm.getByRole('checkbox', { name: 'Goals' })).toBeChecked();
-      await expect(exportForm.getByRole('checkbox', { name: 'Strategies' })).toBeChecked();
-      await expect(exportForm.getByRole('checkbox', { name: 'Bylaws' })).not.toBeChecked();
-      const retry = page.waitForResponse(response => response.request().isNavigationRequest());
-      await exportForm.getByRole('button', { name: 'Retry preview' }).click();
-      const retryResponse = await retry;
-      assert.equal(retryResponse.status(), 503);
-      const retryUrl = new URL(retryResponse.url());
-      assert.equal(retryUrl.pathname, '/record');
-      assert.equal(retryUrl.searchParams.get('type'), 'strategy');
-      assert.equal(retryUrl.searchParams.get('export'), 'preview');
-      assert.deepEqual(retryUrl.searchParams.getAll('shelves'), ['goals', 'strategies']);
-      await expect(page.getByRole('status')).toContainText('Teamseed is temporarily unavailable');
-      assert.equal((await fetch(`${website}/api/v1/public/knowledge-xml/current/preview?shelves=goals&shelves=strategies`)).status, 503);
-      await page.goto(website + exactPath + '#public-benefit-objective');
-      assert.equal((await fetch(`${website}/readyz`)).status, 200);
-    } finally {
-      await stack('up', '--wait', '--wait-timeout', '120', 'app');
-    }
-    await page.getByRole('link', { name: 'Try again', exact: true }).click();
-    await expect(page).toHaveURL(`${website}${exactPath}#public-benefit-objective`);
-    await expect(page.getByRole('heading', { name: 'Individual ownership', level: 1 })).toBeVisible();
     await verifyInvitationBookmark(browser, page);
   } finally { await browser.close(); }
 });

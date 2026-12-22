@@ -21,7 +21,15 @@ export function cooperativePublicLibrary(profile: PublicWorkspaceProfile): Share
     introduction: 'Read and cite the cooperative’s published bylaws, purpose, goals, and strategies.',
     xmlIntroduction: 'Read published governance records and fetch them as XML.',
     emptyPublishedLabel: 'No governance documents are published.',
-    unavailableLabel: 'Governance documents are unavailable right now.', templateLabel: 'Cooperative templates',
+    unavailableLabel: 'Governance documents are unavailable right now.',
+    templates: {
+      title: 'Cooperative templates', scope: 'Cooperative template', empty: 'No cooperative templates are published.',
+      countLabels: { bylaw: 'Bylaw books', chamber: 'Chambers', voting_rule: 'Voting rules' }, downloadPrefix: 'teamseed',
+      async read(request, cursor) {
+        const result = await fetchOperation(request, 'listPublicKnowledgeXmlTemplates', {}, new URLSearchParams(cursor ? { cursor } : {}));
+        return result.ok ? result.json() : null;
+      },
+    },
     productName: 'Teamseed', profile, filters: ['q', 'type', 'kind', 'objectiveSlug', 'goalSlug', 'cursor'],
     shelves: publicShelves.map(shelf => ({ ...shelf, chooserLabel: shelf.id === 'other_documents' ? shelf.exportLabel : shelf.title })),
     async read(request, filter) {
